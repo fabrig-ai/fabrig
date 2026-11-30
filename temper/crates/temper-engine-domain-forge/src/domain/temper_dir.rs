@@ -706,6 +706,12 @@ fn passed(
         pass.owner_short = sign_off;
     }
     if sign_off {
+        // The owner check changes eligibility before the root returns the reviews.
+        if (super::in_queue(&row.change.state) || (judged.goal && crate::landing::ready_state(&row.change.state)))
+            && let Some(tasks) = crate::views::changes_mark(d, row.repository)
+        {
+            super::emit(out, Request::Marked { tasks: Box::new(tasks) });
+        }
         let evidence = step_evidence(d, row, &pending, row.change.clone());
         let task = pending.task;
         pending.read = None;
@@ -732,6 +738,7 @@ impl Domain {
         reviewers: &[Reviewer],
         out: &mut Queue<Request>,
     ) {
+        let before = out.len();
         let Some(mut pending) = self.steps.remove(&owner) else { return };
         let Some(row) = self.changes.get(&pending.task) else { return };
         let Some(repository) = self.repository(row.repository) else { return };
@@ -778,5 +785,6 @@ impl Domain {
             };
         }
         finish_step(self, env, pending, out);
+        crate::status::recount_marked(self, &env.limits, before, out);
     }
 }

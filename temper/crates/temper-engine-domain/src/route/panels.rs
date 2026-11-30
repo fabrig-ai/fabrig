@@ -63,7 +63,10 @@ pub(crate) fn document(
         None
     };
     if let Some(temper_engine_domain_forge::Document::Changes(view)) = &mut panel {
-        crate::changes_from::fill(domain, env, decision, view);
+        crate::changes_from::fill(domain, env, decision, party, view);
+    }
+    if let Some(temper_engine_domain_forge::Document::Decisions(view)) = &mut panel {
+        crate::decided::fill(domain, env, decision, view);
     }
     let outcome = if panel.is_some() || forges.is_some() || trials.is_some() || approvals.is_some() || ways.is_some() {
         views::Made::Ready
@@ -80,8 +83,11 @@ pub(crate) fn document(
     );
     for _ in 0..requests.len() {
         let request = requests.pop().expect("document completion output");
-        if let Out::Core(core::Request::Held(held)) = &request
-            && let core::Held::ApplicationDelivery { watcher: due, connector: owner, subject: named } = &**held
+        if let Out::Held(core::engine::Peer::Party(core::engine::party::Out::ApplicationDelivery {
+            watcher: due,
+            connector: owner,
+            subject: named,
+        })) = &request
         {
             assert!(*owner == connector && *named == subject, "document keeps its subject");
             let watcher = *due;

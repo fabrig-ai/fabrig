@@ -37,10 +37,11 @@ pub fn core(driver: &mut Driver, now: Time, wall: Wall) {
             role: jig_test_connector::ResourceRole::Owned,
         },
         jig_test_connector::Event::System(jig_test_connector::SystemEvent::Fact {
-            resource,
+            resource: resource.clone(),
             fact: jig_test_connector::Fact { state: Some(0), observed: wall, pending: false },
             origin: jig_test_connector::Origin::Other,
         }),
+        jig_test_connector::Event::System(jig_test_connector::SystemEvent::Drift { resource }),
     ] {
         driver.send(now, wall, jig_test_domain::Event::Connector { number: 1, event });
     }

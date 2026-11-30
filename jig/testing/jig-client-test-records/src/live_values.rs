@@ -1,4 +1,4 @@
-use super::{owner_chip_records, w};
+use super::{owner_waiting_chip_record, w};
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{Duration, List, Writer};
 pub(super) fn rows<T>(items: impl IntoIterator<Item = T>) -> List<T> {
@@ -15,7 +15,7 @@ pub(super) fn pieces(values: impl IntoIterator<Item = Box<[u8]>>) -> Box<[u8]> {
 }
 #[must_use]
 pub fn live_chip_record() -> w::Chip {
-    owner_chip_records().into_iter().next().expect("waiting phase fixture")
+    owner_waiting_chip_record()
 }
 #[must_use]
 pub fn live_budget_record() -> w::Budget {
@@ -81,9 +81,13 @@ pub fn phases_record() -> w::PhaseCounts {
 }
 #[must_use]
 pub fn task_line_record() -> w::TaskLine {
+    task_line_record_with_chip(live_chip_record())
+}
+#[must_use]
+pub fn task_line_record_with_chip(chip: w::Chip) -> w::TaskLine {
     w::TaskLine {
         parts: List::with_capacity(0),
-        chip: live_chip_record(),
+        chip,
         project: 7,
         tracked: Some(19),
         label: 0,

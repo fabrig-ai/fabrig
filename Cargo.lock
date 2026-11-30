@@ -1349,6 +1349,7 @@ dependencies = [
  "jig-domain-accounts",
  "jig-domain-authority",
  "jig-domain-contract",
+ "jig-domain-core",
  "jig-domain-core-vocabulary",
  "jig-domain-link",
  "jig-domain-notes",
@@ -2570,7 +2571,6 @@ name = "jig-test-connector"
 version = "0.0.0"
 dependencies = [
  "jig-domain-contract",
- "jig-domain-link",
  "skein-lib",
 ]
 
@@ -7319,11 +7319,15 @@ dependencies = [
  "jig-domain-notes",
  "jig-domain-people",
  "jig-domain-tasks",
+ "jig-test-profile",
+ "skein-codec",
  "skein-lib",
  "temper-client-protocol-wire",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-store",
+ "temper-engine-step-kit",
+ "temper-limits-fixtures",
 ]
 
 [[package]]
@@ -7394,6 +7398,7 @@ dependencies = [
  "smith-domain-tools",
  "smith-protocol-channel",
  "smith-transcript",
+ "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-tools",
  "temper-config-shell",
@@ -7920,6 +7925,7 @@ dependencies = [
  "skein-lib",
  "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
  "temper-engine-domain-limits",
  "temper-engine-domain-store",
  "temper-limits-fixtures",

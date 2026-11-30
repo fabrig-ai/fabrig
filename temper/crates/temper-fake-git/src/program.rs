@@ -6,7 +6,7 @@ use skein_io::kernel::{self as k, Complete, Done, Exit, Fd, Op, OpenHow, Submit}
 use skein_lib::{Queue, Time, Token, Wall};
 use skein_shell::Host;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use temper_worker_protocol_git::invocation::Command;
+use temper_worker_protocol_git::{copies, invocation::Command};
 
 #[derive(Debug)]
 enum Job {
@@ -109,7 +109,6 @@ impl<T: Transport> Git<T> {
                 jobs.push_back(Job::Input(*pipes.get(&0).expect("git stdin")));
             }
             match &checked.command {
-                Command::Copy(..) => unreachable!("copy sequences use real git fixtures"),
                 Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
                 Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
                 Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) => {
@@ -152,7 +151,11 @@ impl<T: Transport> Git<T> {
                     Some(directory) => Job::Scan(directory.to_vec()),
                     None => Job::Metadata(checked.at.to_vec()),
                 }),
-                Command::CheckOut { .. } | Command::Clean | Command::Merge { .. } | Command::Add => {
+                Command::CheckOut { .. }
+                | Command::Clean
+                | Command::Copy(copies::Command::Clean)
+                | Command::Merge { .. }
+                | Command::Add => {
                     jobs.push_back(Job::Scan(checked.at.to_vec()));
                     if let Some(directory) = &checked.git_dir
                         && directory.as_ref() != checked.at.as_ref()
@@ -160,6 +163,7 @@ impl<T: Transport> Git<T> {
                         jobs.push_back(Job::Scan(directory.to_vec()));
                     }
                 }
+                Command::Copy(..) => unreachable!("copy sequences use real git fixtures"),
             }
         }
         let mut checkout = Checkout::new();
@@ -206,7 +210,7 @@ impl<T: Transport> Git<T> {
                 unreachable!("not admitted by fake git")
             }
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
-            Command::Clean | Command::Add | Command::SnapshotReset { .. } => {
+            Command::Clean | Command::Copy(copies::Command::Clean) | Command::Add | Command::SnapshotReset { .. } => {
                 name == b"temper-index" || name == b"temper-conflicts"
             }
             Command::CheckOut { .. } | Command::Merge { .. } => {

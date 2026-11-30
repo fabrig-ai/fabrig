@@ -495,6 +495,8 @@ impl Composition {
                 link::Event::Lost { exchange } => jig_client::Event::Lost { exchange },
                 link::Event::Streamed { message } => jig_client::Event::Streamed { message },
                 link::Event::StreamGone => jig_client::Event::StreamGone,
+                link::Event::StreamLetGo => jig_client::Event::StreamLetGo,
+                link::Event::StreamResume => jig_client::Event::StreamResume,
                 link::Event::AskLink
                 | link::Event::AskApproval { .. }
                 | link::Event::ReadApproval { .. }
@@ -643,38 +645,46 @@ impl Composition {
         self.exchanges.retain(|_, (owner, _)| *owner != client);
     }
 
-    fn core(&mut self, transport: &mut Transport, mut event: core::Event) {
+    fn core(&mut self, transport: &mut Transport, mut event: core::engine::party::In) {
         // Only unlinked clients need the harness's typed reply and watch routes.
         // Linked clients correlate the component's wire replies in their own link.
-        if let core::Event::SignIn { reply_to, identity, .. } = &mut event
+        if let core::engine::party::In::SignIn { reply_to, identity, .. } = &mut event
             && let token = reply_token(reply_to)
             && let Some(client) = self.approval_signers.remove(&token)
         {
             self.signing_identities.insert(client, identity.clone());
             transport.route_reply(token, Reply::SignIn { client });
-        } else if let core::Event::People(people::Event::Whose { reply_to, .. }) = &mut event
+        } else if let core::engine::party::In::Whose { reply_to, .. } = &mut event
             && let Some(Reply::SignIn { client }) = self.pending_reply.take()
         {
             let token = reply_token(reply_to);
             self.approval_signers.insert(token, client);
             transport.route_reply(token, Reply::SignIn { client });
-        } else if let core::Event::SignIn { reply_to, .. }
-        | core::Event::People(people::Event::SignOut { reply_to, .. }) = &mut event
+        } else if let core::engine::party::In::SignIn { reply_to, .. }
+        | core::engine::party::In::SignOut { reply_to, .. } = &mut event
         {
             if let Some(reply) = self.pending_reply.take() {
                 transport.route_reply(reply_token(reply_to), reply);
             }
-        } else if let core::Event::Act { act, .. } = &mut event
+        } else if let core::engine::party::In::Act { act, .. } = &mut event
             && let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = &mut act.by
         {
             if let Some(reply) = self.pending_reply.take() {
                 transport.route_reply(reply_token(reply_to), reply);
             }
-        } else if let core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. } = &mut event {
+        } else if let core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, .. }, .. } =
+            &mut event
+        {
             if let Some(route) = self.pending_reply.take() {
                 transport.route_reply(reply_token(reply), route);
             }
-        } else if let core::Event::Watch { watcher, sign_in, subject: core::documents::Watched::Frame, .. } = &event {
+        } else if let core::engine::party::In::Watch {
+            watcher,
+            sign_in,
+            subject: core::documents::Watched::Frame,
+            ..
+        } = &event
+        {
             let implicit = self.pending_stream_me.iter().position(|client| {
                 !transport.is_bound(*client) || transport.sign_in(*client).is_none_or(|value| value == *sign_in)
             });
@@ -691,14 +701,18 @@ impl Composition {
             if let Some((client, native, subject)) = route {
                 transport.route_watch(*watcher, client, native, subject);
             }
-        } else if let core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } = &event {
+        } else if let core::engine::party::In::Watch { watcher, .. }
+        | core::engine::party::In::WatchRun { watcher, .. } = &event
+        {
             if let Some((client, native, subject)) = self.pending_watch.take() {
                 transport.route_watch(*watcher, client, native, subject);
             }
-        } else if let core::Event::Unwatch { watcher } = &event {
+        } else if let core::engine::party::In::Unwatch { watcher } = &event {
             transport.end_watch(*watcher);
         }
-        let watcher = if let core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } = &event {
+        let watcher = if let core::engine::party::In::Watch { watcher, .. }
+        | core::engine::party::In::WatchRun { watcher, .. } = &event
+        {
             Some(*watcher)
         } else {
             None
@@ -844,7 +858,7 @@ impl Composition {
     }
     fn request(&mut self, request: Request, transport: &mut Transport) {
         match request {
-            Request::Core(event) => self.core(transport, *event),
+            Request::Party(event) => self.core(transport, *event),
             Request::Application(request) => self.application(request, transport),
             Request::Transport(message) => match message {
                 clients::ToTransport::Public { .. } => unreachable!("signed-in client sends no public reads"),

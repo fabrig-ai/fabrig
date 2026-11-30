@@ -14,6 +14,7 @@ mod settings;
 mod shared;
 mod turn_read;
 mod watch_digest;
+mod watch_resume;
 
 mod fuzzy {
     mod client;

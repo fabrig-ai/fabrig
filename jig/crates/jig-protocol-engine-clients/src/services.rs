@@ -233,11 +233,13 @@ impl Component {
                             carried: Some(core::Carried { number, digest: carried_digest }),
                         })
                     }
-                    CarriedRequest::AccountKey { act, digest } => Request::Core(Box::new(core::Event::Act {
-                        act,
-                        carrying: Some(core::Carrying::Key(core::Carried { number, digest })),
-                        models: Box::new([]),
-                    })),
+                    CarriedRequest::AccountKey { act, digest } => {
+                        Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Act {
+                            act,
+                            carrying: Some(core::Carrying::Key(core::Carried { number, digest })),
+                            models: Box::new([]),
+                        }))
+                    }
                 };
                 self.pending
                     .exchanges
@@ -270,7 +272,7 @@ impl Component {
             name: Box::new([]),
         };
         self.pending.exchanges.insert(exchange, Waiting::Core { held: None }).expect("same get slot");
-        out.push(Request::Core(Box::new(core::Event::SignIn {
+        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(exchange),

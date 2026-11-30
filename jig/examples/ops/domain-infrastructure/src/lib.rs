@@ -52,7 +52,7 @@ pub use boundary::{
     ProcedureSignal, ProcedureState, Purpose, Record, RecordKey, Recovery, Request, Resource, ResourceRole,
     RestartStage, Service, ServiceFact, StepDecision, SystemEvent, SystemRequest, TEAR_DOWN_CODE,
 };
-pub use domain::{Domain, fire_system, next_deadline, procedure_outcome, split, step_system};
+pub use domain::{Domain, fire_system, next_deadline, procedure_outcome, step_system};
 pub use limits::{Limits, Vocabulary, valid};
 pub use port::{fire, step};
 pub use spec::{EffectKind, Executor, Holding, Kind, Parameter, Spec, effect_kinds, hold_kinds, holdings, procedure};

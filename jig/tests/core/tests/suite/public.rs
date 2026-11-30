@@ -81,7 +81,7 @@ fn a_members_set_visibility_is_refused() {
         panic!("public projects")
     };
     assert!(projects.projects.is_empty());
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
     })));
@@ -174,7 +174,6 @@ fn another_public_projects_task_is_unknown_under_this_projects_identifier() {
     limits.core.authority.projects = 2;
     limits.core.people.projects = 3;
     limits.core.people.initial_owners = 2;
-    limits.public_reads = 2;
     limits.public_watermark = 4;
     let first = config.core.seed_projects.into_vec().pop().expect("seed project");
     let second = core::SeedProject { number: 2, name: "Another public project".into(), policy: first.policy.clone() };
@@ -201,6 +200,7 @@ fn another_public_projects_task_is_unknown_under_this_projects_identifier() {
             jig_domain_contract::requests::ApplicationScope::Project(project),
             jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
         )),
+        observe_public: true,
         ..Setup::default()
     });
     let task = world.assignments[0].0;
@@ -241,29 +241,40 @@ fn a_deleted_public_project_is_unknown_from_its_deletions_decision() {
 }
 
 #[test]
-fn the_public_watermark_and_the_cores_public_reads_refuse_a_public_read_and_admit_a_signed_in_one() {
-    for (watermark, reads) in [(1, 2), (4, 1)] {
-        let mut world = story::bounded_world(story::SEEDS[0], false, watermark, reads);
+fn the_public_watermark_alone_refuses_public_reads_and_does_not_refuse_signed_in_reads() {
+    for (watermark, busy) in [(1, 1), (4, 0)] {
+        let mut world = story::bounded_world(story::SEEDS[0], false, watermark);
         story::visibility(&mut world, 51, true);
         world.manual = true;
         world.public_offer(story::event(500, story::read(2, None)));
         world.public_offer(story::event(501, story::read(2, None)));
         let signed = world.session();
-        world.public_offer(root::Event::Core(core::Event::Read {
+        world.public_offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(502)), sign_in: signed },
             read: core::reads::Read::Project { project: 99 },
-        }));
+        })));
         world.drain();
+        let answers: Vec<_> = world
+            .released
+            .iter()
+            .filter_map(|out| {
+                if let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::PublicRead {
+                    answer,
+                    ..
+                })) = out
+                {
+                    Some(answer)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(answers.len(), 2, "one answer per public read");
+        assert_eq!(answers.iter().filter(|answer| ***answer == PublicAnswer::Busy).count(), busy);
         assert!(world.released.iter().any(|out| matches!(
             out,
-            root::Request::Deliver(root::Delivery::Core(core::Held::PublicRead { answer: PublicAnswer::Busy, .. }))
+            root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Read { .. }))
         )));
-        assert!(
-            world
-                .released
-                .iter()
-                .any(|out| matches!(out, root::Request::Deliver(root::Delivery::Core(core::Held::Read { .. }))))
-        );
         world.released.clear();
         world.manual = false;
     }

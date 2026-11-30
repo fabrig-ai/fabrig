@@ -523,6 +523,7 @@ fn decisions_say_the_options_words() {
                     why: decision(1).why,
                     overturned: false,
                     reach: decision(1).reach,
+                    facts: None,
                 },
                 DecisionView {
                     number: 3,
@@ -533,6 +534,7 @@ fn decisions_say_the_options_words() {
                     why: decision(3).why,
                     overturned: true,
                     reach: decision(3).reach,
+                    facts: None,
                 },
             ]),
             asked: Box::new([]),

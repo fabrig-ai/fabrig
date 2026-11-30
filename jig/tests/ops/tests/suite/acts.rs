@@ -16,7 +16,7 @@ fn provisioning(granted: bool) -> Harness<Ops> {
 fn provisioning_with(config: &Config) -> Harness<Ops> {
     let mut world = Harness::<Ops>::new(config.clone(), 915);
     world.drain().expect("ops startup");
-    world.send(root::Event::Core(core::Event::SignIn {
+    world.send(root::Event::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(Token::new(601)),
@@ -29,9 +29,11 @@ fn provisioning_with(config: &Config) -> Harness<Ops> {
     world.drain().expect("the configured developer owner signs in");
     let pool =
         world.systems.infrastructure(infra::SystemRequest::Pool { pool: infra::Pool(b"staging".as_slice().into()) });
-    world.send(root::Event::Infrastructure(infra::Event::System(pool)));
+    for event in pool {
+        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+    }
     world.drain().expect("the staging pool reports its available slots");
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = {
                 let intent = chat(b"@environment_close");

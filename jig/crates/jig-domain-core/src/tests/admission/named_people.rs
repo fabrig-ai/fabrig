@@ -120,12 +120,12 @@ fn raw_writers_refuse_unknown_people_before_any_child_changes() {
             while let Some(request) = out.pop() {
                 match request {
                     Request::Now(now) => {
-                        if let Now::RequestRefused { problem, .. } = *now {
+                        if let Now::Application(application::Out::RequestRefused { problem, .. }) = *now {
                             refused = Some(problem);
                         }
                     }
                     Request::Write(write) => writes.push(write),
-                    Request::Held(_) | Request::Ask { .. } | Request::ProjectMade { .. } => {}
+                    Request::Held(_) | Request::Ask { .. } => {}
                 }
             }
             if named == PERSON {

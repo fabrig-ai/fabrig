@@ -1,0 +1,1 @@
+Hello is made by ctl on a fresh box at this build, so its role holds charter 17 chat, with work/hello on the box's fake Forgejo and the fake model key as the person's account; its stock ways are read, and task 1 is a chat with its own copy started by ctl chat start with no --template (temper/1/p1). Use it for the copy chat's cases.

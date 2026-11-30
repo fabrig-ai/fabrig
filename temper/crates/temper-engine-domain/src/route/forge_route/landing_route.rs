@@ -6,6 +6,7 @@ use super::{
     append, authority, effect_access, forge, forge_change, landing, resource_name, tasks,
 };
 use forge::LandingHeadTrailers as HeadTrailers;
+use jig_domain_contract::{Up, procedures};
 use temper_engine_domain_translate::prepare;
 
 fn changes(domain: &Domain, env: &Env<Limits>, task: u64) -> Box<[u64]> {
@@ -80,7 +81,7 @@ impl Unavailable {
 
 pub(super) fn wake_member(domain: &mut Domain, change: u64) {
     if let Some(task) = domain.forge.landing_of(change) {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
     }
 }
 
@@ -113,7 +114,7 @@ pub(super) fn lifecycle_saved(domain: &mut Domain, task: &tasks::TaskRecord) {
             None => ended,
         };
         if affected {
-            domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task: owner }));
+            crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task: owner }));
         }
     }
 }
@@ -193,7 +194,7 @@ pub(crate) fn form_landings(domain: &mut Domain, env: &Env<Limits>) -> bool {
     }
     if !domain.forge.landing_held() {
         for (repository, branch) in &trains {
-            if domain.forge.repository_fresh(*repository) && form_train(domain, env, *repository, branch) {
+            if domain.forge.repository_fresh(*repository) && form_train(domain, env, *repository, branch, &trains) {
                 return true;
             }
         }
@@ -207,11 +208,21 @@ pub(super) fn start_landing(domain: &mut Domain, env: &Env<Limits>, task: u64) {
     let Some(change) = domain.forge.change(task) else { return };
     let repository = change.repository;
     let branch = change.base.clone();
-    form_train(domain, env, repository, &branch);
+    let trains = domain.forge.waiting_trains();
+    form_train(domain, env, repository, &branch, &trains);
 }
 
-fn form_train(domain: &mut Domain, env: &Env<Limits>, repository: skein_forge::api::Repository, branch: &[u8]) -> bool {
-    if !domain.forge.settling_changes(repository, branch, 1).is_empty()
+fn form_train(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    repository: skein_forge::api::Repository,
+    branch: &[u8],
+    trains: &[(skein_forge::api::Repository, Box<[u8]>)],
+) -> bool {
+    // Selection is empty while the train is occupied. No dependency unit
+    // can change that verdict, and admitting an empty selection does nothing.
+    if !domain.forge.train_free(repository, branch)
+        || !domain.forge.settling_changes(repository, branch, 1).is_empty()
         || domain.forge.probing_train(repository, branch)
     {
         return false;
@@ -228,8 +239,8 @@ fn form_train(domain: &mut Domain, env: &Env<Limits>, repository: skein_forge::a
     let mut excluded = List::with_capacity(env.limits.forge.changes);
     let Some(repo) = domain.forge.repository(repository) else { return false };
     let project = repo.project;
-    for (provider, base) in domain.forge.waiting_trains() {
-        for candidate in domain.forge.waiting_changes(provider, &base) {
+    for (provider, base) in trains {
+        for candidate in domain.forge.waiting_changes(*provider, base) {
             let Some(task) = domain.engine.core().tasks.task(candidate.task) else { continue };
             let held = match task.phase {
                 tasks::Phase::Active(_) | tasks::Phase::Waiting => false,
@@ -360,22 +371,25 @@ fn create_landing(
         entries: Box::new([]),
     };
     domain.forge_forming = Some((number, None));
-    domain.work.push(Work::Core(jig_domain_core::Event::ConnectorRepair {
-        seed: Box::new(seed),
-        executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: LANDING_CODE },
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: words.into_boxed(),
-            parameters: Box::new([
-                tasks::Parameter::Number { name: 1, value: u64::from(project) },
-                tasks::Parameter::Number { name: 2, value: task },
-            ]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-        holdings: holdings.into_boxed(),
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Repair(Box::new(procedures::Repair {
+            seed,
+            executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: LANDING_CODE },
+            spec: tasks::Spec {
+                job: None,
+                asks: false,
+                words: words.into_boxed(),
+                parameters: Box::new([
+                    tasks::Parameter::Number { name: 1, value: u64::from(project) },
+                    tasks::Parameter::Number { name: 2, value: task },
+                ]),
+                inputs: Box::new([]),
+            },
+            contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
+            holdings: holdings.into_boxed(),
+        })),
+    );
     domain.work.push(Work::LandingAdmission { row, names: names.into_boxed() });
     true
 }
@@ -640,7 +654,7 @@ pub(super) fn landing_decision(
     head_trailers: &[HeadTrailers],
 ) {
     let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
         return;
     };
     if connector != domain.config.forge_connector || code != LANDING_CODE {
@@ -663,11 +677,16 @@ pub(super) fn landing_decision(
             } else {
                 Box::new([])
             };
-            domain.work.push(Work::Tasks(tasks::Event::Cancel {
-                reply_to: super::super::internal(u64::MAX),
-                by: tasks::Party::Deployment { project: domain.forge.landing(task).expect("landing").landing.project },
-                operation: tasks::Cancel { task, reason, grace: None, message: None },
-            }));
+            crate::route::forge_procedure(
+                domain,
+                procedures::Up::Control {
+                    reply: super::super::internal(u64::MAX),
+                    by: tasks::Party::Deployment {
+                        project: domain.forge.landing(task).expect("landing").landing.project,
+                    },
+                    control: procedures::Control::Cancel(tasks::Cancel { task, reason, grace: None, message: None }),
+                },
+            );
             (waiting, false)
         }
         landing::Decision::Prepare { .. } => {
@@ -709,14 +728,14 @@ pub(super) fn landing_decision(
     if let landing::Decision::Finish | landing::Decision::Cancel | landing::Decision::End(_) = choice {
         wake_train_ready(domain, env, task);
     } else if wake {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
     }
 }
 
 // A landing ends for its train alone (domain/landing.md, 4.2, and domain/landing-turn.md, 2).
 fn wake_train_ready(domain: &mut Domain, env: &Env<Limits>, task: u64) {
     for change in domain.forge.waiting_after_landing(task, env.limits.forge.changes) {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task: change }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task: change }));
     }
 }
 
@@ -934,7 +953,7 @@ pub(super) fn tell_change(domain: &mut Domain, env: &Env<Limits>, change: u64, w
     let Some(row) = domain.forge.change(change) else { return };
     let Some(goal) = row.goal else { return };
     let words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), b"...");
-    if let Some(event) = domain.engine.core_mut().connector_news(goal, 0, tasks::NewsClass::Kept, words, env.wall) {
-        domain.work.push(Work::Tasks(event));
+    if let Some(up) = domain.engine.core_mut().connector_news(goal, 0, tasks::NewsClass::Kept, words, env.wall) {
+        crate::route::forge_up(domain, Up::Topics(up));
     }
 }

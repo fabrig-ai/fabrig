@@ -113,14 +113,14 @@ fn a_me_watch_opens_on_the_small_profile() {
     let mut peer = Peer::signed_in(&settings, sign_in);
     let stream = peer.open_stream();
     let (exchange, event) = peer.request_watch_event(stream, &fixtures::me_subject());
-    let core::Event::Watch { watcher, window, .. } = &event else { panic!("frame watch") };
+    let core::engine::party::In::Watch { watcher, window, .. } = &event else { panic!("frame watch") };
     assert_eq!(window.rows, 4, "Small");
     let watcher = *watcher;
-    let mut out = core::step(&mut core, &env, event);
+    let mut out = core::step(&mut core, &env, core::Event::Party(event));
     let mut delivered = false;
     while let Some(request) = out.pop() {
         if let core::Request::Held(value) = request
-            && let core::Held::Delivery { document, .. } = *value
+            && let core::Held::Party(core::engine::party::Out::Delivery { document, .. }) = *value
         {
             peer.event(jig_protocol_engine_clients::Event::Admitted { watcher });
             peer.event(jig_protocol_engine_clients::Event::Delivery { watcher, document });
@@ -349,7 +349,8 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
     use jig_domain_accounts as accounts;
     use jig_domain_people as people;
     use skein_lib::{ReplyTo, Token};
-    let (mut core, env, sign_in) = fixtures::signed_small_core();
+    let (mut engine, env, sign_in) = fixtures::signed_small_engine();
+    let core = engine.core_mut();
     let party = core.people.person(sign_in, env.now, env.wall).expect("signed party");
     core.accounts = accounts::Domain::new(
         &env.limits.accounts,
@@ -368,27 +369,30 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
             }]),
         },
     );
-    drop(core::step(&mut core, &env, core::Event::Account(accounts::Event::Want)));
+    let mut out = skein_lib::Queue::uncapped();
+    core::engine::step(&mut engine, &env, core::engine::In::Account(accounts::Event::Want), &mut out);
+    drop(out);
+    let core = engine.core_mut();
     let mut peer = Peer::signed_in(&fixtures::settings(), sign_in);
     let stream = peer.open_stream();
     let subject = w::Subject::Terminal(w::SubjectTerminal { terminal: 7 });
     let (_, event) = peer.request_watch_event(stream, &subject);
-    let core::Event::Watch { watcher, .. } = &event else { panic!("terminal watch") };
+    let core::engine::party::In::Watch { watcher, .. } = &event else { panic!("terminal watch") };
     let watcher = *watcher;
-    let mut out = core::step(&mut core, &env, event);
+    let mut out = core::step(core, &env, core::Event::Party(event));
     while let Some(request) = out.pop() {
         if let core::Request::Held(held) = request
-            && let core::Held::Delivery { document, .. } = *held
+            && let core::Held::Party(core::engine::party::Out::Delivery { document, .. }) = *held
         {
             peer.event(jig_protocol_engine_clients::Event::Admitted { watcher });
             peer.event(jig_protocol_engine_clients::Event::Delivery { watcher, document });
         }
     }
     assert_eq!(core.accounts.terminal_count(party), 1);
-    while let Some(event) = peer.take_core() {
-        drop(core::step(&mut core, &env, event));
+    while let Some(event) = peer.take_party() {
+        drop(core::step(core, &env, core::Event::Party(event)));
     }
-    let ask = |key, change| core::Event::Act {
+    let ask = |key, change| core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(77)), sign_in, key: [key; 16] },
             jig_domain_contract::requests::ApplicationScope::Own,
@@ -398,19 +402,22 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
         models: Box::new([]),
     };
     let mut out = core::step(
-        &mut core,
+        core,
         &env,
-        ask(41, people::AccountChange::LoginProgram { provider: 1, name: b"work".as_slice().into() }),
+        core::Event::Party(ask(
+            41,
+            people::AccountChange::LoginProgram { provider: 1, name: b"work".as_slice().into() },
+        )),
     );
-    assert!(out.iter().any(|request| matches!(request, core::Request::Held(held) if matches!(held.as_ref(), core::Held::PeopleReply { reply: people::Reply::Outcome(people::Outcome::AccountLoginAsked { number: 1 }), .. }))));
+    assert!(out.iter().any(|request| matches!(request, core::Request::Held(held) if matches!(held.as_ref(), core::Held::Party(core::engine::party::Out::Reply { reply: people::Reply::Outcome(people::Outcome::AccountLoginAsked { number: 1 }), .. })))));
     assert!(core.accounts.lending(party).is_some());
     peer.cut_stream(stream);
     let mut unwatch = false;
-    while let Some(event) = peer.take_core() {
-        if matches!(&event, core::Event::Unwatch { watcher: found } if *found == watcher) {
+    while let Some(event) = peer.take_party() {
+        if matches!(&event, core::engine::party::In::Unwatch { watcher: found } if *found == watcher) {
             unwatch = true;
         }
-        drop(core::step(&mut core, &env, event));
+        drop(core::step(core, &env, core::Event::Party(event)));
     }
     assert!(unwatch, "stream loss reaches the core even with a delivery outstanding");
     assert_eq!(core.accounts.terminal_count(party), 0);
@@ -420,17 +427,22 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
         Some(accounts::LentEnd { number: 1, end: accounts::LoginEnd::NotFinished { exit: None } })
     );
     out = core::step(
-        &mut core,
+        core,
         &env,
-        ask(42, people::AccountChange::LoginEnded { number: 1, exit: people::LoginExit::Exited { code: 0 } }),
+        core::Event::Party(ask(
+            42,
+            people::AccountChange::LoginEnded { number: 1, exit: people::LoginExit::Exited { code: 0 } },
+        )),
     );
-    assert!(out.iter().any(|request| matches!(request, core::Request::Held(held) if matches!(held.as_ref(), core::Held::PeopleReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::NotLending) })), .. }))));
+    assert!(out.iter().any(|request| matches!(request, core::Request::Held(held) if matches!(held.as_ref(), core::Held::Party(core::engine::party::Out::Reply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::NotLending) })), .. })))));
 }
 
 fn opening_me(peer: &mut Peer) -> (skein_lib::Token, skein_lib::Token) {
     let socket =
         peer.request_stream_target(format!("/jig/v1/stream?version={}", jig_client_protocol_wire::VERSION).as_bytes());
-    let core::Event::Watch { watcher, sign_in, subject, .. } = peer.take_core().expect("stream's me watch") else {
+    let core::engine::party::In::Watch { watcher, sign_in, subject, .. } =
+        peer.take_party().expect("stream's me watch")
+    else {
         panic!("me watch");
     };
     assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);
@@ -475,7 +487,7 @@ fn an_unserved_or_absent_version_keeps_the_hello_alone_and_watch_zero_free() {
         let socket = peer.request_stream_target(target);
         let stream = peer.remember_stream(socket);
         assert_eq!(peer.stream_records(socket), vec![hello(stream)]);
-        assert!(peer.take_core().is_none(), "no implicit me watch");
+        assert!(peer.take_party().is_none(), "no implicit me watch");
         let watcher = peer.open_watch(stream, &fixtures::me_subject());
         peer.release_delivery(watcher, fixtures::me_document(7));
         assert_eq!(peer.events(stream).last(), Some(&frame(1, 7)));
@@ -488,7 +500,7 @@ fn a_stream_query_is_exactly_one_decimal_u32_version() {
         let target = format!("/jig/v1/stream?version={query}");
         let socket = peer.request_stream_target(target.as_bytes());
         assert_eq!(peer.response(socket), (Some(400), b"".as_slice()), "{query}");
-        assert!(peer.take_core().is_none());
+        assert!(peer.take_party().is_none());
     }
     let mut peer = Peer::signed_in(&fixtures::settings(), fixtures::FIRST_SIGN_IN);
     let socket = peer.request_stream_target(b"/jig/v1/stream?other=28");
@@ -523,7 +535,7 @@ fn a_sign_in_ended_before_opened_is_an_http_401() {
 fn a_served_stream_takes_one_watch_of_the_small_stream_room() {
     let mut peer = Peer::signed_in(&fixtures::settings(), fixtures::FIRST_SIGN_IN);
     let (stream, _) = opened_me(&mut peer);
-    while peer.take_core().is_some() {}
+    while peer.take_party().is_some() {}
     for _ in 1..fixtures::limits().watches_per_stream {
         peer.open_watch(stream, &fixtures::me_subject());
     }
@@ -561,23 +573,23 @@ fn a_stream_refused_me_by_the_full_small_party_room_is_an_empty_409() {
         drop(core::step(
             &mut core,
             &env,
-            core::Event::Watch {
+            core::Event::Party(core::engine::party::In::Watch {
                 watcher: skein_lib::Token::new(u64::from(name) + 1000),
                 sign_in,
                 subject: core::documents::Watched::Frame,
                 window: core::documents::Window { rows: 4, after: None },
-            },
+            }),
         ));
     }
     let mut peer = Peer::signed_in(&fixtures::settings(), sign_in);
     let socket =
         peer.request_stream_target(format!("/jig/v1/stream?version={}", jig_client_protocol_wire::VERSION).as_bytes());
-    let event = peer.take_core().expect("stream watch");
-    let mut out = core::step(&mut core, &env, event);
+    let event = peer.take_party().expect("stream watch");
+    let mut out = core::step(&mut core, &env, core::Event::Party(event));
     let Some(core::Request::Now(now)) = out.pop() else {
         panic!("party room refusal");
     };
-    let core::Now::WatchRefused { watcher, why } = *now else {
+    let core::Now::Party(core::engine::party::Out::WatchRefused { watcher, why }) = *now else {
         panic!("party room full");
     };
     assert_eq!(why, core::WatchRefusal::Busy);

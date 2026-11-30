@@ -1,4 +1,4 @@
-//! Connector-owned facts and exact verdicts (domain/connectors.md, section 7).
+//! Connector-owned facts, verdicts and drift (domain/connectors.md, sections 7 and 11).
 use skein_lib::{Env, List, Queue, Token};
 
 use crate::domain::{Domain, resource_spec};
@@ -11,6 +11,18 @@ pub(crate) struct Question {
     pub(crate) state: u64,
 }
 
+/// The latest fact and, until its news arrives, the state before the first external settlement.
+#[derive(Debug)]
+pub(crate) struct Kept {
+    fact: Fact,
+    baseline: Option<Baseline>,
+}
+
+#[derive(Debug)]
+struct Baseline {
+    state: Option<u64>,
+}
+
 pub(crate) fn requirement(domain: &Domain, number: u16) -> Option<crate::RequirementSpec> {
     for spec in &domain.config.requirements {
         if spec.number == number {
@@ -21,12 +33,10 @@ pub(crate) fn requirement(domain: &Domain, number: u16) -> Option<crate::Require
 }
 
 pub(crate) fn current(domain: &Domain, path: &Path) -> Option<Fact> {
-    for (resource, fact) in &domain.facts {
-        if resource == path {
-            return Some(*fact);
-        }
+    match domain.facts.get(path) {
+        Some(kept) => Some(kept.fact),
+        None => None,
     }
-    None
 }
 
 pub(crate) fn verdict(domain: &Domain, env: &Env<Limits>, question: &Question) -> Verdict {
@@ -78,7 +88,7 @@ pub(crate) fn judge(
     }
 }
 
-pub(crate) fn fact(
+pub(crate) fn settle(
     domain: &mut Domain,
     env: &Env<Limits>,
     resource: Path,
@@ -86,24 +96,22 @@ pub(crate) fn fact(
     origin: Origin,
     out: &mut Queue<Request>,
 ) {
-    let (crate::SystemEvent::Settle { resource, fact }, rest) = crate::split(domain, resource, fact, origin) else {
-        unreachable!("a split always keeps its admitted settlement");
-    };
-    settle(domain, env, resource, fact, out);
-    if let Some(crate::SystemEvent::Drift { resource, from }) = rest {
-        drift(domain, env, resource, from, out);
-    }
-}
-
-pub(crate) fn settle(domain: &mut Domain, env: &Env<Limits>, resource: Path, fact: Fact, out: &mut Queue<Request>) {
-    if resource_spec(&domain.config, &resource).is_none()
-        || domain.facts.len() >= env.limits.facts && !domain.facts.contains_key(&resource)
-    {
+    if resource_spec(&domain.config, &resource).is_none() {
         return;
     }
-    let old = domain.facts.insert(resource.clone(), fact).expect("fact capacity checked");
-    if old == Some(fact) {
-        return;
+    if let Some(kept) = domain.facts.get_mut(&resource) {
+        if origin == Origin::Other && kept.baseline.is_none() {
+            kept.baseline = Some(Baseline { state: kept.fact.state });
+        }
+        if kept.fact == fact {
+            return;
+        }
+        kept.fact = fact;
+    } else {
+        if domain.facts.len() >= env.limits.facts {
+            return;
+        }
+        domain.facts.insert(resource.clone(), Kept { fact, baseline: None }).expect("fact capacity checked");
     }
     out.push(Request::Changed { resource: resource.clone() });
     let mut answered: List<Token> = List::with_capacity(env.limits.judges);
@@ -121,9 +129,10 @@ pub(crate) fn settle(domain: &mut Domain, env: &Env<Limits>, resource: Path, fac
     }
 }
 
-pub(crate) fn drift(domain: &Domain, env: &Env<Limits>, resource: Path, from: Option<u64>, out: &mut Queue<Request>) {
-    let Some(fact) = current(domain, &resource) else { return };
-    if fact.state == from {
+pub(crate) fn drift(domain: &mut Domain, env: &Env<Limits>, resource: Path, out: &mut Queue<Request>) {
+    let Some(kept) = domain.facts.get_mut(&resource) else { return };
+    let Some(baseline) = kept.baseline.take() else { return };
+    if kept.fact.state == baseline.state {
         return;
     }
     let mut tasks: List<u64> = List::with_capacity(env.limits.tasks);

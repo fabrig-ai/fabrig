@@ -62,6 +62,22 @@ fn stock_items_stay_within_the_stock_numbers() {
 }
 
 #[test]
+fn stock_brings_only_the_copy_chat_executors() {
+    use jig_domain_authority::Executor;
+    use temper_engine_domain_forge::{FINISH_KIND, HEAD_KIND};
+
+    let mut engine = engine(&generated());
+    let defaults = crate::stock::Given::Stock.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).unwrap();
+    let expected = [Executor::Charter(17), Executor::Job(FINISH_KIND), Executor::Job(HEAD_KIND)];
+    assert_eq!(defaults.brought.as_ref(), &expected);
+    for executor in &expected {
+        assert!(crate::stock::DELEGATED_EXECUTORS.contains(executor));
+    }
+    config::pass(&mut engine, defaults).unwrap();
+    assert_eq!(config::core(&engine, [3; 16], 11).defaults.brought.as_ref(), &expected);
+}
+
+#[test]
 fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     use jig_domain_core::settings::{CharterCapabilities, Current, Edit, Item, Overlay, Setting, Value};
     use jig_domain_tasks::{Tools, WakePolicy};
@@ -1519,7 +1535,7 @@ fn stock_and_init_admit_the_landing_procedure_and_its_effects() {
 #[expect(clippy::too_many_lines, reason = "stock startup precedes the zero-budget landing's prepare step")]
 fn a_stock_landing_can_start_its_prepare_job() {
     use jig_domain_core::{
-        Delegate, Event, ProcedureStep, StepEnd,
+        Delegate, ProcedureStep, StepEnd,
         engine::{Engine, In, Out, step},
     };
     use jig_domain_tasks as tasks;
@@ -1556,29 +1572,39 @@ fn a_stock_landing_can_start_its_prepare_job() {
         };
     }
     let mut out = Queue::uncapped();
-    step(&mut jig, &env, In::Core(Event::Period { project: 1, period: 1, budget: 1000, next: None }), &mut out);
+    step(
+        &mut jig,
+        &env,
+        In::Application(jig_domain_core::engine::application::In::Period {
+            project: 1,
+            period: 1,
+            budget: 1000,
+            next: None,
+        }),
+        &mut out,
+    );
     drop(out);
     let seed = jig.core_mut().procedure_seed(1).expect("landing seed");
     let task = seed.number();
     let mut out = Queue::uncapped();
-    step(
-        &mut jig,
-        &env,
-        In::Core(Event::ConnectorRepair {
-            seed: Box::new(seed),
-            executor: tasks::Executor::Procedure { connector: 1, code: 3 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: b"Land Update README".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: prepare.result },
-            holdings: Box::new([]),
-        }),
-        &mut out,
+    let repair = jig_domain_contract::procedures::Repair {
+        seed,
+        executor: tasks::Executor::Procedure { connector: 1, code: 3 },
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: b"Land Update README".as_slice().into(),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: tasks::Contract::Report { words: prepare.result },
+        holdings: Box::new([]),
+    };
+    let input = In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Repair(Box::new(repair))),
     );
+    step(&mut jig, &env, input, &mut out);
     drop(out);
     // The landing has reached prepare with no task budget and no delegate.
     let mut authority = jig.core().tasks.delegation(task).expect("landing authority").authority;

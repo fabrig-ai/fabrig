@@ -603,9 +603,9 @@ A task whose executor is a party, or a role (../model.md, 3.2):
 - **A need's arrival,** told to the application root: when a decision
   makes a need (section 5: a question, a proposal, an escalation or a
   person task; never a result or a conversation's turn) reach a party it
-  did not reach before that decision, the core gives its root
-  `Held::NeedArrived { party, project, task, needs }`, released once the
-  decision is durable, as every held output is:
+  did not reach before that decision, the core gives its root the parties'
+  held `party::Out::NeedArrived { party, project, task, needs }`, released
+  once the decision is durable, as every held output is:
   - *who it reaches:* a need addressed to a person, that person while
     they hold a role in its project; one addressed to a role, each party
     holding that role in its project then; one per party, so a need

@@ -91,7 +91,7 @@ pub enum Request {
         why: StreamFailure,
     },
     Transport(ToTransport),
-    Core(Box<core::Event>),
+    Party(Box<jig_domain_core_vocabulary::engine::party::In>),
     Application(ToApplication),
     Secrets(SecretsRequest),
     Minted {
@@ -183,7 +183,7 @@ pub enum FromApplication {
     Read { reply: ReplyTo, family: u16, record: Option<Box<[u8]>> },
     Delivery { watcher: Token, family: u16, record: Box<[u8]> },
     Undecodable { to: ReplyTo },
-    // The core left a carried value unused (`core::Held::CarriedUnused`):
+    // The core left a carried value unused (`party::Out::CarriedUnused`):
     // erased when this component's own decode kept it (protocol/store/secrets.md).
     Unused { number: u64 },
 }

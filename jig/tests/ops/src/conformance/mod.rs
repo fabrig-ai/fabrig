@@ -19,7 +19,10 @@ use crate::worker::Worker;
 use jig_conformance::referee as r;
 use jig_conformance::{Application, Clock, Input, Output, core::peers};
 use jig_domain_accounts as accounts;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
+use jig_domain_core::engine::application as application_port;
+use jig_domain_core::engine::host::{Assemble, Hosting};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_ops_domain as root;
@@ -185,6 +188,10 @@ fn env(config: &Config, clock: Clock) -> Env<root::Limits> {
     Env { now: Time::from_nanos(clock.now), wall: Wall::from_nanos(clock.now), limits: config.limits }
 }
 
+fn infrastructure_input(event: infra::SystemEvent) -> Input<root::Event> {
+    Input::Event(root::Event::Infrastructure(infra::Event::System(event)))
+}
+
 impl Application for Ops {
     type Domain = root::Domain;
     type Store = Store;
@@ -312,6 +319,7 @@ impl Application for Ops {
             root::Event::Timer(core::Timer::Fleet),
             root::Event::Timer(core::Timer::Account),
             root::Event::Timer(core::Timer::Brief),
+            root::Event::Timer(core::Timer::Answers),
             root::Event::ObservabilityTimer,
             root::Event::InfrastructureTimer,
         ]
@@ -367,23 +375,30 @@ impl Application for Ops {
                 | root::Output::IncidentAssociationRefused { .. }
                 | root::Output::Application { .. }
                 | root::Output::ConnectorLoad(_)
-                | root::Output::CoreLoad(_)
                 | root::Output::Store(_)
-                | root::Output::Core(_)
-                | root::Output::Now(_)
+                | root::Output::Party(_)
+                | root::Output::PartyNow(_)
+                | root::Output::Account(_)
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
                 | root::Output::Read { .. }
                 | root::Output::Host { .. }
                 | root::Output::ToChild(_)
+                | root::Output::Assemble(_)
+                | root::Output::EngineApplication(_)
                 | root::Output::ProjectMade { .. }) => outputs.push(Output::Deliver(Delivery::Root(Box::new(other)))),
             }
         }
         outputs
     }
     fn inbound(peers: &mut Peers, store: &Store, clock: Clock, event: &mut root::Event) -> Result<(), r::Violation> {
-        if let root::Event::Core(event) = event {
-            peers.observer.inbound(|| observations::core_store(store), clock.now, event).map_err(finding)?;
+        if let root::Event::Engine(core::engine::In::Hosting(Hosting::Act { act, .. })) = event
+            && let ops::Actor::Run { call, .. } = act.by
+            && let [op] = act.ops.as_slice()
+        {
+            peers.observer.run_act(|| observations::core_store(store), clock.now, call, op).map_err(finding)?;
+        } else if let root::Event::Party(input) = event {
+            peers.observer.inbound_party(|| observations::core_store(store), clock.now, input).map_err(finding)?;
         }
         if let root::Event::Host { input: core::engine::host::In::Call(call), .. } = event
             && let core::engine::host::Decoded::Act { completion, position, op, .. } = &call.decoded
@@ -417,8 +432,17 @@ impl Application for Ops {
     ) -> Result<Vec<Input<root::Event>>, r::Violation> {
         let delivery = match delivery {
             Delivery::Root(mut root) => {
-                if let root::Output::Core(held) = root.as_mut() {
-                    peers.observer.delivered(clock.now, held).map_err(finding)?;
+                if let root::Output::Party(value) = root.as_mut() {
+                    peers.observer.party_delivered(clock.now, value).map_err(finding)?;
+                } else if let root::Output::Assemble(held @ Assemble::Answer { .. }) = root.as_ref() {
+                    peers.observer.assembled(clock.now, held).map_err(finding)?;
+                } else if let root::Output::EngineApplication(
+                    report @ (jig_domain_core::engine::application::Out::Acted { .. }
+                    | jig_domain_core::engine::application::Out::Drained
+                    | jig_domain_core::engine::application::Out::Restarting { .. }),
+                ) = root.as_ref()
+                {
+                    peers.observer.application_delivered(clock.now, report).map_err(finding)?;
                 }
                 *root
             }
@@ -608,7 +632,7 @@ impl Application for Ops {
                         infra::Effect::Rollback { .. } => panic!("unused story effect"),
                     };
                     let previous = systems.production.observed().len();
-                    let event = systems.infrastructure(call);
+                    let events = systems.infrastructure(call);
                     let applied = match &systems.production.observed()[previous] {
                         production::ObservedEffect::Restart { applied, .. }
                         | production::ObservedEffect::Scale { applied, .. }
@@ -637,48 +661,53 @@ impl Application for Ops {
                             },
                         },
                     });
-                    return Ok(vec![Input::Event(root::Event::Infrastructure(infra::Event::System(event)))]);
+                    return Ok(events.into_iter().map(infrastructure_input).collect());
                 }
-                vec![Input::Event(root::Event::Infrastructure(infra::Event::System(systems.infrastructure(call))))]
+                systems.infrastructure(call).into_iter().map(infrastructure_input).collect()
             }
-            root::Output::Observability(call) => {
-                let event = systems.observability(call);
-                observations::fact(&mut peers.observed, &event);
-                vec![Input::Event(root::Event::Observability(obs::Event::System(event)))]
-            }
-            root::Output::Core(core::Held::CallAnswer { to, key, part }) => {
+            root::Output::Observability(call) => systems
+                .observability(call)
+                .into_iter()
+                .map(|event| {
+                    observations::fact(&mut peers.observed, &event);
+                    Input::Event(root::Event::Observability(obs::Event::System(event)))
+                })
+                .collect(),
+            root::Output::Assemble(Assemble::Answer { to, key, part }) => {
                 if peers.scenario.is_some() {
                     return Ok(Vec::new());
                 }
                 vec![Input::Event(peers.protocol.answer(to, key, &part, true))]
             }
-            root::Output::Now(core::Now::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => peers
-                .protocol
-                .settings_answer(to, key, &core::SettingsAnswer::from_read(*answer).expect("settings answer"))
-                .into_iter()
-                .map(Input::Event)
-                .collect(),
-            root::Output::Now(core::Now::EffectAnswer { to, key, part }) => {
+            root::Output::Assemble(Assemble::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => {
+                peers
+                    .protocol
+                    .settings_answer(to, key, &core::SettingsAnswer::from_read(*answer).expect("settings answer"))
+                    .into_iter()
+                    .map(Input::Event)
+                    .collect()
+            }
+            root::Output::Assemble(Assemble::Effect { to, key, part }) => {
                 if let Some(state) = &mut peers.scenario {
                     state.answer(part);
                     return Ok(Vec::new());
                 }
                 vec![Input::Event(peers.protocol.answer(to, key, &part, false))]
             }
-            root::Output::Now(core::Now::NoteBusy { to, key }) => vec![Input::Event(peers.protocol.busy(to, key))],
-            root::Output::Now(core::Now::SettledCallRefused { to, key, name: _, tool }) => {
+            root::Output::Assemble(Assemble::NoteBusy { to, key }) => vec![Input::Event(peers.protocol.busy(to, key))],
+            root::Output::Assemble(Assemble::Refused { to, key, name: _, tool }) => {
                 vec![Input::Event(peers.protocol.refused(to, key, tool))]
             }
-            root::Output::Now(core::Now::Account(accounts::Request::Component(request))) => {
+            root::Output::Account(accounts::Request::Component(request)) => {
                 peers::account(request, Duration::from_secs(7200))
                     .into_iter()
-                    .map(|event| Input::Event(root::Event::Core(event)))
+                    .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event))))
                     .collect()
             }
-            root::Output::Core(core::Held::Delivery { watcher, .. }) => {
-                vec![Input::Event(root::Event::Core(core::Event::Delivered { watcher }))]
+            root::Output::Party(core::engine::party::Out::Delivery { watcher, .. }) => {
+                vec![Input::Event(root::Event::Party(core::engine::party::In::Delivered { watcher }))]
             }
-            root::Output::Core(core::Held::PeopleReply { mut to, reply }) => {
+            root::Output::Party(core::engine::party::Out::Reply { mut to, reply }) => {
                 let token = std::mem::replace(&mut to, ReplyTo::new(Token::new(0))).into_token();
                 if token.raw() == 100
                     && let people::Reply::SignedIn { person, sign_in, .. } = &reply
@@ -701,7 +730,7 @@ impl Application for Ops {
                 }
                 Vec::new()
             }
-            root::Output::Core(core::Held::Result { task, person, .. }) => {
+            root::Output::Party(core::engine::party::Out::Result { task, person, .. }) => {
                 peers.results.push(task);
                 let _ = person;
                 Vec::new()
@@ -752,10 +781,11 @@ impl Application for Ops {
             }
             root::Output::ApplicationDocument { watcher, document } => {
                 documents::delivered(peers, store, document);
-                vec![Input::Event(root::Event::Core(core::Event::Delivered { watcher }))]
+                vec![Input::Event(root::Event::Party(core::engine::party::In::Delivered { watcher }))]
             }
-            root::Output::Core(
-                core::Held::ApplicationWatchEnded { watcher, .. } | core::Held::WatchEnded { watcher, .. },
+            root::Output::Party(
+                core::engine::party::Out::ApplicationWatchEnded { watcher, .. }
+                | core::engine::party::Out::WatchEnded { watcher, .. },
             ) => {
                 peers.ended_documents.push(watcher.raw());
                 Vec::new()
@@ -763,11 +793,16 @@ impl Application for Ops {
             root::Output::IncidentAssociationRefused { .. } => panic!("owner association refused in conformance story"),
             root::Output::ApplicationRead { .. }
             | root::Output::Read { .. }
-            | root::Output::Core(_)
-            | root::Output::Now(_)
-            | root::Output::CoreLoad(_)
+            | root::Output::Party(_)
+            | root::Output::PartyNow(_)
+            | root::Output::Account(_)
             | root::Output::Store(_)
-            | root::Output::ProjectMade { .. } => Vec::new(),
+            | root::Output::EngineApplication(_)
+            | root::Output::ProjectMade { .. }
+            | root::Output::Assemble(Assemble::Read { .. }) => Vec::new(),
+            root::Output::Assemble(Assemble::Claimed(_) | Assemble::Dropped { .. }) => {
+                unreachable!("assignments are assembled by the root")
+            }
             root::Output::Commit { .. } | root::Output::Stop => unreachable!("harness consumed commit/stop"),
         })
     }
@@ -790,23 +825,20 @@ impl Application for Ops {
                 project: 1,
                 period: 1,
             })))) {
-                events.push(Input::Event(root::Event::Core(core::Event::Period {
-                    project: 1,
-                    period: 1,
-                    budget: 1000,
-                    next: None,
-                })));
+                events.push(Input::Event(root::Event::Engine(core::engine::In::Application(
+                    application_port::In::Period { project: 1, period: 1, budget: 1000, next: None },
+                ))));
             }
             events.extend(
                 peers::account(accounts::ToComponent::Want { account: 1 }, Duration::from_secs(7200))
                     .into_iter()
-                    .map(|event| Input::Event(root::Event::Core(event))),
+                    .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event)))),
             );
         }
         if ready && let Some(up) = peers.party.tick(Time::from_nanos(clock.now)) {
             match up {
                 jig_fake_parties::Up::SignIn { to, provider, subject } => {
-                    events.push(Input::Event(root::Event::Core(core::Event::SignIn {
+                    events.push(Input::Event(root::Event::Party(core::engine::party::In::SignIn {
                         until: None,
                         held: None,
                         reply_to: ReplyTo::new(Token::new(to)),
@@ -836,7 +868,7 @@ impl Application for Ops {
                     )
                     && peers.asked_accept.insert((row.number, proposal.number))
                 {
-                    events.push(Input::Event(root::Event::Core(core::Event::Act {
+                    events.push(Input::Event(root::Event::Party(core::engine::party::In::Act {
                         act: Box::new(jig_domain_contract::ops::Act::one(
                             jig_domain_contract::ops::Actor::Party {
                                 reply: ReplyTo::new(Token::new(200)),
@@ -1013,7 +1045,7 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<O
     let mut standing = config::task_authority(30);
     standing.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Procedure(1)]), tasks: 1, depth: 1 };
-    world.send(root::Event::Core(core::Event::StartRecurring {
+    world.send(root::Event::Engine(core::engine::In::Application(application_port::In::StartRecurring {
         project: 1,
         authority: standing,
         template: tasks::RecurringTemplate {
@@ -1065,7 +1097,7 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<O
                 tracked: None,
             }]),
         },
-    }));
+    })));
     world.drain().unwrap_or_else(|error| panic!("night: {error:?}\n{}", world.trace.join("\n")));
     // A crash after the sent entry may leave a conditional write uncertain.
     // Advance its configured retry bound so lookup and settlement can finish.
@@ -1102,7 +1134,7 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
             b"checkout".as_slice().into(),
         ))]),
     }));
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -1157,7 +1189,9 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
     let refreshed = world.systems.infrastructure(infra::SystemRequest::Service {
         service: infra::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
-    world.send(root::Event::Infrastructure(infra::Event::System(refreshed)));
+    for event in refreshed {
+        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+    }
     world.drain().unwrap_or_else(|error| panic!("result: {error:?}\n{}", world.trace.join("\n")));
     world.advance(1_000_000_000);
     world.drain().expect("read the result");
@@ -1165,7 +1199,9 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
         let refreshed = world.systems.observability(obs::SystemRequest::Facts {
             service: obs::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
         });
-        world.send(root::Event::Observability(obs::Event::System(refreshed)));
+        for event in refreshed {
+            world.send(root::Event::Observability(obs::Event::System(event)));
+        }
         world.drain().expect("incident health after remediation");
     }
     read_report(&mut world, cut);
@@ -1176,12 +1212,16 @@ fn refresh_alert_facts(world: &mut jig_conformance::Harness<Ops>) {
     let refreshed = world.systems.infrastructure(infra::SystemRequest::Service {
         service: infra::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
-    world.send(root::Event::Infrastructure(infra::Event::System(refreshed)));
+    for event in refreshed {
+        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+    }
     let refreshed = world.systems.observability(obs::SystemRequest::Facts {
         service: obs::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
-    observations::fact(&mut world.peers.observed, &refreshed);
-    world.send(root::Event::Observability(obs::Event::System(refreshed)));
+    for event in refreshed {
+        observations::fact(&mut world.peers.observed, &event);
+        world.send(root::Event::Observability(obs::Event::System(event)));
+    }
 }
 
 fn read_report(world: &mut jig_conformance::Harness<Ops>, cut: jig_conformance::Cut) {

@@ -35,7 +35,7 @@ fn a_real_engine_question_offers_exactly_its_admitted_answer_act() {
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::Core(jig_domain_core::Event::run_act(
+        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::run_act(
             jig_domain_core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
             skein_lib::ReplyTo::new(Token::new(9850)),
             1,

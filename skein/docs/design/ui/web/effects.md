@@ -84,11 +84,29 @@
   - **A platform with no tabs** refuses each opening: the trait's default,
     which the worker's takes (`README.md`, section 15), and so does a test's unless it
     says otherwise. A reload ends the hold, and the tab stays as it is.
-- **A hidden tab lets its stream go** a minute after it is hidden (a
-  default, the application's parameter): fetch closes the stream and
-  reports its end, as any drop; an opening while hidden waits until the
-  tab is shown. A browser allows about six connections to one origin
-  over HTTP/1.1, each tab's stream holding one.
+- **A hidden tab keeps its stream where its connection is shared.** As
+  the tab hides, the hidden tab part reads the protocol the browser
+  names for the page's own load, Navigation Timing's `nextHopProtocol`:
+  HTTP/2 or later (`h2`, `h2c`, `h3`, or a draft of `h3`, `h3-` and its
+  number), whose requests to one origin share one connection, keeps the
+  stream, read on and reported as when shown. Any other (`http/1.1`,
+  `http/1.0`), or none (a browser that doesn't say, an entry it doesn't
+  keep), lets the stream go after its delay, a minute by default (the
+  application's parameter): over HTTP/1.1 a browser allows about six
+  connections to one origin, and each tab's stream holds one. Which
+  protocol keeps it is a pure function of the name, tested natively.
+- **A stream let go is not a drop:** fetch closes it and reports it let
+  go, in place of its end, so that the application knows its tab let
+  it go and the connection did not fail. An opening while hidden waits
+  until the tab is shown; an application's own closing drops a held
+  opening, and closes an open stream reported as its end, as before.
+- **Hidden and shown are reported:** the hidden tab part reports each
+  change of the tab's visibility, hidden or shown, through the inbox,
+  by the function the application gives it, a page that starts hidden
+  reported hidden once; an application that gives none hears neither.
+  While the tab is hidden the loop takes every report and steps on it,
+  and builds and applies nothing; the turn that takes shown builds once
+  (`README.md`, 4.2), so the tab draws what it holds at once.
 - **The small store** is the tab's session storage: it survives a reload
   and goes with the tab. Each record and its key are base64 text
   (../../runtime/lib-bytes.md, 1.1), the key under the application's prefix, read whole at

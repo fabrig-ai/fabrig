@@ -8,6 +8,8 @@ use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine;
+use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_link::JobBound;
 use jig_domain_link::{Grant, Hello};
@@ -62,6 +64,8 @@ pub struct Setup {
     pub boot: Boot,
     pub require_assignment: bool,
     pub walking: Option<Scenario>,
+    /// Model public documents from the world's records and check public replies.
+    pub observe_public: bool,
 }
 
 /// Whether startup also signs in a caller and creates its initial task.
@@ -91,6 +95,7 @@ impl Default for Setup {
             boot: Boot::Caller,
             require_assignment: true,
             walking: None,
+            observe_public: false,
         }
     }
 }
@@ -346,14 +351,7 @@ impl World {
         let (now, wall) = self.clocks();
         let mut next =
             engine::next_deadline(self.domain.engine(), now, wall, self.domain.timer_admission(&self.limits));
-        for deadline in self
-            .domain
-            .connector_deadlines()
-            .into_iter()
-            .map(|(_, deadline)| deadline)
-            .chain([self.domain.effect_deadline()])
-            .flatten()
-        {
+        for deadline in self.domain.connector_deadlines().into_iter().filter_map(|(_, deadline)| deadline) {
             let remaining = deadline.as_nanos().saturating_sub(wall.as_nanos());
             let due = Time::from_nanos(now.as_nanos().checked_add(remaining).expect("world deadline fits"));
             next = Some(next.map_or(due, |prior| prior.min(due)));
@@ -384,9 +382,6 @@ impl World {
             if deadline.is_some_and(|deadline| deadline <= wall) {
                 events.push(root::Event::ConnectorTimer { number });
             }
-        }
-        if self.domain.effect_deadline().is_some_and(|deadline| deadline <= wall) {
-            events.push(root::Event::Core(core::Event::EffectDeadline));
         }
         self.send_all(events);
     }
@@ -440,7 +435,8 @@ impl World {
         op: jig_domain_contract::ops::Op,
         carrying: Option<core::Carrying>,
     ) -> root::Event {
-        root::Event::Core(self.domain.core().run_act(key, to, op, carrying).expect("fixture run task"))
+        let project = self.domain.core().tasks.task(key.task).expect("fixture run task").project;
+        root::Event::CoreForTest(core::Event::run_act(key, to, project, op, carrying))
     }
 
     pub fn send(&mut self, event: root::Event) {
@@ -568,7 +564,13 @@ impl World {
                                 | engine_store::In::Census(_)
                         )
                         | root::Event::StartPageRefused { .. }
-                        | root::Event::Engine(_)
+                        | root::Event::Engine(
+                            core::engine::In::Store(_)
+                                | core::engine::In::Connector(..)
+                                | core::engine::In::Host(..)
+                                | core::engine::In::Hosting(_)
+                                | core::engine::In::Resume(_)
+                        )
                 ) {
                     self.observer.inbound(&self.store, self.wall, &mut event)?;
                     if let Some(offers) = &mut self.offers {
@@ -610,9 +612,7 @@ impl World {
                     self.trace.push(format!("output {request:?}"));
                 }
                 match request {
-                    root::Request::Workers(_)
-                    | root::Request::StoreCatalogue { .. }
-                    | root::Request::ClientsCatalogue { .. } => {}
+                    root::Request::Account(accounts::Request::Closed) => {}
 
                     root::Request::Commit { number, mut writes } => {
                         let mut rows = Vec::new();
@@ -655,7 +655,9 @@ impl World {
                         }
                     }
 
-                    root::Request::Now(now) if self.manual => self.released.push(root::Request::Now(now)),
+                    value @ (root::Request::Party(_) | root::Request::Account(_)) if self.manual => {
+                        self.released.push(value);
+                    }
                     root::Request::Staged(ask) => {
                         let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peer| &mut peer.protocol);
                         match protocol.take_up(ask) {
@@ -666,7 +668,7 @@ impl World {
                             crate::protocol::TakeUp::Dropped => {}
                         }
                     }
-                    root::Request::Now(core::Now::Read { to, key, kind, answer }) => {
+                    root::Request::Assemble(Assemble::Read { to, key, kind, answer }) => {
                         let token = to.into_token();
                         let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peers| &mut peers.protocol);
                         match kind {
@@ -694,7 +696,7 @@ impl World {
                             core::reads::RunReadKind::RelatedTaskText => {}
                         }
                     }
-                    root::Request::Now(core::Now::EffectAnswer { to, key, part }) => {
+                    root::Request::Assemble(Assemble::Effect { to, key, part }) => {
                         let token = to.into_token();
                         if let Some(event) = self
                             .peers
@@ -706,23 +708,26 @@ impl World {
                         }
                         self.answers.push((token, key, part));
                     }
-                    root::Request::Now(core::Now::Account(accounts::Request::Component(request))) => {
+                    root::Request::Assemble(_) => unreachable!("the root only forwards renderable host answers"),
+                    root::Request::Account(accounts::Request::Component(request)) => {
                         self.account_request(request);
                     }
-                    root::Request::Now(core::Now::Account(accounts::Request::Signing(signing))) => {
+                    root::Request::Account(accounts::Request::Signing(signing)) => {
                         self.account_signing(signing);
                     }
-                    root::Request::Now(now) => {
-                        if let Some(peer) = &mut self.client_peer
-                            && crate::client_peer::ClientPeer::immediate(&now)
-                        {
-                            peer.now.push(now);
-                            continue;
-                        }
-                        if let Some(watches) = &mut self.watches {
-                            watches.now(&now);
+                    root::Request::Account(_) => unreachable!("the accounts port sends only component requests"),
+                    root::Request::Party(value) => {
+                        if let Some(peer) = &mut self.client_peer {
+                            peer.now.push(value);
+                        } else if let Some(watches) = &mut self.watches {
+                            watches.now(&value);
                         }
                     }
+                    notice @ root::Request::ApplicationNow(_) if self.manual => self.released.push(notice),
+                    root::Request::Workers(_)
+                    | root::Request::StoreCatalogue { .. }
+                    | root::Request::ClientsCatalogue { .. }
+                    | root::Request::ApplicationNow(_) => {}
                     root::Request::Busy { event } => self.busy_events.push(*event),
                     root::Request::Stop => {
                         self.stopped = true;
@@ -776,12 +781,9 @@ impl World {
                         self.events.extend(peers.tick(&self.store, env.now));
                     } else {
                         self.period_started = true;
-                        self.events.push_front(root::Event::Core(core::Event::Period {
-                            project: 1,
-                            period: 1,
-                            budget: 1000,
-                            next: None,
-                        }));
+                        self.events.push_front(root::Event::Engine(jig_domain_core::engine::In::Application(
+                            application::In::Period { project: 1, period: 1, budget: 1000, next: None },
+                        )));
                     }
                 }
             }
@@ -792,7 +794,6 @@ impl World {
                 walking.tick(self);
                 self.walking = Some(walking);
             }
-            crate::referee::public::check(self);
             self.domain.reclaim();
             self.observer.observe(self.wall, self.heap.observed())?;
             step(self)?;
@@ -921,7 +922,7 @@ impl World {
         } else {
             people::ProposalDecision::Reject { reason: b"not now".as_slice().into() }
         };
-        self.send(root::Event::Core(core::Event::Act {
+        self.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(request) + 230)),
@@ -938,13 +939,13 @@ impl World {
             )),
             carrying: None,
             models: Box::new([]),
-        }));
+        })));
     }
 
     /// Cross the call's absolute deadline while its committed write is pending.
     pub fn deadline(&mut self) {
         self.wall += 1_000_000_000;
-        self.send(root::Event::Core(core::Event::EffectDeadline));
+        self.send(root::Event::Timer(core::Timer::Answers));
     }
 
     /// Deliver the system answers held past the caller's deadline.
@@ -952,7 +953,7 @@ impl World {
         self.hold_writes = false;
         for (number, call) in std::mem::take(&mut self.pending_writes) {
             let event = self.systems[usize::from(number - 1)].answer(call, Fault::None);
-            self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+            self.queue_system_answer(number, event, None);
         }
         self.drain();
     }
@@ -998,13 +999,29 @@ impl World {
         assert!(self.procedure.is_some(), "delegated procedure admitted: {:?}", self.trace);
     }
 
+    fn queue_system_answer(&mut self, number: u16, event: connector::SystemEvent, writer: Option<tasks::Name>) {
+        let drift = if let connector::SystemEvent::Fact { resource, origin: connector::Origin::Other, .. } = &event {
+            Some(connector::SystemEvent::Drift { resource: resource.clone() })
+        } else {
+            None
+        };
+        let settlement = match writer {
+            Some(resource) => root::Event::WriterRead { connector: number, resource, event },
+            None => root::Event::Connector { number, event: connector::Event::System(event) },
+        };
+        self.events.push_back(settlement);
+        if let Some(event) = drift {
+            self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+        }
+    }
+
     /// Read the observer's system, then give the idle procedure another step.
     pub fn observed(&mut self, state: u64) {
         self.systems[1].other_hand(&jig_test_connector_kit::path(1, 1), state);
         let reads = std::mem::take(&mut self.pending_reads);
         for (number, call) in reads {
             let event = self.systems[usize::from(number - 1)].answer(call, Fault::None);
-            self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+            self.queue_system_answer(number, event, None);
         }
         self.drain();
         if let Some(task) = self.procedure {
@@ -1018,7 +1035,7 @@ impl World {
         let mut text = [0; 4];
         let words = char::from(key).encode_utf8(&mut text);
         let task = self.assigned.as_ref().expect("assigned chat").task;
-        self.send(root::Event::Core(core::Event::Act {
+        self.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(3000 + u64::from(key))),
@@ -1034,7 +1051,7 @@ impl World {
             )),
             carrying: None,
             models: Box::new([]),
-        }));
+        })));
         self.people_answers
             .iter()
             .rev()
@@ -1102,7 +1119,7 @@ impl World {
         {
             return;
         }
-        self.send(root::Event::Core(core::Event::Tasks(tasks::Event::Subscribe {
+        self.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
             reads_project: false,
             reply_to: ReplyTo::new(Token::new(subscription)),
             task,
@@ -1169,20 +1186,22 @@ impl World {
         self.hold_lookups = false;
         for (number, call) in std::mem::take(&mut self.pending_lookups) {
             let event = self.systems[usize::from(number - 1)].answer(call, Fault::None);
-            self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+            self.queue_system_answer(number, event, None);
         }
         self.drain();
     }
 
     pub fn waiting_judge(&mut self) {
-        self.send(root::Event::Connector {
-            number: 2,
-            event: connector::Event::System(connector::SystemEvent::Fact {
+        self.queue_system_answer(
+            2,
+            connector::SystemEvent::Fact {
                 resource: jig_test_connector_kit::path(1, 1),
                 fact: connector::Fact { state: None, observed: Wall::from_nanos(self.wall), pending: true },
                 origin: connector::Origin::Other,
-            }),
-        });
+            },
+            None,
+        );
+        self.drain();
     }
 }
 

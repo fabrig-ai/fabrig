@@ -174,7 +174,7 @@ fn apply_settings(world: &mut World, text: &[u8]) {
             .expect("gallery settings reach the core");
     let event = {
         let change = Box::new(settings::Change { against, items, running: settings::Running::Stays });
-        jig_domain_core::Event::Act {
+        jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(192)),

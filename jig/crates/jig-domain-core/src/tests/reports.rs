@@ -1,5 +1,6 @@
 //! Report retention and whole-batch admission (domain/tasks/holds.md, 2).
 use super::{fill::signed_in, *};
+use crate::engine::host::Assemble;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
 
@@ -165,7 +166,7 @@ fn call_answer(mut out: Queue<Request>) -> Option<CallPart> {
     let mut answer = None;
     while let Some(next) = out.pop() {
         if let Request::Held(held) = next
-            && let Held::CallAnswer { part, .. } = *held
+            && let Held::Hosting(Assemble::Answer { part, .. }) = *held
         {
             assert!(answer.replace(part).is_none(), "one answer");
         }
@@ -358,7 +359,7 @@ fn one_report_decides_every_waiting_batch_even_when_the_first_is_refused() {
     let mut refused = List::with_capacity(2);
     while let Some(next) = out.pop() {
         if let Request::Held(held) = next
-            && let Held::CallAnswer { part: CallPart::DelegationRefused(problem), .. } = *held
+            && let Held::Hosting(Assemble::Answer { part: CallPart::DelegationRefused(problem), .. }) = *held
         {
             assert_eq!(problem.why, tasks::Refusal::ResourceUnavailable);
             refused.push(problem.task.expect("refused member")).unwrap();

@@ -3,10 +3,7 @@
 //! temper/docs/design/protocol/configuration/settings-kinds.md, 1).
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, settings as application};
-use jig_domain_core::{
-    Event,
-    settings::application::{Follows, SizedEdit},
-};
+use jig_domain_core::settings::application::{Follows, SizedEdit};
 use skein_lib::{Decimal, Env, List, Queue};
 use temper_engine_domain_forge::settings;
 
@@ -829,12 +826,16 @@ fn revision_begin(
                 project,
                 revision,
             );
-            super::route_core_requests(domain, env, decision, requests);
+            let mut outputs = Queue::uncapped();
+            jig_domain_core::engine::append(&mut domain.engine, &super::environment_core(env), requests, &mut outputs);
+            super::route_engine_requests(domain, env, decision, outputs);
         }
-        jig_domain_people::ApplicationScope::Deployment => domain.work.push(Work::Core(Event::Read {
-            reader: jig_domain_core::reads::Reader::Party { reply, sign_in },
-            read: jig_domain_core::reads::Read::Revision { number: revision },
-        })),
+        jig_domain_people::ApplicationScope::Deployment => domain.work.push(Work::Engine(
+            jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Read {
+                reader: jig_domain_core::reads::Reader::Party { reply, sign_in },
+                read: jig_domain_core::reads::Read::Revision { number: revision },
+            }),
+        )),
         jig_domain_people::ApplicationScope::Own => unreachable!("settings reads require a shared scope"),
     }
 }

@@ -87,6 +87,7 @@ pub fn why(builder: &mut Builder, kind: &[u8]) {
         words: None,
         key: None,
         outcome: None,
+        from_project: None,
     };
     if let Some(why) = temper_client_view::shared::why(&root, &super::page_words(), Need::Card(&card)) {
         builder.open(skein_ui::Role::Paragraph);

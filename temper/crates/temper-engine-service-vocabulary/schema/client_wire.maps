@@ -72,6 +72,9 @@ enum ReachReason = reach::Reason { set tuple }
 record Reach = reach::Reach
 record AwayRow by hand
 record Aways = f::AwaysView { rows slice }
+record ChangeFrom = f::ChangeFrom
+record DecidedEnd = f::DecidedEnd { at via s::wall }
+record DecidedTask = f::DecidedTask
 record Decision = f::DecisionView { at via s::wall }
 record Asked = f::AskedView { at via s::wall }
 record Decisions = f::DecisionsView { rows slice, asked slice }
@@ -333,7 +336,6 @@ record LandingRound by hand
 enum LandingLeave by hand
 record PrefixGate by hand
 record PrefixJudgement = f::PrefixJudgement { gates slice }
-record ChangeFrom = f::ChangeFrom
 record TrainLanding = f::TrainLanding { ready_since via s::wall }
 record Member by hand
 enum LandingWaitFor = f::LandingWaitFor
@@ -356,7 +358,6 @@ record ChangesQueued = f::ChangesQueued { ready_since via s::wall, checks_since 
 record ChangesQueue = f::ChangesQueue { changes slice }
 record ChangesSigned = f::ChangesSigned { party = person, at via s::wall }
 record ChangesLanded = f::ChangesLanded { signed slice, at via s::wall }
-record ChangesPanel = f::ChangesView { queues slice, landed slice, landed_default slice }
 record StatusBrief by hand
 record ProjectStatus = f::StatusView { last_landed via s::wall, previous via s::wall, last_main via s::wall }
 record Queued { ahead slice }
@@ -370,6 +371,9 @@ record Cleared { tiers slice }
 enum Step = f::PanelStep { repairing tuple }
 enum ChangeWait = f::PanelWait
 enum Hold by hand
+enum Attention by hand
+record ChangesAttending = f::ChangesAttending { since via s::wall }
+record ChangesPanel = f::ChangesView { queues slice, landed slice, landed_default slice, attending slice }
 enum GateKind by hand
 enum Verdict = c::Status { none = Unknown, approved = Passed, changes = Failed }
 record Gate = f::PanelGate { blocks = blocking }

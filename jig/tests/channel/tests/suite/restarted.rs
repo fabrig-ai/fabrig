@@ -45,9 +45,9 @@ fn a_new_worker_process_suspends_two_attempts_but_a_reconnect_keeps_their_grace(
         }
         let (now, wall) = world.clocks();
         world.set_clock(now, wall);
-        world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
         // The new channel authenticates under the same worker name (position zero).
-        world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
             channel: Token::new(8),
             worker: 0,
             hello: Hello {

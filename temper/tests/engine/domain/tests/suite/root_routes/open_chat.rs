@@ -281,8 +281,10 @@ pub(crate) fn client_request_with_models(
         &mut requests,
     );
     assert!(component.up(&env, &mut requests));
-    let Some(Request::Core(event)) = requests.pop() else { panic!("component decoded ask") };
-    let jig_domain_core::Event::Act { act, carrying: None, models, .. } = *event else { panic!("people ask") };
+    let Some(Request::Party(event)) = requests.pop() else { panic!("component decoded ask") };
+    let jig_domain_core::engine::party::In::Act { act, carrying: None, models, .. } = *event else {
+        panic!("people ask")
+    };
     let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
     (ask, models)
 }

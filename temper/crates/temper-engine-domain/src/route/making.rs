@@ -1,12 +1,13 @@
 //! The made repository's connector act (temper/docs/design/domain/forge/adoption.md, 9;
 //! jig/docs/design/domain/people/acts.md, 3).
-use super::{Domain, Work, core, forge, forge_route, people};
+use super::{Domain, Work, forge, forge_route, people};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Connector,
     ops::{Act, Actor, Op},
     requests::ApplicationScope,
 };
+use jig_domain_core::engine::{In as EngineIn, application};
 use skein_lib::{List, ReplyTo, Token};
 use temper_engine_domain_translate::adoption_refusal_words as refusal_words;
 
@@ -26,7 +27,7 @@ pub(super) fn act(
     let token = Token::new(domain.next_playground_reply);
     domain.next_playground_reply = domain.next_playground_reply.checked_sub(1).expect("internal act reply sequence");
     domain.making_replies.insert(token, key).expect("one act per making row");
-    domain.work.push(Work::Core(core::Event::Act {
+    domain.work.push(Work::Engine(EngineIn::Application(application::In::Act {
         act: Box::new(Act::one(
             Actor::Deployment {
                 connector: Connector(domain.config.forge_connector),
@@ -38,7 +39,7 @@ pub(super) fn act(
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
 }
 
 /// Only an adoption naming a kept Adopting row can be the connector's ask back.
@@ -120,7 +121,7 @@ fn failed(domain: &mut Domain, key: forge::MakingKey, reason: forge::MakeFailure
         outcome: Some(forge::MakingFailed { step: forge::MakeStep::Adoption, reason, words }),
     }));
 }
-fn acted(domain: &mut Domain, key: forge::MakingKey, outcome: people::Outcome) {
+pub(super) fn acted(domain: &mut Domain, key: forge::MakingKey, outcome: people::Outcome) {
     match outcome {
         people::Outcome::Adopted { .. } => {
             domain.work.push(Work::Forge(forge::Event::MakingActed { key, outcome: None }));
@@ -185,63 +186,5 @@ fn acted(domain: &mut Domain, key: forge::MakingKey, outcome: people::Outcome) {
         | people::Outcome::VisibilitySet { .. } => {
             failed(domain, key, forge::MakeFailure::Other, b"unexpected adoption act outcome".as_slice().into());
         }
-    }
-}
-
-/// Consume making replies; pass every other held output to the root's routes.
-pub(super) fn held(domain: &mut Domain, held: core::Held) -> Option<core::Held> {
-    match held {
-        core::Held::Connector(_, _) => unreachable!("connector releases use the engine port"),
-        core::Held::Acted { to, outcome } => {
-            let token = to.into_token();
-            match domain.making_replies.remove(&token) {
-                Some(key) => {
-                    acted(domain, key, outcome);
-                    None
-                }
-                None => Some(core::Held::Acted { to: ReplyTo::new(token), outcome }),
-            }
-        }
-        held @ (core::Held::Drained
-        | core::Held::Restarting { .. }
-        | core::Held::ApplicationDelivery { .. }
-        | core::Held::ApplicationWatchEnded { .. }
-        | core::Held::Store(_)
-        | core::Held::Read { .. }
-        | core::Held::Applied { .. }
-        | core::Held::CarriedUnused { .. }
-        | core::Held::Delivery { .. }
-        | core::Held::WatchEnded { .. }
-        | core::Held::Claimed(_)
-        | core::Held::Assign { .. }
-        | core::Held::ReadUsage { .. }
-        | core::Held::ReadList { .. }
-        | core::Held::Sources { .. }
-        | core::Held::PauseWorker { .. }
-        | core::Held::CheckSource { .. }
-        | core::Held::SignOutSource { .. }
-        | core::Held::SourceSignedOut { .. }
-        | core::Held::Grant { .. }
-        | core::Held::Inbound { .. }
-        | core::Held::Relay { .. }
-        | core::Held::PeopleReply { .. }
-        | core::Held::CallAnswer { .. }
-        | core::Held::NeedArrived { .. }
-        | core::Held::Result { .. }
-        | core::Held::Acknowledge { .. }
-        | core::Held::TaskTerminalAcknowledged { .. }
-        | core::Held::TaskPartKept { .. }
-        | core::Held::AcknowledgePart { .. }
-        | core::Held::PartBusy { .. }
-        | core::Held::TaskTurnKept { .. }
-        | core::Held::AcknowledgeTurn { .. }
-        | core::Held::Cancel { .. }
-        | core::Held::Refuse { .. }
-        | core::Held::TurnBusy { .. }
-        | core::Held::StopRun { .. }
-        | core::Held::NotesWritten { .. }
-        | core::Held::NotesDeleted { .. }
-        | core::Held::PublicRead { .. }
-        | core::Held::PublicWait { .. }) => Some(held),
     }
 }

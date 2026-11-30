@@ -1,4 +1,5 @@
 //! Person reads admit one project and recheck retained ownership (domain/engine/executors-tools.md, 1).
+use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
 use crate::reads::{
     self,
@@ -153,7 +154,7 @@ fn completed(core: &mut Core, limits: &Limits, load: Token, result: engine_store
     );
     let answer = match out.pop() {
         Some(Request::Now(now)) => {
-            let Now::Read { kind: reads::RunReadKind::Requester, key, answer, .. } = *now else {
+            let Now::Hosting(Assemble::Read { kind: reads::RunReadKind::Requester, key, answer, .. }) = *now else {
                 panic!("person answer")
             };
             assert_eq!(key, KEY);

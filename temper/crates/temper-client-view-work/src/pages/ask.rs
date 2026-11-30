@@ -40,6 +40,26 @@ pub(crate) fn from_title(
     linked: bool,
 ) {
     if let needs::Need::Card(card) = need
+        && let Some(from) = &card.from_project
+    {
+        if let Some(part) = &from.part
+            && let Some(milestone) = &part.milestone
+            && let Some(goal) = &part.goal
+            && source.is_some()
+            && !person_question_is_goal(card, goal.task)
+        {
+            from_link(b, &milestone.title, Some(milestone.task), bindings, linked, true);
+            b.text(Run::Plain, " › ".as_bytes());
+            from_link(b, &goal.title, Some(goal.task), bindings, linked, false);
+            if source == Some(goal.task) {
+                return;
+            }
+            b.text(Run::Plain, " › ".as_bytes());
+        }
+        from_link(b, title, source, bindings, linked, false);
+        return;
+    }
+    if let needs::Need::Card(card) = need
         && let Some(task) = card.document()
         && let Some(lineage) = temper_client_domain::milestones::lineage(task)
     {
@@ -52,6 +72,12 @@ pub(crate) fn from_title(
         b.text(Run::Plain, " › ".as_bytes());
     }
     from_link(b, title, source, bindings, linked, false);
+}
+fn person_question_is_goal(card: &Card, goal: u64) -> bool {
+    if let Some(person) = person_in_words(card) {
+        return person.task.task == goal;
+    }
+    false
 }
 fn from_link(
     b: &mut Builder,
@@ -123,15 +149,7 @@ pub(super) fn need_when_at(
     w: &Words,
     times: &mut Times,
 ) -> Box<[u8]> {
-    let kind = if let Some(ReadValue::Escalation(held)) = &card.page
-        && let Some(hold) = &held.task.hold
-        && hold.reason == jig_client::contract::HoldCategory::Budget
-    {
-        Word::NeedsKindFunds
-    } else {
-        card_kind(card)
-    };
-    let kind = w.say(kind, &[]);
+    let kind = w.say(when_kind(card), &[]);
     match super::inbox::card_since(card, row) {
         Some(since) => crate::accounts::words::join(&[
             &kind,
@@ -139,6 +157,16 @@ pub(super) fn need_when_at(
             &times.say(w, TimeForm::Span, since),
         ]),
         None => kind,
+    }
+}
+pub(super) fn when_kind(card: &Card) -> Word {
+    if let Some(ReadValue::Escalation(held)) = &card.page
+        && let Some(hold) = &held.task.hold
+        && hold.reason == jig_client::contract::HoldCategory::Budget
+    {
+        Word::NeedsKindFunds
+    } else {
+        card_kind(card)
     }
 }
 #[must_use]

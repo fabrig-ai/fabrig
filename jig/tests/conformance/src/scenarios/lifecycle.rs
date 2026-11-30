@@ -164,7 +164,8 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
     Ok(false)
 }
 pub(crate) fn delivered(peers: &mut Neighbours, delivery: &root::Delivery) {
-    if let root::Delivery::Core(core::Held::PeopleReply { to, reply: people::Reply::Outcome(outcome) }) = delivery
+    if let root::Delivery::Party(core::engine::party::Out::Reply { to, reply: people::Reply::Outcome(outcome) }) =
+        delivery
         && *to == ReplyTo::new(Token::new(super::PARTY_REPLY_BASE + u64::from(KEY)))
     {
         if let Some(previous) = &peers.lifecycle.answer {

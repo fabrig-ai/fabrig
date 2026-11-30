@@ -415,6 +415,107 @@ fn changes(d: &Domain) -> ChangesView {
     let Document::Changes(view) = document(d, changes_subject(PROJECT)) else { panic!("changes document") };
     view
 }
+const EARLY: Wall = Wall::from_nanos(10);
+const LATE: Wall = Wall::from_nanos(20);
+const PRODUCING: change::State = change::State::Producing { requested: false };
+
+fn attending_change(task: u64, state: change::State, since: Wall) -> ChangeRow {
+    let mut row = fixtures::opening_row();
+    row.task = task;
+    row.change.task = task;
+    row.change.state = state;
+    row.change.since = since;
+    row.pending = None;
+    row.effect = change::EffectResult::None;
+    row
+}
+
+fn held(since: Wall) -> change::State {
+    change::State::Held { hold: change::Hold::new(change::Cause::Repairs, since), was: Box::new(PRODUCING) }
+}
+
+fn marks_changes(out: &Queue<Request>) -> bool {
+    for request in out {
+        if let Request::Marked { tasks } = request
+            && tasks.contains(&changes_subject(PROJECT))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn saving_a_hold_and_releasing_it_marks_changes() {
+    use temper_client_protocol_wire::v1 as w;
+    let mut d = changes_setup(&[]);
+    let task = fixtures::CHANGE;
+    let row = attending_change(task, held(EARLY), LATE);
+    let mut out = Queue::uncapped();
+    d.changes.insert(task, row.clone()).unwrap();
+    domain::save_change(&mut d, &mut out, row);
+    assert!(marks_changes(&out));
+    assert_eq!(
+        changes(&d).attending.as_ref(),
+        &[ChangesAttending {
+            task,
+            title: TITLE.into(),
+            since: EARLY,
+            attention: w::Attention::ForgeHeld(w::AttentionForgeHeld {
+                since: EARLY.as_nanos(),
+                hold: w::Hold::Repairs
+            }),
+        }]
+    );
+
+    let mut out = Queue::uncapped();
+    step(&mut d, &env(), Event::ReleaseChange { task, release: None }, &mut out);
+    assert!(marks_changes(&out));
+    assert!(changes(&d).attending.is_empty());
+}
+
+#[test]
+fn changes_list_ci_repairs_but_not_gating_or_producing() {
+    use temper_client_protocol_wire::v1 as w;
+    let mut d = changes_setup(&[]);
+    let task = fixtures::CHANGE;
+    for (task, state) in [
+        (task, change::State::Repairing { why: change::Repair::Ci, requested: false }),
+        (
+            SECOND,
+            change::State::Repairing { why: change::Repair::TemperDir { head: fixtures::HEAD }, requested: false },
+        ),
+        (THIRD, PRODUCING),
+    ] {
+        let row = attending_change(task, state, LATE);
+        outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
+    }
+    assert_eq!(
+        changes(&d).attending.as_ref(),
+        &[ChangesAttending {
+            task,
+            title: TITLE.into(),
+            since: LATE,
+            attention: w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }),
+        }]
+    );
+}
+
+#[test]
+fn held_changes_order_by_hold_start_then_task() {
+    let mut d = changes_setup(&[]);
+    for (task, since) in [(fixtures::CHANGE, LATE), (THIRD, EARLY), (SECOND, EARLY)] {
+        let row = attending_change(task, held(since), LATE);
+        outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
+    }
+    let view = changes(&d);
+    let mut order = List::with_capacity(3);
+    for row in &view.attending {
+        order.push(row.task).unwrap();
+    }
+    assert_eq!(order.as_slice(), [SECOND, THIRD, fixtures::CHANGE]);
+}
+
 fn tasks(view: &ChangesView) -> Box<[u64]> {
     let mut tasks = List::with_capacity(LIMITS.changes_rows);
     for queue in &view.queues {
@@ -451,7 +552,6 @@ fn marked(out: &[Request]) -> bool {
     for request in out {
         if let Request::Marked { tasks } = request
             && tasks.contains(&changes_subject(PROJECT))
-            && tasks.contains(&status_subject(PROJECT))
             && tasks.contains(&APPROVALS_SUBJECT)
         {
             return true;
@@ -463,7 +563,6 @@ fn queue_marked(out: &Queue<Request>) -> bool {
     for request in out {
         if let Request::Marked { tasks } = request
             && tasks.contains(&changes_subject(PROJECT))
-            && tasks.contains(&status_subject(PROJECT))
             && tasks.contains(&APPROVALS_SUBJECT)
         {
             return true;
@@ -688,7 +787,9 @@ fn changes_marks_a_verifications_save_and_erasure() {
 }
 #[test]
 fn changes_owned_bytes_charges_every_field() {
-    const STRINGS: usize = 4 + 4 + 4 + TITLE.len() * 2;
+    use temper_client_protocol_wire::v1 as w;
+    const HOLD_REASON: &[u8] = b"No branch permission";
+    const STRINGS: usize = 4 + 4 + 4 + TITLE.len() * 4 + HOLD_REASON.len();
     let view = ChangesView {
         catching_up: None,
         landed_default: Box::new([ChangesLanded {
@@ -734,6 +835,16 @@ fn changes_owned_bytes_charges_every_field() {
             title: Box::from(TITLE),
             at: env().wall,
         }]),
+        attending: Box::new([ChangesAttending {
+            task: FOURTH,
+            title: TITLE.into(),
+            since: EARLY,
+            attention: w::Attention::ForgeHeld(w::AttentionForgeHeld {
+                since: EARLY.as_nanos(),
+                hold: w::Hold::Authority(w::AuthorityHold { reason: HOLD_REASON.into() }),
+            }),
+        }]),
+        attending_more: 0,
     };
     assert_eq!(
         Document::Changes(view).owned_bytes(),
@@ -741,8 +852,8 @@ fn changes_owned_bytes_charges_every_field() {
             + size_of::<ChangesQueue>()
             + size_of::<ChangesQueued>()
             + 2 * size_of::<ChangesLanded>()
+            + size_of::<ChangesAttending>()
             + STRINGS
-            + TITLE.len()
     );
 }
 #[test]

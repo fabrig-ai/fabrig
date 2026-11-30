@@ -43,6 +43,26 @@
   - *Needs you* and *Chats* are left out while To begin shows, even with
     a need or a chat started from another page (the look request
     `to-begin-two-steps`). Once the card goes, they read as on any Home.
+  - *Its budget* (`../../draft/steady-pages.md`, section 5): a cold open
+    of Home, a reload among them, To begin showing or gone, is drawn whole
+    in Work's budget, `temper_client_domain::pages::work::BUDGET`, as
+    `work.md`, 1, *Its budget* counts it, whatever the project's size: the
+    stream, then one batch carrying every read and watch the frame and
+    the page open, the project's needs watch, `status`, `decided` and
+    `away` among them, and the goals', milestones' and chats' lists from
+    which Where things stand or Chats is chosen, no narrower twin beside them
+    (`milestone.md`, 1, *`Domain::has_goals`*), and the changes' watch,
+    which Where things stand's In flight, "+N" and ended changes read
+    (`work.md`, 1, *Its reads*). A move between Home and Work keeps the
+    lists both hold open, as the project's needs watch is kept. The look, sent beside the
+    batch, is outside the count as kept requests are. A card a delivery
+    leaves off its row is read in one more exchange, however many it
+    leaves off (`needs-you-state.md`, 1, *The needs' rows*). Open, it
+    holds to Work's rule for an open page (`work.md`, 1, *Its budget*,
+    *While open*), and shown again to Work's (*Shown again*, there), its
+    needs never read again for a resume. Its test is Work's, in the same suite, on a small
+    project and one at the client's bounds, under each state the intro
+    has, the look answered before and after `status`'s first delivery.
 
   **To begin,** on a project's Home while a step is left and the person
   has not skipped it on that project, a project the welcome made or any
@@ -201,7 +221,14 @@
   that no client is given). The page watches the subject `status` (`../forge/records.md`)
   while open and sends `Looked` once on entering it, not while To begin
   shows; once To begin goes, by a skip or a last step, that entry's look
-  is sent. Until the look is answered and `status` is delivered, or with
+  is sent. The look is the person's act, on its own route beside the
+  page's batch, and moves nothing on the page
+  (`../../draft/steady-pages.md`, section 5): the intro draws from
+  `status`'s first delivery, never waiting for the look's answer, and the
+  sitting it counts from, that delivery's `previous`, `seen` and
+  `seen_main`, is kept for the entry, whatever later deliveries say of
+  them, the look answered before or after it; later deliveries bring the
+  rest, a landing, a brief, `queued`. Until `status` is delivered, or with
   its watch refused or ended, the intro has its kicker's day and time and
   its headline by the needs alone, and the foot is not drawn:
   - *The intro,* one function's composition, so a later part of it
@@ -227,29 +254,33 @@
       finding needs you.", "Two findings need you.", "11 findings need
       you." (`../../draft/home-for-a-person.md`, 3 and 5). The needs sentence is one
       function's (`common::home::needs_sentence`) wherever it is said:
-      Home on All projects and Needs you's intro say it so too. With N as `main`
-      less `seen_main`, the pieces of work landed into main
-      (`../forge/records.md`, 11), and a brief new to the person where its
-      `main` is above `seen_main` or its `at` is after `previous`, so that a
-      brief written before `main`, its `main` 0, is judged by its `at` alone,
-      the landed sentence is a new
-      brief's `sentence`; else "One piece of work landed since you last
-      looked." or "N pieces of work landed since you last looked."; for 0,
-      with `main` above 0 and a `last_main`, "The last piece of work landed
-      SPAN ago.", SPAN the
-      kicker's word, "just now" under a minute; nothing with nothing landed.
-      So a landing never stands under "Nothing needs you." alone, whatever
-      became of the brief: a failed or refused run isn't the person's
-      error, and Home has no word for one; an unpaid one has the line
-      below. "overnight" is the status
+      Home on All projects and Needs you's intro say it so too. The landed
+      sentence is always the client's (`../../draft/home-at-a-glance.md`,
+      3): with N as `main` less `seen_main`, the pieces of work landed into
+      main (`../forge/records.md`, 11), "One piece of work landed since you
+      last looked." or "N pieces of work landed since you last looked.", N
+      in number words to "Nine", digits after: "Five pieces of work landed
+      since you last looked. Five things need you."; for 0, with `main`
+      above 0 and a `last_main`, "The last piece of work landed SPAN ago.",
+      SPAN the kicker's word, "just now" under a minute; nothing with
+      nothing landed. A brief's `sentence` never heads the page: it opens
+      the brief's paragraph (below). Since its count is the entry's
+      sitting's and the look moves nothing on the page, the headline
+      changes only when a landing or a need does. So a landing never stands
+      under "Nothing needs you." alone, whatever became of the brief: a
+      failed or refused run isn't the person's error, and Home has no word
+      for one; an unpaid one has the line below. "overnight" is the status
       agent's word, never the computed sentence's;
-    - *the lede and the byline:* the brief, the person's own (the
-      document is the watcher's, `../../domain/forge/attention.md`, 2):
-      its `lede`, if the brief is new as
-      above, then "Written by the status
-      agent at 07:42", its `at` by `../view.md`, 6's *clock*, in `temper-home-byline`,
-      12 px in the faint colour. Otherwise neither: the computed Home has
-      no prose of its own;
+    - *the brief and the byline:* the brief, the person's own (the
+      document is the watcher's, `../../domain/forge/attention.md`, 2),
+      while it is new to the person: its `main` above `seen_main` or its
+      `at` after `previous`, so that a brief written before `main`, its
+      `main` 0, is judged by its `at` alone. Its `sentence`, a space, then
+      its `lede`, one paragraph under the headline, `temper-home-lede`, a
+      brief of either age's words drawn the same way; then "Written by the
+      status agent at 07:42", its `at` by `../view.md`, 6's *clock*, in
+      `temper-home-byline`, 12 px in the faint colour. Otherwise neither:
+      the computed Home has no prose of its own;
     - *where nothing pays* (`../../draft/brief-per-person.md`, 3): with no
       brief new to the person and the document's `unpaid` true, their
       last run having found no account to pay for it or no room in their
@@ -265,8 +296,9 @@
       "here" of one project.
   - *Needs you,* the first region after the intro, a region named "Needs you", drawn while an open card
     waits (1, *A page's parts*): what needs the person in this
-    project, the groups of `Inbox` but its updates, read as `Inbox` reads
-    them filtered by the project, with the project's changes waiting on a
+    project, the need rows of the project's needs watch, each with its
+    card and its from line's part (`needs-you-state.md`, 1, *The needs'
+    rows* and *The project's needs*), with the project's changes waiting on a
     review on the forge (`needs-you.md`, 1, *An approval*). With none
     open the region is left out, the headline above having said "Nothing
     needs you." (`../../draft/surfaces.md`, 14: no part is drawn empty). Its
@@ -277,15 +309,23 @@
     then, while an open card concerns findings, their severities counted,
     `temper-home-sevs`, "2 high · 4 medium · 5 low", each its glyph then
     its count and word (1, **Findings, drawn**, *The head's counts*); and
-    at its right "All needs", to that filtered *Needs you*.
+    at its right "All needs", to that filtered *Needs you*. The head is
+    `temper-home-head`, a section head every region of Home's after the
+    intro shares: its heading 13 px, 600, in capitals, muted, Needs you's in
+    the signal colour, its link at its right, a rule beneath, as the
+    mockups' `pages.css` draws `.mock-head`
+    (`../web/home-at-a-glance/README.md`). Needs you is compact
+    (`../../draft/home-at-a-glance.md`, 4): its first need whole, each other
+    a line.
     - *Answered lines,* under the head: what was answered in the last 2
       minutes (`needs-you.md`, 1, *What the client keeps*): the mock's `.answered`,
       a tick by style, "TITLE:" a link to its task, the label, and at
       the right "Undo" while its answer is held. They show while the
       region does.
-    - *The cards,* the first three open cards in their order (`needs-you.md`, 1, *What the
+    - *The first need,* the first open card in Needs you's order (`needs-you.md`, 1, *What the
       client keeps*: a card about findings by its highest severity, high
-      first, any other card with high's, then the oldest first), each a
+      first, any other card with high's, then the oldest first), drawn
+      whole, as Needs you draws its card, a
       `temper-need-card` (the whole story's `home.html`, `.card.need`). A
       finding the person holds is a card of its own, drawn as 1,
       **Findings, drawn**, *A finding's own card* says; any other card has:
@@ -309,8 +349,8 @@
         `pair/home.html` draws it; none without one;
       - *its reason line,* under the question, as *Needs you*'s on the
         signal ground, ending in "Stop asking" alone (`needs-you.md`, 1,
-        *Why it reached you* and *Stop asking*), unless said once (*One
-        why*, below);
+        *Why it reached you* and *Stop asking*), the card's own whatever
+        its lines share (*One why*, below);
       - *its acts* in a row, min-height 40, the recommended one first and
         primary, the others quiet: a question's choices, the recommended
         one first as *Needs you* orders them, then "Tell it something
@@ -322,48 +362,79 @@
         in no line form has "Tell it something else" alone, primary.
         A choice answers in place, as on *Needs you*, with its held send
         and its Undo.
-    - *More,* with more than three open, a line under the cards,
-      `temper-home-more`, 13.5 px and muted: with four open, "One more", a
-      link to that filtered *Needs you*, then on the same line the fourth
-      card's severity glyph where it is a finding's (1, **Findings,
-      drawn**), and its short line: a finding's "TITLE · KIND · AGE",
-      "temper store patches near the 60,000-line bound · review · 1 d";
-      any other card's SHORT (`needs-you.md`, 1, *SHORT*), then " · ",
-      its kind and age as its from line words them, "Keep the old rows
-      for one release? · a question · 16 min". With more, "N more" alone,
-      the link, N in number words to "Nine", digits after: "Two more",
-      "12 more". The terminal prints the line's words, a finding's
-      severity word after its title: "One more: TITLE · high · review ·
-      1 d".
-    - *One why* (`../../draft/home-for-a-person.md`, 3): where two cards
-      or more are drawn and every one of them has the same reason line, it
-      is said once, under the cards and the *More* line, in `temper-why`,
-      in its plural form (`needs-you.md`, 1, *Why it reached you*, *In the
-      plural*), with its "Stop asking" where the cards' line has one: "These
-      reached you as fabrig’s triager: findings that no area owns come to
-      you.", or, for the triager's groups, "These reached you because they
-      start work on findings, which asks you unless you’re away." with its
-      Stop asking (`../../domain/areas.md`, 6, *Its groups*), and no card
-      draws its own. Two lines are the same where the
-      domain's reasons are equal (`pages::needs::Why`, with a finding's
-      by `pages::findings::why`: `needs-you.md`, 1, *Why it reached you*),
-      so a line of a reach in two projects is two lines. Otherwise
-      each card says its own. Said once, its Stop asking is the first
-      card's, by that card's object (`needs-you.md`, 1, *What the client
-      keeps*, *Stop asking*); its offers and Keep asking act on the
-      reason's subject and project, the same for every card.
-    - *On a phone* (the whole story's `phone-home.html`) each card keeps
-      its from line and its question; its recommended act is a
+    - *Its lines,* `temper-home-lines`, each open card after the first in
+      the same order, at most five, a line each, `temper-home-line`, as the
+      mockup `../web/home-at-a-glance/home.html` draws them:
+      - *its glyph:* its severity's where it concerns findings (1,
+        **Findings, drawn**), its highest for a group's; else an empty
+        place of the glyph's width, so that the texts align;
+      - *its text,* 15 px, one sentence: its SHORT (`needs-you.md`, 1,
+        *SHORT*), a held card's why it's held, a funds card's "S of L
+        used.", an approval's question, a person task's title, a finding's
+        title, cut at its first sentence's end; its kind as its from line
+        words it, "a question", "a held task", its tooltip;
+      - *its age,* mono and faint, as its from line words it: "4 h", "40
+        min";
+      - *its first act,* at the right, as Needs you's card offers it, by
+        kind: a question's or a group's recommended choice, primary, which
+        answers in place with its held send and its Undo as the card's
+        choice does; "Release" for a held or a funds card, through the
+        confirmation Needs you gives it (`../root.md`, 1.6); "Review on
+        FORGE ↗" for an approval, its link as the card's. A card with no
+        single act, or whose act needs words or a menu's choice, has
+        "Answer", quiet, a link that opens *Needs you* at that card
+        (`needs-you.md`, 1, *At*): a question with no recommended choice
+        or in words, a proposal, a person task, a finding the person holds;
+      - *opening in place:* its text is a disclosure, by keyboard too;
+        opened, the line shows beneath it the rest of its acts as the first
+        need's *its acts* gives them, "Tell it something else" among them,
+        and its reason line where *One why* doesn't say it.
+
+      Every open card is the first need, a line or counted in *More*, and
+      none twice (1.3).
+    - *More,* with more open than the first need and its lines, a line
+      under them, `temper-home-more`, 13.5 px and muted: "N more", a link to
+      that filtered *Needs you*, N in number words to "Nine", digits after:
+      "One more", "Two more", "12 more".
+    - *One why* (`../../draft/home-at-a-glance.md`, 4): the first need
+      says its own reason line on its card. Under the lines, where two
+      lines or more have the same reason line, the first such line's is
+      said once, in `temper-why`, in its plural form (`needs-you.md`, 1,
+      *Why it reached you*, *In the plural*), with its "Stop asking" where
+      those lines' line has one: "These reached you as fabrig’s triager:
+      findings that no area owns come to you.", or, for the triager's
+      groups, "These reached you because they start work on findings,
+      which asks you unless you’re away." with its Stop asking
+      (`../../domain/areas.md`, 6, *Its groups*), and none of those lines
+      shows it when opened; a line with another reason shows its own when
+      opened. Two lines are the same where the domain's reasons are equal
+      (`pages::needs::Why`, with a finding's by `pages::findings::why`:
+      `needs-you.md`, 1, *Why it reached you*), so a line of a reach in
+      two projects is two lines. Said once, its Stop asking is the first
+      such line's, by that card's object (`needs-you.md`, 1, *What the
+      client keeps*, *Stop asking*); its offers and Keep asking act on the
+      reason's subject and project, the same for every line.
+    - *On a phone* (the whole story's `phone-home.html`) the first need
+      keeps its from line and its question; its recommended act is a
       full-width button, at least 44 pixels tall, then "More", quiet,
       which opens *Needs you* at that card; an approval's recommended act
       is its "Review on FORGE ↗". An approval's size reads as
       `pair/phone-home.html` has it, "+A -D" alone, small and muted, with
       no chip's border or ground, its files' words, " in N files", in an
-      element of their own that the phone's width hides. The browser's
-      alone.
+      element of their own that the phone's width hides. A line's text
+      takes a line of its own, its glyph, age and act beneath it, the act
+      at the right, at least 40 pixels tall. The browser's alone.
+    - *In the terminal* the first need prints as its card; a line prints
+      as one run, its text a numbered link opening *Needs you* at that
+      card, a finding's severity word before it, then " · " and its age,
+      then its first act, a numbered button or link, but "Answer", which
+      the text's link already is: "high ·
+      Concurrent first runs leave workers idle · 11 h"; then "N more", a
+      numbered link.
   - *Decided for you,* after *Needs you*, while a row of the project's
-    shows, whether or not the person was away (1, **Decided for you**,
-    which also gives the intro's form for an Away spell): what waits for
+    shows, whether or not the person was away, a line each, the newest
+    three (`home-decisions.md`, 1, *On Home*, which also gives the intro's
+    form for an Away spell): what waits for
     the person comes before what was done for them, in the order
     `../../draft/surfaces.md`, section 3 gives
     (`../../draft/home-for-a-person.md`, 3). Without *Needs you*, it is
@@ -381,49 +452,92 @@
     bigger work, a chat can write a draft beside it and start a goal from
     it: a plan, its tasks, landing."; and "Show goals", to
     `Settings`, once `Settings` has that switch, not before.
-  - *Goals,* in Chats' place while the project has a goal or a milestone
-    (`Domain::has_goals`, `milestone.md`, 1), a region named "Goals",
-    grouped (`../../draft/milestones.md`, 5.1): a plain goal is a row, and
-    a milestone one row for all its goals, which have no rows of their own.
-    Its reads are `Goals`' and the project's milestones' (`milestone.md`, 1).
-    - *Its head:* the level-2 heading "Goals" and, at its right, "All N
-      goals", N the goals read, each counted once, milestones not counted,
-      "All N+ goals" while `Goals` leaves rows unread, to `Goals { project,
-      filter: All }`, which counts the same.
-    - *Its rows:* `Goals`' row (`work.md`, 1, *Goals*) for each goal read
-      that `Milestones::of` names no milestone of; a milestone's row for
-      each drawn milestone (`milestone.md`, 1): each live one, and each
-      ended within the seven days before the wall. A goal in a milestone
-      not drawn has no row. Live rows first, by last activity, a
-      milestone's being the newest of its own and its goals', a tie the
-      lower task number first; then ended rows, the newest end first. As
-      many as the larger of 5 and the live rows, counted after grouping.
-    - *One stable list:* a goal under a drawn milestone is drawn under
-      that milestone's row alone, never also as a row of its own, and a
-      row's headline, a milestone's count, state and strip are what its
-      part last said, kept through a delivery whose part is not made
-      (`../forge/parts.md`, 5; `milestone.md`, 1, *A goal's milestone*).
-      So a refresh that finds nothing changed draws the same rows, in the
-      same order, with the same words.
-    - *A milestone's row,* one link to its `Task`, `temper-goals-row` and
-      `temper-ms-row`, as the mockup `../web/home-for-a-person/home.html`
-      draws it: its top line, `temper-goals-top`, at the left its tag and
-      its name, its chip's title, and at the right, in
-      `temper-goals-progress`, its count, "7 / 8 done · ", and its state's
-      word in its state's token; then its strip; then its headline,
-      `temper-goals-line` (`milestone.md`, 2). An ended row is marked as a
-      goal's is. On a phone it keeps its top line and its strip, its
-      headline not drawn under 760 px. In the terminal it is one link,
-      "milestone · Store shape · 7 / 8 done · running", then the strip's
-      line, then the headline.
-    - *A goal row's wait* names its dependencies from the drawn
-      milestones' goals too (`work.md`, 1, *A wait's names*).
+  - *Where things stand* (`../../draft/home-at-a-glance.md`, 6), in
+    Chats' place while the project has a goal or a milestone
+    (`Domain::has_goals`, `milestone.md`, 1), a region named "Where things
+    stand": every piece of work in flight, a line each, what needs
+    attention first, then what ended since the person last looked, as the
+    mockup `../web/home-at-a-glance/home.html` draws it. The same pieces of
+    work are a line here and a card on Work: its lines are Work's In flight
+    cards (`work.md`, 1, *All*), placed and ordered by Work's one function
+    (`work.md`, 1, *What goes where*), from the lists In flight reads, the
+    goals', the milestones', the chats' and the changes', and the project's
+    needs watch.
+    - *Its head,* `temper-home-head`: the level-2 heading "Where things
+      stand · N in flight", N In flight's, as Work's heading counts it,
+      "Where things stand" alone with none; at its right "Work", to `Work
+      { project, filter: All }`.
+    - *Its lines,* `temper-home-stand`, one per In flight card in its
+      order, at most 16, then "N more in Work", a link to Work, N in number
+      words to "Nine", digits after. A line is one link to its piece's
+      page, a milestone's, a goal's or a change's `Task`, a chat's `Chat`,
+      laid out as the mockups' `pages.css` lays `.mock-glance` out, and
+      holds:
+      - *its mark,* mono: "!" in the signal colour where it needs
+        attention; else "·" where it waits, a milestone's `waits`, a
+        goal's waiting states (`work.md`, 1, *A goal's state*), a change
+        queued behind another; else "▸";
+      - *its name,* its chip's title, cut as a task's title on a line is
+        (`shared-behaviour.md`, 1, *A task's title on a line*), one line,
+        ending in "…" where it doesn't fit;
+      - *"+N",* mono in the good colour after its name, the pieces of it
+        that reached main since the person last looked, in Landed this
+        week's unit (`work.md`, 1, *What goes where*; `../../draft/home-at-a-glance.md`,
+        9): of the changes' `landed_default` rows, a goal counted once where
+        the earliest of its rows held is after the entry's `previous`, and
+        a change of no goal where its row is; a milestone's are its goals'
+        whose rows name it as their `milestone`, a goal's its own, a chat's
+        its changes'. "9+" past nine; none at 0, and none before `status`'s
+        first delivery or with no `previous`;
+      - *its strip:* a milestone's (`milestone.md`, 2, *Its strip*), 5 px
+        tall, a goal's bar as its row's (`work.md`, 1, *Goals*, *Its bar*),
+        none for a change or a chat;
+      - *its count,* mono, muted: a milestone's "4 / 23" (`milestone.md`,
+        2, *Its count*), a goal's "6 / 9", its row's; none for a change or
+        a chat;
+      - *its state's word,* mono, in its state's token: a milestone's
+        (`milestone.md`, 2, *Its state*), a goal's as its row says it
+        (`work.md`, 1, *A goal's state*), a change's "checking" or "queued
+        2nd" in *Changes*' words, a chat's its first change's on its way;
+      - *its reason,* where it needs attention, beneath its name, one line,
+        13.5 px in the signal colour, in the words of
+        `../forge/parts.md`, 5, *What needs attention, in words*, its
+        attention the card's (`../forge/parts.md`, 5, *What needs attention,
+        joined*). Work whose milestone owes reds stays among the lines while
+        it does, being in flight.
+    - *Then what ended since the person last looked,* after the lines and
+      their "more", at most three, newest end first, `temper-home-ended`:
+      each drawn milestone ended after `previous`; each goal that belongs to
+      no drawn milestone, of the goals' ended group, ended after it; and
+      each change of no goal and no chat whose `landed_default` row is
+      after it. A line each, its name muted: its mark, "✓" in the good
+      colour for a milestone complete or done, a goal ended done or a
+      change landed, "×" for a milestone ended with a goal failed or a goal
+      failed, "–" for one closed; its name; and its state's word and its
+      end by `../view.md`, 6's *clock*: "complete 15:03" for a milestone,
+      "landed 15:03" for a goal or a change, "failed 15:03", "closed
+      15:03". None before `status`'s first delivery or with no `previous`.
+    - *Shown* while a line or an ended line shows; with none, the region
+      is left out (`../../draft/surfaces.md`, 14).
+    - *No agent's headline:* a line draws no headline or byline; they are
+      Work's cards'.
+    - *One stable list:* a line's name, count, state and strip are what
+      its part last said, kept through a delivery whose part is not made
+      (`../forge/parts.md`, 5), so a refresh that finds nothing changed
+      draws the same lines, in the same order, with the same words.
+    - *On a phone* a line's strip goes under its name and its reason under
+      that, its count and state at the right of its name. *In the
+      terminal* a line is one numbered link, its parts one run: "! jig's
+      public API for its applications +1 · ■■■■▒□□□ · 4 / 23 · running",
+      its reason on the next line; an ended one "✓ Look requests of
+      2026-11-29 · complete 15:03".
   - *The foot,* `temper-home-facts`, after the last section, 13.5 px and
     muted: "Landing: ", then the landing's line (`../forge/pages.md`, *Changes*), the
     same function's, from `queued`, `last_main`, `branch` and `red`:
     "3 queued · last landed 6 min ago"; "main last moved 1 h ago ·
     nothing queued"; "nothing has landed yet"; then " · main red" in the
-    signal's colour while `red`; then " · " and "Changes", a link to
+    signal's colour while `red`; then " · " and "Work", a link to `Work {
+    project, filter: All }`, then " · " and "Changes", a link to
     `Changes`. BRANCH is `branch`, "landing" where it is empty. No green
     time is kept, so none is said.
   - *The Ask temper line,* the page's last part, as *Home on All
@@ -438,8 +552,10 @@
   no ORG/NAME. In the terminal the headline, To begin with its two
   steps, and the sections of Home on any project keep their headings,
   each line one readable run of words; the kicker, the headline and the
-  lede read as one run of words, the foot is a paragraph, and a question's
-  choices print as buttons.
+  brief read as one run of words, the foot is a paragraph, and a question's
+  choices print as buttons. The terminal shell's layout keeps the
+  browser's order and limits: the first need whole, at most five lines,
+  three decisions, 16 pieces of work and three ended.
 
   **In the TUI** (`../tui/pages/launchpad.md`), Home is the root's page under
   the launchpad, its look the terminal's (`../tui/host.md`, 1, *The look*), and its
@@ -472,8 +588,9 @@
 
   | Part | Shows when |
   |---|---|
-  | Home's lede and byline | a brief new to the person, on a project shown |
+  | Home's brief and byline | a brief new to the person, on a project shown |
   | Home's Needs you | an open card waits |
+  | Home's Where things stand | on a project with a goal or a milestone, a piece of work is in flight or ended since the person last looked |
   | Decided for you, on Home and on Needs you | a row shows, within its day |
   | Home's Projects | on All projects, the person is in two projects or more |
   | Home's What follows what | on All projects, a box: a `follows` document read holds a follow or a dependency |
@@ -484,7 +601,7 @@
 
   A part whose rule holds is drawn with what it holds, and none is drawn
   empty. Every open card is drawn exactly once on Needs you, and on Home
-  among its three cards or counted in its "N more". A card's showing
+  as its first need, one of its lines, or counted in its "N more". A card's showing
   follows its own facts, never the project's settings: an approval asked
   while the project's way had the person review stays open until it is
   done, whatever the way becomes. Home's owners' lines join this table
@@ -509,7 +626,7 @@
   "Chats can change its code now.". Supplying a creation age or a first CI
   result needs its own protocol decision.
 - **A project's only goal ending while Home is open** (`README.md`, `../view-navigation.md`, 1):
-  Home reads `Domain::has_goals` to choose Goals or Chats once To begin is
+  Home reads `Domain::has_goals` to choose Where things stand or Chats once To begin is
   gone, and Away's *Shown* reads it too. The fact reads the ended group
   once, so once the live watch holds no row it says false of a project
   with a goal, and Home shows Chats until the project is opened again.
@@ -520,3 +637,9 @@
   project's `by` (`../../domain/landing-settings.md`, 1.1). A new fact of a protocol,
   the user's. Default: "Chats can change its code now." on every project,
   which names no way of landing.
+- **Where things stand past its window** (1, *Where things stand*;
+  `../../draft/home-at-a-glance.md`, 12): the draft leaves it open.
+  Default: 16 lines, then "N more in Work".
+- **How long ended work stays** (1, *Where things stand*): the draft
+  leaves it open. Default: while it ended since the person last looked,
+  at most three.

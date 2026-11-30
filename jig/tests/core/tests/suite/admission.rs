@@ -30,7 +30,18 @@ fn admitted_work_is_taken_at_the_watermark() {
     driver.fill_to_watermark();
     let returned = driver.returned;
     for event in [
-        root::Event::Text { task, attempt, turn: TURN, offset: 0, text: BODY.into() },
+        jig_core_world::peers::piece(
+            Token::new(7),
+            task,
+            attempt,
+            jig_domain_link::Piece {
+                retry: 0,
+                kind: jig_domain_link::LiveKind::Text,
+                turn: TURN,
+                offset: 0,
+                bytes: BODY.into(),
+            },
+        ),
         turn(task, attempt),
         answer(task, attempt),
         root::Event::Link {
@@ -66,7 +77,7 @@ fn admitted_work_is_taken_at_the_watermark() {
             .released
             .iter()
             .filter(|request| matches!(request,
-        root::Request::Deliver(root::Delivery::Core(core::Held::Result { task: named, words, .. }))
+        root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Result { task: named, words, .. }))
         if *named == task && words.as_ref() == RESULT))
             .count(),
         ONCE
@@ -95,7 +106,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
     driver.manual = true;
     driver.commits.clear();
     driver.released.clear();
-    driver.offer(root::Event::Core(core::Event::run_act(
+    driver.offer(root::Event::CoreForTest(core::Event::run_act(
         core::CallKey { task: source, attempt, completion: 1, position: 0 },
         skein_lib::ReplyTo::new(Token::new(990)),
         1,
@@ -117,7 +128,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
             .released
             .iter()
             .filter(|request| matches!(request,
-        root::Request::Deliver(root::Delivery::Core(core::Held::NeedArrived {
+        root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::NeedArrived {
             party: 1, project: 1, task: named, needs: 1,
         })) if *named == task))
             .count(),
@@ -130,7 +141,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
             .iter()
             .filter(|request| matches!(
                 request,
-                root::Request::Deliver(root::Delivery::Core(core::Held::NeedArrived { .. }))
+                root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::NeedArrived { .. }))
             ))
             .count(),
         ONCE
@@ -166,17 +177,8 @@ fn a_fact_settles_under_load_and_its_drift_waits() {
     driver.fill_to_watermark();
     let event = root::Event::Connector { number: 1, event: connector::Event::System(changed_fact(&driver)) };
     let env = driver.env();
-    let rest = root::try_step(&mut driver.domain, &env, event).expect_err("drift waits");
-    assert!(
-        matches!(
-            &rest,
-            root::Event::Connector {
-                number: 1,
-                event: connector::Event::System(connector::SystemEvent::Drift { from: Some(OLD_STATE), .. })
-            }
-        ),
-        "only the new drift returns; the fact has been settled"
-    );
+    root::try_step(&mut driver.domain, &env, event).expect("the fact settles at the watermark");
+    let rest = refuse_drift(&mut driver);
     check_settlement_and_drift(&mut driver, rest);
 }
 
@@ -188,7 +190,8 @@ fn a_lost_writers_read_completes_under_load_and_its_drift_waits() {
     driver.fill_to_watermark();
     let event = root::Event::WriterRead { connector: 1, resource, event: changed_fact(&driver) };
     let env = driver.env();
-    let rest = root::try_step(&mut driver.domain, &env, event).expect_err("drift waits");
+    root::try_step(&mut driver.domain, &env, event).expect("the writer's fact settles at the watermark");
+    let rest = refuse_drift(&mut driver);
     driver.collect();
     assert_eq!(
         driver
@@ -201,12 +204,32 @@ fn a_lost_writers_read_completes_under_load_and_its_drift_waits() {
         ONCE,
         "the fresh read frees the lost writer under load"
     );
-    assert!(matches!(&rest, root::Event::Connector { number: 1, .. }), "only drift remains, not a writer read");
     driver.drain();
     assert_eq!(drift_writes(&driver, task), 0, "the read settles before its new drift");
     driver.offer(rest);
     driver.drain();
     assert_eq!(drift_writes(&driver, task), ONCE, "the resource owner drifts in one decision after admission");
+}
+
+fn refuse_drift(driver: &mut World) -> root::Event {
+    let path = jig_test_connector_kit::path(1, 1);
+    let drift = root::Event::Connector {
+        number: 1,
+        event: connector::Event::System(connector::SystemEvent::Drift { resource: path.clone() }),
+    };
+    let env = driver.env();
+    let returned = root::try_step(&mut driver.domain, &env, drift).expect_err("drift waits at the watermark");
+    assert!(
+        matches!(
+            &returned,
+            root::Event::Connector {
+                number: 1,
+                event: connector::Event::System(connector::SystemEvent::Drift { resource }),
+            } if *resource == path
+        ),
+        "drift returns unchanged"
+    );
+    returned
 }
 
 fn drift_writes(driver: &World, task: u64) -> usize {
@@ -235,7 +258,7 @@ fn watched_owner(seed: u64) -> World {
         window: core::documents::Window { rows: driver.env().limits.core.documents.rows, after: None },
     });
     driver.drain();
-    driver.offer(root::Event::Core(core::Event::Delivered { watcher: WATCHER }));
+    driver.offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
     driver.drain();
     driver
 }

@@ -258,9 +258,14 @@ fn neighbour(f: &Reads, party: u64) -> (Handle, Token) {
     panic!("neighbour watch");
 }
 fn reader() -> c::Me {
+    reader_at(0)
+}
+fn reader_at(members: u64) -> c::Me {
     let mut me = fixtures::chats::me();
     me.party.number = YOU;
-    me.projects.get_mut(0).unwrap().project = PROJECT;
+    let project = me.projects.get_mut(0).unwrap();
+    project.project = PROJECT;
+    project.members = members;
     me
 }
 fn reads_fixture() -> Reads {
@@ -536,7 +541,7 @@ fn read_shown(members: &[u64], waits: &[(u64, Waits)]) -> team::Shown {
 #[derive(Debug)]
 enum Feed {
     Open,
-    Me,
+    Me(u64),
     Project(Box<c::Project>),
     Refused,
     WrongValue,
@@ -552,7 +557,7 @@ enum Feed {
 fn feed(f: &mut Reads, feed: Feed) -> Effects {
     match feed {
         Feed::Open => page(f, Event::Went { address: Address::Team { project: PROJECT, role: None } }),
-        Feed::Me => delivered(f, pages::me_handle(), f.me, c::Delivery::Me(Box::new(reader()))),
+        Feed::Me(mark) => delivered(f, pages::me_handle(), f.me, c::Delivery::Me(Box::new(reader_at(mark)))),
         Feed::Project(document) => page(
             f,
             Event::Told {
@@ -691,7 +696,7 @@ fn team_reads_the_project_and_what_waits_on_each() {
     let cases = Box::<[_]>::from([
         ("opening", Feed::Open, team::Shown::Reading, None, Box::<[_]>::from([PROJECT]), Box::<[_]>::from([]), 0),
         ("opening again", Feed::Open, team::Shown::Reading, None, Box::<[_]>::from([]), Box::<[_]>::from([]), 0),
-        ("me while pending", Feed::Me, team::Shown::Reading, None, Box::<[_]>::from([]), Box::<[_]>::from([]), 0),
+        ("me while pending", Feed::Me(0), team::Shown::Reading, None, Box::<[_]>::from([]), Box::<[_]>::from([]), 0),
         (
             "answer opens others",
             Feed::Project(Box::new(read_people(&members))),
@@ -703,7 +708,7 @@ fn team_reads_the_project_and_what_waits_on_each() {
         ),
         (
             "me after answer",
-            Feed::Me,
+            Feed::Me(0),
             read.clone(),
             Some(THREE_PEOPLE),
             Box::<[_]>::from([PROJECT]),
@@ -851,7 +856,7 @@ fn team_reads_the_project_and_what_waits_on_each() {
         ),
         (
             "refresh before membership change",
-            Feed::Me,
+            Feed::Me(0),
             read.clone(),
             Some(THREE_PEOPLE),
             Box::<[_]>::from([PROJECT]),
@@ -869,7 +874,7 @@ fn team_reads_the_project_and_what_waits_on_each() {
         ),
         (
             "refresh before shrinking membership",
-            Feed::Me,
+            Feed::Me(0),
             read_shown(many.as_slice(), &[]),
             Some(TEN_PEOPLE),
             Box::<[_]>::from([PROJECT]),
@@ -895,8 +900,17 @@ fn team_reads_the_project_and_what_waits_on_each() {
             TWO_OTHERS,
         ),
         (
-            "me refreshes the document on Home",
-            Feed::Me,
+            "equal me keeps the document on Home",
+            Feed::Me(0),
+            read.clone(),
+            Some(THREE_PEOPLE),
+            Box::<[_]>::from([]),
+            Box::<[_]>::from([]),
+            0,
+        ),
+        (
+            "a moved membership mark refreshes the rail's document on Home",
+            Feed::Me(1),
             read.clone(),
             Some(THREE_PEOPLE),
             Box::<[_]>::from([PROJECT]),
@@ -934,7 +948,7 @@ fn team_reads_the_project_and_what_waits_on_each() {
         ("refused", Feed::Refused, team::Shown::Unreadable, None, Box::<[_]>::from([]), Box::<[_]>::from([]), 0),
         (
             "retry after refusal",
-            Feed::Me,
+            Feed::Me(0),
             team::Shown::Reading,
             None,
             Box::<[_]>::from([PROJECT]),
@@ -944,7 +958,7 @@ fn team_reads_the_project_and_what_waits_on_each() {
         ("wrong value", Feed::WrongValue, team::Shown::Unreadable, None, Box::<[_]>::from([]), Box::<[_]>::from([]), 0),
         (
             "retry after wrong value",
-            Feed::Me,
+            Feed::Me(0),
             team::Shown::Reading,
             None,
             Box::<[_]>::from([PROJECT]),
@@ -1107,7 +1121,7 @@ fn standing_reads_each_now_again_on_line_delivery() {
     };
     assert!(failed);
     assert_eq!(facts.roles.len(), 2);
-    feed(&mut f, Feed::Me);
+    feed(&mut f, Feed::Me(0));
     feed(&mut f, Feed::Project(Box::new(read_people(&[YOU]))));
     assert_eq!(f.nows.len(), 1, "Now reads share one in-flight slot");
     let first_handle = f.nows.get(0).unwrap().1;
@@ -1413,6 +1427,8 @@ pub(super) fn changes(rows: &[w::ChangesLanded], more: u32) -> w::ChangesPanel {
         landed_more: 0,
         landed_default: List::from_boxed(rows.into()),
         landed_default_more: more,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     }
 }
 

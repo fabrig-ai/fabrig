@@ -85,9 +85,10 @@ are connectors.md. What is still open is listed in section 14.
 
 ```
 try_step(root, event):                                          ← before any child changes
-    the store's answers, a released output, a completion of admitted work:   always taken
-    an event with admitted and new work:  split: the admitted part taken, the rest handed back
-    new external work:  handed back while the backlog is at the watermark   (section 10)
+    by its one class:
+    taken: the store's answers, a released output, a completion of admitted work:   always taken
+    new: new external work:  handed back while the backlog is at the watermark   (section 10)
+    public: a public read:   answered busy while the backlog is at the public watermark
 step(root, event):
     d = journal.decide()                        → a decision that cannot fail
     route the event to its child; while a child asks for a hand-off,
@@ -116,81 +117,86 @@ iterate, after the step:
 - **The root holds the engine,** `jig-domain-core`'s `Engine`, and no
   `Core` (engine/vocabulary.md, 2). It builds it with `Engine::new`,
   from its configuration and one declaration per configured connector
-  (connectors.md, 2), steps it with an event as `In::Core` and fires its timers by the
+  (connectors.md, 2), steps it with each input by its peer's port and fires its timers by the
   engine's `step` and `fire`, and asks `due` and `next_deadline` under
-  its `Admit`. What comes back is `Out::Core`, a request whose mark the
-  root keeps as above, or `Out::Held(Peer::Store(..))`, a load, which it
-  holds as any held output and gives its store once released, or
-  `Out::Ask(connector, ask)`, which it hands to that connector within the
-  decision, or `Out::Held(Peer::Connector(..))`, which it gives that
-  connector as `Released` once released, each in the order the engine
-  made it; the store's answers go back to the engine as `In::Store`,
+  its `Admit`. What comes back is by mark, then peer: `Out::Write` into
+  the decision, `Out::Ask(connector, ask)`, which it hands to that
+  connector within the decision, and `Out::Held(peer)` and
+  `Out::Now(peer)`, which it holds or gives at once, then sends by its
+  peer, to its store, a connector as `Released`, a host, its own
+  renderer, the clients' or accounts' component, its service, or back to
+  the engine, each in the order the engine made it and reading none
+  (engine/peers.md); the store's answers go back to the engine as `In::Store`,
   always taken (engine/vocabulary.md, 2.4), and what a connector says up
   as `In::Connector`, in the same decision (engine/vocabulary.md, 2.5). What else it
   reads or calls of the core, its children's state and its methods, it
   reaches through the engine's access while the move runs
-  (engine/vocabulary.md, 2.3), and its own quiescence reads them as
-  before, so holding the engine moves no behaviour.
+  (engine/vocabulary.md, 2.3), so holding the engine moves no
+  behaviour; what the engine owes it reads by `idle` (below).
 - **Admission is all or nothing,** by a watermark (skein's
-  programming-model.md, 7.1). New external work is admitted while the
-  backlog, the journal's (`backlog()`) with the root's own work and
-  queued store answers, is under the watermark; an event handed back
-  changes nothing, and its sender keeps it and offers it again, as
-  engine/decisions.md, 1.1 says. What finishes admitted work is always taken, so
-  the backlog drains. An event that carries both is split: the root
-  steps the admitted part and hands back the rest, an event of its own
-  holding only the new work. The connector captures the rest's baseline
-  from its kept state before settlement and names it in the rest:
-  observability's `HealthChanged { from }` holds the healthy replica
-  count; infrastructure's `ServiceDrift { from }` holds the revision,
-  and `EnvironmentDrift { from }` holds the optional cached presence or
-  absence (`Option<Option<EnvironmentFact>>`). When the rest runs, it
-  compares that baseline with the kept state: matching replica counts
-  or revisions send no news. An environment rest acts only while a made
-  environment is kept absent; a baseline of cached absence suppresses
-  another deletion record, but still notifies reliant tasks
-  (connectors.md, section 11; ../examples.md). Below the watermark, the
-  connector steps the whole event as settlement then rest through the
-  same step function, within one decision; verdicts precede health news.
-  The split takes the connector's environment to check validity: an
-  invalid mixed fact settles without changing state and leaves no rest.
+  programming-model.md, 7.1), and **each input has one class:** `Taken`,
+  what finishes admitted work; `New`, new external work; or `Public`, a
+  public read. The vocabulary's `class` says it of each engine input
+  (engine/vocabulary.md, 2.1), and a root's own `class` of its own
+  events: its connectors' vocabulary, and a port's input it holds apart
+  from `In`, by that port's own `class`. What is `Taken` is always taken,
+  so the backlog drains. What is `New` is admitted while the backlog, the
+  journal's (`backlog()`) with the root's own work and queued store
+  answers, is under the watermark; an event handed back changes nothing,
+  and its sender keeps it and offers it again, as engine/decisions.md,
+  1.1 says. A root reads the classes as `jig-domain-core`'s
+  `engine::Class`; one may keep them as a yes or a no, as temper's does
+  (`temper/docs/design/domain/root.md`, 4).
+- **Nothing is split.** No input mixes classes: where one observation of
+  a system would finish admitted work and bring news at once, the
+  connector's protocol layer delivers the two as two events, the
+  settlement first, and the connector keeps the observation the news is
+  judged against (connectors.md, 11; ../examples.md, 3.1 and 3.2). The
+  settlement is taken at any backlog and the news waits as new work, so
+  a root has no split, no class for a mix, and no baseline in an event.
   No route reserves room. Synchronous hand-offs finish within their
   decision, store answers keep arrival order, and a kept turn precedes
-  its terminal acknowledgement (`root.md`, sections 4 and 5;
-  programming-model.md, 7.2). A root reads its classes from
-  `jig-domain-link`'s `Class` (`Admitted`, `New` and `Mixed`); one none
-  of whose events is split needs the first two alone, and may keep them
-  as a yes or a no, as temper's does
-  (`temper/docs/design/domain/root.md`, 4). `Class::of` reads a child's
-  `new_work`, and `LinkUp` answers `new_work` as the core and the host
-  do. What is left in a root's `class` is its own connectors' vocabulary.
+  its terminal acknowledgement (sections 4 and 5; programming-model.md,
+  7.2).
 - **Public reads come behind.** A public read, the public party's
-  (people/public-reading.md), is new work admitted only while the backlog
-  is under the public watermark, below the one every other new work
-  meets, and while the core holds fewer public reads than their limit
-  (`root.md`, section 10); handed back, it is answered busy by the clients'
-  component and never offered again, so load from signed-in parties
-  refuses public reads first. A public read loads nothing and its work
-  is bounded (people/public-reading.md, 9), so engine completions and signed-in
+  (people/public-reading.md), is `Public`: admitted only while the
+  backlog is under the public watermark, below the one every other new
+  work meets (section 10); at it, the root answers it busy itself, and
+  it is never offered again, so load from signed-in parties refuses
+  public reads first. The root counts no reads in flight: the clients'
+  component bounds them (people/public-reading.md, 5), and the engine
+  answers busy a read it has no room to hold. A root that serves none,
+  as `ops`'s answers each busy, admits it as it admits new work. A
+  public read loads nothing and its work is bounded
+  (people/public-reading.md, 9), so engine completions and signed-in
   reads never wait on one.
 - **One decision per event.** Hand-offs complete within the step;
   nothing of a decision is left for a later step but what a child holds
   in its own state, saying so (a brief gathering, a load awaited).
-- **Finishing is the core's.** The pure, allocation-free `finish_owed`
-  answer states whether closure owes (1) an eligible projection feed,
-  update or final forgetting; (2) publication of gathered subject changes;
-  (3) reconciliation of retained writing with its current proof, watched
-  or not; (4) an unreported watch ending required by sign-in, role,
-  visibility or stopping state; or (5) a dirty deployment header or the
-  core's first drain notification. A projection pass that emits continues
-  to defer watch finishing. Accepting a decision or hearing `Committed`
-  does not itself discharge finishing. Work a child holds awaiting its
-  next input is not actionable finishing. Before omitting a closure, the
-  root also checks its own work, connectors, fleet and the engine's
-  timers at the supplied clocks, a due activation among them. A due timer, including one refused
-  admission, forbids omission. `quiescent` includes this same finishing
-  derivation and its broader idle fences; false does not promise
-  that finishing can advance (engine/restart.md, 5 and engine/views.md; people/README.md, 3).
+- **What the engine owes is its own.** `idle(engine)` says the engine
+  has nothing to do until an input comes or a deadline passes
+  (engine/vocabulary.md, 2.1): it owes no finishing, and its fleet has
+  nothing ready to resume. The engine computes the finishing it owes, a
+  pure, allocation-free answer: (1) an eligible projection feed, update
+  or final forgetting; (2) publication of gathered subject changes; (3)
+  reconciliation of retained writing with its current proof, watched or
+  not; (4) an unreported watch ending required by sign-in, role,
+  visibility or stopping state; (5) a dirty deployment header; or (6)
+  the core's first drain notification. A projection pass that emits
+  continues to defer watch finishing. Accepting a decision or hearing
+  `Committed` does not itself discharge finishing. Work a child holds
+  awaiting its next input is not actionable finishing, and neither is
+  what waits for a peer's answer (a load, a host's record, a connector's
+  answer) or for a deadline. Once its journal is idle, an open root
+  makes a decision while the engine is not idle or a timer is due at the
+  supplied clocks, a due activation first (below): a finishing one while
+  the core stops, otherwise one that resumes the fleet, through the
+  engine's access while the move runs (engine/vocabulary.md, 2.3). A
+  due timer, including one refused admission, forbids omitting it. A
+  root parks only once its journal, the engine and its own work are idle
+  and no timer is due; reading no other query of the core's, it never
+  makes a decision that cannot advance (engine/restart.md, 5 and
+  engine/views.md; people/README.md, 3).
 - **A task that comes due waits for the engine's timer.** The engine
   keeps it in its due set and activates the next one when the root fires
   `Timer::Activate`, which is due while the engine could start one now;
@@ -403,18 +409,20 @@ own (model.md, section 5). The root puts each together in the step it is
 decided, in one function, `assemble`, through which every output that
 names a connector's parts goes on its way into the journal:
 
-- **An assignment:** the core's part, the claimed run (`Held::Claimed`:
-  the run, its attempt, its charter, its brief's sections in order with
-  the core's text, its transcript's current window, its settled calls,
-  the start's messages, or a job's spec and bounds), names the
-  connectors' sections and workspaces by connector and token; `assemble`
+- **An assignment:** the core's part is the claimed run, held as
+  `Peer::Hosting(Assemble::Claimed(..))` (engine/peers.md, 4): the run,
+  its attempt, its charter, its brief's sections in order with the
+  core's text, its transcript's current window, its settled calls and
+  the start's messages, or a job's spec and bounds. It names the
+  connectors' sections and workspaces by connector and token. `assemble`
   asks each connector to hand over what it keeps under those tokens, a
-  section no longer held going in as missing (engine/briefs.md, 1.4), and
-  gives the whole back to the engine, `In::Hosting`, which keeps it and
-  starts it on its fleet, `Held::Claimed` being released once the claim
-  is durable (engine/preparation.md, 5; engine/vocabulary.md, 2.7). The
-  root's protocol layer encodes it, with the parts the root keeps beside
-  it, when the engine says to which host it goes.
+  section no longer held going in as missing (engine/briefs.md, 1.4).
+  Once the claim is durable and the journal releases the output, the
+  root gives the whole back as `In::Hosting(Hosting::Assembled(..))`.
+  The engine keeps it and starts it on its fleet (engine/preparation.md,
+  5; engine/vocabulary.md, 2.7). The root's protocol layer encodes it,
+  with the parts the root keeps beside it, when the engine says to
+  which host it goes.
 - **A call's answer:** the core's part (status, the effect's key, why it
   was refused) and, for an effect made, the connector's part (what it
   made), kept under the call's key; the root asks again when the call is
@@ -499,10 +507,10 @@ stops taking them.
   rises.
 - **The public watermark,** a second field of the root's `Limits`,
   half the watermark: public reads are admitted under it (section 3),
-  so they never fill the backlog signed-in work is admitted to; and
-  **the public reads in the core,** a third, the clients' component's
-  public reads in flight (`../protocol/limits.md`).
-  Both follow from the other figures, and neither is configured apart.
+  so they never fill the backlog signed-in work is admitted to. It
+  follows from the watermark and is not configured apart; the public
+  reads in flight are the clients' component's figure, which the root
+  keeps no copy of (`../protocol/limits.md`).
 - **No sum along routes,** and no worst case of the root's: the
   per-process estimate goes with the startup fit check
   (programming-model.md, 6.3).
@@ -580,9 +588,8 @@ application's.
   rules on macros would confine to a build step.
 - **What a root keeps beside the journal.** Section 11 leaves a root
   nothing between steps but its children and the journal, and `ops`,
-  with no store answers to queue and no public reads, keeps nothing
-  more. The test root keeps both, with its immediate requests and its
-  busy deliveries, and from them follow its order of release and
+  with no store answers to queue, keeps nothing more. The test root
+  keeps them, with its immediate requests and its busy deliveries, and from them follow its order of release and
   backlog, where restart's loads wait (section 8), and when
   `Now::RelayBusy`, `Now::DropCall` and the fleet's held events run. Whether the one shape gains a place for them is the
   user's, and aligning the two roots follows it

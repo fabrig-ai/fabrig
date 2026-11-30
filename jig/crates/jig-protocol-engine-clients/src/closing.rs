@@ -184,10 +184,10 @@ impl Component {
             .exchanges
             .insert(exchange, Waiting::SignOut { sign_in, committed: false })
             .expect("same checked slot");
-        out.push(Request::Core(Box::new(core::Event::People(jig_domain_people::Event::SignOut {
+        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::SignOut {
             reply_to: ReplyTo::new(exchange),
             sign_in,
-        }))));
+        })));
     }
     pub(super) fn erased(&mut self, owner: SecretOwner) {
         for _ in 0..self.pending.exchanges.capacity() {
@@ -288,7 +288,7 @@ impl Component {
                 .get_mut(&watcher)
                 .expect("closing watch")
                 .unwatch = true;
-            out.push(Request::Core(Box::new(core::Event::Unwatch { watcher })));
+            out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Unwatch { watcher })));
             return true;
         }
         if let Some(owner) = finish {

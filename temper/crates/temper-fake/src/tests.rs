@@ -423,7 +423,7 @@ fn forge_document_checks() {
         ),
         (
             "/repositories/0/ci",
-            json!({"path":"result","green":"x".repeat(8193)}),
+            json!({"path":"result","green":"x".repeat(32_769)}),
             "repositories[0].ci.green: past its bound\n",
         ),
         (

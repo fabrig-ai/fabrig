@@ -96,7 +96,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
     }
     domain.application_carried = carried;
     domain.application = Some((owner, request));
-    domain.work.push(Work::Core(core::Event::Act {
+    domain.work.push(Work::Engine(jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
             scope,
@@ -104,7 +104,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         )),
         carrying: Some(core::Carrying::Application { owner, carried }),
         models: Box::new([]),
-    }));
+    })));
 }
 
 #[expect(
@@ -304,7 +304,10 @@ pub(super) fn part(
     repository: skein_forge::api::Repository,
 ) {
     match forge_route::adopt_repository_part(adoption, repository, domain.config.forge_connector) {
-        Some(ops) => domain.work.push(Work::Core(core::Event::ApplicationPart { request, ops: Box::new(ops) })),
+        Some(intent) => super::forge_up(
+            domain,
+            jig_domain_contract::Up::Requests(jig_domain_contract::requests::Up::Part { request, intent }),
+        ),
         None => domain.work.push(Work::Forge(forge::Event::ApplicationAnswered {
             request,
             outcome: people::Outcome::refused(people::Refusal::Unknown),

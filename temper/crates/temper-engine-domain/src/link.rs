@@ -79,6 +79,7 @@ pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> In {
         Link::Hello { worker, hello } => port::In::Hello { worker, hello },
         Link::Lost => port::In::Lost,
         Link::Up { up, .. } => port::In::Up(up),
+        Link::Decoded(input) => input,
         Link::Ended { mut ended, parts } => {
             let part = domain.fresh_part();
             let (task, attempt) = (ended.run.raw(), ended.attempt.raw());

@@ -8,6 +8,7 @@ use jig_core_world::{
     world::{Boot, Cut, Setup, World},
 };
 use jig_domain_accounts as accounts;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads, settings as s};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{self as link, Hello};
@@ -46,7 +47,12 @@ fn start(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     (world, signed)
 }
 fn setup() -> (World, u64) {
@@ -57,7 +63,7 @@ fn setup() -> (World, u64) {
     (world, signed)
 }
 fn host(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: CHANNEL,
         hello: Hello {
@@ -73,7 +79,7 @@ fn host(world: &mut World) {
     })));
 }
 fn add_key(world: &mut World, signed: u64) {
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -88,10 +94,10 @@ fn add_key(world: &mut World, signed: u64) {
         )),
         carrying: Some(core::Carrying::Key(core::Carried { number: 1_u64 << 63, digest: [7; 32] })),
         models: Box::new([]),
-    }));
+    })));
 }
 fn again(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Account(accounts::Event::Change {
+    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Change {
         request: Token::new(90),
         holder: accounts::Holder::Party(OWNER),
         change: accounts::Change::ReadLists { provider: PROVIDER },
@@ -135,14 +141,14 @@ fn take(world: &mut World) -> Vec<(u64, root::Delivery)> {
 }
 fn watch(world: &mut World, signed: u64) {
     for (watcher, subject) in [(ME, documents::Watched::Frame), (ACCOUNTS, documents::Watched::Accounts)] {
-        world.send(root::Event::Core(core::Event::Watch {
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
             watcher,
             sign_in: signed,
             subject,
             window: documents::Window { rows: 8, after: None },
-        }));
+        })));
         take(world);
-        world.send(root::Event::Core(core::Event::Delivered { watcher }));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
     }
 }
 
@@ -238,7 +244,7 @@ fn list_answers_mark_only_the_documents_they_change() {
         }
         let deliveries = take(&mut world);
         let count = |watcher| {
-            deliveries.iter().filter(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::Delivery { watcher: got, .. }) if *got == watcher)).count()
+            deliveries.iter().filter(|(_, delivery)| matches!(delivery, root::Delivery::Party(core::engine::party::Out::Delivery { watcher: got, .. }) if *got == watcher)).count()
         };
         assert_eq!((count(ME), count(ACCOUNTS)), (me, accounts), "{label}");
         assert_eq!(world.list_reads.len() - placed, reads, "{label}");
@@ -361,7 +367,7 @@ fn a_read_waits_for_a_worker_and_resends_after_loss() {
     assert_eq!(world.domain.accounts().list(ACCOUNT), None);
     host(&mut world);
     let first = world.list_reads.last().expect("list story fixture").read;
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: CHANNEL })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: CHANNEL })));
     host(&mut world);
     assert_eq!(world.list_reads.len(), 2);
     assert_eq!(world.list_reads.last().expect("list story fixture").read, first);
@@ -382,7 +388,7 @@ fn a_restart_keeps_both_records_or_neither() {
         assert_eq!(world.domain.accounts().list(ACCOUNT).is_some(), committed);
         let count = world.list_reads.len();
         host(&mut world);
-        world.send(root::Event::Core(core::Event::Account(accounts::Event::Component(
+        world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
             accounts::FromComponent::Granted {
                 account: SOURCE,
                 generation: 2,

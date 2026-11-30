@@ -1,41 +1,35 @@
 //! Root admission by variant and backlog (programming-model.md, 7.1–7.2).
 use crate::{Domain, Event, Limits, step};
 use alloc::boxed::Box;
-use jig_domain_core as core;
-use jig_test_connector as connector;
+use jig_domain_core::engine::{self, In, party};
 use skein_lib::Env;
 
-pub use jig_domain_link::Class;
+pub use jig_domain_core::engine::Class;
 
 /// Class an event by its variant and payload alone.
 #[must_use]
 pub fn class(event: &Event) -> Class {
     match event {
-        Event::Core(event) => Class::of(event.new_work()),
-        Event::Engine(input) => Class::of(input.new_work()),
-        Event::Timer(timer) => Class::of(timer.new_work()),
-        Event::Link { link, .. } => match link {
-            crate::link::Event::Call(_) | crate::link::Event::Ask(_) => Class::New,
-            crate::link::Event::Hello { .. }
-            | crate::link::Event::Lost
-            | crate::link::Event::Mismatch
-            | crate::link::Event::Ended(_) => Class::Admitted,
-            crate::link::Event::Up(record) => Class::of(record.new_work()),
-        },
-        Event::Connector { event, .. } => match event.admission_class() {
-            Some(class) => class,
+        Event::CoreForTest(event) => {
+            if event.new_work() {
+                Class::New
+            } else {
+                Class::Taken
+            }
+        }
+        Event::Engine(input) => engine::class(input),
+        Event::Timer(timer) => {
+            if timer.new_work() {
+                Class::New
+            } else {
+                Class::Taken
+            }
+        }
+        Event::Link { link, .. } => link.class(),
+        Event::Connector { event, .. } => match event.new_work() {
+            Some(false) => Class::Taken,
+            Some(true) => Class::New,
             None => unreachable!("settings routing: apps-world"),
-        },
-        Event::WriterRead { event, .. } => match event {
-            connector::SystemEvent::Fact { origin: connector::Origin::Other, .. } => Class::Mixed,
-            connector::SystemEvent::Fact { origin: connector::Origin::Own, .. }
-            | connector::SystemEvent::Settle { .. }
-            | connector::SystemEvent::Drift { .. }
-            | connector::SystemEvent::Applied { .. }
-            | connector::SystemEvent::Looked { .. }
-            | connector::SystemEvent::News { .. }
-            | connector::SystemEvent::Unavailable { .. }
-            | connector::SystemEvent::Pool { .. } => Class::Admitted,
         },
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
@@ -46,16 +40,16 @@ pub fn class(event: &Event) -> Class {
         | Event::TopicCall { .. }
         | Event::EffectCall { .. } => Class::New,
         Event::Store(_)
+        | Event::WriterRead { .. }
         | Event::Stop
         | Event::ConnectorTimer { .. }
         | Event::ConnectorPage { .. }
         | Event::StartPageRefused { .. }
         | Event::CallAnswered { .. }
-        | Event::Text { .. }
         | Event::Turn { .. }
         | Event::Answer { .. }
         | Event::Committed { .. }
-        | Event::Failed { .. } => Class::Admitted,
+        | Event::Failed { .. } => Class::Taken,
     }
 }
 
@@ -63,10 +57,9 @@ pub fn class(event: &Event) -> Class {
 #[expect(clippy::result_large_err, reason = "the admission boundary returns the original owned event")]
 pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<(), Event> {
     match event {
-        Event::Core(core::Event::PublicRead { reply, read })
-        | Event::Engine(core::engine::In::Core(core::Event::PublicRead { reply, read })) => {
+        Event::Engine(In::Party(party::In::PublicRead { reply, read })) => {
             if public_admits(domain, &env.limits) {
-                step(domain, env, Event::Core(core::Event::PublicRead { reply, read }));
+                step(domain, env, Event::Engine(In::Party(party::In::PublicRead { reply, read })));
             } else {
                 crate::client_documents::public_busy(domain, reply);
             }
@@ -77,14 +70,14 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
             Ok(())
         }
         event @ (Event::Store(_)
-        | Event::Engine(core::engine::In::Store(_))
+        | Event::Engine(In::Store(_))
         | Event::ConnectorPage { .. }
-        | Event::StartPageRefused { .. }
-        | Event::Core(core::Event::PublicDurable { .. })) => {
+        | Event::StartPageRefused { .. }) => {
             domain.store_answers.push(Box::new(event));
             Ok(())
         }
-        event @ Event::Core(core::Event::Notes(_)) if class(&event) == Class::Admitted => {
+        Event::CoreForTest(event) if crate::test_support::is_notes_answer(&event) => {
+            let event = Event::CoreForTest(event);
             domain.store_answers.push(Box::new(event));
             Ok(())
         }
@@ -98,104 +91,21 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
         | Event::StartBegin { .. }
         | Event::Timer(..)
         | Event::Engine(..)
-        | Event::Core(..)
+        | Event::CoreForTest(..)
         | Event::Credential { .. }
         | Event::Connector { .. }
         | Event::ProjectionEffect { .. }
         | Event::TopicCall { .. }
         | Event::EffectCall { .. }
         | Event::CallAnswered { .. }
-        | Event::Text { .. }
         | Event::Turn { .. }
-        | Event::Answer { .. }) => match class(&event) {
-            Class::Admitted => {
-                step(domain, env, event);
-                Ok(())
+        | Event::Answer { .. }) => {
+            if class(&event) == Class::New && !admits(domain, &env.limits) {
+                return Err(event);
             }
-            Class::New => {
-                if !admits(domain, &env.limits) {
-                    return Err(event);
-                }
-                step(domain, env, event);
-                Ok(())
-            }
-            Class::Mixed => {
-                if admits(domain, &env.limits) {
-                    step(domain, env, event);
-                    return Ok(());
-                }
-                let (admitted, rest) = split(domain, event);
-                step(domain, env, admitted);
-                match rest {
-                    Some(rest) => Err(rest),
-                    None => Ok(()),
-                }
-            }
-        },
-    }
-}
-
-fn split(domain: &mut Domain, event: Event) -> (Event, Option<Event>) {
-    match event {
-        Event::Connector {
-            number,
-            event: connector::Event::System(connector::SystemEvent::Fact { resource, fact, origin }),
-        } => {
-            let (settle, drift) = connector::split(crate::numbered(domain, number), resource, fact, origin);
-            let rest = match drift {
-                Some(event) => Some(Event::Connector { number, event: connector::Event::System(event) }),
-                None => None,
-            };
-            (Event::Connector { number, event: connector::Event::System(settle) }, rest)
+            step(domain, env, event);
+            Ok(())
         }
-        Event::WriterRead {
-            connector: number,
-            resource,
-            event: connector::SystemEvent::Fact { resource: observed, fact, origin },
-        } => {
-            // A read the existing route would ignore has no work to defer either.
-            if fact.pending || observed.segments() != resource.path.as_ref() {
-                return (
-                    Event::WriterRead {
-                        connector: number,
-                        resource,
-                        event: connector::SystemEvent::Fact { resource: observed, fact, origin },
-                    },
-                    None,
-                );
-            }
-            let (settle, drift) = connector::split(crate::numbered(domain, number), observed, fact, origin);
-            let rest = match drift {
-                Some(event) => Some(Event::Connector { number, event: connector::Event::System(event) }),
-                None => None,
-            };
-            (Event::WriterRead { connector: number, resource, event: settle }, rest)
-        }
-        Event::Link { .. }
-        | Event::Stop
-        | Event::WatchApplication { .. }
-        | Event::ReadApplication { .. }
-        | Event::Application { .. }
-        | Event::WriterRead { .. }
-        | Event::ConnectorTimer { .. }
-        | Event::ConnectorPage { .. }
-        | Event::StartPageRefused { .. }
-        | Event::StartBegin { .. }
-        | Event::Timer(..)
-        | Event::Store(_)
-        | Event::Engine(..)
-        | Event::Core(..)
-        | Event::Credential { .. }
-        | Event::Connector { .. }
-        | Event::ProjectionEffect { .. }
-        | Event::TopicCall { .. }
-        | Event::EffectCall { .. }
-        | Event::CallAnswered { .. }
-        | Event::Text { .. }
-        | Event::Turn { .. }
-        | Event::Answer { .. }
-        | Event::Committed { .. }
-        | Event::Failed { .. } => unreachable!("only a mixed fact is split"),
     }
 }
 
@@ -214,12 +124,9 @@ pub(crate) fn backlog(domain: &Domain) -> u64 {
         .expect("six u32 counts fit in u64")
 }
 
-/// New external work enters only while the journal runs and the backlog
-/// is under the watermark (the draft's 4.2).
+/// Public reads enter only while the journal runs and the backlog is under the public watermark.
 pub(crate) fn public_admits(domain: &Domain, limits: &Limits) -> bool {
-    !domain.journal.stopped()
-        && backlog(domain) < u64::from(limits.public_watermark)
-        && domain.public_reads < limits.public_reads
+    !domain.journal.stopped() && backlog(domain) < u64::from(limits.public_watermark)
 }
 
 pub(crate) fn admits(domain: &Domain, limits: &Limits) -> bool {
@@ -240,7 +147,7 @@ pub(super) fn resume(domain: &mut Domain, env: &Env<Limits>) {
 mod tests {
     use super::try_step;
     use crate::{Event, tests::fixtures};
-    use jig_domain_core as core;
+    use jig_domain_core::engine::{In, party};
     use jig_domain_host::LinkUp as Up;
 
     use skein_lib::{ReplyTo, Token};
@@ -254,7 +161,7 @@ mod tests {
         for _ in 0..commits {
             domain.engine.core_mut().counters.next_commit();
         }
-        let event = Event::Core(core::Event::Act {
+        let event = Event::Engine(In::Party(party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7)), sign_in: 1, key: [1; 16] },
                 jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -266,9 +173,9 @@ mod tests {
             )),
             carrying: None,
             models: Box::new([]),
-        });
+        }));
         let event = try_step(&mut domain, &env, event).expect_err("new work waits at the watermark");
-        let Event::Core(core::Event::Act { act, carrying: None, .. }) = &event else {
+        let Event::Engine(In::Party(party::In::Act { act, carrying: None, .. })) = &event else {
             panic!("unadmitted input returns to its owner");
         };
         let [jig_domain_contract::ops::Op::Message { words, kind: jig_domain_contract::ops::MessageKind::Words, .. }] =
@@ -297,7 +204,6 @@ mod tests {
 #[cfg(test)]
 mod expiry_tests {
     use crate::{Event, tests::fixtures};
-    use jig_domain_core as core;
     use jig_domain_people as people;
     use skein_lib::{Queue, Time, Wall};
 
@@ -337,7 +243,7 @@ mod expiry_tests {
         }
         env.now = Time::from_nanos(2);
         env.wall = expiry;
-        super::try_step(&mut domain, &env, Event::Timer(core::Timer::People))
+        super::try_step(&mut domain, &env, Event::Timer(jig_domain_core::Timer::People))
             .expect("sign-in expiry advances admitted work even at the watermark");
         assert_eq!(domain.engine.core().people.sign_in_person(1), None);
         assert_eq!(domain.engine.core().people.next_wall_expiry(), None);

@@ -70,7 +70,7 @@ fn idle_reads_reach_the_link_and_answers_mark_only_changed_facts() {
                 .iter()
                 .filter(|(_, delivery)| {
                     matches!(delivery,
-                root::Delivery::Core(core::Held::Delivery { watcher: got, .. }) if got.raw() == watcher)
+                root::Delivery::Party(core::engine::party::Out::Delivery { watcher: got, .. }) if got.raw() == watcher)
                 })
                 .count();
             assert_eq!(marks, usize::from(changed), "answer marks watcher {watcher} only when its fact changed");
@@ -83,7 +83,9 @@ fn idle_reads_reach_the_link_and_answers_mark_only_changed_facts() {
             (accounts::KIND_USAGE, accounts::ORIGIN_USAGE_READ, Some(CONFIGURED_SOURCE))
         );
         for watcher in [OWN_WATCH, OTHER_WATCH] {
-            world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(watcher) }));
+            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+                watcher: Token::new(watcher),
+            })));
         }
     }
     assert_eq!(world.usage_reads.len(), 3, "each read ends before its next quiet clock");

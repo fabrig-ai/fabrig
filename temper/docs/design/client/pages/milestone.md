@@ -5,7 +5,7 @@ and 5, milestone M3 of `../../draft/home-for-a-person.execution.md`. A
 milestone is a set of goals (`../../domain/milestones.md`): this
 document gives what the client reads of one and the words every page
 draws it with (sections 1 and 2), and its own page (section 3). Home's
-row of it is `home.md`, 1, *Goals*; Work's card and the Goals filter's
+line of it is `home.md`, 1, *Where things stand*; Work's card and the Goals filter's
 group are `work.md`, 1; Needs you's from line and filter are
 `needs-you.md`, 1; a goal's "in NAME" is `goal.md`, 2. The look is the
 mockups' `../web/home-for-a-person/`.
@@ -71,10 +71,13 @@ mockups' `../web/home-for-a-person/`.
   and its goal the chip just beneath it, or the task's own chip where the
   task is the milestone's delegate. `Lineage { milestone, goal }` are
   chips, so their titles name them. A page that reads a task's document
-  anyway (Decided for you's rows, a goal's page, a need's card) names
-  its milestone with no read of the tree.
+  anyway (a goal's page, a need's card on *Needs you*) names its
+  milestone with no read of the tree; Decided for you's rows and Home's
+  need cards are given theirs by the engine, by the same rule
+  (`../forge/records.md`, 6, *Each row's task*; `../forge/parts.md`, 3,
+  `NeedPart`).
 - **Under a need:** a milestone, or a goal in it, has a need of the
-  reader's under it where the goals' needs read names it
+  reader's under it where the project's needs watch names it
   (`Goals::needs_person`), whose `selection` lists each need's task and
   its ancestors (jig's `InboxSelection`).
 - **`Domain::has_goals`** reads both: the project has a goal, or lists a
@@ -172,7 +175,7 @@ of the reader's is under it; the view words them.
   draw it; printed in the terminal as "milestone · " before its name.
 - **The view's parts:** one module of the view's, `milestones`, draws the
   strip, the tag, the state's word and style and the headline's words,
-  which Home's row, Work's card, the Goals filter's group and a
+  which Home's line, Work's card, the Goals filter's group and a
   milestone's page share; the client's `temper.css` takes the strip's
   and the tag's rules from the mockups' `pages.css`.
 

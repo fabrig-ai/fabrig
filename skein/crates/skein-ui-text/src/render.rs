@@ -316,6 +316,10 @@ fn node(
             finish(n, &mut print.text);
             None
         }
+        Role::Paragraph if has(n, State::InlineActs) => {
+            inline_acts(tree, at, indent, print);
+            None
+        }
         Role::Paragraph
         | Role::Text
         | Role::Time
@@ -406,6 +410,11 @@ fn empty_header_row(tree: &Tree, at: u32) -> bool {
 fn control(tree: &Tree, at: u32, indent: u32, print: &mut Print) {
     let n = tree.get(at).expect("control exists");
     start(&mut print.text, indent);
+    control_words(tree, at, indent, print);
+    finish(n, &mut print.text);
+}
+fn control_words(tree: &Tree, at: u32, indent: u32, print: &mut Print) {
+    let n = tree.get(at).expect("control exists");
     if n.external.is_none() {
         number(tree, n, print);
     }
@@ -430,7 +439,6 @@ fn control(tree: &Tree, at: u32, indent: u32, print: &mut Print) {
         }
         entry(n, &mut print.text);
     }
-    finish(n, &mut print.text);
 }
 fn entry(n: &Node, out: &mut List<u8>) {
     let word = match n.entry {
@@ -520,6 +528,33 @@ fn reverse(out: &mut List<u8>, begin: u32, end: u32) {
         *out.get_mut(left).expect("annotation byte exists") = *out.get(right).expect("annotation byte exists");
         *out.get_mut(right).expect("annotation byte exists") = byte;
     }
+}
+fn inline_acts(tree: &Tree, at: u32, indent: u32, print: &mut Print) {
+    let paragraph = tree.get(at).expect("paragraph exists");
+    start(&mut print.text, indent);
+    let mut skip = at;
+    let mut found = false;
+    for index in at..at.saturating_add(paragraph.size) {
+        if index < skip {
+            continue;
+        }
+        let n = tree.get(index).expect("paragraph descendant exists");
+        if n.role == Role::Link || n.role == Role::Button {
+            control_words(tree, index, indent, print);
+            states(n, &mut print.text);
+            skip = index.saturating_add(n.size);
+            found = true;
+        } else {
+            for run in &n.text {
+                span(run, &mut print.text, indent, false);
+                found = true;
+            }
+        }
+    }
+    if !found && let Some(name) = &paragraph.name {
+        safe(&mut print.text, name, indent, false);
+    }
+    finish(paragraph, &mut print.text);
 }
 fn line(tree: &Tree, at: u32, mut indent: u32, out: &mut List<u8>) {
     let n = tree.get(at).expect("line node exists");
@@ -621,7 +656,12 @@ fn states(n: &Node, out: &mut List<u8>) {
                     raw(out, if state == State::Pressed { b" (pressed)" } else { b" (selected)" });
                 }
             }
-            State::ShownFolded | State::FoldsAway | State::Continues | State::ToLogEnd | State::Options => {}
+            State::ShownFolded
+            | State::FoldsAway
+            | State::Continues
+            | State::ToLogEnd
+            | State::Options
+            | State::InlineActs => {}
             State::Required => raw(out, b" (required)"),
             State::Completed => raw(out, b" (completed)"),
             State::SubmitsOnEnter => {
@@ -649,14 +689,7 @@ fn content(tree: &Tree, at: u32, out: &mut List<u8>, indent: u32, quote: bool) {
         let node = tree.get(index).expect("content descendant exists");
         for run in &node.text {
             found = true;
-            match run.run {
-                Run::Code => {
-                    raw(out, b"`");
-                    safe(out, &run.text, indent, quote);
-                    raw(out, b"`");
-                }
-                Run::Plain | Run::Emphasis | Run::Strong | Run::Link { .. } => safe(out, &run.text, indent, quote),
-            }
+            span(run, out, indent, quote);
         }
         if let Some(url) = &node.external {
             external = Some((index.saturating_add(node.size), url.as_ref()));
@@ -673,6 +706,16 @@ fn content(tree: &Tree, at: u32, out: &mut List<u8>, indent: u32, quote: bool) {
         raw(out, b" <");
         safe(out, url, indent, quote);
         raw(out, b">");
+    }
+}
+fn span(run: &skein_ui::TextRun, out: &mut List<u8>, indent: u32, quote: bool) {
+    match run.run {
+        Run::Code => {
+            raw(out, b"`");
+            safe(out, &run.text, indent, quote);
+            raw(out, b"`");
+        }
+        Run::Plain | Run::Emphasis | Run::Strong | Run::Link { .. } => safe(out, &run.text, indent, quote),
     }
 }
 fn raw(out: &mut List<u8>, bytes: &[u8]) {

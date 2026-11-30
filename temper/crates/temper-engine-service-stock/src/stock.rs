@@ -132,6 +132,7 @@ impl Given {
                     }
                 }
                 Some(Defaults {
+                    brought: own.brought.clone(),
                     limits: own.limits.clone(),
                     providers: own.providers.clone(),
                     workers: Box::new([]),
@@ -152,6 +153,7 @@ fn copy_defaults(own: &Defaults) -> Defaults {
         policies.insert(*number, policy.clone()).expect("counted policies");
     }
     Defaults {
+        brought: own.brought.clone(),
         providers: own.providers.clone(),
         limits: own.limits.clone(),
         workers: Box::new([]),
@@ -661,6 +663,7 @@ pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<
     let mut policies = Map::with_capacity(1);
     policies.insert(1, project_policy(period_spend, pool_spend, chat_spend)).expect("one stock policy");
     Some(Defaults {
+        brought: Box::from(BROUGHT),
         limits: Box::default(),
         providers: providers(),
         workers: Box::new([]),
@@ -993,6 +996,13 @@ fn grants() -> Box<[authority::Grant]> {
     }
     grants.into_boxed()
 }
+/// Copy chat delegation supplied to projects made by earlier releases.
+const BROUGHT: &[authority::Executor] = &[
+    authority::Executor::Charter(17),
+    authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
+    authority::Executor::Job(temper_engine_domain_forge::HEAD_KIND),
+];
+
 /// The stock delegation ceiling's executors, in their settings order.
 pub const DELEGATED_EXECUTORS: &[authority::Executor] = &[
     authority::Executor::Charter(1),

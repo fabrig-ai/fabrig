@@ -316,9 +316,6 @@ fn the_small_profile_passes_each_domains_validity() {
     short.forge.client.answer_bytes -= 1;
     assert!(limits::engine(&jig, &short).is_some(), "the forge answer still dominates the deep task row");
     assert_eq!(root.public_watermark, root.watermark / 2);
-    let mut jig = jig;
-    jig.clients.public.reads = 8;
-    assert_eq!(limits::engine_candidate(&jig, &settings.limits).public_reads, 8);
 }
 
 #[test]

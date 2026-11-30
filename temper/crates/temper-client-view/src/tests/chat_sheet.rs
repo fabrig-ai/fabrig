@@ -20,18 +20,30 @@ const MIDDLE: u64 = 20;
 const AFTER: u64 = 30;
 const TEXT: u32 = 512;
 
-#[expect(clippy::struct_excessive_bools, reason = "each prerequisite is varied independently")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum GoalChip {
+    Missing,
+    Running,
+    Ended,
+}
+
 struct Case {
     body: Option<&'static [u8]>,
     offered: bool,
     repository: bool,
     asking: bool,
     linked: Option<u64>,
-    chip: bool,
+    chip: GoalChip,
 }
 impl Case {
-    const READY: Self =
-        Self { body: Some(BODY), offered: true, repository: true, asking: false, linked: None, chip: true };
+    const READY: Self = Self {
+        body: Some(BODY),
+        offered: true,
+        repository: true,
+        asking: false,
+        linked: None,
+        chip: GoalChip::Running,
+    };
     fn root(&self) -> Domain {
         self.root_named(b"Keep working")
     }
@@ -133,17 +145,25 @@ impl Case {
                 Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { .. }), .. } => {
                     Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task.clone()))) }
                 }
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Chips { tasks }), .. } if self.chip => {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Chips { tasks }), .. } => {
                     assert_eq!(tasks.as_slice(), [GOAL]);
-                    let mut chip = task.chip.clone();
-                    chip.task = GOAL;
-                    chip.title = c::DocumentText::complete(c::Text::new(title.into(), TEXT).unwrap());
-                    chip.phase = c::Phase::Running;
-                    chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
-                    Up::Watched {
-                        watch,
-                        event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([chip])))),
+                    match self.chip {
+                        GoalChip::Missing => continue,
+                        GoalChip::Running => {
+                            let phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
+                            let chip = goal_chip(task.chip.clone(), title, phase);
+                            Up::Watched {
+                                watch,
+                                event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([chip])))),
+                            }
+                        }
+                        GoalChip::Ended => Up::WatchEnded { watch, end: c::WatchEnd::Unknown },
                     }
+                }
+                Down::Read { read, what: Readable::Jig(c::Read::Task { task: number }) } => {
+                    assert_eq!(number, GOAL);
+                    assert_eq!(self.chip, GoalChip::Ended);
+                    Up::ReadDone { read, result: ended_goal(task.clone(), title) }
                 }
                 Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                     let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
@@ -237,6 +257,34 @@ impl Case {
         root
     }
 }
+fn goal_chip(mut chip: c::Chip, title: &[u8], phase: c::ChipPhase) -> c::Chip {
+    chip.task = GOAL;
+    chip.title = c::DocumentText::complete(c::Text::new(title.into(), TEXT).unwrap());
+    chip.phase = phase.compact();
+    chip.details.phase = phase;
+    chip
+}
+
+fn ended_goal(mut task: c::Task, title: &[u8]) -> jig_client::Readout {
+    task.chip = goal_chip(task.chip, title, c::ChipPhase::Ended);
+    let at = Some(Wall::from_nanos(AFTER));
+    let result = Box::new(c::Result {
+        task: task.chip.clone(),
+        ending: c::Ending::Done,
+        value: None,
+        at,
+        details: None,
+        acts: List::uncapped(),
+    });
+    let ended = c::Ended {
+        key: c::ObjectKey::Task(GOAL),
+        value: c::EndedValue::Task { document: Box::new(task), result },
+        at,
+        by: None,
+    };
+    jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Ended(Box::new(ended))))
+}
+
 fn forges(repository: bool) -> List<w::ForgeRow> {
     let mut rows = connect_forge::first_rows(connect_forge::connected(), connect_forge::made());
     if repository {
@@ -326,15 +374,15 @@ fn none_on_an_asking_chat() {
 #[test]
 fn a_linked_goal_shows_its_link() {
     for (body, offered, repository) in [(Some(BODY), true, true), (None, false, false)] {
-        for chip in [false, true] {
+        for (chip, delivered) in [(GoalChip::Missing, false), (GoalChip::Running, true)] {
             let root = Case { linked: Some(MIDDLE), chip, body, offered, repository, ..Case::READY }.root();
             for words in [f::words(), f::browser_words()] {
                 let mut view = f::view_of(words);
                 f::build(&mut view, &root);
                 assert!(find(view.tree(), Role::Button, START).is_none());
                 let link = find(view.tree(), Role::Link, LINK);
-                assert_eq!(link.is_some(), chip);
-                assert_eq!(find(view.tree(), Role::Paragraph, b"Started goal").is_some(), chip);
+                assert_eq!(link.is_some(), delivered);
+                assert_eq!(find(view.tree(), Role::Paragraph, b"Started goal").is_some(), delivered);
                 if let Some(link) = link {
                     assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/tasks/42".as_slice()));
                     assert_eq!(
@@ -371,6 +419,31 @@ fn the_line_stands_by_its_time() {
             let end = index + usize::try_from(tree.nodes()[index].size).unwrap();
             assert!(tree.nodes()[index..end].iter().any(|node| node.styles.as_slice().contains(&look::TOOL_FILE)));
             let link = find(tree, Role::Link, b"Open").unwrap();
+            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/tasks/42".as_slice()));
+        }
+    }
+}
+
+#[test]
+fn an_ended_goal_stays_in_the_thread_and_bar() {
+    let root = Case { linked: Some(MIDDLE), chip: GoalChip::Ended, ..Case::READY }.root_named(b"away-mode");
+    for words in [f::words(), f::browser_words()] {
+        let mut view = f::view_of(words);
+        let tree = f::build(&mut view, &root);
+        assert!(find(tree, Role::Button, START).is_none());
+        let bar = find(tree, Role::Link, "Goal away-mode →".as_bytes()).unwrap();
+        let index = tree.nodes().iter().position(|n| n.styles.as_slice().contains(&look::TURN_TOOL)).unwrap();
+        assert_eq!(f::node_text(tree, index).as_ref(), b"Started goalaway-modeEndedOpen");
+        let end = index + usize::try_from(tree.nodes()[index].size).unwrap();
+        let file = (index..end).find(|i| tree.nodes()[*i].styles.as_slice().contains(&look::TOOL_FILE)).unwrap();
+        assert_eq!(f::node_text(tree, file).as_ref(), b"away-mode");
+        let text = f::text(tree);
+        assert_eq!(skein_lib::bytes::count(&text, b"Started goal", 2), 1);
+        let pos = skein_lib::bytes::find(&text, b"Started goal").unwrap();
+        assert!(skein_lib::bytes::find(&text, b"Same time").unwrap() < pos);
+        assert!(pos < skein_lib::bytes::find(&text, b"After").unwrap());
+        let open = find(tree, Role::Link, b"Open").unwrap();
+        for link in [open, bar] {
             assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/tasks/42".as_slice()));
         }
     }

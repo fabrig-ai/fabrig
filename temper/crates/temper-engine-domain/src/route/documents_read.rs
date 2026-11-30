@@ -7,6 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_core::{
     documents::Document,
+    engine::{In, party},
     reads::{Answer as TaskAnswer, EndedValue, Read as TaskRead, Reader, Why},
 };
 use skein_forge::api::{Answer, Commit, CommitMessage, Entry, EntryKind, Error, Excess, Read, Repository};
@@ -64,10 +65,10 @@ pub(super) fn start(
         return;
     }
     // Use the same read as task show, including for a task retained only in the store.
-    domain.work.push(Work::Core(jig_domain_core::Event::Read {
+    domain.work.push(Work::Engine(In::Party(party::In::Read {
         reader: Reader::Party { reply, sign_in },
         read: TaskRead::Task { task },
-    }));
+    })));
 }
 
 fn refuse_task(decision: &mut Decision, env: &Env<Limits>, reply: ReplyTo, why: Why) {

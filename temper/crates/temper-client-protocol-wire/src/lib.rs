@@ -83,6 +83,8 @@ pub const CHAT_PART: u32 = 2;
 pub const MILESTONE_PART: u32 = 3;
 /// A change's attention (temper/docs/design/client/forge/parts.md, 2).
 pub const CHANGE_PART: u32 = 4;
+/// An inbox need's task provenance (temper/docs/design/client/forge/parts.md, 2).
+pub const NEED_PART: u32 = 5;
 /// A goal part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const GOAL_PART_BYTES: u32 = 1024;
 /// A chat part's byte limit (temper/docs/design/client/forge/parts.md, 2).
@@ -91,6 +93,8 @@ pub const CHAT_PART_BYTES: u32 = 1024;
 pub const MILESTONE_PART_BYTES: u32 = 32768;
 /// A change part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const CHANGE_PART_BYTES: u32 = 1024;
+/// A need part's byte limit (temper/docs/design/client/forge/parts.md, 2).
+pub const NEED_PART_BYTES: u32 = 1024;
 /// The application's stable owners on jig's client wire (client/forge/records.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
@@ -867,6 +871,14 @@ pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Mi
         }
         Ok(_) | Err(_) => None,
     }
+}
+
+/// Decode a complete need row part (temper/docs/design/client/forge/parts.md, 3).
+#[must_use]
+pub fn decode_need_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::NeedPart> {
+    let mut reader = Reader::new(bytes);
+    let part = v1::NeedPart::decode(limits, &mut reader).ok()?;
+    if reader.is_empty() { Some(part) } else { None }
 }
 
 // Opaque parts carry the owner's version only. Default only a tail ending

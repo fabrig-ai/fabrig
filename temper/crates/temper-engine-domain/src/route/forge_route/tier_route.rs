@@ -3,6 +3,7 @@ use super::{
     AFTER_LANDING_CODE, Box, Domain, EffectDescription, Env, Family, Limits, List, ProcedureStep, StepEnd, Work,
     authority, effect_access, forge, resource_name, tasks,
 };
+use jig_domain_contract::procedures;
 
 pub(super) fn start_tier_run(
     domain: &mut Domain,
@@ -30,28 +31,31 @@ fn make_tier_run(
     let Some(words) = domain.forge.tier_specification(repository, tier, number, tip) else { return false };
     let Some(seed) = domain.engine.core_mut().procedure_seed(project) else { return false };
     let task = seed.number();
-    domain.work.push(Work::Core(jig_domain_core::Event::ConnectorRepair {
-        seed: Box::new(seed),
-        executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: AFTER_LANDING_CODE },
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words,
-            parameters: Box::new([
-                tasks::Parameter::Resource {
-                    name: 1,
-                    connector: domain.config.forge_connector,
-                    resource: forge::tag(repository.forge, repository.repository),
-                },
-                tasks::Parameter::Bytes { name: 8, value: super::commit_text(&tip) },
-                tasks::Parameter::Bytes { name: 10, value: Box::from(tier) },
-                tasks::Parameter::Number { name: 11, value: number },
-            ]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-        holdings: Box::new([]),
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Repair(Box::new(procedures::Repair {
+            seed,
+            executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: AFTER_LANDING_CODE },
+            spec: tasks::Spec {
+                job: None,
+                asks: false,
+                words,
+                parameters: Box::new([
+                    tasks::Parameter::Resource {
+                        name: 1,
+                        connector: domain.config.forge_connector,
+                        resource: forge::tag(repository.forge, repository.repository),
+                    },
+                    tasks::Parameter::Bytes { name: 8, value: super::commit_text(&tip) },
+                    tasks::Parameter::Bytes { name: 10, value: Box::from(tier) },
+                    tasks::Parameter::Number { name: 11, value: number },
+                ]),
+                inputs: Box::new([]),
+            },
+            contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
+            holdings: Box::new([]),
+        })),
+    );
     domain.work.push(Work::Forge(forge::Event::TierTask { repository, tier: Box::from(tier), number, task }));
     true
 }

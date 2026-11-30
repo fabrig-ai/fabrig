@@ -118,6 +118,7 @@ impl Facts {
     pub fn parts_facts(&self) -> parts::HomeFacts {
         parts::HomeFacts {
             across: true,
+            standing: 0,
             projects: u32::try_from(self.projects.len()).expect("project rows fit"),
             brief: brief(self).is_some(),
             open: match self.needs {
@@ -194,9 +195,9 @@ impl AllHome {
                 let home = match found {
                     Some(index) => self.homes.swap_remove(index).expect("held project").1,
                     None => {
-                        let number = *next;
-                        *next = next.checked_add(2).expect("page handles fit");
-                        Home::new(row.project, number, limits, out)
+                        let mut home = Home::new(row.project);
+                        home.watch_status(next, limits, out);
+                        home
                     }
                 };
                 homes.push((row.project, home)).expect("first ACROSS projects fit");
@@ -356,11 +357,11 @@ pub fn facts(root: &dyn Root, wall: Wall) -> Facts {
                     && project == row.project
                     && let Some(home) = &root.pages().home
                 {
-                    status = home.shown_status();
+                    status = home.shown_after_look();
                 }
                 for (project, home) in &reads.homes {
                     if *project == row.project {
-                        status = home.shown_status();
+                        status = home.shown_after_look();
                         break;
                     }
                 }

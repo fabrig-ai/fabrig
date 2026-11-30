@@ -3,12 +3,13 @@
 use super::forge::hold_words::{append_recovery, drift_change};
 pub(super) use super::forge::hold_words::{effect, findings};
 use super::{
-    Domain, EffectDescription, Env, Limits, List, ProcedureStep, StepEnd, Work, append, append_change_replies,
-    authority, decimal, forge, tasks,
+    Domain, EffectDescription, Env, Limits, List, ProcedureStep, StepEnd, append, append_change_replies, authority,
+    decimal, forge, tasks,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
 use jig_domain_contract::ops::Why;
+use jig_domain_contract::{Connector, Up, resources};
 
 pub(super) use forge::hold_account::{
     account as change_account, fallback as change_fallback, fallback_reason as change_fallback_reason,
@@ -26,10 +27,13 @@ pub(super) fn apply_from(
     why: tasks::Hold,
     source: &tasks::HoldSource,
 ) {
-    let requests = super::step_core(
+    let requests = super::step_engine(
         domain,
         env,
-        jig_domain_core::Event::Tasks(tasks::Event::HoldFrom { task, why, source: Box::new(source.clone()) }),
+        jig_domain_core::engine::In::Connector(
+            Connector(domain.config.forge_connector),
+            Up::Resources(resources::Up::Hold { task, why, source: Some(Box::new(source.clone())) }),
+        ),
     );
     crate::route::route_engine_requests(domain, env, decision, requests);
 }
@@ -284,11 +288,14 @@ pub(crate) fn hold_as(domain: &mut Domain, task: u64, why: tasks::Hold, reason: 
         }
     }
     recovery(domain, task, &mut words);
-    domain.work.push(Work::Tasks(tasks::Event::HoldFrom {
-        task,
-        why,
-        source: Box::new(source(domain, None, words.into_boxed())),
-    }));
+    crate::route::forge_up(
+        domain,
+        Up::Resources(resources::Up::Hold {
+            task,
+            why,
+            source: Some(Box::new(source(domain, None, words.into_boxed()))),
+        }),
+    );
 }
 
 pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
@@ -296,11 +303,14 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
         && row.effect == super::forge_change::EffectResult::Failed
         && let Some(account) = &row.effect_account
     {
-        domain.work.push(Work::Tasks(tasks::Event::HoldFrom {
-            task,
-            why: tasks::Hold::EffectFailed,
-            source: Box::new(source(domain, Some(account.entry), account.words.clone())),
-        }));
+        crate::route::forge_up(
+            domain,
+            Up::Resources(resources::Up::Hold {
+                task,
+                why: tasks::Hold::EffectFailed,
+                source: Some(Box::new(source(domain, Some(account.entry), account.words.clone()))),
+            }),
+        );
     } else {
         let words = match domain.engine.core().tasks.run_context(task) {
             Some(context) if super::prepared_parameter_conflict(&context.spec.parameters) => {
@@ -385,11 +395,18 @@ pub(in crate::route) fn hold_changed_charter(
         }
     };
     let Some(words) = changed_charter_words(domain, role, charter, model_and_speed) else { return false };
-    domain.work.push(Work::Tasks(tasks::Event::HoldFrom {
-        task,
-        why: tasks::Hold::Procedure,
-        source: Box::new(tasks::HoldSource::Account { connector: domain.config.forge_connector, entry: None, words }),
-    }));
+    crate::route::forge_up(
+        domain,
+        Up::Resources(resources::Up::Hold {
+            task,
+            why: tasks::Hold::Procedure,
+            source: Some(Box::new(tasks::HoldSource::Account {
+                connector: domain.config.forge_connector,
+                entry: None,
+                words,
+            })),
+        }),
+    );
     true
 }
 
@@ -478,6 +495,7 @@ fn append_hold(words: &mut List<u8>, bytes: &[u8]) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::Work;
     use super::*;
     use skein_lib::Queue;
 
@@ -536,10 +554,12 @@ mod tests {
         });
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
         super::super::outputs(&mut domain, &env, &mut decision, &mut out);
-        let Some(Work::Tasks(event @ tasks::Event::HoldFrom { .. })) = domain.work.pop() else {
+        let Some(Work::Connector(connector, up @ Up::Resources(resources::Up::Hold { source: Some(_), .. }))) =
+            domain.work.pop()
+        else {
             panic!("the making failure holds its goal");
         };
-        tasks::step(&mut domain.engine.core_mut().tasks, &env.with(env.limits.tasks), event, &mut Queue::uncapped());
+        super::super::tests::connector_event(&mut domain, &env, connector, up);
         let tasks::Phase::Held { why, source: Some(source), .. } =
             &domain.engine.core().tasks.task(task).unwrap().phase
         else {

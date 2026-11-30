@@ -120,6 +120,7 @@ fn configuration(limits: &core::Limits) -> core::Config {
         },
         kinds: Box::default(),
         defaults: core::settings::Defaults {
+            brought: Box::new([]),
             limits: Box::default(),
             providers: Box::new([provider_setting(1, b"Fake", 1)]),
             workers: Box::new([]),
@@ -160,41 +161,62 @@ fn configuration(limits: &core::Limits) -> core::Config {
 
 #[must_use]
 pub fn signed_small_core() -> (core::Core, Env<core::Limits>, u64) {
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_protocol_config_fixtures::small().core };
+    let env = small_env();
     let mut core = core::Core::new(configuration(&env.limits), &[], &env.limits).expect("fixture core configuration");
+    let sign_in = start_and_sign(&mut core, &env);
+    (core, env, sign_in)
+}
+
+#[must_use]
+pub fn signed_small_engine() -> (core::engine::Engine, Env<core::Limits>, u64) {
+    let env = small_env();
+    let mut engine =
+        core::engine::Engine::new(configuration(&env.limits), &[], &env.limits).expect("fixture core configuration");
+    let sign_in = start_and_sign(engine.core_mut(), &env);
+    (engine, env, sign_in)
+}
+
+fn small_env() -> Env<core::Limits> {
+    Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_protocol_config_fixtures::small().core }
+}
+
+fn start_and_sign(core: &mut core::Core, env: &Env<core::Limits>) -> u64 {
     let mut action = core.start_begin(false, env.wall);
     let mut start_out = Queue::uncapped();
     for _ in 0..32 {
         action = match action {
             core::start::Action::Step(core::start::Phase::Sweep) => {
-                core.start_sweep(&env, core::start::SweepInput::Finished, &mut start_out)
+                core.start_sweep(env, core::start::SweepInput::Finished, &mut start_out)
             }
-            core::start::Action::Step(phase) => core.start_done(&env, phase, &mut start_out),
-            core::start::Action::Commit(token) => core.start_resume(&env, token, &mut start_out),
+            core::start::Action::Step(phase) => core.start_done(env, phase, &mut start_out),
+            core::start::Action::Commit(token) => core.start_resume(env, token, &mut start_out),
             core::start::Action::Idle => break,
             core::start::Action::Refused(failure) => panic!("fixture start refused: {failure:?}"),
         };
     }
     assert!(core.start_opened());
     let mut out = core::step(
-        &mut core,
-        &env,
-        core::Event::SignIn {
+        core,
+        env,
+        core::Event::Party(core::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(90)),
             identity: super::first_owner(),
-        },
+        }),
     );
     let mut sign_in = None;
     while let Some(request) = out.pop() {
         if let core::Request::Held(value) = request
-            && let core::Held::PeopleReply { reply: people::Reply::SignedIn { sign_in: number, .. }, .. } = *value
+            && let core::Held::Party(core::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in: number, .. },
+                ..
+            }) = *value
         {
             sign_in = Some(number);
         }
     }
-    (core, env, sign_in.expect("small core signs in"))
+    sign_in.expect("small core signs in")
 }
 
 fn provider_setting(number: u32, name: &[u8], endpoint: u32) -> jig_domain_core::settings::ProviderSetting {

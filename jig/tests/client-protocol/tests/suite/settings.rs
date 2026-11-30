@@ -27,8 +27,11 @@ fn settings_requests_reach_the_core_and_keep_its_stale_fact() {
         value: None,
     };
     let socket = peer.post(b"/jig/v1/request", encoded!(&keyed), Some(&bearer));
-    let Some(jig_domain_core::Event::Act { act, carrying: Some(jig_domain_core::Carrying::Settings(change)), .. }) =
-        peer.take_core()
+    let Some(jig_domain_core::engine::party::In::Act {
+        act,
+        carrying: Some(jig_domain_core::Carrying::Settings(change)),
+        ..
+    }) = peer.take_party()
     else {
         panic!("settings ingress")
     };
@@ -128,8 +131,10 @@ fn settings_reads_and_watch_reach_the_core() {
         let owned =
             w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: encoded!(&read) };
         let socket = peer.post(b"/jig/v1/read", encoded!(&owned), Some(&bearer));
-        let Some(jig_domain_core::Event::Read { reader: jig_domain_core::reads::Reader::Party { reply, .. }, .. }) =
-            peer.take_core()
+        let Some(jig_domain_core::engine::party::In::Read {
+            reader: jig_domain_core::reads::Reader::Party { reply, .. },
+            ..
+        }) = peer.take_party()
         else {
             panic!("settings read reaches core")
         };
@@ -151,7 +156,7 @@ fn settings_reads_and_watch_reach_the_core() {
     };
     let open = w::Open { stream, watch: 999, subject, holds: None };
     let socket = peer.post(b"/jig/v1/watch", encoded!(&open), Some(&bearer));
-    let Some(jig_domain_core::Event::Watch { watcher, subject, .. }) = peer.take_core() else {
+    let Some(jig_domain_core::engine::party::In::Watch { watcher, subject, .. }) = peer.take_party() else {
         panic!("settings watch reaches core")
     };
     assert_eq!(subject, jig_domain_core::documents::Watched::Settings);
@@ -162,5 +167,5 @@ fn settings_reads_and_watch_reach_the_core() {
             .expect("watch answer decodes"),
         w::OpenAnswer::Refused(_)
     ));
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }

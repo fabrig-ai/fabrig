@@ -1,6 +1,7 @@
 //! Route ways reads and mark their documents when the inputs change
 //! (temper/docs/design/domain/forge/change/branch-path.md, 1).
-use crate::{Domain, Work, ways};
+use crate::{Domain, ways};
+use jig_domain_contract::{Up, requests};
 use skein_lib::{List, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_translate::project_ways;
@@ -41,7 +42,7 @@ pub(crate) fn document(domain: &Domain, project: u32, party: u64) -> ways::WaysD
 pub(crate) fn mark(domain: &mut Domain, project: u32) {
     let mut subjects = List::with_capacity(1);
     subjects.push(Token::new(ways::subject(project))).expect("one project's ways");
-    domain.work.push(Work::Core(jig_domain_core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+    crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
 }
 
 /// The root sees the saved revision and role set in their committing decision.

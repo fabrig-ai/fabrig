@@ -983,11 +983,15 @@ pub(crate) fn append_words(words: &mut List<u8>, bytes: &[u8]) {
         }
     }
 }
-/// A change with queued asks cannot wait for a new landing (domain/landing-members.md, 3.2).
 #[expect(clippy::match_like_matches_macro, reason = "the foundation requires explicit matching")]
+pub(crate) fn ready_state(state: &change::State) -> bool {
+    if let change::State::Ready { .. } = state { true } else { false }
+}
+
+/// A change with queued asks cannot wait for a new landing (domain/landing-members.md, 3.2).
 pub(crate) fn waiting(d: &Domain, row: &crate::ChangeRow) -> bool {
     row.change.way == change::Way::Turn
-        && if let change::State::Ready { .. } = row.change.state { true } else { false }
+        && ready_state(&row.change.state)
         && row.asks.is_empty()
         && crate::domain::temper_dir::member_checked(d, row)
         && d.landing_of(row.task).is_none()
@@ -3489,6 +3493,7 @@ impl Domain {
     /// (domain/landing-waits.md, 3). A refused handoff gathers again in its next due step.
     pub fn decide_landing(&mut self, env: &Env<Limits>, task: u64, due: bool, out: &mut Queue<Request>) {
         let Some(ready) = self.landing.decisions.remove(&task) else { return };
+        let before = out.len();
         if due {
             match ready {
                 Ready::Gathered { owner, pending } => {
@@ -3503,6 +3508,7 @@ impl Domain {
         }
         crate::waits::changed(self, task);
         crate::room::finish_step(self, env, out);
+        crate::status::recount_marked(self, &env.limits, before, out);
     }
 }
 

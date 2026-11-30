@@ -141,8 +141,10 @@ fn a_catalogue_replaces_the_models_a_request_names() {
         assert!(exchange.out.is_empty(), "the core's me mark drives watchers");
         exchange.send(message());
         exchange.authenticate_until(skein_lib::Wall::from_nanos(u64::MAX));
-        let Some(Request::Core(event)) = exchange.out.pop() else { panic!("admitted create") };
-        let core::Event::Act { act, carrying: None, .. } = *event else { panic!("create act") };
+        let Some(Request::Party(event)) = exchange.out.pop() else { panic!("admitted create") };
+        let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying: None, .. } = *event else {
+            panic!("create act")
+        };
         let [jig_domain_people::operations::Op::Create { batch: jig_domain_people::operations::Batch::People(batch) }] =
             act.ops.as_slice()
         else {

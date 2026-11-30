@@ -1,10 +1,11 @@
 //! The root holds a closing task with the forge's release account (domain/forge/releases.md, 2).
-use super::{adopted, change_start_fixture, restore_forge, task_change_row, task_event};
+use super::{adopted, change_start_fixture, connector_event, restore_forge, task_change_row, task_event};
 use crate::{
     Decision, Work,
     route::forge_route::{forge, tasks},
 };
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, resources};
 use skein_lib::{Decimal, Queue, bytes};
 
 #[test]
@@ -40,9 +41,11 @@ fn release_failure_holds_with_the_forge_words_and_optional_entry() {
         out.push(forge::Request::ReleaseFailed { task, entry, words: Box::from(account) });
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         super::super::outputs(&mut domain, &env, &mut decision, &mut out);
-        let Some(Work::Tasks(event)) = domain.work.pop() else { panic!("the root asks for a task hold") };
+        let Some(Work::Connector(connector, up @ Up::Resources(resources::Up::Hold { .. }))) = domain.work.pop() else {
+            panic!("the root asks for a task hold")
+        };
         assert!(domain.work.is_empty());
-        task_event(&mut domain, &env, event);
+        connector_event(&mut domain, &env, connector, up);
         let tasks::Phase::Held { was: tasks::Was::Closing(_), why: tasks::Hold::EffectFailed, source: Some(source) } =
             &domain.engine.core().tasks.task(task).unwrap().phase
         else {

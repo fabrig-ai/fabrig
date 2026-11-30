@@ -1,6 +1,6 @@
 # needs-you: status
 
-2026-11-26. Where the tree's code lags or departs from [needs-you.md](needs-you.md).
+2026-11-30. Where the tree's code lags or departs from [needs-you.md](needs-you.md).
 
 
 

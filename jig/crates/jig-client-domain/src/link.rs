@@ -45,6 +45,7 @@ impl Domain {
         }
     }
     pub(crate) fn signed_out(&mut self, out: &mut Queue<Request>) {
+        self.stream_resting = false;
         self.scratch.clear();
         for (handle, held) in &self.handles {
             if held.state != crate::State::Ended {

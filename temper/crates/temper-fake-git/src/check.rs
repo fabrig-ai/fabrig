@@ -5,6 +5,7 @@ use skein_lib::{Secret, base64};
 use std::collections::BTreeMap;
 use temper_worker_domain_checkout::git;
 use temper_worker_protocol_git::{
+    copies,
     invocation::{self, Command, Source},
     reds::CheckCommand,
 };
@@ -88,7 +89,6 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
     let author = if env.contains_key(b"GIT_AUTHOR_NAME".as_slice()) || env.contains_key(b"GIT_AUTHOR_EMAIL".as_slice())
     {
         match command {
-            Command::Copy(..) => return Err(Refusal::Usage),
             Command::SnapshotHead
             | Command::SnapshotMerge { .. }
             | Command::SnapshotReachable { .. }
@@ -117,6 +117,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Create { .. }
             | Command::CheckOut { .. }
             | Command::Clean
+            | Command::Copy(copies::Command::Clean)
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::Documents(_)
@@ -131,6 +132,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::IsAncestor { .. }
             | Command::Project(_)
             | Command::Push { .. } => return Err(Refusal::Broken("author outside commit")),
+            Command::Copy(..) => return Err(Refusal::Usage),
         }
         let author = (take(&mut env, b"GIT_AUTHOR_NAME")?, take(&mut env, b"GIT_AUTHOR_EMAIL")?);
         if author != committer {
@@ -433,6 +435,7 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
             Command::CheckOut { commit: invocation::object(commit)? }
         }
         [b"clean", b"-ffdxq"] => Command::Clean,
+        [b"clean", b"-ffdq"] => Command::Copy(copies::Command::Clean),
         [b"-c", b"remote.origin.promisor=true", b"merge", b"--no-commit", b"--no-ff", b"--", theirs] => {
             Command::Merge { theirs: invocation::object(theirs)? }
         }

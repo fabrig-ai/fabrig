@@ -74,7 +74,7 @@ fn ask(domain: &mut Domain, env: &Env<RootLimits>, decision: &mut Decision, ask:
         connector: domain.config.forge_connector,
         ask: jig_domain_core::Ask::Connector(jig_domain_contract::Ask::Settings(ask)),
     });
-    crate::route::route_core_requests(domain, env, decision, requests);
+    route_requests_for_test(domain, env, decision, requests);
 }
 
 fn judge(
@@ -1646,7 +1646,7 @@ fn a_task_owned_follows_hold_is_admitted_only_for_a_project_owner() {
             )),
         });
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+        route_requests_for_test(&mut domain, &env, &mut decision, requests);
         let Some(Work::Forge(forge::Event::FollowAct { authorized: admitted, act: received, .. })) = domain.work.pop()
         else {
             panic!("follow act")
@@ -2013,7 +2013,7 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
             )),
         });
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+        route_requests_for_test(&mut domain, &env, &mut decision, requests);
         let mut received = None;
         while let Some(work) = domain.work.pop() {
             if let Work::Forge(forge::Event::TierAct { party, call, .. }) = work {

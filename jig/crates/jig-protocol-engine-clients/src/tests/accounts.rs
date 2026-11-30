@@ -113,7 +113,7 @@ fn ends() -> Box<[a::End]> {
 }
 #[test]
 fn an_accounts_watch_binds_its_party_at_core_admission() {
-    let Some(jig_domain_core_vocabulary::Event::Watch { watcher, sign_in, subject, window }) =
+    let Some(jig_domain_core_vocabulary::engine::party::In::Watch { watcher, sign_in, subject, window }) =
         watches::watch(skein_lib::Token::new(17), 23, w::Subject::Accounts, 2)
     else {
         panic!("accounts watch event");
@@ -323,8 +323,10 @@ fn accounts_documents_preserve_lending_facts() {
 #[test]
 fn terminal_watches_are_served() {
     let subject = w::Subject::Terminal(w::SubjectTerminal { terminal: 23 });
-    let Some(jig_domain_core_vocabulary::Event::Watch { subject: d::Watched::Terminal { terminal: 23 }, .. }) =
-        watches::watch(skein_lib::Token::new(17), 23, subject, 2)
+    let Some(jig_domain_core_vocabulary::engine::party::In::Watch {
+        subject: d::Watched::Terminal { terminal: 23 },
+        ..
+    }) = watches::watch(skein_lib::Token::new(17), 23, subject, 2)
     else {
         unreachable!("terminal watch translated")
     };

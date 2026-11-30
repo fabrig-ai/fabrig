@@ -2986,6 +2986,8 @@ fn catching_up_translates_all_counts_and_its_end_on_both_documents() {
             landed_more: 0,
             landed_default: Box::new([]),
             landed_default_more: 0,
+            attending: Box::new([]),
+            attending_more: 0,
         };
         let bytes =
             family::document(forge::Document::Changes(view), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
@@ -3065,6 +3067,8 @@ fn changes_document_encodes_and_decodes() {
             title: Box::from(b"Landed".as_slice()),
             at: skein_lib::Wall::from_nanos(987),
         }]),
+        attending: Box::new([]),
+        attending_more: 0,
     };
     for queue in &mut value.queues {
         for row in &mut queue.changes {
@@ -3748,6 +3752,8 @@ fn the_worst_small_changes_document_fits_its_decision() {
         more: 0,
         landed: landed.into_boxed(),
         landed_more: 0,
+        attending: Box::new([]),
+        attending_more: 0,
     });
     let bytes = document.owned_bytes();
     assert_eq!(bytes, 171_392, "the stock's worst changes document's measured floor");
@@ -4046,6 +4052,11 @@ fn their_documents_encode() {
                 matched: 0,
                 away: false,
             },
+            facts: Some(forge::DecidedTask {
+                title: b"Change title".as_slice().into(),
+                milestone: Some(forge::ChangeFrom { task: 50, title: b"Milestone title".as_slice().into() }),
+                ended: Some(forge::DecidedEnd { at: skein_lib::Wall::from_nanos(46), done: true }),
+            }),
         };
         let bytes = family::document(
             forge::Document::Decisions(forge::DecisionsView {
@@ -4110,6 +4121,11 @@ fn their_documents_encode() {
                     matched: 0,
                     away: false
                 },
+                facts: Some(w::DecidedTask {
+                    title: b"Change title".as_slice().into(),
+                    milestone: Some(w::ChangeFrom { task: 50, title: b"Milestone title".as_slice().into() }),
+                    ended: Some(w::DecidedEnd { at: 46, done: true }),
+                }),
             }]
         );
     }
@@ -4891,6 +4907,8 @@ fn landed_sign_offs_reach_the_clients_typed_changes_rows() {
         landed_more: 0,
         landed_default: Box::new([row]),
         landed_default_more: 0,
+        attending: Box::new([]),
+        attending_more: 0,
     });
     let bytes = family::document(document, &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
     let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes };

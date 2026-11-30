@@ -2,6 +2,7 @@
 
 use crate::settings_support as support;
 use jig_core_world::fixtures;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings};
 use jig_domain_link::Hello;
 use jig_domain_people as people;
@@ -128,8 +129,13 @@ fn restart_default(world: &mut jig_core_world::world::World, prepared: &root::Co
 
 fn live_work(world: &mut jig_core_world::world::World, signed: u64) {
     // Two non-conversation goals retain their settings: one parked, one running.
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: skein_lib::Token::new(7),
         hello: Hello {
@@ -198,7 +204,7 @@ fn draw_change(
     let before = world.domain.settings().value(item.setting).cloned();
     let answer = if operation == 3 {
         let old_holders = world.store.rows.values().any(|row| matches!(row, root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task))) if task.settings.task < previous || task.settings.run.is_some_and(|run| run < previous)));
-        world.send(root::Event::Core({
+        world.send(root::Event::CoreForTest({
             let change = Box::new(settings::Change {
                 against,
                 items: Box::new([item.clone()]),
@@ -222,7 +228,7 @@ fn draw_change(
                 models: Box::new([]),
             }
         }));
-        let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+        let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
             world.client_peer.as_mut().expect("client").delivered.pop().expect("settings reply")
         else {
             panic!("settings reply")

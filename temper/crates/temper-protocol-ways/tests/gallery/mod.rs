@@ -1,11 +1,12 @@
-//! The gallery's inventory and file forms (temper/docs/design/protocol/way-gallery.md, 2 and 5).
+//! The gallery's inventory, reference page and file forms (temper/docs/design/protocol/way-gallery.md, 2, 3 and 5).
 extern crate alloc;
 
 use alloc::collections::BTreeSet;
 use jig_domain_people::settings::is_name;
 use settings_form::{Limits, file};
+use skein_lib::Writer;
 use temper_protocol_ways::{
-    AgentCharter, Executor, GalleryKind, gallery, read_grant, read_way, read_ways_toml, stock_ways,
+    AgentCharter, Executor, GalleryKind, gallery, gallery_reference, read_grant, read_way, read_ways_toml, stock_ways,
 };
 
 #[test]
@@ -50,15 +51,32 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
 }
 
 #[test]
-fn built_gallery_entries_use_the_stock_texts_for_stock_ways() {
-    for entry in gallery().iter().take(3) {
-        let stock = stock_ways()
-            .iter()
-            .find(|way| way.name == entry.name)
-            .expect("the gallery begins with the three stock entries");
-        let file = entry.files.first().expect("stock way file");
+fn the_page_shows_every_stock_way_as_built() {
+    let mut measured = Writer::measure(usize::MAX);
+    gallery_reference(&mut measured).expect("measure the gallery reference");
+    let mut out = Writer::new(measured.written());
+    gallery_reference(&mut out).expect("the gallery reference fits its measured length");
+    let bytes = out.finish();
+    let page = str::from_utf8(&bytes).expect("the gallery reference is UTF-8");
+
+    for stock in stock_ways() {
         let name = str::from_utf8(stock.name).expect("stock name is UTF-8");
-        assert_eq!(file.text, stock.text, "stock way {name}");
+        let entry = gallery().iter().find(|entry| entry.name == stock.name).expect("stock way in the gallery");
+        assert_eq!(entry.kind, GalleryKind::Way, "{name}");
+        assert_eq!(entry.needs, None, "{name}: stock way is held");
+        let file = entry.files.first().expect("stock way file");
+        assert_eq!(file.path, format!(".temper/ways/{name}.toml").as_bytes(), "{name}: stock way path");
+        assert_eq!(file.text, stock.text, "{name}: stock way text");
+
+        let (_, section) = page
+            .split("\n## ")
+            .skip(1)
+            .filter_map(|section| section.split_once('\n'))
+            .find(|(heading, _)| *heading == name)
+            .expect("stock way section in the gallery reference");
+        assert!(!section.contains("This build doesn't hold it"), "{name}: reference says the stock way is held");
+        let copy = format!("temper ctl DIR way copy {name}");
+        assert!(section.lines().any(|line| line == copy), "{name}: reference is missing the way copy line");
     }
 }
 

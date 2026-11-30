@@ -1,7 +1,8 @@
 //! Move a leaver's standing roles after a roles save, and retry each period
 //! (temper/docs/design/domain/agent/standing.md, 3).
-use crate::{Decision, Delivery, Domain, Limits, boundary::Work};
+use crate::{Decision, Delivery, Domain, Limits};
 use alloc::boxed::Box;
+use jig_domain_contract::procedures;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -79,12 +80,14 @@ fn orphan(domain: &Domain, task: u64, project: u32) -> bool {
     }
 }
 
-fn operations(domain: &mut Domain, task: u64, person: u64) -> Option<List<tasks::Operation>> {
+fn operations(domain: &mut Domain, task: u64, person: u64) -> Option<List<procedures::Operation>> {
     let row = domain.engine.core().tasks.task(task)?;
     let tasks::Party::Person(previous) = row.requester else { return None };
     let delegates = row.delegates.clone();
     let mut operations = List::uncapped();
-    operations.push(tasks::Operation::Move(tasks::Move { task, reason: Box::new([]) })).expect("uncapped operations");
+    operations
+        .push(procedures::Operation::Move(procedures::Move { task, reason: Box::new([]) }))
+        .expect("uncapped operations");
     for delegate in delegates {
         let Some(row) = domain.engine.core().tasks.task(delegate) else { continue };
         if row.executor != tasks::Executor::Person(tasks::PersonAddress::Person(previous)) {
@@ -101,7 +104,7 @@ fn operations(domain: &mut Domain, task: u64, person: u64) -> Option<List<tasks:
         let revision = row.revisions.person;
         let message = core::fresh(&mut domain.engine.core_mut().counters, core::Family::Message)?;
         operations
-            .push(tasks::Operation::Amend(tasks::Amend {
+            .push(procedures::Operation::Amend(tasks::Amend {
                 funder: None,
                 task: delegate,
                 message,
@@ -136,15 +139,20 @@ pub(crate) fn move_roles(domain: &mut Domain, project: u32, preferred: Option<u6
         if orphan(domain, task.number, project) {
             let Some(operations) = operations(domain, task.number, person) else { continue };
             // The root supplies the new person's funding context, as Move does.
-            domain.work.push(Work::Tasks(tasks::Event::Compound {
-                reply_to: super::internal(u64::MAX),
-                by: tasks::Party::Person(person),
-                project,
-                period,
-                pool_budget: pool.budget,
-                period_budget,
-                operations,
-            }));
+            crate::route::forge_procedure(
+                domain,
+                procedures::Up::Control {
+                    reply: super::internal(u64::MAX),
+                    by: tasks::Party::Person(person),
+                    control: procedures::Control::Compound {
+                        project,
+                        period,
+                        pool_budget: pool.budget,
+                        period_budget,
+                        operations,
+                    },
+                },
+            );
         }
     }
 }

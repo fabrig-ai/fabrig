@@ -5,7 +5,8 @@ use jig_core_world::{
     fixtures, peers,
     world::{Boot, Setup, World},
 };
-use jig_domain_core::engine::{self, In, Out};
+use jig_domain_core::engine::application;
+use jig_domain_core::engine::{Out, Peer};
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_fleet as fleet;
 use jig_domain_link::Hello;
@@ -53,7 +54,12 @@ fn start_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "catalogue start refused: {:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     (world, signed)
 }
 fn setup(count: u32) -> (World, u64) {
@@ -109,7 +115,7 @@ fn make_choice(world: &mut World, signed: u64, key: u8, llm: Option<people::LlmC
     first
 }
 pub(super) fn host(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -512,10 +518,10 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     let value = added(&world, 33);
     let env = world.env().with(world.env().limits.core);
     let mut out = Queue::uncapped();
-    engine::step(
+    jig_test_domain::test_support::step_core_for_test(
         world.domain.engine_mut(),
         &env,
-        In::Core({
+        {
             let change =
                 Box::new(s::Change { against: 1, items: Box::new([set(value.clone())]), running: s::Running::Stays });
             core::Event::Act {
@@ -535,14 +541,14 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
                 carrying: Some(core::Carrying::Settings(change)),
                 models: Box::new([]),
             }
-        }),
+        },
         &mut out,
     );
     let mut told = 0;
     let mut committed = false;
     while let Some(next) = out.pop() {
         match next {
-            Out::Core(core::Request::Ask { ask: core::Ask::Catalogue { models }, .. }) => {
+            Out::Now(Peer::Application(application::Out::Catalogue { models })) => {
                 assert!(!committed, "catalogue precedes the revision's commit writes");
                 assert!(models.contains(&value));
                 told += 1;
@@ -581,7 +587,9 @@ fn a_starts_restore_asks_once_with_a_persons_model() {
     let _action = fixtures::link(&mut restored, &env, &mut out);
     let mut told = 0;
     while let Some(request) = out.pop() {
-        if let core::Request::Ask { ask: core::Ask::Catalogue { models }, .. } = request {
+        if let core::Request::Now(now) = request
+            && let core::Now::Application(application::Out::Catalogue { models }) = *now
+        {
             assert!(models.contains(&value));
             told += 1;
         }

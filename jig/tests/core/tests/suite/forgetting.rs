@@ -325,7 +325,7 @@ fn a_seen_mark_and_its_waiter_wait_for_the_atomic_forgetting_commit() {
             jig_domain_contract::ops::Op::Seen { seen },
         ),
     );
-    let second = root::Event::Core(core::Event::Act {
+    let second = root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: skein_lib::ReplyTo::new(skein_lib::Token::new(40_000)),
@@ -337,7 +337,7 @@ fn a_seen_mark_and_its_waiter_wait_for_the_atomic_forgetting_commit() {
         )),
         carrying: None,
         models: Box::new([]),
-    });
+    }));
     let replies = world.people_answers.len();
     let number = world.store.applied + 1;
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
@@ -400,7 +400,7 @@ fn the_seen_observer_rejects_a_reply_before_the_position_commit() {
         ),
     );
     assert_eq!(world.reached_cut, Some(Cut::Submitted(number)));
-    let mut premature = root::Delivery::Core(core::Held::PeopleReply {
+    let mut premature = root::Delivery::Party(core::engine::party::Out::Reply {
         to: skein_lib::ReplyTo::new(skein_lib::Token::new(REQUEST_BASE + u64::from(MARK_TURNS))),
         reply: people::Reply::Outcome(people::Outcome::MarkedSeen { seen }),
     });
@@ -455,7 +455,7 @@ fn a_seen_reply_can_precede_a_later_marks_commit_for_the_same_position() {
         assert_eq!(world.people_answers.len(), replies);
 
         let mut observer = world.observer.clone();
-        let mut premature = root::Delivery::Core(core::Held::PeopleReply {
+        let mut premature = root::Delivery::Party(core::engine::party::Out::Reply {
             to: skein_lib::ReplyTo::new(skein_lib::Token::new(REQUEST_BASE + u64::from(MARK_RESULTS))),
             reply: people::Reply::Outcome(people::Outcome::MarkedSeen { seen: second }),
         });
@@ -517,7 +517,7 @@ fn an_unchanged_ended_seen_mark_still_requires_its_own_position_commit() {
         ))));
 
         let mut observer = world.observer.clone();
-        let mut premature = root::Delivery::Core(core::Held::PeopleReply {
+        let mut premature = root::Delivery::Party(core::engine::party::Out::Reply {
             to: skein_lib::ReplyTo::new(skein_lib::Token::new(REQUEST_BASE + u64::from(MARK_RESULTS))),
             reply: people::Reply::Outcome(people::Outcome::MarkedSeen { seen }),
         });

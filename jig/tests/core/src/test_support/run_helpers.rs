@@ -10,7 +10,7 @@ pub fn hello(world: &mut World) {
 }
 
 pub fn hello_hosting(world: &mut World, hosting: Box<[Hosting]>) {
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {

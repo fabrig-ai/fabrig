@@ -35,13 +35,12 @@ fn startup_names_the_public_kinds_and_private_parts() {
 fn a_public_read_and_its_answer_cross_the_root_boundary() {
     let reply = ReplyTo::new(Token::new(9));
     let read = core::PublicRead { owner: 2, kind: 1, version: 2, project: Some(7), task: Some(8) };
-    let input = translation::to_root(core::Event::PublicRead { reply, read }).expect("public input");
+    let input = translation::to_root(core::engine::party::In::PublicRead { reply, read }).expect("public input");
     let root::PartyInput::PublicRead { reply, read: mapped } = input else { panic!("public read") };
     assert_eq!(mapped, read);
     let output = translation::to_component(root::PartyRequest::Deliver(root::Delivery::Public {
         reply,
         answer: core::PublicAnswer::Unknown,
-        admitted: true,
     }));
     let Some(kit::Event::Public { answer, .. }) = output else { panic!("public answer") };
     assert_eq!(answer, core::PublicAnswer::Unknown);

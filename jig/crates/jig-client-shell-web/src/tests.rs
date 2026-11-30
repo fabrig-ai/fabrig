@@ -187,6 +187,11 @@ fn erasing_a_record_is_carried() {
     assert_eq!(requests.removes, [Box::from(b"k".as_slice())]);
 }
 #[test]
+fn a_stream_let_go_is_not_an_end_or_an_exchange_read() {
+    assert_eq!(adapter::fetched(fetch::Report::StreamLetGo), Heard::StreamLetGo);
+    assert_eq!(adapter::read_on_exchange(&fetch::Report::StreamLetGo), None);
+}
+#[test]
 fn platform_reports_keep_their_contents() {
     assert_eq!(
         adapter::fetched(fetch::Report::Answered {

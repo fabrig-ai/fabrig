@@ -1,12 +1,16 @@
 //! Git's plumbing outputs over a checkout; no invocation starts a program.
+//! The copy's warm clean follows temper/docs/design/domain/copies/README.md, section 3.
 use crate::{Checked, Transport, id::id};
 use skein_fake_checkout::{
-    Checkout,
+    Checkout, Kind,
     git::{self, Fault, Pushed, Tree, Want, What},
     in_git,
 };
 use temper_worker_domain_checkout::git::Commit;
-use temper_worker_protocol_git::invocation::{self, Command, Project, Source};
+use temper_worker_protocol_git::{
+    copies,
+    invocation::{self, Command, Project, Source},
+};
 
 /// Bytes written to the invocation's pipes and its terminal status.
 #[derive(Debug, PartialEq, Eq)]
@@ -41,6 +45,7 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         git::set_directory(checkout, at, directory);
     }
     match &checked.command {
+        Command::Copy(copies::Command::Clean) => clean_copy(checkout, at),
         Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) | Command::Copy(..) => {
             Answer::local_failure()
         }
@@ -437,18 +442,46 @@ fn working(checkout: &Checkout, at: &[u8]) -> Tree {
 fn staged(checkout: &Checkout, at: &[u8]) -> Tree {
     checkout.tree(&meta(checkout, at, b"temper-index"))
 }
+fn clean_copy(checkout: &mut Checkout, at: &[u8]) -> Answer {
+    let index = staged(checkout, at);
+    let patterns = checkout.content(&path(at, b".gitignore")).unwrap_or_default().to_vec();
+    let metadata = git::directory(checkout, at);
+    let root = checkout.root(at);
+    let mut pending = vec![Vec::new()];
+    let mut dirs = Vec::new();
+    while let Some(directory) = pending.pop() {
+        for (entry, kind) in checkout.scan(root, &directory, usize::MAX).expect("model directory").0 {
+            let name = path(&directory, &entry);
+            let full = path(at, &name);
+            let is_dir = kind == Kind::Directory;
+            if name == b".git" || full == metadata || ignored(&patterns, &name, is_dir) {
+                continue;
+            }
+            if is_dir {
+                pending.push(name);
+            } else if !index.contains_key(&name) {
+                checkout.remove(&full);
+            }
+        }
+        if !directory.is_empty() {
+            dirs.push(directory);
+        }
+    }
+    // Remove an untracked directory only after cleaning its descendants.
+    for directory in dirs.into_iter().rev() {
+        if checkout.scan(root, &directory, 1).expect("model directory").0.is_empty() {
+            checkout.remove(&path(at, &directory));
+        }
+    }
+    Answer::success(Vec::new())
+}
+
 // protocol/git-operations.md, 1.7: excluded logs retain the index's contents, even when deleted.
 fn stage(checkout: &mut Checkout, at: &[u8]) {
     let mut tree = working(checkout, at);
     let prior = staged(checkout, at);
-    let ignored = tree.get(b".gitignore".as_slice()).cloned().unwrap_or_default();
-    tree.retain(|name, _| {
-        !hidden_log(name)
-            && (prior.contains_key(name)
-                || !ignored
-                    .split(|b| *b == b'\n')
-                    .any(|line| !line.is_empty() && !line.starts_with(b"#") && glob(line, name)))
-    });
+    let patterns = tree.get(b".gitignore".as_slice()).cloned().unwrap_or_default();
+    tree.retain(|name, _| !hidden_log(name) && (prior.contains_key(name) || !ignored(&patterns, name, false)));
     for (name, content) in prior {
         if hidden_log(&name) {
             tree.insert(name, content);
@@ -468,6 +501,24 @@ fn write_index(checkout: &mut Checkout, at: &[u8], tree: Tree) {
     for (name, content) in tree {
         checkout.write(&path(&index, &name), &content);
     }
+}
+fn ignored(patterns: &[u8], name: &[u8], is_dir: bool) -> bool {
+    patterns.split(|b| *b == b'\n').filter(|line| !line.is_empty() && !line.starts_with(b"#")).any(|line| {
+        let Some(pattern) = line.strip_suffix(b"/") else { return glob(line, name) };
+        // A slash at the end restricts the match to a directory. With no
+        // other slash, the pattern can match a directory at any depth.
+        name.iter()
+            .enumerate()
+            .filter_map(|(end, byte)| (*byte == b'/').then_some(&name[..end]))
+            .chain(is_dir.then_some(name))
+            .any(|directory| {
+                if pattern.contains(&b'/') {
+                    glob(pattern.strip_prefix(b"/").unwrap_or(pattern), directory)
+                } else {
+                    glob(pattern, directory.rsplit(|b| *b == b'/').next().expect("directory name"))
+                }
+            })
+    })
 }
 fn glob(pattern: &[u8], name: &[u8]) -> bool {
     match pattern.split_first() {

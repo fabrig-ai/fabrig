@@ -2,6 +2,8 @@ use crate::pages::work::{self, Belongs, Card, Change, Chat, Facts, Filters, Goal
 use skein_lib::{List, Set, Wall};
 use temper_client_protocol_wire::v1::Record;
 
+mod attention;
+
 const NOW: u64 = 1_209_600;
 const WEEK_AGO: u64 = 604_800;
 
@@ -51,7 +53,7 @@ fn answered() -> work::Known {
 }
 
 fn goal(task: u64, live: bool, activity: u64) -> Goal {
-    Goal { task, live, activity: wall(activity), milestone: None }
+    Goal { task, live, activity: wall(activity), milestone: None, ended_at: None }
 }
 
 fn chat(task: u64, activity: u64, draft: bool) -> Chat {
@@ -71,7 +73,7 @@ fn card(item: Item, changes: &[u64]) -> Card {
     for task in changes {
         rows.push(work::Row { task: *task, signed: None }).unwrap();
     }
-    Card { item, changes: rows, goals: List::uncapped() }
+    Card { item, changes: rows, goals: List::uncapped(), attention: None }
 }
 
 struct Expected {
@@ -439,7 +441,7 @@ fn milestone_project(live: bool) -> Case {
         &[queued(1, 1, 100, Belongs::Goal(3)), landed(2, NOW, Belongs::Goal(3))],
         &[],
     );
-    facts.milestones = list(&[work::Milestone { task: 100, live, activity: wall(10) }]);
+    facts.milestones = list(&[work::Milestone { task: 100, live, activity: wall(10), ended_at: None }]);
     let mut milestone = card(Item::Milestone(100), &[]);
     milestone.goals = list(&[
         work::GoalLine { task: 3, changes: card(Item::Goal(3), &[1]).changes },
@@ -512,6 +514,9 @@ use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::{Queue, Token, Writer};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
+const GOALS_LABEL: u32 = 8;
+const MILESTONES_LABEL: u32 = 9;
+
 struct Fixture {
     root: Domain,
     out: Queue<Request>,
@@ -519,9 +524,15 @@ struct Fixture {
     chats: Token,
     changes: Token,
     drafts: Token,
+    needs: Token,
+    milestones: Option<Token>,
+    approvals: Token,
 }
 impl Fixture {
     fn new() -> Self {
+        Self::open(false)
+    }
+    fn open(with_milestones: bool) -> Self {
         let mut root = crate::unlinked(&work_limits(), f::SEED);
         let watch = f::start(&mut root, List::uncapped());
         let mut me = f::chats::me();
@@ -529,9 +540,14 @@ impl Fixture {
         let mut template = project.templates.get(0).unwrap().clone();
         template.number = jig_client::shapes::GOAL;
         template.tracked = Some(1);
-        template.label = 8;
-        project.templates = list(&[project.templates.get(0).unwrap().clone(), template]);
+        template.label = GOALS_LABEL;
+        let chat = project.templates.get(0).unwrap().clone();
+        let mut milestone = template.clone();
+        milestone.number = crate::milestones::TEMPLATE;
+        milestone.label = MILESTONES_LABEL;
+        project.templates = if with_milestones { list(&[chat, template, milestone]) } else { list(&[chat, template]) };
         let mut initial = super::welcome::deliver(&mut root, watch, c::Delivery::Me(Box::new(me)));
+        let approvals = crate::tests::approvals::opening(&initial).expect("session approvals");
         let mut out = super::welcome::event(
             &mut root,
             Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: WorkFilter::All }) },
@@ -540,6 +556,8 @@ impl Fixture {
         let mut chats = None;
         let mut changes = None;
         let mut drafts = None;
+        let mut needs = None;
+        let mut milestones = None;
         for request in &out {
             if let Request::Unlinked {
                 request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
@@ -547,7 +565,9 @@ impl Fixture {
             {
                 match subject {
                     Watchable::Jig(c::Subject::Tasks { query, .. }) => {
-                        if query.tracked == Some(true) {
+                        if query.label == Some(MILESTONES_LABEL) {
+                            milestones = Some(*watch);
+                        } else if query.tracked == Some(true) {
                             goals = Some(*watch);
                         } else {
                             chats = Some(*watch);
@@ -559,6 +579,9 @@ impl Fixture {
                         } else if Some(subject.clone()) == crate::forge::drafts::watch(f::PROJECT, &f::limits().forge) {
                             drafts = Some(*watch);
                         }
+                    }
+                    Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }) => {
+                        assert!(needs.replace(*watch).is_none(), "one project needs watch");
                     }
                     Watchable::Jig(_) => {}
                 }
@@ -574,6 +597,9 @@ impl Fixture {
             chats: chats.unwrap(),
             changes: changes.unwrap(),
             drafts: drafts.unwrap(),
+            needs: needs.unwrap(),
+            milestones,
+            approvals,
         }
     }
     fn up(&mut self, up: Up) {
@@ -622,8 +648,11 @@ impl Fixture {
         }
         for (read, what) in reads.into_boxed() {
             if let c::Read::Tasks { query, .. } = what {
-                let rows =
-                    if query.tracked == Some(true) { list(&[ended_goal.clone()]) } else { list(&[chat.clone()]) };
+                let rows = match query.label {
+                    Some(MILESTONES_LABEL) => List::with_capacity(0),
+                    Some(GOALS_LABEL) => list(&[ended_goal.clone()]),
+                    _ => list(&[chat.clone()]),
+                };
                 self.answer(
                     read,
                     c::ReadValue::Tasks(Box::new(c::TaskPage {
@@ -633,11 +662,12 @@ impl Fixture {
                         ended: c::EndedGroup::Rows { rows, after: None, cut: false },
                     })),
                 );
-            } else if needs && let c::Read::Inbox { .. } = what {
-                self.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)) });
-            } else if let c::Read::Notes { .. } = what {
-                panic!("Work rows read no notes");
+            } else if let c::Read::Notes { .. } | c::Read::Inbox { .. } = what {
+                panic!("Work rows read no notes or inbox pages");
             }
+        }
+        if needs {
+            self.up(Up::WatchEnded { watch: self.needs, end: c::WatchEnd::NotAllowed });
         }
     }
     fn drafts(&mut self, rows: &[w::LandedDraft]) {
@@ -694,17 +724,20 @@ impl Fixture {
                 at: wall(NOW).as_nanos(),
             }]),
             landed_more: 0,
+            attending: List::with_capacity(0),
+            attending_more: 0,
         };
+        self.deliver_panel(&panel);
+        panel
+    }
+    fn deliver_panel(&mut self, panel: &w::ChangesPanel) {
+        let bytes = wire::changes_panel(panel);
+        let digest = skein_lib::sha256::digest(&bytes);
         self.up(Up::FamilyDelivered {
             watch: self.changes,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::changes_panel(&panel),
-            },
-            digest: [0; 32],
+            record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            digest,
         });
-        panel
     }
 }
 
@@ -939,7 +972,7 @@ fn refused_or_ended_lists_answer_with_no_rows() {
             if let Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: Down::Read { read, what: Readable::Jig(c::Read::Tasks { .. } | c::Read::Inbox { .. }) },
+                        down: Down::Read { read, what: Readable::Jig(c::Read::Tasks { .. }) },
                     },
             } = request
             {
@@ -949,7 +982,7 @@ fn refused_or_ended_lists_answer_with_no_rows() {
         for read in reads.into_boxed() {
             fixture.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Unreachable)) });
         }
-        for watch in [fixture.goals, fixture.chats, fixture.changes, fixture.drafts] {
+        for watch in [fixture.goals, fixture.needs, fixture.chats, fixture.changes, fixture.drafts] {
             fixture.up(Up::WatchEnded { watch, end: reason });
         }
         let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
@@ -990,6 +1023,7 @@ fn work_goals_and_changes_keep_the_drafts_watch_until_leaving() {
         }
         assert_eq!(work::facts(&fixture.root, f::PROJECT).unwrap().landed.len(), 1);
     }
+    let flight = work::place(&work::facts(&fixture.root, f::PROJECT).unwrap(), wall(NOW)).in_flight;
     let out = super::welcome::event(
         &mut fixture.root,
         Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) },
@@ -1006,6 +1040,12 @@ fn work_goals_and_changes_keep_the_drafts_watch_until_leaving() {
     }
     assert!(closed);
     assert!(fixture.root.pages().drafts().is_none());
+    assert_eq!(work::place(&work::facts(&fixture.root, f::PROJECT).unwrap(), wall(NOW)).in_flight, flight);
+    super::welcome::event(
+        &mut fixture.root,
+        Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: WorkFilter::All }) },
+    );
+    assert_eq!(work::place(&work::facts(&fixture.root, f::PROJECT).unwrap(), wall(NOW)).in_flight, flight);
 }
 
 #[test]
@@ -1202,7 +1242,7 @@ fn facts_name_signers_from_rows_independently_of_the_rails_project_read() {
         let expected = Some(b"signed by Sam".as_slice());
         assert_eq!(
             facts.landed_default.get(0).unwrap().milestone,
-            Some(work::LandedMilestone { name: b"Store shape".as_slice().into(), completed: None })
+            Some(work::LandedMilestone { task: 100, name: b"Store shape".as_slice().into(), completed: None })
         );
         assert_eq!(facts.changes.get(4).unwrap().signed.as_deref(), expected, "card fact, answer {answer}");
         assert_eq!(facts.landed_default.get(0).unwrap().signed.as_deref(), expected, "landed fact, answer {answer}");
@@ -1225,38 +1265,20 @@ fn signer(party: u64, name: Option<&[u8]>) -> w::ChangesSigned {
 }
 
 #[test]
-fn in_flight_waits_for_needs_and_accepts_their_refusal_or_failure() {
-    for result in [
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Malformed)),
-        Readout::Limit,
-    ] {
-        let mut fixture = Fixture::new();
-        fixture.lists_answering_needs(false);
-        fixture.panel();
-        let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
-        assert!(!facts.known.needs);
-        assert!(work::place(&facts, wall(NOW)).in_flight.is_empty());
-        let mut read = None;
-        for request in &fixture.out {
-            if let Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down {
-                        down: Down::Read { read: token, what: Readable::Jig(c::Read::Inbox { .. }) },
-                    },
-            } = request
-            {
-                read = Some(*token);
-            }
-        }
-        fixture.up(Up::ReadDone { read: read.unwrap(), result });
-        let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
-        assert!(facts.known.needs);
-        let work = work::place(&facts, wall(NOW));
-        assert!(work.in_flight.as_slice().contains(&card(Item::Goal(1), &[11, 15])));
-        assert!(!work.known);
-        assert!(work.drafts.is_empty());
-    }
+fn in_flight_waits_for_the_project_needs_watch_and_accepts_refusal() {
+    let mut fixture = Fixture::new();
+    fixture.lists_answering_needs(false);
+    fixture.panel();
+    let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
+    assert!(!facts.known.needs);
+    assert!(work::place(&facts, wall(NOW)).in_flight.is_empty());
+    fixture.up(Up::WatchEnded { watch: fixture.needs, end: c::WatchEnd::NotAllowed });
+    let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
+    assert!(facts.known.needs);
+    let work = work::place(&facts, wall(NOW));
+    assert!(work.in_flight.as_slice().contains(&card(Item::Goal(1), &[11, 15])));
+    assert!(!work.known);
+    assert!(work.drafts.is_empty());
 }
 
 #[test]

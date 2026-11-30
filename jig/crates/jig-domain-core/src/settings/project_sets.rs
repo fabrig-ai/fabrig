@@ -1,5 +1,6 @@
 //! Project charter retention (jig/docs/design/domain/engine/project-charters.md, 2–4 and 8).
 
+use crate::engine::application;
 use crate::{
     Core, CoreKey, CoreRecord, Key, Limits, Now, ProjectCharters, ProjectChartersFault, Record, Request, Write,
 };
@@ -126,6 +127,6 @@ fn record_key((project, revision): SetKey) -> Key {
 
 pub(crate) fn refused(project: u32, revision: u64, fault: ProjectChartersFault) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::ProjectChartersRefused { project, revision, fault })));
+    out.push(Request::Now(Box::new(Now::Application(application::Out::ChartersRefused { project, revision, fault }))));
     out
 }

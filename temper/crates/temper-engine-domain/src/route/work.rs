@@ -8,6 +8,11 @@ pub(super) mod tool;
 use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};
 use crate::StartWork as Start;
 use alloc::boxed::Box;
+use jig_domain_contract::{
+    Up,
+    requests::{self, PartyIntent},
+};
+use jig_domain_core::engine::{In as EngineIn, application};
 use skein_lib::{Duration, List, Queue, Token, bytes};
 use temper_engine_domain_ways::{CharterNames, Resolved, Resolving, WorkValues, resolve, resolve_chat};
 use temper_protocol_temper_dir::{self as method, Command, Way};
@@ -21,7 +26,7 @@ pub(crate) use members::{Making, Member, make};
 pub(super) use offers::{catalog, ways};
 
 struct Prepared {
-    ops: Box<people::PartyIntent>,
+    intent: PartyIntent,
     description: forge::WorkDescription,
 }
 
@@ -43,7 +48,7 @@ pub(super) fn admitted(
     let project = call.project;
     let prepared = start(domain, env, decision, person, call);
     match prepared {
-        Ok(Prepared { ops, description }) => {
+        Ok(Prepared { intent, description }) => {
             let mut out = Queue::uncapped();
             let ready = domain.forge.work_creation(
                 &crate::translate::environment_forge(env),
@@ -55,7 +60,7 @@ pub(super) fn admitted(
             );
             forge_route::outputs(domain, env, decision, &mut out);
             if ready {
-                domain.work.push(Work::Core(core::Event::ApplicationPart { request: admission.request, ops }));
+                super::forge_up(domain, Up::Requests(requests::Up::Part { request: admission.request, intent }));
             }
         }
         Err(why) => refuse(domain, env, decision, admission, project, why),
@@ -84,10 +89,10 @@ fn start(
         let description = description(domain.engine.core().work(parent).expect("member of a work"), ignored);
         let batch = Box::new([party(delegate, symbols)?]);
         return Ok(Prepared {
-            ops: Box::new(jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(project),
+            intent: PartyIntent::one(
+                requests::ApplicationScope::Project(project),
                 jig_domain_contract::ops::Op::Delegate { task: parent, batch },
-            )),
+            ),
             description,
         });
     }
@@ -106,12 +111,12 @@ fn start(
     let Member { delegate, symbols, ignored } = root_member(domain, env, decision, requester, &call, selection)?;
     let description = description(delegate.recipes.as_ref().expect("a work start has its recipes"), ignored);
     Ok(Prepared {
-        ops: Box::new(jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(project),
+        intent: PartyIntent::one(
+            requests::ApplicationScope::Project(project),
             jig_domain_contract::ops::Op::Create {
                 batch: jig_domain_contract::ops::Batch::People(Box::new([party(delegate, symbols)?])),
             },
-        )),
+        ),
         description,
     })
 }
@@ -348,7 +353,7 @@ pub(super) fn move_admitted(
     if ready {
         assert!(domain.moving_work.is_none(), "one move within the admission decision");
         domain.moving_work = Some((task, admission.request));
-        domain.work.push(Work::Core(core::Event::MoveRecipes { root: task, recipes }));
+        domain.work.push(Work::Engine(EngineIn::Application(application::In::MoveRecipes { root: task, recipes })));
     }
 }
 

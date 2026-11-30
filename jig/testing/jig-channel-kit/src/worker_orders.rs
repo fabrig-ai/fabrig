@@ -1,4 +1,5 @@
 //! Worker FIFO and hand-out orders over the actual services and agent processes.
+use jig_domain_core::engine::application;
 use jig_protocol_worker_wire::Record;
 pub(crate) mod probe;
 
@@ -9,7 +10,6 @@ use crate::{
     stories::Story,
     world::{self, Store, Views},
 };
-use jig_domain_core as core;
 use jig_protocol_worker_wire as wire;
 use skein_lib::{Duration, Reader, Time};
 use std::{cell::RefCell, rc::Rc};
@@ -270,7 +270,7 @@ impl Judge {
                     let engine = host.service.engine().ok_or("engine")?;
                     world::answer_parties(engine, &mut self.party, &mut self.views)?;
                     if !self.period && self.party.sign_in.is_some() {
-                        engine.parties_in().push(core::Event::Period {
+                        engine.application_in(application::In::Period {
                             project: 1,
                             period: 1,
                             budget: 100,

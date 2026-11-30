@@ -119,7 +119,7 @@ fn result_world() -> jig_conformance::Harness<jig_ops_world::conformance::Ops> {
     use skein_lib::{ReplyTo, Token};
     let mut world = jig_conformance::Harness::<Ops>::new(Config::new(176, Story::Alert), 176);
     world.drain().expect("cold root");
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_ops_world::conformance::chat(b"a result reading story");
             jig_domain_contract::ops::Act {

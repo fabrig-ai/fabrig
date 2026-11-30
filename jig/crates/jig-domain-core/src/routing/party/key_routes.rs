@@ -32,10 +32,10 @@ pub(crate) fn start(
     if digest != Some(carried.digest) {
         let Actor::Party { reply: reply_to, .. } = act.by else { unreachable!("party key input") };
         let mut out = Queue::uncapped();
-        out.push(Request::Held(Box::new(Held::PeopleReply {
+        out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply {
             to: reply_to,
             reply: people::Reply::Refused(people::Refusal::NotOffered),
-        })));
+        }))));
 
         return crate::routing::application_routes::first(Some(carried.number), out);
     }

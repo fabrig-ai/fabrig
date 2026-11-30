@@ -1,4 +1,5 @@
 //! Core deletion decisions and kept-step recovery (jig/docs/design/domain/people/acts.md, 2).
+use crate::engine::application;
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 
 use crate::engine::store as engine_store;
@@ -56,9 +57,7 @@ fn collect(mut out: Queue<Request>) -> Box<[Request]> {
 fn removed_policy(request: &Request) -> bool {
     match request {
         Request::Write(Write::Erase(Key::People(people::Key::Policy(1)))) => true,
-        Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_) | Request::ProjectMade { .. } => {
-            false
-        }
+        Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_) => false,
     }
 }
 
@@ -663,16 +662,20 @@ fn a_period_or_recurring_start_for_a_closed_project_decides_nothing() {
     let (mut core, limits) = core();
     let authority = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None).authority;
     let _started = begin(&mut core, &limits, 1, None);
-    let out = step(&mut core, &environment(&limits), Event::Period { project: 1, period: 2, budget: 1, next: None });
+    let out = step(
+        &mut core,
+        &environment(&limits),
+        Event::Application(application::In::Period { project: 1, period: 2, budget: 1, next: None }),
+    );
     only_decided(out);
     let out = step(
         &mut core,
         &environment(&limits),
-        Event::StartRecurring {
+        Event::Application(application::In::StartRecurring {
             project: 1,
             authority,
             template: tasks::RecurringTemplate { key: 1, batch: Box::new([]), overlap: tasks::RecurringOverlap::Skip },
-        },
+        }),
     );
     only_decided(out);
     assert!(core.tasks.recurring_tasks(1).is_empty());
@@ -863,7 +866,7 @@ fn project_erasure_erases_its_newest_charter_set() {
     use crate::tests::project_charters::{erased, set};
     let (mut core, limits) = core();
     let env = environment(&limits);
-    drop(step(&mut core, &env, Event::ProjectCharters(set(1))));
+    drop(step(&mut core, &env, Event::Application(application::In::Charters(set(1)))));
     assert_eq!(core.project_charters(1), 1);
     let (_answer, mut out) = begin(&mut core, &limits, 1, None);
     deletion::tasks_erased(&mut core, &env, &mut out, 1);

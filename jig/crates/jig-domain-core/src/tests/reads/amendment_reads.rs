@@ -6,6 +6,7 @@
     clippy::wildcard_enum_match_arm,
     reason = "unit tests build fixtures and inspect selected child events"
 )]
+use crate::engine::host::Assemble;
 use crate::{
     routing::party::amendment_reads::{Evidence, missing},
     tests::*,
@@ -148,7 +149,7 @@ fn busy_and_stale_amendment_loads_leave_the_target_unchanged() {
         let out = watch_store_outputs(&mut core, &limits, ended_answer(request, None, busy));
         let answer = out.iter().find_map(|request| match request {
             Request::Held(held) => match held.as_ref() {
-                Held::CallAnswer { part, .. } => Some(part),
+                Held::Hosting(Assemble::Answer { part, .. }) => Some(part),
                 _ => None,
             },
             _ => None,

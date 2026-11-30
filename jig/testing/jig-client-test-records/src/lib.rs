@@ -295,29 +295,27 @@ pub fn wire_owner_chip_details_row() -> w::ChipDetailsRow {
 }
 #[must_use]
 pub fn chip_from_rows(rows: &[w::Fact]) -> w::Chip {
+    let mut sizes = Vec::with_capacity(rows.len());
     let mut length = 0_usize;
     for row in rows {
+        let size = row.measure(&w::CEILINGS).expect("bounded fixture");
+        sizes.push(size);
         length = length
-            .checked_add(skein_lib::length::usize_of(row.measure(&w::CEILINGS).expect("bounded fixture")))
+            .checked_add(skein_lib::length::usize_of(size))
             .expect("literal fixture fits")
             .checked_add(4)
             .expect("literal fixture fits");
     }
     let mut bytes = Writer::new(length);
-    for row in rows {
-        bytes.put(&fact_bytes(row)).expect("literal fixture fits");
+    for (row, size) in rows.iter().zip(sizes) {
+        bytes.put(&size.to_be_bytes()).expect("sized fact prefix");
+        row.write(&w::CEILINGS, &mut bytes).expect("sized fact");
     }
     w::Chip { rows: bytes.finish() }
 }
 #[must_use]
 pub fn fact_bytes(value: &w::Fact) -> Box<[u8]> {
-    let mut row = Writer::new(skein_lib::length::usize_of(value.measure(&w::CEILINGS).expect("bounded fixture")));
-    value.write(&w::CEILINGS, &mut row).expect("literal fixture fits");
-    let mut piece = Writer::new(skein_lib::length::usize_of(
-        value.measure(&w::CEILINGS).expect("bounded fixture").checked_add(4).expect("literal fixture fits"),
-    ));
-    skein_codec::piece::write(&mut piece, &row.finish()).expect("literal fixture fits");
-    piece.finish()
+    chip_from_rows(core::slice::from_ref(value)).rows
 }
 
 mod live;

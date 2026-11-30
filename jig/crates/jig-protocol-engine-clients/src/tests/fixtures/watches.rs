@@ -32,8 +32,9 @@ impl Exchange {
     }
     pub fn take_watch(&mut self) -> Token {
         let request = self.out.pop().expect("watch request");
-        if let Request::Core(event) = request
-            && let core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } = *event
+        if let Request::Party(event) = request
+            && let jig_domain_core_vocabulary::engine::party::In::Watch { watcher, .. }
+            | jig_domain_core_vocabulary::engine::party::In::WatchRun { watcher, .. } = *event
         {
             return watcher;
         }

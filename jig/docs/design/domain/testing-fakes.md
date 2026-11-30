@@ -25,7 +25,9 @@ more than one world needs them (skein/docs/foundation/testing-strategy.md, secti
   conditions, late copies and uncertainty, requirements guarded and
   observed, judged on its facts, procedures that step, wait, delegate,
   amend, cancel with a grace, message and finish, topics with classified
-  news, some offered to agents, drift, kinds of settings of its own,
+  news, some offered to agents, drift, a read of another hand's change
+  arriving as its settlement, then its drift, judged against the state
+  kept before it (`connectors.md`, 11), kinds of settings of its own,
   judged on its facts, accepting or refusing as the seed draws, and a
   fake system beneath it that reports what it saw. The core's world runs two of them, so that
   judges, resources and kinds cross connectors, with names and kinds
@@ -335,10 +337,10 @@ application's adapter names a task as jig's does.
   shared check finds it (`skein/docs/design/testing/inspection.md`, 4.1).
   A task's grace, and the authority's deadline that will hold an idle
   task, are a wake and a bound of each of its waits.
-- **A timer the core withholds bounds nothing.** From `Event::Settling`
-  the core fires no `Timer::Tasks`, and from `Event::Stopping` none of
-  the timers `vocabulary::waits` names: a backoff or a wake that passes
-  stays due for the next start to decide afresh
+- **A timer the core withholds bounds nothing.** From `application::In::Settling`
+  the core fires no `Timer::Tasks`, and from `application::In::Stopping`
+  none of the timers `vocabulary::waits` names: a backoff or a wake that
+  passes stays due for the next start to decide afresh
   (`engine/restart.md`, *Settling before the stop*). `core` asks the core
   which timers it withholds, by the rule its routing fires them by, never
   a copy of it. While a timer is withheld, each wait and each queue's

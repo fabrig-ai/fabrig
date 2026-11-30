@@ -8,6 +8,8 @@
     reason = "ordinary Rust domain world inspects typed wire records and semantic trees"
 )]
 mod tests {
+    extern crate alloc;
+    use alloc::collections::BTreeSet;
     use jig_client_protocol_wire as w;
     use jig_client_protocol_wire::Record as _;
     use skein_lib::{Duration, Env, List, Queue, Reader, Time, Wall};
@@ -20,6 +22,9 @@ mod tests {
         engine::{Engine, page_requests},
     };
     mod fixture;
+    mod home;
+    mod resume;
+    mod steady;
     mod waits;
     use fixture::{NOW, PROJECT, Project};
 
@@ -38,13 +43,29 @@ mod tests {
         sent
     }
     fn contains(haystack: &[u8], needle: impl AsRef<[u8]>) {
-        let needle = needle.as_ref();
-        assert!(
-            skein_lib::bytes::find(haystack, needle).is_some(),
-            "missing {:?} in {:?}",
-            String::from_utf8_lossy(needle),
-            String::from_utf8_lossy(haystack)
-        );
+        let haystack = core::str::from_utf8(haystack).expect("visible text is UTF-8");
+        let needle = core::str::from_utf8(needle.as_ref()).expect("fixture text is UTF-8");
+        assert!(haystack.contains(needle), "missing {needle:?} in {haystack:?}");
+    }
+    /// Check complete titles and paths by lookup first. Phrases can cross runs,
+    /// so a miss still checks the concatenated text of the same subtree.
+    struct MainText<'a> {
+        runs: BTreeSet<&'a [u8]>,
+        text: Box<[u8]>,
+    }
+    impl<'a> MainText<'a> {
+        fn new(main: &'a [skein_ui::Node]) -> Self {
+            let text = kit::nodes_text(main);
+            assert!(core::str::from_utf8(&text).is_ok(), "visible text is UTF-8");
+            let runs = main.iter().flat_map(|node| node.text.iter()).map(|run| run.text.as_ref()).collect();
+            Self { runs, text }
+        }
+        fn assert_contains(&self, needle: impl AsRef<[u8]>) {
+            let needle = needle.as_ref();
+            if !self.runs.contains(needle) {
+                contains(&self.text, needle);
+            }
+        }
     }
     fn page_members(batch: &w::Batch) -> Vec<String> {
         let mut order = Vec::new();
@@ -56,17 +77,19 @@ mod tests {
             };
             match &subject.owner {
                 w::Owner::Jig if watch => {
-                    if let w::Subject::Tasks(tasks) =
-                        w::Subject::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref())).expect("subject")
-                        && tasks.query.label != Some(3)
+                    match w::Subject::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref())).expect("subject")
                     {
-                        order.push(format!("watch {}", tasks.query.label.expect("page label")));
+                        w::Subject::Tasks(tasks) if tasks.query.label != Some(3) => {
+                            order.push(format!("watch {}", tasks.query.label.expect("page label")));
+                        }
+                        w::Subject::Inbox(inbox) if inbox.project == Some(PROJECT) => order.push("needs".into()),
+                        _ => {}
                     }
                 }
                 w::Owner::Jig => {
                     match w::Read::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref())).expect("read") {
                         w::Read::Tasks(tasks) => order.push(format!("read {}", tasks.query.label.expect("page label"))),
-                        w::Read::Inbox(_) => order.push("needs".into()),
+                        w::Read::Inbox(_) => panic!("Work reads no inbox page"),
                         _ => {}
                     }
                 }
@@ -91,20 +114,30 @@ mod tests {
     )]
     fn drawn(tree: &skein_ui::Tree, project: &Project, address: &Address) {
         let text = kit::text(tree);
-        let main = kit::main_text(tree);
+        let nodes = tree.nodes();
+        let index = nodes.iter().rposition(|node| node.role == skein_ui::Role::Main).expect("fixture main");
+        let end = index
+            .checked_add(usize::try_from(nodes[index].size).expect("fixture subtree fits"))
+            .expect("fixture index fits");
+        let main = &nodes[index..end];
         contains(&text, "Shop");
-        // The rail's Needs badge comes from the hello's me, not an extra read.
-        assert!(tree.nodes().iter().any(|node| node.name.as_deref() == Some(b"Needs you 1")), "rail's Needs count");
+        // A full rail window of other projects has no badge for this project.
+        let rail: &[u8] = if project.full_rail { b"Needs you" } else { b"Needs you 1" };
+        assert!(
+            tree.nodes().iter().any(|node| node.role == skein_ui::Role::Link && node.name.as_deref() == Some(rail)),
+            "rail's Needs count"
+        );
         match address {
             Address::Work { filter, .. } => {
+                let main = MainText::new(main);
                 if *filter == WorkFilter::All {
                     for (n, _) in project.goals.iter().enumerate() {
-                        contains(&main, format!("Live goal {n}"));
-                        contains(&main, format!("Headline live {n}"));
+                        main.assert_contains(format!("Live goal {n}"));
+                        main.assert_contains(format!("Headline live {n}"));
                     }
                     for (n, _) in project.milestones.iter().enumerate() {
-                        contains(&main, format!("Live milestone {n}"));
-                        contains(&main, format!("Nested goal {n}"));
+                        main.assert_contains(format!("Live milestone {n}"));
+                        main.assert_contains(format!("Nested goal {n}"));
                         let title = format!("Live milestone {n}");
                         let link_index = tree
                             .nodes()
@@ -128,17 +161,17 @@ mod tests {
                             .expect("milestone card contains its title");
                         let card = kit::node_text(tree, card_index);
                         contains(&card, format!("Nested headline {n}"));
-                        contains(&card, "3 goals");
+                        contains(&card, "2 of 3 goals");
                         contains(&card, "31 spent of 100");
-                        contains(&card, "2 of 3 goals done.");
+                        assert!(skein_lib::bytes::find(&card, b"2 of 3 goals done.").is_none());
                     }
                     for queue in &project.changes.queues {
                         for change in &queue.changes {
-                            contains(&main, &change.title);
+                            main.assert_contains(&change.title);
                         }
                     }
                     for (n, landed) in project.changes.landed_default.iter().enumerate() {
-                        contains(&main, &landed.title);
+                        main.assert_contains(&landed.title);
                         let signers = format!("signed by you and Signer {n}");
                         assert!(
                             tree.nodes()
@@ -150,12 +183,12 @@ mod tests {
                 }
                 // The chat's draft stays listed even when its change is in flight.
                 for n in 0..project.chats.len() {
-                    contains(&main, format!("Draft chat {n}"));
-                    contains(&main, format!("draft-document-{n}.md"));
+                    main.assert_contains(format!("Draft chat {n}"));
+                    main.assert_contains(format!("draft-document-{n}.md"));
                 }
                 for draft in &project.drafts.drafts {
-                    contains(&main, &draft.title);
-                    contains(&main, &draft.path);
+                    main.assert_contains(&draft.title);
+                    main.assert_contains(&draft.path);
                 }
                 let heading = tree
                     .nodes()
@@ -212,40 +245,92 @@ mod tests {
                 }
             }
             Address::Changes { .. } => {
-                contains(&main, "Queue");
-                contains(&main, "on the way to main.");
+                let main = MainText::new(main);
+                main.assert_contains("Queue");
+                main.assert_contains("on the way to main.");
                 for queue in &project.changes.queues {
                     for change in &queue.changes {
-                        contains(&main, &change.title);
+                        main.assert_contains(&change.title);
                     }
                 }
                 for change in &project.changes.landed {
-                    contains(&main, &change.title);
+                    main.assert_contains(&change.title);
                 }
             }
             _ => panic!("Work's family only"),
         }
     }
-    fn open(address: Address, bounded: bool, kept: List<jig_client::Record>) -> Budget {
-        let reload = !kept.is_empty();
+    struct Page {
+        root: domain::Domain,
+        view: temper_client_view::View,
+        out: Queue<Request>,
+        engine: Engine,
+    }
+    impl Page {
+        fn open(address: Address, kept: List<jig_client::Record>, me: w::Me) -> Self {
+            let limits = fixture::limits();
+            let root = domain::new(&limits, 11);
+            let words = kit::browser_words();
+            let view_limits = temper_client_view::Limits::of(&limits, &words).expect("stock view limits");
+            let view = temper_client_view::View::new(&view_limits, &limits, words, kit::FORGE);
+            let mut page = Self { root, view, out: Queue::uncapped(), engine: Engine::new(me) };
+            domain::step(
+                &mut page.root,
+                &env(),
+                Event::Start { address, kept, with: Some(jig_client::With::Transport) },
+                &mut page.out,
+            );
+            page.settle();
+            page
+        }
+        fn receive(&mut self, events: impl IntoIterator<Item = jig_client::Event>) {
+            for event in events {
+                domain::step(&mut self.root, &env(), Event::Client { event }, &mut self.out);
+            }
+            self.settle();
+        }
+        fn settle(&mut self) {
+            domain::settle(&mut self.root, &env(), &mut self.out);
+            domain::take(&mut self.root, &env(), &mut self.out);
+        }
+        fn draw(&mut self) {
+            temper_client_view::build(&mut self.view, &self.root, NOW, &mut Queue::uncapped());
+        }
+        fn take(&mut self) -> Vec<jig_client::Request> {
+            let mut sent = Vec::new();
+            while !self.out.is_empty() {
+                let mut storing = false;
+                while let Some(request) = self.out.pop() {
+                    match request {
+                        Request::Client {
+                            request: jig_client::Request::Save { .. } | jig_client::Request::Erase { .. },
+                        } => storing = true,
+                        Request::Client { request } => sent.push(request),
+                        other => panic!("unexpected root request: {other:?}"),
+                    }
+                }
+                if storing {
+                    self.receive([jig_client::Event::Stored]);
+                }
+            }
+            sent
+        }
+        fn wave(&mut self, sent: &[jig_client::Request], project: &Project) {
+            let events = self.engine.wave(sent, |subject, watch| project.answer(subject, watch));
+            self.receive(events);
+        }
+    }
+    fn open_work(address: Address, bounded: bool, kept: List<jig_client::Record>) -> Budget {
         let project = Project::new(bounded);
-        let limits = fixture::limits();
-        let mut root = domain::new(&limits, 11);
-        let words = kit::browser_words();
-        let view_limits = temper_client_view::Limits::of(&limits, &words).expect("stock view limits");
-        let mut view = temper_client_view::View::new(&view_limits, &limits, words, kit::FORGE);
-        let mut out = Queue::uncapped();
-        domain::step(
-            &mut root,
-            &env(),
-            Event::Start { address: address.clone(), kept, with: Some(jig_client::With::Transport) },
-            &mut out,
-        );
-        domain::settle(&mut root, &env(), &mut out);
-        let mut engine = Engine::new(fixture::me());
+        let (cost, _) = drive_work(address, &project, kept);
+        cost
+    }
+    fn drive_work(address: Address, project: &Project, kept: List<jig_client::Record>) -> (Budget, Page) {
+        let reload = !kept.is_empty();
+        let mut page = Page::open(address.clone(), kept, project.me());
         let mut cost = Budget { waves: 0, requests: 0 };
         loop {
-            let sent = take(&mut out);
+            let sent = page.take();
             let count = page_requests(&sent);
             if count == 0 {
                 assert!(sent.is_empty(), "the whole page sends nothing more: {sent:?}");
@@ -265,7 +350,7 @@ mod tests {
                 .collect::<Vec<_>>();
             assert!(
                 cost.waves <= BUDGET.waves && cost.requests <= BUDGET.requests,
-                "{address:?}, bounded={bounded}: {cost:?}, sent {sent:?}, openings {openings:?}"
+                "{address:?}, {cost:?}, sent {sent:?}, openings {openings:?}"
             );
             if cost.waves == 1 {
                 assert_eq!(count, 1);
@@ -275,30 +360,26 @@ mod tests {
             } else {
                 assert_eq!(count, 1);
             }
-            for event in engine.wave(&sent, |subject, watch| project.answer(subject, watch)) {
-                domain::step(&mut root, &env(), Event::Client { event }, &mut out);
-            }
+            page.wave(&sent, project);
             assert_eq!(
-                engine.keyed.len(),
+                page.engine.keyed.len(),
                 if reload && cost.waves == 2 { 2 } else { 0 },
                 "kept routes wait for the hello's party confirmation, then leave beside the batch"
             );
-            domain::settle(&mut root, &env(), &mut out);
-            domain::take(&mut root, &env(), &mut out);
-            temper_client_view::build(&mut view, &root, NOW, &mut Queue::uncapped());
         }
+        let root = &page.root;
         assert_eq!(cost, BUDGET);
-        assert_eq!(engine.batches.len(), 1);
-        assert_eq!(engine.replaces, [if reload { Some([7; 16]) } else { None }]);
+        assert_eq!(page.engine.batches.len(), 1);
+        assert_eq!(page.engine.replaces, [if reload { Some([7; 16]) } else { None }]);
         if reload {
             assert_eq!(
-                engine.keyed.iter().map(|request| request.key).collect::<Vec<_>>(),
+                page.engine.keyed.iter().map(|request| request.key).collect::<Vec<_>>(),
                 [[11; 16], [12; 16]],
                 "each retained key keeps its route and identity"
             );
         }
         assert_eq!(
-            page_members(&engine.batches[0]),
+            page_members(&page.engine.batches[0]),
             ["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes", "drafts"]
         );
         assert!(
@@ -316,12 +397,13 @@ mod tests {
             "chats answered: {:?}",
             root.pages().chats()
         );
-        drawn(view.tree(), &project, &address);
-        cost
+        page.draw();
+        drawn(page.view.tree(), project, &address);
+        (cost, page)
     }
     fn both(address: Address) {
-        let small = open(address.clone(), false, List::with_capacity(0));
-        let bounded = open(address, true, List::with_capacity(0));
+        let small = open_work(address.clone(), false, List::with_capacity(0));
+        let bounded = open_work(address, true, List::with_capacity(0));
         assert_eq!(small, bounded);
     }
     fn kept() -> List<jig_client::Record> {
@@ -369,7 +451,7 @@ mod tests {
     }
     #[test]
     fn reload_does_not_wait_for_kept_keyed_requests() {
-        open(Address::Work { project: PROJECT, filter: WorkFilter::All }, false, kept());
+        open_work(Address::Work { project: PROJECT, filter: WorkFilter::All }, false, kept());
     }
     #[test]
     fn work_all() {

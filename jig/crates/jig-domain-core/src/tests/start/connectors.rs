@@ -172,7 +172,7 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
                 let crate::Now::Account(_) = *now else { panic!("account startup output") };
             }
 
-            Request::Ask { .. } | Request::Held(_) | Request::Write(_) | Request::ProjectMade { .. } => {
+            Request::Ask { .. } | Request::Held(_) | Request::Write(_) => {
                 panic!("only the held connector ask and account startup leave")
             }
         }
@@ -233,7 +233,7 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     let mut signed = crate::step(
         &mut core,
         &env,
-        Event::SignIn {
+        Event::Party(crate::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(81)),
@@ -242,12 +242,14 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
                 login: Box::from(b"person".as_slice()),
                 name: Box::from(b"Person".as_slice()),
             },
-        },
+        }),
     );
     let mut session = None;
     while let Some(request) = signed.pop() {
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::SignedIn { sign_in, .. }, .. } = *held
+            && let Held::Party(crate::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in, .. }, ..
+            }) = *held
         {
             session = Some(sign_in);
         }
@@ -272,7 +274,7 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     let mut reply = None;
     while let Some(request) = answered.pop() {
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: answer, .. } = *held
+            && let Held::Party(crate::engine::party::Out::Reply { reply: answer, .. }) = *held
         {
             reply = Some(answer);
         }

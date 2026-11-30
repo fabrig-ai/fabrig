@@ -57,7 +57,11 @@ pub(crate) fn call(
                 unreachable!("document context")
             };
             document.checked = Some(family);
-            domain.work.push(Work::Core(core::Event::NamedAnswer { to: ReplyTo::new(right), key, part }));
+            domain.work.push(Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
+                to: ReplyTo::new(right),
+                key,
+                part,
+            })));
             return;
         }
     }
@@ -70,7 +74,7 @@ pub(crate) fn call(
             Some(
                 Read::CloserReport(_)
                 | Read::Parts(_)
-                | Read::ChangeFrom { .. }
+                | Read::TaskFacts(_)
                 | Read::GoalWords(_)
                 | Read::ChangeDelegate { .. }
                 | Read::LandHolder(_)

@@ -1621,6 +1621,8 @@ impl Host {
             | jig_client::Event::Stored
             | jig_client::Event::NotStored
             | jig_client::Event::Streamed { .. }
+            | jig_client::Event::StreamLetGo
+            | jig_client::Event::StreamResume
             | jig_client::Event::StreamGone => false,
         };
         let answered = if let jig_client::Event::Reply { exchange, .. } = &event {

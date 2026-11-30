@@ -283,7 +283,7 @@ fn a_link_printed_on_the_first_clock_tick_is_live() {
 }
 #[test]
 fn a_chat_ask_reaches_the_root_as_a_party_ask() {
-    let ask = core::Event::Act {
+    let ask = core::engine::party::In::Act {
         act: Box::new({
             let intent = super::fixtures::chat(1, b"question");
             jig_domain_contract::ops::Act {
@@ -308,14 +308,14 @@ fn a_chat_ask_reaches_the_root_as_a_party_ask() {
 }
 #[test]
 fn whose_preserves_its_reply_right_and_sign_in() {
-    let event = core::Event::People(people::Event::Whose { reply_to: REPLY, sign_in: 3 });
+    let event = core::engine::party::In::Whose { reply_to: REPLY, sign_in: 3 };
     let Ok(root::PartyInput::Whose { reply_to, sign_in }) = translation::to_root(event) else { panic!("party whose") };
     assert_eq!(reply_to, REPLY);
     assert_eq!(sign_in, 3);
 }
 #[test]
 fn sign_out_preserves_its_reply_right_and_sign_in() {
-    let event = core::Event::People(people::Event::SignOut { reply_to: REPLY, sign_in: 3 });
+    let event = core::engine::party::In::SignOut { reply_to: REPLY, sign_in: 3 };
     let Ok(root::PartyInput::SignOut { reply_to, sign_in }) = translation::to_root(event) else {
         panic!("party sign out")
     };
@@ -987,7 +987,7 @@ fn original_model_names_reach_the_root() {
         panic!("fixture creates a chat")
     };
     batch[0].authority.models = Some(people::Models::Named(1));
-    let event = core::Event::Act {
+    let event = core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -1222,7 +1222,7 @@ fn settings_application_items(bytes: &[u8]) -> Box<[core::settings::Item]> {
         edit: s::Edit::Set(s::Value::Application(bytes.into())),
     }])
 }
-fn settings_entrances(bytes: &[u8]) -> [core::Event; 2] {
+fn settings_entrances(bytes: &[u8]) -> [core::engine::party::In; 2] {
     use core::settings as s;
     [
         {
@@ -1231,7 +1231,7 @@ fn settings_entrances(bytes: &[u8]) -> [core::Event; 2] {
                 items: settings_application_items(bytes),
                 running: s::Running::Stays,
             });
-            core::Event::Act {
+            core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party { reply: REPLY, sign_in: 3, key: [5; 16] },
                     jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -1251,7 +1251,7 @@ fn settings_entrances(bytes: &[u8]) -> [core::Event; 2] {
                 items: settings_application_items(bytes),
                 reason: b"landing".as_slice().into(),
             });
-            core::Event::Act {
+            core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party { reply: REPLY, sign_in: 3, key: [5; 16] },
                     jig_domain_contract::requests::ApplicationScope::Deployment,

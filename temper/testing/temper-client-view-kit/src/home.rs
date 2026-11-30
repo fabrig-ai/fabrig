@@ -34,8 +34,7 @@ pub fn deliver(root: &mut d::Domain, watch: Token, value: c::Delivery) {
 
 pub struct NeedsFixture<'a> {
     pub objects: &'a [c::ObjectKey],
-    pub cut: bool,
-    pub read: bool,
+    pub delivered: bool,
     pub decided: bool,
 }
 
@@ -45,7 +44,8 @@ pub struct ChatFixture {
 }
 
 pub struct StatusFixture {
-    pub document: w::ProjectStatus,
+    pub document: Option<w::ProjectStatus>,
+    pub changes: Option<w::ChangesPanel>,
     pub answered: bool,
     pub goals: bool,
     pub shown: bool,
@@ -53,11 +53,7 @@ pub struct StatusFixture {
     pub away: Option<AwayFixture>,
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    clippy::too_many_lines,
-    reason = "one fixture delivers Home documents and their public replies together"
-)]
+#[expect(clippy::too_many_arguments, reason = "one fixture delivers Home documents and their public replies together")]
 #[must_use]
 pub fn home_documents_with_status(
     rows: List<w::ForgeRow>,
@@ -69,6 +65,58 @@ pub fn home_documents_with_status(
     settings_delivered: bool,
     status: Option<&StatusFixture>,
 ) -> (d::Domain, Token) {
+    let (root, accounts, _) =
+        home_documents_with_changes_watch(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
+    (root, accounts)
+}
+
+#[must_use]
+#[expect(clippy::too_many_arguments, reason = "the same Home fixture, with its changes watch for repeated delivery")]
+pub fn home_documents_with_changes_watch(
+    rows: List<w::ForgeRow>,
+    configured: bool,
+    chat: bool,
+    needs: Option<NeedsFixture<'_>>,
+    chats: Option<ChatFixture>,
+    dismissed: Option<&[u32]>,
+    settings_delivered: bool,
+    status: Option<&StatusFixture>,
+) -> (d::Domain, Token, Option<Token>) {
+    let (root, accounts, traffic) =
+        home_documents(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
+    (root, accounts, traffic.changes)
+}
+
+#[must_use]
+pub fn home_status_entry() -> (d::Domain, Token, Token) {
+    let (root, _, traffic) = home_documents(
+        forge_rows(true),
+        true,
+        true,
+        Some(NeedsFixture { objects: &[], delivered: true, decided: true }),
+        None,
+        Some(&[]),
+        true,
+        None,
+    );
+    (root, traffic.watch.expect("Home opens status"), traffic.look.expect("Home sends the look"))
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    clippy::too_many_lines,
+    reason = "one fixture delivers Home documents and their public replies together"
+)]
+fn home_documents(
+    rows: List<w::ForgeRow>,
+    configured: bool,
+    chat: bool,
+    needs: Option<NeedsFixture<'_>>,
+    chats: Option<ChatFixture>,
+    dismissed: Option<&[u32]>,
+    settings_delivered: bool,
+    status: Option<&StatusFixture>,
+) -> (d::Domain, Token, StatusTraffic) {
     let (mut root, me_watch, accounts, settings, needs_watch, away_watch) =
         f::home_root(&home_limits(), rows, dismissed, status.is_some_and(|fixture| fixture.shown));
     if let Some(spell) = status.and_then(|s| s.away.as_ref()).and_then(|a| a.spell.clone()) {
@@ -237,8 +285,8 @@ pub fn home_documents_with_status(
     while let Some(request) = refreshed.pop() {
         out.push(request);
     }
-    settle_home(&mut root, &mut out, needs.as_ref(), chats.as_ref(), status);
-    (root, accounts)
+    let traffic = settle_home_traffic(&mut root, &mut out, needs.as_ref(), chats.as_ref(), status);
+    (root, accounts, traffic)
 }
 
 pub fn read_done(root: &mut d::Domain, read: Token, value: c::ReadValue) -> Queue<d::Request> {
@@ -317,10 +365,22 @@ pub fn home_need_page(object: c::ObjectKey) -> c::ReadValue {
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "test fixtures and assertions inspect semantic nodes and public event deliveries"
-)]
+/// A watch row with the same card document its object's read would return.
+#[must_use]
+pub fn need_row(object: c::ObjectKey, value: c::ReadValue) -> c::InboxEntry {
+    let mut row = temper_fixtures::client_documents::entry(object, f::PROJECT, 1, f::NOW, None);
+    row.parts = List::from_boxed(Box::new([c::RowPart::Nothing]));
+    row.card = Some(match value {
+        c::ReadValue::Question(card) => c::Card::Question(card),
+        c::ReadValue::Proposal(card) => c::Card::Proposal(card),
+        c::ReadValue::Escalation(card) => c::Card::Escalation(card),
+        c::ReadValue::PersonTask(card) => c::Card::PersonTask(card),
+        c::ReadValue::Result(card) => c::Card::Result(card),
+        other => panic!("not an inbox card: {other:?}"),
+    });
+    row
+}
+
 pub fn settle_home(
     root: &mut d::Domain,
     out: &mut Queue<d::Request>,
@@ -328,6 +388,101 @@ pub fn settle_home(
     chats: Option<&ChatFixture>,
     status: Option<&StatusFixture>,
 ) {
+    settle_home_traffic(root, out, needs, chats, status);
+}
+
+struct StatusTraffic {
+    changes: Option<Token>,
+    watch: Option<Token>,
+    look: Option<Token>,
+}
+
+/// A project with no queued or landed changes held by its watch.
+#[must_use]
+pub fn empty_changes() -> w::ChangesPanel {
+    w::ChangesPanel {
+        project: f::PROJECT,
+        landing: b"main".as_slice().into(),
+        queues: List::with_capacity(0),
+        more: 0,
+        landed: List::with_capacity(0),
+        landed_more: 0,
+        landed_default: List::with_capacity(0),
+        landed_default_more: 0,
+        catching_up: None,
+        attending: List::with_capacity(0),
+        attending_more: 0,
+    }
+}
+
+pub fn deliver_changes(root: &mut d::Domain, watch: Token, changes: &w::ChangesPanel) -> Queue<d::Request> {
+    let bytes = wire::changes_panel(changes);
+    let digest = skein_lib::sha256::digest(&bytes);
+    drive(
+        root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::FamilyDelivered {
+                    watch,
+                    record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest,
+                },
+            },
+        },
+    )
+}
+
+pub fn deliver_status(root: &mut d::Domain, watch: Token, status: &w::ProjectStatus) -> Queue<d::Request> {
+    drive(
+        root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::FamilyDelivered {
+                    watch,
+                    record: jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::project_status(status),
+                    },
+                    digest: [0; 32],
+                },
+            },
+        },
+    )
+}
+
+pub fn answer_status_look(root: &mut d::Domain, attempt: Token) -> Queue<d::Request> {
+    drive(
+        root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    why: None,
+                    answer: Some(jig_client::Answered::Family(jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::answer(&w::Answer { outcome: w::Outcome::Looked }),
+                    })),
+                },
+            },
+        },
+    )
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "test fixtures and assertions inspect semantic nodes and public event deliveries"
+)]
+fn settle_home_traffic(
+    root: &mut d::Domain,
+    out: &mut Queue<d::Request>,
+    needs: Option<&NeedsFixture<'_>>,
+    chats: Option<&ChatFixture>,
+    status: Option<&StatusFixture>,
+) -> StatusTraffic {
+    let mut traffic = StatusTraffic { changes: None, watch: None, look: None };
     while let Some(request) = out.pop() {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
@@ -396,48 +551,29 @@ pub fn settle_home(
             }
 
             jig_client::Down::Open { watch, subject, .. }
-                if Some(&subject) == d::forge::status::watch(f::PROJECT, &home_limits().forge).as_ref()
-                    && status.is_some() =>
+                if Some(&subject) == d::forge::status::watch(f::PROJECT, &home_limits().forge).as_ref() =>
             {
-                let status = status.unwrap();
-                drive(
-                    root,
-                    d::Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::FamilyDelivered {
-                                watch,
-                                record: jig_client::Family {
-                                    family: wire::FORGE,
-                                    version: wire::CLIENT_VERSION,
-                                    bytes: wire::project_status(&status.document),
-                                },
-                                digest: [0; 32],
-                            },
-                        },
-                    },
-                )
+                traffic.watch = Some(watch);
+                let Some(document) = status.and_then(|status| status.document.as_ref()) else { continue };
+                deliver_status(root, watch, document)
+            }
+            jig_client::Down::Open { watch, subject, .. }
+                if Some(&subject) == d::forge::changes::watch(f::PROJECT, &home_limits().forge).as_ref() =>
+            {
+                traffic.changes = Some(watch);
+                match status.and_then(|s| s.changes.as_ref()) {
+                    Some(changes) => deliver_changes(root, watch, changes),
+                    None => deliver_changes(root, watch, &empty_changes()),
+                }
             }
             jig_client::Down::Send { attempt, request, .. }
-                if Some(&request) == d::forge::status::ask(f::PROJECT, &home_limits().forge).as_ref()
-                    && status.is_some_and(|status| status.answered) =>
+                if Some(&request) == d::forge::status::ask(f::PROJECT, &home_limits().forge).as_ref() =>
             {
-                drive(
-                    root,
-                    d::Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::Answer {
-                                attempt,
-                                envelope: skein_lib::RequestEnvelope::Final,
-                                why: None,
-                                answer: Some(jig_client::Answered::Family(jig_client::Family {
-                                    family: wire::FORGE,
-                                    version: wire::CLIENT_VERSION,
-                                    bytes: wire::answer(&w::Answer { outcome: w::Outcome::Looked }),
-                                })),
-                            },
-                        },
-                    },
-                )
+                traffic.look = Some(attempt);
+                if !status.is_some_and(|status| status.answered) {
+                    continue;
+                }
+                answer_status_look(root, attempt)
             }
             jig_client::Down::Open {
                 watch,
@@ -488,16 +624,33 @@ pub fn settle_home(
                 )
             }
 
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. }
-                if needs.is_some() =>
-            {
-                let value = temper_fixtures::client_documents::inbox(
-                    List::with_capacity(0),
-                    0,
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), window, .. }),
+                ..
+            } if needs.is_some_and(|needs| needs.delivered) => {
+                let needs = needs.unwrap();
+                let mut rows = List::with_capacity(window);
+                for object in needs.objects.iter().take(usize::try_from(window).unwrap()) {
+                    rows.push(need_row(*object, home_need_page(*object))).unwrap();
+                }
+                let total = u32::try_from(needs.objects.len()).unwrap();
+                let more = total > rows.len();
+                let mut value = temper_fixtures::client_documents::inbox(
+                    rows,
+                    total,
                     c::Count { value: 0, limited: false },
                     0,
-                    false,
+                    more,
                 );
+                if let Some(row) = value.needs.get(0)
+                    && status.is_some_and(|fixture| fixture.goals)
+                {
+                    value.selection = Some(List::from_boxed(Box::new([c::InboxSelection {
+                        cursor: row.cursor,
+                        goals: List::from_boxed(Box::new([9])),
+                    }])));
+                }
                 drive(
                     root,
                     d::Event::Client {
@@ -511,6 +664,9 @@ pub fn settle_home(
                 )
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { group, .. }) } => {
+                if let Address::Home { .. } = root.pages().address() {
+                    panic!("project Home reads no inbox page");
+                }
                 let Some(needs) = needs else { continue };
                 let mut rows = List::with_capacity(u32::try_from(needs.objects.len()).unwrap());
                 if group == c::InboxReadGroup::Needs {
@@ -524,71 +680,17 @@ pub fn settle_home(
                     read,
                     c::ReadValue::Inbox(Box::new(c::InboxPage {
                         rows,
-                        cut: group == c::InboxReadGroup::Needs && needs.cut,
+                        cut: false,
                         before: None,
                         after: None,
-                        selection: status.filter(|fixture| fixture.goals).map(|_| {
-                            List::from_boxed(Box::new([c::InboxSelection {
-                                cursor: c::InboxCursor::Number { number: 1 },
-                                goals: List::from_boxed(Box::new([9])),
-                            }]))
-                        }),
+                        selection: None,
                     })),
                 )
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, message }) } => {
-                if !needs.is_some_and(|needs| needs.read) {
-                    continue;
-                }
-                read_done(root, read, home_need_page(c::ObjectKey::Question { task, message }))
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Proposal { proposal }) } => {
-                if !needs.is_some_and(|needs| needs.read) {
-                    continue;
-                }
-                read_done(root, read, home_need_page(c::ObjectKey::Proposal(proposal)))
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Escalation { task }) } => {
-                if !needs.is_some_and(|needs| needs.read) {
-                    continue;
-                }
-                read_done(root, read, home_need_page(c::ObjectKey::Escalation(task)))
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Task { task }) }
-                if status.and_then(|s| s.away.as_ref()).is_some() =>
+            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, message }) }
+                if needs.is_some_and(|needs| needs.delivered) =>
             {
-                let fixture = status.unwrap().away.as_ref().unwrap();
-                if fixture.state == d::pages::decided::DecisionTask::Unknown {
-                    continue;
-                }
-                let mut document = f::task::document();
-                document.chip.task = task;
-                document.chip.title = f::task::document_words(b"welcome-stall");
-                document.lineage_chips = fixture.lineage.clone();
-                if let Some(milestone) = document.lineage_chips.last() {
-                    document.requester = c::Requester::Task(milestone.task);
-                }
-                match fixture.state {
-                    d::pages::decided::DecisionTask::Unknown => unreachable!(),
-                    d::pages::decided::DecisionTask::Live => {}
-                    d::pages::decided::DecisionTask::Done(at) | d::pages::decided::DecisionTask::Ended(at) => {
-                        document.chip.details.phase = c::ChipPhase::Ended;
-                        document.chip.details.details.ended_at = Some(at);
-                        document.chip.details.details.ending =
-                            if let d::pages::decided::DecisionTask::Done(_) = fixture.state {
-                                Some(c::ChipEnding::Done(c::ResultValue::Report(f::task::document_words(b"Landed."))))
-                            } else {
-                                None
-                            };
-                    }
-                }
-                read_done(root, read, c::ReadValue::Task(Box::new(document)))
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::PersonTask { task }) } => {
-                if !needs.is_some_and(|needs| needs.read) {
-                    continue;
-                }
-                read_done(root, read, home_need_page(c::ObjectKey::PersonTask(task)))
+                read_done(root, read, home_need_page(c::ObjectKey::Question { task, message }))
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) }
                 if query.tracked == Some(true) && status.and_then(|fixture| fixture.goal_rows.as_ref()).is_some() =>
@@ -652,6 +754,7 @@ pub fn settle_home(
             out.push(request);
         }
     }
+    traffic
 }
 
 #[must_use]
@@ -699,10 +802,8 @@ pub fn status_parts() -> w::ProjectStatus {
 pub const HOME_QUESTION: &[u8] = b"Which license?\n\nThe README needs a license.\n\nSaw: No license file.\nChoice: MIT (recommended)\nChoice: Apache";
 
 pub struct AwayFixture {
-    pub lineage: List<c::Chip>,
     pub spell: Option<w::AwayRow>,
     pub rows: List<w::Decision>,
-    pub state: d::pages::decided::DecisionTask,
 }
 
 #[must_use]
@@ -726,11 +827,11 @@ pub fn away_fixture(count: u32) -> AwayFixture {
                 matched: 0,
                 away: false,
             },
+            facts: Some(w::DecidedTask { title: b"welcome-stall".as_slice().into(), milestone: None, ended: None }),
         })
         .unwrap();
     }
     AwayFixture {
-        lineage: List::uncapped(),
         spell: Some(w::AwayRow {
             project: f::PROJECT,
             since: STATUS_NOW - 50 * STATUS_MINUTE,
@@ -740,13 +841,12 @@ pub fn away_fixture(count: u32) -> AwayFixture {
             off: None,
         }),
         rows,
-        state: d::pages::decided::DecisionTask::Live,
     }
 }
 
 #[must_use]
 pub fn away_home(away: AwayFixture, beginning: bool, objects: &[c::ObjectKey], parts: w::ProjectStatus) -> d::Domain {
-    away_home_with_needs(away, beginning, NeedsFixture { objects, cut: false, read: true, decided: true }, parts)
+    away_home_with_needs(away, beginning, NeedsFixture { objects, delivered: true, decided: true }, parts)
 }
 
 #[must_use]
@@ -757,7 +857,8 @@ pub fn away_home_with_needs(
     parts: w::ProjectStatus,
 ) -> d::Domain {
     let fixture = StatusFixture {
-        document: parts,
+        document: Some(parts),
+        changes: None,
         answered: true,
         goals: false,
         shown: false,

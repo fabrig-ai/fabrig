@@ -7,6 +7,7 @@ use crate::{
     world::{Setup, World},
 };
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -27,18 +28,17 @@ pub const PRIVATE: &[&[u8]] = &[
 
 #[must_use]
 pub fn world(seed: u64, conversation: bool) -> World {
-    bounded_world(seed, conversation, 4, 2)
+    bounded_world(seed, conversation, 4)
 }
 
 #[must_use]
-pub fn bounded_world(seed: u64, conversation: bool, watermark: u32, reads: u32) -> World {
+pub fn bounded_world(seed: u64, conversation: bool, watermark: u32) -> World {
     let (mut config, mut limits) = crate::faults::plan_fixture(seed);
     eprintln!("public story seed {seed}");
     config.core.defaults.charters[0].policy.instructions = b"hidden-instructions-marker".as_slice().into();
     config.core.seed_projects[0].name = PROJECT_NAME.into();
     config.core.grants = Box::new([people::ActGrant { connector: 1, may: Box::new([people::ActKind::RemoveProject]) }]);
     limits.core.public = core::PublicIndexLimits { goals: 2, ended: 2, lines: 4, depth: 2 };
-    limits.public_reads = reads;
     limits.public_watermark = watermark;
     let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
     let words: &[u8] = if conversation {
@@ -67,6 +67,7 @@ hidden-spec-marker"
             jig_domain_contract::requests::ApplicationScope::Project(project),
             jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
         )),
+        observe_public: true,
         ..Setup::default()
     });
     world.turn(1, 7, None, b"hidden-words-marker");
@@ -80,10 +81,10 @@ pub fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> p
             .released
             .iter()
             .rposition(|out| {
-                matches!(out, root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply { .. })))
+                matches!(out, root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply { .. })))
             })
             .expect("manual party terminal");
-        let root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+        let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
             world.released.remove(index)
         else {
             unreachable!()
@@ -127,7 +128,10 @@ pub fn read(kind: u16, task: Option<u64>) -> core::PublicRead {
 
 #[must_use]
 pub fn event(reply: u64, read: core::PublicRead) -> root::Event {
-    root::Event::Core(core::Event::PublicRead { reply: ReplyTo::new(Token::new(reply)), read })
+    root::Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead {
+        reply: ReplyTo::new(Token::new(reply)),
+        read,
+    }))
 }
 
 /// The ordinary root loop, retaining the whole public boundary output.
@@ -140,7 +144,9 @@ pub fn answer(world: &mut World, reply: u64, read: core::PublicRead) -> core::Pu
     let requests = std::mem::take(&mut world.released);
     world.manual = false;
     let mut answers = requests.into_iter().map(|request| {
-        let root::Request::Deliver(root::Delivery::Core(core::Held::PublicRead { reply: to, answer })) = request else {
+        let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::PublicRead { reply: to, answer })) =
+            request
+        else {
             panic!("public read's entire output: {request:?}");
         };
         assert_eq!(to.into_token(), Token::new(reply));
@@ -190,7 +196,7 @@ pub fn untrack(world: &mut World, task: u64) {
     assert!(matches!(answer, people::Reply::Outcome(people::Outcome::Amended { .. })), "{answer:?}");
 }
 
-fn delete_event() -> core::Event {
+fn delete_event() -> application::In {
     crate::fixtures::deployment_event(
         1,
         [63; 16],
@@ -201,14 +207,16 @@ fn delete_event() -> core::Event {
 }
 
 pub fn delete(world: &mut World) {
-    world.send(root::Event::Core(delete_event()));
+    world.send(root::Event::Engine(core::engine::In::Application(delete_event())));
     let answer = if world.manual {
         let index = world
             .released
             .iter()
-            .rposition(|out| matches!(out, root::Request::Deliver(root::Delivery::Core(core::Held::Acted { .. }))))
+            .rposition(|out| {
+                matches!(out, root::Request::Deliver(root::Delivery::EngineApplication(application::Out::Acted { .. })))
+            })
             .expect("manual act terminal");
-        let root::Request::Deliver(root::Delivery::Core(core::Held::Acted { outcome, .. })) =
+        let root::Request::Deliver(root::Delivery::EngineApplication(application::Out::Acted { outcome, .. })) =
             world.released.remove(index)
         else {
             unreachable!()

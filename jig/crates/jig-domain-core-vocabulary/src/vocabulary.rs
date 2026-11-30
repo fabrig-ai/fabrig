@@ -12,12 +12,11 @@ use jig_domain_authority as authority;
 use jig_domain_brief as brief;
 use jig_domain_contract::ops;
 use jig_domain_fleet as fleet;
-use jig_domain_link::{SignOutResult, SourceName};
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{List, ReplyTo, Token, Wall};
+use skein_lib::Token;
 
 /// The root's assembled, worker assignment.
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -40,36 +39,6 @@ pub struct Assignment {
     pub answered: Box<[crate::Settled]>,
     /// The selected account and application credential grants.
     pub grants: Box<[jig_domain_link::Grant]>,
-}
-
-/// A request from the core to its application root. Its variant fixes the
-/// commit relationship before the root translates or wraps it.
-#[derive(Hash, Debug)]
-pub enum Request {
-    /// A new project; the root holds this notification until the decision commits.
-    ProjectMade { project: u32 },
-    /// Store mutation in the current decision.
-    Write(Write),
-    /// Synchronous connector handoff within this decision.
-    Ask { connector: u16, ask: Ask },
-    /// Output held until this decision is durable.
-    Held(Box<Held>),
-    /// Read answer or refusal that decided nothing.
-    Now(Box<Now>),
-}
-
-/// A question or retained-section command for a numbered connector.
-#[derive(Hash, Debug)]
-pub enum Ask {
-    /// Connector port output; the engine forwards it without translation.
-    Connector(jig_domain_contract::Ask),
-    /// Replace the admission table whole (domain/engine/workers.md, 4).
-    Workers(Box<[crate::settings::WorkerSetting]>),
-    /// Keep current providers for the next start (domain/engine/llm-providers.md, 5).
-    Providers(Box<[crate::settings::ProviderSetting]>),
-    Catalogue {
-        models: Box<[crate::settings::CatalogueModel]>,
-    },
 }
 
 /// A run claimed with all its workspace parts, before the root takes them
@@ -101,243 +70,6 @@ pub enum ClaimedRun {
     },
 }
 
-/// Core output that must follow the decision's commit.
-#[derive(Hash, Debug)]
-pub enum Held {
-    Claimed(Box<Claimed>),
-    /// A contract release held until this decision is durable.
-    Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
-    /// Terminal deployment act answer, released once its decision is durable.
-    Acted {
-        to: ReplyTo,
-        outcome: people::Outcome,
-    },
-    /// Every earlier commit is durable when the journal releases this terminal.
-    Drained,
-    /// A settled stop has durably kept its restart word (domain/engine/restart.md, 5).
-    Restarting {
-        wait: skein_lib::Duration,
-    },
-    /// Assemble the connector-owned document prepared for this delivery in the same decision.
-    ApplicationDelivery {
-        watcher: Token,
-        connector: u16,
-        subject: Token,
-    },
-    /// Drop the connector-owned subject binding and deliver its paced ending.
-    ApplicationWatchEnded {
-        watcher: Token,
-        connector: u16,
-        subject: Token,
-        why: views::End,
-    },
-    /// Load a store range only after every preceding commit is durable.
-    Store(crate::engine::store::Out),
-    /// One authenticated read answer after every preceding commit is durable.
-    Read {
-        reply: ReplyTo,
-        answer: crate::reads::Answer,
-    },
-    /// The root assembles the outcome retained by its numbered connector.
-    Applied {
-        to: ReplyTo,
-        connector: u16,
-        token: Token,
-    },
-    /// A request's carried value went unused (refused, sent again, joined
-    /// or stopped): the clients' component erases it, if its own decode
-    /// kept it, before the request's answer (`protocol/store/secrets.md`).
-    CarriedUnused {
-        number: u64,
-    },
-    /// Current subject document, held until every preceding commit is durable.
-    Delivery {
-        watcher: Token,
-        document: Box<crate::documents::Document>,
-    },
-    /// A watch has ended after every outstanding terminal.
-    WatchEnded {
-        watcher: Token,
-        why: views::End,
-    },
-
-    /// A claimed host receives the parent's conversation references.
-    Assign {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        activation: u64,
-        assignment: fleet::Assignment,
-    },
-    /// Read an account's list on this channel (jig/docs/design/protocol/channel/records.md, 2).
-    ReadUsage {
-        channel: Token,
-        read: u64,
-        source: SourceName,
-    },
-    ReadList {
-        channel: Token,
-        read: u64,
-        endpoint: u32,
-        grant: jig_domain_link::Grant,
-    },
-    /// Replace the connected worker's whole program-source list after commit.
-    Sources {
-        channel: Token,
-        sources: Box<[SourceName]>,
-    },
-    /// Request a fresh observation of one named program source on this channel.
-    CheckSource {
-        channel: Token,
-        name: SourceName,
-    },
-    PauseWorker {
-        channel: Token,
-        mode: jig_domain_link::PauseMode,
-    },
-    /// Ask this channel to sign out one source, without retrying after loss.
-    SignOutSource {
-        channel: Token,
-        name: SourceName,
-    },
-    /// End one source sign-out; None means the channel could not confirm it.
-    SourceSignedOut {
-        to: ReplyTo,
-        channel: Token,
-        name: SourceName,
-        result: Option<SignOutResult>,
-    },
-    /// A grant follows every prior commit and its attempt's assignment (domain/engine/decisions.md, 1.2).
-    Grant {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        grant: jig_domain_link::Grant,
-    },
-    /// The host receives the same named label and words the root supplied.
-    Inbound {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        message: fleet::Message,
-    },
-    /// A saved word relayed to its fenced live attempt after commit.
-    Relay {
-        task: u64,
-        attempt: u64,
-        previous: Option<u64>,
-        word: tasks::Word,
-    },
-    /// A party's keyed terminal, released after its decision is durable.
-    PeopleReply {
-        to: ReplyTo,
-        reply: people::Reply,
-    },
-    /// A named core call answer, assembled and delivered after its decision commits.
-    CallAnswer {
-        to: ReplyTo,
-        key: CallKey,
-        part: CallPart,
-    },
-    /// An ended task's result is delivered to its person requester.
-    Result {
-        person: u64,
-        task: u64,
-        words: Box<[u8]>,
-    },
-    /// A host may forget its terminal only after the task decision commits.
-    Acknowledge {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-    },
-    /// The fleet may forget an accepted task terminal after its decision commits.
-    TaskTerminalAcknowledged {
-        task: u64,
-        attempt: u64,
-    },
-    /// The fleet may forget a part after its write commits.
-    TaskPartKept {
-        key: crate::PartKey,
-    },
-    AcknowledgePart {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        part: u32,
-    },
-    PartBusy {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        part: u32,
-    },
-    /// The fleet may forget one accepted turn after its decision commits.
-    TaskTurnKept {
-        task: u64,
-        attempt: u64,
-        turn: u32,
-    },
-    /// A host may forget its turn only after that turn commits.
-    AcknowledgeTurn {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        turn: u32,
-    },
-    /// Fence and cancel one hosted attempt after the decision commits.
-    Cancel {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-    },
-    /// Refuse one host request after the decision commits.
-    Refuse {
-        channel: Token,
-        hello: Option<fleet::HelloRefused>,
-    },
-    /// Ask the host to retain and retry a turn that did not enter a decision.
-    TurnBusy {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        turn: u32,
-    },
-    /// Cancel the current fenced run after its task decision commits.
-    StopRun {
-        task: u64,
-        attempt: u64,
-    },
-    /// A note write's accepted revision.
-    NotesWritten {
-        owner: Token,
-        name: u64,
-        revision: u32,
-    },
-    /// A note deletion's accepted name.
-    NotesDeleted {
-        owner: Token,
-        name: u64,
-    },
-    /// A public read's answer after durability (jig/docs/design/domain/people/public-reading.md, 10).
-    PublicRead {
-        reply: ReplyTo,
-        answer: crate::PublicAnswer,
-    },
-    /// Recheck a public read after preceding commits (jig/docs/design/domain/people/public-reading.md, 10).
-    PublicWait {
-        read: Token,
-    },
-    /// A task-derived need reached this party, released after its decision is durable
-    /// (domain/people/README.md, section 8). The application's use is its own.
-    NeedArrived {
-        party: u64,
-        project: u32,
-        task: u64,
-        needs: u32,
-    },
-}
-
 /// Why an unkeyed watch was not admitted (`client/domain/contract/watches.md`, 1.2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum WatchRefusal {
@@ -349,107 +81,6 @@ pub enum WatchRefusal {
     Unknown,
     /// The configured watch or document bound is full.
     Busy,
-}
-
-/// Core output that follows no mutation.
-#[derive(Hash, Debug)]
-pub enum Now {
-    /// Immediate work consumed within the engine, never by a root.
-    Host(crate::host_work::HostWork),
-    RecipesMoved {
-        root: u64,
-        result: Result<u64, jig_domain_tasks::MoveRefusal>,
-    },
-    /// The application's charter set was refused whole.
-    ProjectChartersRefused {
-        project: u32,
-        revision: u64,
-        fault: crate::ProjectChartersFault,
-    },
-    PartBusy {
-        key: crate::PartKey,
-    },
-    /// A task request was refused and has no retained host payload.
-    RequestRefused {
-        request: Token,
-        problem: tasks::Problem,
-    },
-    /// An unrecorded run read leaves immediately (domain/engine/executors-tools.md, 1).
-    Read {
-        to: ReplyTo,
-        key: CallKey,
-        kind: crate::reads::RunReadKind,
-        answer: Box<crate::reads::Answer>,
-    },
-    /// An effect wait or capacity refusal changed no durable state.
-    EffectAnswer {
-        to: ReplyTo,
-        key: CallKey,
-        part: CallPart,
-    },
-    /// A settled answer exceeded its bounded record or no retained call owns it.
-    SettledCallRefused {
-        to: ReplyTo,
-        key: CallKey,
-        name: Box<[u8]>,
-        tool: Box<[u8]>,
-    },
-    /// A sign-in whose core-owned person or session counter is exhausted.
-    SignInRefused {
-        to: ReplyTo,
-    },
-    /// A volatile watch refused before any durable decision.
-    WatchRefused {
-        watcher: Token,
-        why: WatchRefusal,
-    },
-    /// Secret-free account protocol output with no store decision.
-    Account(accounts::Request),
-    /// A provisional run suffix leaves through the journal door, without a commit.
-    RunText {
-        watcher: Token,
-        turn: views::TurnName,
-        from: u32,
-        to: u32,
-        text: Box<[u8]>,
-        cut: bool,
-        call: Option<views::Call>,
-        writing: Option<views::WritingCall>,
-    },
-    /// One page of scope index lines.
-    NotesIndexed {
-        owner: Token,
-        lines: List<notes::Line>,
-        more: u32,
-    },
-    /// One page of recalled entries.
-    NotesRecalled {
-        owner: Token,
-        entries: List<notes::Entry>,
-        more: bool,
-    },
-    /// A note request refused before changing state.
-    NotesRefused {
-        owner: Token,
-        why: notes::Refusal,
-    },
-    /// The notes child could not serve this named call yet; the host retries its name.
-    NoteBusy {
-        to: ReplyTo,
-        key: CallKey,
-    },
-    /// Forget the application's assignment for a run the host never started.
-    DropAssignment {
-        task: u64,
-    },
-    /// A brief failed, for the application's log (`domain/engine/briefs.md`, 1.1).
-    BriefFailed {
-        task: u64,
-        failure: brief::GatherFailure,
-    },
-    /// The first child admitted from a connector procedure's batch, if any.
-    /// A restored task row was refused; the root must fail startup.
-    RestoreRefused,
 }
 
 /// Limits of the core's child routes.
@@ -546,7 +177,7 @@ pub struct CoreBriefBudgets {
 }
 
 /// A value an act names by its digest, kept only while the core decides.
-#[derive(Hash, Debug)]
+#[derive(Hash, Debug, PartialEq, Eq)]
 pub enum Carrying {
     Key(Carried),
     Settings(Box<crate::settings::Change>),
@@ -555,197 +186,6 @@ pub enum Carrying {
     Application { owner: Token, carried: Option<Carried> },
 }
 
-/// One event routed to a child of the core.
-#[derive(Hash, Debug)]
-pub enum Event {
-    /// Install the application's new project charter set.
-    ProjectCharters(crate::ProjectCharters),
-    MoveRecipes {
-        root: u64,
-        recipes: Box<jig_domain_tasks::Recipes>,
-    },
-    /// Replace the live procedure's wait report. Empty clears it; at most four waits and
-    /// four things per wait (jig/docs/design/domain/engine/waits.md, 6).
-    Waits {
-        connector: u16,
-        task: u64,
-        waits: List<crate::Reported>,
-    },
-    /// Commit a restored release before opening; `room` is the settings restore's write budget.
-    SettingsCommit {
-        room: u32,
-    },
-    /// An act made outside a port (domain/operations.md, 1 and 6).
-    Act {
-        act: Box<ops::Act>,
-        carrying: Option<Carrying>,
-        models: Box<[Box<[u8]>]>,
-    },
-    /// Refuse new decisions while the service drains (domain/engine/restart.md, 5).
-    Stopping,
-    /// Place nothing while taking every commit (domain/engine/restart.md, 5).
-    Settling,
-    /// A connector's state change names its opaque subjects in this decision.
-    Marked {
-        connector: u16,
-        subjects: List<Token>,
-    },
-    /// An unkeyed one-shot read on the supplied live sign-in.
-    Read {
-        reader: crate::reads::Reader,
-        read: crate::reads::Read,
-    },
-    /// A connector asks the core within the admitted party decision.
-    ApplicationPart {
-        request: Token,
-        ops: Box<people::PartyIntent>,
-    },
-    /// A connector's final projection write has settled, or its project has no home there.
-    ProjectionSettled {
-        goal: u64,
-        connector: u16,
-    },
-    /// A connector owns the decoded effect under this transient owner.
-    EffectStart {
-        owner: Token,
-        connector: u16,
-        origin: crate::EffectOrigin,
-    },
-    /// Subscribe to an offered connector topic after checking every read resource.
-    SubscribeTopic {
-        to: ReplyTo,
-        key: CallKey,
-        connector: u16,
-        topic: u64,
-        resources: Box<[authority::Effect]>,
-    },
-    /// Release effect answers whose absolute answer deadline has passed.
-    EffectDeadline,
-    /// Allocate the person and session named by a new party sign-in.
-    SignIn {
-        reply_to: ReplyTo,
-        identity: people::Identity,
-        held: Option<u64>,
-        until: Option<Wall>,
-    },
-    /// Admit a visible subject on a live sign-in, without a request key.
-    Watch {
-        watcher: Token,
-        sign_in: u64,
-        subject: crate::documents::Watched,
-        window: crate::documents::Window,
-    },
-    /// Follow a task's live run from the client's acknowledged turn and offset.
-    WatchRun {
-        watcher: Token,
-        sign_in: u64,
-        task: u64,
-        turn: Option<views::TurnName>,
-        offset: u32,
-    },
-    /// The client leaves one volatile watch.
-    Unwatch {
-        watcher: Token,
-    },
-    /// The protocol took a watch's held document.
-    Delivered {
-        watcher: Token,
-    },
-    /// The protocol took one provisional stream delivery.
-    StreamDelivered {
-        watcher: Token,
-    },
-    /// A content call with its opaque source identity, independent of text.
-    RunCall {
-        run: Token,
-        attempt: Token,
-        call: views::Call,
-    },
-    /// A main completion's current tool input, before its turn commits.
-    RunInput {
-        run: Token,
-        attempt: Token,
-        turn: u32,
-        retry: u32,
-        offset: u32,
-        id: Box<[u8]>,
-        tool: Box<[u8]>,
-        input: Box<[u8]>,
-    },
-    /// A live host's text or no-text start, named by its activation turn and supplied retry.
-    RunText {
-        run: Token,
-        attempt: Token,
-        turn: u32,
-        retry: u32,
-        offset: u32,
-        text: Box<[u8]>,
-        call: Option<views::Call>,
-    },
-    /// Once per open attempt, the guides its host reports it read.
-    RunGuides {
-        task: u64,
-        attempt: u64,
-        guides: Box<[crate::Guide]>,
-    },
-    /// Task lifecycle or hub work.
-    Tasks(tasks::Event),
-    /// An application asks for one admitted recurring core procedure.
-    StartRecurring {
-        project: u32,
-        authority: tasks::Authority,
-        template: tasks::RecurringTemplate,
-    },
-    /// The root translated the holdings for a core-authorized connector repair.
-    ConnectorRepair {
-        seed: Box<crate::effects::connector::RepairSeed>,
-        executor: tasks::Executor,
-        spec: tasks::Spec,
-        contract: tasks::Contract,
-        holdings: Box<[tasks::Holding]>,
-    },
-    /// A person's task in no project (jig/docs/design/domain/authority.md, 6.1).
-    PersonTask {
-        seed: Box<crate::PersonSeed>,
-        executor: tasks::Executor,
-        /// None takes what a chat of theirs takes; admission holds it to one account.
-        llm: Option<tasks::LlmChoice>,
-        spec: tasks::Spec,
-        contract: tasks::Contract,
-    },
-    /// A new deployment funding period, checked against core policy.
-    Period {
-        project: u32,
-        period: u64,
-        budget: u64,
-        next: Option<Wall>,
-    },
-    /// Party identity or request.
-    People(people::Event),
-    /// Host, run or attempt.
-    Fleet(fleet::Event),
-    /// One root-translated named-call answer that needs a durable core decision.
-    NamedAnswer {
-        to: ReplyTo,
-        key: CallKey,
-        part: CallPart,
-    },
-    /// An account refresh or grant.
-    Account(accounts::Event),
-    /// A live view.
-    View(views::Event),
-    /// A scoped note.
-    Notes(notes::Event),
-    /// An unsigned public read (jig/docs/design/protocol/client/public-reads.md).
-    PublicRead {
-        reply: ReplyTo,
-        read: crate::PublicRead,
-    },
-    /// The root released this read after preceding commits became durable.
-    PublicDurable {
-        read: Token,
-    },
-}
 /// One engine-tool family and any condition the authority check needs.
 #[derive(Debug)]
 pub enum ToolKind {
@@ -797,251 +237,23 @@ pub enum Timer {
     Account,
     /// Ended work's serialized retention pass (protocol/store/retention.md, 5).
     Retention,
+    /// Effect answers whose absolute wall deadline has passed.
+    Answers,
 }
 
-impl Event {
-    /// Make one run operation in the project of its task.
-    #[must_use]
-    pub fn run_act(call: CallKey, reply: ReplyTo, project: u32, op: ops::Op, carrying: Option<Carrying>) -> Self {
-        let act = ops::Act::one(
-            ops::Actor::Run { call, reply },
-            jig_domain_contract::requests::ApplicationScope::Project(project),
-            op,
-        );
-        Self::Act { act: Box::new(act), carrying, models: Box::new([]) }
+#[doc(hidden)]
+pub fn act_new_work(act: &ops::Act) -> bool {
+    // Delegation can continue a batch whose input words were loaded by a connector.
+    if let ops::Actor::Run { .. } = act.by
+        && let [ops::Op::Create { batch: ops::Batch::Tasks(_) }] = act.ops.as_slice()
+    {
+        return false;
     }
-
-    /// Whether this event brings new work, which waits at a root's
-    /// watermark (programming-model.md, 7.1). Other events finish or
-    /// advance admitted work and are taken at any backlog.
-    #[must_use]
-    pub fn new_work(&self) -> bool {
-        match self {
-            Self::Tasks(event) => tasks_new_work(event),
-            Self::People(event) => people_new_work(event),
-            Self::Fleet(event) => fleet_new_work(event),
-            Self::Account(event) => account_new_work(event),
-            Self::View(event) => view_new_work(event),
-            Self::Notes(event) => notes_new_work(event),
-            Self::Read { .. }
-            | Self::PublicRead { .. }
-            | Self::EffectStart { .. }
-            | Self::SubscribeTopic { .. }
-            | Self::SignIn { .. }
-            | Self::Watch { .. }
-            | Self::WatchRun { .. }
-            | Self::StartRecurring { .. }
-            | Self::Period { .. } => true,
-            Self::Act { act, .. } => {
-                // Delegation can continue a batch whose input words were loaded by a connector.
-                if let ops::Actor::Run { .. } = act.by
-                    && let [ops::Op::Create { batch: ops::Batch::Tasks(_) }] = act.ops.as_slice()
-                {
-                    return false;
-                }
-                true
-            }
-            Self::MoveRecipes { .. }
-            | Self::ProjectCharters(_)
-            | Self::SettingsCommit { .. }
-            | Self::Settling
-            | Self::Stopping
-            | Self::Waits { .. }
-            | Self::Marked { .. }
-            | Self::PublicDurable { .. }
-            | Self::ApplicationPart { .. }
-            | Self::ProjectionSettled { .. }
-            | Self::EffectDeadline
-            | Self::Unwatch { .. }
-            | Self::Delivered { .. }
-            | Self::StreamDelivered { .. }
-            | Self::RunCall { .. }
-            | Self::RunInput { .. }
-            | Self::RunText { .. }
-            | Self::RunGuides { .. }
-            | Self::ConnectorRepair { .. }
-            | Self::PersonTask { .. }
-            | Self::NamedAnswer { .. } => false,
-        }
-    }
+    true
 }
 
-fn tasks_new_work(event: &tasks::Event) -> bool {
-    match event {
-        tasks::Event::Place { .. }
-        | tasks::Event::Lift { .. }
-        | tasks::Event::MoveToNewest { .. }
-        | tasks::Event::Compound { .. }
-        | tasks::Event::Resource { .. }
-        | tasks::Event::ResourceAccess { .. }
-        | tasks::Event::Kinds { .. }
-        | tasks::Event::Slots { .. }
-        | tasks::Event::AllocationGone { .. }
-        | tasks::Event::ProposePerson { .. }
-        | tasks::Event::WithdrawPersonProposal { .. }
-        | tasks::Event::DecidePersonProposal { .. }
-        | tasks::Event::TickRecurring { .. }
-        | tasks::Event::RenewStanding { .. }
-        | tasks::Event::TakePerson { .. }
-        | tasks::Event::HandBackPerson { .. }
-        | tasks::Event::AnswerPerson { .. }
-        | tasks::Event::Propose { .. }
-        | tasks::Event::DecideProposal { .. }
-        | tasks::Event::WithdrawProposal { .. }
-        | tasks::Event::Conclude { .. }
-        | tasks::Event::Cancel { .. }
-        | tasks::Event::Fail { .. }
-        | tasks::Event::Release { .. }
-        | tasks::Event::Measure { .. }
-        | tasks::Event::Amend { .. }
-        | tasks::Event::Move { .. }
-        | tasks::Event::Subscribe { .. }
-        | tasks::Event::SubscribeTopic { .. }
-        | tasks::Event::Unsubscribe { .. }
-        | tasks::Event::Notice { .. }
-        | tasks::Event::Introduce { .. }
-        | tasks::Event::Message { .. }
-        | tasks::Event::PersonQuestion { .. }
-        | tasks::Event::PersonQuestionAnswer { .. }
-        | tasks::Event::AnswerOfferedQuestion { .. }
-        | tasks::Event::Talk { .. }
-        | tasks::Event::Leave { .. }
-        | tasks::Event::AuthorizedMessage { .. }
-        | tasks::Event::PeriodNext { .. }
-        | tasks::Event::OpenPeriod { .. }
-        | tasks::Event::CarvePool { .. }
-        | tasks::Event::ResizePool { .. }
-        | tasks::Event::ResizePeriod { .. }
-        | tasks::Event::Make { .. }
-        | tasks::Event::MakeApplicationDelegate { .. }
-        | tasks::Event::Hold { .. }
-        | tasks::Event::HoldFrom { .. } => true,
-        tasks::Event::CloseProject { .. }
-        | tasks::Event::Charters { .. }
-        | tasks::Event::WakeProcedure { .. }
-        | tasks::Event::CloserBatch { .. }
-        | tasks::Event::RecurringBatch { .. }
-        | tasks::Event::Procedure { .. }
-        | tasks::Event::DecideSettingsProposal { .. }
-        | tasks::Event::StalledProposal { .. }
-        | tasks::Event::DelegateResult { .. }
-        | tasks::Event::RememberStub { .. }
-        | tasks::Event::InspectEscalations { .. }
-        | tasks::Event::ReadingLost { .. }
-        | tasks::Event::RecheckEscalations { .. }
-        | tasks::Event::RoutedEscalation { .. }
-        | tasks::Event::DecideEscalation { .. }
-        | tasks::Event::ChargeEffect { .. }
-        | tasks::Event::RecordWords { .. }
-        | tasks::Event::Turn { .. }
-        | tasks::Event::NowWritten { .. }
-        | tasks::Event::Refusals { .. }
-        | tasks::Event::MakeResultFollowups { .. }
-        | tasks::Event::Prepare { .. }
-        | tasks::Event::Claim { .. }
-        | tasks::Event::ReadAfresh { .. }
-        | tasks::Event::EffectInFlight { .. }
-        | tasks::Event::EffectSettled { .. }
-        | tasks::Event::Started { .. }
-        | tasks::Event::RunGuides { .. }
-        | tasks::Event::Activation { .. }
-        | tasks::Event::PreparationWaiting { .. }
-        | tasks::Event::PreparationPaused { .. }
-        | tasks::Event::PreparationCounted { .. }
-        | tasks::Event::EffectsSettled { .. }
-        | tasks::Event::Retained { .. }
-        | tasks::Event::Settled { .. }
-        | tasks::Event::PersonStallNotice { .. }
-        | tasks::Event::RearmPersonStall { .. }
-        | tasks::Event::MetNotice { .. }
-        | tasks::Event::QuestionOwedNotice { .. }
-        | tasks::Event::QuestionParked { .. }
-        | tasks::Event::RecheckStuck
-        | tasks::Event::NothingAwaitedNotice { .. }
-        | tasks::Event::QuestionEndedNotice { .. }
-        | tasks::Event::CancelQuestion { .. }
-        | tasks::Event::PassQuestion { .. }
-        | tasks::Event::Restore { .. }
-        | tasks::Event::Check
-        | tasks::Event::Restored => false,
-    }
-}
-
-fn fleet_new_work(event: &fleet::Event) -> bool {
-    match event {
-        fleet::Event::Needs(..)
-        | fleet::Event::CleanupPrograms { .. }
-        | fleet::Event::CheckProgram { .. }
-        | fleet::Event::SignOutProgram { .. }
-        | fleet::Event::ReadUsage { .. }
-        | fleet::Event::ReadList { .. }
-        | fleet::Event::Sources { .. }
-        | fleet::Event::Check { .. }
-        | fleet::Event::SignOut { .. } => true,
-        fleet::Event::CancelUsage { .. }
-        | fleet::Event::ListRead { .. }
-        | fleet::Event::Untooled { .. }
-        | fleet::Event::Mismatch { .. }
-        | fleet::Event::Draining { .. }
-        | fleet::Event::Logins { .. }
-        | fleet::Event::SignedOut { .. }
-        | fleet::Event::StartJob { .. }
-        | fleet::Event::Start { .. }
-        | fleet::Event::Inbound { .. }
-        | fleet::Event::Adopt { .. }
-        | fleet::Event::Cross { .. }
-        | fleet::Event::Cancel { .. }
-        | fleet::Event::Interrupt { .. }
-        | fleet::Event::Asked { .. }
-        | fleet::Event::Acknowledge { .. }
-        | fleet::Event::Restarting { .. }
-        | fleet::Event::Loaded
-        | fleet::Event::Grant { .. }
-        | fleet::Event::Unauthorized { .. }
-        | fleet::Event::Usage { .. }
-        | fleet::Event::UsageRead { .. }
-        | fleet::Event::Limited { .. }
-        | fleet::Event::AccountRefused { .. }
-        | fleet::Event::Hello { .. }
-        | fleet::Event::Lost { .. }
-        | fleet::Event::Answer { .. }
-        | fleet::Event::Part { .. }
-        | fleet::Event::PartKept { .. }
-        | fleet::Event::PartBusy { .. }
-        | fleet::Event::Turn { .. }
-        | fleet::Event::TurnKept { .. }
-        | fleet::Event::TurnBusy { .. }
-        | fleet::Event::PauseWorker { .. }
-        | fleet::Event::Paused { .. }
-        | fleet::Event::Observe { .. } => false,
-    }
-}
-
-fn people_new_work(event: &people::Event) -> bool {
-    match event {
-        people::Event::Act { .. }
-        | people::Event::Seed { .. }
-        | people::Event::SignedIn { .. }
-        | people::Event::Whose { .. }
-        | people::Event::SignOut { .. }
-        | people::Event::Roles { .. } => true,
-        people::Event::Deleting { .. }
-        | people::Event::CloseProject { .. }
-        | people::Event::ForgetProject { .. }
-        | people::Event::MoveChat { .. }
-        | people::Event::ChatState { .. }
-        | people::Event::ConversationSeen { .. }
-        | people::Event::Forget { .. }
-        | people::Event::MakeService { .. }
-        | people::Event::ReissueService { .. }
-        | people::Event::Waiting { .. }
-        | people::Event::ApplyRoles { .. }
-        | people::Event::Decided { .. }
-        | people::Event::Restore { .. } => false,
-    }
-}
-
-fn account_new_work(event: &accounts::Event) -> bool {
+#[doc(hidden)]
+pub fn account_new_work(event: &accounts::Event) -> bool {
     match event {
         accounts::Event::Want
         | accounts::Event::Change { .. }
@@ -1076,35 +288,6 @@ fn account_new_work(event: &accounts::Event) -> bool {
     }
 }
 
-fn view_new_work(event: &views::Event) -> bool {
-    match event {
-        views::Event::Watch { .. } => true,
-        views::Event::EndWatch { .. }
-        | views::Event::Changed { .. }
-        | views::Event::WatchChanged { .. }
-        | views::Event::Made { .. }
-        | views::Event::Delivered { .. }
-        | views::Event::StreamDelivered { .. }
-        | views::Event::Text { .. }
-        | views::Event::Input { .. }
-        | views::Event::Called { .. }
-        | views::Event::TurnCommitted { .. }
-        | views::Event::RunEnded { .. }
-        | views::Event::Gone { .. } => false,
-    }
-}
-
-fn notes_new_work(event: &notes::Event) -> bool {
-    match event {
-        notes::Event::Index { .. }
-        | notes::Event::Recall { .. }
-        | notes::Event::Write { .. }
-        | notes::Event::WriteLines { .. }
-        | notes::Event::Edit { .. } => true,
-        notes::Event::DropProject { .. } | notes::Event::LoadFailed { .. } | notes::Event::Loaded { .. } => false,
-    }
-}
-
 impl Timer {
     /// Whether firing starts new work rather than advancing admitted work
     /// (programming-model.md, 7.1). Tasks also starts standing work.
@@ -1112,7 +295,13 @@ impl Timer {
     pub const fn new_work(self) -> bool {
         match self {
             Self::Activate | Self::Tasks | Self::WaitBounds => true,
-            Self::People | Self::Fleet | Self::Brief | Self::Account | Self::Retention | Self::Resources => false,
+            Self::People
+            | Self::Fleet
+            | Self::Brief
+            | Self::Account
+            | Self::Retention
+            | Self::Resources
+            | Self::Answers => false,
         }
     }
 }
@@ -1134,102 +323,13 @@ pub fn waits(timer: Timer) -> bool {
         | Timer::Fleet
         | Timer::Brief
         | Timer::Retention => true,
-        Timer::Account | Timer::Resources => false,
+        Timer::Account | Timer::Resources | Timer::Answers => false,
     }
 }
 
 #[cfg(test)]
 mod admission_tests {
-    use super::{Event, Timer};
-    use jig_domain_fleet as fleet;
-    use jig_domain_notes as notes;
-    use jig_domain_people as people;
-    use skein_lib::{ReplyTo, Token};
-
-    #[test]
-    fn notes_events_keep_their_watermark_admission() {
-        use skein_lib::List;
-
-        const PROJECT: u32 = 1;
-        const PARTY: u64 = 2;
-        const NOTE: u64 = 3;
-        const REVISION: u32 = 1;
-        const EMPTY: u32 = 0; // No references or returned records.
-        const INDEX_LIMIT: u32 = 1; // Cap the index at one line.
-        const FIRST_PAGE: u32 = 0; // Recall pages are zero-based.
-        const FIRST_LINE: u32 = 1; // Line ranges are one-based.
-        const REPLACED_LINES: u32 = 1; // The body has one line.
-
-        let owner = Token::new(1);
-        let scope = notes::Scope::Project { project: PROJECT };
-        let scopes = List::from_boxed(Box::new([scope.clone()]));
-        let entry = notes::New {
-            name: NOTE,
-            scope: scope.clone(),
-            description: Box::from(&b"summary"[..]),
-            body: Box::from(&b"one line"[..]),
-            references: List::with_capacity(EMPTY),
-            author: notes::Author::Party { party: PARTY },
-        };
-        for (event, new) in [
-            (notes::Event::Index { owner, scopes, most: INDEX_LIMIT }, true),
-            (notes::Event::Recall { owner, by: notes::Recall::Name { name: NOTE }, page: FIRST_PAGE }, true),
-            (notes::Event::Write { owner, entry: entry.clone(), recalled: None }, true),
-            (
-                notes::Event::WriteLines {
-                    owner,
-                    entry,
-                    recalled: REVISION,
-                    range: notes::LineRange { first: FIRST_LINE, remove: REPLACED_LINES, join: false },
-                },
-                true,
-            ),
-            (
-                notes::Event::Edit {
-                    owner,
-                    party: PARTY,
-                    name: NOTE,
-                    scope,
-                    change: notes::Change::Delete { recalled: REVISION },
-                },
-                true,
-            ),
-            (notes::Event::DropProject { owner, project: PROJECT }, false),
-            (notes::Event::LoadFailed { owner }, false),
-            (
-                notes::Event::Loaded { owner, rows: notes::Rows { records: List::with_capacity(EMPTY) }, more: false },
-                false,
-            ),
-        ] {
-            let event = Event::Notes(event);
-            assert_eq!(event.new_work(), new, "{event:?}");
-        }
-    }
-
-    #[test]
-    fn completions_and_requests_have_distinct_admission() {
-        let reply_to = ReplyTo::new(Token::new(1));
-        for (event, new) in [
-            (Event::Stopping, false),
-            (Event::Unwatch { watcher: Token::new(1) }, false),
-            (Event::Fleet(fleet::Event::Lost { channel: Token::new(1) }), false),
-            (
-                Event::Act {
-                    act: Box::new(jig_domain_contract::ops::Act::one(
-                        jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 1, key: [1; 16] },
-                        jig_domain_contract::requests::ApplicationScope::Own,
-                        jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
-                    )),
-                    carrying: None,
-                    models: Box::new([]),
-                },
-                true,
-            ),
-            (Event::Period { project: 1, period: 1, budget: 0, next: None }, true),
-        ] {
-            assert_eq!(event.new_work(), new, "the variant fixes its admission");
-        }
-    }
+    use super::Timer;
 
     #[test]
     fn only_the_tasks_timer_starts_work() {

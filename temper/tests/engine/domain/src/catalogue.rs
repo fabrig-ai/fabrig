@@ -1,5 +1,6 @@
 //! Catalogue routing before the commit (jig/docs/design/domain/engine/settings-catalogue.md, 1).
 use crate::{PartyRequest, Request, StoreRequest};
+use jig_domain_core::engine::{Out, Peer, application};
 use jig_domain_core::{
     self as core,
     settings::{CatalogueModel, ModelSource},
@@ -21,12 +22,14 @@ fn catalogue_model(number: u32, model: core::Model, source: ModelSource, picker:
 }
 
 #[test]
-fn an_ask_for_the_catalogue_tells_the_store_then_the_clients() {
+fn a_catalogue_report_tells_the_store_then_the_clients() {
     let (mut domain, env) = crate::tests::resume_fixture::root();
     let models: Box<[CatalogueModel]> = Box::new([catalogue_model(1, core::Model::hole(), ModelSource::Stock, false)]);
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     decision.write(&env.limits.journal, crate::Write::Wires).unwrap();
-    super::application(&mut domain, &env, &mut decision, core::Ask::Catalogue { models: models.clone() });
+    let mut routed = Queue::with_capacity(1);
+    routed.push(Out::Now(Peer::Application(application::Out::Catalogue { models: models.clone() })));
+    super::super::route_engine_requests(&mut domain, &env, &mut decision, routed);
     crate::decision::accept_routed(
         &mut domain.journal,
         &mut domain.engine.core_mut().counters,
@@ -76,7 +79,9 @@ fn the_catalogue_routes_names_and_efforts_by_model_number() {
         let models = numbered_models(stock, highest);
         let (mut domain, env) = crate::tests::resume_fixture::root();
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-        super::application(&mut domain, &env, &mut decision, core::Ask::Catalogue { models: models.clone() });
+        let mut routed = Queue::with_capacity(1);
+        routed.push(Out::Now(Peer::Application(application::Out::Catalogue { models: models.clone() })));
+        super::super::route_engine_requests(&mut domain, &env, &mut decision, routed);
         let mut out = Queue::uncapped();
         crate::release(&mut domain, &env, &mut out);
         let Some(Request::Store(StoreRequest::Catalogue { names })) = out.pop() else { panic!("store catalogue") };

@@ -32,6 +32,8 @@ pub enum Event {
     Lost { exchange: Token },
     Streamed { message: Streamed },
     StreamGone,
+    StreamLetGo,
+    StreamResume,
     Stored,
     NotStored,
     Up { up: Up },
@@ -290,6 +292,8 @@ impl Client {
             Event::Lost { exchange } => self.link_step(now, link::Event::Lost { exchange }),
             Event::Streamed { message } => self.link_step(now, link::Event::Streamed { message }),
             Event::StreamGone => self.link_step(now, link::Event::StreamGone),
+            Event::StreamLetGo => self.link_step(now, link::Event::StreamLetGo),
+            Event::StreamResume => self.link_step(now, link::Event::StreamResume),
             Event::Stored => self.store_answer(&env, true),
             Event::NotStored => self.store_answer(&env, false),
             Event::ApprovalAnswer { .. } | Event::Up { .. } | Event::StartUnlinked { .. } | Event::SignOutLost => {
@@ -466,7 +470,9 @@ impl Client {
             | Event::Reply { .. }
             | Event::Lost { .. }
             | Event::Streamed { .. }
-            | Event::StreamGone => {
+            | Event::StreamGone
+            | Event::StreamLetGo
+            | Event::StreamResume => {
                 assert!(self.link.is_some(), "wire events require a linked client");
             }
         }
@@ -797,6 +803,11 @@ impl Client {
             }
             link::Request::Fact { fact } => match fact {
                 link::Fact::UndecodableEvent | link::Fact::UndecodableWatchAnswer => self.up(env, Up::Unreadable),
+                link::Fact::StreamResting => {
+                    self.stream_until = None;
+                    self.stream_span = None;
+                    self.domain.rest_watches();
+                }
                 link::Fact::StreamDropped => {
                     let span = match self.stream_span {
                         Some(span) => core::cmp::min(span.saturating_mul(2), env.limits.backoff.most),
@@ -878,6 +889,8 @@ impl core::fmt::Debug for Event {
             Self::Lost { exchange } => f.debug_struct("Lost").field("exchange", exchange).finish(),
             Self::Streamed { message } => f.debug_struct("Streamed").field("message", message).finish(),
             Self::StreamGone => f.write_str("StreamGone"),
+            Self::StreamLetGo => f.write_str("StreamLetGo"),
+            Self::StreamResume => f.write_str("StreamResume"),
             Self::Stored => f.write_str("Stored"),
             Self::NotStored => f.write_str("NotStored"),
             Self::Up { up } => f.debug_struct("Up").field("up", up).finish(),

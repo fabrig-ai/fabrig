@@ -467,6 +467,7 @@ impl World {
                 took: b"Small".as_slice().into(),
                 why: b"Within the landing rule.".as_slice().into(),
                 overturned: false,
+                facts: None,
             })
             .expect("bounded density fixture");
         }
@@ -696,6 +697,7 @@ fn check_rules(home: Option<&parts::HomeFacts>, needs: &parts::NeedsFacts) {
                 brief: facts.brief && !facts.to_begin,
                 needs: facts.open != 0 && !facts.to_begin,
                 decided: facts.showing != 0 && !facts.to_begin,
+                stand: !facts.across && facts.standing != 0 && !facts.to_begin,
                 projects: facts.across && facts.projects > 1,
                 follows: facts.across && facts.follows > 0,
                 ask: !facts.to_begin,

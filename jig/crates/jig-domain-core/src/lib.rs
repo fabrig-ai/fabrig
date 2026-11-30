@@ -224,12 +224,14 @@ pub struct Core {
     pub(crate) hub_turns: u32,
     settings_unnamed: Box<[settings::Setting]>,
     pub(crate) settings_restore: settings::restart::Restore,
+    brought: Box<[authority::Executor]>,
     pub(crate) restore_failure: Option<start::Failure>,
     /// Names seeded or restored with the project policies (domain/model.md, 6.1).
     pub(crate) names: Map<u32, Box<str>>,
     visibility: admission::visibility::Visibility,
     public_index: public::Index,
     public_reads: skein_lib::Slab<Option<public::reads::Pending>>,
+    public_resumes: public::reads::Resumes,
     /// Mutable connector permission mappings approved by policy edits.
     pub permission_roles: Map<u32, Box<[people::PermissionRole]>>,
     /// Template overrides retained with each project policy.
@@ -420,6 +422,7 @@ impl Core {
             );
         }
         let fleet_needs = fleet_needs::configured(&config, limits);
+        let brought = core::mem::replace(&mut config.defaults.brought, Box::new([]));
         let mut current = settings::Current::new(config.defaults, limits, &config.kinds);
         current.fixed_providers = config.fixed_providers;
         current.charter_capabilities = config.charter_capabilities;
@@ -506,6 +509,7 @@ impl Core {
             visibility: admission::visibility::Visibility::new(limits.authority.projects),
             public_index: public::Index::new(limits.people.projects, limits.tasks.depth),
             public_reads: skein_lib::Slab::with_capacity(limits.load_slots),
+            public_resumes: public::reads::Resumes::new(limits.load_slots),
             permission_roles: Map::with_capacity(limits.authority.projects),
             template_overrides: Map::with_capacity(limits.authority.projects),
             connector_recipients: declarations::recipients(&config.connectors, connectors),
@@ -561,6 +565,7 @@ impl Core {
             hub_turns: config.hub_turns,
             settings_unnamed: Box::new([]),
             settings_restore: settings::restart::Restore::new(limits),
+            brought,
             restore_failure: None,
             authority,
             people: people::Domain::new(

@@ -50,7 +50,7 @@ fn an_undeclared_default_speed_is_refused_as_shape_across_the_wire() {
     let mut world = World::new(setup);
     assert!(world.domain.ready(), "start: {:?}", world.domain.start_failure());
     let owner = world.sign_in.expect("owner sign-in");
-    world.send(root::Event::Core(core::Event::People(p::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(p::Event::Roles {
         project: 0,
         holdings: Box::new([p::Holding { person: 1, role: p::Role::Owner }]),
     })));
@@ -82,7 +82,9 @@ fn an_undeclared_default_speed_is_refused_as_shape_across_the_wire() {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let exchange = peer.post(b"/jig/v1/request", encoded!(&request), Some(&bearer));
-    let Some(core::Event::Act { act, carrying: Some(core::Carrying::Settings(change)), .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Act { act, carrying: Some(core::Carrying::Settings(change)), .. }) =
+        peer.take_party()
+    else {
         panic!("model set reaches the core")
     };
     let jig_domain_contract::ops::Actor::Party { reply: reply_to, key, .. } = act.by else {
@@ -93,8 +95,8 @@ fn an_undeclared_default_speed_is_refused_as_shape_across_the_wire() {
     };
     let digest = *digest;
     let reply_token = reply_to.into_token();
-    world.send(root::Event::Core({
-        core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party({
+        core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: skein_lib::ReplyTo::new(reply_token),
@@ -111,7 +113,7 @@ fn an_undeclared_default_speed_is_refused_as_shape_across_the_wire() {
             carrying: Some(core::Carrying::Settings(change)),
             models: Box::new([]),
         }
-    }));
+    })));
     let reply = world.people_answers.last().expect("core's reply").clone();
     peer.answer_request(skein_lib::ReplyTo::new(reply_token), reply);
     let bytes = peer.answered(exchange).expect("wire answer");

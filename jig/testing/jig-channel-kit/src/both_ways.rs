@@ -8,6 +8,7 @@ use crate::{
     world::{self, Store, Views},
 };
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_protocol_worker_wire as wire;
 use skein_fake_machine::How;
 use skein_lib::{Duration, List, Reader, Time};
@@ -492,7 +493,7 @@ impl Judge {
                 let engine = host.service.engine().ok_or("engine")?;
                 world::answer_parties(engine, &mut self.party, &mut self.views)?;
                 if !self.period && self.party.sign_in.is_some() {
-                    engine.parties_in().push(core::Event::Period { project: 1, period: 1, budget: 100, next: None });
+                    engine.application_in(application::In::Period { project: 1, period: 1, budget: 100, next: None });
                     self.period = true;
                 }
             }

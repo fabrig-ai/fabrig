@@ -117,14 +117,18 @@ fn a_task_in_another_project_does_not_mark_the_query() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Watch {
+        Event::Party(crate::engine::party::In::Watch {
             watcher: Token::new(WATCHER),
             sign_in: SIGN_IN,
             subject: Watched::Query { query: all() },
             window: window(),
-        },
+        }),
     );
-    watch_outputs(&mut core, &limits, Event::Delivered { watcher: Token::new(WATCHER) });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(WATCHER) }),
+    );
     let mut unrelated = core.tasks.task(THIRD).unwrap().clone();
     unrelated.project = 2;
     let first = core.tasks.task(FIRST).unwrap().clone();
@@ -144,14 +148,18 @@ fn a_delegates_question_marks_a_query_listing_its_parent() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Watch {
+        Event::Party(crate::engine::party::In::Watch {
             watcher: Token::new(WATCHER),
             sign_in: SIGN_IN,
             subject: Watched::Query { query },
             window: window(),
-        },
+        }),
     );
-    watch_outputs(&mut core, &limits, Event::Delivered { watcher: Token::new(WATCHER) });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(WATCHER) }),
+    );
     send_task(
         &mut core,
         &limits,
@@ -245,9 +253,14 @@ fn generated_commits_mark_each_query_whose_lines_change() {
         watch_outputs(
             &mut core,
             &limits,
-            Event::Watch { watcher, sign_in: SIGN_IN, subject: Watched::Query { query }, window: window() },
+            Event::Party(crate::engine::party::In::Watch {
+                watcher,
+                sign_in: SIGN_IN,
+                subject: Watched::Query { query },
+                window: window(),
+            }),
         );
-        watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     }
     let mut rng = skein_lib::Rng::new(5);
     for iteration in 0..32 {
@@ -277,7 +290,9 @@ fn generated_commits_mark_each_query_whose_lines_change() {
             watch_outputs(
                 &mut core,
                 &limits,
-                Event::Delivered { watcher: Token::new(WATCHER + u64::try_from(offset).unwrap()) },
+                Event::Party(crate::engine::party::In::Delivered {
+                    watcher: Token::new(WATCHER + u64::try_from(offset).unwrap()),
+                }),
             );
         }
     }

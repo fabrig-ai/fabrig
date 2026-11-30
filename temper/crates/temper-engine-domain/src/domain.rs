@@ -1,15 +1,13 @@
 //! The admitted step and ordered journal release (jig's domain/root.md, 3).
 use crate::boundary::{BriefConnector, Event, Fact, Read, Released, Request, Work};
 use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
-use crate::route::{
-    forge_route, host_route, policy_translate, route_core_requests, route_engine_requests, route_into, step_routed,
-};
+use crate::route::{forge_route, host_route, policy_translate, route_engine_requests, route_into, step_routed};
 use crate::store_route::request_load;
 use crate::translate::{Config, RootConfig, environment_forge, forge_declaration};
 use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range, Write, loads};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
-use jig_domain_contract::StartProblem;
+use jig_domain_contract::{StartProblem, Up, requests};
 use jig_domain_core::Core;
 use jig_domain_core::engine::{self, Admit, Engine};
 use jig_domain_people as people;
@@ -54,7 +52,6 @@ pub struct Domain {
     pub(crate) host_part: crate::room::HostPart,
     revision: u64,
     held_bytes: u64,
-    pub(crate) public_reads: u32,
     /// Retired M1 reset marker; readiness never reads it. Keeping the marker
     /// needs no clock pair beside the retained restore failure.
     pub(crate) settled: Option<()>,
@@ -73,6 +70,7 @@ pub struct Domain {
     pub(crate) trial_waits: Map<u64, Option<jig_domain_core::documents::TaskRunWait>>,
     pub(crate) parts: temper_engine_domain_views::parts::Memory,
     pub(crate) changes_from: temper_engine_domain_views::changes_from::Memory,
+    pub(crate) decided: temper_engine_domain_views::decided::Memory,
     pub(crate) journal: Journal,
     pub(crate) journal_stop: Option<crate::JournalStop>,
     /// Store credit: sent and cumulatively answered commit numbers.
@@ -393,7 +391,7 @@ impl Domain {
         self.changed();
         let mut subjects = List::with_capacity(1);
         subjects.push(Token::new(0)).expect("one forges subject");
-        self.work.push(Work::Core(jig_domain_core::Event::Marked { connector: self.config.forge_connector, subjects }));
+        crate::route::forge_up(self, Up::Requests(requests::Up::Marked { subjects }));
     }
 
     /// Routing capacities are fixed before the first input and priced by the service.
@@ -694,7 +692,6 @@ impl Domain {
             host_part: config.host_part,
             revision: 0,
             held_bytes: 0,
-            public_reads: 0,
             calendar: calendar::Calendar::new(
                 &calendar::Limits { projects: limits.authority.projects },
                 config.period_span,
@@ -765,6 +762,7 @@ impl Domain {
             trial_waits: Map::with_capacity(crate::limits::trial_limits(limits).rows),
             parts: temper_engine_domain_views::parts::Memory::new(),
             changes_from: temper_engine_domain_views::changes_from::Memory::new(),
+            decided: temper_engine_domain_views::decided::Memory::new(),
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
@@ -1107,7 +1105,9 @@ fn finish_close(
         Queue::uncapped()
     };
     let finished = requests.is_empty();
-    route_core_requests(domain, env, &mut decision, requests);
+    let mut outputs = Queue::uncapped();
+    engine::append(&mut domain.engine, &environment_core(env), requests, &mut outputs);
+    route_engine_requests(domain, env, &mut decision, outputs);
     route_into(domain, env, &mut decision);
     domain.kinds = Box::default();
     let persist_header = domain.core_header_loaded;
@@ -1287,9 +1287,6 @@ fn release_one(domain: &mut Domain, out: &mut Queue<Request>) -> skein_lib::Rele
     }
     let mut bytes = 0_u64;
     for request in out.iter().skip(before) {
-        if let Request::Party(crate::PartyRequest::Deliver(Delivery::Public { admitted: true, .. })) = request {
-            domain.public_reads = domain.public_reads.checked_sub(1).expect("one answer per admitted public read");
-        }
         if let Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { assignment, .. })) = request {
             bytes = bytes
                 .checked_add(crate::budget::assignment_bytes(assignment))
@@ -1350,7 +1347,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
     // work stays with the connector and no run is placed (jig's
     // `domain/engine/restart.md`, 5).
     if domain.engine.core().stopping() {
-        if domain.engine.core().finish_owed() {
+        if !engine::idle(&domain.engine) {
             domain.settled = None;
             let decision = Decision::decide(&mut domain.journal, &env.limits.journal);
             finish_close(domain, env, decision, out, true);
@@ -1373,10 +1370,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             fire_activation(domain, env, out);
             return;
         }
-        if !(domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
-            || domain.engine.core().finish_owed()
-            || timer.is_some() && domain.start_runtime())
-        {
+        if engine::idle(&domain.engine) && !(timer.is_some() && domain.start_runtime()) {
             let Some(deadline) = domain.deadline(env, false) else { return };
             if deadline > env.now {
                 return;
@@ -1386,7 +1380,9 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         let routed = jig_domain_core::resume_fleet(domain.engine.core_mut(), &environment_core(env));
         let fleet_empty = routed.is_empty();
-        route_core_requests(domain, env, &mut decision, routed);
+        let mut outputs = Queue::uncapped();
+        engine::append(&mut domain.engine, &environment_core(env), routed, &mut outputs);
+        route_engine_requests(domain, env, &mut decision, outputs);
         route_into(domain, env, &mut decision);
         if close(domain, env, decision, out) && fleet_empty {
             #[cfg(test)]
@@ -1467,10 +1463,6 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
         }
         if !domain.engine.core().settling() {
             forge_route::copy_idle::sweep(domain, env, &mut decision);
-            let routed =
-                crate::engine::step(&mut domain.engine, env, engine::In::Core(jig_domain_core::Event::EffectDeadline));
-            route_engine_requests(domain, env, &mut decision, routed);
-            route_into(domain, env, &mut decision);
         }
     }
     close(domain, env, decision, out);
@@ -1514,13 +1506,10 @@ fn released_into(
     out: &mut Queue<Request>,
 ) {
     match temper_engine_domain_boundary::take_released(released) {
-        Delivery::PublicWait { read } => {
-            domain.work.push(Work::Core(jig_domain_core::Event::PublicDurable { read }));
-        }
         Delivery::ProjectReleased { connector, project } => {
             domain.work.push(Work::Connector(
                 jig_domain_contract::Connector(connector),
-                jig_domain_contract::Up::Lifecycle(jig_domain_contract::lifecycle::Up::Released { project }),
+                Up::Lifecycle(jig_domain_contract::lifecycle::Up::Released { project }),
             ));
         }
         Delivery::MoveStanding { project, owner } => crate::route::standing::move_roles(domain, project, owner),
@@ -1556,8 +1545,7 @@ fn released_into(
             }
         },
         Delivery::EngineStore(request) => crate::store_route::released(domain, request, out),
-        Delivery::Fleet(event) => domain.work.push(Work::Fleet(event)),
-        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(hosting))),
+        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(*hosting))),
         Delivery::Load { waiter, range, after } => {
             request_load(domain, waiter, range, after, out);
         }

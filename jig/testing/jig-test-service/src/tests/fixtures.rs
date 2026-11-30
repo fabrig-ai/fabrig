@@ -1,6 +1,7 @@
 pub(crate) mod family;
 use crate::{End, Files, PartyOutput, Seeds, Service, iterate};
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_link::{Bounds, EndpointBound};
 use jig_domain_people as people;
 use skein_lib::{List, ReplyTo, Secret, Time, Token, Wall};
@@ -209,9 +210,9 @@ impl Driven {
             }
         }
         assert!(engine(&mut driven.service).domain.ready(), "restart completed before sign-in");
-        driven.party(core::Event::Period { project: 1, period: 1, budget: 100, next: None });
+        driven.application(application::In::Period { project: 1, period: 1, budget: 100, next: None });
         driven.commit_all();
-        driven.party(core::Event::SignIn {
+        driven.party(core::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(10)),
@@ -228,8 +229,15 @@ impl Driven {
         driven.released = 0;
         driven
     }
-    pub fn party(&mut self, event: core::Event) {
-        engine(&mut self.service).parties_in().push(event);
+    pub fn party(&mut self, event: core::engine::party::In) {
+        engine(&mut self.service)
+            .scripted_inputs()
+            .push(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Party(event)));
+
+        self.turn(false);
+    }
+    pub fn application(&mut self, input: application::In) {
+        engine(&mut self.service).application_in(input);
         self.turn(false);
     }
     pub fn turn(&mut self, commit: bool) {
@@ -247,14 +255,16 @@ impl Driven {
         for _ in 0..engine.parties_out().len() {
             let output = engine.parties_out().pop().expect("party output");
             match output {
-                PartyOutput::Held(jig_test_domain::Delivery::Core(core::Held::PeopleReply { reply, .. })) => {
+                PartyOutput::Held(jig_test_domain::Delivery::Party(core::engine::party::Out::Reply {
+                    reply, ..
+                })) => {
                     if let people::Reply::SignedIn { sign_in, .. } = reply {
                         self.sign_in = Token::new(sign_in);
                     }
                     self.reply = Some(reply);
                 }
                 PartyOutput::Busy(event) => self.busy.push(event),
-                PartyOutput::Held(_) | PartyOutput::Now(_) => {}
+                PartyOutput::Held(_) | PartyOutput::Now(_) | PartyOutput::Immediate(_) | PartyOutput::Assemble(_) => {}
             }
             self.released = self.released.checked_add(1).expect("released count");
         }
@@ -303,7 +313,7 @@ impl Driven {
         self.service.end()
     }
     pub fn chat(&mut self, number: u64, words: &[u8]) {
-        self.party(core::Event::Act {
+        self.party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = chat(1, words);
                 jig_domain_contract::ops::Act {

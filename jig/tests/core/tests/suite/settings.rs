@@ -6,6 +6,7 @@ use jig_core_world::fixtures;
 use jig_core_world::peers;
 use jig_core_world::world::{Setup, StoreChecks, World};
 use jig_domain_contract::ops;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads, settings};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
@@ -45,8 +46,13 @@ fn the_document_bridge_starts_once_and_preserves_templates_policies_rules_and_mo
     };
     assert_eq!(value.ceiling.spend, policy.ceiling.budget.spend);
     assert_eq!(world.domain.settings().rules(), &configuration().0.core.defaults.rules);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -185,7 +191,12 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
     };
     changed(&change(&mut world, signed, 1, 1, Box::new([edit])), 2);
 
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     let mut chat = fixtures::chat(&world, 1, Box::from(b"keep my model".as_slice()));
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         chat.ops.get_mut(0)
@@ -201,7 +212,7 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
         main: people::ModelEffort { model: INDEX, effort: Some(1), speed: None },
         subagents: Box::new([]),
     });
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = chat;
             jig_domain_contract::ops::Act {
@@ -217,8 +228,8 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
         }),
         carrying: None,
         models: Box::new([own.model.name.clone()]),
-    }));
-    let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("task creation reply")
     else {
         panic!("task creation reply")
@@ -331,7 +342,12 @@ fn a_stored_charter_with_an_unconfigured_model_refuses_the_start_naming_the_chan
 fn a_start_keeps_a_dropped_charters_version_and_its_task_runs_on_it() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     let chat = fixtures::chat(&world, 1, Box::from(b"still live".as_slice()));
     let reply = ask(&mut world, signed, 3, chat);
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Created { .. })), "{reply:?}");
@@ -542,7 +558,12 @@ fn a_narrowed_run_rule_refuses_the_next_oversized_creation_and_keeps_the_old_pro
         ),
         2,
     );
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     let mut request = fixtures::chat(&world, 1, Box::from(b"over the rule".as_slice()));
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         request.ops.get_mut(0)
@@ -609,8 +630,13 @@ fn changed_charter_instructions_and_catalogue_effort_prepare_the_next_new_task()
         ),
         2,
     );
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -705,7 +731,12 @@ fn refused_changes_preserve_all_settings_rows_and_the_newest() {
 fn a_live_task_keeps_its_revision_when_the_newest_removes_its_charter() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     let chat = fixtures::chat(&world, 1, Box::from(b"live".as_slice()));
     let people::Reply::Outcome(people::Outcome::Created { first, .. }) = ask(&mut world, signed, 40, chat) else {
         panic!("live agent")
@@ -766,7 +797,7 @@ fn four_owner_changes_keep_two_history_records_beside_revision_five() {
 fn a_member_cannot_change_settings_and_the_key_keeps_that_refusal() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
     })));
@@ -790,18 +821,21 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
     let watcher = Token::new(45);
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher,
         sign_in: signed,
         subject: documents::Watched::Frame,
         window: documents::Window { rows: 8, after: None },
-    }));
+    })));
     let peer = world.client_peer.as_mut().expect("client");
-    assert!(matches!(peer.delivered.pop(), Some((_, root::Delivery::Core(core::Held::Delivery { .. })))));
-    world.send(root::Event::Core(core::Event::Delivered { watcher }));
+    assert!(matches!(
+        peer.delivered.pop(),
+        Some((_, root::Delivery::Party(core::engine::party::Out::Delivery { .. })))
+    ));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let item = template_edit(&world, 7);
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change =
             Box::new(settings::Change { against: 1, items: Box::new([item]), running: settings::Running::Moves });
         core::Event::Act {
@@ -828,9 +862,9 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
     assert_eq!(peer.delivered.len(), 2);
     for (commit, delivery) in &peer.delivered {
         assert!(*commit <= world.store.applied);
-        if let root::Delivery::Core(core::Held::PeopleReply { reply, .. }) = delivery {
+        if let root::Delivery::Party(core::engine::party::Out::Reply { reply, .. }) = delivery {
             changed(reply, 2);
-        } else if let root::Delivery::Core(core::Held::Delivery { document, .. }) = delivery {
+        } else if let root::Delivery::Party(core::engine::party::Out::Delivery { document, .. }) = delivery {
             let documents::Document::Frame(frame) = document.as_ref() else { panic!("me watch") };
             assert_eq!(
                 frame.projects.get(0).expect("project").templates.get(0).expect("template").grace,
@@ -864,7 +898,12 @@ fn live_tasks_with_llm_choices_the_newest_disallows_stay_and_are_all_counted() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     let mut made = Vec::new();
     for key in [39, 40] {
         let mut chat = fixtures::chat(&world, 1, Box::from(b"model held".as_slice()));
@@ -932,8 +971,13 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
         ),
         2,
     );
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -962,11 +1006,11 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
 }
 
 fn client_read(world: &mut World, signed: u64, read: reads::Read) -> reads::Answer {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read,
-    }));
-    let (_, root::Delivery::Core(core::Held::Read { answer, .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Read { answer, .. })) =
         world.client_peer.as_mut().expect("settings story fixture").delivered.pop().expect("read terminal")
     else {
         panic!("settings read answer")
@@ -1020,7 +1064,7 @@ fn settings_inventory_tracks_each_defaults_revision_across_a_release() {
 #[test]
 fn settings_inventory_is_unknown_without_a_deployment_role() {
     let mut world = crate::read_support::world(SEED);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
         holdings: Box::new([]),
     })));
@@ -1116,7 +1160,7 @@ fn revisions_pages_run_newest_first_and_end_with_forgotten() {
     assert!(last.forgotten);
 }
 fn ready_host(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -1134,7 +1178,7 @@ fn ready_host(world: &mut World) {
 fn watched_holders(world: &World) -> Vec<u32> {
     let mut holders = Vec::new();
     for (_, delivery) in &world.client_peer.as_ref().expect("settings story fixture").delivered {
-        let root::Delivery::Core(core::Held::Delivery { document, .. }) = delivery else { continue };
+        let root::Delivery::Party(core::engine::party::Out::Delivery { document, .. }) = delivery else { continue };
         let documents::Document::Settings(value) = document.as_ref() else { continue };
         holders.push(value.held.get(0).expect("settings story fixture").holders);
     }
@@ -1145,18 +1189,23 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
     const WATCHER: Token = Token::new(37_002);
     let mut world = start(2);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: WATCHER,
         sign_in: signed,
         subject: documents::Watched::Settings,
         window: documents::Window { rows: 1, after: None },
-    }));
+    })));
     assert_eq!(watched_holders(&world), [0]);
-    world.send(root::Event::Core(core::Event::Delivered { watcher: WATCHER }));
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     ready_host(&mut world);
     let chat = fixtures::chat(&world, 1, Box::from(b"hello".as_slice()));
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = chat;
             jig_domain_contract::ops::Act {
@@ -1172,11 +1221,11 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
         }),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     assert_eq!(watched_holders(&world), [0, 1]);
-    world.send(root::Event::Core(core::Event::Delivered { watcher: WATCHER }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
     let task = world.assigned.as_ref().expect("live agent task").task;
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -1188,7 +1237,7 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     world.park_for_message(0);
     assert_eq!(watched_holders(&world), [0, 1, 0]);
 }
@@ -1342,7 +1391,12 @@ fn held_run_with_history(history: u32) -> (World, u64, u64) {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     ready_host(&mut world);
     let goal = held_goal(&mut world, signed, 101);
     assert_eq!(world.assigned.as_ref().expect("live goal").task, goal);
@@ -1550,7 +1604,12 @@ fn held_revisions_past_their_limit_refuse_the_change_naming_the_oldest_and_its_t
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     ready_host(&mut world);
     let first = held_goal(&mut world, signed, 101);
     change_instructions(&mut world, signed);
@@ -1610,7 +1669,12 @@ fn held_versions_past_their_limit_refuse_the_change_without_writing_settings() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     ready_host(&mut world);
     let first = held_goal(&mut world, signed, 101);
     change_instructions(&mut world, signed);
@@ -1672,7 +1736,7 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
         ),
         people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
     );
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
     })));
@@ -1693,7 +1757,7 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
 }
 
 fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item: settings::Item) {
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change = Box::new(settings::Change { against, items: Box::new([item]), running: settings::Running::Moves });
         core::Event::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
@@ -1713,7 +1777,7 @@ fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item
             models: Box::new([]),
         }
     }));
-    let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("settings reply")
     else {
         panic!("settings reply")
@@ -1842,7 +1906,12 @@ fn a_move_uses_the_room_freed_by_its_tasks_for_heads_and_versions() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     ready_host(&mut world);
     let first = held_goal(&mut world, signed, 101);
     world.park_for_message(0);
@@ -1957,7 +2026,12 @@ fn held_revisions_past_a_lowered_limit_refuse_the_start_naming_the_limit() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     ready_host(&mut world);
     for number in 1..=2 {
         held_goal(&mut world, signed, 110 + number);
@@ -2017,7 +2091,12 @@ fn an_unheld_task_or_run_revision_refuses_the_start_naming_the_task() {
 
 fn resume_host_after_restart(world: &mut World) {
     ready_host(world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 2, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 2,
+        budget: 100,
+        next: None,
+    })));
 }
 
 fn seed_restart_accounts(world: &mut World) {
@@ -2103,8 +2182,13 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 1,
         channel: Token::new(peers::ENGINE_CHANNEL),
         hello: Hello {
@@ -2174,7 +2258,12 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
 fn a_template_only_change_places_a_run_by_the_original_charter_version() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     let item = template_edit(&world, 7);
     changed(&change(&mut world, signed, 101, 1, Box::new([item])), 2);
     ready_host(&mut world);
@@ -2201,7 +2290,12 @@ fn the_bound_reached_its_named_tasks_moved_and_the_change_then_made() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     ready_host(&mut world);
     let oldest = held_goal(&mut world, signed, 101);
     world.park_for_message(0);
@@ -2254,7 +2348,7 @@ fn a_restart_adopts_a_live_run_on_its_old_version() {
     let mut config = held_restart_configuration();
     config.core.workers_in_process = false;
     world.restart_with(config);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -2321,7 +2415,12 @@ fn a_delegation_to_a_removed_charter_is_refused_while_its_version_serves_its_tas
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     ready_host(&mut world);
     let goal = held_goal(&mut world, signed, 101);
     let attempt = world.assigned.as_ref().expect("old goal run").attempt;
@@ -2399,7 +2498,12 @@ fn a_conversation_moves_at_its_next_turn_and_one_whose_charter_is_removed_stays(
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     ready_host(&mut world);
     let mut conversations = Vec::new();
     for charter in 1..=2 {
@@ -2505,8 +2609,8 @@ fn a_held_versions_documents_show_its_charter_and_nothing_once_released() {
     assert_eq!(before.instructions.as_ref().expect("current fallback").bytes, old_instructions);
     assert_eq!(after.instructions.as_ref().expect("proposed fallback").bytes, old_instructions);
     world.park_for_message(0);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(8),
         hello: Hello {
@@ -2668,7 +2772,12 @@ fn full_answers_keep_replay_and_seen_until_the_oldest_expires() {
 fn a_checks_refusal_keeps_the_held_reserve_until_revision_advancement() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     let edit = check_reserve_edit(&world, 10);
     let proposal = proposed(&propose(&mut world, signed, 101, 1, Box::new([edit])));
     assert!(matches!(
@@ -2727,7 +2836,12 @@ fn a_hello_before_settings_restore_uses_the_stored_reserve_and_adopts_its_run() 
     let signed = sign_in(&mut world);
     let edit = check_reserve_edit(&world, 60);
     changed(&change(&mut world, signed, 106, 1, Box::new([edit])), 2);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     let task = held_goal(&mut world, signed, 107);
     checks_hello(&mut world, 7);
     let attempt = world.assigned.as_ref().expect("worker admitted by stored reserve").attempt;
@@ -2741,7 +2855,7 @@ fn a_hello_before_settings_restore_uses_the_stored_reserve_and_adopts_its_run() 
     world.restart_with(config);
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.checks = Duration::from_secs(60);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -2780,7 +2894,7 @@ fn check_reserve_edit(world: &World, seconds: u64) -> settings::Item {
 fn checks_hello(world: &mut World, channel: u64) {
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.checks = Duration::from_secs(60);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(channel),
         hello: Hello {
@@ -2901,7 +3015,12 @@ fn an_overlay_survives_starts_and_new_defaults_preserve_running_versions() {
     assert_eq!(world.domain.settings().value(settings::Setting::Charter(1)), Some(&value));
     let signed = sign_in(&mut world);
     ready_host(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     let goal = held_goal(&mut world, signed, 101);
     let words = b"Answer within the granted authority.\n\nDeployment words";
     assert_eq!(world.assigned.as_ref().unwrap().run.policy.instructions.as_ref(), words);

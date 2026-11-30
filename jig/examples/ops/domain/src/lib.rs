@@ -15,7 +15,6 @@
 //! | waiting | failed commit | stopped | no later held output |
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
-#![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 extern crate alloc;
 mod admission;
 mod assemble;
@@ -26,6 +25,8 @@ mod limits;
 mod link;
 mod route;
 mod store;
+#[cfg(test)]
+mod test_support;
 mod translate;
 pub use admission::{Class, class, try_step};
 pub use boundary::{

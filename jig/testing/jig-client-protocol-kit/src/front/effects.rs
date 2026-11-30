@@ -40,7 +40,7 @@ impl Protocol {
         self.engine.driver.send(
             self.now,
             fixtures::wall(self.now),
-            root::Event::Core(core::Event::run_act(
+            root::Event::CoreForTest(core::Event::run_act(
                 core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
                 ReplyTo::new(Token::new(DELEGATE_REPLY)),
                 1,

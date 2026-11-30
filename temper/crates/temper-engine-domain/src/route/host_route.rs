@@ -833,7 +833,7 @@ pub(crate) fn answered(domain: &mut Domain, to: ReplyTo, answer: Option<SettledC
 }
 
 fn hold_answer(limits: &Limits, decision: &mut Decision, to: ReplyTo, call: SettledCall) {
-    emit(decision, limits, Delivery::Hosting(Hosting::Answered { to, answer: Some(call) }));
+    emit(decision, limits, Delivery::Hosting(Box::new(Hosting::Answered { to, answer: Some(call) })));
 }
 
 /// No settled record is kept; send the retryable refusal to the original call.
@@ -1033,7 +1033,7 @@ pub(crate) fn settings_note(domain: &mut Domain, env: &Env<Limits>, decision: &m
         .core()
         .authorize_tool(key, jig_domain_core::ToolKind::Recall { by: jig_domain_notes::Recall::Name { name: note } })
     {
-        domain.work.push(Work::Core(jig_domain_core::Event::NamedAnswer { to: ReplyTo::new(right), key, part }));
+        domain.work.push(Work::Engine(In::Hosting(Hosting::Decided { to: ReplyTo::new(right), key, part })));
         return;
     }
     let read = crate::boundary::Read::SettingsNote { to: right, call: Box::new(call) };

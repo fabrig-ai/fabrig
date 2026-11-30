@@ -17,6 +17,7 @@ pub fn kinds(connector: u16) -> Box<[jig_domain_core_vocabulary::PartKind]> {
     let goal = PartInputs { records: true, ..notes };
     let change = PartInputs { line: false, notes: false, delegates: false, delegate_notes: false, records: true };
     let milestone = PartInputs { line: true, notes: false, delegates: true, delegate_notes: true, records: true };
+    let need = PartInputs { line: true, records: false, ..change };
     Box::new([
         PartKind { owner: wire::FORGE, kind: wire::GOAL_PART, connector, bytes: wire::GOAL_PART_BYTES, inputs: goal },
         PartKind { owner: wire::FORGE, kind: wire::CHAT_PART, connector, bytes: wire::CHAT_PART_BYTES, inputs: notes },
@@ -34,6 +35,7 @@ pub fn kinds(connector: u16) -> Box<[jig_domain_core_vocabulary::PartKind]> {
             bytes: wire::CHANGE_PART_BYTES,
             inputs: change,
         },
+        PartKind { owner: wire::FORGE, kind: wire::NEED_PART, connector, bytes: wire::NEED_PART_BYTES, inputs: need },
     ])
 }
 
@@ -112,11 +114,86 @@ pub fn change(attention: Option<w::Attention>) -> Option<Box<[u8]>> {
     w::ChangePart { attention }.encode(&w::CEILINGS).ok()
 }
 
+/// An inbox need row's part (temper/docs/design/client/forge/parts.md, 3).
+pub fn need(record: &w::NeedPart) -> Option<Box<[u8]>> {
+    record.encode(&w::CEILINGS).ok()
+}
+
 /// A task hold's typed category, never its account or words.
 pub fn held(task: u64, since: Wall, reason: tasks::Hold) -> Option<w::Attention> {
     let hold =
         jig_protocol_engine_clients::translate::chips::hold(reason).encode(&jig_client_protocol_wire::CEILINGS).ok()?;
     Some(w::Attention::Held(w::AttentionHeld { task, since: since.as_nanos(), hold }))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ChangeFact {
+    Held { since: Wall, cause: change::Cause },
+    Repairing { since: Wall, why: change::Repair },
+}
+
+/// The saved step, including repairs the panel calls gating.
+#[must_use]
+pub fn change_step(row: &change::Change) -> Option<ChangeFact> {
+    match &row.state {
+        change::State::Held { hold, .. } => Some(ChangeFact::Held { since: hold.since, cause: hold.cause }),
+        change::State::Repairing { why, .. } => Some(ChangeFact::Repairing { since: row.since, why: *why }),
+        change::State::Taking { .. }
+        | change::State::Producing { .. }
+        | change::State::Opening { .. }
+        | change::State::Recreating { .. }
+        | change::State::Reopening { .. }
+        | change::State::Checking { .. }
+        | change::State::Gating { .. }
+        | change::State::Ready { .. }
+        | change::State::Preparing { .. }
+        | change::State::CancellingGates { .. }
+        | change::State::Queued { .. }
+        | change::State::First { .. }
+        | change::State::Updating { .. }
+        | change::State::WaitingProducer { .. }
+        | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
+        | change::State::Landing { .. }
+        | change::State::Landed { .. }
+        | change::State::NoChange { .. }
+        | change::State::Ended
+        | change::State::Red { .. }
+        | change::State::Cleared { .. }
+        | change::State::Uncleared { .. }
+        | change::State::Judging { .. } => None,
+    }
+}
+
+/// The change's own attention, without joining any tasks or descendants.
+#[must_use]
+pub fn fact(row: &change::Change) -> Option<ChangeFact> {
+    match change_step(row) {
+        Some(ChangeFact::Repairing { why: change::Repair::TemperDir { .. }, .. }) | None => None,
+        Some(fact @ (ChangeFact::Held { .. } | ChangeFact::Repairing { .. })) => Some(fact),
+    }
+}
+
+impl ChangeFact {
+    #[must_use]
+    pub const fn since(self) -> Wall {
+        match self {
+            Self::Held { since, .. } | Self::Repairing { since, .. } => since,
+        }
+    }
+}
+
+#[must_use]
+pub fn forge_held(since: Wall, cause: change::Cause) -> w::Attention {
+    w::Attention::ForgeHeld(w::AttentionForgeHeld {
+        since: since.as_nanos(),
+        hold: panel_hold(Some(cause)).expect("a forge hold has its panel cause"),
+    })
+}
+
+#[must_use]
+pub fn repairing(why: change::Repair) -> w::Attention {
+    w::Attention::Repairing(w::AttentionRepairing { why: reason_to_record(&why) })
 }
 
 /// The same repair reason in a change panel and in row attention.

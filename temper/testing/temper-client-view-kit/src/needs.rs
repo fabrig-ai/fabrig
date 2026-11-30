@@ -368,6 +368,7 @@ pub fn decisions_delivered(
                 matched: 0,
                 away: false,
             },
+            facts: Some(w::DecidedTask { title: b"Decided task".as_slice().into(), milestone: None, ended: None }),
         })
         .unwrap();
     }
@@ -446,25 +447,6 @@ pub fn decided_fixture(filter: d::address::Filter, count: u32, open: bool) -> d:
                                         after: None,
                                         cut: false,
                                     },
-                                )))),
-                            },
-                        },
-                    },
-                    &mut out,
-                );
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Task { task }) } => {
-                let mut document = f::task::document();
-                document.chip.task = task;
-                document.chip.title = f::task::document_words(b"Decided task");
-                event(
-                    &mut root,
-                    Event::Client {
-                        event: jig_client::Event::Up {
-                            up: jig_client::Up::ReadDone {
-                                read,
-                                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(
-                                    document,
                                 )))),
                             },
                         },

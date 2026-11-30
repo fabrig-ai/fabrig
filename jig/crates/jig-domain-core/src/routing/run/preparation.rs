@@ -1,6 +1,7 @@
 //! Run admission, briefs and workspace preparation across the task, brief,
 //! notes and account children (`domain/engine/vocabulary.md`, section 1.4, and `domain/engine/executors-transcripts.md`, section 1).
 
+use crate::engine::application;
 use crate::vocabulary::connector_ask;
 use crate::{
     Assignment, ClaimedRun, Core, Event, Limits, Now, Request, RunCharter, RunProof,
@@ -696,7 +697,7 @@ pub(crate) fn clear_failed_preparation(core: &mut Core, task: u64, out: &mut Que
 pub(crate) fn preparation_failure(task: u64, failure: brief::GatherFailure, out: &mut Queue<Request>) -> tasks::Event {
     let reason = failure.reason();
     let fate = failure.fate;
-    out.push(Request::Now(Box::new(Now::BriefFailed { task, failure })));
+    out.push(Request::Now(Box::new(Now::Application(application::Out::BriefFailed { task, failure }))));
     match fate {
         brief::GatherFate::Capacity => tasks::Event::PreparationPaused { task, reason },
         brief::GatherFate::Transient => {

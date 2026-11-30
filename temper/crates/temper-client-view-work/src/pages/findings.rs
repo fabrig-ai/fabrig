@@ -101,7 +101,7 @@ pub(crate) fn main(
     acts(b, root, card, words, bindings);
     b.close();
 }
-fn acts(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
+pub(super) fn acts(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
     b.open(Role::Slot);
     b.style(look::ASK_CHOICES);
     button(b, bindings, words, Word::FindingHand, Act::Show { id: card.id, mode: Mode::Hand }, card.pending.is_some());
@@ -295,7 +295,7 @@ fn refused(card: &Card, refusal: &w::FindingRefusal, words: &Words) -> Box<[u8]>
         | w::FindingRefusal::Words(_) => crate::shared::finding_refusal(words, refusal),
     }
 }
-fn kind_word(row: &w::FindingRow) -> Word {
+pub(super) fn kind_word(row: &w::FindingRow) -> Word {
     match &row.kind {
         w::FindingKind::Qa => Word::FindingQa,
         w::FindingKind::Flake => Word::FindingFlake,
@@ -304,7 +304,7 @@ fn kind_word(row: &w::FindingRow) -> Word {
         w::FindingKind::Feedback => Word::FindingFeedback,
     }
 }
-fn severity_word(severity: &w::Severity) -> Word {
+pub(super) fn severity_word(severity: &w::Severity) -> Word {
     match severity {
         w::Severity::Low => Word::FindingLow,
         w::Severity::Medium => Word::FindingMedium,

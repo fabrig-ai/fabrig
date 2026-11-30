@@ -614,30 +614,52 @@ fn intro(
 }
 
 pub(crate) fn choices(b: &mut Builder, asked: &ask::Asked<'_>, w: &Words, bindings: &mut Bindings) {
-    let card = asked.card;
+    choices_except(b, asked, w, bindings, None);
+}
+
+pub(super) fn choices_except(
+    b: &mut Builder,
+    asked: &ask::Asked<'_>,
+    w: &Words,
+    bindings: &mut Bindings,
+    except: Option<usize>,
+) {
     if let Some(parsed) = &asked.parsed
         && !parsed.choices.is_empty()
+        && !(parsed.choices.len() == 1 && except.is_some())
     {
         b.open(Role::Slot);
         b.style(look::ASK_CHOICES);
+        let primary = parsed.primary();
         for (i, choice) in parsed.choices.iter().enumerate() {
-            b.open(Role::Button);
-            b.name(&choice.words);
-            b.bind(
-                bindings.insert(Act::Needs(needs::Act::Choose { object: card.object, words: choice.words.clone() })),
-            );
-            b.style(if parsed.primary() == Some(i) { look::RECOMMENDED } else { look::ASK_QUIET });
-            if choice.recommended {
-                if w.shell == crate::words::Shell::Terminal {
-                    b.text(Run::Plain, &choice.words);
-                    b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
-                }
-                ask::text(b, Role::Text, &w.say(Word::NeedsRecommended, &[]), look::REC);
+            if except != Some(i) {
+                draw_choice(b, asked.card.object, choice, primary == Some(i), w, bindings);
             }
-            b.close();
         }
         b.close();
     }
+}
+
+pub(super) fn draw_choice(
+    b: &mut Builder,
+    object: jig_client::contract::ObjectKey,
+    choice: &temper_client_domain::question::Choice,
+    primary: bool,
+    w: &Words,
+    bindings: &mut Bindings,
+) {
+    b.open(Role::Button);
+    b.name(&choice.words);
+    b.bind(bindings.insert(Act::Needs(needs::Act::Choose { object, words: choice.words.clone() })));
+    b.style(if primary { look::RECOMMENDED } else { look::ASK_QUIET });
+    if choice.recommended {
+        if w.shell == crate::words::Shell::Terminal {
+            b.text(Run::Plain, &choice.words);
+            b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
+        }
+        ask::text(b, Role::Text, &w.say(Word::NeedsRecommended, &[]), look::REC);
+    }
+    b.close();
 }
 
 fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, rows: u32) {

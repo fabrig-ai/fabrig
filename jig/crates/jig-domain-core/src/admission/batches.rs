@@ -2,19 +2,26 @@
 //! (jig/docs/design/domain/engine/decisions.md, 1.1).
 #![expect(clippy::result_large_err, reason = "batch admission keeps the task child's exact refusal without allocation")]
 use crate::Core;
+use jig_domain_contract::procedures;
 use jig_domain_tasks as tasks;
+use skein_lib::ReplyTo;
 
 impl Core {
     /// Read-only admission for an application Make, after its resource reports
     /// and without a party's held dependency loads (domain/authority.md, 6.3).
-    pub fn check_make(&self, limits: &crate::Limits, make: &tasks::Event) -> Result<(), tasks::Refusal> {
-        let (creator, origin, batch, places) = if let tasks::Event::Make { creator, maker, batch, places, .. } = make {
-            (*creator, tasks::MakeOrigin::Ordinary(*maker), batch, places.as_ref())
-        } else if let tasks::Event::MakeApplicationDelegate { task, batch, .. } = make {
-            let places: &[tasks::DependencyPlace] = &[];
-            (tasks::Party::Task(*task), tasks::MakeOrigin::ApplicationDelegate, batch, places)
-        } else {
-            return Err(tasks::Refusal::Batch);
+    pub fn check_make(&self, limits: &crate::Limits, make: &procedures::Up) -> Result<(), tasks::Refusal> {
+        let (creator, origin, batch, places) = match make {
+            procedures::Up::Make { creator, maker, batch, places, .. } => {
+                (*creator, tasks::MakeOrigin::Ordinary(*maker), batch, places.as_ref())
+            }
+            procedures::Up::MakeApplicationDelegate { task, batch, .. } => {
+                (tasks::Party::Task(*task), tasks::MakeOrigin::ApplicationDelegate, batch, [].as_slice())
+            }
+            procedures::Up::Step { .. }
+            | procedures::Up::Waits { .. }
+            | procedures::Up::Wake { .. }
+            | procedures::Up::Control { .. }
+            | procedures::Up::Repair(_) => return Err(tasks::Refusal::Batch),
         };
         let mut batch = batch.clone();
         if let Err(problem) = self.make_room(limits, creator, &batch) {
@@ -46,14 +53,20 @@ impl Core {
     /// Give a preflighted application Make an internal reply right rather than
     /// treating its task number as a pending continuation's token.
     #[must_use]
-    pub fn bind_seeded_goal(&mut self, make: tasks::Event) -> tasks::Event {
-        let (tasks::Event::Make { creator: tasks::Party::Task(_), .. } | tasks::Event::MakeApplicationDelegate { .. }) =
-            &make
-        else {
-            unreachable!("a seeded goal is a task's making");
+    pub fn bind_seeded_goal(&mut self, mut make: procedures::Up) -> procedures::Up {
+        let reply = match &mut make {
+            procedures::Up::Make { creator: tasks::Party::Task(_), reply, .. }
+            | procedures::Up::MakeApplicationDelegate { reply, .. } => reply,
+            procedures::Up::Make { .. }
+            | procedures::Up::Step { .. }
+            | procedures::Up::Waits { .. }
+            | procedures::Up::Wake { .. }
+            | procedures::Up::Control { .. }
+            | procedures::Up::Repair(_) => unreachable!("a seeded goal is a task's making"),
         };
         let token = self.internal(crate::routing::flight::Internal::Admission);
-        crate::routing::flight::bind(make, token)
+        *reply = ReplyTo::new(token);
+        make
     }
 
     pub(crate) fn make_room(

@@ -28,7 +28,7 @@ pub(super) fn change(driven: &mut Driven, serial: u128, edit: s::Edit) {
             running: s::Running::Stays,
             items: Box::new([s::Item { setting: s::Setting::Worker(1), edit }]),
         });
-        core::Event::Act {
+        core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::try_from(serial).unwrap())),

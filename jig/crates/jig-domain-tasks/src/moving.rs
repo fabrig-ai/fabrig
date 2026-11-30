@@ -7,7 +7,6 @@
 )]
 use crate::domain::{Domain, publish, record, refused, task_mut};
 use crate::{Change, Funder, Limits, Numbers, Party, Phase, Refusal, Request, Was};
-use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo};
 
 pub(crate) fn mutable(phase: &Phase) -> bool {
@@ -85,12 +84,7 @@ pub(crate) fn refuse(
     }
 }
 
-/// Move a task to a person's tree (domain/tasks/changes.md).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Move {
-    pub task: u64,
-    pub reason: Box<[u8]>,
-}
+pub use jig_domain_contract::procedures::Move;
 
 pub(crate) struct Moving<'a> {
     pub number: u64,

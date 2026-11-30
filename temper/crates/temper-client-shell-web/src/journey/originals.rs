@@ -48,6 +48,7 @@ fn collect(lines: &[Line], given: &[Box<[u8]>], include_typed: bool) -> Original
             | Line::Turn { .. }
             | Line::Start
             | Line::Due
+            | Line::Visibility(_)
             | Line::TabOpen(_)
             | Line::TabPoint(_)
             | Line::TabClose
@@ -94,6 +95,7 @@ pub fn typed(line: &Line) -> bool {
         | Line::Turn { .. }
         | Line::Start
         | Line::Due
+        | Line::Visibility(_)
         | Line::TabOpen(_)
         | Line::TabPoint(_)
         | Line::TabClose

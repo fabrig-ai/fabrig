@@ -18,8 +18,10 @@ fn outgoing(exchange: &mut Exchange) -> (Token, ReplyTo) {
         f::encode_ask(&ask),
     )));
     exchange.authenticate();
-    let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core ask") };
-    let core::Event::Act { act, carrying: None, .. } = *event else { panic!("people ask") };
+    let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core ask") };
+    let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying: None, .. } = *event else {
+        panic!("people ask")
+    };
     let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = act.by else { panic!("people ask") };
     let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
     assert_eq!(
@@ -155,8 +157,13 @@ fn a_move_in_keeps_its_value_and_erases_a_replays_unused_value() {
             Event::Secrets(SecretsAnswer::Carried { exchange: token, number: Some(number) }),
             &mut exchange.out,
         );
-        let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core key") };
-        let core::Event::Act { act, carrying: Some(core::Carrying::Key(carried)), .. } = *event else {
+        let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core key") };
+        let jig_domain_core_vocabulary::engine::party::In::Act {
+            act,
+            carrying: Some(core::Carrying::Key(carried)),
+            ..
+        } = *event
+        else {
             panic!("carried key")
         };
         let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = act.by else { panic!("carried key") };

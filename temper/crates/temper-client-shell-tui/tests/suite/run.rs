@@ -996,7 +996,7 @@ const LANDING_REPLY: &str = "The change landed.";
 
 struct CommittedChat {
     task: jig_client_protocol_wire::Task,
-    rows: Box<[u8]>,
+    row: jig_client_protocol_wire::TaskLine,
     activity: jig_client_protocol_wire::ActivityPage,
 }
 
@@ -1040,12 +1040,20 @@ impl CommittedChat {
         row.flags = task.flags.clone();
         row.label = ASK_LABEL;
         row.tracked = None;
-        row.parts = skein_lib::List::from_boxed(Box::new([w::RowPart::Unknown]));
-        let rows = piece(&row);
         let mut activity = records::activity_rows(&[records::turn_line(1, 20, 1, &committed_turn(reply))]);
         activity.cut = false;
         activity.after = None;
-        Self { task, rows, activity }
+        Self { task, row, activity }
+    }
+
+    fn rows(&self, query: &jig_client_protocol_wire::TaskQuery) -> Box<[u8]> {
+        use jig_client_protocol_wire as w;
+        let mut row = self.row.clone();
+        row.parts = skein_lib::List::with_capacity(query.parts.len());
+        for _ in &query.parts {
+            row.parts.push(w::RowPart::Unknown).expect("one part per ask");
+        }
+        piece(&row)
     }
 
     fn projects(&self) -> Box<[u8]> {
@@ -1117,6 +1125,8 @@ impl CommittedChat {
                 landed_default_more: 0,
                 landed,
                 landed_more: 0,
+                attending: skein_lib::List::with_capacity(0),
+                attending_more: 0,
             })
         } else if let w::Watch::Drafts(drafts) = &watch.watch
             && drafts.project == self.task.project
@@ -1136,12 +1146,27 @@ impl CommittedChat {
         if let w::Subject::Tasks(tasks) = subject
             && tasks.query.project.is_none_or(|n| n == self.task.project)
         {
-            let rows = if tasks.query.label == Some(ASK_LABEL) { self.rows.clone() } else { Box::default() };
+            let rows = if tasks.query.label == Some(ASK_LABEL) { self.rows(&tasks.query) } else { Box::default() };
             Some(w::DeliveryValue::Tasks(w::Tasks { rows, more: false, ended_mark: 0 }))
         } else if let w::Subject::Task(task) = subject
             && task.task == LANDING_CHAT
         {
             Some(w::DeliveryValue::Task(Box::new(self.task.clone())))
+        } else if let w::Subject::Inbox(inbox) = subject
+            && inbox.project == Some(self.task.project)
+        {
+            // Work's project needs watch has no rows in this story (work.md, 1).
+            Some(w::DeliveryValue::Inbox(w::Inbox {
+                party: 7,
+                needs: Box::default(),
+                updates: Box::default(),
+                next: None,
+                cached_needs: 0,
+                cached_updates: w::Count { value: 0, limited: false },
+                results_seen: 0,
+                updates_time_complete: true,
+                selection: Some(Box::default()),
+            }))
         } else {
             None
         }
@@ -1165,7 +1190,7 @@ impl CommittedChat {
             if tasks.query.phase == Some(w::PhaseClass::Ended) {
                 page.ended = w::EndedGroup::Rows(w::EndedRows { rows: Box::default(), after: None, cut: false });
             } else if tasks.query.label == Some(ASK_LABEL) {
-                page.live.clone_from(&self.rows);
+                page.live = self.rows(&tasks.query);
             }
             Some(w::ReadValue::Tasks(page))
         } else if let w::Read::Project(project) = &read

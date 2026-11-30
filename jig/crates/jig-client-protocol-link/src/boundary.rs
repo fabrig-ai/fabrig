@@ -89,6 +89,8 @@ pub enum Event {
         message: Streamed,
     },
     StreamGone,
+    StreamLetGo,
+    StreamResume,
     /// Open the signed-in client's stream, including its implicit me watch.
     OpenStream,
 }
@@ -182,6 +184,7 @@ pub enum Fact {
     UndecodableEvent,
     UndecodableWatchAnswer,
     StreamDropped,
+    StreamResting,
     UndecodableStore,
 }
 
@@ -237,6 +240,7 @@ pub enum Heard {
     Lost { exchange: Token },
     Streamed { message: Streamed },
     StreamGone,
+    StreamLetGo,
 }
 
 /// One whole message cut by the transport from its stream.
@@ -404,6 +408,8 @@ impl core::fmt::Debug for Event {
             Self::Close { watch } => f.debug_struct("Close").field("watch", watch).finish(),
             Self::Streamed { message } => f.debug_struct("Streamed").field("message", message).finish(),
             Self::StreamGone => f.write_str("StreamGone"),
+            Self::StreamLetGo => f.write_str("StreamLetGo"),
+            Self::StreamResume => f.write_str("StreamResume"),
             Self::OpenStream => f.write_str("OpenStream"),
         }
     }
@@ -423,6 +429,7 @@ impl core::fmt::Debug for Heard {
             Self::Lost { exchange } => f.debug_struct("Lost").field("exchange", exchange).finish(),
             Self::Streamed { message } => f.debug_struct("Streamed").field("message", message).finish(),
             Self::StreamGone => f.write_str("StreamGone"),
+            Self::StreamLetGo => f.write_str("StreamLetGo"),
         }
     }
 }

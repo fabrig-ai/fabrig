@@ -2,23 +2,21 @@
 
 use super::Link;
 use crate::{
-    Event, Held, Now, Request,
+    Event, Held, Now,
     engine::{
         Out, Peer,
         host::{Channel, Down},
     },
     host_work::HostWork,
 };
-use alloc::boxed::Box;
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
 use skein_lib::{Queue, Token};
 
 /// Translate host outputs and hold each fleet callback until release.
-#[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher routes held host notices and callbacks")]
-pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue<Out>) {
+pub(in crate::engine) fn held(link: &mut Link, value: Held, out: &mut Queue<Out>) {
     // Held notices can outlive their link; the protocol drops them for a closed link.
-    let (channel, down) = match *value {
+    let (channel, down) = match value {
         Held::ReadUsage { channel, read, source } => (channel, Down::Link(wire::LinkDown::ReadUsage { read, source })),
         Held::ReadList { channel, read, endpoint, grant } => {
             (channel, Down::Link(wire::LinkDown::ReadList { read, endpoint, grant }))
@@ -96,64 +94,27 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
             link.disconnect(channel);
             (channel, Down::Refuse { hello })
         }
-        Held::Acted { .. }
-        | Held::Connector(..)
-        | Held::Drained
-        | Held::Restarting { .. }
-        | Held::ApplicationDelivery { .. }
-        | Held::ApplicationWatchEnded { .. }
-        | Held::Store(_)
-        | Held::Read { .. }
-        | Held::PublicRead { .. }
-        | Held::PublicWait { .. }
-        | Held::Applied { .. }
-        | Held::CarriedUnused { .. }
-        | Held::Delivery { .. }
-        | Held::WatchEnded { .. }
-        | Held::Claimed(_)
-        | Held::SourceSignedOut { .. }
-        | Held::PeopleReply { .. }
-        | Held::CallAnswer { .. }
-        | Held::NeedArrived { .. }
-        | Held::Result { .. }
-        | Held::NotesWritten { .. }
-        | Held::NotesDeleted { .. } => {
-            out.push(Out::Core(Request::Held(value)));
-            return;
+        Held::Hosting(_) => unreachable!("assembled outputs cross the hosts’ port"),
+        Held::Application(_) => unreachable!("classified by the application port"),
+        Held::Party(_) | Held::Resume(_) | Held::Connector(..) | Held::Store(_) => {
+            unreachable!("classified by the engine ports")
         }
     };
     out.push(Out::Held(Peer::Host(Channel(channel), down)));
 }
 
-pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
-    match *value {
+pub(in crate::engine) fn now(link: &mut Link, value: Now, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
+    match value {
         Now::Host(pending_work) => work(link, pending_work, out),
+        Now::Account(_) => unreachable!("accounts use the accounts port"),
         Now::PartBusy { key } => pending.push(Event::Fleet(fleet::Event::PartBusy {
             run: Token::new(key.task),
             attempt: Token::new(key.attempt),
             part: key.number,
         })),
-        Now::DropAssignment { task } => {
-            link.runs.remove(&task);
-            link.jobs.remove(&task);
-            out.push(Out::Core(Request::Now(value)));
-        }
-        Now::RequestRefused { .. }
-        | Now::RecipesMoved { .. }
-        | Now::ProjectChartersRefused { .. }
-        | Now::Read { .. }
-        | Now::EffectAnswer { .. }
-        | Now::SettledCallRefused { .. }
-        | Now::SignInRefused { .. }
-        | Now::WatchRefused { .. }
-        | Now::NoteBusy { .. }
-        | Now::Account(_)
-        | Now::RunText { .. }
-        | Now::NotesIndexed { .. }
-        | Now::NotesRecalled { .. }
-        | Now::NotesRefused { .. }
-        | Now::BriefFailed { .. }
-        | Now::RestoreRefused => out.push(Out::Core(Request::Now(value))),
+        Now::Party(_) => unreachable!("classified by the parties’ port"),
+        Now::Hosting(_) => unreachable!("assembled outputs cross the hosts’ port"),
+        Now::Application(_) => unreachable!("classified by the application port"),
     }
 }
 

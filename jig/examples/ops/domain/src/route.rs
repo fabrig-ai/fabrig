@@ -7,10 +7,9 @@ use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     self, In, Out, Peer, application,
-    host::{self, Hosting},
-    store,
+    host::{self, Assemble, Hosting},
+    party, store,
 };
-use jig_domain_tasks as tasks;
 use jig_ops_domain_connectors::Connector;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
@@ -25,23 +24,28 @@ pub(crate) fn work(
 ) {
     match item {
         Work::Event(event) => event_in(domain, env, decision, event, work),
-        Work::Core(event) => {
-            let event = match domain.charter_room.settings(&domain.engine.core().current, event) {
-                Ok(event) => event,
-                Err((to, at, setting, failure)) => {
-                    let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
-                    held(
-                        decision,
-                        Output::Core(core::Held::PeopleReply { to, reply: jig_domain_people::Reply::Refused(why) }),
-                    );
-                    return;
-                }
-            };
+        #[cfg(test)]
+        Work::CoreForTest(event) => {
             let mut out = Queue::uncapped();
-            engine::step(&mut domain.engine, &env.with(env.limits.core), In::Core(event), &mut out);
+            crate::test_support::step_core_for_test(&mut domain.engine, &env.with(env.limits.core), event, &mut out);
             engine_out(domain, env, decision, out, work);
         }
         Work::Engine(input) => {
+            let input = if let In::Party(event) = input {
+                match domain.charter_room.settings(&domain.engine.core().current, event) {
+                    Ok(event) => In::Party(event),
+                    Err((to, at, setting, failure)) => {
+                        let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
+                        held(
+                            decision,
+                            Output::Party(party::Out::Reply { to, reply: jig_domain_people::Reply::Refused(why) }),
+                        );
+                        return;
+                    }
+                }
+            } else {
+                input
+            };
             let mut out = Queue::uncapped();
             engine::step(&mut domain.engine, &env.with(env.limits.core), input, &mut out);
             engine_out(domain, env, decision, out, work);
@@ -49,7 +53,9 @@ pub(crate) fn work(
         Work::Finish => {}
         Work::ResumeFleet => {
             let requests = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
-            core_out(domain, env, decision, requests, work);
+            let mut out = Queue::uncapped();
+            engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+            engine_out(domain, env, decision, out, work);
         }
         Work::Infrastructure(event) => {
             let mut out = Queue::uncapped();
@@ -82,17 +88,17 @@ fn event_in(
         Event::WatchApplication { watcher, sign_in, scope, subject, window } => {
             let token = domain.token();
             let number = crate::client_documents::prepare(token, subject, work);
-            work.push(Work::Core(core::Event::Watch {
+            work.push(Work::Engine(In::Party(party::In::Watch {
                 watcher,
                 sign_in,
                 subject: core::documents::Watched::Application { scope, connector: number, subject: token },
                 window,
-            }));
+            })));
         }
         Event::ReadApplication { reply, sign_in, scope, subject } => {
             let token = domain.token();
             let number = crate::client_documents::prepare(token, subject, work);
-            work.push(Work::Core(core::Event::Read {
+            work.push(Work::Engine(In::Party(party::In::Read {
                 reader: core::reads::Reader::Party { reply, sign_in },
                 read: core::reads::Read::Application {
                     scope,
@@ -100,12 +106,12 @@ fn event_in(
                     read: token,
                     window: core::documents::Window { rows: env.limits.core.documents.rows, after: None },
                 },
-            }));
+            })));
         }
         Event::Application { reply_to, sign_in, key, project, digest, value } => {
             let owner = domain.token();
             work.push(Work::Infrastructure(infrastructure::Event::ApplicationPrepare { owner, value }));
-            work.push(Work::Core(core::Event::Act {
+            work.push(Work::Engine(In::Party(party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
                     jig_domain_people::ApplicationScope::Project(project),
@@ -116,12 +122,15 @@ fn event_in(
                 )),
                 carrying: Some(core::Carrying::Application { owner, carried: None }),
                 models: Box::new([]),
-            }));
+            })));
         }
-        Event::Core(core::Event::PublicRead { reply, .. }) => {
-            held(decision, Output::Core(core::Held::PublicRead { reply, answer: core::PublicAnswer::Busy }));
+        Event::Party(party::In::PublicRead { reply, .. }) => {
+            held(decision, Output::Party(party::Out::PublicRead { reply, answer: core::PublicAnswer::Busy }));
         }
-        Event::Core(event) => work.push(Work::Core(event)),
+        Event::Party(input) => work.push(Work::Engine(In::Party(input))),
+        #[cfg(test)]
+        Event::CoreForTest(_) => unreachable!("test events enter through the test decision"),
+        Event::Engine(input) => work.push(Work::Engine(input)),
         Event::Infrastructure(event) => work.push(Work::Infrastructure(event)),
         Event::Observability(event) => work.push(Work::Observability(event)),
         Event::Host { channel, input } => work.push(Work::Engine(In::Host(channel, input))),
@@ -130,12 +139,10 @@ fn event_in(
         }
         Event::Store(store) => match store {
             Store::Engine(answer) => work.push(Work::Engine(In::Store(answer))),
-            Store::Loaded(event) => work.push(Work::Core(event)),
             Store::Committed { .. } | Store::Failed { .. } => unreachable!("store terminals belong to the journal"),
         },
         Event::Released(released) => match released {
-            Released::Core(event) => work.push(Work::Core(event)),
-            Released::Hosting(input) => work.push(Work::Engine(In::Hosting(input))),
+            Released::Hosting(input) => work.push(Work::Engine(In::Hosting(Hosting::Assembled(input)))),
             Released::Unencodable { channel, run, attempt } => {
                 work.push(Work::Engine(crate::link::invalid_assignment(channel, run, attempt)));
             }
@@ -192,11 +199,10 @@ fn event_in(
                 None => core::EffectOrigin::Call { to, key, deadline },
             };
             work.push(Work::Infrastructure(infrastructure::Event::StageEffect { owner, effect }));
-            work.push(Work::Core(core::Event::EffectStart {
-                owner,
-                connector: jig_ops_domain_connectors::number(Connector::Infrastructure),
-                origin,
-            }));
+            work.push(Work::Engine(In::Connector(
+                jig::Connector(jig_ops_domain_connectors::number(Connector::Infrastructure)),
+                jig::Up::Effects(jig::effects::Up::Start { owner, origin }),
+            )));
         }
         Event::Timer(timer) => {
             let mut out = Queue::uncapped();
@@ -222,7 +228,7 @@ fn event_in(
     }
 }
 
-fn engine_out(
+pub(crate) fn engine_out(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision<Write, Output>,
@@ -231,8 +237,7 @@ fn engine_out(
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
-            Out::Core(request) => core_request(domain, decision, request, work),
-            Out::Write(write) => core_request(domain, decision, core::Request::Write(write), work),
+            Out::Write(write) => store_write(domain, decision, write),
             Out::Now(Peer::Application(report)) => match report {
                 application::Out::Numbered { commits } => domain.restored_commits = Some(commits),
                 application::Out::Start { phase } => {
@@ -254,13 +259,38 @@ fn engine_out(
                     domain.start_failure = Some((phase, failure));
                     domain.journal.stop();
                 }
+                application::Out::RestoreRefused => {
+                    assert!(domain.engine.core().start_failure().is_some(), "a refused row records its start failure");
+                }
+                application::Out::BriefFailed { .. }
+                | application::Out::Workers(_)
+                | application::Out::Providers(_)
+                | application::Out::Catalogue { .. }
+                | application::Out::RequestRefused { .. } => {}
+                other @ (application::Out::Indexed { .. }
+                | application::Out::Recalled { .. }
+                | application::Out::NotesRefused { .. }
+                | application::Out::RecipesMoved { .. }
+                | application::Out::ChartersRefused { .. }) => now(domain, Output::EngineApplication(other)),
+                application::Out::ProjectMade { .. }
+                | application::Out::Acted { .. }
+                | application::Out::Drained
+                | application::Out::Restarting { .. } => {
+                    unreachable!("application output is held")
+                }
             },
+            Out::Held(Peer::Party(output)) => party_held(domain, decision, output, work),
+            Out::Now(Peer::Party(output)) => now(domain, Output::PartyNow(output)),
+            Out::Held(Peer::Hosting(value)) => hosting_held(decision, value),
+            Out::Now(Peer::Hosting(value)) => hosting_now(domain, value),
+            Out::Held(Peer::Application(value)) => application_held(decision, value),
+            Out::Now(Peer::Account(request)) => now(domain, Output::Account(request)),
             Out::Now(Peer::Host(channel, down)) => {
                 let output = crate::link::delivery(domain, env, channel, down);
                 now(domain, output);
             }
             Out::Held(Peer::Host(channel, down)) => held(decision, crate::link::delivery(domain, env, channel, down)),
-            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
+            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Account(_)) => {
                 unreachable!("engine port output mark")
             }
             Out::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
@@ -294,68 +324,85 @@ fn engine_out(
     }
 }
 
-pub(crate) fn core_out(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Output>,
-    requests: Queue<core::Request>,
-    work: &mut Queue<Work>,
-) {
-    let mut out = Queue::uncapped();
-    engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
-    engine_out(domain, env, decision, out, work);
+fn hosting_held(decision: &mut Decision<Write, Output>, value: Assemble) {
+    match value {
+        Assemble::Claimed(claimed) => child(decision, Released::Hosting(crate::assemble::assemble(*claimed))),
+        Assemble::Answer { .. } => held(decision, Output::Assemble(value)),
+        Assemble::Dropped { .. }
+        | Assemble::Read { .. }
+        | Assemble::Effect { .. }
+        | Assemble::Refused { .. }
+        | Assemble::NoteBusy { .. } => unreachable!("host output is now"),
+    }
 }
 
-fn core_request(
-    domain: &mut Domain,
-    decision: &mut Decision<Write, Output>,
-    request: core::Request,
-    work: &mut Queue<Work>,
-) {
-    match request {
-        core::Request::Write(core::Write::Wires) => write(domain, decision, Write::Wires),
-        core::Request::Write(core::Write::DropHistory { task }) => {
+fn hosting_now(domain: &mut Domain, value: Assemble) {
+    match value {
+        Assemble::Dropped { .. } => {}
+        Assemble::Read { .. } | Assemble::Effect { .. } | Assemble::Refused { .. } | Assemble::NoteBusy { .. } => {
+            now(domain, Output::Assemble(value));
+        }
+        Assemble::Claimed(_) | Assemble::Answer { .. } => unreachable!("host output is held"),
+    }
+}
+
+fn application_held(decision: &mut Decision<Write, Output>, value: application::Out) {
+    match value {
+        application::Out::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
+        other @ (application::Out::Drained | application::Out::Restarting { .. } | application::Out::Acted { .. }) => {
+            held(decision, Output::EngineApplication(other));
+        }
+        application::Out::Numbered { .. }
+        | application::Out::Start { .. }
+        | application::Out::Refused { .. }
+        | application::Out::RequestRefused { .. }
+        | application::Out::RestoreRefused
+        | application::Out::BriefFailed { .. }
+        | application::Out::Workers(_)
+        | application::Out::Providers(_)
+        | application::Out::Catalogue { .. }
+        | application::Out::Indexed { .. }
+        | application::Out::Recalled { .. }
+        | application::Out::NotesRefused { .. }
+        | application::Out::RecipesMoved { .. }
+        | application::Out::ChartersRefused { .. } => unreachable!("application output is now"),
+    }
+}
+
+fn store_write(domain: &mut Domain, decision: &mut Decision<Write, Output>, stored: store::Write) {
+    match stored {
+        store::Write::Wires => write(domain, decision, Write::Wires),
+        store::Write::DropHistory { task } => {
             write(domain, decision, Write::DropHistory { task });
         }
-        core::Request::Write(core::Write::DropTranscript { task }) => {
+        store::Write::DropTranscript { task } => {
             write(domain, decision, Write::DropTranscript { task });
         }
-        core::Request::Write(core::Write::CopySettingsRevision(number)) => {
+        store::Write::CopySettingsRevision(number) => {
             write(domain, decision, Write::CopySettingsRevision(number));
         }
-        core::Request::Write(core::Write::Save(record)) => {
+        store::Write::Save(record) => {
             write(domain, decision, Write::Save(Record::Core(record)));
         }
-        core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
-        core::Request::Held(value) => core_held(domain, decision, *value, work),
-        core::Request::Now(value) => core_now(domain, *value),
-        core::Request::Ask { connector: _, ask } => core_ask(ask),
-        core::Request::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
+        store::Write::Erase(key) => write(domain, decision, Write::Erase(Key::Core(key))),
     }
 }
-fn core_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value: core::Held, work: &mut Queue<Work>) {
-    if let core::Held::PublicRead { .. } = value {
-        return;
-    }
-    if let core::Held::PublicWait { read } = value {
-        child(decision, Released::Core(core::Event::PublicDurable { read }));
-        return;
-    }
-    if let core::Held::Store(_) = value {
-        unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)")
-    }
 
-    if let core::Held::ApplicationDelivery { watcher, connector, subject } = value {
+fn party_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value: party::Out, work: &mut Queue<Work>) {
+    if let party::Out::PublicRead { .. } = value {
+        return;
+    }
+    if let party::Out::ApplicationDelivery { watcher, connector, subject } = value {
         let document = crate::client_documents::take(domain, connector, subject);
         held(decision, Output::ApplicationDocument { watcher, document });
         return;
     }
-    if let core::Held::ApplicationWatchEnded { watcher, connector, subject, why } = value {
+    if let party::Out::ApplicationWatchEnded { watcher, connector, subject, why } = value {
         crate::client_documents::forget(connector, subject, work);
-        held(decision, Output::Core(core::Held::WatchEnded { watcher, why }));
+        held(decision, Output::Party(party::Out::WatchEnded { watcher, why }));
         return;
     }
-    if let core::Held::Applied { to, connector, token } = value {
+    if let party::Out::Applied { to, connector, token } = value {
         assert!(connector == jig_ops_domain_connectors::number(Connector::Infrastructure), "application request owner");
         let outcome = domain
             .infrastructure
@@ -364,37 +411,7 @@ fn core_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value:
         held(decision, Output::Application { to, outcome });
         return;
     }
-    if let core::Held::Claimed(claimed) = value {
-        child(decision, Released::Hosting(Hosting::Assembled(crate::assemble::assemble(*claimed))));
-        return;
-    }
-    if let core::Held::CallAnswer { .. }
-    | core::Held::Read { .. }
-    | core::Held::Delivery { .. }
-    | core::Held::WatchEnded { .. }
-    | core::Held::PeopleReply { .. }
-    | core::Held::CarriedUnused { .. }
-    | core::Held::NeedArrived { .. }
-    | core::Held::Result { .. }
-    | core::Held::Drained
-    | core::Held::Restarting { .. }
-    | core::Held::SourceSignedOut { .. }
-    | core::Held::NotesWritten { .. }
-    | core::Held::NotesDeleted { .. }
-    | core::Held::Acted { .. } = value
-    {
-        held(decision, Output::Core(value));
-        return;
-    }
-    unreachable!("connector releases cross the engine port: {value:?}");
-}
-
-// The remaining core asks are outside the connectors' port.
-fn core_ask(ask: core::Ask) {
-    if let core::Ask::Providers(_) | core::Ask::Workers(_) | core::Ask::Catalogue { .. } = ask {
-        return;
-    }
-    unreachable!("connector asks cross the engine port: {ask:?}");
+    held(decision, Output::Party(value));
 }
 
 fn infrastructure_out(
@@ -461,14 +478,17 @@ fn observability_out(
             }
         }
         O::WatchInterest { task, subscription, topic } => {
-            work.push(Work::Core(core::Event::Tasks(tasks::Event::SubscribeTopic {
-                reply_to: ReplyTo::new(Token::new(subscription)),
-                task,
-                subscription: tasks::Subscription {
-                    number: subscription,
-                    kind: tasks::SubscriptionKind::Topic { connector: number, topic },
-                },
-            })));
+            work.push(Work::Engine(In::Connector(
+                jig::Connector(number),
+                jig::Up::Topics(jig::topics::Up::Subscribe {
+                    reply: ReplyTo::new(Token::new(subscription)),
+                    task,
+                    subscription: jig::topics::Subscription {
+                        number: subscription,
+                        kind: jig::ops::SubscriptionKind::Topic { connector: number, topic },
+                    },
+                }),
+            )));
         }
         O::AssociationRefused { task, step, reason } => {
             held(decision, Output::IncidentAssociationRefused { task, step, reason });
@@ -477,28 +497,5 @@ fn observability_out(
             environment: service.environment,
             name: service.name,
         })),
-    }
-}
-
-fn core_now(domain: &mut Domain, value: core::Now) {
-    match value {
-        core::Now::RequestRefused { .. } | core::Now::BriefFailed { .. } | core::Now::DropAssignment { .. } => {}
-        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host work crosses the engine port"),
-        core::Now::RestoreRefused => {
-            assert!(domain.engine.core().start_failure().is_some(), "a refused row records its start failure");
-        }
-        other @ (core::Now::EffectAnswer { .. }
-        | core::Now::Read { .. }
-        | core::Now::NoteBusy { .. }
-        | core::Now::SettledCallRefused { .. }
-        | core::Now::SignInRefused { .. }
-        | core::Now::WatchRefused { .. }
-        | core::Now::Account(_)
-        | core::Now::RunText { .. }
-        | core::Now::NotesIndexed { .. }
-        | core::Now::NotesRecalled { .. }
-        | core::Now::NotesRefused { .. }
-        | core::Now::RecipesMoved { .. }
-        | core::Now::ProjectChartersRefused { .. }) => now(domain, Output::Now(other)),
     }
 }

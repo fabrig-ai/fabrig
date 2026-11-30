@@ -182,7 +182,6 @@ pub fn limits() -> engine::Limits {
         transcript_memory: u64::MAX,
         watermark: engine::default_watermark(&journal),
         public_watermark: (engine::default_watermark(&journal)).checked_div(2).expect("half the watermark"),
-        public_reads: 0,
         public: jig_domain_core::PublicIndexLimits::OFF,
         retention: jig_domain_core::RetentionLimits {
             turns: Duration::from_secs(14 * 86_400),
@@ -349,6 +348,7 @@ pub fn config(seed: u64) -> engine::Config {
             grants: Box::new([]),
             kinds: Box::default(),
             defaults: jig_domain_core::settings::Defaults {
+                brought: Box::new([]),
                 limits: Box::default(),
                 providers: Box::new([provider_setting()]),
                 workers: Box::new([jig_domain_core::settings::WorkerSetting {
@@ -1214,7 +1214,6 @@ impl World {
             | Delivery::PartLoad { .. }
             | Delivery::EngineStore(_)
             | Delivery::Public { .. }
-            | Delivery::PublicWait { .. }
             | Delivery::Document { .. }
             | Delivery::WatchEnded { .. }
             | Delivery::Restarting { .. }
@@ -1224,7 +1223,6 @@ impl World {
                 panic!("unexpected walking delivery {delivery:?}")
             }
             Delivery::Resume(_)
-            | Delivery::Fleet(_)
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::MoveStanding { .. }

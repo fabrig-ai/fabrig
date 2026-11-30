@@ -146,6 +146,7 @@ fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
                                 matched: 0,
                                 away: false,
                             }),
+                            facts: None,
                         };
                         family(
                             root,

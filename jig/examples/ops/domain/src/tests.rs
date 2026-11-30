@@ -6,6 +6,7 @@ use crate::{Config, Domain, Event, Limits, Output, Released, Store, release, ste
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_core::engine::{host as port, store as engine_store};
 use jig_domain_link as host;
 use jig_domain_link::{Form, Scheme};
@@ -160,7 +161,7 @@ fn admission_precedes_a_connectors_change_and_its_outputs_wait_for_the_commit() 
 
 #[test]
 fn a_resumed_core_load_leaves_once_in_held_order() {
-    use core::engine::{In, store};
+    use core::engine::store;
     use jig_domain_notes as notes;
 
     const PROJECT: u32 = 1;
@@ -168,10 +169,10 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut full = env.with(env.limits.core);
     full.limits.load_slots = 0;
     let mut blocked = Queue::uncapped();
-    core::engine::step(
+    crate::test_support::step_core_for_test(
         &mut domain.engine,
         &full,
-        In::Core(core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT })),
+        core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT }),
         &mut blocked,
     );
     assert!(blocked.is_empty(), "the notes page waits for load room");
@@ -179,13 +180,15 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = domain.journal.decide();
     let mut requests = Queue::uncapped();
     requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(core::Request::ProjectMade { project: 2 });
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 2 }))));
     let resumed = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
     for request in resumed.into_boxed() {
         requests.push(request);
     }
-    requests.push(core::Request::ProjectMade { project: 3 });
-    crate::route::core_out(&mut domain, &env, &mut decision, requests, &mut Queue::uncapped());
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
+    let mut out = Queue::uncapped();
+    core::engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+    crate::route::engine_out(&mut domain, &env, &mut decision, out, &mut Queue::uncapped());
     domain.journal.accept(decision);
 
     let before = take(&mut domain, &env);
@@ -318,10 +321,10 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 }
             }
             Output::ConnectorLoad(_)
-            | Output::CoreLoad(_)
             | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
+            | Output::Party(_)
+            | Output::PartyNow(_)
+            | Output::Account(_)
             | Output::Observability(_)
             | Output::Infrastructure(_)
             | Output::ApplicationDocument { .. }
@@ -331,7 +334,9 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
             | Output::Read { .. }
             | Output::Host { .. }
             | Output::ToChild(_)
+            | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
+            | Output::Assemble(_)
             | Output::Stop => panic!("one initial commit"),
         }
     }
@@ -354,10 +359,8 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
     for _ in 0..64_u32 {
         for output in take(&mut domain, &env) {
             match output {
-                Output::Now(core::Now::Account(accounts::Request::Signing(accounts::Signing::Restored))) => {}
-                Output::Now(core::Now::Account(accounts::Request::Component(accounts::ToComponent::Want {
-                    account,
-                }))) => {
+                Output::Account(accounts::Request::Signing(accounts::Signing::Restored)) => {}
+                Output::Account(accounts::Request::Component(accounts::ToComponent::Want { account })) => {
                     assert_eq!(account, 1);
                 }
                 Output::Store(engine_store::Out::Load {
@@ -386,10 +389,10 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 Output::Commit { number, .. } => {
                     step(&mut domain, &env, Event::Store(Store::Committed { number, fill: 0 }));
                 }
-                other @ (Output::CoreLoad(_)
-                | Output::Store(_)
-                | Output::Core(_)
-                | Output::Now(_)
+                other @ (Output::Store(_)
+                | Output::Party(_)
+                | Output::PartyNow(_)
+                | Output::Account(_)
                 | Output::Observability(_)
                 | Output::Infrastructure(_)
                 | Output::ApplicationDocument { .. }
@@ -398,7 +401,9 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 | Output::IncidentAssociationRefused { .. }
                 | Output::Read { .. }
                 | Output::Host { .. }
+                | Output::EngineApplication(_)
                 | Output::ProjectMade { .. }
+                | Output::Assemble(_)
                 | Output::Stop) => panic!("empty restart has no other work: {other:?}"),
             }
         }
@@ -473,10 +478,10 @@ fn settle_with_core_rows(
                     });
                     step(domain, env, Event::Store(Store::Engine(core::engine::store::In::Loaded { load, result })));
                 }
-                other @ (Output::CoreLoad(_)
-                | Output::Store(_)
-                | Output::Core(_)
-                | Output::Now(_)
+                other @ (Output::Store(_)
+                | Output::Party(_)
+                | Output::PartyNow(_)
+                | Output::Account(_)
                 | Output::Observability(_)
                 | Output::Infrastructure(_)
                 | Output::ApplicationDocument { .. }
@@ -485,7 +490,9 @@ fn settle_with_core_rows(
                 | Output::IncidentAssociationRefused { .. }
                 | Output::Read { .. }
                 | Output::Host { .. }
+                | Output::EngineApplication(_)
                 | Output::ProjectMade { .. }
+                | Output::Assemble(_)
                 | Output::Stop) => seen.push(other).unwrap(),
             }
         }
@@ -546,7 +553,6 @@ fn worker_hello() -> Event {
 }
 
 fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
-    use jig_domain_people as people;
     let (mut domain, env) = fixture();
     step(&mut domain, &env, Event::Restart { pending: false });
     let records = jig_test_profile::fixtures::account_rows(&jig_test_profile::config(17).core.settings.llm_providers);
@@ -558,67 +564,37 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     settle_with_core_rows(&mut domain, &env, items.into_boxed());
     step(&mut domain, &env, worker_hello());
     settle(&mut domain, &env);
+    step(
+        &mut domain,
+        &env,
+        Event::Engine(core::engine::In::Application(application::In::Period {
+            project: 1,
+            period: 1,
+            budget: 1000,
+            next: None,
+        })),
+    );
+    settle(&mut domain, &env);
     for event in [
-        core::Event::Period { project: 1, period: 1, budget: 1000, next: None },
-        core::Event::Account(accounts::Event::Want),
-        core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        Event::Engine(core::engine::In::Account(accounts::Event::Want)),
+        Event::Engine(core::engine::In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
             valid: Duration::from_secs(60),
-        })),
+        }))),
     ] {
-        step(&mut domain, &env, Event::Core(event));
+        step(&mut domain, &env, event);
         settle(&mut domain, &env);
     }
-    step(
-        &mut domain,
-        &env,
-        Event::Core(core::Event::SignIn {
-            until: None,
-            held: None,
-            reply_to: skein_lib::ReplyTo::new(Token::new(101)),
-            identity: people::Identity {
-                key: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
-                login: b"person".as_ref().into(),
-                name: b"Person".as_ref().into(),
-            },
-        }),
-    );
-    let signed = settle(&mut domain, &env);
-    let mut sign_in = None;
-    for output in signed {
-        match output {
-            Output::Core(core::Held::PeopleReply {
-                reply: people::Reply::SignedIn { sign_in: session, .. }, ..
-            }) => sign_in = Some(session),
-            Output::Commit { .. }
-            | Output::ConnectorLoad(_)
-            | Output::CoreLoad(_)
-            | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
-            | Output::Observability(_)
-            | Output::Infrastructure(_)
-            | Output::ApplicationDocument { .. }
-            | Output::ApplicationRead { .. }
-            | Output::Application { .. }
-            | Output::IncidentAssociationRefused { .. }
-            | Output::Read { .. }
-            | Output::Host { .. }
-            | Output::ToChild(_)
-            | Output::ProjectMade { .. }
-            | Output::Stop => {}
-        }
-    }
-    let sign_in = sign_in.expect("signed in");
+    let sign_in = chat_sign_in(&mut domain, &env);
     if unencodable {
         domain.charter_endpoints = Box::new([]);
     }
     step(
         &mut domain,
         &env,
-        Event::Core(core::Event::Act {
+        Event::Party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = chat_request(&env.limits.core, b"find the incident");
                 jig_domain_contract::ops::Act {
@@ -638,6 +614,54 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     );
     let outputs = settle(&mut domain, &env);
     (domain, env, outputs)
+}
+
+fn chat_sign_in(domain: &mut Domain, env: &Env<Limits>) -> u64 {
+    use jig_domain_people as people;
+    step(
+        domain,
+        env,
+        Event::Party(core::engine::party::In::SignIn {
+            until: None,
+            held: None,
+            reply_to: skein_lib::ReplyTo::new(Token::new(101)),
+            identity: people::Identity {
+                key: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
+                login: b"person".as_ref().into(),
+                name: b"Person".as_ref().into(),
+            },
+        }),
+    );
+    let signed = settle(domain, env);
+    let mut sign_in = None;
+    for output in signed {
+        match output {
+            Output::Party(core::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in: session, .. },
+                ..
+            }) => sign_in = Some(session),
+            Output::Commit { .. }
+            | Output::ConnectorLoad(_)
+            | Output::Store(_)
+            | Output::Party(_)
+            | Output::PartyNow(_)
+            | Output::Account(_)
+            | Output::Observability(_)
+            | Output::Infrastructure(_)
+            | Output::ApplicationDocument { .. }
+            | Output::ApplicationRead { .. }
+            | Output::Application { .. }
+            | Output::IncidentAssociationRefused { .. }
+            | Output::Read { .. }
+            | Output::Host { .. }
+            | Output::ToChild(_)
+            | Output::EngineApplication(_)
+            | Output::ProjectMade { .. }
+            | Output::Assemble(_)
+            | Output::Stop => {}
+        }
+    }
+    sign_in.expect("signed in")
 }
 
 /// A relayed call name in smith's big-endian channel record.
@@ -690,7 +714,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             holdings: Box::new([people::Holding { person: 1, role: people::Role::Observer }]),
         },
     ] {
-        step(&mut domain, &env, Event::Core(core::Event::People(people::Event::Restore { record })));
+        step(&mut domain, &env, Event::CoreForTest(core::Event::People(people::Event::Restore { record })));
         let initial = settle(&mut domain, &env);
         assert!(initial.is_empty(), "restore outputs: {initial:?}");
     }
@@ -713,6 +737,13 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
                 load_percent: 10,
                 load: Box::new([]),
             },
+        })),
+    );
+    step(
+        &mut domain,
+        &env,
+        Event::Observability(observability::Event::System(observability::SystemEvent::HealthChanged {
+            service: service.clone(),
         })),
     );
     assert!(take(&mut domain, &env).is_empty());
@@ -776,10 +807,10 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             }
             Output::Commit { .. }
             | Output::ConnectorLoad(_)
-            | Output::CoreLoad(_)
             | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
+            | Output::Party(_)
+            | Output::PartyNow(_)
+            | Output::Account(_)
             | Output::Observability(_)
             | Output::Infrastructure(_)
             | Output::Application { .. }
@@ -787,7 +818,9 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             | Output::Read { .. }
             | Output::Host { .. }
             | Output::ToChild(_)
+            | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
+            | Output::Assemble(_)
             | Output::Stop => {}
         }
     }
@@ -806,7 +839,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
     let refused = take(&mut domain, &env);
     let mut ended = false;
     for output in refused {
-        if let Output::Core(core::Held::WatchEnded { watcher, why }) = output {
+        if let Output::Party(core::engine::party::Out::WatchEnded { watcher, why }) = output {
             assert_eq!(watcher, Token::new(503));
             assert_eq!(why, jig_domain_views::End::Gone);
             ended = true;
@@ -882,7 +915,7 @@ fn stopping_ignores_the_starts_mark_continuations() {
     step(&mut domain, &env, Event::Restart { pending: false });
     let continuation =
         start::drive(&mut domain, &env, &mut skein_lib::Map::uncapped(), true).expect("the durable Wires continuation");
-    step(&mut domain, &env, Event::Core(core::Event::Stopping));
+    step(&mut domain, &env, Event::Engine(core::engine::In::Application(application::In::Stopping)));
     settle(&mut domain, &env);
     for event in [start::switched(), Event::Released(Released::Resume(continuation))] {
         step(&mut domain, &env, event);
@@ -905,7 +938,7 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     step(
         &mut domain,
         &env,
-        Event::Core(core::Event::Tasks(tasks::Event::Subscribe {
+        Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
             reads_project: false,
             reply_to: ReplyTo::new(Token::new(SUBSCRIPTION)),
             task: CHAT,

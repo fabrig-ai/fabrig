@@ -18,7 +18,7 @@ use temper_client_domain::{
     },
 };
 
-/// One milestone links its top line, strip and headline to its task (home.md, 1, Goals).
+/// One milestone links its top line, strip and headline to its task (client/pages/work.md, 1).
 pub(crate) fn row(
     b: &mut Builder,
     words: &Words,
@@ -28,12 +28,7 @@ pub(crate) fn row(
     goals: &Goals,
     names: &Names<'_>,
 ) {
-    let mut needing = List::uncapped();
-    for goal in &milestone.goals {
-        if goals.needs_person(goal.chip.task) {
-            needing.push(goal.chip.task).expect("held goals fit");
-        }
-    }
+    let needing = needing(milestone, goals);
     let lines = milestone.goals.as_slice();
     let totals = milestone.totals.as_ref();
     let state = milestones::state(line, lines, totals, goals.needs_person(line.chip.task));
@@ -99,6 +94,16 @@ pub(crate) fn row(
     b.close();
 }
 
+pub(super) fn needing(milestone: &Milestone, goals: &Goals) -> List<u64> {
+    let mut needing = List::with_capacity(milestone.goals.len());
+    for goal in &milestone.goals {
+        if goals.needs_person(goal.chip.task) {
+            needing.push(goal.chip.task).expect("held goals fit");
+        }
+    }
+    needing
+}
+
 pub(crate) fn state_word(words: &Words, state: State) -> (Box<[u8]>, Style) {
     let (word, style) = match state {
         State::Closed => (Word::GoalClosed, look::GOALS_STATE_CLOSED),
@@ -135,20 +140,8 @@ pub(crate) fn strip(b: &mut Builder, words: &Words, goals: &[c::TaskLine], needi
     let segments = milestones::strip(goals, needing);
     let name = words.say(Word::GoalsBarCount, &[Hole::Number(count.done), Hole::Number(count.total)]);
     if words.shell == Shell::Terminal {
-        let mut marks = List::uncapped();
-        for segment in &segments {
-            let mark = match segment.mark {
-                Mark::Done => "■",
-                Mark::Needs | Mark::Live => "▒",
-                Mark::Waits => "□",
-                Mark::Failed => "×",
-            };
-            for byte in mark.as_bytes() {
-                marks.push(*byte).expect("held segments fit");
-            }
-        }
         b.open(Role::Paragraph);
-        b.text(Run::Plain, &bytes::concat(&[marks.as_slice(), b" ", &name]));
+        b.text(Run::Plain, &bytes::concat(&[&strip_marks(segments.as_slice()), b" ", &name]));
         b.close();
         return;
     }
@@ -175,6 +168,21 @@ pub(crate) fn strip(b: &mut Builder, words: &Words, goals: &[c::TaskLine], needi
     }
     b.close();
 }
+pub(super) fn strip_marks(segments: &[milestones::Segment]) -> Box<[u8]> {
+    let mut marks = List::uncapped();
+    for segment in segments {
+        let mark = match segment.mark {
+            Mark::Done => "■",
+            Mark::Needs | Mark::Live => "▒",
+            Mark::Waits => "□",
+            Mark::Failed => "×",
+        };
+        for byte in mark.as_bytes() {
+            marks.push(*byte).expect("held segments fit");
+        }
+    }
+    marks.into_boxed()
+}
 fn milestones_id(line: &c::TaskLine) -> Option<&[u8]> {
     temper_client_domain::pages::goals::id(line.chip.title.bytes())
 }
@@ -186,6 +194,12 @@ fn name(line: &c::TaskLine) -> Box<[u8]> {
 }
 fn noun(words: &Words, total: u64) -> Box<[u8]> {
     words.say(if total == 1 { Word::MsGoalOne } else { Word::MsGoalMany }, &[])
+}
+pub(super) fn work_count(words: &Words, count: Count) -> Box<[u8]> {
+    words.say(
+        Word::MsGoals,
+        &[Hole::Number(count.done), Hole::Number(count.total), Hole::Name(noun(words, count.total))],
+    )
 }
 fn sentence(words: &Words, count: Count) -> Box<[u8]> {
     let noun = Hole::Name(noun(words, count.total));
@@ -207,6 +221,28 @@ fn reds_owed(words: &Words, sentence: Box<[u8]>, reds: u32) -> Box<[u8]> {
         words.say(Word::MsRedsOne, &[prefix])
     } else {
         words.say(Word::MsRedsMany, &[prefix, Hole::Number(u64::from(reds))])
+    }
+}
+fn failed_goal(lines: &[c::TaskLine], failed: u32, first: Option<u64>) -> Option<&c::TaskLine> {
+    if failed != 1 {
+        return None;
+    }
+    goal(lines, first?)
+}
+fn running_detail(words: &Words, line: &c::TaskLine, more: u32, report: Option<&[u8]>, names: &Names<'_>) -> Box<[u8]> {
+    let state = temper_client_domain::pages::goals::state(&line.chip, false, report.is_some(), line.delegates_total);
+    let detail = match report {
+        Some(headline) => bytes::copy_of(headline),
+        None => goals::headline(words, line, state, None, names),
+    };
+    if more == 0 {
+        return detail;
+    }
+    let prefix = Hole::Name(bytes::copy_of(without_stop(&detail)));
+    if more == 1 {
+        words.say(Word::MsMoreOne, &[prefix])
+    } else {
+        words.say(Word::MsMoreMany, &[prefix, Hole::Number(u64::from(more))])
     }
 }
 pub(crate) fn headline(
@@ -235,10 +271,7 @@ pub(crate) fn headline(
         HeadlineCase::Closed(count) => words.say(Word::MsClosedSentence, &[Hole::Name(sentence(words, count))]),
         HeadlineCase::Ended { count, failed, first } => {
             let prefix = Hole::Name(bytes::copy_of(without_stop(&sentence(words, count))));
-            if failed == 1
-                && let Some(task) = first
-                && let Some(line) = goal(lines, task)
-            {
+            if let Some(line) = failed_goal(lines, failed, first) {
                 words.say(Word::MsFailedGoal, &[prefix, Hole::Name(name(line))])
             } else {
                 words.say(Word::MsFailedCount, &[prefix, Hole::Number(u64::from(failed))])
@@ -247,22 +280,42 @@ pub(crate) fn headline(
         HeadlineCase::Running { count, goal: task, more } => {
             let first = reds_owed(words, sentence(words, count), headline.reds);
             let Some(line) = goal(lines, task) else { return first };
-            let state =
-                temper_client_domain::pages::goals::state(&line.chip, false, report.is_some(), line.delegates_total);
-            let mut detail = match report {
-                Some(headline) => bytes::copy_of(headline),
-                None => goals::headline(words, line, state, None, names),
-            };
-            if more != 0 {
-                let prefix = Hole::Name(bytes::copy_of(without_stop(&detail)));
-                detail = if more == 1 {
-                    words.say(Word::MsMoreOne, &[prefix])
-                } else {
-                    words.say(Word::MsMoreMany, &[prefix, Hole::Number(u64::from(more))])
-                };
-            }
+            let detail = running_detail(words, line, more, report, names);
             return words.say(Word::MsRunning, &[Hole::Name(first), Hole::Name(name(line)), Hole::Name(detail)]);
         }
     };
     reds_owed(words, first, headline.reds)
+}
+
+/// A Work card's from line already carries the count (client/pages/work.md, 1).
+pub(super) fn work_headline(
+    words: &Words,
+    headline: Headline,
+    lines: &[c::TaskLine],
+    report: Option<&[u8]>,
+    names: &Names<'_>,
+) -> Box<[u8]> {
+    let detail = match headline.case {
+        HeadlineCase::Count(_) => Box::default(),
+        HeadlineCase::Complete(_) => return Box::default(),
+        HeadlineCase::Open(count) => words.say(if count.total == 0 { Word::MsNoGoals } else { Word::MsCardOpen }, &[]),
+        HeadlineCase::Closed(_) => words.say(Word::GoalClosedLine, &[]),
+        HeadlineCase::Ended { failed, first, .. } => match failed_goal(lines, failed, first) {
+            Some(line) => words.say(Word::MsCardFailedGoal, &[Hole::Name(name(line))]),
+            None => words.say(Word::MsCardFailedCount, &[Hole::Number(u64::from(failed))]),
+        },
+        HeadlineCase::Running { goal: task, more, .. } => match goal(lines, task) {
+            Some(line) => {
+                let detail = running_detail(words, line, more, report, names);
+                words.say(Word::MsCardRunning, &[Hole::Name(name(line)), Hole::Name(detail)])
+            }
+            None => Box::default(),
+        },
+    };
+    let reds = match headline.reds {
+        0 => return detail,
+        1 => words.say(Word::AttentionOneRed, &[]),
+        many => words.say(Word::AttentionReds, &[Hole::Name(super::changes::count_named(u64::from(many), words))]),
+    };
+    if detail.is_empty() { reds } else { bytes::concat(&[&reds, b" ", &detail]) }
 }

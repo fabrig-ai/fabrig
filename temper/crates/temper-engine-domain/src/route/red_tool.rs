@@ -1,7 +1,10 @@
 //! A named red write joins its forge mutation and answer (domain/forge/reds.md, 3).
-use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, Work, decide_call, forge, forge_route, host_route};
+use super::{
+    CallAnswer, CallKey, Decision, Domain, Env, Limits, decide_call, forge, forge_route, forge_up, host_route,
+};
 use crate::{RedCall, RedToolAnswer};
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, resources};
 use skein_lib::{List, Queue, ReplyTo};
 
 pub(crate) fn call(
@@ -77,15 +80,18 @@ pub(crate) fn call(
     forge_route::outputs(domain, env, decision, &mut out);
     if let Err(why @ forge::RedRefusal::Full { .. }) = result {
         // The refusal itself is the account; its release belongs to the person.
-        domain.work.push(Work::Tasks(jig_domain_tasks::Event::HoldFrom {
-            task: goal,
-            why: jig_domain_tasks::Hold::Procedure,
-            source: Box::new(jig_domain_tasks::HoldSource::Account {
-                connector: domain.config.forge_connector,
-                entry: None,
-                words: why.words(goal, &red_key),
+        forge_up(
+            domain,
+            Up::Resources(resources::Up::Hold {
+                task: goal,
+                why: jig_domain_tasks::Hold::Procedure,
+                source: Some(Box::new(jig_domain_tasks::HoldSource::Account {
+                    connector: domain.config.forge_connector,
+                    entry: None,
+                    words: why.words(goal, &red_key),
+                })),
             }),
-        }));
+        );
     }
     let reply = forge::RedReply { goal, key: red_key, result };
     decide_call(domain, &env.limits, decision, to, key, CallAnswer::Red(Box::new(RedToolAnswer::Write(reply))));

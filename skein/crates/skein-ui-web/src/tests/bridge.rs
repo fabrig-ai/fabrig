@@ -94,6 +94,7 @@ fn to_page() -> Vec<ToPage> {
         ToPage::Report(Report::StreamPiece { bytes: b"piece\0\xff".as_slice().into() }),
         ToPage::Report(Report::StreamPiece { bytes: Box::from([]) }),
         ToPage::Report(Report::StreamEnded),
+        ToPage::Report(Report::StreamLetGo),
         ToPage::Stamp(Stamp { step: u64::MAX, instant: Time::from_nanos(u64::MAX) }),
         ToPage::Clock(clock(Some(Time::from_nanos(u64::MAX)), true)),
         ToPage::Clock(clock(None, false)),

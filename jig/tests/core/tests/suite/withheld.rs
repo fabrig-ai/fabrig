@@ -6,6 +6,7 @@ use jig_core_world::{
     world::{Boot, Setup, World},
 };
 use jig_domain_contract::ops;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -27,13 +28,13 @@ fn chat() -> (World, u64, u64, u64) {
     world.client_peer = Some(ClientPeer::default());
     let p = support::sign_in(&mut world);
     let (_, q) = support::party(&mut world, b"reader-q", Some((fixtures::PROJECT, people::Role::Member)));
-    world.send(root::Event::Core(core::Event::Period {
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
         project: fixtures::PROJECT,
         period: 1,
         budget: 100,
         next: None,
-    }));
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: jig_domain_link::Hello {
@@ -177,25 +178,29 @@ fn a_turn_is_withheld_from_all_but_its_person() {
 }
 
 fn watch(world: &mut World, signed: u64, task: u64, watcher: u64) -> documents::Run {
-    world.send(root::Event::Core(core::Event::WatchRun {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::WatchRun {
         watcher: Token::new(watcher),
         sign_in: signed,
         task,
         turn: None,
         offset: 0,
-    }));
-    let (_, root::Delivery::Core(core::Held::Delivery { document, .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Delivery { document, .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("opening snapshot")
     else {
         panic!("watch snapshot")
     };
     let documents::Document::Run(run) = *document else { panic!("run snapshot") };
-    world.send(root::Event::Core(core::Event::Delivered { watcher: Token::new(watcher) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        watcher: Token::new(watcher),
+    })));
     let now = std::mem::take(&mut world.client_peer.as_mut().expect("client peer").now);
     for output in now {
-        let core::Now::RunText { watcher: output, .. } = output else { panic!("opening stream") };
+        let core::engine::party::Out::RunText { watcher: output, .. } = output else { panic!("opening stream") };
         assert_eq!(output, Token::new(watcher));
-        world.send(root::Event::Core(core::Event::StreamDelivered { watcher: output }));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered {
+            watcher: output,
+        })));
     }
     run
 }
@@ -217,7 +222,9 @@ fn streams(world: &mut World, tool: &[u8], writing: bool) {
     let output = std::mem::take(&mut world.client_peer.as_mut().expect("client peer").now);
     let mut followers = Vec::new();
     for now in output {
-        let core::Now::RunText { watcher, call, writing: partial, .. } = now else { panic!("live call") };
+        let core::engine::party::Out::RunText { watcher, call, writing: partial, .. } = now else {
+            panic!("live call")
+        };
         let input = if watcher.raw() == 10 || tool == PUBLIC { INPUT } else { b"" };
         if writing {
             assert!(call.is_none());
@@ -227,7 +234,7 @@ fn streams(world: &mut World, tool: &[u8], writing: bool) {
             assert_call(call.as_ref().expect("made call"), tool, input);
         }
         followers.push(watcher.raw());
-        world.send(root::Event::Core(core::Event::StreamDelivered { watcher }));
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered { watcher })));
     }
     followers.sort_unstable();
     assert_eq!(followers, [10, 11]);
@@ -240,16 +247,18 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
     watch(&mut world, p, task, 10);
     watch(&mut world, q, task, 11);
     for (sequence, tool) in [(1, PRIVATE), (2, PUBLIC)] {
-        world.send(root::Event::Core(core::Event::RunInput {
-            run: Token::new(task),
-            attempt: Token::new(attempt),
-            turn: 1,
-            retry: 0,
-            offset: 0,
-            id: Box::new([sequence]),
-            tool: tool.into(),
-            input: INPUT.into(),
-        }));
+        world.send(jig_core_world::peers::piece(
+            Token::new(7),
+            task,
+            attempt,
+            jig_domain_link::Piece {
+                turn: 1,
+                retry: 0,
+                offset: 0,
+                kind: jig_domain_link::LiveKind::Input { call: Box::new([sequence]), tool: tool.into() },
+                bytes: INPUT.into(),
+            },
+        ));
         streams(&mut world, tool, true);
         for (signed, watcher, input) in [(p, 20, INPUT), (q, 21, if tool == PRIVATE { b"" } else { INPUT })] {
             let run = watch(&mut world, signed, task, watcher);
@@ -259,9 +268,11 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
                 tool,
                 input,
             );
-            world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(watcher) }));
+            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+                watcher: Token::new(watcher),
+            })));
         }
-        world.send(root::Event::Core(core::Event::RunText {
+        world.send(root::Event::CoreForTest(core::Event::RunText {
             run: Token::new(task),
             attempt: Token::new(attempt),
             turn: 1,
@@ -286,7 +297,9 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
             let run = watch(&mut world, signed, task, watcher);
             assert_call(run.call.as_ref().expect("current call snapshot"), tool, input);
             assert_call(run.writing.expect("writing snapshot").call.as_ref().expect("made call"), tool, input);
-            world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(watcher) }));
+            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+                watcher: Token::new(watcher),
+            })));
         }
     }
     world.broken();

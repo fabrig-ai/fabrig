@@ -33,6 +33,11 @@ impl Disk {
         self.machine.close(fd);
         Some(value)
     }
+    pub fn directory_exists(&mut self, path: &[u8]) -> bool {
+        let Ok(fd) = self.machine.open(self.root, path, How::DirectoryNoFollow) else { return false };
+        self.machine.close(fd);
+        true
+    }
     pub fn run(&mut self, spawn: &k::Spawn, net: &mut Net, mut input: &[u8]) -> crate::Answer {
         let root = descriptor(self.machine.reopen_root(0));
         let mut held: BTreeSet<_> = [Fd::new(10000), Fd::new(10001), Fd::new(10002), Fd::new(10003)].into();

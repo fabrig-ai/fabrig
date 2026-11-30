@@ -3,6 +3,7 @@ use crate::world::Setup;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_link::{JobBound, JobKind};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -18,12 +19,12 @@ pub fn deployment_event(
     reply: ReplyTo,
     scope: jig_domain_contract::requests::ApplicationScope,
     op: jig_domain_contract::ops::Op,
-) -> core::Event {
+) -> application::In {
     use jig_domain_contract::{
         Connector,
         ops::{Act, Actor},
     };
-    core::Event::Act {
+    application::In::Act {
         act: Box::new(Act::one(
             Actor::Deployment { connector: Connector(connector), key, reply: Some(reply) },
             scope,
@@ -71,7 +72,7 @@ pub const CONNECTOR: u16 = 1;
 /// Sign in an identity without a held request.
 #[must_use]
 pub fn sign_in(reply_to: Token, provider: u16, subject: &[u8], login: &[u8], name: &[u8]) -> root::Event {
-    root::Event::Core(core::Event::SignIn {
+    root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(reply_to),
@@ -80,7 +81,7 @@ pub fn sign_in(reply_to: Token, provider: u16, subject: &[u8], login: &[u8], nam
             login: login.into(),
             name: name.into(),
         },
-    })
+    }))
 }
 
 /// Check the next step of the core's restart script.
@@ -109,7 +110,8 @@ pub fn link(core: &mut core::Core, env: &Env<core::Limits>, out: &mut Queue<core
 pub fn take_workers(out: &mut Queue<core::Request>) {
     for _ in 0..out.len() {
         let request = out.pop().expect("bounded startup outputs");
-        if !matches!(&request, core::Request::Ask { ask: core::Ask::Workers(_) | core::Ask::Providers(_), .. }) {
+        if !matches!(&request, core::Request::Now(now) if matches!(**now, core::Now::Application(application::Out::Workers(_) | application::Out::Providers(_))))
+        {
             out.push(request);
         }
     }
@@ -147,7 +149,7 @@ const HOLDER_REQUEST_BASE: u64 = 8200;
 /// A keyed party request with the caller's reply-token range.
 #[must_use]
 pub fn party_ask(reply_base: u64, sign_in: u64, request: u8, ask: jig_domain_people::PartyIntent) -> root::Event {
-    root::Event::Core(core::Event::Act {
+    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -163,7 +165,7 @@ pub fn party_ask(reply_base: u64, sign_in: u64, request: u8, ask: jig_domain_peo
         }),
         carrying: None,
         models: Box::new([]),
-    })
+    }))
 }
 
 /// Submit a request as the world's signed-in party.
@@ -374,7 +376,7 @@ pub fn second_party(world: &mut crate::world::World, subject: &[u8], role: jig_d
     };
     holdings.retain(|holding| holding.person != person);
     holdings.push(people::Holding { person, role });
-    world.send(jig_test_domain::Event::Core(jig_domain_core::Event::People(people::Event::Roles {
+    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: holdings.into_boxed_slice(),
     })));

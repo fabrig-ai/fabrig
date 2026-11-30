@@ -64,7 +64,7 @@ pub(crate) fn call(
         Err(
             Some(
                 Read::Parts(_)
-                | Read::ChangeFrom { .. }
+                | Read::TaskFacts(_)
                 | Read::GoalWords(_)
                 | Read::ChangeDelegate { .. }
                 | Read::LandHolder(_)

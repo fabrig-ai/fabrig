@@ -16,7 +16,7 @@ fn watched() -> (Peer, [u8; 16], Token) {
 }
 fn sign_out(peer: &mut Peer) -> (Token, skein_lib::ReplyTo) {
     let socket = peer.authenticated_post(b"/jig/v1/sign-out", Box::new([]));
-    let Some(core::Event::People(people::Event::SignOut { reply_to, sign_in })) = peer.take_core() else {
+    let Some(core::engine::party::In::SignOut { reply_to, sign_in }) = peer.take_party() else {
         panic!("sign-out reaches people");
     };
     assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);
@@ -74,7 +74,7 @@ fn signing_out_erases_the_digest_and_refuses_the_token() {
     );
     let retry = peer.authenticated_post(b"/jig/v1/request", Box::new([]));
     assert_eq!(answer(&peer, retry), w::KeyedAnswer::SignedOut);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 #[test]
 fn a_sign_in_whose_record_is_erased_ends_its_stream() {
@@ -91,7 +91,7 @@ fn after_stop_a_new_exchange_is_answered_not_ready() {
     let socket = peer.accepted_post(b"/jig/v1/request", keyed());
     peer.event(Event::Stop);
     assert_eq!(answer(&peer, socket), w::KeyedAnswer::NotReady);
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     assert_eq!(peer.socket_closes(Token::new(99)), 1);
     assert_eq!(peer.closed(), 0);
 }
@@ -111,7 +111,8 @@ fn after_stop_a_read_is_served() {
     record.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("owner bytes");
     let socket = peer.accepted_post(b"/jig/v1/read", bytes.finish());
     peer.event(Event::Stop);
-    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read }) = peer.take_core()
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, sign_in }, read }) =
+        peer.take_party()
     else {
         panic!("read served")
     };
@@ -142,7 +143,7 @@ fn after_stop_a_new_watch_is_ended_as_stopping() {
         Ok(w::OpenAnswer::Admitted)
     );
     assert_eq!(peer.events(stream).last(), Some(&end(1, w::WatchEnd::Stopping)));
-    assert!(peer.take_core().is_none(), "local stopping ending makes no new core watch");
+    assert!(peer.take_party().is_none(), "local stopping ending makes no new core watch");
     assert!(!peer.stream_closed(stream));
 }
 #[test]
@@ -181,7 +182,7 @@ fn abort_drops_a_stream_without_waiting_for_its_last_bytes() {
 fn close_keeps_an_exchange_until_its_released_answer_is_written() {
     let mut peer = signed();
     let socket = peer.authenticated_post(b"/jig/v1/request", keyed());
-    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else { panic!("ask") };
+    let Some(core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else { panic!("ask") };
     let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("ask") };
     peer.event(Event::Close);
     assert_eq!(peer.closed(), 0, "waiting for the released answer");
@@ -212,7 +213,7 @@ fn after_stop_a_sign_in_and_a_sign_out_are_answered_not_ready() {
     assert!(peer.has_digest(fixtures::FIRST_SIGN_IN));
     assert_eq!(peer.digest_kept(), None);
     assert_eq!(peer.printed_link(), link, "no replacement link");
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
 }
 #[test]
 fn after_stop_a_mint_is_refused_not_ready() {
@@ -220,7 +221,7 @@ fn after_stop_a_mint_is_refused_not_ready() {
     peer.event(Event::Stop);
     let exchange = peer.mint(fixtures::application_person());
     assert_eq!(peer.mint_refusal(exchange), Some(MintRefusal::NotReady));
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     assert_eq!(peer.digest_kept(), None);
 }
 #[test]
@@ -230,6 +231,6 @@ fn after_stop_a_pending_mint_commits_nothing() {
     peer.event(Event::Stop);
     peer.answer_signed_in(fixtures::FIRST_SIGN_IN, fixtures::FIRST_PERSON);
     assert_eq!(peer.mint_refusal(exchange), Some(MintRefusal::NotReady));
-    assert!(peer.take_core().is_none());
+    assert!(peer.take_party().is_none());
     assert_eq!(peer.digest_kept(), None);
 }

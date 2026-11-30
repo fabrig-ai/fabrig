@@ -5,6 +5,7 @@ use temper_client_gallery_tool::{print_with, samples};
 #[test]
 #[expect(clippy::too_many_lines, reason = "the print walk checks every sample and its shared bundle")]
 fn print_writes_every_page_and_the_bundle() {
+    const HREF: &str = "href=\"";
     let scratch = Scratch::new("temper-client-gallery-print");
     let out = scratch.path().join("gallery");
     fs::create_dir_all(&out).expect("previous gallery");
@@ -39,13 +40,21 @@ fn print_writes_every_page_and_the_bundle() {
     for file in ["skein-ui.css", "temper.css", "task-pages.css"] {
         assert!(bundle.join(&digest).join(file).is_file(), "bundled {file}");
     }
+    // Keep both multiplicity and position without rescanning the index for each sample.
+    let mut indexed = BTreeMap::new();
+    for (at, _) in index.match_indices(HREF) {
+        if let Some((href, _)) = index[at + HREF.len()..].split_once('"') {
+            let (_, count) = indexed.entry(href).or_insert((at, 0_usize));
+            *count += 1;
+        }
+    }
     let mut position = 0;
     for sample in samples::samples() {
-        let link = format!("href=\"{}.html\"", sample.name);
-        assert_eq!(index.matches(&link).count(), 1, "one link for {}", sample.name);
-        let at = index.find(&link).expect("index link");
+        let link = format!("{}.html", sample.name);
+        let &(at, count) = indexed.get(link.as_str()).unwrap_or_else(|| panic!("{}: index link", sample.name));
+        assert_eq!(count, 1, "one link for {}", sample.name);
         assert!(at >= position, "table order");
-        position = at + link.len();
+        position = at + HREF.len() + link.len() + 1;
         let page = fs::read_to_string(out.join(format!("{}.html", sample.name))).expect("sample page");
         let paths = paths[&sample.name];
         assert_eq!(page.matches("data-gallery-narrow=\"\"").count(), paths, "{}: narrow paths", sample.name);
@@ -62,8 +71,14 @@ fn print_writes_every_page_and_the_bundle() {
             sample.name
         );
         let night = sample.name.starts_with("night-");
-        assert_eq!(page.contains("<html lang=\"en\" data-night>"), night, "{}: night attribute", sample.name);
-        assert_eq!(page.contains("<html lang=\"en\">"), !night, "{}: day root", sample.name);
+        let mut night_root = false;
+        let mut day_root = false;
+        for (at, _) in page.match_indices("<html ") {
+            night_root |= page[at..].starts_with("<html lang=\"en\" data-night>");
+            day_root |= page[at..].starts_with("<html lang=\"en\">");
+        }
+        assert_eq!(night_root, night, "{}: night attribute", sample.name);
+        assert_eq!(day_root, !night, "{}: day root", sample.name);
         if matches!(sample.address, temper_client_domain::Address::Welcome { .. }) {
             assert!(page.contains("class=\"temper-top\""), "welcome has a top bar");
             assert!(!page.contains("temper-menu"), "welcome has no menu");

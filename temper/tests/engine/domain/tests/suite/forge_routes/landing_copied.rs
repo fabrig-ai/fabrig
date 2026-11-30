@@ -16,17 +16,20 @@ enum Policy {
     WithoutDeleteBranch,
 }
 
-fn copied_authority(value: &mut authority::Authority, policy: Policy) {
+fn copied_authority(value: &mut authority::Authority, policy: Policy, brought: &[authority::Executor]) {
     value.delegation.kinds = value
         .delegation
         .kinds
         .iter()
         .copied()
-        .filter(|kind| match kind {
-            authority::Executor::Charter(number) => [1, 2, 4, 5, 9, 11, 12, 13, 14, 15, 16].contains(number),
-            authority::Executor::Procedure(number) => [2, 3, 4, 6].contains(number),
-            authority::Executor::Job(number) => [3, 4].contains(number),
-            authority::Executor::Role(number) => [0, 1, 2].contains(number),
+        .filter(|kind| {
+            brought.contains(kind)
+                || match kind {
+                    authority::Executor::Charter(number) => [1, 2, 4, 5, 9, 11, 12, 13, 14, 15, 16].contains(number),
+                    authority::Executor::Procedure(number) => [2, 3, 4, 6].contains(number),
+                    authority::Executor::Job(number) => [3, 4].contains(number),
+                    authority::Executor::Role(number) => [0, 1, 2].contains(number),
+                }
         })
         .collect();
     value.grants = value.grants.iter().filter(|grant| copied_grant(grant, policy)).cloned().collect();
@@ -39,11 +42,12 @@ fn copied_grant(grant: &authority::Grant, policy: Policy) -> bool {
 
 fn copied_policy(defaults: &s::Defaults, policy: Policy) -> jig_domain_core::ConfiguredPolicy {
     let mut copy = defaults.policies.get(&1).expect("stock policy").clone();
-    copied_authority(&mut copy.policy.ceiling, policy);
+    // Model a project whose policy already holds the running release's delegation.
+    copied_authority(&mut copy.policy.ceiling, policy, &defaults.brought);
     copy.policy.projections =
         copy.policy.projections.iter().filter(|grant| copied_grant(grant, policy)).cloned().collect();
     for role in &mut copy.policy.roles {
-        copied_authority(&mut role.authority, policy);
+        copied_authority(&mut role.authority, policy, &defaults.brought);
     }
     copy
 }

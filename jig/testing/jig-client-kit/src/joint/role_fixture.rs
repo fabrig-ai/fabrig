@@ -99,7 +99,10 @@ fn roles(driver: &mut Driver, now: Time, wall: Wall) {
     driver.send(
         now,
         wall,
-        jig_test_domain::Event::Core(jig_domain_core::Event::People(people::Event::Roles { project: 1, holdings })),
+        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
+            project: 1,
+            holdings,
+        })),
     );
 }
 

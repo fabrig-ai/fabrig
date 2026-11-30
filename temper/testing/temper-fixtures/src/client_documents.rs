@@ -115,9 +115,19 @@ pub fn goal_part(report: Option<(&[u8], Wall)>, milestone: Option<u64>) -> c::Ro
 
 /// A goal part with the forge's branch-hold fact.
 pub fn goal_part_with_branch(report: Option<(&[u8], Wall)>, milestone: Option<u64>, own_branch: bool) -> c::RowPart {
+    goal_part_with_attention(report, milestone, own_branch, None)
+}
+
+/// A goal row with a supplied attention fact.
+pub fn goal_part_with_attention(
+    report: Option<(&[u8], Wall)>,
+    milestone: Option<u64>,
+    own_branch: bool,
+    attention: Option<temper_client_protocol_wire::v1::Attention>,
+) -> c::RowPart {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let report = report.map(|(headline, at)| w::GoalReport { headline: headline.into(), at: at.as_nanos() });
-    let part = w::GoalPart { report, milestone, own_branch, attention: None };
+    let part = w::GoalPart { report, milestone, own_branch, attention };
     let mut writer = skein_lib::Writer::new(
         part.measure(&temper_client_protocol_wire::v1::CEILINGS)
             .expect("within ceilings")

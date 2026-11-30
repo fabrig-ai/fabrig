@@ -337,7 +337,7 @@ fn another_requester(world: &mut jig_core_world::world::World) -> u64 {
         panic!("second signed in")
     };
     let second = world.sign_in.replace(first).expect("second session");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([
             people::Holding { person: OWNER, role: people::Role::Owner },
@@ -434,7 +434,7 @@ fn send_party_act(
     let sign_in = world.sign_in.expect("signed in party");
     let by = Actor::Party { sign_in, key: [key; 16], reply: ReplyTo::new(Token::new(99_001)) };
     let act = Act { by, scope: people::ApplicationScope::Project(PROJECT), ops, compound };
-    world.send(root::Event::Core(core::Event::Act { act: Box::new(act), carrying: None, models: Box::new([]) }));
+    world.send(root::Event::CoreForTest(core::Event::Act { act: Box::new(act), carrying: None, models: Box::new([]) }));
 }
 
 fn answer_key(key: u8) -> root::Key {

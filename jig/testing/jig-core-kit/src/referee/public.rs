@@ -26,6 +26,7 @@ struct Admission {
 }
 #[derive(Clone, Debug, Default)]
 pub struct Referee {
+    observing: bool,
     rows: BTreeMap<root::Key, root::Record>,
     pending: BTreeMap<Token, Admission>,
     retained: BTreeSet<u64>,
@@ -39,6 +40,10 @@ fn token(reply: &mut ReplyTo) -> Token {
     token
 }
 impl Referee {
+    pub(crate) fn observe(&mut self) {
+        self.observing = true;
+    }
+
     /// Observe a root input and the backlog before that input changes anything.
     pub fn input(&mut self, event: &mut root::Event, backlog: u64, limits: root::Limits) {
         self.public_step = false;
@@ -59,14 +64,13 @@ impl Referee {
                 }
             }
         }
-        if let root::Event::Core(core::Event::PublicRead { reply, read }) = event {
+        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead { reply, read })) = event
+        {
             self.public_step = true;
             let pending = Admission {
                 read: *read,
                 tasks: self.members(read.project, limits.core.public),
-                blocked: backlog >= u64::from(limits.public_watermark)
-                    || self.pending.values().filter(|read| !read.blocked).count()
-                        >= usize::try_from(limits.public_reads).expect("read limit"),
+                blocked: backlog >= u64::from(limits.public_watermark),
             };
             assert!(self.pending.insert(token(reply), pending).is_none(), "distinct public replies");
         }
@@ -102,7 +106,9 @@ impl Referee {
             }
             self.endings(&previous, writes, limits.core.public);
         }
-        if let root::Request::Deliver(root::Delivery::Core(core::Held::PublicRead { reply, answer })) = output {
+        if let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::PublicRead { reply, answer })) =
+            output
+        {
             let pending =
                 self.pending.remove(&token(reply)).expect("public terminal was admitted or refused at its entrance");
             if pending.blocked && *answer != core::PublicAnswer::Busy {
@@ -348,7 +354,12 @@ impl Referee {
 impl crate::world::World {
     pub fn public_rule_input(&mut self, event: &mut root::Event) {
         let limits = self.env().limits;
-        if limits.public_reads == 0 && !matches!(event, root::Event::Core(core::Event::PublicRead { .. })) {
+        if !self.public_referee.observing
+            && !matches!(
+                event,
+                root::Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead { .. }))
+            )
+        {
             return;
         }
         let backlog = self.domain.journal_mut().backlog();
@@ -356,20 +367,11 @@ impl crate::world::World {
     }
     pub fn public_rule_output(&mut self, output: &mut root::Request) {
         let limits = self.env().limits;
-        if limits.public_reads == 0 && self.public_referee.pending.is_empty() {
+        if !self.public_referee.observing && self.public_referee.pending.is_empty() {
             return;
         }
         self.public_referee.output(output, limits).expect("public referee");
     }
-}
-
-/// Checked between every iteration, including stories with public reading off.
-pub fn check(world: &crate::world::World) {
-    assert!(
-        world.public_referee.pending.values().filter(|read| !read.blocked).count()
-            <= usize::try_from(world.env().limits.public_reads).expect("public read bound"),
-        "public reads have separate bounded room"
-    );
 }
 
 /// Feed independent planted breaches through the same rule used by the world.
@@ -408,7 +410,7 @@ pub fn planted_breaches(
     rule.pending.insert(Token::new(999), blocked);
     caught.push(
         rule.output(
-            &mut root::Request::Deliver(root::Delivery::Core(core::Held::PublicRead {
+            &mut root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::PublicRead {
                 reply: ReplyTo::new(Token::new(999)),
                 answer: core::PublicAnswer::Document { decided: skein_lib::Time::ZERO, document: document.clone() },
             })),

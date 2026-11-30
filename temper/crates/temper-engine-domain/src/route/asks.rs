@@ -213,10 +213,13 @@ pub(super) fn connector_ask(
                     );
                     domain.work.push(Work::Forge(forge::Event::MakingAsked { request, adoption, repository }));
                 } else {
-                    domain.work.push(Work::People(people::Event::Decided {
-                        request,
-                        outcome: people::Outcome::Again(people::Again::Busy),
-                    }));
+                    super::forge_up(
+                        domain,
+                        Up::Lifecycle(lifecycle::Up::Decided {
+                            request,
+                            outcome: people::Outcome::Again(people::Again::Busy),
+                        }),
+                    );
                 }
                 return;
             }
@@ -237,14 +240,20 @@ pub(super) fn connector_ask(
                     );
                     domain.work.push(Work::Forge(forge::Event::Adopt { request: application }));
                 }
-                Some(_) => domain.work.push(Work::People(people::Event::Decided {
-                    request,
-                    outcome: people::Outcome::Again(people::Again::Busy),
-                })),
-                None => domain.work.push(Work::People(people::Event::Decided {
-                    request,
-                    outcome: people::Outcome::refused(people::Refusal::NotOffered),
-                })),
+                Some(_) => super::forge_up(
+                    domain,
+                    Up::Lifecycle(lifecycle::Up::Decided {
+                        request,
+                        outcome: people::Outcome::Again(people::Again::Busy),
+                    }),
+                ),
+                None => super::forge_up(
+                    domain,
+                    Up::Lifecycle(lifecycle::Up::Decided {
+                        request,
+                        outcome: people::Outcome::refused(people::Refusal::NotOffered),
+                    }),
+                ),
             }
         }
         Ask::Effects(effects::Ask::Close { task, root, ending }) => {
@@ -581,36 +590,11 @@ pub(super) fn connector_released(
     }
 }
 
-/// Application routes that are not connector capabilities.
-pub(super) fn application(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: core::Ask) {
-    if let core::Ask::Workers(workers) = ask {
-        assert!(
-            super::now(domain, crate::Request::Worker(crate::WorkerRequest::Settings(workers))),
-            "worker table door reserved"
-        );
-    } else if let core::Ask::Catalogue { models } = ask {
-        domain.catalogue_pending = true;
-        let names = core::settings::model_names(&core::settings::catalogue::rows(&models));
-        assert!(
-            super::now(domain, crate::Request::Store(crate::StoreRequest::Catalogue { names })),
-            "catalogue store door reserved"
-        );
-        assert!(
-            super::now(domain, crate::Request::Party(crate::PartyRequest::Catalogue { models })),
-            "catalogue clients door reserved"
-        );
-    } else if let core::Ask::Providers(providers) = ask {
-        emit(decision, &env.limits, Delivery::Providers(providers));
-    } else {
-        unreachable!("the engine separates connector asks from application asks: {ask:?}")
-    }
-}
-
 #[cfg(test)]
 pub(crate) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, connector: u16, ask: Ask) {
-    let mut requests = skein_lib::Queue::with_capacity(1);
-    requests.push(core::Request::Ask { connector, ask: core::Ask::Connector(ask) });
-    super::route_core_requests(domain, env, decision, requests);
+    let mut outputs = skein_lib::Queue::with_capacity(1);
+    outputs.push(core::engine::Out::Ask(Connector(connector), ask));
+    super::route_engine_requests(domain, env, decision, outputs);
 }
 
 fn step_made(
@@ -642,7 +626,7 @@ fn step_made(
             };
             domain.work.push(Work::Forge(event));
             if relayed.more {
-                domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
             }
         }
     }
@@ -666,8 +650,3 @@ fn release_reason(domain: &Domain, task: u64, ending: &tasks::Ending) -> Option<
         tasks::Ending::Done(_) | tasks::Ending::Failed { .. } => None,
     }
 }
-
-#[cfg(test)]
-// The private routing seam is tested beside the root's world.
-#[path = "../../../../tests/engine/domain/src/catalogue.rs"]
-mod catalogue_tests;

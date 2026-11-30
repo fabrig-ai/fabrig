@@ -452,14 +452,14 @@ impl Judge {
                     world::answer_store(engine, &mut self.store, &mut self.rules, false, Story::Chat, now)?;
                     let engine = engine.service.engine().ok_or("engine")?;
                     if self.store.applied > 0 && self.phase == Phase::New {
-                        engine.parties_in().push(core::Event::Fleet(fleet::Event::Sources {
-                            sources: Box::new([SourceName::new(b"alice").ok_or("name")?]),
-                        }));
+                        engine.scripted_inputs().push(jig_test_domain::Event::CoreForTest(core::Event::Fleet(
+                            fleet::Event::Sources { sources: Box::new([SourceName::new(b"alice").ok_or("name")?]) },
+                        )));
                         self.phase = Phase::Sources;
                     }
                     while let Some(output) = engine.parties_out().pop() {
-                        if let jig_test_service::PartyOutput::Held(jig_test_domain::Delivery::Core(
-                            core::Held::SourceSignedOut { to, result, .. },
+                        if let jig_test_service::PartyOutput::Held(jig_test_domain::Delivery::Party(
+                            core::engine::party::Out::SourceSignedOut { to, result, .. },
                         )) = output
                         {
                             {
@@ -478,11 +478,13 @@ impl Judge {
                     }
                     if !self.states.is_empty() && self.phase == Phase::Sources {
                         if self.sign_out {
-                            engine.parties_in().push(core::Event::Fleet(fleet::Event::SignOut {
-                                to: ReplyTo::new(Token::new(700)),
-                                channel: Token::new(1),
-                                name: SourceName::new(b"alice").ok_or("name")?,
-                            }));
+                            engine.scripted_inputs().push(jig_test_domain::Event::CoreForTest(core::Event::Fleet(
+                                fleet::Event::SignOut {
+                                    to: ReplyTo::new(Token::new(700)),
+                                    channel: Token::new(1),
+                                    name: SourceName::new(b"alice").ok_or("name")?,
+                                },
+                            )));
                         }
                         if let Some(login) = &self.login {
                             login.set(LoginPhase::Start);
@@ -493,10 +495,12 @@ impl Judge {
                     }
                     if self.phase == Phase::Login && self.login.as_ref().ok_or("login story")?.get() == LoginPhase::Done
                     {
-                        engine.parties_in().push(core::Event::Fleet(fleet::Event::Check {
-                            channel: Token::new(1),
-                            name: SourceName::new(b"alice").ok_or("name")?,
-                        }));
+                        engine.scripted_inputs().push(jig_test_domain::Event::CoreForTest(core::Event::Fleet(
+                            fleet::Event::Check {
+                                channel: Token::new(1),
+                                name: SourceName::new(b"alice").ok_or("name")?,
+                            },
+                        )));
                         self.phase = Phase::Asked;
                     }
                 }

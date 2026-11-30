@@ -1,10 +1,11 @@
 use super::{commit_text, landing_words};
 use alloc::boxed::Box;
 use jig_domain_contract::{
-    Connector, Up,
+    Connector, Up, effects,
     ops::{Amending, Batch, Op},
-    procedures,
+    procedures, resources as resource_port,
 };
+use jig_domain_core::engine::application;
 
 mod ask_dropped;
 mod call_room;
@@ -611,7 +612,7 @@ fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_re
         },
     );
     assert_eq!(domain.engine.core().tasks.writer(&resource).unwrap().writer, tasks::Writer::Effect { entry: ENTRY });
-    let Some(Work::Core(jig_domain_core::Event::EffectStart { owner, .. })) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Effects(effects::Up::Start { owner, .. }))) = domain.work.pop() else {
         panic!("the reserved merge goes to authority")
     };
     let Some(super::EffectFlight::Procedure { description, writer, .. }) = domain.forge_effects.get(&owner) else {
@@ -626,21 +627,18 @@ fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_re
         &env,
         &mut decision,
         0,
-        jig_domain_contract::effects::Ask::Drop {
+        effects::Ask::Drop {
             owner,
             answer: super::authority::Answer::Wait,
             findings: Box::new([]),
             why: connector::EffectRefusal::Authority,
         },
     );
-    let Some(Work::Tasks(event @ tasks::Event::EffectSettled { .. })) = domain.work.pop() else {
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::WriterFreed { .. }))) = domain.work.pop()
+    else {
         panic!("authority veto releases its reservation")
     };
-    drop(jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(event),
-    ));
+    connector_event(&mut domain, &env, connector, up);
     assert!(domain.engine.core().tasks.writer(&resource).is_none());
 }
 
@@ -1090,10 +1088,12 @@ fn a_goals_failed_reread_routes_a_resource_hold_with_its_cause() {
     });
     let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(&mut domain, &env, &mut decision, &mut out);
-    let Some(Work::Tasks(event @ tasks::Event::HoldFrom { .. })) = domain.work.pop() else {
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::Hold { source: Some(_), .. }))) =
+        domain.work.pop()
+    else {
         panic!("reread failure holds the goal");
     };
-    task_event(&mut domain, &env, event);
+    connector_event(&mut domain, &env, connector, up);
     let tasks::Phase::Held { why, source: Some(source), .. } = &domain.engine.core().tasks.task(task).unwrap().phase
     else {
         panic!("resource holds apply to agent tasks");
@@ -1199,6 +1199,16 @@ fn task_event(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, e
     );
 }
 
+pub(super) fn connector_event(
+    domain: &mut super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    connector: Connector,
+    up: Up,
+) {
+    assert_eq!(connector, Connector(domain.config.forge_connector));
+    drop(super::step_engine(domain, env, jig_domain_core::engine::In::Connector(connector, up)));
+}
+
 fn passed_evidence(
     prior: super::forge_change::Change,
     head: [u8; 32],
@@ -1287,7 +1297,9 @@ fn a_change_drift_account_names_its_held_step_and_the_branch_not_cached_ci() {
             close_refusal: None,
         });
         super::outputs(&mut domain, &env, &mut decision, &mut routed);
-        let Some(super::Work::Tasks(super::tasks::Event::HoldFrom { source, .. })) = domain.work.pop() else {
+        let Some(super::Work::Connector(_, Up::Resources(resource_port::Up::Hold { source: Some(source), .. }))) =
+            domain.work.pop()
+        else {
             panic!("a hold carries its read to the task");
         };
         let super::tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("drift account") };
@@ -1849,7 +1861,7 @@ fn a_restored_changes_wake_names_its_known_pull_again() {
     assert_eq!(*task, 7);
     assert_eq!(*resources, change_names(Some(23)));
     forge::step(&mut domain.forge, &forge_env, event, &mut out);
-    let Some(Work::Tasks(super::tasks::Event::WakeProcedure { task: 7 })) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Procedures(procedures::Up::Wake { task: 7 }))) = domain.work.pop() else {
         panic!("wake the change's procedure")
     };
     assert!(domain.work.is_empty());
@@ -1859,7 +1871,7 @@ fn a_restored_changes_wake_names_its_known_pull_again() {
     }
     out.push(forge::Request::WakeProcedure { task: 7 });
     super::outputs(&mut domain, &env, &mut decision, &mut out);
-    let Some(Work::Tasks(super::tasks::Event::WakeProcedure { task: 7 })) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Procedures(procedures::Up::Wake { task: 7 }))) = domain.work.pop() else {
         panic!("wake the change's procedure")
     };
     assert!(domain.work.is_empty());
@@ -1939,6 +1951,79 @@ fn a_forge_save_marks_the_changes_piece_when_repair_starts_or_clears() {
 }
 
 #[test]
+fn a_forge_hold_save_and_clear_mark_the_changes_chat() {
+    use super::{Decision, Work, forge, forge_change as change, tasks};
+    use crate::tests::resume_fixture as fixture;
+    use jig_domain_contract::parts;
+    use jig_domain_core as core;
+    use skein_lib::Queue;
+
+    const CHANGE: u64 = 3;
+    let (source, _, chat) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
+    let source = &source.engine.core().tasks;
+    let mut chat = source.task(chat).expect("live chat").clone();
+    let ledger = *source.funding(chat.funder).expect("fixture period");
+    let mut child = chat.clone();
+    child.number = CHANGE;
+    child.executor = tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE };
+    child.requester = tasks::Party::Task(chat.number);
+    child.depth = 1;
+    chat.delegates = Box::new([CHANGE]);
+    let mut config = fixture::config(7);
+    config.core.defaults.templates = jig_test_profile::fixtures::templates();
+    let (mut domain, env) = fixture::root_with_records(
+        config,
+        &fixture::limits(),
+        &[
+            crate::Record::Core(core::Record::Tasks(tasks::Stored::Ledger(ledger))),
+            crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(chat.clone())))),
+            crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
+        ],
+    );
+    let mut row = task_change_row(CHANGE, None);
+    let mut repository = adopted(1);
+    repository.project = chat.project;
+    row.repository = repository.provider;
+    domain.forge.restore_begin(env.wall);
+    restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
+    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row.clone())));
+    let mut out = Queue::uncapped();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let chat_number = chat.number;
+    let mut save = |domain: &mut super::Domain, state| {
+        row.change.state = state;
+        let (_, hot) = row.clone().split();
+        out.push(forge::Request::Save {
+            record: forge::Stored::ChangeHot(Box::new(hot)),
+            release: None,
+            read_afresh: None,
+        });
+        super::outputs(domain, &env, &mut decision, &mut out);
+        let Some(Work::Connector(Connector(connector), Up::Parts(parts::Up::Marked { tasks }))) = domain.work.pop()
+        else {
+            panic!("a forge hold transition marks the change and its chat")
+        };
+        assert_eq!(connector, domain.config.forge_connector);
+        assert_eq!(tasks.as_slice(), &[chat_number, CHANGE]);
+        assert!(domain.work.is_empty());
+    };
+    save(
+        &mut domain,
+        change::State::Held {
+            hold: change::Hold::new(change::Cause::Repairs, env.wall),
+            was: Box::new(change::State::Producing { requested: false }),
+        },
+    );
+    // The terminal save can arrive after jig has taken the change out of the live tree.
+    reset_tasks_for_restore(&mut domain, &env, 7);
+    chat.delegates = Box::new([]);
+    task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(chat)) });
+    assert!(domain.engine.core().tasks.task(chat_number).is_some());
+    assert!(domain.engine.core().tasks.task(CHANGE).is_none());
+    save(&mut domain, change::State::Producing { requested: false });
+}
+
+#[test]
 fn an_ended_changes_pull_wake_names_nothing() {
     use super::{Decision, Work, forge};
     // Its release unnamed it: the change row stays, its names row does not.
@@ -1946,7 +2031,7 @@ fn an_ended_changes_pull_wake_names_nothing() {
     out.push(forge::Request::WakeProcedure { task: 7 });
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(&mut domain, &env, &mut decision, &mut out);
-    let Some(Work::Tasks(super::tasks::Event::WakeProcedure { task: 7 })) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Procedures(procedures::Up::Wake { task: 7 }))) = domain.work.pop() else {
         panic!("wake the change's procedure")
     };
     assert!(domain.work.is_empty(), "an ended change watches nothing");
@@ -2193,7 +2278,12 @@ fn procedure_root_with_grants(
     let (mut domain, env) = crate::tests::resume_fixture::root_with_records(config, limits, records);
     for event in [
         jig_domain_core::Event::Tasks(super::tasks::Event::Restored),
-        jig_domain_core::Event::Period { project: 1, period: 1, budget: 1000, next: None },
+        jig_domain_core::Event::Application(application::In::Period {
+            project: 1,
+            period: 1,
+            budget: 1000,
+            next: None,
+        }),
     ] {
         drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(&env), event));
     }
@@ -2236,17 +2326,18 @@ fn forge_request(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>
 }
 
 fn make_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) -> u64 {
-    use super::{Work, forge, tasks};
+    use super::{Up, Work, forge, procedures, tasks};
+    use jig_domain_core::engine::In;
     let repository = adopted(1).provider;
     forge_request(
         domain,
         env,
         forge::Request::TierRun { repository, tier: Box::from(b"fuzzy".as_slice()), number: 7, tip: SHA1 },
     );
-    let Some(Work::Core(event)) = domain.work.pop() else { panic!("make tier task") };
-    let jig_domain_core::Event::ConnectorRepair { executor, spec, contract, holdings, .. } = &event else {
-        panic!("deployment seed")
-    };
+    let Some(Work::Connector(connector, up @ Up::Procedures(_))) = domain.work.pop() else { panic!("make tier task") };
+    let Up::Procedures(procedures::Up::Repair(repair)) = &up else { panic!("deployment seed") };
+    assert_eq!(connector.0, domain.config.forge_connector);
+    let procedures::Repair { executor, spec, contract, holdings, .. } = repair.as_ref();
     assert_eq!(*executor, tasks::Executor::Procedure { connector: 0, code: super::AFTER_LANDING_CODE });
     assert!(spec.words.starts_with(b"Tier fuzzy run 7\n"));
     assert_eq!(
@@ -2266,7 +2357,7 @@ fn make_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) ->
     assert_eq!(got, repository);
     assert_eq!(tier.as_ref(), b"fuzzy");
     assert!(domain.work.is_empty());
-    drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(env), event));
+    drop(crate::engine::step(&mut domain.engine, env, In::Connector(connector, up)));
     let row = domain.engine.core().tasks.task(task).expect("tier task admitted");
     assert_eq!(row.numbers.budget, 0);
     assert_eq!(row.requester, tasks::Party::Deployment { project: 1 });
@@ -2397,26 +2488,28 @@ fn a_landing_merge_waiting_on_authority_is_deferred_not_vetoed() {
 }
 
 fn reserve_period(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) -> u64 {
-    use super::tasks;
+    use super::{Connector, Up, procedures, tasks};
+    use jig_domain_core::engine::In;
     let seed = domain.engine.core_mut().repair_seed(1).expect("unreserved period can fund an agent");
     let task = seed.number();
-    drop(jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(env),
-        jig_domain_core::Event::ConnectorRepair {
-            seed: Box::new(seed),
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: Box::from(b"reserve the period".as_slice()),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-            holdings: Box::new([]),
+    let repair = procedures::Repair {
+        seed,
+        executor: tasks::Executor::Agent { charter: 1 },
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: Box::from(b"reserve the period".as_slice()),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
         },
-    ));
+        contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
+        holdings: Box::new([]),
+    };
+    let input = In::Connector(
+        Connector(domain.config.forge_connector),
+        Up::Procedures(procedures::Up::Repair(Box::new(repair))),
+    );
+    drop(crate::engine::step(&mut domain.engine, env, input));
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().numbers.budget, 1000);
     let funder = tasks::Funder::Period { project: 1, period: domain.engine.core().period(1) };
     let ledger = domain.engine.core().tasks.funding(funder).unwrap();
@@ -2441,16 +2534,19 @@ fn take_landing_admission(
     env: &skein_lib::Env<super::Limits>,
 ) -> (super::forge::LandingRow, Box<[super::forge::Name]>) {
     use super::Work;
-    use jig_domain_contract::{Up, resources};
-    use jig_domain_core::{Event, engine::In};
+    use jig_domain_contract::{Up, procedures, resources};
+    use jig_domain_core::engine::In;
 
     let Some(Work::Connector(connector, up @ Up::Resources(resources::Up::Resource { .. }))) = domain.work.pop() else {
         panic!("branch resource")
     };
     assert_eq!(connector.0, domain.config.forge_connector);
     drop(crate::engine::step(&mut domain.engine, env, In::Connector(connector, up)));
-    let Some(Work::Core(event @ Event::ConnectorRepair { .. })) = domain.work.pop() else { panic!("landing task") };
-    drop(crate::engine::step(&mut domain.engine, env, In::Core(event)));
+    let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Repair(_)))) = domain.work.pop() else {
+        panic!("landing task")
+    };
+    assert_eq!(connector.0, domain.config.forge_connector);
+    drop(crate::engine::step(&mut domain.engine, env, In::Connector(connector, up)));
     let Some(Work::LandingAdmission { row, names }) = domain.work.pop() else { panic!("landing admission") };
     (row, names)
 }
@@ -2713,9 +2809,8 @@ fn a_tier_without_a_task_number_is_refused() {
     assert!(domain.work.is_empty());
 }
 
-#[test]
-fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
-    use super::{Work, forge, tasks};
+fn waiting_tier() -> (super::Domain, skein_lib::Env<super::Limits>, u64) {
+    use super::{Work, forge};
     let (mut domain, env) = procedure_root();
     let task = make_tier(&mut domain, &env);
     forge_request(
@@ -2735,14 +2830,24 @@ fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
     assert_eq!(decision.end, super::StepEnd::Wait);
     drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
     assert!(domain.engine.core().tasks.procedure_due(task).is_none());
+    (domain, env, task)
+}
+
+#[test]
+fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
+    use super::{Work, forge};
+    let (mut domain, env, task) = waiting_tier();
     forge_request(&mut domain, &env, forge::Request::WakeProcedure { task });
-    let Some(Work::Tasks(event @ tasks::Event::WakeProcedure { .. })) = domain.work.pop() else { panic!("wake tier") };
-    drop(jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(event),
-    ));
-    offer_tier(&mut domain, &env, task);
+    let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Wake { .. }))) = domain.work.pop() else {
+        panic!("wake tier")
+    };
+    drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
+    assert_tier_offered(&mut domain, &env, task);
+}
+
+fn assert_tier_offered(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
+    use super::{Work, forge};
+    offer_tier(domain, env, task);
     let Some(Work::Forge(forge::Event::StepTier {
         task: got, heard: forge::TierHeard { released: false, .. }, ..
     })) = domain.work.pop()
@@ -2751,6 +2856,26 @@ fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
     };
     assert_eq!(got, task);
     assert!(domain.work.is_empty());
+}
+
+#[test]
+fn a_connector_wake_makes_the_next_procedure_step_due() {
+    let (mut domain, env, task) = waiting_tier();
+    let next = domain.engine.core().tasks.task(task).unwrap().attempt.checked_add(1).unwrap();
+    forge_request(&mut domain, &env, super::forge::Request::WakeProcedure { task });
+    let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::route_into(&mut domain, &env, &mut decision);
+    let due = domain.engine.core().tasks.procedure_due(task);
+    assert_eq!(due, Some((domain.config.forge_connector, super::AFTER_LANDING_CODE, next)));
+    crate::decision::accept_routed(
+        &mut domain.journal,
+        &mut domain.engine.core_mut().counters,
+        &env.limits.journal,
+        decision,
+        true,
+    )
+    .unwrap();
+    assert_tier_offered(&mut domain, &env, task);
 }
 
 #[test]
@@ -2772,7 +2897,11 @@ fn a_tier_effect_without_a_description_is_vetoed_before_it_can_run() {
         panic!("veto tier entry")
     };
     assert_eq!(got, task);
-    let Some(Work::Tasks(tasks::Event::Hold { task: got, why: tasks::Hold::Effects })) = domain.work.pop() else {
+    let Some(Work::Connector(
+        _,
+        Up::Resources(resource_port::Up::Hold { task: got, why: tasks::Hold::Effects, source: None }),
+    )) = domain.work.pop()
+    else {
         panic!("hold refused effect")
     };
     assert_eq!(got, task);
@@ -4361,7 +4490,10 @@ fn a_malformed_parameter_eleven_starts_no_change_and_the_route_holds_the_task() 
         assert!(domain.forge.change(context.task).is_none());
         assert!(domain.work.is_empty());
         super::start_refused(&mut domain, context.task);
-        let Some(Work::Tasks(tasks::Event::HoldFrom { task, why: tasks::Hold::Procedure, .. })) = domain.work.pop()
+        let Some(Work::Connector(
+            _,
+            Up::Resources(resource_port::Up::Hold { task, why: tasks::Hold::Procedure, source: Some(_) }),
+        )) = domain.work.pop()
         else {
             panic!("malformed start holds the procedure")
         };
@@ -4471,7 +4603,11 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
         );
         match role {
             Some(role) => {
-                let Some(Work::Tasks(tasks::Event::HoldFrom { task: held, source, .. })) = domain.work.pop() else {
+                let Some(Work::Connector(
+                    _,
+                    Up::Resources(resource_port::Up::Hold { task: held, source: Some(source), .. }),
+                )) = domain.work.pop()
+                else {
                     panic!("charter model refusal holds the change")
                 };
                 assert_eq!(held, task);
@@ -4960,13 +5096,12 @@ fn apply_change_task_work(domain: &mut super::Domain, env: &skein_lib::Env<super
             drop(super::step_engine(domain, env, jig_domain_core::engine::In::Connector(connector, up)));
             continue;
         }
-        let event = if let Work::Core(event) = work {
-            event
-        } else {
-            let Work::Tasks(event) = work else { panic!("only the change's task decision is queued") };
-            jig_domain_core::Event::Tasks(event)
-        };
-        drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(env), event));
+        let Work::Tasks(event) = work else { panic!("only the change's task decision is queued") };
+        drop(jig_domain_core::step(
+            domain.engine.core_mut(),
+            &crate::limits::environment_core(env),
+            jig_domain_core::Event::Tasks(event),
+        ));
     }
 }
 
@@ -5061,13 +5196,15 @@ fn a_hold_decided_while_its_procedure_is_not_due_still_holds_its_task() {
     use super::{Work, forge_change, tasks};
     let (mut domain, env, task) = idle_change_procedure();
     super::change_decision(&mut domain, &env, task, forge_change::Decision::Hold(forge_change::Cause::Stalled));
-    let Some(Work::Tasks(event @ tasks::Event::HoldFrom { task: held, why: tasks::Hold::Stalled, .. })) =
-        domain.work.pop()
+    let Some(Work::Connector(
+        connector,
+        up @ Up::Resources(resource_port::Up::Hold { task: held, why: tasks::Hold::Stalled, source: Some(_) }),
+    )) = domain.work.pop()
     else {
         panic!("a hold must reach an idle procedure without another fenced step")
     };
     assert_eq!(held, task);
-    task_event(&mut domain, &env, event);
+    connector_event(&mut domain, &env, connector, up);
     let tasks::Phase::Held { why, source: Some(source), .. } =
         &domain.engine.core().tasks.task(task).expect("held task").phase
     else {
@@ -5083,10 +5220,12 @@ fn a_hold_decided_while_its_procedure_is_not_due_keeps_its_account() {
     use super::{Work, forge_change, tasks};
     let (mut domain, env, task) = idle_change_procedure();
     super::change_decision(&mut domain, &env, task, forge_change::Decision::Hold(forge_change::Cause::Questions));
-    let Some(Work::Tasks(event @ tasks::Event::HoldFrom { .. })) = domain.work.pop() else {
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::Hold { source: Some(_), .. }))) =
+        domain.work.pop()
+    else {
         panic!("an idle procedure's hold keeps its account")
     };
-    task_event(&mut domain, &env, event);
+    connector_event(&mut domain, &env, connector, up);
     let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } =
         &domain.engine.core().tasks.task(task).expect("held task").phase
     else {
@@ -5352,7 +5491,7 @@ fn a_change_rerun_is_kind_17_on_its_own_branch() {
             recovery = Some(kind.recovery);
         }
     }
-    assert_eq!(recovery, Some(jig_domain_contract::effects::Recovery::Unrecoverable));
+    assert_eq!(recovery, Some(effects::Recovery::Unrecoverable));
 }
 
 #[expect(clippy::too_many_lines, reason = "one restored train fixture couples task readiness and joined repositories")]
@@ -5794,10 +5933,12 @@ fn a_refused_change_delegate_holds_with_words_and_recovery() {
         jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::DelegateRefused { task: Some(task) }),
     );
     let Some(Work::Forge(forge::Event::DelegateRefused { .. })) = domain.work.pop() else { panic!("forge refusal") };
-    let Some(Work::Tasks(event @ tasks::Event::HoldFrom { .. })) = domain.work.pop() else {
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::Hold { source: Some(_), .. }))) =
+        domain.work.pop()
+    else {
         panic!("delegate refusal must have words")
     };
-    task_event(&mut domain, &env, event);
+    connector_event(&mut domain, &env, connector, up);
     let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } =
         &domain.engine.core().tasks.task(task).unwrap().phase
     else {

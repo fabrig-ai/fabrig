@@ -68,7 +68,7 @@
       doesn't.
     - *The page's members in the batch* come in its sections' order, the
       same under every filter since the filters share their reads: the
-      goals' watch, their ended read and the needs' read; the milestones'
+      goals' watch, their ended read and the project's needs watch; the milestones'
       watch and ended read; the chats' watch and ended read; the
       changes' watch; then the drafts' watch. The frame's and the
       session's come before or after them.
@@ -85,6 +85,41 @@
       deployment's owner with a playground running, the frame's most; and
       a reload with kept keyed requests, the page within `BUDGET` and the
       kept requests on their own routes beside it.
+    - *While open* (`../../draft/steady-pages.md`, sections 4 and 7): a
+      delivery starts no read but what its own document asks, an ended
+      group's mark moving (`../forge/parts.md`, 6), a card left off
+      (`needs-you-state.md`, 1, *The needs' rows*), or a row the person
+      opens; and what one settling starts goes in one exchange
+      (`../../draft/page-round-trips.md`, section 3). So Work under each
+      filter, and Home (`home.md`, 1, *Its budget*), send no request
+      across a run of deliveries that change nothing they draw, and at
+      most one exchange for a change in a list or a new need. Its tests
+      are focused, beside the budget's, on a small project and one at the
+      client's bounds, on Home, Work, Goals and Changes, each opened whole
+      and then delivered to: equal values of every watch it holds, the
+      rail's `inbox` among them, with no request; a list's row changed and
+      a need added, each drawn after at most one exchange; and a need
+      replaced past the rail's window, drawn from the project's needs
+      watch with none.
+    - *Shown again* (`../../draft/steady-pages.md`, sections 6 and 7): a
+      tab shown draws what it holds in that turn, with no "Offline" and
+      no "Behind" for a stream it let go. Kept, hidden, its deliveries are
+      taken and nothing is drawn until it is shown, then once. Let go,
+      it comes back in two requests and two waves, as its cold open: the
+      stream, then one batch reopening every watch the frame and the page
+      hold, each naming the digest of the document it holds (jig's
+      `client/domain/client/watches.md`, 2); no read is made again but
+      what a document that moved asks, as *While open* says, and what is
+      answered unchanged draws nothing new. A stream that fails to come
+      back is a lost connection's, outside it. Its tests are focused,
+      beside *While open*'s, on Home and Work, on a small project and one
+      at the client's bounds: let go and shown with nothing changed, the
+      two requests and every opening naming its digest, the page's text
+      as before and the rail's word "Live" at every turn; let go with a
+      list's row changed and a need added meanwhile, both drawn from that
+      batch's deliveries; and the shell's, kept and hidden, no drawing
+      across a run of deliveries, then one at shown
+      (`../web/shell.md`, 1).
   - **Its head,** on each of its filters: the kicker "PROJECT · Work"; the
     level-1 heading, counted from the list's sections (below): "N in
     flight", "N drafts" ("One draft") and "N landed this week", the parts at
@@ -96,13 +131,10 @@
     until then its line is held, empty and named nothing, at the
     heading's height in the browser, so that nothing below it moves when
     it comes (`../../draft/page-round-trips.md`, section 6); the terminal
-    prints no line for it. The kicker, the lede and the filters draw at
-    once. Then the lede: "Everything on PROJECT, in the
-    words of the agent doing it. A goal opens to its tasks and changes; a
-    chat that started work sits with what it started; a draft waits for its
-    goal.", its second sentence beginning "A milestone opens to its goals,
-    and a goal to its tasks and changes;" while the project lists a
-    milestone. Then, in `small`, the landing's line, *Changes*' one function,
+    prints no line for it. The kicker and the filters draw at
+    once. No lede (`../../draft/home-at-a-glance.md`, 8): the heading, the
+    landing's line and the filters are the client's intro, on every filter.
+    Then, in `small`, the landing's line, *Changes*' one function,
     "3 queued · last landed 6 min ago", a branch's "main red" in the signal's
     colour; nothing while the changes' watch hasn't answered.
   - **Its filters:** a navigation named "Work's filters", chips as the
@@ -131,7 +163,7 @@
     that nothing the person is reading moves when a later list arrives,
     and no section waits for a list below it or for the frame's reads.
     In flight's lists are the goals' (their live watch and ended read, and
-    the needs' read, which words a goal's wait and state), the
+    the project's needs watch, which words a goal's wait and state), the
     milestones' and the chats' (each a live watch and an ended read) and
     the changes'; Drafts' are the chats' and the drafts'; Landed this
     week's the changes' and the milestones'. A list answered refused,
@@ -155,9 +187,14 @@
     through a delivery whose parts are not made, and reads answering again
     in any order, with nothing changed in the store, draw the same text
     (`README.md`'s opening).
-    - "In flight · N", "newest activity first": a card for each live
+    - "In flight · N", "what needs attention first, then newest
+      activity": a card for each live
       milestone drawn (`milestone.md`, 1) and for each live goal in none;
-      for each change on its way to landing that no listed goal or chat holds;
+      for each change on its way to landing that no listed goal or chat holds,
+      and each change of no goal and no chat held or repairing, by the
+      changes' `attending` rows (`../forge/records.md`, *A project's
+      changes*), one card a change, its attention that row's
+      (`../forge/parts.md`, 5);
       and for each chat with a change on its way, by the rules below; a
       milestone's card counts once in N and in the heading's "in flight";
     - "Drafts · N", "a goal starts from each": a card for each draft being
@@ -212,10 +249,19 @@
       way, a chat with one, a draft being written and a landed draft listed,
       is placed exactly once in each section it belongs to, and at least
       once, a goal's line on its milestone's card being its place;
-    - In flight's order is the newest activity first: a goal's or a chat's
+    - each In flight card carries what needs attention in its piece of
+      work, as the reader sees it (`../forge/parts.md`, 5, *What needs
+      attention, joined*), none where nothing does;
+    - In flight's order is what needs attention first
+      (`../../draft/home-at-a-glance.md`, 7): the cards that need it, by
+      their fact in its order, held, failed, repairing, waits on you, reds,
+      within a fact the oldest first where the fact has a time (a hold's
+      `since`, a failed goal's `at`, the oldest need's), then as the rest;
+      then the rest by newest activity: a goal's or a chat's
       `last_activity`, a milestone's the newest of its own and its goals',
-      as Home orders its rows (`home.md`, 1, *Goals*), a change's
-      `ready_since`; Drafts' the newest first, a
+      a change's `ready_since`, a change no queue holds its `attending`
+      row's `since`. Home's Where things stand draws the same
+      order (`home.md`, 1, *Where things stand*); Drafts' the newest first, a
       draft being written by its chat's `last_activity`, a landed draft by its
       `at`; a tie the lower task number first, drafts being written before
       landed ones, and landed ones by forge, owner, name, then path.
@@ -228,6 +274,16 @@
       quiet line counts the `landed` rows in the same window, each once by
       its task, whose `default_branch` is false and that belong to a goal,
       whether the goal is listed or not.
+  - **What needs attention first** (`../../draft/home-at-a-glance.md`,
+    8), as the mockup `../web/home-at-a-glance/work.html` draws it: an In
+    flight card that needs attention is outlined in the signal colour,
+    `temper-work-attention`, and its reason is the first line under its
+    from line, above its headline, `temper-work-attention-line`: "!", a
+    space, then the reason in `../forge/parts.md`, 5, *What needs
+    attention, in words*, 14 px, 500, in the signal colour: "! Repairing:
+    CI failed at its updated head." The terminal prints that line under
+    the card's numbered link. A card says it once: a milestone's headline
+    leaves out the reds its line says (*A milestone's card*).
   - **A goal's card:** its from line: the tag "goal" in the agents' colour,
     the mockup's `.who.a`; its title, its chip's, a link to its `Task`; its
     way's name (1, *Ways*); and "31 of 50 spent", its task line's
@@ -239,17 +295,30 @@
     "checking" or "queued 2nd", in *Changes*' words. Then, while it has a
     report, its byline: "Written by the goal at CLOCK", its report's `at`.
   - **A milestone's card** (`../../draft/milestones.md`, 5.2), as the mockup
-    `../web/home-for-a-person/work.html` draws it, `temper-work-card` and
-    `temper-ms-card`:
+    `../web/home-at-a-glance/work.html` draws it, `temper-work-card` and
+    `temper-ms-card`, saying each thing once
+    (`../../draft/home-at-a-glance.md`, 8):
     - *its from line:* the tag "milestone", `temper-work-milestone`, on the
       ink ground in the paper's colour; its name, its chip's title, a link to
-      its `Task`; in the way's place, "8 goals · whole" once its document
-      says whole, else "6 goals so far", N its count's total (`milestone.md`,
-      2), "1 goal"; and "212 spent of 400", its totals' `spent` and its
-      line's `budget`, left out with no budget or before its totals are
-      read; before its document is read, no "whole" or "so far";
-    - *its headline,* `temper-work-quote`, and *its strip,* as on Home
-      (`milestone.md`, 2);
+      its `Task`; in the way's place its count and its state, "4 of 23
+      goals · whole" once its document says whole, else "4 of 23 goals ·
+      so far", D of N its count (`milestone.md`, 2, *Its count*), "goal"
+      for an N of one, " · whole" and " · so far" in the faint colour; and
+      "212 spent of 400", its totals' `spent` and its line's `budget`, left
+      out with no budget or before its totals are read; before its document
+      is read, no "whole" or "so far";
+    - *its headline,* `temper-work-quote`: the milestone's headline
+      (`milestone.md`, 2, *Its headline*) without its count's sentence,
+      which its from line says: live with a goal started, "NAME: HEADLINE"
+      with its ", and N more running."; ended, "NAME failed." or "2
+      failed."; closed, "Closed by you."; open with no goal live, "More may
+      join."; with no goals at all, "No goals yet."; its reds owed, "Two
+      reds after landing owed.", a sentence of its own before the rest,
+      left out where the card's attention line says them. Where nothing is
+      left, complete, done or live with none started, no headline is drawn.
+      A milestone's page, the Goals filter's group and Needs you keep the
+      whole headline;
+    - *its strip,* as on Home (`milestone.md`, 2);
     - *a line per goal started and live,* not waiting, in the order they
       joined, `temper-work-row` and `temper-ms-live`: the mark "▸"; its
       title, a link to its goal's `Task`; at its right, in the byline's
@@ -257,15 +326,15 @@
       says them (*Goals*); then each change of that goal on its way, a
       goal's card's change row (`temper-ms-change`), indented;
     - *the goals waiting,* live and in `ChipPhase::Waiting`, in a
-      `Role::Disclosure` `temper-ms-fold` named "3 wait", "1 waits",
+      `Role::Disclosure` `temper-ms-fold` named "11 wait their turn", "1
+      waits its turn",
       folded, each a line `temper-ms-waits`: the mark "·", its title a
       link to its goal, and its wait's words, "waits on C4" (*Goals*);
     - *the goals ended,* in one disclosure, folded, named by their counts
       joined by " · ", the parts at zero left out: "N done" and, with one
-      done, ", the last NAME at CLOCK", NAME the id or title of the one
-      ended done last (`milestone.md`, 2, *Its headline*) and CLOCK its end
-      in the clock form; "N failed"; "N closed": "7 done, the last S8 at Sat
-      21:40 · 1 failed". It opens to their lines, newest end first, each
+      done, ", the last at CLOCK", CLOCK the end of the one ended done
+      last, in the clock form; "N failed"; "N closed": "4 done, the last
+      at 14:58 · 1 failed". It opens to their lines, newest end first, each
       `temper-ms-landed`: "✓" for done, "×" failed, "–" closed; its title,
       a link; its state's word, "landed Sat 21:40", "failed", "closed".
       Its counts are of the goals the milestone's read holds.
@@ -363,7 +432,7 @@
     1 under way." in the singular; "No goals yet." with none; "More than N
     goals, M under way." while rows remain unread. The heading and the
     rows draw once the goals' live watch and ended read, the milestones'
-    list and the needs' read have answered, each refused or failed
+    list and the project's needs watch have answered, each refused or failed
     counting as answered with none, so that a row's state, its wait's
     words and its milestone's group are whole when first drawn
     (`../../draft/page-round-trips.md`, section 6); before, the
@@ -383,8 +452,16 @@
     heading's numbers keep counting the rows read before it.
   - **Its milestones** (`../../draft/milestones.md`, 5.2, *Its filters*): a
     goal in a drawn milestone (`Milestones::of`, `milestone.md`, 1) is drawn
-    in its milestone's group, `temper-goals-group`: the milestone's row as
-    Home draws it (`home.md`, 1, *Goals*), then the rows of its goals that the
+    in its milestone's group, `temper-goals-group`: the milestone's row,
+    one link to its `Task`, `temper-goals-row` and `temper-ms-row`, as the
+    mockup `../web/home-for-a-person/home.html` draws it: its top line,
+    `temper-goals-top`, at the left its tag and its name, its chip's title,
+    and at the right, in `temper-goals-progress`, its count, "7 / 8 done ·
+    ", and its state's word in its state's token; then its strip; then its
+    headline, `temper-goals-line` (`milestone.md`, 2), not drawn under 760
+    px; an ended row marked as a goal's is; in the terminal one link,
+    "milestone · Store shape · 7 / 8 done · running", then the strip's
+    line, then the headline. Then the rows of its goals that the
     filter shows, in the list's order, inset 16 px with a rule at their left
     in the line's colour. The group stands where the first of those rows
     would; a milestone none of whose goals the filter shows is not drawn, and
@@ -401,19 +478,16 @@
   list's, while the page holds them, with no narrower twin beside them
   (`milestone.md`, 1, *`Domain::has_goals`*). Each row's goal part carries its
   report's headline and when it was written (`goal.md`, 1, *A goal's
-  report*; `../forge/parts.md`, 3), with no read per row. The needs are `inbox`'s
-  group for the project, each row's `selection` naming its goals, read
-  once as the page opens and again only as their marks move: `me`'s
-  `needs_total` moving, or the inbox's mark, the rail's standing watch of
-  `inbox` (`needs-you.md`) delivering again, which the engine does only
-  once it has marked the party's inbox changed (jig's
-  `client/domain/contract/watches.md`, 1.2). That watch's first delivery
-  is no move; each after it is, the first once it opens again after a
-  drop among them; and no delivery of the goals' is one. A read of them
-  that answers without its value keeps the `selection` the last one gave,
-  so a goal's "waiting on you" stands through it (`README.md`'s opening);
-  a row's headline is its goal part's as last decoded
-  (`../forge/parts.md`, 5).
+  report*; `../forge/parts.md`, 3), with no read per row. The needs are
+  the project's needs watch's need rows (`needs-you-state.md`, 1, *The
+  project's needs*), each row's `selection` naming its goals: its document
+  as last delivered, with no read, so a need the engine marks reaches the
+  page in that watch's next delivery and no delivery of the rail's or the
+  goals' asks anything. Until it is delivered the selection is not known;
+  a watch refused names none, and one ended keeps the `selection` it last
+  delivered, so a goal's "waiting on you" stands through it
+  (`README.md`'s opening); a row's headline is its goal part's as last
+  decoded (`../forge/parts.md`, 5).
 
   **A row** is one link to the goal's `Task`, public as `goals::row`, since
   Home's area will reuse it: its top line the chip's title (its spec's first
@@ -479,7 +553,7 @@
   and, on a page that reads them, its milestones' goals
   (`milestone.md`, 1); "task N" where none holds it, and two not both held
   say "2 tasks". A dependency is the reader's own need where it is the own
-  task of a row of the needs' read, the first of that row's `selection`
+  task of a need row of the project's needs watch, the first of that row's `selection`
   goals, the rest being its ancestors (jig's `InboxSelection`): a person
   task addressed to the reader, as a goal asks its person. `goals::state`
   decides a wait from the chip alone, `State::Waits(Wait)`, `Wait`

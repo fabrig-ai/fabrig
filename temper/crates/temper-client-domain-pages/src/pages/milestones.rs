@@ -316,6 +316,7 @@ pub struct Milestone {
     pub headlines: Map<u64, Box<[u8]>>,
     pub more: u32,
     pub totals: Option<w::MilestoneTotals>,
+    pub attention: Option<w::Attention>,
 }
 
 /// Only the facts a card gets from its line and part; document-only facts stay on its page.
@@ -335,6 +336,7 @@ impl Milestone {
             headlines: Map::uncapped(),
             more: 0,
             totals: None,
+            attention: None,
         };
         if let Some(part) = parts::milestone(line, limits) {
             drawn.facts = Some(RowFacts {
@@ -343,6 +345,7 @@ impl Milestone {
                 whole: part.whole,
             });
             drawn.totals = Some(part.totals);
+            drawn.attention = part.attention;
             drawn.more = part.more;
             let mut ordered = Map::uncapped();
             for (goal, headline) in part.goals.into_boxed() {
@@ -367,6 +370,13 @@ impl Milestone {
     }
 }
 #[derive(Debug)]
+struct Projection {
+    live: usize,
+    wall: Wall,
+    limits: jig_client::Limits,
+}
+
+#[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "list handles are public; retained reads belong to the list")]
 pub struct Milestones {
     pub live: Handle,
@@ -376,6 +386,7 @@ pub struct Milestones {
     ended_rows: List<c::TaskLine>,
     ended_read: super::ended::EndedRead,
     lines: List<c::TaskLine>,
+    projection: Option<Projection>,
     drawn: List<Milestone>,
     // Together with drawn, one kept projection per listed task, including old ended rows.
     undrawn: Map<u64, Milestone>,
@@ -391,6 +402,7 @@ impl Milestones {
             ended_rows: List::uncapped(),
             ended_read: super::ended::EndedRead::new(),
             lines: List::uncapped(),
+            projection: None,
             drawn: List::with_capacity(DRAWN),
             undrawn: Map::uncapped(),
         }
@@ -413,6 +425,7 @@ impl Milestones {
             self.query.clone_from(&query);
             self.answered = false;
             self.lines.clear();
+            self.projection = None;
             self.ended_rows.clear();
             self.ended_read = super::ended::EndedRead::new();
             self.drawn.clear();
@@ -428,15 +441,25 @@ impl Milestones {
         if self.query.is_none() {
             return;
         }
-        self.lines.clear();
-        let mut live = Map::uncapped();
-        if let Some(doc) = client.document(self.live)
+        let rows = if let Some(doc) = client.document(self.live)
             && let Some(Latest::Jig(c::Delivery::Tasks(tasks))) = doc.latest
         {
-            for line in &tasks.rows {
-                self.lines.push(line.clone()).expect("delivered milestones fit");
-                live.insert((Reverse(line.last_activity), line.chip.task), line).expect("delivered milestones fit");
-            }
+            tasks.rows.as_slice()
+        } else {
+            &[]
+        };
+        self.project(rows, &limits.client, wall);
+    }
+
+    fn project(&mut self, rows: &[c::TaskLine], limits: &jig_client::Limits, wall: Wall) {
+        if self.same_projection(rows, limits, wall) {
+            return;
+        }
+        self.lines.clear();
+        let mut live = Map::uncapped();
+        for line in rows {
+            self.lines.push(line.clone()).expect("delivered milestones fit");
+            live.insert((Reverse(line.last_activity), line.chip.task), line).expect("delivered milestones fit");
         }
         let mut ended = Map::uncapped();
         for line in &self.ended_rows {
@@ -449,15 +472,14 @@ impl Milestones {
             }
             self.lines.push(line.clone()).expect("delivered milestones fit");
             if let Some(at) = line.ended_at
-                && at <= wall
-                && wall.as_nanos().saturating_sub(at.as_nanos()) <= WEEK
+                && within_week(at, wall)
             {
                 ended.insert((Reverse(at), line.chip.task), line).expect("delivered milestones fit");
             }
         }
         let mut drawn = List::with_capacity(DRAWN);
-        let link = jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges)
-            .expect("validated client limits");
+        let link =
+            jig_client_protocol_link::Limits::new(limits.domain, limits.exchanges).expect("validated client limits");
         let previous = core::mem::replace(&mut self.drawn, List::with_capacity(DRAWN));
         for milestone in previous.into_boxed() {
             self.undrawn.insert(milestone.task, milestone).expect("held milestones fit");
@@ -481,7 +503,28 @@ impl Milestones {
         }
         self.undrawn = held;
         self.drawn = drawn;
+        self.projection = Some(Projection { live: rows.len(), wall, limits: *limits });
     }
+
+    fn same_projection(&self, rows: &[c::TaskLine], limits: &jig_client::Limits, wall: Wall) -> bool {
+        let Some(held) = &self.projection else { return false };
+        if held.limits != *limits || held.live != rows.len() || self.lines.as_slice().get(..held.live) != Some(rows) {
+            return false;
+        }
+        // With the same source rows, only an ended row entering or leaving the
+        // drawing's time window can change the projection.
+        if wall != held.wall {
+            for line in &self.ended_rows {
+                if let Some(at) = line.ended_at
+                    && within_week(at, wall) != within_week(at, held.wall)
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     fn read_ended(&mut self, out: &mut Queue<Request>) {
         if let Some(query) = &self.query {
             self.ended_read.start();
@@ -512,6 +555,7 @@ impl Milestones {
                 let mut mark = None;
                 if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page))) = page {
                     mark = Some(page.ended_mark);
+                    self.projection = None;
                     self.ended_rows = match &page.ended {
                         c::EndedGroup::Rows { rows, .. } => rows.clone(),
                         c::EndedGroup::None => List::uncapped(),
@@ -603,6 +647,10 @@ impl Milestones {
         }
         None
     }
+}
+
+fn within_week(at: Wall, wall: Wall) -> bool {
+    at <= wall && wall.as_nanos().saturating_sub(at.as_nanos()) <= WEEK
 }
 
 fn matches_live(client: &Client, handle: Handle) -> bool {

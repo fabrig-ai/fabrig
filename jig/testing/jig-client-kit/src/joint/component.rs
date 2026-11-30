@@ -310,34 +310,42 @@ impl Composition {
         self.exchanges.retain(|_, (owner, _)| *owner != client);
     }
 
-    fn core(&mut self, driver: &mut Driver, mut event: core::Event) {
-        if let core::Event::SignIn { reply_to, .. } = &mut event
+    fn party(&mut self, driver: &mut Driver, mut event: core::engine::party::In) {
+        if let core::engine::party::In::SignIn { reply_to, .. } = &mut event
             && let token = reply_token(reply_to)
             && let Some(client) = self.approval_signers.remove(&token)
         {
             driver.transport.route_reply(token, Reply::SignIn { client });
-        } else if let core::Event::People(people::Event::Whose { reply_to, .. }) = &mut event {
+        } else if let core::engine::party::In::Whose { reply_to, .. } = &mut event {
             let Some(Reply::SignIn { client }) = self.pending_reply.take() else {
                 panic!("approval signer correlation");
             };
             let token = reply_token(reply_to);
             self.approval_signers.insert(token, client);
             driver.transport.route_reply(token, Reply::SignIn { client });
-        } else if let core::Event::SignIn { reply_to, .. }
-        | core::Event::People(people::Event::SignOut { reply_to, .. }) = &mut event
+        } else if let core::engine::party::In::SignIn { reply_to, .. }
+        | core::engine::party::In::SignOut { reply_to, .. } = &mut event
         {
             driver
                 .transport
                 .route_reply(reply_token(reply_to), self.pending_reply.take().expect("request correlation"));
-        } else if let core::Event::Act { act, .. } = &mut event
+        } else if let core::engine::party::In::Act { act, .. } = &mut event
             && let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = &mut act.by
         {
             driver
                 .transport
                 .route_reply(reply_token(reply_to), self.pending_reply.take().expect("request correlation"));
-        } else if let core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. } = &mut event {
+        } else if let core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, .. }, .. } =
+            &mut event
+        {
             driver.transport.route_reply(reply_token(reply), self.pending_reply.take().expect("read correlation"));
-        } else if let core::Event::Watch { watcher, sign_in, subject: core::documents::Watched::Frame, .. } = &event {
+        } else if let core::engine::party::In::Watch {
+            watcher,
+            sign_in,
+            subject: core::documents::Watched::Frame,
+            ..
+        } = &event
+        {
             let implicit = self
                 .pending_stream_me
                 .iter()
@@ -355,24 +363,28 @@ impl Composition {
             if let Some((client, native, subject)) = route {
                 driver.transport.route_watch(*watcher, client, native, subject);
             }
-        } else if let core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } = &event {
+        } else if let core::engine::party::In::Watch { watcher, .. }
+        | core::engine::party::In::WatchRun { watcher, .. } = &event
+        {
             let (client, native, subject) = self.pending_watch.take().expect("watch correlation");
             driver.transport.route_watch(*watcher, client, native, subject);
-        } else if let core::Event::Unwatch { watcher } = &event {
+        } else if let core::engine::party::In::Unwatch { watcher } = &event {
             driver.transport.end_watch(*watcher);
-        } else if let core::Event::Delivered { watcher } = &event {
+        } else if let core::engine::party::In::Delivered { watcher } = &event {
             driver.referee.consumed(*watcher);
         }
-        let watcher = if let core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } = &event {
+        let watcher = if let core::engine::party::In::Watch { watcher, .. }
+        | core::engine::party::In::WatchRun { watcher, .. } = &event
+        {
             Some(*watcher)
         } else {
             None
         };
-        driver.send(self.env.now, self.env.wall, root::Event::Core(event));
+        driver.send(self.env.now, self.env.wall, root::Event::Engine(core::engine::In::Party(event)));
         if let Some(watcher) = watcher {
             let refused = driver.world.client_peer.as_ref().expect("component peer").now.iter().any(|now| {
                 matches!(now,
-                core::Now::WatchRefused { watcher: actual, .. } if *actual == watcher)
+                core::engine::party::Out::WatchRefused { watcher: actual, .. } if *actual == watcher)
             });
             if !refused {
                 self.event(Event::Admitted { watcher });
@@ -488,7 +500,7 @@ impl Composition {
     }
     fn request(&mut self, request: Request, driver: &mut Driver) {
         match request {
-            Request::Core(event) => self.core(driver, *event),
+            Request::Party(event) => self.party(driver, *event),
             Request::Application(request) => self.application(request, driver),
             Request::Transport(message) => match message {
                 clients::ToTransport::Public { .. } => unreachable!("signed-in client sends no public reads"),

@@ -60,7 +60,8 @@ fn scoped_note_search_pages_preserve_filtered_positions_and_whole_query_identity
         scoped(scope.clone(), Some(b"other"), first.next.clone()),
         scoped(notes::Scope::Project { project: 1 }, Some(b"warm"), first.next.clone()),
     ] {
-        let Held::Read { answer, .. } = read_start(&mut core, &limits, 10, changed) else {
+        let Held::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(&mut core, &limits, 10, changed)
+        else {
             panic!("mismatched cursor refused")
         };
         assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Unknown));
@@ -148,7 +149,8 @@ fn scoped_note_reads_bound_the_query_before_retaining_it_and_recheck_the_role() 
         pattern: notes::Pattern { segments: too_many_segments.into_boxed(), last: notes::Last::Exact(Box::new([])) },
     };
     for read in [scoped(notes::Scope::Project { project: 1 }, Some(&too_long), None), scoped(too_many, None, None)] {
-        let Held::Read { answer, .. } = read_start(&mut core, &limits, 10, read) else {
+        let Held::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(&mut core, &limits, 10, read)
+        else {
             panic!("oversized query refused")
         };
         assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Busy));
@@ -273,7 +275,8 @@ fn each_inbox_kind_selects_its_owner_objects_and_the_cursor_keeps_that_kind() {
                     from,
                 },
             );
-            let Held::Read { answer: crate::reads::Answer::Page(page), .. } = held else {
+            let Held::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) = held
+            else {
                 assert!(group.updates(), "needs never load a store page");
                 break;
             };
@@ -335,7 +338,7 @@ fn stored_inbox_kind_filter_keeps_an_empty_page_cursor_and_refuses_a_different_k
     };
     assert!(first.rows.is_empty());
     core.reclaim();
-    let Held::Read { answer, .. } = read_start(
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(
         &mut core,
         &limits,
         10,
@@ -360,7 +363,9 @@ fn a_read_before_the_people_child_is_ready_stays_unknown() {
     let (mut core, limits) = watch_core();
     core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
-    let Held::Read { answer, .. } = read_start(&mut core, &limits, 10, crate::reads::Read::Frame) else {
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+        read_start(&mut core, &limits, 10, crate::reads::Read::Frame)
+    else {
         panic!("read refused before people restore")
     };
     assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Unknown));

@@ -312,9 +312,10 @@ then starts from the store as `restart.md` says.
 
 **Settling before the stop.** A root that settles its effects before
 it stops (temper's `domain/root-restart.md`, 1.2; temper's `draft/archive/redeploys.md`,
-5.2) first tells the core so, `Event::Settling`, at once on hearing the
-stop, and its stop, `Event::Stopping`, once settled. From `Settling` on,
-the core makes no new work and takes every commit:
+5.2) gives `application::In::Settling` at once on hearing the stop and
+`application::In::Stopping` once settled, both on the application's port
+(`peers.md`, 3). From `Settling` on, the core makes no new work and takes
+every commit:
 
 - **no run and no job is placed:** the fleet's resume places no
   waiting attempt, whatever slot frees or hello is heard, while it
@@ -350,9 +351,10 @@ decision's commit is answered. Then:
   once the phase it serves has ended, and the stop goes on as at any
   settled stop, the word kept and said for the runs step 3 adopted;
 - **either way** it ends every watch saying the engine is stopping (none
-  is open before decisions open) and asks `Held::Drained` once, when
-  nothing it holds waits for a commit, the start's own commits in flight
-  answered first, as at any stop. The root's service then closes its
+  is open before decisions open) and gives the application one held
+  `application::Out::Drained` when nothing it holds waits for a commit,
+  the start's own commits in flight answered first, as at any stop.
+  The root's service then closes its
   components, those that wait for the mark closing at once as closed
   (`../../protocol/service.md`, 5, step 4).
 
@@ -371,13 +373,13 @@ runs through the restart wait rather than its grace
   (`fleet.restart_wait`, `fleet.md`, *A restart said holds its runs*)
   and a word still kept from an earlier stop (*Held across starts*,
   below), so that a later word never shortens a hold outstanding.
-- **Then said.** Once that decision is durable, the core asks its root
-  to tell the workers, `Held::Restarting { wait }`, `wait` the
-  configured restart wait, a `Duration`. The root has its workers'
+- **Then said.** Once that decision is durable, the journal releases the
+  application's held `application::Out::Restarting { wait }`, `wait`
+  the configured restart wait, a `Duration`. The root has its workers'
   component send it on each channel whose worker's layout has it
-  (`../../protocol/channel/layouts.md`, 4.1), and closes
-  the workers' part only at `Held::Drained`, which the journal releases
-  after it (temper's `domain/root-restart.md`, 1.2).
+  (`../../protocol/channel/layouts.md`, 4.1), and closes the workers'
+  part only when the journal releases `application::Out::Drained` after
+  it (temper's `domain/root-restart.md`, 1.2).
 - **Kept as** the deployment's numbers record's `restart_wait_ms`, the
   wait in milliseconds, `option u64 = none` in `jig-store-core`: a
   registered family's field with its default, so no version moves and

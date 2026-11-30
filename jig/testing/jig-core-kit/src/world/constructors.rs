@@ -3,6 +3,7 @@ use super::{
     Boot, Duration, ReplyTo, Setup, Store, System, Token, VecDeque, Wall, World, accounts, connector, core, people,
     root,
 };
+use jig_domain_core::engine::application;
 use jig_domain_link::{Form, Hello, Scheme};
 pub use jig_test_profile::effect_fixture as fixture;
 use std::rc::Rc;
@@ -72,6 +73,7 @@ impl World {
             boot,
             require_assignment,
             walking,
+            observe_public,
         } = setup;
         eprintln!("core world seed {seed}");
         let mut configuration = configuration.unwrap_or_else(|| fixture(seed, requirement).0);
@@ -81,6 +83,9 @@ impl World {
         let rows = rows
             .unwrap_or_else(|| jig_test_profile::fixtures::account_rows(&configuration.core.settings.llm_providers));
         let mut world = Self::empty(seed, configuration, &limits, owner_sets, disk_store, keep_reads);
+        if observe_public {
+            world.public_referee.observe();
+        }
         if let Some((now, wall)) = clock {
             world.set_clock(now, wall);
         }
@@ -104,7 +109,7 @@ impl World {
             return world;
         }
         if world.peers.is_some() {
-            world.send(root::Event::Core(core::Event::Account(accounts::Event::Component(
+            world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
                 accounts::FromComponent::Granted {
                     form: Form::Credential(Scheme::Bearer),
                     account: 1,
@@ -123,15 +128,22 @@ impl World {
                 .collect();
             world.hello_engine();
             for (project, budget) in projects {
-                world.send(root::Event::Core(core::Event::Period { project, period: 1, budget, next: None }));
+                world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+                    project,
+                    period: 1,
+                    budget,
+                    next: None,
+                })));
             }
             world.events.extend([
-                root::Event::Core(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
-                    form: Form::Credential(Scheme::Bearer),
-                    account: 1,
-                    generation: 1,
-                    valid: Duration::from_secs(60),
-                }))),
+                root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+                    accounts::FromComponent::Granted {
+                        form: Form::Credential(Scheme::Bearer),
+                        account: 1,
+                        generation: 1,
+                        valid: Duration::from_secs(60),
+                    },
+                ))),
                 root::Event::Link {
                     channel: Token::new(7),
                     link: root::link::Event::Hello {
@@ -149,7 +161,7 @@ impl World {
                         },
                     },
                 },
-                root::Event::Core(core::Event::SignIn {
+                root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
                     until: None,
                     held: None,
                     reply_to: ReplyTo::new(Token::new(101)),
@@ -158,7 +170,7 @@ impl World {
                         login: b"person".as_slice().into(),
                         name: b"Person".as_slice().into(),
                     },
-                }),
+                })),
             ]);
             world.drain();
             if requirement {

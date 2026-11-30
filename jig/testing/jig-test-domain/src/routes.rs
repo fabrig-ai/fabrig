@@ -5,24 +5,12 @@
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out, Peer, application, host::Hosting};
+use jig_domain_core::engine::{self, In, Out, Peer, application, host::Assemble, party, store};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Decision, Env, List, Queue};
 
 use crate::{Delivery, Domain, Key, Limits, Record, Work, Write, hold, write};
-
-pub(super) fn route_core(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Delivery>,
-    requests: Queue<core::Request>,
-    work: &mut Queue<Work>,
-) {
-    let mut out = Queue::with_capacity(requests.len());
-    engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
-    route_engine(domain, decision, out, work);
-}
 
 pub(super) fn step_engine(
     domain: &mut Domain,
@@ -62,32 +50,60 @@ fn route_engine_outputs(
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
-            Out::Core(request) => {
-                if let core::Request::Held(held) = &request
-                    && let core::Held::ApplicationDelivery { watcher, connector: number, .. } = **held
-                {
-                    let (owner, value) = document.take().expect("construction owns the delivered document");
-                    assert_eq!(owner, number, "construction keeps its connector");
-                    hold(decision, Delivery::ApplicationDocument { watcher, number, document: Box::new(value) });
-                } else {
-                    route_request(domain, decision, request, work);
-                }
+            Out::Held(Peer::Party(party::Out::ApplicationDelivery { watcher, connector: number, .. })) => {
+                let (owner, value) = document.take().expect("construction owns the delivered document");
+                assert_eq!(owner, number, "construction keeps its connector");
+                hold(decision, Delivery::ApplicationDocument { watcher, number, document: Box::new(value) });
             }
-            Out::Write(write) => route_request(domain, decision, core::Request::Write(write), work),
-            Out::Now(Peer::Application(report)) => match report {
-                application::Out::Start { phase } => {
-                    domain.start_phase = phase;
-                    domain.start_opened = phase.is_none();
-                }
-                application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
-                application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
+            Out::Held(Peer::Party(value)) => party_held(domain, decision, value, work),
+            Out::Now(Peer::Party(value)) => domain.now.push(crate::Request::Party(value)),
+            Out::Write(write) => store_write(domain, decision, write),
+            Out::Now(Peer::Application(report)) => application_now(domain, report),
+            Out::Held(Peer::Application(value)) => match value {
+                application::Out::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
+                other @ (application::Out::Drained
+                | application::Out::Restarting { .. }
+                | application::Out::Acted { .. }) => hold(decision, Delivery::EngineApplication(other)),
+                application::Out::Numbered { .. }
+                | application::Out::Start { .. }
+                | application::Out::Refused { .. }
+                | application::Out::RequestRefused { .. }
+                | application::Out::RestoreRefused
+                | application::Out::BriefFailed { .. }
+                | application::Out::Workers(_)
+                | application::Out::Providers(_)
+                | application::Out::Catalogue { .. }
+                | application::Out::Indexed { .. }
+                | application::Out::Recalled { .. }
+                | application::Out::NotesRefused { .. }
+                | application::Out::RecipesMoved { .. }
+                | application::Out::ChartersRefused { .. } => unreachable!("application output is now"),
             },
+            Out::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
+                let assembled = crate::assemble::assemble(domain, *claimed);
+                hold(decision, Delivery::Hosting(assembled));
+            }
+            Out::Held(Peer::Hosting(value @ Assemble::Answer { .. })) => hold(decision, Delivery::Assemble(value)),
+            Out::Now(Peer::Hosting(Assemble::Dropped { .. })) => {}
+            Out::Now(Peer::Hosting(Assemble::NoteBusy { to, .. })) => crate::stopping::call(to, work),
+            Out::Now(Peer::Hosting(
+                value @ (Assemble::Read { .. } | Assemble::Effect { .. } | Assemble::Refused { .. }),
+            )) => domain.now.push(crate::Request::Assemble(value)),
+            Out::Now(Peer::Hosting(Assemble::Claimed(_) | Assemble::Answer { .. }))
+            | Out::Held(Peer::Hosting(
+                Assemble::Dropped { .. }
+                | Assemble::Read { .. }
+                | Assemble::Effect { .. }
+                | Assemble::Refused { .. }
+                | Assemble::NoteBusy { .. },
+            )) => unreachable!("host assembly marks"),
+            Out::Now(Peer::Account(request)) => domain.now.push(crate::Request::Account(request)),
             Out::Now(Peer::Host(channel, down)) => {
                 domain.journal.now(crate::link::delivery(channel, down, false)).expect("uncapped host delivery door");
             }
             Out::Held(Peer::Host(channel, down)) => hold(decision, crate::link::delivery(channel, down, true)),
             Out::Held(Peer::Resume(resume)) => hold(decision, Delivery::Resume(resume)),
-            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
+            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Account(_)) => {
                 unreachable!("engine peers use their declared durability class")
             }
             Out::Ask(
@@ -107,97 +123,68 @@ fn route_engine_outputs(
     }
 }
 
-fn route_request(
-    domain: &mut Domain,
-    decision: &mut Decision<Write, Delivery>,
-    request: core::Request,
-    work: &mut Queue<Work>,
-) {
-    match request {
-        core::Request::Write(core::Write::Wires) => write(domain, decision, Write::Wires),
-        core::Request::Write(core::Write::DropHistory { task }) => {
-            write(domain, decision, Write::DropHistory { task });
+fn application_now(domain: &mut Domain, report: application::Out) {
+    match report {
+        application::Out::Start { phase } => {
+            domain.start_phase = phase;
+            domain.start_opened = phase.is_none();
         }
-        core::Request::Write(core::Write::DropTranscript { task }) => {
-            write(domain, decision, Write::DropTranscript { task });
+        application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
+        application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
+        application::Out::Workers(workers) => domain.now.push(crate::Request::Workers(workers)),
+        application::Out::Providers(_) | application::Out::RestoreRefused | application::Out::RequestRefused { .. } => {
         }
-        core::Request::Write(core::Write::CopySettingsRevision(number)) => {
-            write(domain, decision, Write::CopySettingsRevision(number));
+        application::Out::Catalogue { models } => {
+            domain.catalogue_pending = true;
+            let names = core::settings::model_names(&core::settings::catalogue::rows(&models));
+            domain.now.push(crate::Request::StoreCatalogue { names });
+            domain.now.push(crate::Request::ClientsCatalogue { models });
         }
-        core::Request::Write(core::Write::Save(record)) => {
-            write(domain, decision, Write::Save(Record::Core(record)));
+        application::Out::BriefFailed { task, failure } => domain.brief_failures.push((task, failure)),
+        other @ (application::Out::Indexed { .. }
+        | application::Out::Recalled { .. }
+        | application::Out::NotesRefused { .. }
+        | application::Out::RecipesMoved { .. }
+        | application::Out::ChartersRefused { .. }) => domain.now.push(crate::Request::ApplicationNow(other)),
+        application::Out::ProjectMade { .. }
+        | application::Out::Acted { .. }
+        | application::Out::Drained
+        | application::Out::Restarting { .. } => {
+            unreachable!("application output is held")
         }
-        core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
-        core::Request::Held(held) => route_held(domain, decision, *held, work),
-        core::Request::Now(now) => route_now(domain, *now, work),
-        core::Request::Ask { connector: _, ask } => route_core_ask(domain, ask),
-        core::Request::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
     }
 }
 
-fn route_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, held: core::Held, work: &mut Queue<Work>) {
-    if let core::Held::PublicRead { .. } | core::Held::PublicWait { .. } = held {
-        hold(decision, Delivery::Core(held));
-    } else if let core::Held::ApplicationDelivery { .. } = held {
-        unreachable!("document delivery is paired with its construction output");
-    } else if let core::Held::ApplicationWatchEnded { watcher, connector: number, subject, why } = held {
+fn store_write(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, stored: store::Write) {
+    match stored {
+        store::Write::Wires => write(domain, decision, Write::Wires),
+        store::Write::DropHistory { task } => {
+            write(domain, decision, Write::DropHistory { task });
+        }
+        store::Write::DropTranscript { task } => {
+            write(domain, decision, Write::DropTranscript { task });
+        }
+        store::Write::CopySettingsRevision(number) => {
+            write(domain, decision, Write::CopySettingsRevision(number));
+        }
+        store::Write::Save(record) => {
+            write(domain, decision, Write::Save(Record::Core(record)));
+        }
+        store::Write::Erase(key) => write(domain, decision, Write::Erase(Key::Core(key))),
+    }
+}
+
+fn party_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, held: party::Out, work: &mut Queue<Work>) {
+    if let party::Out::ApplicationWatchEnded { watcher, connector: number, subject, why } = held {
         work.push(Work::Connector { number, event: connector::Event::DocumentForget { subject } });
-        hold(decision, Delivery::Core(core::Held::WatchEnded { watcher, why }));
-    } else if let core::Held::Applied { to, connector: number, token } = held {
+        hold(decision, Delivery::Party(party::Out::WatchEnded { watcher, why }));
+    } else if let party::Out::Applied { to, connector: number, token } = held {
         let outcome = crate::numbered(domain, number)
             .application_outcome(token)
             .expect("the connector retains every kept people token");
         hold(decision, Delivery::Application { to, number, outcome });
-    } else if let core::Held::Claimed(claimed) = held {
-        let assembled = crate::assemble::assemble(domain, *claimed);
-        hold(decision, Delivery::Hosting(Hosting::Assembled(assembled)));
     } else {
-        if let core::Held::Store(_) = held {
-            unreachable!("loads cross the store port");
-        }
-        hold(decision, Delivery::Core(held));
-    }
-}
-
-fn route_core_ask(domain: &mut Domain, ask: core::Ask) {
-    if let core::Ask::Workers(workers) = ask {
-        domain.now.push(crate::Request::Workers(workers));
-        return;
-    }
-    if let core::Ask::Catalogue { models } = ask {
-        domain.catalogue_pending = true;
-        let names = core::settings::model_names(&core::settings::catalogue::rows(&models));
-        domain.now.push(crate::Request::StoreCatalogue { names });
-        domain.now.push(crate::Request::ClientsCatalogue { models });
-        return;
-    }
-    if let core::Ask::Providers(_) = ask {
-        return;
-    }
-    unreachable!("connector asks cross the engine port: {ask:?}");
-}
-
-fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
-    match now {
-        core::Now::NoteBusy { to, .. } => crate::stopping::call(to, work),
-        core::Now::RequestRefused { .. } | core::Now::DropAssignment { .. } | core::Now::RestoreRefused => {}
-        core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("work belongs to the hosts' port"),
-        core::Now::BriefFailed { task, failure } => {
-            domain.brief_failures.push((task, failure));
-        }
-
-        other @ (core::Now::SettledCallRefused { .. }
-        | core::Now::EffectAnswer { .. }
-        | core::Now::Read { .. }
-        | core::Now::SignInRefused { .. }
-        | core::Now::WatchRefused { .. }
-        | core::Now::Account(_)
-        | core::Now::RunText { .. }
-        | core::Now::NotesIndexed { .. }
-        | core::Now::NotesRecalled { .. }
-        | core::Now::NotesRefused { .. }
-        | core::Now::RecipesMoved { .. }
-        | core::Now::ProjectChartersRefused { .. }) => domain.now.push(crate::Request::Now(other)),
+        hold(decision, Delivery::Party(held));
     }
 }
 
@@ -232,17 +219,14 @@ pub(super) fn route_connector(
                 });
             }
             connector::Out::ApplicationRelease { request, project, release } => {
-                work.push(Work::Core(core::Event::ApplicationPart {
-                    request,
-                    ops: Box::new(jig_domain_people::PartyIntent::one(
-                        jig_domain_contract::requests::ApplicationScope::Project(project),
-                        jig_domain_contract::ops::Op::Release {
-                            task: release.task,
-                            revision: release.revision,
-                            again: release.again,
-                        },
-                    )),
-                }));
+                let intent = jig::requests::PartyIntent::one(
+                    jig::requests::ApplicationScope::Project(project),
+                    jig::ops::Op::Release { task: release.task, revision: release.revision, again: release.again },
+                );
+                work.push(Work::Engine(In::Connector(
+                    jig::Connector(number),
+                    jig::Up::Requests(jig::requests::Up::Part { request, intent }),
+                )));
             }
             connector::Out::Topic { token, resources } => {
                 crate::topics::described(domain, number, token, resources, work);

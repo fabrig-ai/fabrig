@@ -24,16 +24,16 @@ This document holds decided for you, split from [`home.md`](home.md).
   - *The region,* named by its heading: a `section-head`, the level-2
     heading "Decided for you · 4", every row showing counted, "4+" where a
     document is `cut` or, unfiltered, `me` holds more projects than are
-    watched; at its right "Limits", to the project's Settings, on Home and on
-    a filtered *Needs you*, and on the unfiltered *Needs you* "for 24 hours,
+    watched; at its right "Limits", to the project's Settings, on
+    a filtered *Needs you*, "All decided" on Home (*On Home*, below), and on the unfiltered *Needs you* "for 24 hours,
     then in each task's history", muted, as the whole story's `needs.html`
     draws its head, a row being any task's. The region is named by that
-    heading on both pages. Then `temper-decided` (the mock's `.decided`, a
+    heading on both pages. Then, on Needs you and on Home on All projects, `temper-decided` (the mock's `.decided`, a
     top rule), a `temper-decision` a row (`.decision`), at most 7, the newest
     kept, oldest first: mono "TITLE · 01:05", TITLE the task's, its `at` by
     `../view.md`, 6's *clock*, and on the unfiltered *Needs you* "PROJECT · TITLE ·
-    01:05"; a row whose task is under a milestone, by its read document's
-    lineage (`milestones::lineage`, `milestone.md`, 1), "Store shape › TITLE
+    01:05"; a row whose task is under a milestone, by its facts'
+    `milestone` (`../forge/records.md`, 6, *Each row's task*), "Store shape › TITLE
     · 01:05", the milestone's name first (`../../draft/milestones.md`, 5.1),
     after PROJECT where PROJECT is said; muted, the question; `temper-decision-took` (500), what it took;
     `temper-decision-allowed` (13.5 px, muted), what allowed it (below).
@@ -47,12 +47,14 @@ This document holds decided for you, split from [`home.md`](home.md).
       so the terminal prints "landed Sat 19:01";
     - overturned: `.late`, "Overturned: it asks you again";
     - the task live: "Overturn" (`.btn.small`);
-    - its read not delivered, or refused: nothing, TITLE reading "Task N".
+    - its facts none: nothing, TITLE reading "Task N".
 
     An overturned row's took is struck through, in `--gf-faint`
-    (`temper-decision-overturned`), ended or not. Each shown row's task is
-    read (`Read::Task`), as the inbox reads its cards, within `reads`, a read
-    kept from one page to the next while its row shows.
+    (`temper-decision-overturned`), ended or not. A row's TITLE, milestone
+    and ending are its own `facts`, the document's (`../forge/records.md`,
+    6, *Each row's task*), so no task is read for a row
+    (`../../draft/steady-pages.md`, section 5); "landed" is an ending
+    `done`, "ended" any other, by its `at`.
   - *What allowed it,* one sentence from the row's reach, the object
     alone: "Allowed: OBJECT." for a reach of class `decide`, and for `ask`
     with `away`, OBJECT the reason's subject as Stop asking names it
@@ -63,7 +65,30 @@ This document holds decided for you, split from [`home.md`](home.md).
     does not decode draws no sentence.
   - *The same row everywhere:* these parts are the row's, one function's
     (`decided::decision`), on Home, Home on All projects and Needs you.
-  - *On Home* (`home.md`, 1, *Home on any project*), after *Needs you*. While the party's Away row there is on, or its spell ended less
+  - *On Home* (`home.md`, 1, *Home on any project*), after *Needs you*,
+    compact (`../../draft/home-at-a-glance.md`, 5), as the mockup
+    `../web/home-at-a-glance/home.html` draws it:
+    - *its head,* `temper-home-head` (`home.md`, 1, *Needs you*), "Decided
+      for you · N" counted as above, and at its right "All decided", a link
+      to *Needs you* filtered to the project, where every row showing is
+      drawn whole;
+    - *its lines,* `temper-home-decided`, the newest three rows showing, in
+      the order they were decided, the oldest of them first, a line each,
+      the same row's parts (`decided::decision`) drawn short: mono, faint,
+      its `at` by `../view.md`, 6's *clock*; what it took, one sentence;
+      then, muted, " · " and the piece of work it was for, its facts'
+      `milestone` where it has one, else its TITLE; and at the right
+      "Overturn" where the row offers it (above), quiet. An overturned
+      row's took is struck through, as above;
+    - *opening in place:* the line is a disclosure, by keyboard too;
+      opened, it shows beneath it, muted, 13.5 px, the row's question, its
+      *What allowed it* sentence, and how its work ended: "Its work landed
+      16:02.", "Its work ended Sat 21:22.", "Overturned: it asks you
+      again.", none while it runs;
+    - *in the terminal* each line is a paragraph of one run, its opened
+      words after it, Overturn a numbered button.
+
+    While the party's Away row there is on, or its spell ended less
     than 24 hours before the wall, the intro takes the spell's form, in the
     intro's one function, whether or not a row shows:
     - *the kicker:* "While you were away · 23:10 to now", or "· 23:10 to

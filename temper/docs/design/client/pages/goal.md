@@ -131,7 +131,9 @@ an open need on it, whether it has a report, and its direct delegates' total.
     - `Role::Disclosure` "N landed" (`.link`, 13px, `margin-top: 6px`), folded,
       holding each landed task's `p.task-line`: its link, then its end in the
       clock form.
-    - No tasks: `p.facts` "Proposing tasks from the draft…" planning, or "No
+    - No tasks: `p.facts`, planning, "Proposing tasks from the draft…" with a
+      draft, or "Proposing tasks from what was asked…" with none, by the goal's
+      words' `Draft:` line as the planning words above choose; otherwise "No
       tasks.".
     - While the ended page has more after it or was cut, "More of its tasks are
       not shown." as `.facts`.

@@ -53,13 +53,13 @@ fn fixture_with_names(names: u32) -> World {
     open(&mut world, ACCOUNTS, Watched::Accounts);
     world
 }
-fn send(world: &mut World, event: core::Event) {
-    world.send(root::Event::Core(event));
+fn send(world: &mut World, event: core::engine::party::In) {
+    world.send(root::Event::Engine(core::engine::In::Party(event)));
 }
 fn open(world: &mut World, watcher: u64, subject: Watched) {
     send(
         world,
-        core::Event::Watch {
+        core::engine::party::In::Watch {
             watcher: Token::new(watcher),
             sign_in: world.session(),
             subject,
@@ -71,11 +71,11 @@ fn terminal(world: &mut World, watcher: u64, number: u64) {
     open(world, watcher, Watched::Terminal { terminal: number });
 }
 fn close(world: &mut World, watcher: u64) {
-    send(world, core::Event::Unwatch { watcher: Token::new(watcher) });
+    send(world, core::engine::party::In::Unwatch { watcher: Token::new(watcher) });
 }
 fn document(world: &mut World, watcher: u64) -> Document {
     // Consume the previous delivery so the newest marked document can arrive.
-    send(world, core::Event::Delivered { watcher: Token::new(watcher) });
+    send(world, core::engine::party::In::Delivered { watcher: Token::new(watcher) });
     world
         .client_peer
         .as_ref()
@@ -84,7 +84,9 @@ fn document(world: &mut World, watcher: u64) -> Document {
         .iter()
         .rev()
         .find_map(|(_, delivery)| match delivery {
-            root::Delivery::Core(core::Held::Delivery { watcher: found, document }) if found.raw() == watcher => {
+            root::Delivery::Party(core::engine::party::Out::Delivery { watcher: found, document })
+                if found.raw() == watcher =>
+            {
                 Some(*document.clone())
             }
             _ => None,
@@ -146,7 +148,7 @@ fn terminal_watches_offer_withdraw_and_refuse_the_fifth() {
     }
     assert!(account_doc(&mut world).lendable);
     terminal(&mut world, TERMINAL + 5, 5);
-    assert!(world.client_peer.as_ref().expect("client peer").now.iter().any(|now| matches!(now, core::Now::WatchRefused { watcher, why: core::WatchRefusal::Busy } if watcher.raw() == TERMINAL + 5)));
+    assert!(world.client_peer.as_ref().expect("client peer").now.iter().any(|now| matches!(now, core::engine::party::Out::WatchRefused { watcher, why: core::WatchRefusal::Busy } if watcher.raw() == TERMINAL + 5)));
     for number in 1..=3 {
         close(&mut world, TERMINAL + number);
     }

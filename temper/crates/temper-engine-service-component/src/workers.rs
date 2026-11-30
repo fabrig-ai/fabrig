@@ -460,7 +460,10 @@ impl Workers {
         events: &mut Queue<root::Event>,
     ) {
         if let Some(guides) = crate::translate::guides(bytes, &self.encoding.limits) {
-            events.push(root::Event::Worker(root::WorkerInput::Guides { channel, run, attempt, guides }));
+            events.push(root::Event::Worker(root::WorkerInput::Link {
+                channel,
+                link: root::Link::Decoded(jig_domain_core::engine::host::In::Guides { run, attempt, guides }),
+            }));
         } else {
             self.bad_parts = self.bad_parts.saturating_add(1);
         }

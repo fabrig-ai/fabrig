@@ -23,6 +23,7 @@ pub(super) fn decision(number: u32, at: u64) -> w::Decision {
             matched: 0,
             away: false,
         },
+        facts: Some(w::DecidedTask { title: b"A useful task title".as_slice().into(), milestone: None, ended: None }),
     }
 }
 pub(super) fn record(values: &[w::Decision]) -> Family {

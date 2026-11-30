@@ -234,10 +234,10 @@ fn task_reads(down: &[Down]) -> Vec<(Token, u64)> {
         .collect()
 }
 #[test]
-fn home_rows_group_before_sorting_and_limiting_and_filters_keep_first_position() {
+fn filtered_milestones_keep_the_first_shown_goals_position() {
     use crate::pages::goals::{
         GroupRow::{Goal, Milestone},
-        groups, home_rows,
+        groups,
     };
     let mut h = Harness::new(me());
     h.down();
@@ -245,97 +245,33 @@ fn home_rows_group_before_sorting_and_limiting_and_filters_keep_first_position()
     let listed = watch(&opened, Some(LABEL), None, WINDOW);
     h.live(listed, &[line(M, Wall::from_nanos(9))]);
     no_drawn_reads(&h.down());
-    let mut g3 = line(3, Wall::from_nanos(11));
-    g3.requester = c::Requester::Task(M);
-    let mut g4 = done(4);
-    g4.last_activity = Wall::from_nanos(8);
-    g4.requester = c::Requester::Task(M);
-    let g3 = in_milestone(g3, M);
-    let g4 = in_milestone(g4, M);
-    // The shared read can know a goal before the milestone's ended read answers.
+    let g3 = in_milestone(line(3, Wall::from_nanos(11)), M);
+    let g4 = in_milestone(done(4), M);
     let g1 = line(1, Wall::from_nanos(10));
     let g2 = done(2);
-    let live = [g1.clone(), g3.clone()];
-    let ended = [g2.clone(), g4.clone()];
     assert_eq!(
-        home_rows(&live, &ended, Some(h.reads()), h.root.pages().goals().unwrap(), WALL).as_slice(),
-        [Milestone(M), Goal(1), Goal(2)]
-    );
-    assert_eq!(
-        groups(&[g1.clone(), g4, g2.clone(), g3], Some(h.reads()), h.root.pages().goals().unwrap()).as_slice(),
+        groups(&[g1, g4, g2, g3], Some(h.reads()), h.root.pages().goals().unwrap()).as_slice(),
         [Goal(1), Milestone(M), Goal(2)]
-    );
-    // Equal activity takes the lower task, even when its kind differs.
-    let tie = line(1, Wall::from_nanos(11));
-    assert_eq!(
-        home_rows(&[tie], &[], Some(h.reads()), h.root.pages().goals().unwrap(), WALL).as_slice(),
-        [Goal(1), Milestone(M)]
-    );
-    let live: Vec<_> = (1..=6).map(|task| line(task, Wall::from_nanos(task))).collect();
-    let mut older = done(8);
-    older.ended_at = Some(Wall::from_nanos(1));
-    assert_eq!(home_rows(&live, core::slice::from_ref(&g2), None, h.root.pages().goals().unwrap(), WALL).len(), 6);
-    assert_eq!(
-        home_rows(&live[..2], &[older, done(7)], None, h.root.pages().goals().unwrap(), WALL).as_slice(),
-        [Goal(2), Goal(1), Goal(7), Goal(8)]
-    );
-    assert_eq!(
-        home_rows(&live[..2], core::slice::from_ref(&g1), None, h.root.pages().goals().unwrap(), WALL).as_slice(),
-        [Goal(2), Goal(1)],
-        "a goal appears once"
-    );
-    let children: Vec<_> = (10..18)
-        .map(|task| {
-            let mut goal = line(task, Wall::from_nanos(task));
-            goal.requester = c::Requester::Task(M);
-            in_milestone(goal, M)
-        })
-        .collect();
-    let mut live = children;
-    live.push(g1);
-    let ended: Vec<_> = (20..26).map(done).collect();
-    assert_eq!(
-        home_rows(&live, &ended, Some(h.reads()), h.root.pages().goals().unwrap(), WALL).as_slice(),
-        [Milestone(M), Goal(1), Goal(20), Goal(21), Goal(22)],
-        "five rows after grouping, not ten live goals"
     );
 }
 
 #[test]
-fn home_rows_hide_old_milestones_and_keep_unknown_and_undrawn_goals() {
-    use crate::pages::goals::{
-        GroupRow::{Goal, Milestone},
-        home_rows,
-    };
-    let mut h = Harness::new(me());
-    h.down();
-    let opened = h.open();
-    let listed = watch(&opened, Some(LABEL), None, WINDOW);
-    let ended_read = ended_read(&opened, Some(LABEL), None);
-    let mut recent = done(100);
-    recent.ended_at = Some(Wall::from_nanos(7 * DAY));
-    let mut old = done(101);
-    old.ended_at = Some(Wall::from_nanos(2 * DAY));
-    h.answer(ended_read, page(&[old, recent], false));
-    let mut unknown = line(1, WALL);
-    unknown.requester = c::Requester::Task(999);
-    let mut recent_goal = in_milestone(done(2), 100);
-    recent_goal.requester = c::Requester::Task(100);
-    let mut old_goal = in_milestone(done(3), 101);
-    old_goal.requester = c::Requester::Task(101);
-    assert_eq!(
-        home_rows(&[unknown], &[recent_goal, old_goal], Some(h.reads()), h.root.pages().goals().unwrap(), WALL)
-            .as_slice(),
-        [Goal(1), Milestone(100)]
-    );
-    let many: Vec<_> = (200..217).map(|task| line(task, WALL)).collect();
-    h.live(listed, &many);
-    let mut undrawn = in_milestone(line(4, WALL), 216);
-    undrawn.requester = c::Requester::Task(216);
-    assert!(h.reads().milestone(216).is_none());
-    let rows = home_rows(&[undrawn], &[], Some(h.reads()), h.root.pages().goals().unwrap(), WALL);
-    assert!(rows.as_slice().contains(&Goal(4)));
-    assert_eq!(rows.len(), 17, "live rows are counted after grouping");
+fn an_unchanged_milestone_ages_out_of_the_drawing() {
+    // The drawing's seven-day window includes its oldest instant (milestone.md, 1).
+    const WEEK: u64 = 7 * DAY;
+    let limits = limits();
+    let root = crate::unlinked(&limits, f::SEED);
+    let mut reads = Milestones::new(&mut 31);
+    let me = me();
+    let mut out = Queue::uncapped();
+    reads.configure(Some(&me), PROJECT, root.client(), &limits, WALL, &mut out);
+    let mut ended = done(M);
+    ended.ended_at = Some(Wall::from_nanos(WALL.as_nanos() - WEEK));
+    reads.told(&Told::Page { handle: reads.ended, page: page(&[ended], false) }, root.client(), &mut out);
+    for (wall, drawn) in [(WALL, true), (Wall::from_nanos(WALL.as_nanos() + 1), false)] {
+        reads.configure(Some(&me), PROJECT, root.client(), &limits, wall, &mut out);
+        assert_eq!(reads.milestone(M).is_some(), drawn, "seven-day drawing at {wall:?}");
+    }
 }
 
 #[test]
@@ -892,7 +828,7 @@ fn milestone_words_count_state_strip_and_headline_use_the_first_matching_rule() 
 
 #[test]
 fn goal_membership_stands_through_busy_and_falls_back_only_before_decoding() {
-    use crate::pages::goals::{GroupRow, groups, home_rows};
+    use crate::pages::goals::{GroupRow, groups};
     let mut h = Harness::new(me());
     h.down();
     let opened = h.open();
@@ -908,10 +844,6 @@ fn goal_membership_stands_through_busy_and_falls_back_only_before_decoding() {
     h.live(goals, core::slice::from_ref(&child));
     let held = h.root.pages().goals().unwrap();
     assert_eq!(h.reads().of(&child, held), Some(M));
-    assert_eq!(
-        home_rows(core::slice::from_ref(&child), &[], Some(h.reads()), held, WALL).as_slice(),
-        [GroupRow::Milestone(M)]
-    );
     assert_eq!(groups(core::slice::from_ref(&child), Some(h.reads()), held).as_slice(), [GroupRow::Milestone(M)]);
     h.live(listed, &[row_part(line(M, WALL), &[unread], 0)]);
     child.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part(None, None)]));

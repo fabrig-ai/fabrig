@@ -1,6 +1,6 @@
 //! Goals and their reports (temper/docs/design/client/pages/README.md, Goals).
 mod rows;
-pub use rows::{GroupRow, goal, groups, home_rows};
+pub use rows::{GroupRow, goal, groups};
 
 use super::{Request, ended::EndedRead, report};
 use crate::{GoalsFilter, Limits, owner::Owner};
@@ -237,6 +237,7 @@ impl Fact {
 struct Row {
     milestone: Option<u64>,
     report: Option<report::Report>,
+    attention: Option<temper_client_protocol_wire::v1::Attention>,
 }
 
 #[derive(Debug)]
@@ -245,16 +246,13 @@ pub struct Goals {
     pub filter: GoalsFilter,
     pub live: Handle,
     pub ended: Handle,
-    pub needs: Handle,
     query: Option<c::TaskQuery>,
     page: Option<c::TaskPage>,
     first: bool,
     ended_read: EndedRead,
     page_answered: bool,
     count: u32,
-    needs_total: Option<u32>,
     needs_answered: bool,
-    inbox_moves: u64,
     selection: Option<List<c::InboxSelection>>,
     // One decoded projection per task still in the live or held ended list.
     rows: Map<u64, Row>,
@@ -267,25 +265,22 @@ impl Goals {
             filter: GoalsFilter::All,
             live: handle(first),
             ended: handle(first.checked_add(1).expect("page handles fit")),
-            needs: handle(first.checked_add(2).expect("page handles fit")),
             query: None,
             page: None,
             first: true,
             ended_read: EndedRead::new(),
             page_answered: false,
             count: 0,
-            needs_total: None,
             needs_answered: false,
-            inbox_moves: 0,
             selection: None,
             rows: Map::uncapped(),
         }
     }
     pub fn leave(&self, out: &mut Queue<Request>) -> u64 {
-        for handle in [self.live, self.ended, self.needs] {
+        for handle in [self.live, self.ended] {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
-        self.needs.number.checked_add(1).expect("page handles fit")
+        self.ended.number.checked_add(1).expect("page handles fit")
     }
     pub fn configure(
         &mut self,
@@ -293,7 +288,6 @@ impl Goals {
         project: u32,
         client: &Client,
         limits: &Limits,
-        inbox_moves: u64,
         out: &mut Queue<Request>,
     ) {
         let next = match me {
@@ -310,7 +304,6 @@ impl Goals {
             self.ended_read = EndedRead::new();
             self.first = true;
             self.count = 0;
-            self.needs_total = None;
             self.selection = None;
             self.needs_answered = false;
             self.rows = Map::uncapped();
@@ -324,13 +317,6 @@ impl Goals {
         }
         if self.query.is_none() {
             return;
-        }
-        if let Some(me) = me
-            && (self.needs_total != Some(me.needs_total) || self.inbox_moves != inbox_moves)
-        {
-            self.needs_total = Some(me.needs_total);
-            self.inbox_moves = inbox_moves;
-            self.read_needs(out);
         }
         self.reconcile(client);
     }
@@ -351,18 +337,10 @@ impl Goals {
             }));
         }
     }
-    fn read_needs(&self, out: &mut Queue<Request>) {
-        if let Some(query) = &self.query {
-            out.push(Request::Client(jig_client::Event::Read {
-                handle: self.needs,
-                read: Readable::Jig(c::Read::Inbox {
-                    group: c::InboxReadGroup::Needs,
-                    project: query.project,
-                    kind: None,
-                    goal: None,
-                    after: None,
-                }),
-            }));
+    pub(super) fn project_needs(&mut self, answered: bool, selection: Option<&List<c::InboxSelection>>) {
+        self.needs_answered = answered;
+        if self.selection.as_ref() != selection {
+            self.selection = selection.cloned();
         }
     }
     pub(crate) fn older(&mut self, out: &mut Queue<Request>) {
@@ -398,17 +376,6 @@ impl Goals {
                 if self.ended_read.answered(mark) {
                     self.read(None, out);
                 }
-                true
-            }
-            Told::Page { handle, page } if handle == self.needs => {
-                self.needs_answered = true;
-                if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(page))) = page {
-                    self.selection = page.selection;
-                }
-                true
-            }
-            Told::Ended { handle, .. } if handle == self.needs => {
-                self.needs_answered = true;
                 true
             }
             Told::Ended { handle, .. } if handle == self.ended => {
@@ -456,7 +423,8 @@ impl Goals {
                     }),
                     None => None,
                 };
-                rows.insert(line.chip.task, Row { milestone, report }).expect("live and ended goal rows fit");
+                rows.insert(line.chip.task, Row { milestone, report, attention: part.attention })
+                    .expect("live and ended goal rows fit");
             }
         }
         self.rows = rows;
@@ -466,10 +434,10 @@ impl Goals {
     pub fn known(&self, client: &Client) -> bool {
         self.query.is_none() || (self.page_answered && super::home::delivered(client, self.live))
     }
-    /// The needs read has answered, including refusal or failure.
+    /// The project's needs watch has delivered or been refused.
     #[must_use]
     pub const fn needs_known(&self) -> bool {
-        self.query.is_none() || self.needs_answered
+        self.needs_answered
     }
     /// Goals' rows and counts wait for their state and milestone placement facts.
     #[must_use]
@@ -532,6 +500,9 @@ impl Goals {
     #[must_use]
     pub fn report(&self, task: u64) -> Option<&report::Report> {
         self.rows.get(&task)?.report.as_ref()
+    }
+    pub(super) fn attention(&self, task: u64) -> Option<&temper_client_protocol_wire::v1::Attention> {
+        self.rows.get(&task)?.attention.as_ref()
     }
     /// None means no part has decoded; Some(None) is a decoded absence.
     #[must_use]

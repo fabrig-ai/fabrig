@@ -14,6 +14,7 @@
 //! | loading | missing transport range | retired | held gone |
 //! | retired | late duplicate terminal | retired | nothing |
 
+use crate::engine::host::Assemble;
 use crate::vocabulary::connector_ask;
 use jig_domain_contract as contract;
 pub use jig_domain_core_vocabulary::reads::*;
@@ -103,7 +104,7 @@ impl Pending {
 
 fn terminal(reply: ReplyTo, answer: Answer) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Box::new(Held::Read { reply, answer })));
+    out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Read { reply, answer }))));
     out
 }
 
@@ -433,7 +434,7 @@ fn recall(
 
 fn run_answer(to: ReplyTo, key: CallKey, kind: RunReadKind, answer: Answer) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::Read { to, key, kind, answer: Box::new(answer) })));
+    out.push(Request::Now(Box::new(Now::Hosting(Assemble::Read { to, key, kind, answer: Box::new(answer) }))));
     out
 }
 

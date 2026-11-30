@@ -1,8 +1,14 @@
 # vocabulary: status
 
-2026-11-29. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-
+- **Not yet:**
+  2.1: `idle(engine)` in the draft's meaning, owing no finishing and no
+  fleet work ready to resume, in place of the core's broader quiescence.
+  [in flight: change 25894]
+  2.1: `Class` and `class` in the vocabulary, the four ports' `class`,
+  no input's `new_work` and no class in `jig-domain-link`.
+  [in flight: change 25898]
 - **Departs:**
   1.2: the optional-answer facts departure remains `jig/docs/design/client/domain/contract/answers.status.md`, 1.
   1: the root interface has no text for public `Core::effect_owner` and
@@ -17,15 +23,6 @@
   `temper-engine-domain/src/domain.rs`, `fire_routed`, fires it once per
   pass, and `jig-test-service/src/engine.rs`, `fire`, also fires one;
   no reason is recorded.
-- **Design departs:** 2.4: the user asked, on 2026-11-27, that no root
-  receive or name `core::Held::Store`. None receives one, but
-  `core::Held` keeps the case, so a root's match over it, which lists
-  every case, still names it, in an arm that routes nothing. Why: the
-  core's steps queue each load among their other held requests in the
-  one queue of requests they share, and a queue of the engine's outputs
-  in its place reshapes every step of the core, which is the clean-up's
-  (3, *The engine as the API*) and moves no behaviour this fix needs.
-  Decided by the goal's designer.
 - **Design departs:** 2.6: the application's port says where the start
   is, `application::Out::Start { phase }`, which the draft's list of the
   application's outputs (`temper/docs/design/draft/jig-domain-api.md`,

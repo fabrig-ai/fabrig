@@ -13,6 +13,7 @@ does with all of it is ../root.md. The mechanics are those of skein's
 
 - [`vocabulary.md`](vocabulary.md): what crosses between the core and the root, and the engine a root calls.
 - [`decoding.md`](decoding.md): a host's calls, asks and answers decoded as they arrive, then fenced, and disposed of on every path.
+- [`peers.md`](peers.md): the parties', accounts' and application's ports, what a root puts together for a host, a connector's operations on jig's work, and the engine's own continuations.
 - [`waits.md`](waits.md): a task's waits, each a record with its kind, since and bound.
 - [`decisions.md`](decisions.md): decisions, commits and the store.
 - [`world.md`](world.md): the core's domain world and its stories.

@@ -42,8 +42,10 @@ impl Exchange {
             encode_ask(ask),
         )));
         self.authenticate();
-        let Some(Request::Core(event)) = self.out.pop() else { panic!("core ask") };
-        let core::Event::Act { act, carrying: None, .. } = *event else { panic!("people ask") };
+        let Some(Request::Party(event)) = self.out.pop() else { panic!("core ask") };
+        let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying: None, .. } = *event else {
+            panic!("people ask")
+        };
         let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = act.by else { panic!("people ask") };
         let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
         assert_eq!(ask, expected);
@@ -115,8 +117,12 @@ impl Exchange {
         owner
     }
     pub fn take_service_sign_in(&mut self, party: u64) -> ReplyTo {
-        let Some(Request::Core(event)) = self.out.pop() else { panic!("core sign-in") };
-        let core::Event::SignIn { until: None, held: None, reply_to, identity } = *event else { panic!("sign-in") };
+        let Some(Request::Party(event)) = self.out.pop() else { panic!("core sign-in") };
+        let jig_domain_core_vocabulary::engine::party::In::SignIn { until: None, held: None, reply_to, identity } =
+            *event
+        else {
+            panic!("sign-in")
+        };
         assert_eq!(identity.key.provider, 2);
         assert_eq!(identity.key.subject.as_ref(), &party.to_be_bytes());
         assert!(identity.login.is_empty() && identity.name.is_empty());

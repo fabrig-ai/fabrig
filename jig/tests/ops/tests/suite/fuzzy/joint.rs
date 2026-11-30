@@ -34,7 +34,11 @@ fn restart_started(seed: u64, cut: Cut, noise: bool) -> (StoryWorld, ClientId, u
         jig_ops_domain_infrastructure::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into());
     let fact =
         world.front().engine.systems.infrastructure(jig_ops_domain_infrastructure::SystemRequest::Service { service });
-    world.front().source(jig_ops_domain::Event::Infrastructure(jig_ops_domain_infrastructure::Event::System(fact)));
+    for event in fact {
+        world
+            .front()
+            .source(jig_ops_domain::Event::Infrastructure(jig_ops_domain_infrastructure::Event::System(event)));
+    }
     world.person(
         p,
         vec![
@@ -333,7 +337,9 @@ fn q_story(seed: u64, cut: Cut, noise: bool, reload: bool) -> StoryWorld {
         .engine
         .systems
         .infrastructure(jig_ops_domain_infrastructure::SystemRequest::Environment { environment: values });
-    front.source(jig_ops_domain::Event::Infrastructure(jig_ops_domain_infrastructure::Event::System(fact)));
+    for event in fact {
+        front.source(jig_ops_domain::Event::Infrastructure(jig_ops_domain_infrastructure::Event::System(event)));
+    }
     world.person(
         q,
         vec![

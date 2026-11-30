@@ -73,7 +73,7 @@ pub(crate) fn passed_making() -> (World, u64, Box<[u8]>) {
     world.advance_ticks(20);
     assert!(matches!(live_task(&world, goal).phase, tasks::Phase::Held { why: tasks::Hold::Placed { .. }, .. }));
     world.release_write_answers();
-    world.until(Until::Ready);
+    world.until(Until::ForgeReplies);
     assert_eq!(creations(&world, &format!("temper/{first}/g{first}").into_bytes()), 1);
     assert_eq!(creations(&world, &branch), 0, "the held making's room ask is passed over");
     (world, goal, branch)
@@ -125,7 +125,7 @@ fn cancelling_a_goal_is_excluded_only_during_its_branch_making() {
     assert!(sweep.leaves_out(CANCELS_A_GOAL, &conditions).is_some());
     assert!(!goal_branch_making(&world, goal + 1), "another goal is not making this branch");
     world.release_write_answers();
-    world.until(Until::Ready);
+    world.until(Until::ForgeReplies);
     assert!(!goal_branch_making(&world, goal), "a made branch is no longer in flight");
     assert!(sweep.leaves_out(CANCELS_A_GOAL, &[]).is_none());
 }

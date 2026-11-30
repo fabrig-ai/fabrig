@@ -1,14 +1,168 @@
-//! The start's application reports (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
+//! The application's in-process port (`jig/docs/design/domain/engine/peers.md`, 3).
 
-use crate::start::{Failure, Phase};
+use super::Class;
+use crate::{
+    Carrying,
+    settings::{CatalogueModel, ProviderSetting, WorkerSetting},
+    start::{Failure, Phase},
+};
+use alloc::boxed::Box;
+use jig_domain_brief as brief;
+use jig_domain_contract::ops;
+use jig_domain_notes as notes;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
+use skein_lib::{Duration, List, ReplyTo, Token, Wall};
 
-/// An application report given once the decision is accepted.
+/// An input from the application.
+#[derive(Hash, Debug)]
+pub enum In {
+    /// Install the application's new project charter set.
+    Charters(crate::ProjectCharters),
+    MoveRecipes {
+        root: u64,
+        recipes: Box<tasks::Recipes>,
+    },
+    /// Refuse new decisions while the service drains (domain/engine/restart.md, 5).
+    Stopping,
+    /// Place nothing while taking every commit (domain/engine/restart.md, 5).
+    Settling,
+    /// An application asks for one admitted recurring core procedure.
+    StartRecurring {
+        project: u32,
+        authority: tasks::Authority,
+        template: tasks::RecurringTemplate,
+    },
+    /// A person's task in no project (jig/docs/design/domain/authority.md, 6.1).
+    PersonTask {
+        seed: Box<crate::PersonSeed>,
+        executor: tasks::Executor,
+        /// None takes what a chat of theirs takes; admission holds it to one account.
+        llm: Option<tasks::LlmChoice>,
+        spec: tasks::Spec,
+        contract: tasks::Contract,
+    },
+    /// A new deployment funding period, checked against core policy.
+    Period {
+        project: u32,
+        period: u64,
+        budget: u64,
+        next: Option<Wall>,
+    },
+    /// A deployment act made by the application, with the application's reply.
+    Act {
+        act: Box<ops::Act>,
+        carrying: Option<Carrying>,
+        models: Box<[Box<[u8]>]>,
+    },
+    /// One page of scope index lines.
+    Index {
+        owner: Token,
+        scopes: List<notes::Scope>,
+        most: u32,
+    },
+    /// One page of recalled entries.
+    Recall {
+        owner: Token,
+        by: notes::Recall,
+        page: u32,
+    },
+}
+
+impl In {
+    /// This input's admission class.
+    #[must_use]
+    pub const fn class(&self) -> Class {
+        match self {
+            Self::Act { .. }
+            | Self::Period { .. }
+            | Self::StartRecurring { .. }
+            | Self::Index { .. }
+            | Self::Recall { .. } => Class::New,
+            Self::Charters(_)
+            | Self::MoveRecipes { .. }
+            | Self::PersonTask { .. }
+            | Self::Stopping
+            | Self::Settling => Class::Taken,
+        }
+    }
+}
+
+/// An output to the application, under the mark the engine gives it.
 #[derive(Hash, Debug)]
 pub enum Out {
     /// The journal's numbering restored at a start.
-    Numbered { commits: u64 },
+    Numbered {
+        commits: u64,
+    },
     /// Each phase as it begins; none once decisions open.
-    Start { phase: Option<Phase> },
+    Start {
+        phase: Option<Phase>,
+    },
     /// The phase the start stopped in and its first failure.
-    Refused { phase: Phase, failure: Failure },
+    Refused {
+        phase: Phase,
+        failure: Failure,
+    },
+    /// A task request was refused and has no retained host payload.
+    RequestRefused {
+        request: Token,
+        problem: ops::Problem,
+    },
+    /// A new project; the root holds this notification until the decision commits.
+    ProjectMade {
+        project: u32,
+    },
+    /// Replace the admission table whole (domain/engine/workers.md, 4).
+    Workers(Box<[WorkerSetting]>),
+    /// Keep current providers for the next start (domain/engine/llm-providers.md, 5).
+    Providers(Box<[ProviderSetting]>),
+    Catalogue {
+        models: Box<[CatalogueModel]>,
+    },
+    /// Terminal deployment act answer, released once its decision is durable.
+    Acted {
+        to: ReplyTo,
+        outcome: people::Outcome,
+    },
+    /// Every earlier commit is durable when the journal releases this terminal.
+    Drained,
+    /// A settled stop has durably kept its restart word (domain/engine/restart.md, 5).
+    Restarting {
+        wait: Duration,
+    },
+    RecipesMoved {
+        root: u64,
+        result: Result<u64, tasks::MoveRefusal>,
+    },
+    /// The application's charter set was refused whole.
+    ChartersRefused {
+        project: u32,
+        revision: u64,
+        fault: crate::ProjectChartersFault,
+    },
+    /// One page of scope index lines.
+    Indexed {
+        owner: Token,
+        lines: List<notes::Line>,
+        more: u32,
+    },
+    /// One page of recalled entries.
+    Recalled {
+        owner: Token,
+        entries: List<notes::Entry>,
+        more: bool,
+    },
+    /// A note request refused before changing state.
+    NotesRefused {
+        owner: Token,
+        why: notes::Refusal,
+    },
+    /// A brief failed, for the application's log (`domain/engine/briefs.md`, 1.1).
+    BriefFailed {
+        task: u64,
+        failure: brief::GatherFailure,
+    },
+    /// A task escalation could not be routed.
+    RestoreRefused,
 }

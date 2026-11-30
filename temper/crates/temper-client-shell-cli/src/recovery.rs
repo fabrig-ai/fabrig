@@ -40,6 +40,8 @@ impl Recovery {
             | Event::Done { .. }
             | Event::Lost { .. }
             | Event::Streamed { .. }
+            | Event::StreamLetGo
+            | Event::StreamResume
             | Event::StreamGone
             | Event::Up { .. } => {}
         }

@@ -452,6 +452,8 @@ fn changes(work: Work) -> w::ChangesPanel {
         more: 0,
         landed: rows,
         landed_more: 0,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     }
 }
 fn change_origin(work: Work, number: u64) -> (Option<w::ChangeFrom>, Option<w::ChangeFrom>) {

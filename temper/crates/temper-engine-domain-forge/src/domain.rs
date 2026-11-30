@@ -307,6 +307,7 @@ pub struct Domain {
     pub(crate) milestones: Map<u64, crate::MilestoneRow>,
     pub(crate) person_briefs: Map<(u64, u32), crate::PersonBrief>,
     pub(crate) project_facts: Map<u32, crate::ProjectFacts>,
+    pub(crate) queue_status: Map<u32, crate::status::QueueStatus>,
     pub(crate) history_reads: crate::history::read::State,
     pub(crate) history_sweep: crate::history::sweep::State,
     pub(crate) history_projects: Map<u32, crate::history::Project>,
@@ -393,6 +394,8 @@ pub struct Domain {
     pub(crate) sequence: u64,
     pub(crate) closing: crate::closer::State,
     pub(crate) changes: Map<u64, ChangeRow>,
+    /// Last saved held or repairing step; callers can update the change row before saving.
+    pub(crate) change_steps: Map<u64, crate::parts::ChangeFact>,
     task_holds: Map<u64, TaskHold>,
     /// The cold part last put, also held while restart collects the two parts.
     pub(crate) change_cold: Map<u64, crate::ChangeCold>,
@@ -1175,6 +1178,7 @@ impl Domain {
             milestones: Map::uncapped(),
             person_briefs: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             project_facts: Map::with_capacity(l.judge_projects),
+            queue_status: Map::uncapped(),
             history_reads: crate::history::read::State::new(l.judge_projects),
             history_sweep: crate::history::sweep::State::new(l.history_events),
             history_projects: Map::with_capacity(l.judge_projects),
@@ -1266,6 +1270,7 @@ impl Domain {
             sequence: 0,
             closing: crate::closer::State::new(l.tasks),
             changes: Map::with_capacity(l.changes),
+            change_steps: Map::with_capacity(l.changes),
             task_holds: Map::with_capacity(l.changes),
             change_cold: Map::with_capacity(l.changes),
             change_hot: Map::with_capacity(l.changes),
@@ -2112,10 +2117,12 @@ impl Domain {
         if row.priority == priority {
             return;
         }
+        let cursor = out.len();
         let before = crate::panel::ready(row);
         row.priority = priority;
         let saved = row.clone();
         save_queue_panel(self, env, before, saved, out);
+        crate::status::recount_marked(self, &env.limits, cursor, out);
     }
 
     /// Live change procedures in one repository, bounded by the connector's change table.
@@ -2142,6 +2149,7 @@ pub fn step(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Req
         crate::waits::refused(d, task, why);
         return;
     }
+    let before = out.len();
     decide(d, env, event, out);
     read_afresh_complete(d, env, out);
     if d.restore_phase == RestorePhase::Active {
@@ -2150,6 +2158,7 @@ pub fn step(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Req
     catching_up::advance(d, env, out);
     catching_up::mark(d, out);
     crate::goal_plan::save_requested(d, out);
+    crate::status::recount_marked(d, &env.limits, before, out);
 }
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive connector input dispatcher")]
@@ -2580,15 +2589,18 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             crate::temper_revision::forget(d, repository);
             match restore {
                 Some(mut previous) => {
+                    let replaced = adoption::owning_project(d.repository(repository));
                     if let Some(current) = d.repository(repository)
                         && current.project == previous.project
                     {
                         previous.refusals.clone_from(&current.refusals);
                     }
+                    let project = previous.project;
                     d.repositories
                         .insert(repository, Box::new(previous.clone()))
                         .expect("restores an admitted repository");
                     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Repository(previous) });
+                    adoption::mark_projects(replaced, project, out);
                     emit(out, Request::MarkedForges);
                 }
                 None => release::repository(d, env, repository, out),
@@ -2953,11 +2965,13 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
 
 /// Drive one child call after prior saves have committed.
 pub fn resume(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    let before = out.len();
     drive(d, env, out);
     read_afresh_complete(d, env, out);
     catching_up::advance(d, env, out);
     catching_up::mark(d, out);
     crate::goal_plan::save_requested(d, out);
+    crate::status::recount_marked(d, &env.limits, before, out);
 }
 
 fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -3018,6 +3032,7 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 
 /// Expire one client timer.
 pub fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    let before = out.len();
     expire(d, env, out);
     if d.restore_phase == RestorePhase::Active {
         crate::unmade::advance(d, env, out);
@@ -3025,6 +3040,7 @@ pub fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     catching_up::advance(d, env, out);
     catching_up::mark(d, out);
     crate::goal_plan::save_requested(d, out);
+    crate::status::recount_marked(d, &env.limits, before, out);
 }
 
 fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -3111,11 +3127,13 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 /// Give a forge its writer once access is known (domain/forge/adoption-connection.md, 1).
 /// A refusal keeps neither a writer nor a durable row.
 pub fn writer(d: &mut Domain, env: &Env<Limits>, writer: skein_forge_client::Writer, out: &mut Queue<Request>) -> bool {
+    let before = out.len();
     if !skein_forge_client::writer(&mut d.client, &child_env(env), writer, &mut d.client_out) {
         return false;
     }
     d.writers.insert(writer.forge, writer.author).expect("client writer fits the connector's table");
     drain(d, env, out);
+    crate::status::recount_marked(d, &env.limits, before, out);
     true
 }
 
@@ -6577,53 +6595,17 @@ fn step_after_ci(
 
 pub(crate) fn queue_ready(d: &Domain, row: &ChangeRow, l: &Limits) -> (List<change::Ready>, Option<u64>) {
     let mut base_repair = None;
-    for (_, repair) in &d.changes {
-        if repair.repository == row.repository
-            && repair.base == row.base
-            && repair.base_repair
-            && crate::panel::ready(repair).is_some()
-            && !d.approval_short(repair)
-        {
-            base_repair = Some(repair.task);
-            break;
-        }
-    }
     let mut ready = List::with_capacity(l.changes);
     for (_, other) in &d.changes {
-        if other.repository != row.repository || other.base != row.base || d.approval_short(other) {
-            continue;
-        }
-        let since = match other.change.state {
-            change::State::Queued { ready_since, .. } | change::State::First { ready_since, .. } => Some(ready_since),
-            change::State::Taking { .. }
-            | change::State::Producing { .. }
-            | change::State::Opening { .. }
-            | change::State::Recreating { .. }
-            | change::State::Reopening { .. }
-            | change::State::Checking { .. }
-            | change::State::Judging { .. }
-            | change::State::Gating { .. }
-            | change::State::Ready { .. }
-            | change::State::Preparing { .. }
-            | change::State::CancellingGates { .. }
-            | change::State::Updating { .. }
-            | change::State::WaitingProducer { .. }
-            | change::State::Resolving { .. }
-            | change::State::WaitingCopy { .. }
-            | change::State::Repairing { .. }
-            | change::State::Landing { .. }
-            | change::State::NoChange { .. }
-            | change::State::Ended
-            | change::State::Landed { .. }
-            | change::State::Red { .. }
-            | change::State::Cleared { .. }
-            | change::State::Uncleared { .. }
-            | change::State::Held { .. } => None,
-        };
-        if let Some(since) = since {
-            ready
-                .push(change::Ready { task: other.task, priority: other.priority, since })
-                .expect("changes bound ready");
+        if other.repository == row.repository
+            && other.base == row.base
+            && let Some(candidate) = crate::panel::ready(other)
+            && !d.approval_short(other)
+        {
+            if other.base_repair && base_repair.is_none() {
+                base_repair = Some(other.task);
+            }
+            ready.push(candidate).expect("changes bound ready");
         }
     }
     (ready, base_repair)
@@ -7181,7 +7163,15 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
         accept_released_branch(d, env, &mut row, head, out);
     }
     let touched = step_touched(d, &row, &pending);
+    let before_touched = d.touched_at(&row);
     d.keep_touched(row.task, pending.branch, touched);
+    if reads_approvals(&row)
+        && d.review_facts.contains_key(&row.task)
+        && before_touched != d.touched_at(&row)
+        && let Some(tasks) = crate::views::changes_mark(d, row.repository)
+    {
+        emit(out, Request::Marked { tasks: Box::new(tasks) });
+    }
     if let Some(repository) = d.repositories.get(&row.repository) {
         let gates = match d.step_gates(&env.limits, &row, repository, gate_touched(d, &row, touched)) {
             Ok(gates) => gates,
@@ -7757,11 +7747,13 @@ fn reviews_changed(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue
         d.changes.insert(task, row.clone()).expect("replaces change");
         save_change(d, out, row.clone());
     }
+    if (row.change.way == change::Way::Queue || reads_approvals(&row))
+        && let Some(tasks) = crate::views::changes_mark(d, row.repository)
+    {
+        emit(out, Request::Marked { tasks: Box::new(tasks) });
+    }
     if row.change.way != change::Way::Queue {
         return;
-    }
-    if let Some(tasks) = crate::views::changes_mark(d, row.repository) {
-        emit(out, Request::Marked { tasks: Box::from(tasks) });
     }
     wake_queue(d, &row);
     if in_queue(&row.change.state) {
@@ -11749,6 +11741,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
             d.change_cold.insert(row.task, cold).expect("restored change room checked");
             // Volatile waits are rebuilt by stepping every restored change (domain/forge/effects.md, 2).
             d.change_due.insert(row.task, env.wall).expect("a wake per restored change");
+            d.remember_change_step(&row);
             d.changes.insert(row.task, *row).expect("restored change within limits");
         }
         Stored::Issue(row) => {
@@ -11811,6 +11804,7 @@ pub(super) fn restored(
     }
     crate::removal::restart(d, out);
     crate::removal::restart_releases(d, env, out);
+    crate::status::rebuild_queues(d, &env.limits, out);
     emit(out, Request::Up(jig::Up::Lifecycle(jig::lifecycle::Up::Done { stage: RestartStage::Restored })));
 }
 
@@ -12262,8 +12256,27 @@ fn retain_terminal_ci(d: &mut Domain, row: &mut ChangeRow) {
     d.changes.get_mut(&row.task).expect("saved change is retained").ci = row.ci;
 }
 
-/// Remember the cold part last put: callers may already have replaced the in-memory row.
-pub(crate) fn save_change_parts(d: &mut Domain, out: &mut Queue<Request>, mut row: ChangeRow) {
+impl Domain {
+    pub(crate) fn remember_change_step(&mut self, row: &ChangeRow) -> bool {
+        let step = crate::parts::change_step(&row.change);
+        if self.change_steps.get(&row.task).copied() == step {
+            return false;
+        }
+        if let Some(step) = step {
+            self.change_steps.insert(row.task, step).expect("one saved step per change");
+        } else {
+            self.change_steps.remove(&row.task);
+        }
+        true
+    }
+}
+
+pub(crate) fn save_change_parts(d: &mut Domain, out: &mut Queue<Request>, row: ChangeRow) {
+    save_change_parts_marking(d, out, row, false);
+}
+
+/// Remember the parts last put: callers may already have replaced the in-memory row.
+fn save_change_parts_marking(d: &mut Domain, out: &mut Queue<Request>, mut row: ChangeRow, changes_marked: bool) {
     if row.settling && crate::settling::settling_head(d.landing_of(row.task), &row).is_none() {
         row.settling = false;
         d.changes.get_mut(&row.task).expect("saved change").settling = false;
@@ -12288,12 +12301,20 @@ pub(crate) fn save_change_parts(d: &mut Domain, out: &mut Queue<Request>, mut ro
         row.behind_wait = None;
         d.changes.get_mut(&row.task).expect("saved change").behind_wait = None;
     }
+    let changes = if d.remember_change_step(&row) && !changes_marked {
+        crate::views::changes_mark(d, row.repository)
+    } else {
+        None
+    };
     let (cold, hot) = row.split();
     if d.change_cold.get(&cold.task) != Some(&cold) {
         d.change_cold.insert(cold.task, cold.clone()).expect("one cold part per change");
         emit(out, Request::Save { read_afresh: None, release: None, record: Stored::ChangeCold(Box::new(cold)) });
     }
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::ChangeHot(Box::new(hot)) });
+    if let Some([subject, _]) = changes {
+        emit(out, Request::Marked { tasks: Box::new([subject]) });
+    }
 }
 
 /// Every saved record invalidates its own panel (domain/forge/change/panel.md, 1).
@@ -12311,16 +12332,24 @@ pub(crate) fn save_change(d: &mut Domain, out: &mut Queue<Request>, mut row: Cha
     if let Some(landing) = d.landing_of(row.task) {
         tasks.push(landing).expect("member landing subject");
     }
-    // A retained ready time keeps the queue and status panels fresh after the turn ends.
-    if (row.change.owns_turn || row.change.ready_since.is_some() || row.base_repair)
-        && let Some(subject) = crate::views::changes_mark(d, row.repository)
+    // A retained ready time keeps the queue fresh after a member leaves.
+    let changes = if row.change.owns_turn
+        || row.change.ready_since.is_some()
+        || crate::panel::ready(&row).is_some()
+        || (row.change.way == change::Way::Turn && crate::landing::ready_state(&row.change.state))
+        || row.base_repair
     {
-        for subject in subject {
-            tasks.push(subject).expect("project changes and status subjects");
+        crate::views::changes_mark(d, row.repository)
+    } else {
+        None
+    };
+    if let Some(subjects) = changes {
+        for subject in subjects {
+            tasks.push(subject).expect("project changes and approvals subjects");
         }
     }
     let tasks = tasks.into_boxed();
-    save_change_parts(d, out, row);
+    save_change_parts_marking(d, out, row, changes.is_some());
     emit(out, Request::Marked { tasks });
 }
 
@@ -12402,8 +12431,18 @@ fn save_queue_panel(
         tasks.push(next.task).expect("nearest follower room");
         previous = Some(next);
     }
+    // A changed status uses the same mark budget as the panels, not a 33rd mark.
+    if tasks.room() == 0
+        && let Some(repository) = d.repositories.get(&row.repository)
+    {
+        let project = repository.project;
+        if crate::status::refresh_queue(d, project, &env.limits) {
+            tasks.truncate(crate::MARKED.checked_sub(1).expect("one status subject fits"));
+            tasks.push(crate::status_subject(project)).expect("status replaces the farthest follower");
+        }
+    }
     retain_terminal_ci(d, &mut row);
-    save_change_parts(d, out, row);
+    save_change_parts_marking(d, out, row, true);
     emit(out, Request::Marked { tasks: tasks.into_boxed() });
 }
 

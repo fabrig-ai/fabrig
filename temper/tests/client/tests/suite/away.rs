@@ -255,9 +255,8 @@ impl Story {
         Self::sequence_with_settings(false)
     }
     fn sequence_with_settings(keep_settings: bool) -> Self {
-        let mut limits = fixtures::domain_limits();
-        limits.client.domain.handles = 18;
-        limits.client.domain.watches = 18;
+        // The away story keeps Home's Work lists as well as the session watches.
+        let limits = fixtures::domain_limits();
         let mut story = Self {
             front: Joint::with_away_sequence(fixtures::SEED, limits),
             probes: Vec::new(),
@@ -850,8 +849,9 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
         Temper::tree(&view)
             .nodes()
             .iter()
-            .any(|node| node.role == Role::Region && node.name.as_deref() == Some(b"Goals"))
+            .any(|node| node.role == Role::Region && node.name.as_deref() == Some(b"Where things stand"))
     );
+    story.sees("Walk the local away decision. · landed".as_bytes());
     let calls = story.committed_calls(goal);
     assert!(
         calls.starts_with(&[Box::from(b"decided".as_slice()), Box::from(b"note".as_slice())]),

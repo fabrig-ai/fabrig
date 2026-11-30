@@ -1,4 +1,5 @@
 use jig_core_world::world::Setup;
+use jig_domain_core::engine::application;
 use jig_domain_link::{Form, Grant, GrantTable, Hello, Hosting, Phase, Scheme};
 const FIRST_GOAL: u8 = 151;
 const CHAT: u8 = 152;
@@ -15,7 +16,7 @@ use jig_test_system::Fault;
 use skein_lib::{Duration, Token};
 
 fn hello(world: &mut World, hosting: Box<[Hosting]>) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -36,7 +37,7 @@ fn account(world: &mut World) {
 }
 
 fn grant_account(world: &mut World, account: u32, generation: u64) {
-    world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Component(
+    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account,
@@ -208,7 +209,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
     };
     let revision = row.revisions.hold;
     let sign_in = world.sign_in.expect("restored sign-in");
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7001)), sign_in, key: [80; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -216,7 +217,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Authority {
@@ -227,7 +228,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
     let made = world.systems[0].observed().iter().filter(|row| row.applied).count();
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let answers = world.people_answers.len();
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7002)), sign_in, key: [81; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -235,7 +236,7 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
         )),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     assert_eq!(world.people_answers.len(), answers, "release answer waits for the outbox decision");
     world.release_commits();
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Released { task })));
@@ -311,7 +312,7 @@ fn a_limited_source_keeps_its_reset_across_a_restart() {
     account(&mut world);
     let (now, wall) = world.clocks();
     let reset = now.saturating_add(Duration::from_secs(300));
-    world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Limited {
+    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Limited {
         account: 1,
         reset: Some(reset),
     })));
@@ -454,13 +455,19 @@ fn stop_with_late_words(world: &mut World, expected: usize, name: &str) {
     world.stop();
     assert_eq!(world.cancellations.len(), cancellations, "{name}: stop tells the host nothing");
     assert_eq!(world.commits.len(), decisions + expected, "{name}: one stop decision");
-    let drained_before_commit =
-        world.stop_deliveries.iter().any(|held| matches!(held, root::Delivery::Core(core::Held::Drained)));
+    let drained_before_commit = world
+        .stop_deliveries
+        .iter()
+        .any(|held| matches!(held, root::Delivery::EngineApplication(application::Out::Drained)));
     world.release_commits();
     assert_eq!(interrupted(world, task, attempt), expected, "{name}: terminal at stop");
     assert_eq!(drained_before_commit, expected == 0, "{name}: drain waits for terminal");
     assert_eq!(
-        world.stop_deliveries.iter().filter(|held| matches!(held, root::Delivery::Core(core::Held::Drained))).count(),
+        world
+            .stop_deliveries
+            .iter()
+            .filter(|held| matches!(held, root::Delivery::EngineApplication(application::Out::Drained)))
+            .count(),
         1,
         "{name}"
     );
@@ -476,7 +483,7 @@ fn stop_with_late_words(world: &mut World, expected: usize, name: &str) {
         },
     });
     assert_eq!(world.host_answers.len(), answers, "{name}: interrupted relay answer dropped");
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
     assert_eq!(world.store.applied, commits, "{name}: late host words commit nothing");
 }
 
@@ -823,7 +830,7 @@ fn a_generation_renewed_while_the_assignment_is_held_reaches_the_attempt_after_i
 fn a_generation_renewed_before_a_waiting_chat_is_placed_reaches_its_host() {
     let mut world = World::new(Setup { seed: 165, ..Setup::default() });
     world.park_for_message(0);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
     world.say(99);
     grant_account(&mut world, 1, 2);
     hello(&mut world, Box::new([]));
@@ -926,7 +933,7 @@ fn held_restart_world(seed: u64) -> World {
 }
 
 fn say_restart(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Settling));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
     world.stop();
 }
 
@@ -938,12 +945,10 @@ fn a_settled_stop_keeps_the_word_before_saying_it_and_draining() {
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     say_restart(&mut world);
     assert_eq!(restart_header(&world).restart_wait_ms, Some(1_200_000), "the held completion has applied its decision");
-    assert!(
-        !world
-            .stop_deliveries
-            .iter()
-            .any(|held| matches!(held, root::Delivery::Core(core::Held::Restarting { .. } | core::Held::Drained)))
-    );
+    assert!(!world.stop_deliveries.iter().any(|held| matches!(
+        held,
+        root::Delivery::EngineApplication(application::Out::Restarting { .. } | application::Out::Drained)
+    )));
     world.release_commits();
     let header = restart_header(&world);
     assert_eq!(header.commits, previous + 1, "the word makes the stop's own decision without interruptions");
@@ -951,10 +956,15 @@ fn a_settled_stop_keeps_the_word_before_saying_it_and_draining() {
     let terminals: Vec<_> = world
         .stop_deliveries
         .iter()
-        .filter(|held| matches!(held, root::Delivery::Core(core::Held::Restarting { .. } | core::Held::Drained)))
+        .filter(|held| {
+            matches!(
+                held,
+                root::Delivery::EngineApplication(application::Out::Restarting { .. } | application::Out::Drained)
+            )
+        })
         .collect();
     assert!(
-        matches!(terminals.as_slice(), [root::Delivery::Core(core::Held::Restarting { wait }), root::Delivery::Core(core::Held::Drained)] if *wait == Duration::from_secs(1200))
+        matches!(terminals.as_slice(), [root::Delivery::EngineApplication(application::Out::Restarting { wait }), root::Delivery::EngineApplication(application::Out::Drained)] if *wait == Duration::from_secs(1200))
     );
 }
 
@@ -966,7 +976,7 @@ fn only_a_settled_stop_with_outliving_workers_and_a_wait_says_restart() {
         setup.limits.core.fleet.restart_wait = Duration::from_secs(wait);
         let mut world = World::new(setup);
         if settled {
-            world.send(root::Event::Core(core::Event::Settling));
+            world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
         }
         world.stop();
         assert_eq!(restart_header(&world).restart_wait_ms, None);
@@ -974,7 +984,7 @@ fn only_a_settled_stop_with_outliving_workers_and_a_wait_says_restart() {
             !world
                 .stop_deliveries
                 .iter()
-                .any(|held| matches!(held, root::Delivery::Core(core::Held::Restarting { .. })))
+                .any(|held| matches!(held, root::Delivery::EngineApplication(application::Out::Restarting { .. })))
         );
     }
 }
@@ -1037,7 +1047,7 @@ fn repeated_restarts_and_a_crash_never_shorten_the_longest_word() {
     say_restart(&mut world);
     assert_eq!(restart_header(&world).restart_wait_ms, Some(1_200_000));
     assert!(world.stop_deliveries.iter().any(
-        |held| matches!(held, root::Delivery::Core(core::Held::Restarting { wait }) if *wait == Duration::from_secs(10))
+        |held| matches!(held, root::Delivery::EngineApplication(application::Out::Restarting { wait }) if *wait == Duration::from_secs(10))
     ));
     world.restart_with(worker_configuration(2405, false));
     world.advance(Duration::from_secs(1559));
@@ -1073,7 +1083,7 @@ fn a_discharge_after_this_stop_kept_its_word_clears_nothing() {
     );
     say_restart(&mut world);
     let commit = world.store.applied;
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Logins {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Logins {
         channel: Token::new(7),
         logins: Box::new([]),
     })));

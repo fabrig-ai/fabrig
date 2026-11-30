@@ -1,5 +1,6 @@
 //! Standing roles' Nows in status words (domain/forge/attention.md, 3; domain/agent/standing.md, 8).
 use super::{Domain, Env, Limits, Work, forge};
+use jig_domain_core::engine::{In, application};
 use jig_domain_notes as notes;
 use skein_lib::{Decimal, List, Token};
 
@@ -56,7 +57,7 @@ fn next(domain: &mut Domain, env: &Env<Limits>, owner: Token, mut read: Reading)
     let mut scopes = List::with_capacity(1);
     scopes.push(notes::Scope::Goal { project: read.project, goal: role }).expect("one role scope");
     assert!(domain.status_reading.insert(owner, read) == Ok(None), "one pending status notes read");
-    domain.work.push(Work::Core(jig_domain_core::Event::Notes(notes::Event::Index {
+    domain.work.push(Work::Engine(In::Application(application::In::Index {
         owner,
         scopes,
         most: env.limits.notes.lines,
@@ -77,7 +78,7 @@ pub(crate) fn indexed(domain: &mut Domain, env: &Env<Limits>, owner: Token, line
     }
     if let Some(name) = read.name {
         assert!(domain.status_reading.insert(owner, read) == Ok(None), "role recall owns its flight");
-        domain.work.push(Work::Core(jig_domain_core::Event::Notes(notes::Event::Recall {
+        domain.work.push(Work::Engine(In::Application(application::In::Recall {
             owner,
             by: notes::Recall::Name { name },
             page: 0,

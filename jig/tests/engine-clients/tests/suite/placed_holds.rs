@@ -26,7 +26,9 @@ fn answer(reply: p::Reply) -> w::Final {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/request", request(), Some(&bearer));
-    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else { panic!("native lift") };
+    let Some(core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else {
+        panic!("native lift")
+    };
     let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("native lift") };
     let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
     assert_eq!(

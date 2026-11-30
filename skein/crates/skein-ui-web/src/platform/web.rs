@@ -17,6 +17,12 @@ impl<R: 'static> Browser<R> {
             navigation: super::Navigation::default(),
         }
     }
+    /// Reports hidden and shown in the fetch inbox (skein/docs/design/ui/web/effects.md, 1).
+    #[must_use]
+    pub fn with_visibility(self, wrap: fn(crate::hidden::Report) -> R) -> Self {
+        self.hidden.report_to(wrap);
+        self
+    }
     /// Allows plaintext loopback targets for a test page; off by default (ui/web/effects.md, 1).
     #[must_use]
     pub fn with_loopback_navigation(mut self, on: bool) -> Self {

@@ -1,6 +1,6 @@
 //! A repair is the standing triager's goal, made with the finding decision (domain/red-repairs.md, 4).
 use super::{Decision, Domain, Env, Filer, FindingRefusal, Holder, Limits, Work, forge, forge_route, tasks};
-use jig_domain_core::effects::connector::SeededGoal;
+use jig_domain_contract::{ops::SeededGoal, procedures};
 use skein_lib::{Decimal, List};
 use temper_engine_domain_translate::{goal_authority, repair_goal_spec, repair_goal_template, stamp_repair};
 
@@ -35,7 +35,7 @@ pub(super) fn repair(
     let deadline_ms = repairs.deadline_ms;
     let (goal, made) = prepare_goal(domain, env, decision, triager, repairs, &writes, &act.words)?;
     stamp_repair(&mut writes, goal, env.wall, deadline_ms);
-    domain.work.push(Work::Tasks(made));
+    crate::route::forge_procedure(domain, made);
     domain.work.push(Work::RepairFindings { goal, writes });
     Ok(goal)
 }
@@ -48,7 +48,7 @@ fn prepare_goal(
     repairs: forge::settings::Repairs,
     writes: &[forge::FindingWrite],
     explanation: &[u8],
-) -> Result<(u64, tasks::Event), FindingRefusal> {
+) -> Result<(u64, procedures::Up), FindingRefusal> {
     let context = domain.engine.core().tasks.delegation(triager).ok_or(refused(tasks::Refusal::Tree))?;
     let project = context.project;
     let left = context
@@ -121,7 +121,7 @@ fn report_holdings(
     names: &List<forge::Name>,
 ) -> Result<(), FindingRefusal> {
     // Preflight sees the same reports as Make. These names are the new task's
-    // private branches; creation itself still goes through Work::Tasks.
+    // private branches; creation is queued on the connector's port.
     for name in names {
         let Some((role, hold)) = domain.forge.resource_facts(name) else {
             return Err(refused(tasks::Refusal::Unreported));

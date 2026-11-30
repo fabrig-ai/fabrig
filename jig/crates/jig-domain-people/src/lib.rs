@@ -79,8 +79,7 @@ pub use batch::{
     Symbol, TaskExecutor, Verdict, member_bytes, shaped,
 };
 mod boundary;
-mod intent;
-pub use intent::PartyIntent;
+pub use jig_domain_contract::requests::PartyIntent;
 mod results;
 pub use results::{Forgettable, ReplyRef, ResultRef, Seen, Update};
 mod capacity;

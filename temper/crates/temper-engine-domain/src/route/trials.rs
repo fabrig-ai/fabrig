@@ -2,8 +2,10 @@
 use crate::{Domain, Limits, TryAnswer, boundary::Work};
 use alloc::boxed::Box;
 use jig_domain_accounts::{Holder, State as AccountState};
+use jig_domain_contract::{Up, procedures, requests};
 use jig_domain_core as core;
 use jig_domain_core::documents::{TaskRunWait, TaskSourceState, TaskWaitWhy};
+use jig_domain_core::engine::{In as EngineIn, application};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
@@ -76,7 +78,7 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event
                     continue;
                 };
                 let task = seed.number();
-                domain.work.push(Work::Core(core::Event::PersonTask {
+                domain.work.push(Work::Engine(EngineIn::Application(application::In::PersonTask {
                     seed: Box::new(seed),
                     executor: tasks::Executor::Agent { charter: TRIAL_CHARTER },
                     llm,
@@ -88,7 +90,7 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event
                         inputs: Box::new([]),
                     },
                     contract: tasks::Contract::Report { words: 64 },
-                }));
+                })));
                 trials::step(
                     &mut domain.trials,
                     &env.with(crate::limits::trial_limits(&env.limits)),
@@ -100,9 +102,7 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event
             trials::Request::Changed { person: _ } => {
                 let mut subjects = List::with_capacity(1);
                 subjects.push(Token::new(trials::TRIALS_SUBJECT)).expect("one trials subject");
-                domain
-                    .work
-                    .push(Work::Core(core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+                crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
             }
         }
     }
@@ -230,7 +230,7 @@ pub(crate) fn observe(domain: &mut Domain, env: &Env<Limits>) {
     if changed {
         let mut subjects = List::with_capacity(1);
         subjects.push(Token::new(trials::TRIALS_SUBJECT)).expect("one trials subject");
-        domain.work.push(Work::Core(core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+        crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
     }
     for _ in 0..moved.len() {
         route(domain, env, moved.pop().expect("observation count"));
@@ -251,11 +251,19 @@ pub(crate) fn restarted(domain: &mut Domain) {
 }
 
 fn cancel(domain: &mut Domain, task: u64) {
-    domain.work.push(Work::Tasks(tasks::Event::Cancel {
-        reply_to: super::internal(u64::MAX),
-        by: tasks::Party::Deployment { project: 0 },
-        operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Control {
+            reply: super::internal(u64::MAX),
+            by: tasks::Party::Deployment { project: 0 },
+            control: procedures::Control::Cancel(tasks::Cancel {
+                task,
+                reason: Box::new([]),
+                grace: None,
+                message: None,
+            }),
+        },
+    );
 }
 
 #[cfg(test)]

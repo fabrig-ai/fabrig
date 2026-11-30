@@ -208,14 +208,14 @@ fn the_service_fires_wall_expiry_before_the_original_elapsed_alarm() {
     let Some(people::Reply::SignedIn { expires, .. }) = driven.reply else {
         panic!("fixture sign-in");
     };
-    driven.party(core::Event::Watch {
+    driven.party(engine::party::In::Watch {
         watcher: WATCHER,
         sign_in: driven.sign_in.raw(),
         subject: core::documents::Watched::Frame,
         window: core::documents::Window { rows: 1, after: None },
     });
     driven.commit_all();
-    driven.party(core::Event::Delivered { watcher: WATCHER });
+    driven.party(engine::party::In::Delivered { watcher: WATCHER });
     driven.commit_all();
     let engine = fixtures::engine(&mut driven.service);
     assert!(
@@ -232,7 +232,9 @@ fn the_service_fires_wall_expiry_before_the_original_elapsed_alarm() {
         crate::iterate(&mut driven.service, ELAPSED, expires);
         let engine = fixtures::engine(&mut driven.service);
         while let Some(output) = engine.parties_out().pop() {
-            let crate::PartyOutput::Held(root::Delivery::Core(core::Held::WatchEnded { watcher, why })) = output else {
+            let crate::PartyOutput::Held(root::Delivery::Party(engine::party::Out::WatchEnded { watcher, why })) =
+                output
+            else {
                 panic!("unexpected expiry output: {output:?}");
             };
             assert_eq!(watcher, WATCHER, "expiry ends the bound watch ({why:?})");

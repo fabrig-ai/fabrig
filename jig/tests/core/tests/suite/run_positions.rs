@@ -11,16 +11,27 @@ fn a_reconnected_run_watch_receives_only_its_unacknowledged_suffix() {
     let (task, attempt) = (assignment.task, assignment.attempt);
     open(&mut world, 5, core::documents::Watched::Run { task });
     let durable = world.store.applied;
-    world.send(root::Event::Text { task, attempt, turn: 1, offset: 0, text: b"abcdef".as_slice().into() });
+    world.send(jig_core_world::peers::piece(
+        Token::new(7),
+        task,
+        attempt,
+        jig_domain_link::Piece {
+            retry: 0,
+            kind: jig_domain_link::LiveKind::Text,
+            turn: 1,
+            offset: 0,
+            bytes: b"abcdef".as_slice().into(),
+        },
+    ));
     let turn = views::TurnName { attempt, turn: 1, retry: 0 };
     for (watcher, recalled) in [(6, turn), (7, views::TurnName { attempt, turn: 2, retry: 0 })] {
-        world.send(root::Event::Core(core::Event::WatchRun {
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::WatchRun {
             watcher: Token::new(watcher),
             sign_in: world.sign_in.expect("signed in"),
             task,
             turn: Some(recalled),
             offset: 2,
-        }));
+        })));
     }
     let streams = &world.watches.as_ref().expect("independent party").streams;
     let resumed = streams.iter().find(|stream| stream.watcher == 6).expect("resumed stream");

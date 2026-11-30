@@ -283,7 +283,7 @@ fn a_lift_naming_an_old_revision_or_by_a_maintainer_is_refused() {
 fn an_owner_outranks_a_maintainers_stop() {
     let mut s = story(945);
     let maintainer = second_party(&mut s.world, b"maintainer", people::Role::Maintainer);
-    s.world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    s.world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([
             people::Holding { person: s.owner, role: people::Role::Member },
@@ -303,7 +303,7 @@ fn an_owner_outranks_a_maintainers_stop() {
 fn a_compound_release_is_refused_whole_by_the_owners_rule() {
     let mut s = story(946);
     let maintainer = second_party(&mut s.world, b"maintainer", people::Role::Maintainer);
-    s.world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    s.world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([
             people::Holding { person: s.owner, role: people::Role::Member },
@@ -347,7 +347,7 @@ fn pending_release_proposals_and_placed_holds_survive_a_restart() {
     let number = stop(&mut s, sign_in);
     let proposal = propose(&mut s, number);
     s.world.restart_with(configuration(s.seed).0);
-    s.world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    s.world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -365,7 +365,7 @@ fn pending_release_proposals_and_placed_holds_survive_a_restart() {
             }]),
         },
     })));
-    s.world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Component(
+    s.world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
@@ -385,7 +385,7 @@ fn a_roleless_hold_owner_is_unknown_and_a_member_outranks_their_former_role() {
     let member = second_party(&mut s.world, b"member", people::Role::Member);
     let sign_in = s.owner_sign_in;
     let number = stop(&mut s, sign_in);
-    s.world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    s.world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([people::Holding { person: 3, role: people::Role::Member }]),
     })));

@@ -45,7 +45,7 @@ fn ctrl_c_uses_the_last_read_chat_facts() {
         .enumerate()
         .map(|(at, &read)| {
             let mut row = chat_row(read, FIRST_ACTIVITY + u64::try_from(at).expect("activity"));
-            row.parts = List::from_boxed(Box::new([w::RowPart::Unknown]));
+            row.parts = List::from_boxed(Box::new([w::RowPart::Unknown, w::RowPart::Unknown]));
             chat_document(&row)
         })
         .collect::<Vec<_>>();

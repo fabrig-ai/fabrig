@@ -210,6 +210,7 @@ pub(crate) fn repository(d: &mut Domain, env: &Env<Limits>, repository: Reposito
     erasures(&mut writes, &mut groups, out);
     applications(d, repository, &mut groups);
     d.repositories.remove(&repository);
+    emit(out, Request::Marked { tasks: Box::new([crate::changes_subject(project)]) });
     erase(&mut groups, Key::Client(skein_forge_client::Key::Repository(repository)));
     erase(&mut groups, Key::Repository(repository));
     d.releasing

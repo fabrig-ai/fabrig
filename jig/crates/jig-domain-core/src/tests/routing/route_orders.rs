@@ -29,12 +29,23 @@ fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
         Event::People(people::Event::Roles { project: UNASSIGNED_PROJECT, holdings: Box::new([]) }),
     );
     let identity = core.people.identity(1).expect("fixture owner").clone();
-    let mut signed =
-        step(&mut core, &env, Event::SignIn { until: None, reply_to: ReplyTo::new(REPLY), identity, held: None });
+    let mut signed = step(
+        &mut core,
+        &env,
+        Event::Party(crate::engine::party::In::SignIn {
+            until: None,
+            reply_to: ReplyTo::new(REPLY),
+            identity,
+            held: None,
+        }),
+    );
     let mut sign_in = None;
     while let Some(request) = signed.pop() {
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::SignedIn { sign_in: number, .. }, .. } = *held
+            && let Held::Party(crate::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in: number, .. },
+                ..
+            }) = *held
         {
             sign_in = Some(number);
         }
@@ -63,10 +74,13 @@ fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
     else {
         panic!("unused, erase, save, answer, owner drop: {outputs:?}")
     };
-    let Held::CarriedUnused { number: VALUE } = unused.as_ref() else { panic!("unused carried value is first") };
+    let Held::Party(crate::engine::party::Out::CarriedUnused { number: VALUE }) = unused.as_ref() else {
+        panic!("unused carried value is first")
+    };
     assert_eq!(*erased, people::RequestKey { person: 1, key: KEY });
     assert_eq!(key, erased);
-    let Held::PeopleReply { to, reply: people::Reply::Outcome(reply) } = answer.as_ref() else {
+    let Held::Party(crate::engine::party::Out::Reply { to, reply: people::Reply::Outcome(reply) }) = answer.as_ref()
+    else {
         panic!("one keyed answer")
     };
     assert_eq!(*to, ReplyTo::new(REPLY));

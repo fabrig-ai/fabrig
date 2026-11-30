@@ -823,6 +823,7 @@ fn rejecting_pages() -> crate::pages::Pages {
         .cards_mut()
         .expect("chat cards")
         .push(crate::pages::inbox::Card {
+            from_project: None,
             withdraw_unread: false,
             whole: None,
             task: None,

@@ -474,7 +474,7 @@ pub fn defaults(settings: &Settings) -> Box<[CatalogueModel]> {
 }
 
 /// An owner's act, independent of any client revision (domain/engine/settings-catalogue.md, 1).
-#[derive(Clone, Hash, Debug)]
+#[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub enum ModelAct {
     Picker { number: u32, on: bool },
     Add { provider: u32, name: Box<[u8]> },

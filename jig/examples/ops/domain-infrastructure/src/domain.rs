@@ -8,7 +8,15 @@ use crate::{
     RecordKey, Recovery, Request, Resource, Service, ServiceFact, StepDecision, SystemEvent, SystemRequest,
 };
 
-/// Infrastructure's bounded working set and durable records.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Presence {
+    Unobserved,
+    Absent,
+    Present,
+}
+
+/// Infrastructure's bounded working set and durable records, with the first
+/// observation awaiting drift news (jig/docs/design/domain/connectors.md, 11).
 #[derive(Debug)]
 pub struct Domain {
     pub(crate) port: crate::port::State,
@@ -25,6 +33,8 @@ pub struct Domain {
     pub(crate) effect_kinds: Box<[EffectKind]>,
     pub(crate) services: Map<Service, ServiceFact>,
     pub(crate) environments: Map<Environment, Option<EnvironmentFact>>,
+    service_before: Map<Service, u64>,
+    environment_before: Map<Environment, Presence>,
     pub(crate) pools: Map<Pool, (u32, u32)>,
     pub(crate) reliance: Map<u64, (u32, Box<[Named]>)>,
     pub(crate) procedures: Map<u64, ProcedureState>,
@@ -72,6 +82,8 @@ impl Domain {
             effect_kinds: effect_kinds(&limits.vocabulary, backend),
             services: Map::with_capacity(limits.services),
             environments: Map::with_capacity(limits.environments),
+            service_before: Map::with_capacity(limits.services),
+            environment_before: Map::with_capacity(limits.made.min(limits.environments)),
             pools: Map::with_capacity(limits.pools),
             reliance: Map::with_capacity(limits.tasks),
             procedures: Map::with_capacity(limits.procedures),
@@ -255,51 +267,10 @@ fn environment_fact_valid(domain: &Domain, env: &Env<Limits>, environment: &Envi
         && (domain.environments.len() < env.limits.environments || domain.environments.contains_key(environment))
 }
 
-/// Split a mixed system fact into settlement and optional drift;
-/// other system events come back unchanged (jig/docs/design/domain/root.md, 3).
-pub fn split(
-    domain: &Domain,
-    env: &Env<Limits>,
-    event: SystemEvent,
-) -> Result<(SystemEvent, Option<SystemEvent>), SystemEvent> {
-    match event {
-        SystemEvent::Service { service, fact, other_hand: true } => {
-            let mut rest = None;
-            if service_fact_valid(domain, env, &service)
-                && let Some(prior) = domain.services.get(&service)
-                && prior.revision != fact.revision
-            {
-                rest = Some(SystemEvent::ServiceDrift { service: service.clone(), from: prior.revision });
-            }
-            Ok((SystemEvent::ServiceSettle { service, fact }, rest))
-        }
-        SystemEvent::Environment { environment, fact: None, other_hand: true } => {
-            let mut rest = None;
-            if environment_fact_valid(domain, env, &environment) && domain.made.contains_key(&environment) {
-                rest = Some(SystemEvent::EnvironmentDrift {
-                    from: domain.environments.get(&environment).copied(),
-                    environment: environment.clone(),
-                });
-            }
-            Ok((SystemEvent::EnvironmentSettle { environment, fact: None }, rest))
-        }
-        event @ (SystemEvent::Service { other_hand: false, .. }
-        | SystemEvent::Environment { other_hand: false, .. }
-        | SystemEvent::Environment { other_hand: true, fact: Some(_), .. }
-        | SystemEvent::Drift { .. }
-        | SystemEvent::ServiceSettle { .. }
-        | SystemEvent::ServiceDrift { .. }
-        | SystemEvent::EnvironmentSettle { .. }
-        | SystemEvent::EnvironmentDrift { .. }
-        | SystemEvent::Pool { .. }
-        | SystemEvent::Applied { .. }
-        | SystemEvent::Looked { .. }) => Err(event),
-    }
-}
-
-fn service_drift(domain: &mut Domain, env: &Env<Limits>, service: Service, from: u64, out: &mut Queue<Request>) {
+fn service_drift(domain: &mut Domain, env: &Env<Limits>, service: Service, out: &mut Queue<Request>) {
+    let Some(before) = domain.service_before.remove(&service) else { return };
     let Some(fact) = domain.services.get(&service) else { return };
-    if fact.revision == from {
+    if fact.revision == before {
         return;
     }
     let resource = Resource::Service(service);
@@ -312,19 +283,13 @@ fn service_drift(domain: &mut Domain, env: &Env<Limits>, service: Service, from:
     drift(domain, resource, out);
 }
 
-#[expect(clippy::option_option, reason = "the captured baseline distinguishes a missing row from cached absence")]
-fn environment_drift(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    environment: Environment,
-    from: Option<Option<EnvironmentFact>>,
-    out: &mut Queue<Request>,
-) {
+fn environment_drift(domain: &mut Domain, env: &Env<Limits>, environment: Environment, out: &mut Queue<Request>) {
+    let Some(before) = domain.environment_before.remove(&environment) else { return };
     if domain.environments.get(&environment) != Some(&None) || !domain.made.contains_key(&environment) {
         return;
     }
     let resource = Resource::Environment(environment);
-    if from != Some(None) {
+    if before != Presence::Absent {
         crate::drift_accounts::observed(
             domain,
             env,
@@ -341,6 +306,7 @@ fn fresh_service(
     env: &Env<Limits>,
     service: Service,
     fact: ServiceFact,
+    other_hand: bool,
     out: &mut Queue<Request>,
 ) {
     if !service_fact_valid(domain, env, &service) {
@@ -348,6 +314,12 @@ fn fresh_service(
     }
     domain.refresh.remove(&Resource::Service(service.clone()));
     let old = domain.services.insert(service.clone(), fact.clone()).expect("service capacity checked");
+    if other_hand
+        && let Some(prior) = &old
+        && !domain.service_before.contains_key(&service)
+    {
+        domain.service_before.insert(service.clone(), prior.revision).expect("one revision per kept service");
+    }
     let mut ready = List::with_capacity(env.limits.procedures);
     for (task, state) in &domain.procedures {
         match &state.procedure {
@@ -364,7 +336,7 @@ fn fresh_service(
         state.phase = ProcedurePhase::FactsReady;
         out.push(Request::Save { record: Record::Procedure(state.clone()) });
     }
-    if old != Some(fact.clone()) || !ready.is_empty() {
+    if old.as_ref() != Some(&fact) || !ready.is_empty() {
         out.push(Request::Changed { resource: Resource::Service(service.clone()) });
     }
 }
@@ -374,6 +346,7 @@ fn fresh_environment(
     env: &Env<Limits>,
     environment: Environment,
     fact: Option<EnvironmentFact>,
+    other_hand: bool,
     out: &mut Queue<Request>,
 ) {
     if !environment_fact_valid(domain, env, &environment) {
@@ -382,6 +355,18 @@ fn fresh_environment(
     domain.application.reconcile(&environment, fact, out);
     domain.refresh.remove(&Resource::Environment(environment.clone()));
     let old = domain.environments.insert(environment.clone(), fact).expect("environment capacity checked");
+    if other_hand
+        && fact.is_none()
+        && domain.made.contains_key(&environment)
+        && !domain.environment_before.contains_key(&environment)
+    {
+        let before = match old {
+            None => Presence::Unobserved,
+            Some(None) => Presence::Absent,
+            Some(Some(_)) => Presence::Present,
+        };
+        domain.environment_before.insert(environment.clone(), before).expect("one presence per kept made environment");
+    }
     if old != Some(fact) {
         out.push(Request::Changed { resource: Resource::Environment(environment.clone()) });
     }
@@ -481,6 +466,7 @@ fn settled(domain: &mut Domain, key: Key, outcome: Outcome, out: &mut Queue<Requ
                     close = Some(Request::Close { key, project, chat });
                 }
                 domain.made.remove(&environment);
+                domain.environment_before.remove(&environment);
                 out.push(Request::Erase { key: RecordKey::Made(environment) });
             }
             Effect::Restart { .. } | Effect::Scale { .. } | Effect::Rollback { .. } => {}
@@ -1026,30 +1012,14 @@ pub fn step_system(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &m
         }
         Event::System(system) => match system {
             SystemEvent::Drift { account } => crate::drift_accounts::observed(domain, env, account, out),
-            whole @ (SystemEvent::Service { other_hand: true, .. }
-            | SystemEvent::Environment { other_hand: true, fact: None, .. }) => {
-                let (settle, rest) = split(domain, env, whole).expect("a whole fact splits");
-                let mut parts = Queue::uncapped();
-                step_system(domain, env, Event::System(settle), &mut parts);
-                if let Some(rest) = rest {
-                    step_system(domain, env, Event::System(rest), &mut parts);
-                }
-                while let Some(request) = parts.pop() {
-                    out.push(request);
-                }
-                return;
+            SystemEvent::Service { service, fact, other_hand } => {
+                fresh_service(domain, env, service, fact, other_hand, out);
             }
-            SystemEvent::Service { service, fact, other_hand: false }
-            | SystemEvent::ServiceSettle { service, fact } => fresh_service(domain, env, service, fact, out),
-            SystemEvent::ServiceDrift { service, from } => service_drift(domain, env, service, from, out),
-            SystemEvent::Environment { environment, fact, other_hand: false }
-            | SystemEvent::Environment { environment, fact: fact @ Some(_), other_hand: true }
-            | SystemEvent::EnvironmentSettle { environment, fact } => {
-                fresh_environment(domain, env, environment, fact, out);
+            SystemEvent::ServiceDrift { service } => service_drift(domain, env, service, out),
+            SystemEvent::Environment { environment, fact, other_hand } => {
+                fresh_environment(domain, env, environment, fact, other_hand, out);
             }
-            SystemEvent::EnvironmentDrift { environment, from } => {
-                environment_drift(domain, env, environment, from, out);
-            }
+            SystemEvent::EnvironmentDrift { environment } => environment_drift(domain, env, environment, out),
             SystemEvent::Pool { pool, quota, used } => fresh_pool(domain, env, pool, quota, used, out),
             SystemEvent::Applied { key, attempt, result } => applied(domain, key, attempt, result, out),
             SystemEvent::Looked { key, result } => looked(domain, env, key, result, out),

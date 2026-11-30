@@ -17,6 +17,7 @@ pub fn pass(engine: &mut Engine, defaults: jig_domain_core_vocabulary::settings:
     engine.charters = defaults.charters;
     engine.templates = defaults.templates;
     engine.rules = defaults.rules;
+    engine.brought = defaults.brought;
     let mut policies = List::with_capacity(defaults.policies.len());
     for (number, policy) in &defaults.policies {
         policies

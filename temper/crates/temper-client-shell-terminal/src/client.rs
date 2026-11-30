@@ -273,6 +273,7 @@ impl NativeClient {
         }
         self.dirty = true;
     }
+    #[expect(clippy::too_many_lines, reason = "the two total matches classify transport events for the terminal host")]
     fn transport(&mut self, event: jig_client::Event) {
         let credential_notice = match &event {
             jig_client::Event::Reply { message, .. } => service_credential(message, &self.env.limits.client),
@@ -293,6 +294,8 @@ impl NativeClient {
             | jig_client::Event::ApprovalAnswer { .. }
             | jig_client::Event::Authorize { .. }
             | jig_client::Event::Streamed { .. }
+            | jig_client::Event::StreamLetGo
+            | jig_client::Event::StreamResume
             | jig_client::Event::StreamGone
             | jig_client::Event::Stored
             | jig_client::Event::NotStored
@@ -349,6 +352,8 @@ impl NativeClient {
             | jig_client::Event::ApprovalAnswer { .. }
             | jig_client::Event::Authorize { .. }
             | jig_client::Event::Streamed { .. }
+            | jig_client::Event::StreamLetGo
+            | jig_client::Event::StreamResume
             | jig_client::Event::StreamGone
             | jig_client::Event::Stored
             | jig_client::Event::NotStored

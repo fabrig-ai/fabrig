@@ -135,7 +135,7 @@ fn inventory_reads_and_watch_deliveries_carry_the_same_facts() {
 #[test]
 fn settings_watch_subject_enters_the_core() {
     let event = crate::translate::watches::watch(skein_lib::Token::new(1), 2, w::Subject::Settings, 3).unwrap();
-    let jig_domain_core_vocabulary::Event::Watch { subject, .. } = event else { panic!("watch") };
+    let jig_domain_core_vocabulary::engine::party::In::Watch { subject, .. } = event else { panic!("watch") };
     assert_eq!(subject, d::Watched::Settings);
 }
 #[test]

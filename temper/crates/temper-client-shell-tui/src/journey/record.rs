@@ -245,6 +245,8 @@ fn heard(event: &Event) -> Line {
         | Event::Read { .. }
         | Event::Send { .. }
         | Event::Carry { .. }
+        | Event::StreamLetGo
+        | Event::StreamResume
         | Event::Up { .. } => {
             panic!("a report outside the native shell's seam")
         }

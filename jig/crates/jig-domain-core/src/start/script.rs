@@ -82,7 +82,7 @@ impl Core {
                 if let Some(failure) = self.start_failure() {
                     return Action::Refused(failure);
                 }
-                if let Some(failure) = self.start_settings_commit(env, out) {
+                if let Some(failure) = self.start_settings_commit(env, before, out) {
                     return Action::Refused(failure);
                 }
                 self.people.start_sweep();
@@ -374,6 +374,7 @@ impl Core {
 
     fn start_commit(&mut self, phase: Phase) -> Action {
         self.start.sequence = self.start.sequence.checked_add(1).expect("start continuation number");
+        assert!(self.start.sequence < crate::engine::PUBLIC_RESUME_START, "start continuation range");
         let continuation = Continuation { sequence: self.start.sequence, phase };
         self.start.waiting = Some(continuation.clone());
         Action::Commit(continuation)

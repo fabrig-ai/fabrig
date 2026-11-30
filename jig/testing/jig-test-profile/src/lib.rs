@@ -141,7 +141,6 @@ fn profile() -> root::Limits {
         routes: 200,
         watermark: root::default_watermark(&journal),
         public_watermark: root::default_watermark(&journal).checked_div(2).expect("half the watermark"),
-        public_reads: 0,
         connector: connector::LIMITS,
         core: core::Limits {
             retention: core::RetentionLimits {
@@ -431,6 +430,7 @@ pub fn config(seed: u64) -> root::Config {
             },
             kinds: Box::default(),
             defaults: core::settings::Defaults {
+                brought: Box::new([]),
                 limits: Box::default(),
                 providers: Box::new([crate::fixtures::provider_setting(1, b"Fake", 1)]),
                 workers: Box::new([
@@ -500,14 +500,30 @@ pub use funding::edit_role;
 /// # Errors
 /// Configured membership or declarations do not hold.
 pub fn new_core(config: core::Config, limits: &core::Limits) -> Result<core::Core, jig_domain_contract::StartProblem> {
-    let declarations: Box<[_]> = config
+    let declarations = empty_declarations(&config);
+    core::Core::new(config, &declarations, limits)
+}
+
+/// Build an engine for a test that needs no connector kinds.
+///
+/// # Errors
+/// Configured membership or declarations do not hold.
+pub fn new_engine(
+    config: core::Config,
+    limits: &core::Limits,
+) -> Result<core::engine::Engine, jig_domain_contract::StartProblem> {
+    let declarations = empty_declarations(&config);
+    core::engine::Engine::new(config, &declarations, limits)
+}
+
+fn empty_declarations(config: &core::Config) -> Box<[jig_domain_contract::Declaration]> {
+    config
         .connectors
         .iter()
         .copied()
         .map(jig_domain_contract::Connector)
         .map(jig_domain_contract::Declaration::empty)
-        .collect();
-    core::Core::new(config, &declarations, limits)
+        .collect()
 }
 
 /// The fake connector's exclusive-write and pool-slot rules for resource stories.

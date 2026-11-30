@@ -120,6 +120,25 @@
   project while a page that shows it is open, at most `DECIDED_PROJECTS`, 4,
   at once (`../pages/home.md`, 1, *Decided for you*), and decodes each reach by the kit's
   `reach_from`.
+
+  *Each row's task* (`../../draft/steady-pages.md`, section 5): `Decision`
+  ends with `facts`, an option `= none` of `DecidedTask { title: bytes
+  256, milestone: option ChangeFrom, ended: option DecidedEnd }`, and
+  `DecidedEnd { at: u64, done: bool }`: the row's task's chip title, cut
+  at a character's boundary; the milestone it comes from by its lineage,
+  as a need part's `milestone` is found (`parts.md`, 3, `NeedPart`), over
+  live and ended tasks alike; and its ending, none while it is live, else
+  its `ended_at` and whether it ended done. `facts` is none where the
+  engine has not made them: their load under way or failed, or the task
+  not of the project. The engine's root joins them to the forge's
+  document as it joins the changes' provenance (9, *Where each row came
+  from*): from the core's live tasks, else the ended rows loaded as an
+  ended task read loads them, kept memory-only by task, bounded, the
+  least recently used dropped first, the subject marked when a load
+  arrives. The subject is marked too where a row's task ends, and where
+  it or its milestone has its words amended. The client reads no task for
+  a row (`../pages/home-decisions.md`, 1). The fields change the client
+  wire's layout, its version frozen (`../../protocol/wires.md`, 9).
 ## 7. Findings
 - **A project's findings, the subject `findings`:** of the project's
   scope, for a party with a role there; on the wire `Watching`'s
@@ -247,7 +266,33 @@
     set, at most `forge.changes_landed`, newest first, so that landings
     into goal branches never push them out (`../pages/work.md`, 1, *Work*);
     a landing with no change, a push from outside temper, gives no row;
-  - `landed_default_more`, what `landed_default` cut.
+  - `landed_default_more`, what `landed_default` cut;
+  - `attending`, at most 32, each change of the project in its held or
+    repairing step whose row names no goal and no chat (*Where each row
+    came from*), the step begun first first, then the lower task, each a
+    `ChangesAttending`: `task`; `title`, as `ChangesQueued`'s; `since`,
+    when its held or repairing step began, nanoseconds since the epoch,
+    which a repairing `Attention` doesn't carry, the card's activity time
+    while the change isn't queued (`../pages/work.md`, 1); and
+    `attention`, an `Attention` (`parts.md`, 3) from the change's own
+    record alone: `forge_held`, its hold's cause in the change panel's
+    `Hold` and its hold's `since`, or `repairing`, its reason in the
+    panel's `Reason`, as `parts.md`, 4 makes a change's facts, a repair
+    the panel calls gating none, a task's hold below it not joined. So a
+    change outside any goal or chat, which no list holds as a task row,
+    says what needs attention on Work and Home
+    (`../../draft/home-at-a-glance.md`, 6 and 7). The forge lists every
+    such change of the project; the engine's root, filling provenance,
+    drops each whose row names a goal or a chat and cuts the rest to 32.
+    A change both queued and here is one card, its attention this row's;
+  - `attending_more`, what `attending` cut.
+
+  On the wire, appended with their defaults, so the layout moves by its
+  fingerprint, no version moving and nothing stored:
+  `record ChangesAttending { task: u64 title: bytes 256 since: u64 attention: Attention }`,
+  declared after `Attention`,
+  and `ChangesPanel`'s `attending: list 32 ChangesAttending = []` and
+  `attending_more: u32 = 0`.
 
   *Where each row came from* (`../../draft/page-round-trips.md`, section
   4), from version 29: `ChangesQueued`, the in-flight `TrainLanding` (of
@@ -272,8 +317,10 @@
   document, so a member renamed shows at the subject's next mark.
 
   It is marked as a change enters, leaves or moves in a queue, as the step
-  of the change that owns one changes, as a branch's red changes and at each
-  merge.
+  of the change that owns one changes, as a branch's red changes, at each
+  merge, and wherever the forge saves a change into or out of its held or
+  repairing step, or its hold's cause or its repair's reason changes, so
+  that `attending` marks a change as it starts and clears.
 ## 10. Landed drafts
 - **A project's landed drafts, the subject `drafts`:** of the project's
   scope, for a party with a role there, its window unused
@@ -309,7 +356,16 @@
     layout, its version frozen (`../../protocol/wires.md`, 9);
   - `previous`, option, the party's last look of the sitting before; and
     `seen`, u64, the `landed` count then;
-  - `queued`, u32, what the subject `changes` counts; `red`, whether the
+  - `queued`, u32, what the subject `changes` counts, every member of its
+    queues untruncated, the rows listed and `more` (9): kept by the forge
+    domain, memory-only, per project, counted by the same rules that make
+    that document's queues, both landing ways and their eligibility
+    (`../../domain/forge/queues.md`), never by making the document. It is
+    counted again for a project in each decision that marks the
+    project's `changes`, and for every project at start once the forge's
+    rows are restored; a count that moves marks `status`. So it always
+    equals what `changes`, made then, counts, and `changes` is marked
+    wherever a queue's members can move. `red`, whether the
     home repository's landing branch is red; and `branch`, its name, at
     most 1024 bytes, empty with no home;
   - appended after `unpaid`, each with its default: `main`, u64 `= 0`,

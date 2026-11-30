@@ -50,7 +50,7 @@ impl Domain {
             return Some(Document::Decisions(self.decisions_view(project, party)));
         }
         if subject == crate::status_subject(project) {
-            return Some(Document::Status(self.status_view(project, party, now, limits)?));
+            return Some(Document::Status(self.status_view(project, party)));
         }
         if subject == crate::drafts_subject(project) {
             return Some(Document::Drafts(self.drafts_view(project)));
@@ -517,7 +517,7 @@ fn proof_key(proof: policy::Proof) -> Option<[u8; 32]> {
 }
 
 /// The adopted repository's project owns its changes document (domain/forge/queues.md).
-pub(crate) fn changes_mark(d: &Domain, repository: skein_forge::api::Repository) -> Option<[u64; 3]> {
+pub(crate) fn changes_mark(d: &Domain, repository: skein_forge::api::Repository) -> Option<[u64; 2]> {
     let project = d.repositories.get(&repository)?.project;
-    Some([changes_subject(project), crate::status_subject(project), APPROVALS_SUBJECT])
+    Some([changes_subject(project), APPROVALS_SUBJECT])
 }

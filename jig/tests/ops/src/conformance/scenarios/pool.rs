@@ -1,5 +1,6 @@
 //! Ops' pooled provisioning procedures retain slots through a quota shrink.
 use super::{Violation, World, check, core, ended, infra, production, root, state, state_mut, tasks};
+use jig_domain_core::engine::application;
 const NAMES: [&str; 3] = ["first", "second", "waiter"];
 fn environment(index: usize) -> infra::Environment {
     infra::Environment::new(b"staging".as_slice().into(), NAMES[index].as_bytes().into())
@@ -8,7 +9,9 @@ pub(super) fn quota(world: &mut World, slots: u32) {
     world.systems.production.set_pool_quota("staging", slots);
     let event =
         world.systems.infrastructure(infra::SystemRequest::Pool { pool: infra::Pool(b"staging".as_slice().into()) });
-    world.send(root::Event::Infrastructure(infra::Event::System(event)));
+    for event in event {
+        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+    }
 }
 pub(super) fn fill(world: &mut World) -> Result<(), Violation> {
     for resource in std::iter::once(infra::Resource::Pool(infra::Pool(b"staging".as_slice().into())))
@@ -148,7 +151,7 @@ fn start(world: &mut World, index: usize) {
     let mut child = standing.clone();
     child.budget.spend = 40;
     child.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::StartRecurring {
+    world.send(root::Event::Engine(core::engine::In::Application(application::In::StartRecurring {
         project: 1,
         authority: standing,
         template: tasks::RecurringTemplate {
@@ -206,5 +209,5 @@ fn start(world: &mut World, index: usize) {
                 tracked: None,
             }]),
         },
-    }));
+    })));
 }

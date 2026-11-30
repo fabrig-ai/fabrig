@@ -47,7 +47,7 @@ fn plain(world: &mut World) -> u64 {
 }
 
 fn task_event(world: &mut World, event: tasks::Event) {
-    world.send(root::Event::Core(core::Event::Tasks(event)));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(event)));
 }
 
 fn subscribe(world: &mut World, task: u64, number: u64, at: Wall) {
@@ -128,7 +128,7 @@ fn a_periodic_timer_loop_is_held_once() {
     let wall = plus(bound, 1);
     world.set_clock(now, wall);
     let env = Env { now, wall, limits: world.env().limits.core };
-    assert!(core::step(world.domain.core_mut(), &env, core::Event::EffectDeadline).is_empty());
+    assert!(core::fire(world.domain.core_mut(), &env, core::Timer::Answers).is_empty());
     let moment = Moment { seed, at: now, iteration: world.iterations() };
     let finding = jig_inspect::records(world.domain.core(), moment, wall).expect_err("untaken news bound");
     assert!(finding.contains(&format!("jig task {task}: news ")), "{finding}");
@@ -209,8 +209,8 @@ fn a_quiet_run_that_parks_late_is_held_before_it_can_wake_again() {
 
 fn topic_news(world: &mut World, task: u64, class: tasks::NewsClass) {
     let at = world.clocks().1;
-    let event = world.domain.core_mut().connector_news(task, 5, class, Box::from(*b"topic changed"), at);
-    task_event(world, event.expect("topic's news is kept"));
+    let up = world.domain.core_mut().connector_news(task, 5, class, Box::from(*b"topic changed"), at);
+    world.send(root::Event::connector_up(1, jig_domain_contract::Up::Topics(up.expect("topic's news is kept"))));
 }
 
 #[test]
@@ -326,7 +326,7 @@ fn a_timer_run_kept_across_restart_parks_afresh() {
         .collect::<Vec<_>>();
     let attempt = world.attempt();
     world.restart_with(jig_core_world::faults::plan_fixture(seed).0);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: CHANNEL,
         hello: Hello {
@@ -460,7 +460,7 @@ fn a_waiting_run_is_cancelled_then_held_as_parked_with_its_turn() {
     world.turn(1, 1, None, b"committed waiting turn");
     let (now, at) = clocks(&world, T);
     world.set_clock(now, at);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Observe {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Observe {
         channel: CHANNEL,
         run: Token::new(task),
         attempt: Token::new(attempt),
@@ -540,11 +540,11 @@ fn a_due_wait_for_a_host_or_an_account_without_a_reset_holds_at_two_hours() {
     for kind in [core::WaitKind::Host, core::WaitKind::Account] {
         let mut world = plan(17236);
         let event = if kind == core::WaitKind::Host {
-            core::Event::Fleet(fleet::Event::Draining { channel: CHANNEL })
+            root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Draining { channel: CHANNEL }))
         } else {
-            core::Event::Account(accounts::Event::Limited { account: 1, reset: None })
+            root::Event::Engine(core::engine::In::Account(accounts::Event::Limited { account: 1, reset: None }))
         };
-        world.send(root::Event::Core(event));
+        world.send(event);
         let task = 2;
         let member = jig_test_profile::fixtures::people_member(b"due without a run", 10);
         ask(

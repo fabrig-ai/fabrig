@@ -23,6 +23,7 @@ pub enum Report {
     Place { path: Box<[u8]> },
     Returned { path: Box<[u8]> },
     Heard(Heard),
+    Visibility(skein_ui_web::hidden::Report),
     Carried { reports: Vec<skein_ui_web::transport::Carried>, writes: u32 },
 }
 
@@ -67,6 +68,7 @@ pub struct Host {
     patches: Queue<Patch>,
     address: Address,
     root_pending: bool,
+    hidden: bool,
     mapping: jig_client_protocol_http::Mapping,
     stream: jig_client_protocol_http::Stream,
     tickets: jig_client_shell_web::adapter::Exchanges,
@@ -102,6 +104,7 @@ impl Host {
             patches: Queue::with_capacity(bounds.tree.patches),
             address: Address::AllHome,
             root_pending: false,
+            hidden: false,
             mapping: jig_client_protocol_http::Mapping::new(b"/jig").expect("mapping prefix"),
             stream: jig_client_protocol_http::Stream::new(&limits::stream().expect("stream bounds")),
             tickets: jig_client_shell_web::adapter::Exchanges::default(),
@@ -214,6 +217,13 @@ impl Host {
                 self.event(Event::Returned { place: parse(&path) });
             }
             Report::Heard(heard) => self.heard(heard),
+            Report::Visibility(report) => match report {
+                skein_ui_web::hidden::Report::Hidden => self.hidden = true,
+                skein_ui_web::hidden::Report::Shown => {
+                    self.hidden = false;
+                    self.client(jig_client::Event::StreamResume);
+                }
+            },
             Report::Carried { reports, writes } => self.carried(reports, writes),
         }
         let (asked, writes, tab) = self.duties();
@@ -301,6 +311,7 @@ impl Host {
             Heard::StreamRefused { status } => self.stream.opened(status, &mut above),
             Heard::Piece { bytes } => self.stream.body(&bytes, &mut above),
             Heard::StreamEnded => self.stream.ended(&mut above),
+            Heard::StreamLetGo => self.stream.let_go(&mut above),
             Heard::Stored { .. } => self.client(jig_client::Event::Stored),
             Heard::NotStored { .. } => self.client(jig_client::Event::NotStored),
         }
@@ -312,6 +323,7 @@ impl Host {
                 Above::Lost { exchange } => jig_client::Event::Lost { exchange },
                 Above::Streamed { message } => jig_client::Event::Streamed { message },
                 Above::StreamGone => jig_client::Event::StreamGone,
+                Above::StreamLetGo => jig_client::Event::StreamLetGo,
             });
         }
     }
@@ -331,7 +343,8 @@ impl Host {
                 | Heard::StreamOpened
                 | Heard::StreamRefused { .. }
                 | Heard::Piece { .. }
-                | Heard::StreamEnded) => self.heard(report),
+                | Heard::StreamEnded
+                | Heard::StreamLetGo) => self.heard(report),
             }
         }
         for _ in 0..writes {
@@ -449,6 +462,11 @@ impl Host {
             _ => {}
         }
     }
+    /// Whether this browser turn draws (temper/docs/design/client/web/shell.md, 1).
+    #[must_use]
+    pub fn draws_turn(&self) -> bool {
+        !self.hidden
+    }
     #[must_use]
     pub fn needs_draw(&self) -> bool {
         self.view.needs_build(&self.root, self.env.wall)
@@ -466,7 +484,9 @@ impl Host {
     }
     #[must_use]
     pub fn deadline(&self) -> Option<Time> {
-        deadline(root::next_deadline(&self.root), self.view.next_change(), self.env.now, self.env.wall)
+        // The last drawing cannot advance its time words until the tab is shown.
+        let next_change = if self.hidden { None } else { self.view.next_change() };
+        deadline(root::next_deadline(&self.root), next_change, self.env.now, self.env.wall)
     }
 }
 

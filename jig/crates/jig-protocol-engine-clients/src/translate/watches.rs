@@ -7,13 +7,24 @@ use jig_domain_core_vocabulary::{self as core, documents as d};
 use jig_domain_views as views;
 use skein_lib::{List, Reader, Token, Writer};
 
-pub(crate) fn watch(watcher: Token, sign_in: u64, value: w::Subject, rows: u32) -> Option<core::Event> {
+pub(crate) fn watch(
+    watcher: Token,
+    sign_in: u64,
+    value: w::Subject,
+    rows: u32,
+) -> Option<jig_domain_core_vocabulary::engine::party::In> {
     if let w::Subject::Run(value) = value {
         let turn = match value.turn {
             Some(value) => Some(mapped::provisional_turn_name_to_domain(value)),
             None => None,
         };
-        return Some(core::Event::WatchRun { watcher, sign_in, task: value.task, turn, offset: value.offset });
+        return Some(jig_domain_core_vocabulary::engine::party::In::WatchRun {
+            watcher,
+            sign_in,
+            task: value.task,
+            turn,
+            offset: value.offset,
+        });
     }
     let (subject, rows) = match value {
         w::Subject::Me => (d::Watched::Frame, rows),
@@ -30,7 +41,12 @@ pub(crate) fn watch(watcher: Token, sign_in: u64, value: w::Subject, rows: u32) 
         w::Subject::Terminal(value) => (d::Watched::Terminal { terminal: value.terminal }, rows),
         w::Subject::Run(_) => return None,
     };
-    Some(core::Event::Watch { watcher, sign_in, subject, window: d::Window { rows, after: None } })
+    Some(jig_domain_core_vocabulary::engine::party::In::Watch {
+        watcher,
+        sign_in,
+        subject,
+        window: d::Window { rows, after: None },
+    })
 }
 pub(crate) fn decode(bytes: &[u8], limits: &w::Limits) -> Option<w::Subject> {
     let mut reader = Reader::new(bytes);

@@ -214,7 +214,7 @@ impl Domain {
                     self.engine.core().inspection_wall(),
                     Admit::All,
                 ) != Some(core::Timer::Activate)
-                    && !self.engine.core().finish_owed()))
+                    && engine::idle(&self.engine)))
     }
 
     /// Reclaim child-retired slots after an iteration.
@@ -233,7 +233,8 @@ impl Domain {
 #[derive(Debug)]
 pub(crate) enum Work {
     Event(Event),
-    Core(core::Event),
+    #[cfg(test)]
+    CoreForTest(crate::test_support::CoreEvent),
     Engine(In),
     ResumeFleet,
     Finish,
@@ -259,18 +260,21 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             }
         }
         Event::Store(Store::Failed { number }) => domain.journal.failed(number),
+        #[cfg(test)]
+        Event::CoreForTest(event) => decide(domain, env, Work::CoreForTest(event)),
         other @ (Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
         | Event::ConnectorRead { .. }
         | Event::Hosting(_)
         | Event::CallAnswered { .. }
-        | Event::Core(_)
+        | Event::Party(_)
+        | Event::Engine(_)
         | Event::Infrastructure(_)
         | Event::Observability(_)
         | Event::Host { .. }
         | Event::StagedCall { .. }
-        | Event::Store(Store::Loaded(_) | Store::Engine(_))
+        | Event::Store(Store::Engine(_))
         | Event::Released(_)
         | Event::Restart { .. }
         | Event::Timer(_)
@@ -289,12 +293,11 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     domain.wrote = false;
     let finish_only = match &first {
         Work::Finish => true,
-        Work::Event(_)
-        | Work::Core(_)
-        | Work::Engine(_)
-        | Work::ResumeFleet
-        | Work::Infrastructure(_)
-        | Work::Observability(_) => false,
+        #[cfg(test)]
+        Work::CoreForTest(_) => false,
+        Work::Event(_) | Work::Engine(_) | Work::ResumeFleet | Work::Infrastructure(_) | Work::Observability(_) => {
+            false
+        }
     };
     let mut work = Queue::uncapped();
     work.push(first);
@@ -308,7 +311,9 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 }
                 // Coalesce projections only after ordinary hand-offs quiesce.
                 let requests = core::finish_decision(domain.engine.core_mut(), &env.with(env.limits.core));
-                crate::route::core_out(domain, env, &mut decision, requests, &mut work);
+                let mut out = Queue::uncapped();
+                engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+                crate::route::engine_out(domain, env, &mut decision, out, &mut work);
                 let Some(next) = work.pop() else { break };
                 next
             }
@@ -371,7 +376,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
         }
     }
     if domain.engine.core().stopping() {
-        if domain.engine.core().finish_owed() {
+        if !engine::idle(&domain.engine) {
             decide(domain, env, Work::Finish);
         }
         return;
@@ -380,8 +385,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
         let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
         if engine::due(&domain.engine, env.now, env.wall, admit) == Some(core::Timer::Activate) {
             decide(domain, env, Work::Event(Event::Timer(core::Timer::Activate)));
-        } else if domain.engine.core().fleet.is_ready() || domain.engine.core().finish_owed() || timers_due(domain, env)
-        {
+        } else if !engine::idle(&domain.engine) || timers_due(domain, env) {
             decide(domain, env, Work::ResumeFleet);
         }
     }
@@ -399,10 +403,7 @@ fn timers_due(domain: &Domain, env: &Env<Limits>) -> bool {
             return true;
         }
     }
-    match domain.engine.core().effect_deadline() {
-        Some(due) => due <= env.wall,
-        None => false,
-    }
+    false
 }
 
 pub(crate) fn write(domain: &mut Domain, decision: &mut Decision<Write, Output>, write: Write) {

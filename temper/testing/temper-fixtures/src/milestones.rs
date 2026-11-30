@@ -12,12 +12,22 @@ pub fn part(
     goals: &[(c::TaskLine, Option<&[u8]>)],
     more: u32,
 ) -> c::RowPart {
+    part_with_attention(whole, totals, goals, more, None)
+}
+
+pub fn part_with_attention(
+    whole: Option<Wall>,
+    totals: w::MilestoneTotals,
+    goals: &[(c::TaskLine, Option<&[u8]>)],
+    more: u32,
+    attention: Option<w::Attention>,
+) -> c::RowPart {
     let mut rows = List::with_capacity(u32::try_from(goals.len()).expect("fixture goals"));
     for (line, headline) in goals {
         rows.push(w::MilestoneGoal { line: line_bytes(line), headline: headline.map(Into::into) })
             .expect("fixture goals");
     }
-    let part = w::MilestonePart { whole: whole.map(Wall::as_nanos), totals, goals: rows, more, attention: None };
+    let part = w::MilestonePart { whole: whole.map(Wall::as_nanos), totals, goals: rows, more, attention };
     let mut writer = Writer::new(
         usize::try_from(part.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
             .expect("fixture size"),
@@ -26,11 +36,13 @@ pub fn part(
     c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: writer.finish() })
 }
 
-/// The fixture's goal vocabulary: active, waiting and ended, with report, failure or cancellation.
 pub fn line_bytes(line: &c::TaskLine) -> Box<[u8]> {
-    let mut row = records::task_line_record();
-    row.parts = List::with_capacity(0);
-    row.chip = chip(line);
+    line_record(line).encode(&j::CEILINGS).expect("bounded fixture")
+}
+
+/// The fixture's goal vocabulary: active, waiting and ended, with report, failure or cancellation.
+pub fn line_record(line: &c::TaskLine) -> j::TaskLine {
+    let mut row = records::task_line_record_with_chip(chip(line));
     row.project = line.project;
     row.requester = requester(line.requester);
     row.tracked = line.tracked;
@@ -40,13 +52,7 @@ pub fn line_bytes(line: &c::TaskLine) -> Box<[u8]> {
     row.ended_at = line.ended_at.map(Wall::as_nanos);
     row.delegates_done = line.delegates_done;
     row.delegates_total = line.delegates_total;
-    let row = row;
-    let mut writer = Writer::new(
-        usize::try_from(row.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
-            .expect("fixture size"),
-    );
-    row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("fixture encoding");
-    writer.finish()
+    row
 }
 
 fn requester(from: c::Requester) -> j::Requester {

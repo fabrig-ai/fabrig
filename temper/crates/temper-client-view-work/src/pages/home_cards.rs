@@ -1,10 +1,13 @@
-//! Home's first three needs (temper/docs/design/client/pages/README.md, Home, The cards).
+//! Home's needs (temper/docs/design/client/pages/home.md, 1.1; home-across-projects.md, 1).
+mod lines;
+
 use super::ask;
 use crate::{
     bindings::Bindings,
     look,
     words::{Shell, Times, Word, Words},
 };
+pub(crate) use lines::compact;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
@@ -29,7 +32,6 @@ pub fn cards(
 }
 #[expect(
     clippy::too_many_arguments,
-    clippy::too_many_lines,
     reason = "card placement shares question acts and reasons with groups and keeps the first approval's context"
 )]
 fn existing(
@@ -90,54 +92,7 @@ fn existing(
         }
         b.open(Role::Slot);
         b.style(look::NEED_ACTS);
-        match need {
-            needs::Need::Card(card) => {
-                let mut asked = ask::read(card, w);
-                ask::primary_first(&mut asked);
-                if let Some(outcome) = root.pages().needs().refused(card.object) {
-                    crate::confirm::outcome_words(b, w, outcome);
-                }
-                if card.key.is_some() || card.outcome.is_some() {
-                    crate::confirm::card_controls(b, root, card, w, bindings);
-                } else {
-                    match asked.kind {
-                        ask::Kind::Question => super::needs::choices(b, &asked, w, bindings),
-                        ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
-                            crate::confirm::needs_controls(b, root, card, w, bindings);
-                        }
-                    }
-                    match asked.kind {
-                        ask::Kind::PersonTask => person_task(b, asked.source, w, bindings),
-                        ask::Kind::Question => tell(
-                            b,
-                            need,
-                            w,
-                            bindings,
-                            match &asked.parsed {
-                                Some(parsed) => parsed.choices.is_empty(),
-                                None => true,
-                            },
-                            group.is_some(),
-                        ),
-                        ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } => {}
-                    }
-                }
-            }
-            needs::Need::Approval(row) => {
-                if row.yours == temper_client_domain::forge::approvals::Yours::Counts
-                    && skein_ui::markdown::safe_url(&row.address)
-                {
-                    let label = super::approval::review_words(row, w);
-                    b.open(Role::Link);
-                    b.style(look::RECOMMENDED);
-                    b.name(&label);
-                    b.external(&row.address);
-                    b.text(Run::Plain, &label);
-                    b.close();
-                }
-                tell(b, need, w, bindings, false, false);
-            }
-        }
+        existing_acts(b, root, *need, w, bindings, group.is_some(), lines::First::Full);
         b.close();
         if w.shell == Shell::Browser {
             ask::button(
@@ -148,6 +103,79 @@ fn existing(
                 look::NEED_MORE,
             );
         }
+        b.close();
+    }
+}
+
+fn existing_acts(
+    b: &mut Builder,
+    root: &Domain,
+    need: needs::Need<'_>,
+    w: &Words,
+    bindings: &mut Bindings,
+    linked: bool,
+    except: lines::First,
+) {
+    match &need {
+        needs::Need::Card(card) => {
+            let mut asked = ask::read(card, w);
+            if except == lines::First::Full {
+                ask::primary_first(&mut asked);
+            }
+            if let Some(outcome) = root.pages().needs().refused(card.object) {
+                crate::confirm::outcome_words(b, w, outcome);
+            }
+            if card.key.is_some() || card.outcome.is_some() {
+                crate::confirm::card_controls(b, root, card, w, bindings);
+            } else {
+                match asked.kind {
+                    ask::Kind::Question => super::needs::choices_except(b, &asked, w, bindings, except.choice()),
+                    ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
+                        if except == lines::First::Release {
+                            crate::confirm::needs_release(b, root, card, w, bindings, false);
+                        } else {
+                            crate::confirm::needs_controls(b, root, card, w, bindings);
+                        }
+                    }
+                }
+                match asked.kind {
+                    ask::Kind::PersonTask => person_task(b, asked.source, w, bindings),
+                    ask::Kind::Question => tell(
+                        b,
+                        &need,
+                        w,
+                        bindings,
+                        match &asked.parsed {
+                            Some(parsed) => parsed.choices.is_empty(),
+                            None => true,
+                        },
+                        linked,
+                    ),
+                    ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } => {}
+                }
+            }
+        }
+        needs::Need::Approval(row) => {
+            if except != lines::First::Review {
+                review(b, row, w);
+            }
+            tell(b, &need, w, bindings, false, linked);
+        }
+    }
+}
+
+fn can_review(row: &temper_client_domain::forge::approvals::Row) -> bool {
+    row.yours == temper_client_domain::forge::approvals::Yours::Counts && skein_ui::markdown::safe_url(&row.address)
+}
+
+fn review(b: &mut Builder, row: &temper_client_domain::forge::approvals::Row, w: &Words) {
+    if can_review(row) {
+        let label = super::approval::review_words(row, w);
+        b.open(Role::Link);
+        b.style(look::RECOMMENDED);
+        b.name(&label);
+        b.external(&row.address);
+        b.text(Run::Plain, &label);
         b.close();
     }
 }
@@ -307,23 +335,9 @@ fn more(
     if more == 0 {
         return;
     }
-    let label = if more == 1 {
-        w.say(Word::HomeCardsOneMore, &[])
-    } else if let Some(number) = super::home::number_word(u32::try_from(more).expect("bounded needs")) {
-        w.say(Word::HomeCardsNumberMore, &[Hole::Name(w.say(number, &[]))])
-    } else {
-        w.say(Word::HomeCardsMore, &[Hole::Number(u64::try_from(more).expect("bounded needs"))])
-    };
     b.open(Role::Paragraph);
     b.style(look::HOME_MORE);
-    ask::link(
-        b,
-        bindings,
-        &label,
-        Address::Inbox {
-            filter: Filter { project: if across { None } else { root.pages().project() }, ..Filter::ALL },
-        },
-    );
+    more_link(b, root, across, w, bindings, more);
     if more == 1
         && let Some(need) = open.get(3)
     {
@@ -352,4 +366,22 @@ fn more(
         }
     }
     b.close();
+}
+
+fn more_link(b: &mut Builder, root: &Domain, across: bool, w: &Words, bindings: &mut Bindings, more: usize) {
+    let label = if more == 1 {
+        w.say(Word::HomeCardsOneMore, &[])
+    } else if let Some(number) = super::home::number_word(u32::try_from(more).expect("bounded needs")) {
+        w.say(Word::HomeCardsNumberMore, &[Hole::Name(w.say(number, &[]))])
+    } else {
+        w.say(Word::HomeCardsMore, &[Hole::Number(u64::try_from(more).expect("bounded needs"))])
+    };
+    ask::link(
+        b,
+        bindings,
+        &label,
+        Address::Inbox {
+            filter: Filter { project: if across { None } else { root.pages().project() }, ..Filter::ALL },
+        },
+    );
 }

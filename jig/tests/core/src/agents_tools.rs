@@ -106,7 +106,7 @@ fn amend(world: &mut World, cut: Option<Cut>, moved: bool) -> u64 {
 fn reconnect(world: &mut World, key: core::CallKey) {
     use jig_domain_fleet as fleet;
     use skein_lib::{Duration, Token};
-    world.send(jig_test_domain::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(jig_test_domain::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(CHANNEL),
         hello: Hello {
@@ -138,7 +138,7 @@ fn release_moved(world: &mut World, cut: Option<Cut>) -> u64 {
     world.delegate();
     assert_eq!(world.procedure, Some(CHILD));
     for why in [tasks::Hold::Stopped, tasks::Hold::Budget] {
-        world.send(jig_test_domain::Event::Core(core::Event::Tasks(tasks::Event::Hold { task: CHILD, why })));
+        world.send(jig_test_domain::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task: CHILD, why })));
     }
     let input = format!(r#"{{"target":{CHILD},"revision":1}}"#);
     let before = world.store.applied;
@@ -183,7 +183,7 @@ fn held_notice(world: &mut World, cut: Option<Cut>) -> u64 {
         Cut::Durable(at) => Cut::Durable(before + at),
         Cut::Disk { .. } | Cut::Failed(_) => panic!("this memory scenario uses transaction cuts"),
     });
-    world.send(jig_test_domain::Event::Core(core::Event::Tasks(tasks::Event::Hold {
+    world.send(jig_test_domain::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
         task: CHILD,
         why: tasks::Hold::Budget,
     })));
@@ -192,7 +192,7 @@ fn held_notice(world: &mut World, cut: Option<Cut>) -> u64 {
         assert!(world.reached_cut.is_some(), "hold reaches its cut");
         world.restart(190, false);
         reconnect(world, key);
-        world.send(jig_test_domain::Event::Core(core::Event::Tasks(tasks::Event::Hold {
+        world.send(jig_test_domain::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
             task: CHILD,
             why: tasks::Hold::Budget,
         })));

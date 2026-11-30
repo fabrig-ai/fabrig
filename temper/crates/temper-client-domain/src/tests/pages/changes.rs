@@ -92,6 +92,8 @@ fn panel(tasks: &[u64], landed: &[u64]) -> w::ChangesPanel {
         more: 19,
         landed: rows,
         landed_more: 13,
+        attending: List::with_capacity(0),
+        attending_more: 0,
     }
 }
 fn show(root: &mut Domain, watch: Token, panel: &w::ChangesPanel) -> Queue<Request> {

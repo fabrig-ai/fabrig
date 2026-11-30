@@ -4,7 +4,7 @@
 use crate::harness::ClientId;
 use jig_client_domain::contract::{Read, Subject};
 use jig_client_test_domain::family;
-use jig_domain_core::Event;
+use jig_domain_core::engine::party::In as Event;
 use jig_domain_people as people;
 use jig_domain_people::ApplicationScope;
 use skein_lib::{ReplyTo, Secret, Token};
