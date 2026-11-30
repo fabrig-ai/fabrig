@@ -408,11 +408,11 @@ fn byte_and_entry_figures_group_in_threes() {
 }
 
 const FIXED_ROOM_ENDING: (Option<End>, bool, &str, u8) = {
-    use temper_engine_domain::room::{Measure, Refusal, Unfit};
+    use temper_engine_domain::room::{Measure, Refusal, Unfit, Wake};
     (
         Some(End::Stopped(Stop::Room(Refusal::Fixed(Unfit {
             charter: 1,
-            wake: jig_domain_tasks::Reasons::FIRST,
+            wake: Wake::First,
             measure: Measure::Owned,
             bytes: 1_108,
             allowance: 1_024,
@@ -426,7 +426,7 @@ const FIXED_ROOM_ENDING: (Option<End>, bool, &str, u8) = {
 
 #[test]
 fn other_endings_keep_their_exit_behavior() {
-    use temper_engine_domain::room::{Refusal, Short};
+    use temper_engine_domain::room::{Refusal, Short, Wake};
     let arguments =
         [b"--config".as_slice(), b"/configuration", b"--data", b"/data", b"--cache", b"/cache"].map(Box::from);
     let (directories, _) = temper_shell::directories::resolve(&arguments, &[], b"/").expect("resolved directories");
@@ -444,9 +444,14 @@ fn other_endings_keep_their_exit_behavior() {
         ),
         (Some(End::Stopped(Stop::Start(problems))), false, "temper serve: deployment: unknown reference\n", 1),
         (
-            Some(End::Stopped(Stop::Room(Refusal::Rendered(Short { charter: 3, room: 2_047, bound: 51_717 })))),
+            Some(End::Stopped(Stop::Room(Refusal::Rendered(Short {
+                charter: 3,
+                wake: Wake::First,
+                room: 2_047,
+                bound: 51_717,
+            })))),
             false,
-            "temper serve: restart refused: charter 3 leaves its brief 2,047 bytes of its host part's 51,717; it needs at least 2,048\n",
+            "temper serve: restart refused: charter 3 on a first wake leaves its brief 2,047 bytes of its host part's 51,717; it needs at least 2,048\n",
             1,
         ),
         FIXED_ROOM_ENDING,
@@ -968,6 +973,7 @@ fn unmade_landing_and_dropped_hold_warnings_name_the_repaired_rows() {
                 repository: skein_forge::api::Repository { forge: 1, repository: 7 },
                 branch: b"main".as_slice().into(),
                 changes: Box::new([8975, 9104, 9885, 10023]),
+                settled_entries: Box::new([]),
                 readback: false,
                 landed: Box::new([]),
                 unrecorded: Box::new([]),
@@ -1856,9 +1862,43 @@ fn taskless_merge_readback_only_names_changes_in_each_clause() {
                     repository: skein_forge::api::Repository { forge: 1, repository: 7 },
                     branch: b"main".as_slice().into(),
                     changes: changes.into(),
+                    settled_entries: Box::new([]),
                     readback: true,
                     landed: landed.into(),
                     unrecorded: unrecorded.into(),
+                }
+            ),
+            format!("{prefix}{suffix}\n")
+        );
+    }
+}
+
+#[test]
+fn taskless_landing_warnings_join_outbox_settlement_and_merge_readback() {
+    use temper_engine_service::Note;
+    let prefix = "temper-box serve: warning: landing 10030 into main of repository 1/7 has no task: ended after settling its outbox entries ";
+    for (entries, readback, landed, changes, suffix) in [
+        (&[777, 782][..], false, &[][..], &[8975, 9104][..], "777, 782; its changes 8975, 9104 wait again"),
+        (
+            &[777][..],
+            true,
+            &[8975][..],
+            &[9104][..],
+            "777 and reading back its merge; changes 8975 landed; its changes 9104 wait again",
+        ),
+    ] {
+        assert_eq!(
+            note_line(
+                "temper-box",
+                Note::LandingUnmade {
+                    task: 10030,
+                    repository: skein_forge::api::Repository { forge: 1, repository: 7 },
+                    branch: b"main".as_slice().into(),
+                    changes: changes.into(),
+                    settled_entries: entries.into(),
+                    readback,
+                    landed: landed.into(),
+                    unrecorded: Box::new([]),
                 }
             ),
             format!("{prefix}{suffix}\n")

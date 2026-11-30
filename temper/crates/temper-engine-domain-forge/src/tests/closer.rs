@@ -307,50 +307,133 @@ fn a_closer_reports_no_wait_for_its_live_delegate() {
     assert_eq!(wait_report(&out, CLOSER), Some([].as_slice()));
 }
 
-#[test]
-fn a_closer_reports_the_answer_it_holds_for_its_live_change() {
-    use jig_domain_core_vocabulary::waits::Unbounded;
-    use temper_client_protocol_wire::waits::CLOSER_CLOSING;
+const RELAY_QUESTION: u64 = 7;
+
+fn closer_holding_answer(step: temper_engine_domain_forge_closer::Step, since: Wall) -> CloserRow {
     use temper_engine_domain_forge_closer::{
-        Running, Step,
+        Running,
         relay::{Held, Question, Stands},
     };
-    const QUESTION: u64 = 30;
+    let mut row = closer(CLOSER, GOAL, false);
+    row.closer.running = Some(Running { step, change: fixtures::CHANGE });
+    row.relay.open = Some(Question {
+        asker: fixtures::CHANGE,
+        number: 1,
+        step,
+        words: b"Which branch?".as_slice().into(),
+        stands: Stands::Asked {
+            question: RELAY_QUESTION,
+            answer: Some(b"Use main".as_slice().into()),
+            held: Some(Held { since, notified: true }),
+        },
+    });
+    row
+}
+
+#[test]
+fn a_closer_reports_the_answer_it_holds_for_its_live_change() {
+    use temper_client_protocol_wire::waits::{CLOSER_CLOSING, THING_HELD_ANSWER, THING_MESSAGE_ROOM};
+    use temper_engine_domain_forge_closer::{
+        Step, Subject,
+        relay::{self, Form, Room},
+    };
     for (step, phase) in [(Step::Close, CLOSER_CLOSING), (Step::Land, CLOSER_LANDING), (Step::CatchUp, CLOSER_CLOSING)]
     {
         let mut d = checking_domain();
         let since = env().wall;
-        let mut row = d.closer(CLOSER).expect("live closer").clone();
-        row.closer.running = Some(Running { step, change: fixtures::CHANGE });
-        row.relay.open = Some(Question {
-            asker: fixtures::CHANGE,
-            number: 1,
-            step,
-            words: b"Which branch?".as_slice().into(),
-            stands: Stands::Asked {
-                question: QUESTION,
-                answer: Some(b"Use main".as_slice().into()),
-                held: Some(Held { since, notified: true }),
-            },
-        });
+        let row = closer_holding_answer(step, since);
         let clock = at_wall(&env(), advanced_wall(since, Duration::from_secs(1)));
         let mut out = Queue::uncapped();
         super::step(&mut d, &clock, Event::Closer { row: row.clone() }, &mut out);
+        let deadline = advanced_wall(clock.wall, clock.limits.waits.step);
         assert_eq!(
             wait_report(&collected(out), CLOSER),
             Some(
                 [step_wait(
                     phase,
                     since,
-                    ReportedBound::None(Unbounded::NoDeadline),
-                    &[wait_thing(13, QUESTION), wait_thing(14, CLOSER)],
+                    ReportedBound::At { at: deadline, then: AtBound::Hold },
+                    &[wait_thing(THING_HELD_ANSWER, RELAY_QUESTION), wait_thing(THING_MESSAGE_ROOM, CLOSER)],
                 )]
                 .as_slice()
             )
         );
-        row.relay.open = None;
-        let relayed = outputs(&mut d, Event::Closer { row });
-        assert_eq!(wait_report(&relayed, CLOSER), Some([].as_slice()));
+        assert_eq!(d.next_wall_deadline(), Some(deadline));
+        let before = Wall::from_nanos(deadline.as_nanos() - 1);
+        fire_at(&mut d, &clock, before);
+        assert_eq!(d.closer_stall_words(CLOSER), None);
+        let relayed =
+            relay::relay(&row.relay, Subject::Goal(GOAL), false, Room { left: 2, batch: 2 }, 4096, before, false);
+        let [answer, delivery] = relayed.messages.as_ref() else { panic!("answer and delivery notice") };
+        assert_eq!(
+            (answer.target, &answer.form, answer.words.as_ref()),
+            (fixtures::CHANGE, &Form::Answer { question: 1 }, b"Use main".as_slice())
+        );
+        assert_eq!((delivery.target, &delivery.form), (GOAL, &Form::Words));
+        let mut out = Queue::uncapped();
+        super::step(
+            &mut d,
+            &at_wall(&clock, before),
+            Event::CloserRelayed { task: CLOSER, relay: relayed.relay },
+            &mut out,
+        );
+        assert_eq!(wait_report(&collected(out), CLOSER), Some([].as_slice()));
+        assert!(!fire_at(&mut d, &clock, deadline).contains(&Request::CloserChecked { task: CLOSER }));
+    }
+}
+
+#[test]
+fn a_closers_room_bound_survives_restart_release_and_outage() {
+    use temper_client_protocol_wire::waits::CLOSER_CLOSING;
+    use temper_engine_domain_forge_closer::Step;
+    const TICK: Duration = Duration::from_secs(1);
+    const WORDS: &[u8] =
+        b"no progress at closing for 30 minutes: waiting for message room to relay the answer to question 7";
+    let clock = env();
+    let started = Wall::from_nanos(clock.wall.as_nanos() - TICK.as_nanos());
+    let figure = clock.limits.waits.step;
+    for since in [Wall::EPOCH, clock.wall] {
+        let row = closer_holding_answer(Step::Close, since);
+        let mut d = fixtures::connected_domain();
+        d.restore_begin(started);
+        for record in [Stored::Repository(adopted()), Stored::Closer(row.clone())] {
+            outputs(&mut d, Event::Restore { record });
+        }
+        outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+        let report = outputs(&mut d, Event::CatchUp);
+        let deadline = advanced_wall(since.max(started), figure);
+        expect_step(&report, CLOSER_CLOSING, since, ReportedBound::At { at: deadline, then: AtBound::Hold });
+        fire_at(&mut d, &clock, clock.wall); // Consume the restored procedure's immediate wake.
+        let forge = REPO.forge;
+        let mut out = Queue::uncapped();
+        let lost = at_wall(&clock, advanced_wall(clock.wall, TICK));
+        step(&mut d, &lost, Event::Connection { forge, state: Connection::NotConnected }, &mut out);
+        assert_eq!(d.next_wall_deadline(), Some(deadline));
+        fire_at(&mut d, &clock, Wall::from_nanos(deadline.as_nanos() - 1));
+        assert_eq!(d.closer_stall_words(CLOSER), None);
+        let held = fire_at(&mut d, &clock, deadline);
+        assert!(held.contains(&Request::CloserChecked { task: CLOSER }));
+        assert_eq!(wait_report(&held, CLOSER), Some([].as_slice()));
+        assert_eq!(d.closer_stall_words(CLOSER), Some(WORDS));
+        assert_eq!(d.closer(CLOSER), Some(&row));
+
+        let released = advanced_wall(deadline, TICK);
+        d.release_closer_wait(CLOSER, released);
+        let next = advanced_wall(released, figure);
+        let mut out = Queue::uncapped();
+        let found = at_wall(&clock, advanced_wall(released, TICK));
+        step(
+            &mut d,
+            &found,
+            Event::Connection { forge, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
+            &mut out,
+        );
+        assert_eq!(d.closer_stall_words(CLOSER), None);
+        expect_step(&collected(out), CLOSER_CLOSING, since, ReportedBound::At { at: next, then: AtBound::Hold });
+        assert_eq!(d.next_wall_deadline(), Some(next));
+        fire_at(&mut d, &clock, next);
+        assert_eq!(d.closer_stall_words(CLOSER), Some(WORDS));
+        assert_eq!(d.closer(CLOSER), Some(&row));
     }
 }
 

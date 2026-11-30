@@ -12,7 +12,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_forge::api;
-use skein_lib::{Env, List, Map, Queue, Token, Wall};
+use skein_lib::{Env, List, Map, Queue, Set, Token, Wall};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as policy;
 pub use temper_engine_domain_forge_vocabulary::landing::*;
@@ -58,7 +58,7 @@ type ProjectLanding = (
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) rows: Map<u64, LandingRow>,
-    pub(crate) unmade: Map<u64, crate::unmade::Readback>,
+    pub(crate) unmade: Map<u64, crate::unmade::Recovery>,
     memberships: Map<u64, u64>,
     memberships_unbuilt: bool,
     claims: Map<u64, u64>,
@@ -67,6 +67,7 @@ pub(crate) struct State {
     pub(crate) projects: Map<u32, ProjectLanding>,
     file_checks: Map<api::Repository, file_checks::Checks>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
+    owner_signers: Set<(u32, u16)>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
     pub(crate) held: bool,
     pub(crate) pending: Map<Token, Pending>,
@@ -307,6 +308,7 @@ impl State {
             projects: Map::with_capacity(l.judge_projects),
             file_checks: Map::with_capacity(l.repositories),
             settings: Map::with_capacity(l.judge_projects),
+            owner_signers: Set::with_capacity(l.repositories),
             repairs: Map::with_capacity(l.judge_projects),
             held: false,
             pending: Map::with_capacity(l.landings),
@@ -419,6 +421,21 @@ impl Domain {
     #[must_use]
     pub fn landing_settings(&self, project: u32) -> Option<&crate::settings::ProjectLanding> {
         self.landing.settings.get(&project)
+    }
+    /// The project and forge pairs the root judged signable at the start (domain/forge/temper-dir.md, 5).
+    pub fn take_temper_dir_owner_signers(&mut self, signers: Set<(u32, u16)>) {
+        self.landing.owner_signers = signers;
+    }
+    /// Kind 4's sign-off and the forge's eligibility are both held from the start.
+    #[must_use]
+    pub fn temper_dir_sign_off_in_force(&self, project: u32, forge: u16) -> bool {
+        if !self.landing.owner_signers.contains(&(project, forge)) {
+            return false;
+        }
+        match self.landing_settings(project) {
+            Some(settings) => settings.temper_dir_sign_off,
+            None => crate::settings::SIGN_OFF_DEFAULT,
+        }
     }
     #[must_use]
     pub fn project_checks_can_flake(&self, project: u32) -> bool {
@@ -1462,7 +1479,7 @@ fn unread_evidence(member: u64, change: &crate::ChangeRow) -> crate::LandingEvid
             readback_owed: false,
             nearest_write: None,
             touched: crate::Touched::UNKNOWN,
-            temper_dir: crate::TemperDirEvidence::Uncovered,
+            temper_dir: crate::TemperDirEvidence::UNCOVERED,
             prior: change.change.clone(),
             head: None,
             base_tip: [0; 32],
@@ -3904,7 +3921,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         let target = temper_dir::Target::new(&row, &p, member, candidate);
         if let Some(check) = temper_dir::checked(&p, target) {
             if let temper_dir::Judgement::Fault(fault) = check {
-                stepped = policy::candidate_fault(row.landing.clone(), &facts, &fault.covered);
+                stepped = policy::candidate_fault(row.landing.clone(), &facts, &fault.departing, fault.why);
                 candidate_fault = Some(temper_dir::take_fault(&mut p));
             }
         } else {
@@ -4271,7 +4288,8 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                 | policy::Leave::Refused { .. }
                 | policy::Leave::EarlierConflict
                 | policy::Leave::Unit { .. }
-                | policy::Leave::Dependency { .. } => None,
+                | policy::Leave::Dependency { .. }
+                | policy::Leave::TemperDir { .. } => None,
                 policy::Leave::Blamed { gate, red, green, .. } => {
                     Some(change::Ask::Repair { gate, candidate: red, below: Some(repair_below(&row, green)) })
                 }
@@ -4569,7 +4587,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         row.turn_since = Some(env.wall);
     }
     if let Some(fault) = candidate_fault {
-        temper_dir::hold_members(d, env, &row, fault, out);
+        temper_dir::tell_members(d, env, &row, fault, out);
     }
     save(d, env, row, out);
     if let Some(step) = news {
@@ -5294,8 +5312,8 @@ fn remove_entry(row: &mut LandingRow, entry: u64, limits: &Limits) -> bool {
     removed
 }
 
-/// A held write leaves on explicit settlement rather than on its hold.
-pub(crate) fn not_made(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64, out: &mut Queue<Request>) {
+/// Explicit settlement retires a write without running the landing’s outcome policy.
+pub(crate) fn forget_entry(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64, out: &mut Queue<Request>) {
     if let Some(mut row) = d.landing.rows.get(&task).cloned()
         && remove_entry(&mut row, entry, &d.landing.limits)
     {
@@ -6223,6 +6241,9 @@ impl Domain {
                 b", above ",
                 &commit_hex(green),
             ]),
+            policy::Leave::TemperDir { red, green } => {
+                concat(&[b"temper's check of .temper/ failed at ", &commit_hex(red), b", above ", &commit_hex(green)])
+            }
             policy::Leave::HeadMoved { head } => concat(&[b"head moved to ", &commit_hex(head)]),
             policy::Leave::Cancelled => Box::from(b"cancelled".as_slice()),
             policy::Leave::Held => Box::from(b"held".as_slice()),
@@ -6343,7 +6364,8 @@ impl Domain {
                     | policy::Leave::HeadMoved { .. }
                     | policy::Leave::Cancelled
                     | policy::Leave::Held
-                    | policy::Leave::Refused { .. },
+                    | policy::Leave::Refused { .. }
+                    | policy::Leave::TemperDir { .. },
                 ) => false,
             };
             if measured {
@@ -6399,7 +6421,8 @@ impl Domain {
                         | policy::Leave::HeadMoved { .. }
                         | policy::Leave::Cancelled
                         | policy::Leave::Held
-                        | policy::Leave::Refused { .. },
+                        | policy::Leave::Refused { .. }
+                        | policy::Leave::TemperDir { .. },
                     ) => {}
                 }
             }

@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Duration, Env, List, Map, Queue, Token, Wall, bytes};
 use temper_engine_domain_forge_change::Status;
-use temper_engine_domain_forge_closer::LandingCheck;
+use temper_engine_domain_forge_closer::{LandingCheck, Step, relay::Stands};
 pub use temper_engine_domain_forge_vocabulary::closer::*;
 
 #[derive(Hash, Debug)]
@@ -24,7 +24,20 @@ pub(crate) struct State {
 pub(crate) struct Progress {
     pub(crate) since: Wall,
     pub(crate) wait: Option<Wait>,
-    expired: Option<Box<[u8]>>,
+    expired: Option<Expired>,
+}
+
+#[derive(Hash, Debug)]
+enum Expired {
+    Relay(Box<[u8]>),
+    Forge(Box<[u8]>),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct HeldAnswer {
+    pub(crate) question: u64,
+    pub(crate) since: Wall,
+    pub(crate) step: Step,
 }
 
 #[derive(Hash, Debug)]
@@ -137,10 +150,23 @@ impl Domain {
         self.closing.rows.get(&task)
     }
 
-    /// The read bound was met; the route submits the ordinary procedure hold.
+    /// The step bound was met; the route submits the ordinary procedure hold.
     #[must_use]
     pub fn closer_stall_words(&self, task: u64) -> Option<&[u8]> {
-        self.closing.progress.get(&task)?.expired.as_deref()
+        match self.closing.progress.get(&task)?.expired.as_ref()? {
+            Expired::Relay(words) | Expired::Forge(words) => Some(words),
+        }
+    }
+
+    /// An expired relay must not admit another relay step while taking its hold.
+    #[must_use]
+    pub fn closer_relay_stalled(&self, task: u64) -> bool {
+        if let Some(progress) = self.closing.progress.get(&task)
+            && let Some(Expired::Relay(_)) = progress.expired
+        {
+            return true;
+        }
+        false
     }
 
     /// A delegate's end advances the closer before it next reads containment, even if its row is unchanged.
@@ -793,10 +819,33 @@ pub(crate) fn bound(d: &Domain, progress: &Progress, figure: Duration) -> Option
     outage::wall_bound(d, progress.wait.as_ref()?.forge()?, progress.since, figure)
 }
 
+pub(crate) fn relay_wait(d: &Domain, task: u64, progress: &Progress, figure: Duration) -> Option<(HeldAnswer, Wall)> {
+    let row = d.closer(task)?;
+    if row.done || row.closer.hold.is_some() || progress.expired.is_some() {
+        return None;
+    }
+    // Only the standing question can have an answer; queued questions are not yet asked.
+    let open = row.relay.open.as_ref()?;
+    let Stands::Asked { question, answer: Some(_), held: Some(held) } = open.stands else { return None };
+    let answer = HeldAnswer { question, since: held.since, step: open.step };
+    let at = crate::waits::relay_answer::bound(d, held.since, progress.since, figure);
+    Some((answer, at))
+}
+
+fn next_bound(d: &Domain, task: u64, progress: &Progress, figure: Duration) -> Option<(Wall, Option<HeldAnswer>)> {
+    let forge = bound(d, progress, figure);
+    if let Some((answer, at)) = relay_wait(d, task, progress, figure)
+        && at <= forge.unwrap_or(Wall::from_nanos(u64::MAX))
+    {
+        return Some((at, Some(answer)));
+    }
+    Some((forge?, None))
+}
+
 pub(crate) fn deadline(d: &Domain) -> Option<Wall> {
     let mut first: Option<Wall> = None;
-    for (_, progress) in &d.closing.progress {
-        if let Some(at) = bound(d, progress, d.landing.limits.waits.step) {
+    for (task, progress) in &d.closing.progress {
+        if let Some((at, _)) = next_bound(d, *task, progress, d.landing.limits.waits.step) {
             first = Some(match first {
                 Some(first) => first.min(at),
                 None => at,
@@ -808,18 +857,28 @@ pub(crate) fn deadline(d: &Domain) -> Option<Wall> {
 
 pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut expired = List::with_capacity(d.closing.progress.len());
+    let figure = env.limits.waits.step;
     for (task, progress) in &d.closing.progress {
-        if let Some(at) = bound(d, progress, env.limits.waits.step)
+        if let Some((at, answer)) = next_bound(d, *task, progress, figure)
             && at <= env.wall
         {
-            expired.push(*task).expect("one expiry per closer");
+            expired.push((*task, answer)).expect("one expiry per closer");
         }
     }
-    for task in expired.into_boxed() {
-        let wait = d.closing.progress.get_mut(&task).expect("collected closer").wait.take().expect("collected wait");
-        let words = stall_words(d, task, env.limits.waits.step, wait);
+    for (task, answer) in expired.into_boxed() {
+        let expiry = if let Some(answer) = answer {
+            let step = match answer.step {
+                Step::Close | Step::CatchUp => b"closing",
+                Step::Land => b"landing",
+            };
+            Expired::Relay(crate::waits::relay_answer::stall_words(step, figure, answer.question))
+        } else {
+            let wait =
+                d.closing.progress.get_mut(&task).expect("collected closer").wait.take().expect("collected wait");
+            Expired::Forge(stall_words(d, task, figure, wait))
+        };
         idle(d, task);
-        d.closing.progress.get_mut(&task).expect("collected closer").expired = Some(words);
+        d.closing.progress.get_mut(&task).expect("collected closer").expired = Some(expiry);
         out.push(Request::CloserChecked { task });
     }
 }

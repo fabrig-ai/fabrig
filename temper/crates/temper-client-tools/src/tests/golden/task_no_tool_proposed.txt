@@ -6,4 +6,4 @@ waiting on: you: question 3 of task 44 · 1 waiting · since 2026-10-24 15:02 UT
 acts:
   take (no tool)
   task cancel 41 REASON --key KEY
-digest: task 4c8b9a89981d9c36
+digest: task c1a6818fe922b312

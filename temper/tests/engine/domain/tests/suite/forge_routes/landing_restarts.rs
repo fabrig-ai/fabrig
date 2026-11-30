@@ -1076,6 +1076,10 @@ fn pause_taskless_turn_readback(world: &mut World, repository: skein_forge::api:
     world.held_reads = Some(Vec::new());
     world.hold_reads_at_any_step = true;
     world.restart_with_landing_held(true);
+    expect_taskless_turn_paused(world, repository);
+}
+
+fn expect_taskless_turn_paused(world: &mut World, repository: skein_forge::api::Repository) {
     for _ in 0..PAIR_TICKS {
         tick(world);
         if world.root.ready() && world.held_reads.as_ref().is_some_and(|reads| !reads.is_empty()) {
@@ -1107,7 +1111,12 @@ fn taskless_warning(world: &mut World) -> engine::Fact {
     warning
 }
 
-fn expect_taskless_turn_landed(world: &mut World, changes: &[forge_top::ChangeRow; 2], prefixes: [u64; 2]) {
+fn expect_taskless_turn_landed(
+    world: &mut World,
+    changes: &[forge_top::ChangeRow; 2],
+    prefixes: [u64; 2],
+    settled_entries: &[u64],
+) {
     let repository = changes[0].repository;
     for _ in 0..PAIR_TICKS {
         tick(world);
@@ -1155,6 +1164,7 @@ fn expect_taskless_turn_landed(world: &mut World, changes: &[forge_top::ChangeRo
             repository,
             branch: MAIN.into(),
             changes: Box::new([]),
+            settled_entries: settled_entries.into(),
             readback: true,
             landed: Box::new([changes[0].task, changes[1].task]),
             unrecorded: Box::new([changes[1].task]),
@@ -1191,7 +1201,7 @@ fn a_taskless_turn_reads_the_candidate_and_hands_each_prefix() {
     let moment = skein_world::inspect::Moment { seed: 71, at: world.env.now, iteration: 0 };
     assert_eq!(inspection.check_violation(moment), Ok(()), "the deferred taskless turn is still owed readback");
     resume_taskless_turn_readback(&mut world);
-    expect_taskless_turn_landed(&mut world, &changes, prefixes);
+    expect_taskless_turn_landed(&mut world, &changes, prefixes, &[]);
     close_taskless_turn_story(&mut world, &changes);
 }
 
@@ -1239,7 +1249,7 @@ fn a_taskless_turn_waits_for_its_confirmed_merge_to_show_on_the_train() {
         ),
         raw::Answer::Pushed(raw::Pushed::Pushed)
     );
-    expect_taskless_turn_landed(&mut world, &changes, prefixes);
+    expect_taskless_turn_landed(&mut world, &changes, prefixes, &[]);
     close_taskless_turn_story(&mut world, &changes);
 }
 
@@ -1253,7 +1263,7 @@ fn a_restart_repeats_a_taskless_turns_unfinished_readback() {
     world.drain_cut();
     pause_taskless_turn_readback(&mut world, changes[0].repository);
     resume_taskless_turn_readback(&mut world);
-    expect_taskless_turn_landed(&mut world, &changes, prefixes);
+    expect_taskless_turn_landed(&mut world, &changes, prefixes, &[]);
     close_taskless_turn_story(&mut world, &changes);
 }
 
@@ -1264,8 +1274,14 @@ fn a_taskless_turn_reading_its_base_ends_without_landing() {
     let repository = changes[0].repository;
     pause_taskless_turn_readback(&mut world, repository);
     resume_taskless_turn_readback(&mut world);
+    expect_taskless_turn_waiting(&mut world, &changes, &[]);
+    close_taskless_turn_story(&mut world, &changes);
+}
+
+fn expect_taskless_turn_waiting(world: &mut World, changes: &[forge_top::ChangeRow; 2], settled_entries: &[u64]) {
+    let repository = changes[0].repository;
     for _ in 0..PAIR_TICKS {
-        tick(&mut world);
+        tick(world);
         if crate::reconcile::cancelled_landing(&world.store) {
             break;
         }
@@ -1274,22 +1290,144 @@ fn a_taskless_turn_reading_its_base_ends_without_landing() {
     assert!(world.root.forge().train_free(repository, MAIN));
     let row = world.root.forge().landing(crate::reconcile::UNMADE).expect("ended row");
     assert!(row.landing.members.iter().all(|member| member.landed.is_none()));
-    for before in &changes {
+    for before in changes {
         let after = world.store.change(before.task).expect("ready change");
         assert_eq!(after.change.state, before.change.state);
         assert_eq!(after.handed, before.handed);
     }
     assert_eq!(
-        taskless_warning(&mut world),
+        taskless_warning(world),
         engine::Fact::LandingUnmade {
             task: crate::reconcile::UNMADE,
             repository,
             branch: MAIN.into(),
             changes: Box::new(changes.each_ref().map(|row| row.task)),
+            settled_entries: settled_entries.into(),
             readback: false,
             landed: Box::new([]),
             unrecorded: Box::new([]),
         }
+    );
+}
+
+const SENT_MERGE: u64 = 777;
+
+fn seed_sent_merge(world: &mut World, changes: &[forge_top::ChangeRow; 2], made: bool) -> ([u64; 2], u64) {
+    use skein_forge::api::{MergeHow, Write as ForgeWrite};
+    use skein_forge_client::{Attempt, Condition, Effect, Entry, Position};
+    let prefixes = seed_taskless_turn(world, changes, ReadbackTip::Base);
+    let task = crate::reconcile::UNMADE;
+    let key = Key::Forge(forge_top::Key::Landing(task));
+    let Some(Record::Forge { row }) = world.store.rows.get(&key) else { panic!("taskless turn") };
+    let forge_top::Stored::Landing(mut row) = *row.clone() else { panic!("taskless turn") };
+    let branch = row.landing.round.branch.clone();
+    let head = prefixes[1];
+    assert_eq!(
+        world.external(1, raw::Op::Git(raw::Git::Push { branch: branch.clone(), commit: head, expected: None })),
+        raw::Answer::Pushed(raw::Pushed::Pushed)
+    );
+    let raw::Answer::Created(pull) = world.external(
+        1,
+        raw::Op::Write(raw::Write::OpenPull {
+            opens_empty: false,
+            title: b"Prepared turn".as_slice().into(),
+            body: Box::new([]),
+            head: branch,
+            base: MAIN.into(),
+        }),
+    ) else {
+        panic!("round pull opens")
+    };
+    if made {
+        assert_eq!(
+            world.external(
+                1,
+                raw::Op::Write(raw::Write::Merge { number: pull, head, how: raw::MergeHow::FastForwardOnly })
+            ),
+            raw::Answer::Merged(head)
+        );
+    }
+    row.landing.round.pull = Some(pull);
+    let base = row.landing.members[1].base;
+    row.entries = Box::new([forge_top::LandingEntry {
+        entry: SENT_MERGE,
+        member: 1,
+        gate: 0,
+        operation: forge_top::Operation::Merge,
+        run: None,
+        preparation: Some(1),
+        base,
+    }]);
+    let now = world.env.now;
+    let wall = world.env.wall;
+    let lifetime = world.env.limits.forge.client.lifetime;
+    let entry = Entry {
+        number: SENT_MERGE,
+        task,
+        repository: changes[0].repository,
+        effect: Effect {
+            write: ForgeWrite::Merge { number: pull, head: translate::commit(head), how: MergeHow::FastForwardOnly },
+            condition: Condition::Merge { base: MAIN.into() },
+        },
+        start: Some(Position { at: now, comment: 0, review: 0, review_page: 1 }),
+        attempt: Some(Attempt {
+            sent: now,
+            deadline: now.saturating_add(lifetime),
+            wall,
+            expires: skein_lib::Wall::from_nanos(wall.as_nanos() + lifetime.as_nanos()),
+        }),
+        failures: 0,
+        queued: false,
+    };
+    seed_unmade(
+        world,
+        vec![
+            forge_top::Stored::Landing(row),
+            forge_top::Stored::Entry { entry, held: false },
+            forge_top::Stored::Flight { task, entry: SENT_MERGE },
+        ],
+    );
+    (prefixes, pull)
+}
+
+fn expect_merge_find_out(world: &mut World, pull: u64) {
+    for _ in 0..PAIR_TICKS {
+        if world.held_reads.as_ref().expect("reads held").iter().any(|request| {
+            matches!(request, engine::Request::Forge { op: skein_forge::api::Op::Read(skein_forge::api::Read::Pull { number, .. }), .. } if *number == pull)
+        }) {
+            return;
+        }
+        tick(world);
+    }
+    panic!("the outbox must look for pull {pull} before settling the sent merge");
+}
+
+pub(crate) fn taskless_sent_merge(made: bool) {
+    let (mut world, changes) = ready_unmade_pair(made.then(Tier::default));
+    let (prefixes, pull) = seed_sent_merge(&mut world, &changes, made);
+    let repository = changes[0].repository;
+    let entry = Key::Forge(forge_top::Key::Entry(SENT_MERGE));
+    let flight = Key::Forge(forge_top::Key::Flight { task: crate::reconcile::UNMADE, entry: SENT_MERGE });
+    pause_taskless_turn_readback(&mut world, repository);
+    expect_merge_find_out(&mut world, pull);
+    assert!(world.store.rows.contains_key(&entry), "the attempted write has not settled while reads are out");
+    if !made {
+        world.crash_restart(9761);
+        expect_taskless_turn_paused(&mut world, repository);
+        expect_merge_find_out(&mut world, pull);
+        assert!(world.store.rows.contains_key(&entry), "the second start still owes settlement");
+    }
+    resume_taskless_turn_readback(&mut world);
+    if made {
+        expect_taskless_turn_landed(&mut world, &changes, prefixes, &[SENT_MERGE]);
+    } else {
+        expect_taskless_turn_waiting(&mut world, &changes, &[SENT_MERGE]);
+    }
+    assert!(!world.store.rows.contains_key(&entry));
+    assert!(!world.store.rows.contains_key(&flight));
+    assert!(
+        !world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Merge { .. })),
+        "the merge is never sent again"
     );
     close_taskless_turn_story(&mut world, &changes);
 }

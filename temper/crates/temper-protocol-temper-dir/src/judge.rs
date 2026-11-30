@@ -8,6 +8,13 @@ use skein_lib::bytes;
 use temper_protocol_hooks as hooks;
 pub(crate) use temper_protocol_ways::judgement::Report;
 
+/// Judge a retained revision as regular files in the project's home, with no hooks.
+/// Way faults derived from the project's floor enter at their file as in a forge read.
+#[must_use]
+pub fn judge_files(files: &[(&[u8], &[u8])], deployment: &DeploymentCharters, way_faults: &[Fault]) -> Verdict {
+    Reading::from_files(files).judge_with_way_faults(Home::Here, deployment, &Signers::Owners, way_faults)
+}
+
 impl Reading {
     /// Judge the completed reading, including a reading stopped at a bound.
     #[must_use]
@@ -148,10 +155,30 @@ mod tests {
         let deployment = DeploymentCharters {
             reviewer: None,
             offered: Box::new([
-                CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(512), parts: 2 },
-                CharterRoom { name: b"reviewer".as_slice().into(), bytes: Some(512), parts: 2 },
-                CharterRoom { name: b"goal".as_slice().into(), bytes: Some(512), parts: 2 },
-                CharterRoom { name: b"chat".as_slice().into(), bytes: Some(512), parts: 2 },
+                CharterRoom {
+                    name: b"implementer".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
+                CharterRoom {
+                    name: b"reviewer".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
+                CharterRoom {
+                    name: b"goal".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
+                CharterRoom {
+                    name: b"chat".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
             ]),
             limit: 32,
         };

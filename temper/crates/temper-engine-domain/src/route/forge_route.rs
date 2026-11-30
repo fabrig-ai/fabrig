@@ -215,6 +215,7 @@ pub(crate) fn restore_page(
     }
     super::kinds::restored_figures(domain, env, decision);
     super::kinds::restored_repairs(domain, env.limits.tasks.spec_bytes);
+    super::kinds::restored_temper_dir_owner_signers(domain);
 }
 
 /// The project's role for a collaborator's forge permission (domain/forge/adoption.md).
@@ -3971,7 +3972,10 @@ fn outputs_judging(
     mut claim: Option<&mut ClaimJudgement>,
 ) {
     while let Some(request) = out.pop() {
-        if let forge::Request::ChangeDecision { task, .. } | forge::Request::ReplayJudgement { task, .. } = &request {
+        if let forge::Request::ChangeDecision { task, .. }
+        | forge::Request::ReplayJudgement { task, .. }
+        | forge::Request::ChangeRelayStalled { task } = &request
+        {
             domain.forge.set_settling(*task, false, out);
         }
         match request {
@@ -4003,10 +4007,28 @@ fn outputs_judging(
             forge::Request::ConversionAskDropped { change, landing, kind } => {
                 super::diagnostics::emit(domain, crate::Fact::ConversionAskDropped { change, landing, kind });
             }
-            forge::Request::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded } => {
+            forge::Request::LandingUnmade {
+                task,
+                repository,
+                branch,
+                changes,
+                settled_entries,
+                readback,
+                landed,
+                unrecorded,
+            } => {
                 super::diagnostics::emit(
                     domain,
-                    crate::Fact::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded },
+                    crate::Fact::LandingUnmade {
+                        task,
+                        repository,
+                        branch,
+                        changes,
+                        settled_entries,
+                        readback,
+                        landed,
+                        unrecorded,
+                    },
                 );
             }
             forge::Request::HoldDropped { name, task } => {
@@ -4826,6 +4848,11 @@ fn outputs_judging(
                 change_decision(domain, env, task, forge_change::Decision::Hold(replay.cause()));
             }
             forge::Request::RelayRefusal { .. } => {}
+            forge::Request::ChangeRelayStalled { task } => {
+                // This is a timer hold, not another chance to relay or take inbox words.
+                let end = hold_change_decision(domain, env, task, forge_change::Cause::Stalled, None).end;
+                super::forge_up(domain, Up::Resources(change_hold(task, &end)));
+            }
             forge::Request::ChangeDecision { task, decision: choice, entry, evidence, close_at, close_refusal } => {
                 match choice {
                     forge_change::Decision::Effect(effect) => {

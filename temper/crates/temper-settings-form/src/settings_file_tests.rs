@@ -340,12 +340,12 @@ fn landing_hook_ceiling_round_trips_and_defaults() {
     }
 }
 #[test]
-fn landing_sign_off_round_trips_and_defaults_to_off() {
+fn landing_sign_off_defaults_to_on_and_is_written_only_when_off() {
     let limits = Limits::standard();
-    assert!(landing_round_trip(br#"{"temper_dir_sign_off":true}"#).temper_dir_sign_off);
-    assert!(!landing_round_trip(b"{}").temper_dir_sign_off);
-    let off = file::decode(&kind_file(LANDING_SETTING, br#"{"temper_dir_sign_off":false}"#), &limits).unwrap();
-    assert_eq!(off, file::decode(&kind_file(LANDING_SETTING, b"{}"), &limits).unwrap());
+    let default = landing_shown(b"{}", 259_200, 16);
+    assert!(check_landing_show(b"{}", &default).temper_dir_sign_off);
+    assert!(check_landing_show(br#"{"temper_dir_sign_off":true}"#, &default).temper_dir_sign_off);
+    assert!(!landing_round_trip(br#"{"temper_dir_sign_off":false}"#).temper_dir_sign_off);
     let error = file::decode(&kind_file(LANDING_SETTING, br#"{"temper_dir_sign_off":"true"}"#), &limits).unwrap_err();
     assert!(skein_lib::bytes::find(&error, b"temper_dir_sign_off: expected boolean").is_some(), "{error:?}");
 }

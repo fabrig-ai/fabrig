@@ -84,8 +84,8 @@ pub use crate::{
         Timer, ToolKind, WatchRefusal, Write,
     },
     waits::{
-        AtBound, Bound, Figures, Nearest, ReportRefusal, Reported, ReportedBound, Thing, Unbounded, Wait, WaitKind,
-        WaitObject, Waits,
+        AtBound, Bound, Figures, Nearest, ReportRefusal, Reported, ReportedBound, Thing, Unbounded, Wait, WaitDeferral,
+        WaitKind, WaitObject, Waits,
     },
 };
 

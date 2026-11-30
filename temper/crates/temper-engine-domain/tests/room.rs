@@ -1,8 +1,14 @@
 //! Brief-room admission and its diagnostic (temper/docs/design/domain/agent/tools.md).
 #![cfg(test)]
 
+temper_engine_step_kit::start_fixture!(temper_engine_domain);
+temper_engine_step_kit::room_fixture!(temper_engine_domain);
+
+#[path = "room/entrances.rs"]
+mod entrances;
+
 use jig_domain_tasks::Reasons;
-use temper_engine_domain::room::{BRIEF_ROOM, Cost, HostPart, Measure, Short, Unfit};
+use temper_engine_domain::room::{BRIEF_ROOM, Cost, HostPart, Measure, Short, Unfit, Wake};
 const ZERO: Cost = Cost { rendered: 0, owned: 0, encoded: 0 };
 
 const TABLE: HostPart = HostPart {
@@ -26,15 +32,18 @@ const TABLE: HostPart = HostPart {
 fn check_requires_at_least_2048_bytes() {
     let mut charter = jig_test_profile::start_values::charter();
     charter.number = 7;
-    let cost = TABLE.non_brief(&charter);
+    let cost = TABLE.non_brief(&charter, Wake::First.reasons());
     let short = HostPart { bound: Some(cost + BRIEF_ROOM - 1), ..TABLE };
-    assert_eq!(short.check_rendered(&charter), Err(Short { charter: 7, room: 2_047, bound: short.bound.unwrap() }));
+    assert_eq!(
+        short.check_rendered(&charter),
+        Err(Short { charter: 7, wake: Wake::First, room: 2_047, bound: short.bound.unwrap() })
+    );
     let enough = HostPart { bound: Some(cost + BRIEF_ROOM), ..TABLE };
     assert_eq!(enough.check_rendered(&charter), Ok(()));
     for bound in [0, cost - 1, cost] {
         let table = HostPart { bound: Some(bound), ..TABLE };
         assert_eq!(table.room(&charter), 0);
-        assert_eq!(table.check_rendered(&charter), Err(Short { charter: 7, room: 0, bound }));
+        assert_eq!(table.check_rendered(&charter), Err(Short { charter: 7, wake: Wake::First, room: 0, bound }));
     }
 }
 
@@ -42,29 +51,29 @@ fn check_requires_at_least_2048_bytes() {
 fn parts_include_their_join_and_the_joined_text_ending() {
     let mut charter = jig_test_profile::start_values::charter();
     charter.policy.instructions = Box::new([]);
-    let empty = TABLE.non_brief(&charter);
+    let empty = TABLE.non_brief(&charter, Wake::First.reasons());
     charter.parts = Box::new([
         jig_domain_core::CharterPart { on: Reasons::FIRST, instructions: Box::new([b'x'; 3_000]) },
         jig_domain_core::CharterPart { on: Reasons::WORDS, instructions: Box::new([]) },
     ]);
     // Both joining blank lines count; the final empty part leaves a newline for smith.
-    assert_eq!(TABLE.non_brief(&charter) - empty, 3_005);
+    assert_eq!(TABLE.non_brief(&charter, Wake::First.reasons()) - empty, 3_005);
     charter.parts =
         Box::new([jig_domain_core::CharterPart { on: Reasons::FIRST, instructions: b"x\n".as_slice().into() }]);
-    assert_eq!(TABLE.non_brief(&charter) - empty, 5);
+    assert_eq!(TABLE.non_brief(&charter, Wake::First.reasons()) - empty, 5);
     charter.parts.first_mut().unwrap().instructions = b"x".as_slice().into();
-    assert_eq!(TABLE.non_brief(&charter) - empty, 5);
+    assert_eq!(TABLE.non_brief(&charter, Wake::First.reasons()) - empty, 5);
 }
 
 #[test]
 fn short_names_the_charter_room_and_bound() {
     assert_eq!(
-        Short { charter: 12_345, room: 2_047, bound: 51_717 }.words().as_ref(),
-        b"charter 12,345 leaves its brief 2,047 bytes of its host part's 51,717; it needs at least 2,048"
+        Short { charter: 12_345, wake: Wake::First, room: 2_047, bound: 51_717 }.words().as_ref(),
+        b"charter 12,345 on a first wake leaves its brief 2,047 bytes of its host part's 51,717; it needs at least 2,048"
     );
     assert_eq!(
-        Short { charter: 0, room: 0, bound: u64::MAX }.words().as_ref(),
-        b"charter 0 leaves its brief 0 bytes of its host part's 18,446,744,073,709,551,615; it needs at least 2,048"
+        Short { charter: 0, wake: Wake::First, room: 0, bound: u64::MAX }.words().as_ref(),
+        b"charter 0 on a first wake leaves its brief 0 bytes of its host part's 18,446,744,073,709,551,615; it needs at least 2,048"
     );
 }
 
@@ -77,16 +86,16 @@ fn the_table_counts_only_enabled_families_and_saturates() {
     charter.policy.shell = false;
     charter.policy.agents = false;
     charter.policy.tools = jig_domain_tasks::Tools(512);
-    assert_eq!(TABLE.non_brief(&charter), 300);
+    assert_eq!(TABLE.non_brief(&charter, Wake::First.reasons()), 300);
     charter.policy.tools = jig_domain_core::RunPolicy::EVERY_FAMILY;
-    assert_eq!(TABLE.non_brief(&charter), 600);
+    assert_eq!(TABLE.non_brief(&charter, Wake::First.reasons()), 600);
     charter.policy.inspect = true;
     charter.policy.modify = true;
     charter.policy.shell = true;
     charter.policy.agents = true;
-    assert_eq!(TABLE.non_brief(&charter), 700);
+    assert_eq!(TABLE.non_brief(&charter, Wake::First.reasons()), 700);
     let huge = HostPart { fixed: Cost { rendered: u64::MAX, ..ZERO }, ..TABLE };
-    assert_eq!(huge.non_brief(&charter), u64::MAX);
+    assert_eq!(huge.non_brief(&charter, Wake::First.reasons()), u64::MAX);
     assert_eq!(huge.room(&charter), 0);
 }
 
@@ -114,28 +123,24 @@ fn fixed_parts_select_each_wake_and_refuse_the_largest_first_tie() {
             instructions: b"longer".as_slice().into(),
         },
     ]);
-    let host = HostPart { bound: None, allowance: 19, ..TABLE };
-    assert_eq!(host.on_wake(&charter, Reasons::FIRST).owned, 17);
-    assert_eq!(host.on_wake(&charter, Reasons::NEWS).owned, 20);
-    assert_eq!(host.on_wake(&charter, Reasons::TIMER).owned, 20);
-    assert_eq!(
-        host.check_fixed(&charter),
-        Err(Unfit { charter: 5, wake: Reasons::NEWS, measure: Measure::Owned, bytes: 20, allowance: 19, floor: 0 })
-    );
-    assert_eq!(HostPart { allowance: 20, ..host }.check_fixed(&charter), Ok(()));
-    let floor = HostPart { allowance: 21, floor: Cost { owned: 2, encoded: 2, ..ZERO }, ..host };
-    assert_eq!(
-        floor.check_fixed(&charter),
-        Err(Unfit { charter: 5, wake: Reasons::NEWS, measure: Measure::Owned, bytes: 20, allowance: 21, floor: 2 })
-    );
-    assert_eq!(HostPart { allowance: 22, ..floor }.check_fixed(&charter), Ok(()));
+    let host = HostPart { bound: None, allowance: 24, ..TABLE };
+    assert_eq!(host.on_wake(&charter, Wake::First.reasons()).owned, 25);
+    assert_eq!(host.on_wake(&charter, Wake::Later.reasons()).owned, 20);
+    let unfit = Unfit { charter: 5, wake: Wake::First, measure: Measure::Owned, bytes: 25, allowance: 24, floor: 0 };
+    assert_eq!(host.check_fixed(&charter), Err(unfit));
+    assert_eq!(HostPart { allowance: 25, ..host }.check_fixed(&charter), Ok(()));
+    let floor = HostPart { allowance: 26, floor: Cost { owned: 2, encoded: 2, ..ZERO }, ..host };
+    assert_eq!(floor.check_fixed(&charter), Err(Unfit { allowance: 26, floor: 2, ..unfit }));
+    assert_eq!(HostPart { allowance: 27, ..floor }.check_fixed(&charter), Ok(()));
+    charter.parts[0].on = Reasons::WORDS;
+    assert_eq!(host.check_fixed(&charter), Err(unfit));
 }
 
 #[test]
 fn fixed_ownership_precedes_encoding_and_fixed_precedes_rendered() {
     let charter = fixed_charter();
     let host = HostPart { allowance: 13, bound: Some(0), fixed: Cost { owned: 2, encoded: 50, ..ZERO }, ..TABLE };
-    let owned = Unfit { charter: 5, wake: Reasons::FIRST, measure: Measure::Owned, bytes: 14, allowance: 13, floor: 0 };
+    let owned = Unfit { charter: 5, wake: Wake::First, measure: Measure::Owned, bytes: 14, allowance: 13, floor: 0 };
     assert_eq!(host.check(&charter), Err(temper_engine_domain::room::Refusal::Fixed(owned)));
     let encoded = HostPart { allowance: 14, ..host }.check_fixed(&charter).unwrap_err();
     assert_eq!(encoded, Unfit { bytes: 62, allowance: 14, measure: Measure::Encoded, ..owned });
@@ -181,9 +186,9 @@ fn fixed_models_pay_names_efforts_and_each_alternatives_frame() {
 #[test]
 fn unfit_words_name_the_wake_measure_and_allowance() {
     let unfit =
-        Unfit { charter: 5, wake: Reasons::FIRST, measure: Measure::Owned, bytes: 66_012, allowance: 65_536, floor: 0 };
+        Unfit { charter: 5, wake: Wake::First, measure: Measure::Owned, bytes: 66_012, allowance: 65_536, floor: 0 };
     assert_eq!(unfit.words().as_ref(), b"charter 5 on a first wake is 66,012 bytes owned before its brief, past its allowance of 65,536; trim its text, parts or tool families");
-    assert_eq!(Unfit { wake: Reasons::QUESTION_ANSWERED, measure: Measure::Encoded, ..unfit }.words().as_ref(), b"charter 5 on a question_answered wake is 66,012 bytes encoded before its brief, past its allowance of 65,536; trim its text, parts or tool families");
+    assert_eq!(Unfit { wake: Wake::Later, measure: Measure::Encoded, ..unfit }.words().as_ref(), b"charter 5 on a later wake is 66,012 bytes encoded before its brief, past its allowance of 65,536; trim its text, parts or tool families");
 }
 
 #[test]
@@ -198,7 +203,7 @@ fn fixed_parts_reserve_the_floor_after_both_allowance_checks() {
     };
     let unfit = Unfit {
         charter: 5,
-        wake: Reasons::FIRST,
+        wake: Wake::First,
         measure: Measure::Owned,
         bytes: 54_320,
         allowance: 65_536,

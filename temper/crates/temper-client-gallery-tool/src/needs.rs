@@ -5,7 +5,7 @@ use crate::{
     worlds,
 };
 use jig_client::contract as c;
-use skein_lib::{Duration, List, Queue, Wall, Writer};
+use skein_lib::{Duration, Env, List, Queue, Time, Wall, Writer};
 use temper_client_domain::{
     Action, Address, Domain, Event, Request,
     address::Filter,
@@ -715,6 +715,15 @@ fn finding_actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
     }
     if name == "needs-finding-refused" {
         driver::step(root, Event::Act { action: Action::Pages(Act::Finding(F::Backlog { id: ID })) }, out);
+        temper_client_domain::fire(
+            root,
+            &Env {
+                now: Time::ZERO.saturating_add(needs::HOLD),
+                wall: worlds::now(World::Solo),
+                limits: driver::limits(),
+            },
+            out,
+        );
     }
     while let Some(request) = out.pop() {
         match driver::down(request) {

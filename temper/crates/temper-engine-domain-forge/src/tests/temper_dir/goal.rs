@@ -63,8 +63,8 @@ fn still_reading(requests: &[Request]) {
     }
 }
 
-fn pass(base: Commit, temper: bool) -> TemperDirEvidence {
-    TemperDirEvidence::GoalPassed { head: HEAD, base, tree: HEAD, temper, ci: CiEvidence::default() }
+fn pass(base: Commit, temper: bool) -> TemperDirCheck {
+    TemperDirCheck::GoalPassed { head: HEAD, base, tree: HEAD, temper, ci: CiEvidence::default() }
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn goal_coverage_is_limited_to_goal_owned_landing_branches() {
             plan(&mut d, HEAD, false);
             merged(&plan(&mut d, BASE, false), BASE, pass(BASE, false));
         } else {
-            merged(&method, BASE, TemperDirEvidence::Uncovered);
+            merged(&method, BASE, TemperDirCheck::Uncovered);
         }
         assert!(d.steps.is_empty());
     }

@@ -120,6 +120,18 @@
   task's requester, live or retained, are read too, read only: a change's
   coding agent, and a repair or resolution under that change, read the changes
   its `after` names (`tools-change.md`, 1) (jig's `domain/engine/executors-tools.md`, 1).
+  Its header lists, after the credits of the task's own questions, each
+  question the task holds, as its document lists them (jig's
+  `domain/engine/waits.md`, 4), a line each: `Holds question Q from task
+  A since TIME, BOUND; DEFERRAL`, BOUND `passes up at TIME` or `is
+  overdue at TIME` as the asker's wait's bound says, or `no bound`;
+  DEFERRAL `deferred since TIME until UNTIL, because WHY`, UNTIL as the
+  brief's waiting section says it (`the answer to question Q`, `task T
+  ends` or `Unix-epoch ns N`: jig's `domain/engine/briefs.md`, 1.2), or
+  `not deferred`; each TIME as `YYYY-MM-DDTHH:MM:SSZ`. Past the
+  document's lines, `Holds K more questions`. So a coordinator reading
+  its own task sees what it deferred
+  (`../../draft/deferred-questions.md`, 8).
   `field=result` reads kept terminal reports. A live task's `field=result`
   read answers as its specification read does: its header, with its state,
   hold and questions, then the line `Result: none yet; it comes when the task

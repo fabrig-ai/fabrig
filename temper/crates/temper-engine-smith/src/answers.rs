@@ -81,7 +81,7 @@ impl Text {
         Ok(())
     }
 
-    // Fixed UTF-8 punctuation in the note acknowledgement is already trusted text.
+    // Add UTF-8 already validated by its producer, without escaping.
     pub(crate) fn literal(&mut self, text: &[u8]) -> Result<(), Problem> {
         if text.is_empty() {
             return Ok(());
@@ -2245,6 +2245,7 @@ fn task_read_metadata(text: &mut Text, read: &jig_domain_core::reads::run_task::
         text.number(*task)?;
     }
     task_read_questions(text, read)?;
+    task_read_received(text, read)?;
     if let Some(hold) = &read.hold {
         text.add(b"\nHold revision ")?;
         text.number(hold.revision)?;
@@ -2350,6 +2351,73 @@ fn task_read_questions(text: &mut Text, read: &jig_domain_core::reads::run_task:
         text.number(question.line)?;
     }
     Ok(())
+}
+
+fn task_read_received(text: &mut Text, read: &jig_domain_core::reads::run_task::TaskRead) -> Result<(), Problem> {
+    use jig_domain_core::{AtBound, Bound, WaitObject};
+    for wait in &read.received {
+        let number = match wait.object {
+            WaitObject::Question { number, .. } => number,
+            WaitObject::Entry { .. }
+            | WaitObject::Task(_)
+            | WaitObject::Resource { .. }
+            | WaitObject::Run(_)
+            | WaitObject::News { .. }
+            | WaitObject::Procedure { .. } => return Err(Problem::Range(b"received question object")),
+        };
+        text.add(b"\nHolds question ")?;
+        text.number(number)?;
+        text.add(b" from task ")?;
+        text.number(wait.task)?;
+        text.add(b" since ")?;
+        text.add(&wait.since.utc_second())?;
+        match wait.bound {
+            Bound::At { at, then } => {
+                text.add(match then {
+                    AtBound::PassUp => b", passes up at ",
+                    AtBound::Overdue => b", is overdue at ",
+                    AtBound::Hold | AtBound::GiveUp => return Err(Problem::Range(b"received question bound")),
+                })?;
+                text.add(&at.utc_second())?;
+            }
+            Bound::None(_) => text.add(b", no bound")?,
+        }
+        match &wait.deferral {
+            Some(deferral) => task_read_deferral(text, deferral)?,
+            None => text.add(b"; not deferred")?,
+        }
+    }
+    let more = u64::from(read.received_count).saturating_sub(skein_lib::len_u64(read.received.len()));
+    if more != 0 {
+        text.add(b"\nHolds ")?;
+        text.number(more)?;
+        text.add(b" more questions")?;
+    }
+    Ok(())
+}
+
+fn task_read_deferral(text: &mut Text, deferral: &jig_domain_core::WaitDeferral) -> Result<(), Problem> {
+    use jig_domain_tasks::DeferUntil;
+    text.add(b"; deferred since ")?;
+    text.add(&deferral.since.utc_second())?;
+    text.add(b" until ")?;
+    match deferral.until {
+        DeferUntil::Answer { question } => {
+            text.add(b"the answer to question ")?;
+            text.number(question)?;
+        }
+        DeferUntil::Task { task } => {
+            text.add(b"task ")?;
+            text.number(task)?;
+            text.add(b" ends")?;
+        }
+        DeferUntil::At { at } => {
+            text.add(b"Unix-epoch ns ")?;
+            text.number(at.as_nanos())?;
+        }
+    }
+    text.add(b", because ")?;
+    text.literal(&deferral.words)
 }
 
 fn refused_problem(

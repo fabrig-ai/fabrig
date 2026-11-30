@@ -7,7 +7,7 @@ use temper_engine_domain_forge_change as change;
 
 use crate::{
     ChangeEvidence, ChangeRow, Criterion, Domain, GateCandidate, JudgeFreshness, JudgeVerdict, Limits, Repository,
-    Requires, Reviewer, TemperDirEvidence, Touched,
+    Requires, Reviewer, TemperDirCheck, TemperDirEvidence, Touched,
     change_way::{ChangeWay, WAY_RULE_SCOPE, WayRequirements, way_gate, way_gate_number},
     domain::branch_resource_name,
     gates, judge, landing, settings,
@@ -332,22 +332,22 @@ impl Domain {
         judge::sign_offs(&approvals.into_boxed(), head, clean.as_slice(), reviewers)
     }
 
-    /// A project's one clean owner approval for a change covered by the check.
+    /// A project's one clean owner approval for a change touching `.temper/`.
     pub(crate) fn temper_dir_sign_off(
         &self,
         repository: &Repository,
         evidence: TemperDirEvidence,
     ) -> Option<Criterion> {
-        let (temper, ci) = match evidence {
-            TemperDirEvidence::Uncovered => (false, false),
-            TemperDirEvidence::Pending => (true, false),
-            TemperDirEvidence::Passed { ci, .. } => (true, ci.touched),
-            TemperDirEvidence::GoalPassed { temper, ci, .. } => (temper, ci.touched),
+        let ci = match evidence.check {
+            TemperDirCheck::Passed { ci, .. } | TemperDirCheck::GoalPassed { ci, .. } => ci.touched,
+            TemperDirCheck::Pending | TemperDirCheck::Uncovered => false,
         };
+        let project = repository.project;
+        let forge = repository.provider.forge;
         let needs_owner = if ci {
-            self.signers(repository.project, repository.provider.forge) == &crate::Signers::Owners
+            self.signers(project, forge) == &crate::Signers::Owners
         } else {
-            temper && self.landing_settings(repository.project)?.temper_dir_sign_off
+            evidence.sign_off && self.temper_dir_sign_off_in_force(project, forge)
         };
         if needs_owner {
             Some(Criterion::Approval {
@@ -445,17 +445,17 @@ impl Domain {
         let criteria = self.landing_criteria(row, head, evidence, up_to_date)?;
         let goal = landing.is_none() && crate::domain::temper_dir::covers_goal(self, row, repository);
         let owners = self.signers(repository.project, repository.provider.forge) == &crate::Signers::Owners;
-        let checked = match evidence.temper_dir {
-            TemperDirEvidence::Uncovered => !goal,
-            TemperDirEvidence::Pending => false,
-            TemperDirEvidence::Passed { ci, tree } => {
+        let checked = match evidence.temper_dir.check {
+            TemperDirCheck::Uncovered => !goal,
+            TemperDirCheck::Pending => false,
+            TemperDirCheck::Passed { tree, ci } => {
                 (owners || !ci.present)
                     && match landing {
                         Some(landing) => landing::temper_dir_tree(landing, head, evidence.base_tip) == Some(tree),
                         None => !goal && tree == head,
                     }
             }
-            TemperDirEvidence::GoalPassed { ci, head: judged, base, tree, .. } => {
+            TemperDirCheck::GoalPassed { head: judged, base, tree, ci, .. } => {
                 (owners || !ci.present)
                     && landing.is_none()
                     && judged == head

@@ -458,6 +458,11 @@ enum Unbounded = waits::Unbounded { behind tuple }
 record WaitAtBound
 record WaitNoBound stands for reason
 enum WaitBound = waits::Bound { at { at via s::wall }, none tuple }
+record WaitUntilAnswer
+record WaitUntilTask
+record WaitUntilAt
+enum WaitUntil = t::DeferUntil { at { at via s::wall } }
+record WaitDeferral = waits::WaitDeferral { since via s::wall }
 record Wait by hand
 record Nearest = waits::Nearest { at via s::wall }
 record TaskLine by hand

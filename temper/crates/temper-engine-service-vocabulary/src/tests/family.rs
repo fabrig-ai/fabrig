@@ -1955,6 +1955,19 @@ fn a_later_search_keeps_its_base_after_a_prior_turn_and_a_cut() {
 }
 
 #[test]
+fn client_history_projects_a_temper_dir_departure_as_repair() {
+    use forge::history::{Departure, Line, What};
+    let value = crate::generated::client_wire::history_what_to_record(&What::Departed {
+        line: Line::Landing,
+        cause: Departure::Landing(forge::LandingLeave::TemperDir { red: [7; 32], green: [2; 32] }),
+    })
+    .unwrap();
+    let w::HistoryWhat::Departed(value) = value else { panic!("history departure") };
+    assert_eq!(value.line, w::HistoryLine::Landing);
+    assert_eq!(value.cause, w::HistoryDeparture::Repair);
+}
+
+#[test]
 fn a_searching_landing_encodes_numbered_bounds_probe_and_blame() {
     let mut value = landing_view();
     value.step = forge::LandingStep::Probing;

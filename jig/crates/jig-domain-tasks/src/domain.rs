@@ -1484,8 +1484,11 @@ impl Domain {
                 if crate::questions::holdings::gives_reason(domain, task) {
                     reasons = reasons.union(crate::Reasons::QUESTION);
                 }
-                if !task.unrecorded.is_empty() {
-                    reasons = reasons.union(crate::Reasons::WORDS);
+                for word in &task.unrecorded {
+                    if word.kind == crate::MessageKind::Words {
+                        reasons = reasons.union(crate::Reasons::WORDS);
+                        break;
+                    }
                 }
                 reasons
             },

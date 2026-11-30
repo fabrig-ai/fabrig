@@ -1,5 +1,5 @@
 pub use jig_domain_contract::ops::{AtBound, Thing, Unbounded, WaitKind, WaitObject};
-pub use jig_domain_contract::parts::{Bound, Nearest, Wait};
+pub use jig_domain_contract::parts::{Bound, Nearest, Wait, WaitDeferral};
 pub use jig_domain_contract::procedures::{ReportRefusal, Reported, ReportedBound};
 
 use skein_lib::Duration;
