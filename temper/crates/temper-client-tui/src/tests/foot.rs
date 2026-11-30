@@ -2582,6 +2582,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
         Box::new([
             NeedRow {
                 object: c::ObjectKey::Task(9),
+                overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Question,
                 project: b"Hello".as_slice().into(),
@@ -2589,6 +2590,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
             },
             NeedRow {
                 object: c::ObjectKey::Task(9),
+                overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Money,
                 project: b"Demo".as_slice().into(),
@@ -2596,6 +2598,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
             },
             NeedRow {
                 object: c::ObjectKey::Task(9),
+                overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::SignOff,
                 project: b"Hello".as_slice().into(),
@@ -2603,6 +2606,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
             },
             NeedRow {
                 object: c::ObjectKey::Task(9),
+                overdue: false,
                 since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
                 mark: NeedMark::Other,
                 project: b"Demo".as_slice().into(),
@@ -2612,6 +2616,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
     } else {
         Box::new([NeedRow {
             object: c::ObjectKey::Task(9),
+            overdue: false,
             since: Some(skein_lib::Wall::from_nanos(562 * MINUTE)),
             mark: NeedMark::Question,
             project: b"Hello".as_slice().into(),

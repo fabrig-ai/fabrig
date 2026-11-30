@@ -290,6 +290,35 @@ fn need_prompts_keep_the_wait_and_the_shared_reason() {
 }
 
 #[test]
+fn need_prompts_keep_only_overdue_bounds() {
+    use c::{AtBound, waits::Bound};
+    let card_due = Wall::from_nanos(123);
+    let sign_off_due = Wall::from_nanos(456);
+    let mut root = f::needs::bounded_needs(
+        "Which parser?",
+        b"Parser",
+        &[
+            Some(Bound::At { at: card_due, then: AtBound::Overdue }),
+            Some(Bound::At { at: card_due, then: AtBound::Hold }),
+            None,
+        ],
+    );
+    let approval = d::forge::approvals::Row { bound: Some(sign_off_due), ..f::needs::approval_row() };
+    f::needs::approvals(&mut root, core::slice::from_ref(&approval), 0);
+    let prompts = shared::need_prompts(&root, &f::browser_words());
+    let bounds: Vec<_> = prompts.iter().map(|prompt| (prompt.object, prompt.overdue)).collect();
+    assert_eq!(
+        bounds,
+        [
+            (f::needs::object(1), Some(card_due)),
+            (f::needs::object(2), None),
+            (f::needs::object(3), None),
+            (c::ObjectKey::Task(approval.task), Some(sign_off_due)),
+        ]
+    );
+}
+
+#[test]
 fn shared_person_line_names_the_reader_and_waits_only_when_read() {
     use d::pages::team::{Person, Waits};
     let w = Words::english(1, 4096, crate::words::Shell::Browser).expect("English");

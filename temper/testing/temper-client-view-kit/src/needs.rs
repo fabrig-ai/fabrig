@@ -58,6 +58,38 @@ pub fn fixture_watched(
     fixture_classes(words, cut, count, more, filter, title, None)
 }
 
+/// Read needs, with their inbox row bounds delivered on the standing watch.
+#[must_use]
+pub fn bounded_needs(words: &str, title: &[u8], bounds: &[Option<c::waits::Bound>]) -> d::Domain {
+    let count = u32::try_from(bounds.len()).unwrap();
+    let (mut root, watch, decided) = fixture_watched(words, false, count, false, d::address::Filter::ALL, Some(title));
+    deliver_asked(&mut root, decided, None);
+    let mut rows = root.pages().inbox().unwrap().rows.clone();
+    assert_eq!(rows.len(), count);
+    for (row, bound) in rows.iter_mut().zip(bounds) {
+        row.bound = *bound;
+    }
+    event(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(documents::inbox(
+                        rows,
+                        count,
+                        c::Count { value: 0, limited: false },
+                        0,
+                        false,
+                    )))),
+                },
+            },
+        },
+        &mut Queue::uncapped(),
+    );
+    root
+}
+
 #[must_use]
 pub fn fixture_classes(
     words: &str,

@@ -329,7 +329,8 @@ fn the_trees_fit_their_limits() {
             needs
                 .push(launchpad::NeedRow {
                     object: jig_client::contract::ObjectKey::Task(9),
-                    since: None,
+                    overdue: true,
+                    since: Some(skein_lib::Wall::EPOCH),
                     mark: temper_client_view_parts::shared::NeedMark::SignOff,
                     project: name.into(),
                     words: Box::new([b'w'; 512]),
