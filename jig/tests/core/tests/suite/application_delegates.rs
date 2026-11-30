@@ -137,7 +137,10 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     let mut child = member(&world, AGENT, b"a procedure's own child");
     child.authority.budget.spend = 1;
     let (step, connector, code, _) = *world.procedure_inputs.last().expect("the application's procedure is due");
-    let decision = core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) };
+    let decision = core::ProcedureStep {
+        ops: Box::new([jig::ops::Op::Create { batch: jig::ops::Batch::Tasks(Box::new([child])) }]),
+        ..core::ProcedureStep::new(core::StepEnd::Wait)
+    };
     world.send(root::Event::connector_up(
         connector,
         jig::Up::Procedures(jig::procedures::Up::Step { task: number, step, code: u32::from(code), decision }),
