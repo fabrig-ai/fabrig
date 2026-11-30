@@ -2,14 +2,6 @@
 
 2026-11-30. Where jig's code lags or departs from [testing.md](testing.md).
 
-- **Not yet:** 4: the core world and its kits giving the engine its
-  ports' inputs alone, the start from the store's open, and calling no
-  entrance of the core's. [in flight: change 26211]
-  4: jig's other kits and worlds the same. [in flight: change 26212]
-  4: the tests' access, `test_access`'s `core_mut` and `step_core`,
-  behind the `test-access` gate, every kit's and world's exclusive use
-  of the core through it, and `jig-boundary` refusing a production
-  manifest that enables it. [in flight: change 26265]
 - **Design departs:** 4: the tests' access is exclusive, where
   `temper/docs/design/draft/jig-domain-api.md`, 4.5 has worlds read
   and set up the engine as its peers do. Why: about 350 set-ups and
