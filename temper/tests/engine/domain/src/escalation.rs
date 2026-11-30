@@ -826,7 +826,7 @@ impl World {
                             reply_to: ReplyTo::new(Token::new(103)),
                             sign_in: self.sessions[0].expect("requester signed in"),
                             key: [5; 16],
-                            ask: crate::walking::chat(1, QUESTION),
+                            ask: walking::as_report(walking::chat(1, QUESTION)),
                         }),
                         0,
                     );

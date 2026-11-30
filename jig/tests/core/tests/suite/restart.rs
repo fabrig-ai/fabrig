@@ -625,6 +625,9 @@ fn census_world(seed: u64) -> World {
     world
 }
 fn finish_census_task(world: &mut World, cumulative: u64) {
+    let task = world.task();
+    let run = (task, world.attempt());
+    let conversation = world.domain.core().tasks.task(task).expect("live census task").flags.conversation;
     world.end(
         tasks::End::Finished {
             result: tasks::TaskResult::Report { words: b"census result".as_slice().into() },
@@ -632,6 +635,9 @@ fn finish_census_task(world: &mut World, cumulative: u64) {
         },
         cumulative,
     );
+    if conversation {
+        crate::parking::close(world, run, 180 + u8::try_from(task).expect("fixture tasks fit a key"));
+    }
 }
 fn census_ended_key(task: u64) -> root::Key {
     root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))

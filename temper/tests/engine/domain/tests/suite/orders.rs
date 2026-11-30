@@ -215,7 +215,7 @@ fn read_replies(driver: &Driver) -> Vec<Token> {
 /// even when new work waits at the backlog watermark.
 #[test]
 fn turn_kept_precedes_terminal_acknowledgement_under_callback_pressure() {
-    let (mut driver, assignment) = Driver::chat();
+    let (mut driver, assignment) = Driver::report();
     driver.send(protocol::turn(WORKER, assignment.task, assignment.attempt, 1, 3, None, TURN_TEXT));
     until_commits(&mut driver, 1);
     driver.answer(
@@ -294,7 +294,7 @@ fn turn_kept_precedes_terminal_acknowledgement_under_callback_pressure() {
 /// its turns, terminal and subsequent channel loss.
 #[test]
 fn one_channels_records_apply_in_order_under_load() {
-    let (mut driver, assignment) = Driver::chat();
+    let (mut driver, assignment) = Driver::report();
     assert!(assignment.workspace.repositories.is_empty(), "this chat holds no forge writer");
     driver.fill_to_watermark();
     let answer = finished_answer(&mut driver, &assignment, 6);
@@ -429,7 +429,7 @@ fn a_call_held_at_the_watermark_does_not_act_for_an_attempt_that_ended_behind_it
 /// and result only after the commits that make them durable.
 #[test]
 fn completions_taken_at_the_watermark_release_nothing_before_their_commit() {
-    let (mut driver, assignment) = Driver::chat();
+    let (mut driver, assignment) = Driver::report();
     driver.sign_in();
     driver.pressure();
     let applied = driver.store.applied;

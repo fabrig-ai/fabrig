@@ -1330,7 +1330,7 @@ mod tests {
 }
 
 mod creating;
-pub use creating::{chat, configured_chat, goal, goal_from};
+pub use creating::{as_report, chat, configured_chat, goal, goal_from};
 
 pub(crate) fn walking_ask(story: Story) -> people::Ask {
     let people::Ask::Create { project, mut batch } = chat(1, QUESTION) else { unreachable!("walking task template") };

@@ -93,10 +93,11 @@ impl Walking {
                 else {
                     unreachable!()
                 };
+                // This walking peer compares a judged result with its store commit.
+                let member = &mut batch[0];
+                member.flags.conversation = false;
                 if matches!(self.scenario, Scenario::Goal | Scenario::Batch) {
-                    let member = &mut batch[0];
                     member.words = b"complete procedure".as_slice().into();
-                    member.flags.conversation = false;
                     member.flags.listed = true;
                     member.label = jig_client_test_records::GOAL;
                     member.tracked = Some(1);

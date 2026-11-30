@@ -27,6 +27,15 @@ fn ended_conversation() -> Store {
         engine::Parts::none(),
     );
     driver.settle();
+    assert_eq!(live(&driver, assignment.task).phase, tasks::Phase::Active(tasks::Active::Idle));
+    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        models: Box::new([]),
+        reply_to: ReplyTo::new(Token::new(1203)),
+        sign_in: driver.session(),
+        key: [33; 16],
+        ask: people::Ask::Cancel { project: 1, task: assignment.task, reason: Box::new([]), grace: None },
+    }));
+    driver.settle();
     driver.take_store()
 }
 

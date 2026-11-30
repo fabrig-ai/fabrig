@@ -13,34 +13,48 @@ fn world(seed: u64) -> World {
     with_role(seed, Some(people::Role::Member), true)
 }
 fn with_role(seed: u64, role: Option<people::Role>, holder: bool) -> World {
-    world_with_policy(seed, role, |limits, rules, policy| {
-        limits.core.people.batch = 2;
-        limits.core.tasks.batch = 2;
-        limits.core.authority.batch = 2;
-        limits.core.tasks.tasks = 16;
-        limits.core.tasks.project_tasks = 16;
-        limits.core.tasks.tree_tasks = 16;
-        limits.core.tasks.delegates = 8;
-        if !holder {
-            limits.core.authority.roles = 2;
-            let mut member = policy.roles[0].clone();
-            member.number = MEMBER_ROLE;
-            member.decides = a::Proposals(0);
-            policy.roles = Box::new([policy.roles[0].clone(), member]);
-            policy.escalation_role = None;
-        }
-        let kinds: Box<[a::Executor]> =
-            Box::new([a::Executor::Charter(CHARTER), a::Executor::Procedure(jig_domain_core::GATHERING)]);
-        for authority in [&mut rules.ceiling, &mut policy.ceiling] {
-            authority.delegation = a::Delegation { kinds: kinds.clone(), tasks: 12, depth: 3 };
-        }
-        for role in &mut policy.roles {
-            role.authority.delegation = a::Delegation { kinds: kinds.clone(), tasks: 10, depth: 3 };
-            if role.number == OWNER_ROLE {
-                role.authority.budget.spend = 300;
+    with_initial(seed, role, holder, None)
+}
+
+fn with_initial(
+    seed: u64,
+    role: Option<people::Role>,
+    holder: bool,
+    initial: Option<fn(people::Ask) -> people::Ask>,
+) -> World {
+    jig_core_world::stories::offers::world_with_policy_and_initial(
+        seed,
+        role,
+        |limits, rules, policy| {
+            limits.core.people.batch = 2;
+            limits.core.tasks.batch = 2;
+            limits.core.authority.batch = 2;
+            limits.core.tasks.tasks = 16;
+            limits.core.tasks.project_tasks = 16;
+            limits.core.tasks.tree_tasks = 16;
+            limits.core.tasks.delegates = 8;
+            if !holder {
+                limits.core.authority.roles = 2;
+                let mut member = policy.roles[0].clone();
+                member.number = MEMBER_ROLE;
+                member.decides = a::Proposals(0);
+                policy.roles = Box::new([policy.roles[0].clone(), member]);
+                policy.escalation_role = None;
             }
-        }
-    })
+            let kinds: Box<[a::Executor]> =
+                Box::new([a::Executor::Charter(CHARTER), a::Executor::Procedure(jig_domain_core::GATHERING)]);
+            for authority in [&mut rules.ceiling, &mut policy.ceiling] {
+                authority.delegation = a::Delegation { kinds: kinds.clone(), tasks: 12, depth: 3 };
+            }
+            for role in &mut policy.roles {
+                role.authority.delegation = a::Delegation { kinds: kinds.clone(), tasks: 10, depth: 3 };
+                if role.number == OWNER_ROLE {
+                    role.authority.budget.spend = 300;
+                }
+            }
+        },
+        initial,
+    )
 }
 
 fn gathering() -> people::Member {
@@ -167,7 +181,7 @@ fn delegate_as_allowed_uses_the_tasks_remaining_after_named_amounts() {
 #[test]
 fn delegate_reaches_as_the_party_and_judges_ended_dependencies() {
     for how in [None, Some(tasks::Status::Done), Some(tasks::Status::Failed)] {
-        let mut world = world(377);
+        let mut world = with_initial(377, Some(people::Role::Member), true, Some(crate::parking::as_report));
         create(&mut world, Box::new([gathering()]));
         if let Some(how) = how {
             end_prerequisite(&mut world, how);

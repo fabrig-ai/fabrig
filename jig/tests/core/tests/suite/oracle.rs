@@ -104,7 +104,7 @@ fn a_forgotten_chats_remains_can_disappear_on_restart() {
     let task = world.task();
     world.turn(1, 1, None, b"reply");
     request(&mut world, 71, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
-    jig_core_world::fixtures::finish_chat(&mut world, 1, b"done");
+    crate::parking::finish_and_close(&mut world, 1, b"done", 59);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(ended))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))]
     else {

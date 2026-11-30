@@ -24,7 +24,7 @@ const ONCE: usize = 1;
 
 #[test]
 fn admitted_work_is_taken_at_the_watermark() {
-    let mut driver = admission_support::chat(9401);
+    let mut driver = admission_support::report(9401);
     let (task, attempt) = run(&driver);
     driver.fill_to_watermark();
     let returned = driver.returned;

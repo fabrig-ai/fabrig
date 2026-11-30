@@ -23,6 +23,7 @@ fn finish(world: &mut World, task: u64) {
             cancel_delegates: false,
         },
     });
+    crate::parking::close(world, (task, attempt), 59);
 }
 
 fn final_tree(world: &mut World, task: u64, watcher: u64) {

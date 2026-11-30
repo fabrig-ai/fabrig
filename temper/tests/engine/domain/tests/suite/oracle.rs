@@ -107,7 +107,7 @@ fn closing_readback_is_identical_with_and_without_kept_reads() {
             reply_to: ReplyTo::new(Token::new(1001)),
             sign_in,
             key: [31; 16],
-            ask: driver.chat_ask(1, b"What did you find?"),
+            ask: temper_engine_domain_world::walking::as_report(driver.chat_ask(1, b"What did you find?")),
         }));
         driver.settle();
         let engine::Assignment { task, attempt, .. } = driver.last_assignment();

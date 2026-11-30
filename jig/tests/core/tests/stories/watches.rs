@@ -151,13 +151,7 @@ fn a_run_s_text_streams_by_turn_and_is_replaced_by_the_committed_turn() {
 fn a_watch_on_a_task_that_ends_ends_saying_so() {
     let mut world = world(705, true);
     world.store_delay = 3;
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        0,
-    );
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
     let watches = world.watches.as_ref().expect("watches");
     assert!(watches.endings.contains(&(2, views::End::Gone)));
     assert!(watches.endings.contains(&(3, views::End::Gone)));

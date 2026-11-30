@@ -46,7 +46,7 @@ fn pair() -> Pair {
     world.adopt();
     adopt_library(&mut world);
     world.send(protocol::hello_slots(CHANNEL, WORKER_SLOTS, Box::new([])));
-    let request = world.chat(1, b"Land kit and repin app");
+    let request = walking::as_report(world.chat(1, b"Land kit and repin app"));
     let owner = assigned_chat(&mut world, 92, request);
     record_turn(&mut world, &owner);
     let input = smith_domain_run::HostInput::attested(br#"{"changes":[{"name":"e1","words":"Fix kit","repository":"org/repo"},{"words":"Repin app","repository":"org/lib","after":["e1"]}]}"#.as_slice().into()).expect("batch input");

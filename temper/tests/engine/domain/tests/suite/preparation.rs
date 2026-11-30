@@ -428,16 +428,13 @@ fn due_windows(checks: Option<&StoreChecks>) {
 }
 
 fn ended_dependency(driver: &mut Driver, key: u8) -> u64 {
-    let people::Ask::Create { project, mut batch } = driver.chat_ask(PROJECT, b"result producer") else {
-        panic!("chat template creates a task")
-    };
-    batch[0].flags.ended_by = people::EndedBy::Result;
+    let ask = walking::as_report(driver.chat_ask(PROJECT, b"result producer"));
     driver.send(engine::Event::Party(engine::PartyInput::Ask {
         models: Box::new([]),
         reply_to: ReplyTo::new(Token::new(1001)),
         sign_in: driver.session(),
         key: [key + 60; 16],
-        ask: people::Ask::Create { project, batch },
+        ask,
     }));
     driver.settle();
     let run = driver.last_assignment();

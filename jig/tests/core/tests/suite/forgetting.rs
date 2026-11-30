@@ -25,13 +25,7 @@ fn ended(task: u64) -> root::Key {
 fn finish(world: &mut World) -> (u64, u64) {
     let task = world.assigned.as_ref().expect("conversation").task;
     world.turn(TURN, 1, None, b"reply");
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        1,
-    );
+    crate::parking::finish_and_close(world, 1, b"done", 59);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(row))) = &world.store.rows[&ended(task)] else {
         panic!("ended conversation")
     };

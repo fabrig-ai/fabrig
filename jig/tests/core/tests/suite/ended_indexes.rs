@@ -25,13 +25,7 @@ fn an_ended_chat_is_indexed_by_its_requesting_party_and_label() {
     let label = templates.iter().find(|template| template.number == 1).expect("fixture template").label;
     let mut world = world(820);
     let task = world.assigned.as_ref().expect("chat").task;
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        0,
-    );
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(row))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))]
     else {
@@ -49,13 +43,7 @@ fn an_ended_delegate_of_a_task_saves_no_party_row() {
     let delegate = world.procedure.expect("ended delegate");
     assert!(world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(delegate)))));
     assert_eq!(ended_rows(&world), []);
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        0,
-    );
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
     let root_task = world.assigned.as_ref().expect("root task").task;
     assert_eq!(ended_rows(&world).len(), 1);
     assert!(
@@ -68,13 +56,7 @@ fn an_ended_goal_is_indexed_by_its_project_and_label() {
     let templates = jig_test_profile::fixtures::templates();
     let label = templates.iter().find(|template| template.number == 2).expect("fixture template").label;
     let mut world = world(824);
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        0,
-    );
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
     crate::read_support::request(&mut world, 100, jig_core_world::stories::offers::goal(100));
     let task = world.assigned.as_ref().expect("goal").task;
     world.end(
@@ -183,7 +165,7 @@ fn chats(world: &mut jig_core_world::world::World) -> Vec<u64> {
         numbers.push(world.assigned.as_ref().expect("chat").task);
         world.turn(1, 1, None, b"unread indexed reply");
         world.advance(skein_lib::Duration::from_secs(1));
-        jig_core_world::fixtures::finish_chat(world, 1, b"indexed result");
+        crate::parking::finish_and_close(world, 1, b"indexed result", 59 + index);
     }
     numbers.reverse();
     numbers
@@ -207,7 +189,7 @@ fn a_partys_ended_chats_page_newest_first_after_a_restart() {
 #[test]
 fn a_projects_ended_goals_page_from_the_project_index() {
     let mut world = world(831);
-    jig_core_world::fixtures::finish_chat(&mut world, 0, b"chat complete");
+    crate::parking::finish_and_close(&mut world, 0, b"chat complete", 59);
     crate::read_support::request(&mut world, 100, jig_core_world::stories::offers::goal(100));
     let goal = world.assigned.as_ref().expect("goal").task;
     jig_core_world::fixtures::finish_chat(&mut world, 0, b"goal complete");
@@ -387,7 +369,7 @@ fn an_ended_parents_line_keeps_its_counts() {
     let assignment = world.assigned.as_mut().expect("last assignment");
     assignment.task = parent.0;
     assignment.attempt = parent.1;
-    done_counted(&mut world);
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
     let lines = query_ended(&mut world, &jig_test_profile::fixtures::own_tasks());
     let line = lines.iter().find(|line| line.chip.number == parent.0).expect("ended parent line");
     assert_eq!((line.delegates_done, line.delegates_total), (1, 2));

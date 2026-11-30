@@ -1241,7 +1241,9 @@ fn four_goals_land_together_after_loading_batch_four() {
         changes.push(change);
         producers.push(producer);
     }
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("latch chat") };
+    let people::Ask::Create { project, mut batch } = walking::as_report(adoption_chat(&world)) else {
+        panic!("latch report")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(20) };
     let latch_run = assigned_chat(&mut world, 96, people::Ask::Create { project, batch });
     let latch = latch_run.task;

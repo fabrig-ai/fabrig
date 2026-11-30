@@ -42,13 +42,7 @@ fn configuration() -> root::Config {
 fn finish(world: &mut World) -> u64 {
     let task = world.task();
     world.turn(1, 1, None, b"a committed reply");
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: Box::from(b"done".as_slice()) },
-            cancel_delegates: false,
-        },
-        1,
-    );
+    crate::parking::finish_and_close(world, 1, b"done", 59 + u8::try_from(task).expect("fixture tasks fit a key"));
     task
 }
 

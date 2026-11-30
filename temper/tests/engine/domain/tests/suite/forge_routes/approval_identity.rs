@@ -150,6 +150,7 @@ fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assi
         panic!("chat")
     };
     batch[0].executor = people::TaskExecutor::Agent { charter };
+    batch[0].flags.conversation = false;
     let run = assigned_chat(world, key, people::Ask::Create { project, batch });
     assert_eq!(run.charter, charter);
     let mut charter = defaults().charters[0].clone();

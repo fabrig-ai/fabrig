@@ -10,6 +10,15 @@ pub fn chat(project: u32, words: &[u8]) -> people::Ask {
     jig_test_profile::fixtures::create_chat(&creating, project, 0, words.into())
 }
 
+/// Keep the caller's authority and report contract without opening a conversation.
+#[must_use]
+pub fn as_report(mut ask: people::Ask) -> people::Ask {
+    let people::Ask::Create { batch, .. } = &mut ask else { unreachable!("report creation") };
+    batch[0].flags.ended_by = people::EndedBy::Result;
+    batch[0].flags.conversation = false;
+    ask
+}
+
 /// Fill the goal template with its supplied tracked terms.
 #[must_use]
 pub fn goal(

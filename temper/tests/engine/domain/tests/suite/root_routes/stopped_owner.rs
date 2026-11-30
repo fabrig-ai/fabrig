@@ -73,7 +73,7 @@ fn an_unstopped_sibling_finishes_without_a_hold_or_decision() {
 
 #[test]
 fn a_report_reaches_its_owner_and_the_owners_chat() {
-    let (mut driver, director) = batch_fixture_with(3, 2);
+    let (mut driver, director) = report_batch_fixture(3, 2);
     let mut owner = report_delegate(b"B", Box::new([]));
     owner.authority.budget.spend = 40;
     owner.authority.delegation =
