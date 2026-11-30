@@ -15,7 +15,7 @@ Area: ctl party reissue
 Landings:
 - goal 11563: An owner reissues a service party's sign-in from ctl
 
-Setup: temper/docs/development/qa/setups/ctl-hello/
+Setup: temper/crates/temper-qa-tool/setups/ctl-hello/
 
 Reproduction:
 

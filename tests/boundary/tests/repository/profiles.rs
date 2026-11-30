@@ -180,6 +180,20 @@ fn macos_nextest_profiles_name_their_junit_path() {
 }
 
 #[test]
+fn the_live_temper_profile_selects_only_the_key_and_claude_code_stories() {
+    let root = skein_scratch::paths::workspace();
+    let config = fs::read_to_string(root.join(".config/nextest.toml")).expect("profiles");
+    let profile =
+        config.split("[profile.live-temper]\n").nth(1).expect("live-temper").split("\n[").next().expect("section");
+    let filter = profile.lines().find(|line| line.starts_with("default-filter = ")).expect("default filter");
+    assert_eq!(
+        filter,
+        "default-filter = \"(binary(=live) & (test(=a_person_asks_claude_on_an_api_key_to_land_a_change_on_the_owned_forge) | test(=a_person_asks_claude_code_to_land_a_change_on_the_owned_forge))) & package(/^temper(-|$)/)\""
+    );
+    assert!(!filter.contains("chatgpt"));
+}
+
+#[test]
 fn a_scripts_nextest_profile_is_defined() {
     let root = skein_scratch::paths::workspace();
     let config = fs::read_to_string(root.join(".config/nextest.toml")).expect("the nextest configuration is readable");

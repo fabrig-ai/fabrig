@@ -1,21 +1,20 @@
 //! Inputs at the merge and the brief's ordered sections (qa/triage.md, 3).
 use crate::{
-    Home, Kind, Landing, Ledger, Pages, Refusal,
+    Home, Kind, Landing, Ledger, Pages, Refusal, catalogue,
     faces::{Changed, GitFace},
 };
 use std::{collections::BTreeMap, fmt::Write};
 
 const GENERATED_SEGMENTS: &[&str] = &["generated", "golden"];
 const REFERENCE_DIRECTORY: &str = "temper/crates/temper-docs/help/reference/";
-const SETUPS_DIRECTORY: &str = "temper/docs/development/qa/setups";
 
 pub(crate) fn setup_names(
     git: &mut impl GitFace,
     commit: &str,
+    directory: &str,
     configured: &[String],
 ) -> Result<Vec<(String, Kind)>, Refusal> {
     let mut setups = vec![("fresh".into(), Kind::Box)];
-    let directory = SETUPS_DIRECTORY;
     let entries = git.entries(commit, directory)?;
     let ctl_only = !configured.iter().any(|surface| surface == "web" || surface == "tui");
     let mut recipes = BTreeMap::new();
@@ -59,7 +58,8 @@ fn read_setups(
     configured: &[String],
     kinds: &[Kind],
 ) -> Result<(Vec<(String, Kind)>, String), Refusal> {
-    let mut setups = setup_names(git, commit, configured)?;
+    let directory = catalogue::at_commit(git, commit)?;
+    let mut setups = setup_names(git, commit, directory, configured)?;
     setups.retain(|(_, kind)| kinds.contains(kind));
     let mut catalogue = String::new();
     for (name, kind) in &setups {
@@ -67,7 +67,7 @@ fn read_setups(
             catalogue.push_str("- fresh (box): a fresh box at its welcome with nothing set up\n");
             continue;
         }
-        let path = format!("{SETUPS_DIRECTORY}/{name}/README.md");
+        let path = format!("{directory}/{name}/README.md");
         let bytes = git.file(commit, &path)?.unwrap_or_default();
         let text = String::from_utf8_lossy(&bytes);
         writeln!(catalogue, "- {name} ({}): {} ({path})", kind.name(), first_paragraph(&text)).expect("string");

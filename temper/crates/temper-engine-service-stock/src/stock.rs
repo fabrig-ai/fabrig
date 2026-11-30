@@ -568,6 +568,14 @@ fn grant_floors(grants: &[authority::Grant], limits: &authority::Limits, setting
     Ok(())
 }
 
+const CHARTER_COUNT: usize = 13;
+
+/// The counts of stock charters and of executors in the stock delegation ceiling, respectively.
+#[must_use]
+pub fn counts() -> (u64, u64) {
+    (count(CHARTER_COUNT), count(DELEGATED_EXECUTORS.len()))
+}
+
 /// The defaults temper passes jig's builder at each start. Each charter offers every
 /// stock model, with the stock's first choices before the catalogue's rest.
 /// # Panics
@@ -608,7 +616,7 @@ pub(crate) fn checked(llm: &jig_protocol_config::Llm, result_bytes: u32) -> Opti
 #[must_use]
 pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<Defaults> {
     models.first()?;
-    let mut charters = Box::new([
+    let mut charters: Box<[Charter; CHARTER_COUNT]> = Box::new([
         charter(1, CHAT_TURNS, CHAT_TIME, CHAT_INSTRUCTIONS.as_bytes(), &models, FIRST_CHOICES),
         charter(2, WORK_TURNS, WORK_TIME, &temper_charter_set::implementer(&charter_set()), &models, FIRST_CHOICES),
         reviewer(&models),
@@ -854,12 +862,15 @@ fn pair(models: &[CatalogueModel]) -> Charter {
     value
 }
 
-/// Instructions for Ask temper (charter 11).
-pub const ASK_INSTRUCTIONS: &str = include_str!("stock/ask.txt");
 /// Instructions for the stock chat (charter 1).
 pub const CHAT_INSTRUCTIONS: &str = include_str!("stock/chat.txt");
+
+/// Instructions for Ask temper (charter 11).
+pub const ASK_INSTRUCTIONS: &str = include_str!("stock/ask.txt");
+
 /// Instructions for the stock drafter (charter 12).
 pub const DRAFTER_INSTRUCTIONS: &str = include_str!("stock/drafter.txt");
+
 /// Instructions for the stock reviewer (charter 4).
 pub const REVIEW_INSTRUCTIONS: &str = include_str!("stock/review.txt");
 

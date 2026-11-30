@@ -104,7 +104,7 @@
 
 ## 4. The landing launcher: `forge_land.rs`, `landing_failure.rs`
 
-`temper/scripts/proof-live.sh`'s decisions are its own sh and Python, run before any build: its tests stay (`temper/docs/design/testing/box/README.md`, 2.7 and 4). What moves is the landing kit's Rust.
+`temper/bin/temper-box/proof-live.sh`'s decisions are its own sh and Python, run before any build: its tests stay (`temper/docs/design/testing/box/README.md`, 2.7 and 4). What moves is the landing kit's Rust.
 
 | Test | Fate | Holders |
 |---|---|---|

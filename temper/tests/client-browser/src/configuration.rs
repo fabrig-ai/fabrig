@@ -5,8 +5,6 @@
 //! directory and the harness starts it in the test's. The first-run demo reserves every listener init wrote
 //! through `temper_fixtures::ports` (temper/docs/design/testing/process-tier.md, Three at a time).
 //! Ctl commits the world's kept providers before a restart (temper/docs/design/protocol/configuration/providers.md, 3, 6).
-#[path = "../../../testing/stock_counts.rs"]
-pub(crate) mod stock_counts;
 use temper_engine_service_stock::stock;
 
 use std::{fs, net::SocketAddr, os::unix::fs::PermissionsExt, path::Path};
@@ -34,7 +32,7 @@ pub(crate) fn typed_documents(
     directory: &Path,
     bundle: &Path,
 ) -> (Box<[u8]>, temper_playground::documents::Configuration) {
-    let (charters, executors) = stock_counts::stock_counts();
+    let (charters, executors) = stock::counts();
     let mut value = temper_playground::documents::Configuration::from_jig(
         serde_json::from_slice(&jig_channel_kit::fixtures::engine_document()).expect("engine JSON"),
     );
@@ -704,7 +702,7 @@ mod tests {
         let scratch = skein_scratch::Scratch::new("browser-figures");
         super::write(scratch.path(), &scratch.path().join("bundle"));
         let mut value = super::configuration(scratch.path());
-        let (charters, _) = super::stock_counts::stock_counts();
+        let (charters, _) = super::stock::counts();
         assert_eq!(u64::from(value.jig.core.documents.lines), charters - 1, "trial is not offered");
         crate::account_provider(&mut value, &crate::account_registration("http://127.0.0.1:9"));
         super::persist(scratch.path(), &value);

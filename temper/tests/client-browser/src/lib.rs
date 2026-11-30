@@ -765,7 +765,7 @@ mod tests {
         let core = jig_protocol_config::core(&engine, [0; 16], 1);
         let defaults = &core.defaults;
         let bound = &agent["endpoints"][0]["limits"];
-        let (charters, _) = super::configuration::stock_counts::stock_counts();
+        let (charters, _) = temper_engine_service_stock::stock::counts();
         assert_eq!(u64::try_from(defaults.charters.len()).unwrap(), charters);
         for charter in &defaults.charters {
             let resolved =

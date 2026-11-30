@@ -2,11 +2,11 @@
 # A person's sitting (testing/live-tier.md): fresh ChatGPT sign-in and real stories.
 set -eu
 umask 077
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 # TEMPER_TEST_WRAPPER, when set and not empty, names one command that runs each build
 # command below; unset, cargo runs plainly.
 if [ "${1-}" = rung-b0-offline ]; then
-    [ "$#" -eq 1 ] || { printf '%s\n' 'usage: scripts/proof-live.sh rung-b0-offline' >&2; exit 2; }
+    [ "$#" -eq 1 ] || { printf '%s\n' 'usage: bin/temper-box/proof-live.sh rung-b0-offline' >&2; exit 2; }
     export NEXTEST_DOUBLE_SPAWN=0
     # No live account is admitted by the offline proofs (testing/process-tier.md).
     exec ${TEMPER_TEST_WRAPPER:+"$TEMPER_TEST_WRAPPER"} cargo nextest run -p temper-box --test proof_live --profile process-temper --no-fail-fast
@@ -17,9 +17,9 @@ case ${1-} in
     rung-b0) test_name=rung_b0_a_person_agrees_a_plan_before_the_change_lands ;;
     forge-land-claude-key) test_name=a_person_asks_claude_on_an_api_key_to_land_a_change_on_the_owned_forge ;;
     forge-land-claude) test_name=a_person_asks_claude_code_to_land_a_change_on_the_owned_forge ;;
-    *) printf '%s\n' 'usage: scripts/proof-live.sh [forge-land|forge-land-claude|forge-land-claude-key|rung-b0]' >&2; exit 2 ;;
+    *) printf '%s\n' 'usage: bin/temper-box/proof-live.sh [forge-land|forge-land-claude|forge-land-claude-key|rung-b0]' >&2; exit 2 ;;
 esac
-[ "$#" -le 1 ] || { printf '%s\n' 'usage: scripts/proof-live.sh [forge-land|forge-land-claude|forge-land-claude-key|rung-b0]' >&2; exit 2; }
+[ "$#" -le 1 ] || { printf '%s\n' 'usage: bin/temper-box/proof-live.sh [forge-land|forge-land-claude|forge-land-claude-key|rung-b0]' >&2; exit 2; }
 # Resolve paths even when the last name (a fresh story's store) is absent.
 resolved() {
     python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"

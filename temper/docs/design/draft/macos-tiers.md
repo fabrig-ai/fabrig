@@ -231,7 +231,7 @@ does. Its contract:
   (`../testing/live-tier.md`).
 - **The stories:** temper's
   `a_person_asks_claude_on_an_api_key_to_land_a_change_on_the_owned_forge`,
-  as `temper/scripts/proof-live.sh forge-land-claude-key` runs it, and
+  as `temper/bin/temper-box/proof-live.sh forge-land-claude-key` runs it, and
   skein's Anthropic stories, the profile `live-skein`, each on
   `claude-haiku-5-5`, the cheapest stock model
   (`../testing/live-tier.md`).

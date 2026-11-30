@@ -5951,7 +5951,9 @@ dependencies = [
  "temper-init",
  "temper-limits-fixtures",
  "temper-playground",
+ "temper-qa-tool",
  "temper-real-loop-world",
+ "temper-recordings",
  "temper-service",
  "temper-service-core",
  "temper-service-shell",
@@ -6032,7 +6034,9 @@ dependencies = [
  "temper-limits-fixtures",
  "temper-playground",
  "temper-process-guard",
+ "temper-qa-tool",
  "temper-real-loop-world",
+ "temper-recordings",
  "temper-service",
  "temper-service-core",
  "temper-service-shell",
@@ -6246,11 +6250,14 @@ dependencies = [
  "jig-client-protocol-wire",
  "jig-client-test-records",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
  "skein-ui",
  "temper-client-protocol-wire",
  "temper-protocol-reaches",
  "temper-protocol-records",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -6261,12 +6268,15 @@ dependencies = [
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
  "jig-client-test-records",
+ "skein-codegen",
  "skein-json",
  "skein-lib",
+ "skein-scratch",
  "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-fixtures",
  "temper-protocol-reaches",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -6367,6 +6377,7 @@ dependencies = [
  "temper-config-shell",
  "temper-engine-service-startup",
  "temper-fake",
+ "temper-qa-tool",
  "temper-shell",
  "temper-worker-service",
 ]
@@ -6538,9 +6549,11 @@ dependencies = [
  "jig-protocol-engine-clients",
  "jig-test-profile",
  "serde_json",
+ "skein-codegen",
  "skein-json",
  "skein-lib",
  "skein-push",
+ "skein-scratch",
  "skein-ui",
  "temper-charter-set",
  "temper-client-domain-forge",
@@ -6870,8 +6883,6 @@ dependencies = [
  "skein-heap",
  "skein-io",
  "skein-lib",
- "skein-scratch",
- "smith-channel",
  "temper-client-protocol-wire",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-issues",
@@ -6883,7 +6894,6 @@ dependencies = [
  "temper-protocol-records-forge",
  "temper-protocol-store",
  "temper-protocol-worker-wire",
- "temper-test-env",
 ]
 
 [[package]]
@@ -7087,6 +7097,7 @@ dependencies = [
  "jig-domain-tasks",
  "jig-tasks-kit",
  "skein-codec",
+ "skein-codegen",
  "skein-fake-forge-domain",
  "skein-forge",
  "skein-forge-client",
@@ -7095,6 +7106,7 @@ dependencies = [
  "skein-lib",
  "skein-push",
  "skein-rows",
+ "skein-scratch",
  "skein-world",
  "temper-client-protocol-wire",
  "temper-engine-domain-forge-change",
@@ -7110,6 +7122,7 @@ dependencies = [
  "temper-protocol-store",
  "temper-protocol-temper-dir",
  "temper-protocol-worker-wire",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -7162,9 +7175,11 @@ dependencies = [
  "jig-domain-tasks",
  "jig-protocol-engine-clients",
  "skein-codec",
+ "skein-codegen",
  "skein-forge",
  "skein-forge-client",
  "skein-lib",
+ "skein-scratch",
  "temper-client-protocol-wire",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-closer",
@@ -7172,6 +7187,7 @@ dependencies = [
  "temper-engine-domain-forge-landing",
  "temper-engine-domain-forge-tiers",
  "temper-protocol-reaches",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -7508,6 +7524,7 @@ dependencies = [
  "serde_json",
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-fake-forge-domain",
  "skein-fake-forge-forgejo",
  "skein-fake-forge-github",
@@ -7701,6 +7718,7 @@ dependencies = [
  "jig-protocol-transcript",
  "jig-protocol-worker-wire",
  "skein-codec",
+ "skein-codegen",
  "skein-forge",
  "skein-forge-client",
  "skein-forge-connection",
@@ -7710,6 +7728,7 @@ dependencies = [
  "skein-lib",
  "skein-oauth",
  "skein-push",
+ "skein-scratch",
  "skein-tls",
  "skein-world",
  "smith-channel",
@@ -7741,6 +7760,7 @@ dependencies = [
  "temper-protocol-store",
  "temper-protocol-worker-wire",
  "temper-service-core",
+ "temper-test-env",
  "temper-worker-service-fixtures",
 ]
 
@@ -7827,6 +7847,7 @@ dependencies = [
  "jig-protocol-transcript",
  "serde_json",
  "skein-codec",
+ "skein-codegen",
  "skein-forge",
  "skein-forge-client",
  "skein-json",
@@ -7853,6 +7874,7 @@ dependencies = [
  "temper-protocol-brief",
  "temper-protocol-reaches",
  "temper-settings-form",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8006,6 +8028,7 @@ dependencies = [
  "jig-client",
  "jig-client-protocol-wire",
  "jig-client-test-records",
+ "serde_json",
  "skein-io",
  "skein-lib",
  "temper-client-protocol-wire",
@@ -8256,6 +8279,7 @@ dependencies = [
  "temper-protocol-records-forge",
  "temper-protocol-store",
  "temper-protocol-worker-wire",
+ "temper-qa-tool",
  "temper-service",
  "temper-service-shell",
  "temper-shell",
@@ -8435,8 +8459,11 @@ name = "temper-protocol-reaches"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
  "temper-client-protocol-wire",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8444,7 +8471,10 @@ name = "temper-protocol-records"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8495,6 +8525,7 @@ dependencies = [
  "temper-protocol-reaches",
  "temper-protocol-records",
  "temper-protocol-store-codec",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8502,7 +8533,10 @@ name = "temper-protocol-store-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8540,7 +8574,10 @@ version = "0.0.0"
 dependencies = [
  "jig-protocol-worker-wire",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8641,6 +8678,10 @@ dependencies = [
  "temper-worker-service",
  "temper-worker-shell",
 ]
+
+[[package]]
+name = "temper-recordings"
+version = "0.0.0"
 
 [[package]]
 name = "temper-reference-settings"
@@ -8838,11 +8879,14 @@ version = "0.0.0"
 dependencies = [
  "jig-client-protocol-wire",
  "skein-codec",
+ "skein-codegen",
  "skein-json",
  "skein-lib",
+ "skein-scratch",
  "temper-charter-set",
  "temper-client-protocol-wire",
  "temper-protocol-reaches",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8950,6 +8994,7 @@ dependencies = [
  "temper-landing-fixtures",
  "temper-limits-fixtures",
  "temper-protocol-worker-wire",
+ "temper-recordings",
  "temper-service-core",
  "temper-worker-checkout-world",
  "temper-worker-domain",
@@ -9119,7 +9164,6 @@ dependencies = [
  "skein-checks",
  "skein-io",
  "skein-lib",
- "skein-scratch",
  "skein-world",
  "temper-worker-domain-checkout",
  "temper-worker-inspect",
@@ -9142,6 +9186,7 @@ dependencies = [
  "serde_json",
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-io",
  "skein-json",
  "skein-lib",
@@ -9166,6 +9211,7 @@ dependencies = [
  "temper-protocol-brief",
  "temper-protocol-worker-wire",
  "temper-service-core",
+ "temper-test-env",
  "temper-worker-domain",
  "temper-worker-domain-checkout",
  "temper-worker-protocol-git",

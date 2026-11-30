@@ -1391,12 +1391,12 @@ impl ClusterChatJudge {
             .find(|item| item["setting"] == serde_json::json!({"kind":"charter","number":1}))
             .ok_or("chat charter setting")?["set"];
         if Duration::from_nanos(charter["waiting"].as_u64().ok_or("chat waiting")?) < CHAT_HOLDS_ITS_SLOT {
-            return Err("bin/temper-box/tests/fixtures/cluster/settings.json: charter 1 waiting must hold its slot past the story deadline".into());
+            return Err("testing/temper-box-kit/fixtures/cluster/settings.json: charter 1 waiting must hold its slot past the story deadline".into());
         }
         let time = charter["time"].as_u64().ok_or("chat time")?;
         let reserve = charter["reserve_time"].as_u64().ok_or("chat reserve_time")?;
         if time.checked_sub(reserve).is_none_or(|ordinary| Duration::from_nanos(ordinary) < CHAT_HOLDS_ITS_SLOT) {
-            return Err("bin/temper-box/tests/fixtures/cluster/settings.json: charter 1 time less its reserve must hold its slot past the story deadline".into());
+            return Err("testing/temper-box-kit/fixtures/cluster/settings.json: charter 1 time less its reserve must hold its slot past the story deadline".into());
         }
 
         Ok(())

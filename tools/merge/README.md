@@ -65,7 +65,7 @@ again.
 
 Any other conflicted file is left to the resolution (temper/docs/design/protocol/tooling.md, 4.1).
 
-The B0 and B1 `temper/tests/real-loop/tests/fixtures/*/llm.json` recordings
+The B0 and B1 `temper/testing/temper-recordings/*/llm.json` recordings
 have `regenerate.sh` generators using `temper-twin`, but those require captured
 data outside the checkout. The merge job has no such input and leaves them
 unmerged. It also leaves unknown recordings and hand-written fixture inputs

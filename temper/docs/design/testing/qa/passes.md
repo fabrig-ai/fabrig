@@ -34,9 +34,9 @@ goal and resumes on a build holding that goal's landing.
 `passes/P/` in the home:
 
 - **`setups/`:** the pass's recipes, the build's commit's
-  `temper/docs/development/qa/setups/` written out through the git face
-  (`landings.md`, 6) at its start and again at each resume, from that
-  resume's build. The agent walks these (`places.md`, 4), edits them
+  `temper/crates/temper-qa-tool/setups/` written out through the git face
+  (`landings.md`, 6; `kinds.md`, 7) at its start and again at each resume,
+  from that resume's build. The agent walks these (`places.md`, 4), edits them
   (`places.md`, 7) and adds to them (`places.md`, 6).
 - **`files/`:** the files the session's `forge commit` lines commit
   (`../../client/drive.md`, 3.5), written there by the agent at their

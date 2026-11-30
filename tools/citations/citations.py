@@ -33,8 +33,8 @@ import sys
 import tempfile
 
 TREES = ("temper", "smith", "skein", "jig", "hearth")
-DOCS_CRATE = "temper/crates/temper-docs/"
-DOC_ROOTS = tuple(f"{tree}/docs/" for tree in TREES) + (DOCS_CRATE,)
+PACKAGE_DOC_ROOTS = ("temper/crates/temper-docs/", "temper/crates/temper-qa-tool/setups/")
+DOC_ROOTS = tuple(f"{tree}/docs/" for tree in TREES) + PACKAGE_DOC_ROOTS
 CODE_EXT = (".rs", ".py", ".sh", ".toml", ".js")
 SLASH_COMMENTS = (".rs", ".js")
 ALLOW = "tools/citations/allow.txt"
