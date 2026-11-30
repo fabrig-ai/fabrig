@@ -501,7 +501,7 @@ impl Round {
                 task: self.task,
                 step,
                 read: None,
-                decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+                decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
             },
         );
         assert!(self.domain.engine.core().tasks.procedure_due(self.task).is_none());

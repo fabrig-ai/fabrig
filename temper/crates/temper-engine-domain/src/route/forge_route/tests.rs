@@ -4867,7 +4867,7 @@ fn idle_change_procedure() -> (super::Domain, skein_lib::Env<super::Limits>, u64
             read: None,
             task,
             step,
-            decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+            decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
         },
     );
     assert!(domain.engine.core().tasks.procedure_due(task).is_none());
@@ -5390,7 +5390,7 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
                 task,
                 step,
                 read: None,
-                decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+                decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
             },
         );
     }

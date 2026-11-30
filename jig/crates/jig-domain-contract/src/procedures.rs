@@ -105,7 +105,7 @@ pub struct StepMessage {
     pub words: Box<[u8]>,
 }
 
-#[derive(PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StepEnd {
     Result(TaskResult),
     Hold(Hold),
@@ -126,12 +126,12 @@ pub struct ProcedureDecision {
     pub proposals: Box<[Proposal]>,
     /// Dependencies the procedure's work started from (domain/connectors-procedures.md, 1.1).
     pub started_from: Box<[u64]>,
-    pub end: ProcedureEnd,
+    pub end: StepEnd,
 }
 
 impl ProcedureDecision {
     #[must_use]
-    pub fn new(end: ProcedureEnd) -> Self {
+    pub fn new(end: StepEnd) -> Self {
         Self {
             words: None,
             batch: Box::new([]),
@@ -157,14 +157,6 @@ impl ProcedureMessage {
     pub fn ordinary(message: Message) -> Self {
         Self { message, notice: None }
     }
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum ProcedureEnd {
-    Result(TaskResult),
-    Hold(Hold),
-    HoldFrom { why: Hold, source: Box<HoldSource> },
-    Wait,
 }
 
 /// How much of the party's available budget to give a member.

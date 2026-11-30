@@ -179,7 +179,7 @@ fn projection_writers(procedure: bool) -> ProjectionWriterFixture {
                 task: 1,
                 step: 1,
                 read: None,
-                decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+                decision: tasks::ProcedureDecision::new(StepEnd::Wait),
             },
         );
         assert_eq!(core.tasks.procedure_due(1), None);

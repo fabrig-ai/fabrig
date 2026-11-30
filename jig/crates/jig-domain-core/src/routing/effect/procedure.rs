@@ -1,6 +1,6 @@
 //! Whole procedure-step admission and the connector's same-decision outcome.
 use crate::vocabulary::connector_ask;
-use crate::{Core, Limits, ProcedureStep, Request, StepEnd, StepRefusal};
+use crate::{Core, Limits, ProcedureStep, Request, StepRefusal};
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
 use jig_domain_tasks as tasks;
@@ -77,12 +77,6 @@ pub(crate) fn parts(
             return Err(problem(task, tasks::Refusal::Batch));
         }
     }
-    let end = match &step.end {
-        StepEnd::Wait => tasks::ProcedureEnd::Wait,
-        StepEnd::Hold(why) => tasks::ProcedureEnd::Hold(*why),
-        StepEnd::HoldFrom { why, source } => tasks::ProcedureEnd::HoldFrom { why: *why, source: source.clone() },
-        StepEnd::Result(result) => tasks::ProcedureEnd::Result(result.clone()),
-    };
     Ok(tasks::ProcedureDecision {
         words: step.words.clone(),
         batch: Box::new([]),
@@ -91,7 +85,7 @@ pub(crate) fn parts(
         messages: messages.into_boxed(),
         proposals: proposals(core, env, task, &step.proposals)?,
         started_from: step.started_from.clone(),
-        end,
+        end: step.end.clone(),
     })
 }
 

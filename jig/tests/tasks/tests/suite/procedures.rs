@@ -49,7 +49,7 @@ fn a_procedure_steps_through_delegates_to_its_result() {
             &mut world,
             2,
             1,
-            ProcedureDecision { batch: Box::new([child]), ..ProcedureDecision::new(tasks::ProcedureEnd::Wait) }
+            ProcedureDecision { batch: Box::new([child]), ..ProcedureDecision::new(tasks::StepEnd::Wait) }
         ),
         Reply::Made(vec![3])
     );
@@ -63,7 +63,7 @@ fn a_procedure_steps_through_delegates_to_its_result() {
             &mut world,
             2,
             2,
-            ProcedureDecision::new(tasks::ProcedureEnd::Result(TaskResult::Report { words: Box::new([8]) }))
+            ProcedureDecision::new(tasks::StepEnd::Result(TaskResult::Report { words: Box::new([8]) }))
         ),
         Reply::Done
     );
@@ -89,7 +89,7 @@ fn procedure_with_child() -> World {
         &mut world,
         PROCEDURE,
         1,
-        ProcedureDecision { batch: Box::new([child]), ..ProcedureDecision::new(tasks::ProcedureEnd::Wait) },
+        ProcedureDecision { batch: Box::new([child]), ..ProcedureDecision::new(tasks::StepEnd::Wait) },
     );
     world.send(Event::WakeProcedure { task: PROCEDURE });
     world
@@ -143,7 +143,7 @@ fn a_step_amending_and_messaging_commits_as_one_decision() {
     let decision = ProcedureDecision {
         amendments: Box::new([amendment()]),
         messages: Box::new([tasks::ProcedureMessage::ordinary(message(b"hello"))]),
-        ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+        ..ProcedureDecision::new(tasks::StepEnd::Wait)
     };
     assert_eq!(step(&mut world, PROCEDURE, 2, decision), Reply::Done);
     assert_eq!(world.record(CHILD).spec.words.as_ref(), b"amended");
@@ -164,7 +164,7 @@ fn a_step_with_one_refused_part_changes_nothing() {
     let decision = ProcedureDecision {
         amendments: Box::new([amendment()]),
         messages: Box::new([tasks::ProcedureMessage::ordinary(message(b""))]),
-        ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+        ..ProcedureDecision::new(tasks::StepEnd::Wait)
     };
     assert_eq!(
         step(&mut world, PROCEDURE, 2, decision),
@@ -194,7 +194,7 @@ fn a_step_counts_its_batch_before_admitting_a_tracking_amendment() {
     let decision = ProcedureDecision {
         batch: Box::new([child]),
         amendments: Box::new([part]),
-        ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+        ..ProcedureDecision::new(tasks::StepEnd::Wait)
     };
     assert_eq!(
         step(&mut world, PROCEDURE, 2, decision),
@@ -245,7 +245,7 @@ fn a_step_with_no_room_for_its_proposal_keeps_its_message_uncommitted() {
         let decision = ProcedureDecision {
             messages: Box::new([tasks::ProcedureMessage::ordinary(message(b"hello"))]),
             proposals: Box::new([proposal(&world, NEXT_PROPOSAL)]),
-            ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+            ..ProcedureDecision::new(tasks::StepEnd::Wait)
         };
         assert_eq!(
             step(&mut world, PROCEDURE, 2, decision),
@@ -296,7 +296,7 @@ fn a_step_refuses_a_second_amendment_that_precedes_the_first_without_making_its_
         ProcedureDecision {
             batch: Box::new([new_child()]),
             amendments: Box::new([first, amendment()]),
-            ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+            ..ProcedureDecision::new(tasks::StepEnd::Wait)
         },
         tasks::Refusal::Read,
     );
@@ -313,7 +313,7 @@ fn a_step_refuses_words_made_stale_by_its_amendment_without_making_its_batch() {
             batch: Box::new([new_child()]),
             amendments: Box::new([part]),
             messages: Box::new([tasks::ProcedureMessage::ordinary(message(b"hello"))]),
-            ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+            ..ProcedureDecision::new(tasks::StepEnd::Wait)
         },
         tasks::Refusal::Read,
     );
@@ -344,7 +344,7 @@ fn a_step_applies_its_batch_amendments_words_proposal_and_cancel_once() {
                 grace: None,
                 message: None,
             }]),
-            ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+            ..ProcedureDecision::new(tasks::StepEnd::Wait)
         },
     );
     assert_eq!(
@@ -380,7 +380,7 @@ fn a_step_checks_duplicate_cancels_against_the_first_and_keeps_its_batch_unmade(
         ProcedureDecision {
             batch: Box::new([new_child()]),
             cancels: Box::new([cancel.clone(), cancel]),
-            ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+            ..ProcedureDecision::new(tasks::StepEnd::Wait)
         },
         tasks::Refusal::State,
     );
@@ -418,7 +418,7 @@ fn a_step_counts_each_questions_reply_credit_before_its_next_message_or_proposal
             ProcedureDecision {
                 messages: messages.into_boxed_slice(),
                 proposals: proposals.into_boxed_slice(),
-                ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+                ..ProcedureDecision::new(tasks::StepEnd::Wait)
             },
             tasks::Refusal::Busy,
         );
@@ -442,7 +442,7 @@ fn procedure_words_share_the_specification_bound_with_parameters() {
             1,
             ProcedureDecision {
                 words: Some(vec![b'x'; bound].into_boxed_slice()),
-                ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
+                ..ProcedureDecision::new(tasks::StepEnd::Wait)
             }
         ),
         Reply::Done
@@ -454,10 +454,7 @@ fn procedure_words_share_the_specification_bound_with_parameters() {
             &mut world,
             PROCEDURE,
             2,
-            ProcedureDecision {
-                words: Some(words.into_boxed_slice()),
-                ..ProcedureDecision::new(tasks::ProcedureEnd::Wait)
-            },
+            ProcedureDecision { words: Some(words.into_boxed_slice()), ..ProcedureDecision::new(tasks::StepEnd::Wait) },
         );
         assert!(matches!(reply, Reply::Refused(problem) if problem.why == tasks::Refusal::Spec));
         assert_eq!(world.record(PROCEDURE), &before);

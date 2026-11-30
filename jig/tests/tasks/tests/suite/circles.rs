@@ -410,7 +410,7 @@ fn a_compound_reheld_release_does_not_restore_a_circling_queue_edge() {
 
 #[test]
 fn a_procedure_step_judges_earlier_amendments_before_refusing_a_circle_whole() {
-    use jig_domain_tasks::{Amend, Executor, ProcedureDecision, ProcedureEnd};
+    use jig_domain_tasks::{Amend, Executor, ProcedureDecision, StepEnd};
     let mut world = configured(&LIMITS, false);
     let mut root = task(ROOT, &[]);
     root.executor = Executor::Procedure { connector: CONNECTOR, code: u32::from(KIND) };
@@ -423,7 +423,7 @@ fn a_procedure_step_judges_earlier_amendments_before_refusing_a_circle_whole() {
         };
         parts.push(Amend { task, message, stop_run, amendment, funder });
     }
-    let mut decision = ProcedureDecision::new(ProcedureEnd::Wait);
+    let mut decision = ProcedureDecision::new(StepEnd::Wait);
     decision.amendments = parts.into_boxed_slice();
     let before = world.records.clone();
     let reply_to = world.to();

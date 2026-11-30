@@ -184,7 +184,7 @@ fn result_step(world: &mut World, closer: u64, words: &[u8]) -> Reply {
     jig_tasks_world::step(
         world,
         closer,
-        tasks::ProcedureDecision::new(tasks::ProcedureEnd::Result(tasks::TaskResult::Report { words: words.into() })),
+        tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Report { words: words.into() })),
     )
 }
 
@@ -507,7 +507,7 @@ fn a_closer_that_fails_spends_a_run_try_and_is_made_again() {
             jig_tasks_world::step(
                 &mut world,
                 closer,
-                tasks::ProcedureDecision::new(tasks::ProcedureEnd::Result(tasks::TaskResult::Failure {
+                tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Failure {
                     reason: b"boom".as_slice().into(),
                 }))
             ),
