@@ -106,7 +106,7 @@ pub struct QuestionRelay {
     pub words: Box<[u8]>,
 }
 
-/// A question holding's projected, core-numbered delivery (domain/tasks/contracts.md, 2).
+/// A question holding's projected, core-numbered delivery (jig/docs/design/domain/tasks/deferrals.md, 5).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HoldingEntryKind {
     Reminder,
