@@ -428,11 +428,12 @@ the routing in the step that routes the record:
 - **Workspace bounds.** The worker wire's `CEILINGS` allow 64
   repositories, 1,024 bytes for each name, remote and save destination,
   and 4,096 bytes for each optional git program. Each repository pays
-  for its own save option. At these ceilings,
-  `Items::encoded_bound(&CEILINGS)` is 662,980 bytes: 64 repositories of
-  10,359 bytes and the four-byte list length. The generated
-  `Items::decoded_bound` counts the repository list's allocation plus
-  655,360 bytes of owned payload at these ceilings; it uses
+  for its own save option, and the work's documents' item
+  (`../domain/documents/README.md`, 3) for its own. Each family's
+  `encoded_bound` and `decoded_bound` at these ceilings are the generated
+  figures in `temper/crates/temper-protocol-worker-wire/bounds/worker_wire.bounds`,
+  which its drift test holds; this page quotes none, so a field added
+  moves no figure here. `Items::decoded_bound` uses
   `List::<Repository>::price(64)` for the list's storage, so its heap
   bound follows the target's type layout. These are codec bounds, not
   process memory measurements. Each side derives smaller bounds from
