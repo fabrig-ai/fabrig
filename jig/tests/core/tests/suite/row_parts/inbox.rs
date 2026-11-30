@@ -10,7 +10,8 @@ fn needs_world(seed: u64) -> (World, [u64; 2]) {
     limits.core.load_slots = 2;
     let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
     let initial = jig_test_profile::fixtures::create_report(&creating, PROJECT, 0, b"first report".as_slice().into());
-    let mut world = World::new(Setup { seed, configuration: Some(config), limits, initial: Some(initial), ..Setup::default() });
+    let mut world =
+        World::new(Setup { seed, configuration: Some(config), limits, initial: Some(initial), ..Setup::default() });
     world.client_peer = Some(ClientPeer::default());
     world.end(
         tasks::End::Finished {
