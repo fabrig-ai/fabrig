@@ -1,5 +1,6 @@
 //! Genuine engine acts feed the root; the person's corrections use the view
 //! (domain/engine/world.md, 1; client/domain/testing.md, 5).
+use super::super::offered_acts;
 use super::*;
 use jig_domain_people::operations as ops;
 
@@ -323,12 +324,7 @@ fn a_note_written_corrected_by_a_person_and_recalled() {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, skein_world::domain::Verdict::Passed);
     assert!(outcome.judged.0 > 0);
-    super::super::offered_acts::card(
-        &mut world,
-        member,
-        client::ObjectKey::Note { project: 1, note: name },
-        b"original",
-    );
+    offered_acts::card(&mut world, member, client::ObjectKey::Note { project: 1, note: name }, b"original");
     world.person(
         member,
         vec![
@@ -516,7 +512,7 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, skein_world::domain::Verdict::Passed);
     assert!(outcome.judged.0 > 0);
-    super::super::offered_acts::card(&mut world, member, client::ObjectKey::Escalation(child), b"Escalation");
+    offered_acts::card(&mut world, member, client::ObjectKey::Escalation(child), b"Escalation");
     world.person(
         member,
         vec![
