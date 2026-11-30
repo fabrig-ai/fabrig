@@ -8,6 +8,8 @@
 
 extern crate alloc;
 
+#[path = "judgement/areas.rs"]
+mod areas;
 #[path = "judgement/ci_tree.rs"]
 mod ci_tree;
 mod support;
@@ -859,6 +861,48 @@ mod fuzzy {
     fn pick<T: Copy>(rng: &mut Rng, items: &[T]) -> T {
         let count = u64::try_from(items.len()).expect("small fixture table");
         items[usize::try_from(rng.below(count)).expect("index in fixture table")]
+    }
+
+    #[test]
+    fn area_values_round_trip_without_their_source_lines() {
+        use temper_protocol_temper_dir::{AreasFile, FileArea, read_areas, write_areas};
+
+        const CODEPOINTS: u64 = 0x11_0000;
+        const MAX_AREAS: u64 = 16;
+        const MAX_NAME_BYTES: u64 = 32;
+        const MAX_WORD_BYTES: u64 = 480;
+        for seed in 0..SEEDS {
+            let mut rng = Rng::new(seed);
+            let count = rng.below(MAX_AREAS + 1);
+            let mut areas = Vec::new();
+            for index in (0..count).rev() {
+                // The final base-16 digit makes each name unique without sorting the areas.
+                let mut name = String::from(pick(&mut rng, &["a", "d", "x"]));
+                for _ in 0..rng.below(MAX_NAME_BYTES - 1) {
+                    name.push(pick(&mut rng, &['a', 'z', '5', '-']));
+                }
+                write!(name, "{index:x}").expect("append the area's digit");
+                let length = usize::try_from(1 + rng.below(MAX_WORD_BYTES)).expect("bounded word length");
+                let mut words = String::new();
+                while words.len() < length {
+                    let point = u32::try_from(rng.below(CODEPOINTS)).expect("Unicode code point");
+                    let character = char::from_u32(point).filter(|c| !c.is_control());
+                    if let Some(character) = character.filter(|c| c.len_utf8() <= length - words.len()) {
+                        words.push(character);
+                    } else {
+                        words.push(pick(&mut rng, &['"', '\\', 'x', ' ']));
+                    }
+                }
+                areas.push(FileArea { name: name.into_bytes().into(), words: words.into_bytes().into(), line: 0 });
+            }
+            let file = AreasFile { areas: areas.into() };
+            let read = read_areas(&write_areas(&file)).unwrap_or_else(|faults| panic!("seed {seed}: {faults:?}"));
+            assert_eq!(read.areas.len(), file.areas.len(), "seed {seed}");
+            for (actual, expected) in read.areas.iter().zip(&file.areas) {
+                assert_eq!(actual.name, expected.name, "seed {seed}");
+                assert_eq!(actual.words, expected.words, "seed {seed}");
+            }
+        }
     }
 
     fn random_tree(seed: u64) -> Tree {

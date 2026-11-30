@@ -435,7 +435,7 @@ fn random_areas(rng: &mut Rng) -> Option<team::Areas> {
         rows.push(team::Area {
             name: format!("area-{index}").into_bytes().into_boxed_slice(),
             words: b"Its scope".as_slice().into(),
-            owner,
+            owner: Some(owner),
             holder,
         })
         .expect("sixteen areas");
@@ -445,6 +445,7 @@ fn random_areas(rng: &mut Rng) -> Option<team::Areas> {
         rows,
         triager: if rng.chance(750) { Some(owner) } else { None },
         holder: holder.unwrap_or(w::Holder::Role(w::HolderRole { number: 0 })),
+        source: None,
     })
 }
 fn check_areas(facts: &team::Facts, parts: &team::Parts) {

@@ -50,11 +50,7 @@ pub fn request(
     }
     let base = base?;
     let main = row.landing.branch == repository.landing;
-    let (combine_main, combine_other) = match forge.landing_settings(row.landing.project) {
-        Some(config) => (config.combine_main, config.combine_other),
-        None => (Combine::Merge, Combine::Squash),
-    };
-    let combine = if main { combine_main } else { combine_other };
+    let combine = train_combine(forge, row.landing.project, main);
     let mut from = base;
     let mut members = List::with_capacity(limit);
     for (index, member) in row.landing.members.iter().enumerate() {
@@ -122,6 +118,19 @@ pub fn request(
         train_upstream: row.landing.round.upstream,
         members: members.into_boxed(),
     })
+}
+
+fn train_combine(forge: &forge::Domain, project: u32, main: bool) -> Combine {
+    use crate::project_ways::{file_combine, landing_combine};
+
+    if let Some((_, _, methods)) = file_combine(forge, project) {
+        return landing_combine(if main { methods.main } else { methods.other });
+    }
+    let (combine_main, combine_other) = match forge.landing_settings(project) {
+        Some(config) => (config.combine_main, config.combine_other),
+        None => (Combine::Merge, Combine::Squash),
+    };
+    if main { combine_main } else { combine_other }
 }
 
 /// Encode the built-in prepare job's bounded spec, with no external command.
@@ -271,6 +280,147 @@ pub fn conflict_files(bytes: &[u8]) -> Option<Box<[u8]>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use forge::change_way::{ChangeShare, ChangeWay, WayRequirements};
+    use forge::settings::{Asked, Edit, ProjectLanding, SizedValue, Value};
+    use temper_engine_forge_world::{
+        LIMITS, REPO, World, changes,
+        landings::{LANDING, PROJECT, landing_row},
+    };
+
+    const MAIN: &[u8] = b"main";
+    const SIDE: &[u8] = b"temper/7/g7";
+    const HELD: &[u8] = b"offer = ['fast']\n[defaults]\ncombine = { other = 'merge' }\n";
+    const DISTINCT: &[u8] = b"offer = ['fast']\n[defaults]\ncombine = { main = 'squash', other = 'merge' }\n";
+    const OMITTED: &[u8] = b"offer = ['fast']\n";
+    const HOME_COMMIT: api::Commit = [5; 32];
+    const BASE: api::Commit = [1; 32];
+    const HEAD: api::Commit = [2; 32];
+    const TITLE: &[u8] = b"Change title";
+    const FIRST_PULL: u64 = 1;
+    const KIND_LANDING: u32 = 4;
+    const START_REVISION: u64 = 1;
+    const LIVE_REVISION: u64 = 2;
+
+    fn keep_combine(world: &mut World, revision: u64, main: Combine, other: Combine) {
+        use temper_client_protocol_wire::v1::Record;
+
+        let value = ProjectLanding { combine_main: main, combine_other: other, ..ProjectLanding::default() };
+        let record = forge::settings::landing_record(&value);
+        let size = record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("kind 4 fits");
+        world.keep_settings(
+            revision,
+            &[Asked {
+                kind: KIND_LANDING,
+                scope: PROJECT,
+                number: 1,
+                edit: Edit::Set(SizedValue { size, value: Value::Landing(value) }),
+            }],
+        );
+    }
+
+    fn held_revision(world: &mut World, file: Option<&[u8]>, read: bool) {
+        let files = match file {
+            Some(bytes) => {
+                Box::from([forge::DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: bytes.into() }])
+            }
+            None => Box::from([]),
+        };
+        let row = forge::DotTemperRevision {
+            project: PROJECT,
+            home: REPO,
+            number: u64::from(read),
+            commit: read.then_some(HOME_COMMIT),
+            method: file.is_some(),
+            files,
+            observed: 2,
+            // A later refusal kept these bytes and this commit in force.
+            refused: Some(forge::DotTemperRefusal {
+                commit: Some([6; 32]),
+                observed: 2,
+                words: b"read refused".as_slice().into(),
+            }),
+        };
+        world.event(forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) });
+    }
+
+    fn train(world: &mut World, into: &[u8], share: Option<Combine>) -> PrepareRequest {
+        let mut change = changes::change_row();
+        change.base = into.into();
+        change.title = TITLE.into();
+        change.pull = Some(FIRST_PULL);
+        if let Some(combine) = share {
+            change.way_policy = Some(Box::new(ChangeWay {
+                producer: None,
+                landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::default() },
+                gates: Box::default(),
+                rules: Box::default(),
+                way: Some(b"fast".as_slice().into()),
+                priority: None,
+                share: Some(ChangeShare { alone: false, with: None, at_most: None, combine: Some(combine) }),
+            }));
+        }
+        let mut row = landing_row(&change);
+        row.landing.members[0].base = Some(BASE);
+        row.landing.members[0].head = Some(HEAD);
+        world.event(forge::Event::Restore { record: forge::Stored::Change(Box::new(change)) });
+        world.event(forge::Event::Restore { record: forge::Stored::Landing(row) });
+        super::request(world.domain(), LANDING, LIMITS.landing_members, &[]).expect("prepare request")
+    }
+
+    #[test]
+    fn the_prepare_uses_the_home_pair_whole_for_each_target() {
+        for (file, into, expected) in
+            [(HELD, MAIN, Combine::Merge), (DISTINCT, MAIN, Combine::Squash), (DISTINCT, SIDE, Combine::Merge)]
+        {
+            let mut world = World::turn();
+            world.adopt();
+            keep_combine(&mut world, START_REVISION, Combine::Squash, Combine::Squash);
+            world.restart();
+            held_revision(&mut world, Some(file), true);
+            assert_eq!(train(&mut world, into, None).combine, expected);
+        }
+    }
+
+    #[test]
+    fn without_a_file_pair_the_prepare_uses_the_start_snapshot() {
+        for (home, read, file, into, expected) in [
+            (false, true, Some(HELD), MAIN, Combine::Squash),
+            (true, false, None, SIDE, Combine::Merge),
+            (true, true, None, MAIN, Combine::Squash),
+            (true, true, Some(OMITTED), SIDE, Combine::Merge),
+        ] {
+            let mut world = World::turn();
+            world.adopt();
+            keep_combine(&mut world, START_REVISION, Combine::Squash, Combine::Merge);
+            world.restart();
+            keep_combine(&mut world, LIVE_REVISION, Combine::Merge, Combine::Squash);
+            let mut repository = world.domain().home(PROJECT).expect("fixture home").clone();
+            repository.home = home;
+            world.event(forge::Event::Restore { record: forge::Stored::Repository(repository) });
+            held_revision(&mut world, file, read);
+            assert_eq!(train(&mut world, into, None).combine, expected);
+        }
+    }
+
+    #[test]
+    fn a_share_spells_only_an_override_of_the_home_method() {
+        const TRAIN_ONLY: u32 = 1;
+        const TRAIN_AND_MEMBER: u32 = 2;
+        const SPEC_BYTES: u32 = 16_384;
+        for (share, count, tails) in [(Combine::Merge, TRAIN_ONLY, false), (Combine::Squash, TRAIN_AND_MEMBER, true)] {
+            let mut world = World::turn();
+            world.adopt();
+            held_revision(&mut world, Some(HELD), true);
+            let request = train(&mut world, MAIN, Some(share));
+            let bytes = spec(&request, SPEC_BYTES).expect("bounded prepare");
+            let decoded =
+                v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("encoded spec");
+            assert_eq!(skein_lib::bytes::count(&decoded.request, br#""combine":"#, u32::MAX), count);
+            assert_eq!(skein_lib::bytes::find(&decoded.request, br#""combine":"squash""#).is_some(), tails);
+            assert_eq!(skein_lib::bytes::find(&decoded.request, br#""head_trailers":true"#).is_some(), tails);
+        }
+    }
 
     fn request(head_trailers: bool) -> PrepareRequest {
         PrepareRequest {

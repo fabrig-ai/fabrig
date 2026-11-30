@@ -852,6 +852,8 @@ fn only_read_hidden_settings_override_filters() {
                     Readout::Family {
                         family: wire::FORGE,
                         record: Some(wire::setting_answer(&w::SettingAnswer {
+                            areas_from: None,
+                            combine_from: None,
                             files: List::with_capacity(0),
                             revision: None,
                             value: Some(bytes.finish()),

@@ -23,14 +23,62 @@ impl Domain {
         }
         self.findings.as_deref_mut().expect("finding table opened")
     }
+    /// The areas used by every finding decision and read (domain/areas.md, 2).
     #[must_use]
-    pub fn project_areas(&self, project: u32) -> ProjectAreas {
-        if let Some(crate::settings::SizedValue { value: crate::settings::Value::ProjectAreas(areas), .. }) =
-            self.setting(14, project, 1)
+    pub fn project_areas(&self, project: u32) -> AreasInForce {
+        self.areas_at(project, self.temper_revision(project))
+    }
+
+    pub(crate) fn areas_at(&self, project: u32, revision: Option<&crate::DotTemperRevision>) -> AreasInForce {
+        let stored = self.project_area_owners(project);
+        let mut areas = List::with_capacity(16);
+        if let Some(revision) = revision
+            && let Some(home) = self.home(project)
+            && home.provider == revision.home
+            && revision.number != 0
+            && let Some(commit) = revision.commit
+            && let Some(file) = areas_bytes(revision)
+            && let Ok(file) = temper_protocol_temper_dir::read_areas(file)
         {
-            return areas.clone();
+            for area in file.areas {
+                let mut owner = None;
+                for entry in stored {
+                    if entry.name == area.name {
+                        owner = Some(entry.owner.clone());
+                        break;
+                    }
+                }
+                areas.push(AreaInForce { name: area.name, words: area.words, owner }).expect("judged area count");
+            }
+            let revision = AreaRevision { number: revision.number, commit };
+            return AreasInForce {
+                areas: areas.into_boxed(),
+                source: Some(AreasSource { home: home.provider, revision }),
+            };
         }
-        ProjectAreas { areas: Box::default() }
+        for entry in stored {
+            areas
+                .push(AreaInForce {
+                    name: entry.name.clone(),
+                    words: entry.words.clone(),
+                    owner: Some(entry.owner.clone()),
+                })
+                .expect("judged area count");
+        }
+        AreasInForce { areas: areas.into_boxed(), source: None }
+    }
+
+    /// Kind 14 as stored, used for judging edits, not for finding routing.
+    #[must_use]
+    pub fn project_area_owners(&self, project: u32) -> &[crate::settings::Area] {
+        if let Some(crate::settings::SizedValue {
+            value: crate::settings::Value::ProjectAreas(ProjectAreas { areas }),
+            ..
+        }) = self.setting(14, project, 1)
+        {
+            return areas;
+        }
+        &[]
     }
     #[must_use]
     pub fn project_triager(&self, project: u32) -> Option<&AreaOwner> {
@@ -514,4 +562,13 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
         d.findings = None;
     }
     mark_findings(project, out);
+}
+
+pub(crate) fn areas_bytes(revision: &crate::DotTemperRevision) -> Option<&[u8]> {
+    for file in &revision.files {
+        if file.path.as_ref() == temper_protocol_temper_dir::AREAS_TOML {
+            return Some(&file.bytes);
+        }
+    }
+    None
 }

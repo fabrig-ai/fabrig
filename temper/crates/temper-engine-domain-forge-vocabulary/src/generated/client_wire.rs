@@ -4,6 +4,22 @@
 use alloc::boxed::Box;
 
 #[must_use]
+pub fn settings_combine_to_record(value: &temper_engine_domain_forge_landing::Combine) -> temper_client_protocol_wire::v1::SettingsCombine {
+    match value {
+        temper_engine_domain_forge_landing::Combine::Merge => temper_client_protocol_wire::v1::SettingsCombine::Merge,
+        temper_engine_domain_forge_landing::Combine::Squash => temper_client_protocol_wire::v1::SettingsCombine::Squash,
+    }
+}
+
+#[must_use]
+pub fn settings_combine_to_domain(record: temper_client_protocol_wire::v1::SettingsCombine) -> temper_engine_domain_forge_landing::Combine {
+    match record {
+        temper_client_protocol_wire::v1::SettingsCombine::Merge => temper_engine_domain_forge_landing::Combine::Merge,
+        temper_client_protocol_wire::v1::SettingsCombine::Squash => temper_engine_domain_forge_landing::Combine::Squash,
+    }
+}
+
+#[must_use]
 pub fn milestone_landing_to_record(value: &crate::MilestoneLanding) -> temper_client_protocol_wire::v1::MilestoneLanding {
     let crate::MilestoneLanding { at: field_000000, goal: field_000001, change: field_000002 } = value;
     temper_client_protocol_wire::v1::MilestoneLanding {
@@ -97,22 +113,6 @@ pub fn settings_flakes_to_domain(record: temper_client_protocol_wire::v1::Settin
             let temper_client_protocol_wire::v1::SettingsFlakeRerun { processes: held } = held;
             held
         }),
-    }
-}
-
-#[must_use]
-pub fn settings_combine_to_record(value: &temper_engine_domain_forge_landing::Combine) -> temper_client_protocol_wire::v1::SettingsCombine {
-    match value {
-        temper_engine_domain_forge_landing::Combine::Merge => temper_client_protocol_wire::v1::SettingsCombine::Merge,
-        temper_engine_domain_forge_landing::Combine::Squash => temper_client_protocol_wire::v1::SettingsCombine::Squash,
-    }
-}
-
-#[must_use]
-pub fn settings_combine_to_domain(record: temper_client_protocol_wire::v1::SettingsCombine) -> temper_engine_domain_forge_landing::Combine {
-    match record {
-        temper_client_protocol_wire::v1::SettingsCombine::Merge => temper_engine_domain_forge_landing::Combine::Merge,
-        temper_client_protocol_wire::v1::SettingsCombine::Squash => temper_engine_domain_forge_landing::Combine::Squash,
     }
 }
 

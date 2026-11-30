@@ -306,7 +306,7 @@ fn root(input: &Input) -> Domain {
                     let areas = List::from_boxed(Box::new([w::AreaRow {
                         name: b"vsr-rs".as_slice().into(),
                         words: b"The port".as_slice().into(),
-                        owner: owner.clone(),
+                        owner: Some(owner.clone()),
                         holder: Some(holder.clone()),
                     }]));
                     let value = w::Findings {
@@ -316,6 +316,7 @@ fn root(input: &Input) -> Domain {
                         triager: if input.weekly { None } else { Some(owner) },
                         holder,
                         cut: false,
+                        areas_from: None,
                     };
                     Some(jig_client::Up::FamilyDelivered {
                         watch,

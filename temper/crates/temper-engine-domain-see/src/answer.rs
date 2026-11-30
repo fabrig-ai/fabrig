@@ -26,6 +26,8 @@ pub enum SeeAnswer {
     Landing(Box<SeeLanding>),
     /// `settings gates OWNER/NAME` (filled by `see-forge`).
     Gates(Box<SeeGates>),
+    /// `settings project-areas` (after the settings read is authorized).
+    Areas(Box<SeeAreas>),
     /// `proposal tN/K`, `proposal pN/K` (filled by `see-proposal`).
     Proposal(Box<SeeProposal>),
     /// No address.
@@ -158,6 +160,22 @@ pub enum SeeChecks {
     /// The kind 5 entry, written as `.temper/ci.toml`.
     Settings(Box<[u8]>),
     None,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct SeeAreas {
+    pub areas: Box<[temper_engine_domain_forge::AreaInForce]>,
+    pub source: SeeAreaSource,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum SeeAreaSource {
+    File {
+        commit: skein_forge::api::Commit,
+        ignored: Box<[temper_engine_domain_forge::settings::Area]>,
+    },
+    /// Kind 14's names and words, written as `.temper/areas.toml`.
+    Settings(Box<[u8]>),
 }
 
 /// A proposal of settings as jig's run read answers it (9.4).

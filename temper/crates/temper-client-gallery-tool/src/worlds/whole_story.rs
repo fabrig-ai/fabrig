@@ -584,6 +584,8 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
                         );
                         ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("ways bytes");
                         Some(wire::setting_answer(&w::SettingAnswer {
+                            areas_from: None,
+                            combine_from: None,
                             files: List::with_capacity(0),
                             revision: None,
                             value: Some(writer.finish()),

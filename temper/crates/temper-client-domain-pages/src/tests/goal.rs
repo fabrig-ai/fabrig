@@ -119,6 +119,7 @@ fn deliver_findings(
         triager: None,
         holder: w::Holder::Party(w::HolderParty { number: fixtures::PARTY }),
         cut,
+        areas_from: None,
     };
     h.fixture.client.step_unlinked(
         Time::ZERO,

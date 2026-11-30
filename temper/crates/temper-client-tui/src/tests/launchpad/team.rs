@@ -92,7 +92,7 @@ pub(in crate::tests) fn findings(fixture: &Fixture<'_>) -> w::Findings {
                 .push(w::AreaRow {
                     name: name.into(),
                     words: name.into(),
-                    owner: w::AreaOwner::Task(w::AreaTask { number: 40 }),
+                    owner: Some(w::AreaOwner::Task(w::AreaTask { number: 40 })),
                     holder: Some(holder),
                 })
                 .unwrap();
@@ -105,6 +105,7 @@ pub(in crate::tests) fn findings(fixture: &Fixture<'_>) -> w::Findings {
         triager: fixture.areas.then_some(w::AreaOwner::Task(w::AreaTask { number: 41 })),
         holder: task(41),
         cut: false,
+        areas_from: None,
     }
 }
 pub(in crate::tests) fn root(fixture: Fixture<'_>) -> Domain {

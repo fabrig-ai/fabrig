@@ -100,8 +100,8 @@ pub(crate) fn assign(
             let Some(request) = head::decode(&spec.request) else {
                 return refuse(domain, run, attempt, b"head request", env, out);
             };
-            if !head::check(&items, &request, &env.limits) {
-                return refuse(domain, run, attempt, b"head items", env, out);
+            if let Err(why) = head::check(&items, &request, &env.limits) {
+                return refuse(domain, run, attempt, why, env, out);
             }
             Some(Own::Head(Box::new(request)))
         }

@@ -89,7 +89,7 @@ fn areas(b: &mut Builder, root: &Domain, open: &Open, w: &Words, bindings: &mut 
             b.close();
             let owner = match &area.holder {
                 Some(holder) => super::areas::holder_name(w, &open.facts, holder),
-                None => super::areas::absent(w, &area.owner, &open.project_name),
+                None => super::areas::absent(w, area.owner.as_ref(), &open.project_name),
             };
             b.open(Role::Text);
             b.style(look::SHEET_MUTED);
@@ -97,12 +97,12 @@ fn areas(b: &mut Builder, root: &Domain, open: &Open, w: &Words, bindings: &mut 
             b.close();
             b.close();
         }
-        if areas.rows.len() < 16 {
+        if open.can_add_area() {
             choice(b, &w.say(Word::HandNew, &[]), Act::Area(None), open.area.is_none(), open.locked(), bindings);
         }
     }
     b.close();
-    if open.area.is_none() {
+    if open.area.is_none() && open.can_add_area() {
         field(b, root, open, w, true, bindings);
         field(b, root, open, w, false, bindings);
     }

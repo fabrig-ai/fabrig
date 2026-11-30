@@ -716,6 +716,20 @@ fn the_porter_owns_and_controls_its_follows() {
 }
 
 #[test]
+fn area_owning_stock_roles_propose_words_where_the_areas_are_held() {
+    const SETTING: &str = "Propose changes to your own rules, wakes or budget with `propose_settings`. ";
+    const AREA: &str = "Propose your own area's words with `change` in the home's `.temper/areas.toml` if it holds one, else with `propose_settings`.";
+    let engine = single_engine();
+    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
+    for (number, own_area_words) in [(13, true), (14, false), (15, true), (16, true)] {
+        let charter = defaults.charters.iter().find(|charter| charter.number == number).unwrap();
+        let shared = core::str::from_utf8(&charter.policy.instructions).unwrap();
+        let (_, after_settings) = shared.split_once(SETTING).expect("stock explains proposals of settings");
+        assert_eq!(after_settings.starts_with(AREA), own_area_words, "charter {number}");
+    }
+}
+
+#[test]
 fn the_specialized_roles_keep_the_standing_policy_and_load_their_parts() {
     use jig_domain_authority::Executor;
     use temper_engine_domain_forge::settings::Value;

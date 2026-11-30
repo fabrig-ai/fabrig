@@ -167,7 +167,7 @@ fn document() -> w::Findings {
             .push(w::AreaRow {
                 name: name.into(),
                 words: name.into(),
-                owner: w::AreaOwner::Task(w::AreaTask { number }),
+                owner: Some(w::AreaOwner::Task(w::AreaTask { number })),
                 holder: Some(task_holder(number)),
             })
             .unwrap();
@@ -179,6 +179,7 @@ fn document() -> w::Findings {
         triager: Some(w::AreaOwner::Charter(w::AreaCharter { number: 14 })),
         holder: task_holder(60),
         cut: false,
+        areas_from: None,
     }
 }
 fn read_findings(root: &mut Domain, parts: w::Findings) {
@@ -231,7 +232,12 @@ fn tell_routes_the_pages_task_to_its_first_area() {
         Address::Team { project: 1, role: Some(52) },
     ] {
         let mut root = setup();
-        read_findings(&mut root, document());
+        let mut doc = document();
+        let unowned = doc.areas.get_mut(0).unwrap();
+        unowned.owner = None;
+        unowned.holder = None;
+        doc.areas_from = Some(w::FileRevision { number: 9, commit: b"ab01ab02ab03".as_slice().into() });
+        read_findings(&mut root, doc);
         let about = about(address);
         let expected = Some(Goes::Area { name: b"tests".as_slice().into(), holder: Holder::Task(52) });
         assert_eq!(tell::goes(&root, 1, Some(&about)), expected);

@@ -12315,7 +12315,7 @@ fn read_afresh_complete(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reque
         d.restart_fresh = None;
         writes::readback::restart(d, out);
         emit(out, Request::Up(jig::Up::Lifecycle(jig::lifecycle::Up::Done { stage: RestartStage::ReadAfresh })));
-        crate::temper_revision::restart(d, env);
+        crate::temper_revision::restart(d, env, out);
         crate::repository_revision::restart(d, env);
     }
     if d.restart_reads_started {

@@ -180,6 +180,7 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>) -> u32 {
                         triager: None,
                         holder: w::Holder::Party(w::HolderParty { number: 1 }),
                         cut: false,
+                        areas_from: None,
                     }),
                     _ => continue,
                 };

@@ -19,6 +19,11 @@ temper-client-protocol-wire.workspace = true
 workspace = true
 
 [dev-dependencies]
+jig-test-profile.workspace = true
+temper-engine-domain-forge.workspace = true
+temper-engine-domain-translate.workspace = true
+temper-engine-smith.workspace = true
+temper-limits-fixtures.workspace = true
 temper-fixtures.workspace = true
 temper-protocol-reaches.workspace = true
 temper-protocol-records.workspace = true
