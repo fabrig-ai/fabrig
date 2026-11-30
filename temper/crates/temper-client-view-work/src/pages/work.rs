@@ -93,7 +93,7 @@ pub(crate) fn head(
         .unwrap_or(words.say(Word::Project, &[Hole::Number(u64::from(project))]));
     b.open(Role::Slot);
     b.style(look::WORK_INTRO);
-    text(b, Role::Paragraph, look::WORK_KICKER, &words.say(Word::WorkKicker, &[Hole::Name(name.clone())]));
+    text(b, Role::Paragraph, look::WORK_KICKER, &words.say(Word::WorkKicker, &[Hole::Name(name)]));
     if let Some(placed) = &placed
         && placed.known
     {
@@ -101,13 +101,6 @@ pub(crate) fn head(
     } else {
         held_heading(b, words, 1, look::WORK_HEADLINE);
     }
-    let mut lede = Word::WorkLede;
-    if let Some(milestones) = root.pages().milestones()
-        && !milestones.lines().is_empty()
-    {
-        lede = Word::WorkMilestoneLede;
-    }
-    text(b, Role::Paragraph, look::WORK_LEDE, &words.say(lede, &[Hole::Name(name)]));
     if let Some(page) = root.pages().changes() {
         match page.state() {
             State::Shown(panel) => {
@@ -331,12 +324,14 @@ fn goal(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
         }
         let mut parts = List::with_capacity(2);
         if let Some(way) = goal_way(root, project, line.label, words) {
-            parts.push(way).expect("way and budget");
+            parts.push(FromPart::Plain(way)).expect("way and budget");
         }
         let numbers = line.budget.numbers;
         if numbers.budget > 0 {
             parts
-                .push(words.say(Word::GoalSpent, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]))
+                .push(FromPart::Plain(
+                    words.say(Word::GoalSpent, &[Hole::Number(numbers.spent), Hole::Number(numbers.budget)]),
+                ))
                 .expect("way and budget");
         }
         linked_from(
@@ -396,7 +391,7 @@ fn change(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings
                 look::WORK_CODE,
                 &flight.title,
                 Address::Task { task },
-                &[status],
+                &[FromPart::Plain(status)],
             );
             return;
         }
@@ -410,7 +405,7 @@ fn change(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings
                     look::WORK_CODE,
                     &row.title,
                     Address::Task { task },
-                    &[queue_label(queue, index, words)],
+                    &[FromPart::Plain(queue_label(queue, index, words))],
                 );
                 return;
             }
@@ -768,6 +763,12 @@ fn goal_way(root: &Domain, project: u32, label: u32, words: &Words) -> Option<Bo
     None
 }
 
+#[derive(Debug)]
+enum FromPart {
+    Plain(Box<[u8]>),
+    Quiet(Box<[u8]>),
+}
+
 #[expect(clippy::too_many_arguments, reason = "one card from line carries its tag, destination and read metadata")]
 fn linked_from(
     b: &mut Builder,
@@ -777,7 +778,7 @@ fn linked_from(
     style: Style,
     title: &[u8],
     address: Address,
-    parts: &[Box<[u8]>],
+    parts: &[FromPart],
 ) {
     let title = crate::common::chat::row_title(title);
     let title = if tag == Word::WorkChatTag {
@@ -795,7 +796,16 @@ fn linked_from(
             link(b, words, bindings, &title, address);
             b.close();
             for part in parts {
-                separated(b, words, part);
+                match part {
+                    FromPart::Plain(part) => separated(b, words, part),
+                    FromPart::Quiet(part) => {
+                        let suffix = crate::accounts::words::join(&[&words.say(Word::ToolSeparator, &[]), part]);
+                        b.open(Role::Text);
+                        b.style(look::WORK_FROM_QUIET);
+                        b.run(Run::Plain, &suffix);
+                        b.close();
+                    }
+                }
             }
             b.close();
         }
@@ -807,6 +817,9 @@ fn linked_from(
             };
             let mut label = crate::accounts::words::join(&[&prefix, &title]);
             for part in parts {
+                let part = match part {
+                    FromPart::Plain(part) | FromPart::Quiet(part) => part,
+                };
                 label = crate::accounts::words::join(&[&label, &words.say(Word::ToolSeparator, &[]), part]);
             }
             link(b, words, bindings, &label, address);

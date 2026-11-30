@@ -51,8 +51,11 @@ pub enum Word {
     AttentionFailed,
     AttentionOneRed,
     AttentionReds,
-    WorkMilestoneLede,
     MsGoals,
+    MsCardOpen,
+    MsCardFailedGoal,
+    MsCardFailedCount,
+    MsCardRunning,
     MsWhole,
     MsSoFar,
     MsSpent,
@@ -947,7 +950,6 @@ pub enum Word {
     WorkDraftCount,
     WorkDraftsCount,
     WorkLandedCount,
-    WorkLede,
     WorkFilters,
     WorkDraftsFilter,
     WorkGoalsFilter,
@@ -2399,7 +2401,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing searches show the probe, both bounds and blamed prefixes (domain/landing-search.md, 8).
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Five attention phrases (temper/docs/design/client/forge/parts.md, 5).
-const PHRASES: u32 = 2974;
+const PHRASES: u32 = 2976;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2428,17 +2430,20 @@ const PHRASES: u32 = 2974;
 // The composer picker removes the bar and explicit-apply phrase segments (3.5).
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention adds thirteen literal and hole segments.
-const SEGMENTS: u32 = 5545;
+const SEGMENTS: u32 = 5551;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69377;
-const ALL: [Word; 2220] = [
+const ENGLISH_BYTES: u32 = 69062;
+const ALL: [Word; 2222] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
     Word::AttentionOneRed,
     Word::AttentionReds,
-    Word::WorkMilestoneLede,
     Word::MsGoals,
+    Word::MsCardOpen,
+    Word::MsCardFailedGoal,
+    Word::MsCardFailedCount,
+    Word::MsCardRunning,
     Word::MsWhole,
     Word::MsSoFar,
     Word::MsSpent,
@@ -3319,7 +3324,6 @@ const ALL: [Word; 2220] = [
     Word::WorkDraftCount,
     Word::WorkDraftsCount,
     Word::WorkLandedCount,
-    Word::WorkLede,
     Word::WorkFilters,
     Word::WorkDraftsFilter,
     Word::WorkGoalsFilter,
@@ -5472,7 +5476,6 @@ impl Word {
             Self::WorkDraftCount => 4653,
             Self::WorkDraftsCount => 4654,
             Self::WorkLandedCount => 4655,
-            Self::WorkLede => 4658,
             Self::WorkFilters => 4659,
             Self::WorkDraftsFilter => 4660,
             Self::WorkGoalsFilter => 4661,
@@ -5521,8 +5524,11 @@ impl Word {
             Self::AttentionFailed => 9769,
             Self::AttentionOneRed => 9770,
             Self::AttentionReds => 9771,
-            Self::WorkMilestoneLede => 9754,
             Self::MsGoals => 9755,
+            Self::MsCardOpen => 9772,
+            Self::MsCardFailedGoal => 9773,
+            Self::MsCardFailedCount => 9774,
+            Self::MsCardRunning => 9775,
             Self::MsWhole => 9756,
             Self::MsSoFar => 9757,
             Self::MsSpent => 9758,
@@ -7923,7 +7929,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkDraftCount => (&[b"", b" draft"], &[Name]),
         Word::WorkDraftsCount => (&[b"", b" drafts"], &[Name]),
         Word::WorkLandedCount => (&[b"", b" landed this week"], &[Name]),
-        Word::WorkLede => (&[b"Everything on ", b", in the words of the agent doing it. A goal opens to its tasks and changes; a chat that started work sits with what it started; a draft waits for its goal."], &[Name]),
         Word::WorkFilters => (&[b"Work's filters"], &[]),
         Word::WorkDraftsFilter => (&[b"Drafts \xc2\xb7 ", b""], &[Number]),
         Word::WorkGoalsFilter => (&[b"Goals \xc2\xb7 ", b""], &[Number]),
@@ -8030,17 +8035,20 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::AttentionFailed => (&[b"A goal failed."], &[]),
         Word::AttentionOneRed => (&[b"One red after landing owed."], &[]),
         Word::AttentionReds => (&[b"", b" reds after landing owed."], &[Name]),
-        Word::WorkMilestoneLede => (&[b"Everything on ", b", in the words of the agent doing it. A milestone opens to its goals, and a goal to its tasks and changes; a chat that started work sits with what it started; a draft waits for its goal."], &[Name]),
-        Word::MsGoals => (&[b"", b" ", b""], &[Number, Name]),
+        Word::MsGoals => (&[b"", b" of ", b" ", b""], &[Number, Number, Name]),
+        Word::MsCardOpen => (&[b"More may join."], &[]),
+        Word::MsCardFailedGoal => (&[b"", b" failed."], &[Name]),
+        Word::MsCardFailedCount => (&[b"", b" failed."], &[Number]),
+        Word::MsCardRunning => (&[b"", b": ", b""], &[Name, Name]),
         Word::MsWhole => (&[b"whole"], &[]),
         Word::MsSoFar => (&[b"so far"], &[]),
         Word::MsSpent => (&[b"", b" spent of ", b""], &[Number, Number]),
-        Word::MsWaitOne => (&[b"1 waits"], &[]),
-        Word::MsWaitMany => (&[b"", b" wait"], &[Number]),
+        Word::MsWaitOne => (&[b"1 waits its turn"], &[]),
+        Word::MsWaitMany => (&[b"", b" wait their turn"], &[Number]),
         Word::MsFoldDone => (&[b"", b" done"], &[Number]),
         Word::MsFoldFailed => (&[b"", b" failed"], &[Number]),
         Word::MsFoldClosed => (&[b"", b" closed"], &[Number]),
-        Word::MsLastDone => (&[b"", b", the last ", b" at ", b""], &[Name, Name, Name]),
+        Word::MsLastDone => (&[b"", b", the last at ", b""], &[Name, Name]),
         Word::WorkInMilestone => (&[b"in ", b""], &[Name]),
         Word::WorkMilestoneComplete => (&[b"in ", b", now complete"], &[Name]),
         Word::MsTag => (&[b"milestone"], &[]),

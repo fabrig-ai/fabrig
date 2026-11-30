@@ -636,6 +636,34 @@ fn filters_count_link_and_keep_current_even_when_empty_or_overridden() {
 }
 
 #[test]
+fn work_intro_has_no_lede_on_any_filter() {
+    type Draw = fn(&mut Builder, &Domain, &Words, &mut Bindings, u32, &mut Times);
+    let filters: [(Address, Draw); 4] = [
+        (Address::Work { project: f::PROJECT, filter: WorkFilter::All }, work::main),
+        (Address::Work { project: f::PROJECT, filter: WorkFilter::Drafts }, work::main),
+        (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, crate::pages::goals::main),
+        (Address::Changes { project: f::PROJECT }, crate::pages::changes::main),
+    ];
+    let mut page = Fixture::new(None, false);
+    page.populate(true);
+    for (address, draw) in filters {
+        page.go(address);
+        for words in [f::browser_words(), f::words()] {
+            let mut b = Builder::new(&f::tree_limits());
+            let mut bindings = Bindings::new(f::tree_limits().bindings);
+            draw(&mut b, &page.root, &words, &mut bindings, f::PROJECT, &mut Times::new(NOW));
+            let tree = b.finish();
+            let intro = styled(&tree, look::WORK_INTRO);
+            let text = subtree_text(&tree, intro[0]);
+            assert!(skein_lib::bytes::find(&text, b"Everything on Shop").is_none());
+            for style in [look::WORK_KICKER, look::WORK_HEADLINE, look::WORK_LANDING, look::WORK_FILTERS] {
+                assert_eq!(styled(&tree, style).len(), 1);
+            }
+        }
+    }
+}
+
+#[test]
 fn the_terminal_numbers_filters_and_cards_with_their_from_headline_and_rows() {
     let mut page = Fixture::new(None, false);
     page.populate(true);
@@ -876,6 +904,12 @@ fn milestone_goal(task: u64, title: &[u8]) -> c::TaskLine {
     line.tracked = Some(1);
     line
 }
+fn waiting_goal(task: u64, title: &[u8], on: u64) -> c::TaskLine {
+    let mut goal = milestone_goal(task, title);
+    goal.chip.phase = c::Phase::Waiting;
+    goal.chip.details.phase = c::ChipPhase::Waiting { dependencies: list(&[on]), more: false, holds: false };
+    goal
+}
 fn ended_goal(task: u64, title: &[u8], ending: c::ChipEnding, at: u64) -> c::TaskLine {
     let mut line = milestone_goal(task, title);
     line.chip.phase = c::Phase::Ended;
@@ -936,9 +970,7 @@ fn milestones_hold_their_goals_changes_and_folds_in_both_shells() {
     let mut running = milestone_goal(3, b"C4 running");
     running.delegates_done = 5;
     running.delegates_total = 7;
-    let mut waiting = milestone_goal(5, b"C5 waiting");
-    waiting.chip.details.phase = c::ChipPhase::Waiting { dependencies: list(&[3]), more: false, holds: false };
-    waiting.chip.phase = c::Phase::Waiting;
+    let waiting = waiting_goal(5, b"C5 waiting", 3);
     let done = ended_goal(4, b"S8 done", c::ChipEnding::Done(c::ResultValue::Report(text(b"done"))), RECENT);
     let failed = ended_goal(6, b"S9 failed", c::ChipEnding::Failed(text(b"failed")), RECENT - 1);
     let closed = ended_goal(
@@ -977,10 +1009,8 @@ fn milestones_hold_their_goals_changes_and_folds_in_both_shells() {
         for value in [
             "One in flight.",
             "In flight · 1",
-            "A milestone opens to its goals, and a goal to its tasks and changes;",
-            "4 goals · whole",
+            "1 of 4 goals",
             "212 spent of 400",
-            "1 of 4 goals done; 2 reds after landing owed.",
             "running · 5 / 7",
             "Move the reader",
             "waits on C4",
@@ -989,14 +1019,21 @@ fn milestones_hold_their_goals_changes_and_folds_in_both_shells() {
         ] {
             assert!(has(&tree, value), "missing {value}");
         }
+        assert!(!has(&tree, "Everything on Shop"));
+        let quotes = styled(&tree, look::WORK_QUOTE);
+        assert_eq!(quotes.len(), 1);
+        assert_eq!(
+            subtree_text(&tree, quotes[0]).as_ref(),
+            b"Two reds after landing owed. C4: Five of seven tasks done."
+        );
         let cards = styled(&tree, look::MS_CARD);
         let card_text = subtree_text(&tree, cards[0]);
         assert_eq!(skein_lib::bytes::count(&card_text, b"Move the reader", 2), 1, "change on its goal line alone");
         if words.shell == crate::words::Shell::Browser {
             let folds = styled(&tree, look::MS_FOLD);
             assert_eq!(folds.len(), 2);
-            assert_eq!(folds[0].name.as_deref(), Some(b"1 waits".as_slice()));
-            assert_eq!(folds[1].name.as_deref(), Some("1 done, the last S8 at 07:54 · 1 failed · 1 closed".as_bytes()));
+            assert_eq!(folds[0].name.as_deref(), Some(b"1 waits its turn".as_slice()));
+            assert_eq!(folds[1].name.as_deref(), Some("1 done, the last at 07:54 · 1 failed · 1 closed".as_bytes()));
             for fold in folds {
                 assert_eq!(fold.role, Role::Disclosure);
                 assert!(!fold.states.as_slice().contains(&skein_ui::State::Expanded));
@@ -1005,10 +1042,19 @@ fn milestones_hold_their_goals_changes_and_folds_in_both_shells() {
             let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
             skein_ui_text::render(&tree, b"temper", None, &mut print);
             let printed = print.text.as_slice();
-            assert!(skein_lib::bytes::find(printed, "[5] milestone · Store shape".as_bytes()).is_some());
+            assert!(
+                skein_lib::bytes::find(
+                    printed,
+                    "[5] milestone · Store shape · 1 of 4 goals · whole · 212 spent of 400".as_bytes()
+                )
+                .is_some()
+            );
+            assert!(
+                skein_lib::bytes::find(printed, "1 done, the last at 07:54 · 1 failed · 1 closed".as_bytes()).is_some()
+            );
             assert!(skein_lib::bytes::find(printed, "▒■□× 1 done of 4".as_bytes()).is_some());
             assert!(
-                skein_lib::bytes::find(printed, b"1 waits").unwrap()
+                skein_lib::bytes::find(printed, b"1 waits its turn").unwrap()
                     < skein_lib::bytes::find(printed, b"C5 waiting").unwrap()
             );
         }
@@ -1050,20 +1096,24 @@ fn milestones_hold_their_goals_changes_and_folds_in_both_shells() {
             &Card { item: Item::Milestone(M), changes: List::uncapped(), goals: List::uncapped() },
         );
         let tree = b.finish();
-        assert!(has(&tree, "All 1 goal done; 2 reds after landing owed."));
+        assert!(styled(&tree, look::WORK_QUOTE).is_empty());
     }
 }
 
 #[test]
 fn a_milestone_part_draws_goals_outside_the_shared_window_and_the_newest_report() {
+    const HELD: u32 = 16;
+    const LIVE: u64 = 8;
+    const LAST_WAIT: u64 = 11;
+    const FAILED: u64 = 12;
+    // The most recent done goal landed on Saturday, five calendar days before NOW.
+    const LAST_DONE: u64 = 1_792_273_200_000_000_000;
     let mut page = Fixture::new(None, false);
     page.populate(false);
     let watch = page.open_milestones();
     let mut first = milestone_goal(1, b"C1 first");
     first.last_activity = Wall::from_nanos(1);
-    let mut waiting = milestone_goal(2, b"C2 waits");
-    waiting.chip.phase = c::Phase::Waiting;
-    waiting.chip.details.phase = c::ChipPhase::Waiting { dependencies: list(&[1]), more: false, holds: false };
+    let waiting = waiting_goal(2, b"C2 waits", 1);
     let mut newest = milestone_goal(3, b"C3 newest");
     newest.last_activity = Wall::from_nanos(3);
     let done = ended_goal(4, b"C4 done", c::ChipEnding::Done(c::ResultValue::Report(text(b"done"))), RECENT);
@@ -1087,8 +1137,9 @@ fn a_milestone_part_draws_goals_outside_the_shared_window_and_the_newest_report(
     assert_eq!(facts.goals.len(), 5, "no project goal rows are needed");
     for words in [f::browser_words(), f::words()] {
         let (tree, _) = page.tree(&words);
-        assert!(has(&tree, "5 goals · whole"));
-        assert!(has(&tree, "2 of 5 goals done. C3: The newest part report, and one more running."));
+        assert!(has(&tree, "2 of 5 goals"));
+        let quotes = styled(&tree, look::WORK_QUOTE);
+        assert_eq!(subtree_text(&tree, quotes[0]).as_ref(), b"C3: The newest part report, and one more running.");
         assert!(!has(&tree, "The older part report"));
         let mut live = List::uncapped();
         for node in tree.nodes() {
@@ -1108,12 +1159,16 @@ fn a_milestone_part_draws_goals_outside_the_shared_window_and_the_newest_report(
             assert!(has(&tree, "▒□▒■■ 2 done of 5"));
         }
     }
-    let mut goals = List::with_capacity(16);
-    for task in 1..=16 {
-        let row = if task <= 7 {
-            ended_goal(task, b"S1 done", c::ChipEnding::Done(c::ResultValue::Report(text(b"done"))), RECENT)
-        } else if task == 8 {
+    let mut goals = List::with_capacity(HELD);
+    for task in 1..=u64::from(HELD) {
+        let row = if task < LIVE {
+            ended_goal(task, b"S1 done", c::ChipEnding::Done(c::ResultValue::Report(text(b"done"))), LAST_DONE)
+        } else if task == LIVE {
             milestone_goal(task, b"S8 running")
+        } else if task <= LAST_WAIT {
+            waiting_goal(task, b"Waits on S8", LIVE)
+        } else if task == FAILED {
+            ended_goal(task, b"S12 failed", c::ChipEnding::Failed(text(b"failed")), RECENT)
         } else {
             ended_goal(
                 task,
@@ -1129,17 +1184,20 @@ fn a_milestone_part_draws_goals_outside_the_shared_window_and_the_newest_report(
         };
         goals.push((row, None)).unwrap();
     }
-    let mut totals = milestone_totals(7, 0, 1);
-    totals.closed = 11;
+    let mut totals = milestone_totals(7, 1, 4);
+    totals.closed = 7;
     own.parts = list(&[f::milestones::part(Some(NOW), totals, goals.as_slice(), 3)]);
     page.live(watch, &[own]);
     let drawn = page.root.pages().milestones().unwrap().milestone(M).unwrap();
-    assert_eq!(drawn.goals.len(), 16);
+    assert_eq!(drawn.goals.len(), HELD);
     assert_eq!(drawn.more, 3);
     for words in [f::browser_words(), f::words()] {
         let (tree, _) = page.tree(&words);
-        assert!(has(&tree, "8 goals · whole"));
-        assert!(has(&tree, "7 of 8 goals done."));
+        assert!(has(&tree, "7 of 12 goals"));
+        assert!(!has(&tree, "7 of 12 goals done."));
+        let folds = styled(&tree, look::MS_FOLD);
+        assert_eq!(folds[0].name.as_deref(), Some(b"3 wait their turn".as_slice()));
+        assert_eq!(folds[1].name.as_deref(), Some("7 done, the last at Sat 21:40 · 1 failed · 4 closed".as_bytes()));
     }
 }
 
@@ -1224,21 +1282,99 @@ fn a_milestone_card_names_only_the_metadata_its_part_brings() {
         }
         assert_eq!(styled(&tree, look::MS_STRIP).len(), 0);
     }
-    let mut whole = own.clone();
-    whole.parts = list(&[f::milestones::part(Some(NOW), milestone_totals(6, 0, 0), &[], 0)]);
-    page.live(watch, core::slice::from_ref(&whole));
-    let (tree, _) = page.tree(&f::browser_words());
-    assert!(has(&tree, "6 goals · whole"));
-    assert!(has(&tree, "212 spent of 400"));
-    let mut so_far = own;
-    so_far.parts = list(&[f::milestones::part(None, milestone_totals(6, 0, 0), &[], 0)]);
-    page.live(watch, core::slice::from_ref(&so_far));
-    let (tree, _) = page.tree(&f::browser_words());
-    assert!(has(&tree, "6 goals so far"));
-    so_far.budget.numbers.budget = 0;
-    page.live(watch, &[so_far]);
+    let mut own = own;
+    for (whole, totals, count, state) in [
+        (Some(NOW), milestone_totals(5, 0, 3), "5 of 8 goals", " · whole"),
+        (None, milestone_totals(5, 0, 3), "5 of 8 goals", " · so far"),
+        (None, milestone_totals(0, 0, 1), "0 of 1 goal", " · so far"),
+    ] {
+        own.parts = list(&[f::milestones::part(whole, totals, &[], 0)]);
+        page.live(watch, core::slice::from_ref(&own));
+        let metadata = skein_lib::bytes::concat(&[
+            " · ".as_bytes(),
+            count.as_bytes(),
+            state.as_bytes(),
+            " · 212 spent of 400".as_bytes(),
+        ]);
+        for words in [f::browser_words(), f::words()] {
+            let (tree, _) = page.tree(&words);
+            let from = styled(&tree, look::WORK_FROM);
+            if words.shell == crate::words::Shell::Browser {
+                let quiet = styled(&tree, look::WORK_FROM_QUIET);
+                assert_eq!(quiet.len(), 1);
+                assert_eq!(subtree_text(&tree, quiet[0]).as_ref(), state.as_bytes());
+                let expected = skein_lib::bytes::concat(&[b"milestoneStore shape", &metadata]);
+                assert_eq!(subtree_text(&tree, from[0]), expected);
+            } else {
+                let expected = skein_lib::bytes::concat(&["milestone · Store shape".as_bytes(), &metadata]);
+                assert_eq!(from[0].name.as_deref(), Some(expected.as_ref()));
+            }
+        }
+    }
+    own.budget.numbers.budget = 0;
+    page.live(watch, &[own]);
     let (tree, _) = page.tree(&f::browser_words());
     assert!(!has(&tree, "spent"));
+}
+
+#[test]
+fn a_milestones_quote_only_says_what_the_count_does_not() {
+    const FAILED: u64 = 3;
+    const WAITING: u64 = 5;
+    let mut page = Fixture::new(None, false);
+    page.populate(false);
+    let watch = page.open_milestones();
+    let mut own = milestone_line();
+    page.serve_milestone(&own, &[], &[], false, None);
+    let failed = ended_goal(FAILED, b"S3 tests", c::ChipEnding::Failed(text(b"failed")), RECENT);
+    let waiting = waiting_goal(WAITING, b"S5 waits", FAILED);
+    let ended = c::ChipEnding::Done(c::ResultValue::Report(text(b"done")));
+    let closed =
+        c::ChipEnding::Cancelled { by: c::Requester::Person(1), at: NOW, reason: text(b"closed"), result: None };
+    let failed = [(failed, None)];
+    let waiting = [(waiting, None)];
+    let cases = [
+        (None, milestone_totals(0, 0, 0), &[][..], Some("No goals yet.")),
+        (None, milestone_totals(1, 0, 0), &[][..], Some("More may join.")),
+        (None, milestone_totals(0, 0, 1), &waiting[..], None),
+        (Some(ended.clone()), milestone_totals(6, 1, 0), &failed[..], Some("S3 failed.")),
+        (Some(ended), milestone_totals(6, 2, 0), &failed[..], Some("2 failed.")),
+        (Some(closed), milestone_totals(6, 0, 0), &[][..], Some("Closed by you.")),
+    ];
+    for (ending, totals, goals, expected) in cases {
+        let ended = ending.is_some();
+        let live = milestone_line();
+        own.chip.phase = if ended { c::Phase::Ended } else { live.chip.phase };
+        own.chip.details.phase = if ended { c::ChipPhase::Ended } else { live.chip.details.phase };
+        own.chip.details.details.ending = ending;
+        own.parts = list(&[f::milestones::part(None, totals, goals, 0)]);
+        page.live(watch, core::slice::from_ref(&own));
+        for words in [f::browser_words(), f::words()] {
+            let mut b = Builder::new(&f::tree_limits());
+            let mut bindings = Bindings::new(f::tree_limits().bindings);
+            work::card_view(
+                &mut b,
+                &page.root,
+                &words,
+                &mut bindings,
+                &mut Times::new(NOW),
+                f::PROJECT,
+                &Card { item: Item::Milestone(M), changes: List::uncapped(), goals: List::uncapped() },
+            );
+            let tree = b.finish();
+            let quotes = styled(&tree, look::WORK_QUOTE);
+            assert_eq!(quotes.len(), usize::from(expected.is_some()));
+            let name = match quotes.first() {
+                Some(quote) => quote.name.as_deref(),
+                None => None,
+            };
+            let expected = match expected {
+                Some(text) => Some(text.as_bytes()),
+                None => None,
+            };
+            assert_eq!(name, expected);
+        }
+    }
 }
 
 #[test]
@@ -1521,7 +1657,7 @@ fn sections_draw_top_down_without_changing_earlier_sections_in_both_shells() {
                 assert_eq!(held.role, Role::Heading { level: 1 });
             }
             assert!(has(&initial, "Shop · Work"));
-            assert!(has(&initial, "Everything on Shop"));
+            assert!(!has(&initial, "Everything on Shop"));
             assert_eq!(styled(&initial, look::WORK_CHIP).len(), 2, "All and Waits");
             section_trees(&initial)
         });

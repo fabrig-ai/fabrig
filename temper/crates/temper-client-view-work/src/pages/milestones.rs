@@ -187,6 +187,12 @@ fn name(line: &c::TaskLine) -> Box<[u8]> {
 fn noun(words: &Words, total: u64) -> Box<[u8]> {
     words.say(if total == 1 { Word::MsGoalOne } else { Word::MsGoalMany }, &[])
 }
+pub(super) fn work_count(words: &Words, count: Count) -> Box<[u8]> {
+    words.say(
+        Word::MsGoals,
+        &[Hole::Number(count.done), Hole::Number(count.total), Hole::Name(noun(words, count.total))],
+    )
+}
 fn sentence(words: &Words, count: Count) -> Box<[u8]> {
     let noun = Hole::Name(noun(words, count.total));
     if count.done == 0 {
@@ -207,6 +213,28 @@ fn reds_owed(words: &Words, sentence: Box<[u8]>, reds: u32) -> Box<[u8]> {
         words.say(Word::MsRedsOne, &[prefix])
     } else {
         words.say(Word::MsRedsMany, &[prefix, Hole::Number(u64::from(reds))])
+    }
+}
+fn failed_goal(lines: &[c::TaskLine], failed: u32, first: Option<u64>) -> Option<&c::TaskLine> {
+    if failed != 1 {
+        return None;
+    }
+    goal(lines, first?)
+}
+fn running_detail(words: &Words, line: &c::TaskLine, more: u32, report: Option<&[u8]>, names: &Names<'_>) -> Box<[u8]> {
+    let state = temper_client_domain::pages::goals::state(&line.chip, false, report.is_some(), line.delegates_total);
+    let detail = match report {
+        Some(headline) => bytes::copy_of(headline),
+        None => goals::headline(words, line, state, None, names),
+    };
+    if more == 0 {
+        return detail;
+    }
+    let prefix = Hole::Name(bytes::copy_of(without_stop(&detail)));
+    if more == 1 {
+        words.say(Word::MsMoreOne, &[prefix])
+    } else {
+        words.say(Word::MsMoreMany, &[prefix, Hole::Number(u64::from(more))])
     }
 }
 pub(crate) fn headline(
@@ -235,10 +263,7 @@ pub(crate) fn headline(
         HeadlineCase::Closed(count) => words.say(Word::MsClosedSentence, &[Hole::Name(sentence(words, count))]),
         HeadlineCase::Ended { count, failed, first } => {
             let prefix = Hole::Name(bytes::copy_of(without_stop(&sentence(words, count))));
-            if failed == 1
-                && let Some(task) = first
-                && let Some(line) = goal(lines, task)
-            {
+            if let Some(line) = failed_goal(lines, failed, first) {
                 words.say(Word::MsFailedGoal, &[prefix, Hole::Name(name(line))])
             } else {
                 words.say(Word::MsFailedCount, &[prefix, Hole::Number(u64::from(failed))])
@@ -247,22 +272,41 @@ pub(crate) fn headline(
         HeadlineCase::Running { count, goal: task, more } => {
             let first = reds_owed(words, sentence(words, count), headline.reds);
             let Some(line) = goal(lines, task) else { return first };
-            let state =
-                temper_client_domain::pages::goals::state(&line.chip, false, report.is_some(), line.delegates_total);
-            let mut detail = match report {
-                Some(headline) => bytes::copy_of(headline),
-                None => goals::headline(words, line, state, None, names),
-            };
-            if more != 0 {
-                let prefix = Hole::Name(bytes::copy_of(without_stop(&detail)));
-                detail = if more == 1 {
-                    words.say(Word::MsMoreOne, &[prefix])
-                } else {
-                    words.say(Word::MsMoreMany, &[prefix, Hole::Number(u64::from(more))])
-                };
-            }
+            let detail = running_detail(words, line, more, report, names);
             return words.say(Word::MsRunning, &[Hole::Name(first), Hole::Name(name(line)), Hole::Name(detail)]);
         }
     };
     reds_owed(words, first, headline.reds)
+}
+
+/// A Work card's from line already carries the count (client/pages/work.md, 1).
+pub(super) fn work_headline(
+    words: &Words,
+    headline: Headline,
+    lines: &[c::TaskLine],
+    report: Option<&[u8]>,
+    names: &Names<'_>,
+) -> Box<[u8]> {
+    let detail = match headline.case {
+        HeadlineCase::Count(_) | HeadlineCase::Complete(_) => return Box::default(),
+        HeadlineCase::Open(count) => words.say(if count.total == 0 { Word::MsNoGoals } else { Word::MsCardOpen }, &[]),
+        HeadlineCase::Closed(_) => words.say(Word::GoalClosedLine, &[]),
+        HeadlineCase::Ended { failed, first, .. } => match failed_goal(lines, failed, first) {
+            Some(line) => words.say(Word::MsCardFailedGoal, &[Hole::Name(name(line))]),
+            None => words.say(Word::MsCardFailedCount, &[Hole::Number(u64::from(failed))]),
+        },
+        HeadlineCase::Running { goal: task, more, .. } => match goal(lines, task) {
+            Some(line) => {
+                let detail = running_detail(words, line, more, report, names);
+                words.say(Word::MsCardRunning, &[Hole::Name(name(line)), Hole::Name(detail)])
+            }
+            None => return Box::default(),
+        },
+    };
+    let reds = match headline.reds {
+        0 => return detail,
+        1 => words.say(Word::AttentionOneRed, &[]),
+        many => words.say(Word::AttentionReds, &[Hole::Name(super::changes::count_named(u64::from(many), words))]),
+    };
+    bytes::concat(&[&reds, b" ", &detail])
 }

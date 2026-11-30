@@ -18,6 +18,8 @@ pub const MS_LANDED: Style = Style { owner: owner(), token: 807 };
 pub const MS_CHANGE: Style = Style { owner: owner(), token: 808 };
 /// Work milestone cards (client/pages/work.md, 1).
 pub const MS_MARK: Style = Style { owner: owner(), token: 809 };
+/// A Work card's quiet from-line facts (client/pages/work.md, 1).
+pub const WORK_FROM_QUIET: Style = Style { owner: owner(), token: 811 };
 
 /// Milestone parts (client/pages/milestone.md, 2).
 pub const MS_STRIP: Style = Style { owner: owner(), token: 794 };
@@ -158,8 +160,6 @@ pub const WORK_INTRO: Style = Style { owner: owner(), token: 651 };
 pub const WORK_KICKER: Style = Style { owner: owner(), token: 652 };
 /// Work, client/pages/README.md.
 pub const WORK_HEADLINE: Style = Style { owner: owner(), token: 653 };
-/// Work, client/pages/README.md.
-pub const WORK_LEDE: Style = Style { owner: owner(), token: 654 };
 /// Work, client/pages/README.md.
 pub const WORK_LANDING: Style = Style { owner: owner(), token: 655 };
 /// Work, client/pages/README.md.
@@ -1454,7 +1454,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-work-intro",
         b"temper-work-kicker",
         b"temper-work-headline",
-        b"temper-work-lede",
+        b"temper-reserved-654",
         b"temper-work-landing",
         b"temper-work-filters",
         b"temper-work-chip",
@@ -1611,7 +1611,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-ms-change",
         b"temper-ms-mark",
         b"temper-ms-goal",
-        b"temper-reserved-811",
+        b"temper-work-from-quiet",
         b"temper-reserved-812",
         b"temper-reserved-813",
         b"temper-reserved-814",

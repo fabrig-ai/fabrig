@@ -132,9 +132,9 @@ mod tests {
                             .expect("milestone card contains its title");
                         let card = kit::node_text(tree, card_index);
                         contains(&card, format!("Nested headline {n}"));
-                        contains(&card, "3 goals");
+                        contains(&card, "2 of 3 goals");
                         contains(&card, "31 spent of 100");
-                        contains(&card, "2 of 3 goals done.");
+                        assert!(skein_lib::bytes::find(&card, b"2 of 3 goals done.").is_none());
                     }
                     for queue in &project.changes.queues {
                         for change in &queue.changes {

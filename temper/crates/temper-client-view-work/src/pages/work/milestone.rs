@@ -1,7 +1,7 @@
 //! A milestone's Work card (client/pages/work.md, 1).
 use super::{
-    Address, Bindings, Box, Builder, Domain, Hole, Landed, List, Role, Shell, Style, TimeForm, Times, Word, Words, c,
-    change_row, linked_from, look, text, work, work_row,
+    Address, Bindings, Box, Builder, Domain, FromPart, Hole, Landed, List, Role, Shell, Style, TimeForm, Times, Word,
+    Words, c, change_row, linked_from, look, text, work, work_row,
 };
 use core::cmp::Reverse;
 use skein_lib::{Map, Wall};
@@ -65,12 +65,11 @@ pub(super) fn card(
             | milestones::HeadlineCase::Closed(_)
             | milestones::HeadlineCase::Ended { .. } => None,
         };
-        text(
-            b,
-            Role::Paragraph,
-            look::WORK_QUOTE,
-            &super::super::milestones::headline(words, headline, milestone.goals.as_slice(), report, &names),
-        );
+        let quote =
+            super::super::milestones::work_headline(words, headline, milestone.goals.as_slice(), report, &names);
+        if !quote.is_empty() {
+            text(b, Role::Paragraph, look::WORK_QUOTE, &quote);
+        }
         super::super::milestones::strip(b, words, milestone.goals.as_slice(), needing.as_slice(), count);
     }
     let mut waiting = List::uncapped();
@@ -146,27 +145,24 @@ fn from_line(
     milestone: &milestones::Milestone,
     count: milestones::Count,
 ) {
-    let mut parts = List::with_capacity(2);
-    let noun = words.say(if count.total == 1 { Word::MsGoalOne } else { Word::MsGoalMany }, &[]);
-    let mut amount = words.say(Word::MsGoals, &[Hole::Number(count.total), Hole::Name(noun)]);
-    if let Some(facts) = &milestone.facts {
-        let separator =
-            if facts.whole.is_some() { words.say(Word::ToolSeparator, &[]) } else { b" ".as_slice().into() };
-        amount = crate::accounts::words::join(&[
-            &amount,
-            &separator,
-            &words.say(if facts.whole.is_some() { Word::MsWhole } else { Word::MsSoFar }, &[]),
-        ]);
-    }
+    let mut parts = List::with_capacity(3);
     if milestone.totals.is_some() {
-        parts.push(amount).expect("count and spend");
+        parts
+            .push(FromPart::Plain(super::super::milestones::work_count(words, count)))
+            .expect("count, state and spend");
+    }
+    if let Some(facts) = &milestone.facts {
+        let state = if facts.whole.is_some() { Word::MsWhole } else { Word::MsSoFar };
+        parts.push(FromPart::Quiet(words.say(state, &[]))).expect("count, state and spend");
     }
     if let Some(totals) = &milestone.totals
         && line.budget.numbers.budget > 0
     {
         parts
-            .push(words.say(Word::MsSpent, &[Hole::Number(totals.spent), Hole::Number(line.budget.numbers.budget)]))
-            .expect("count and spend");
+            .push(FromPart::Plain(
+                words.say(Word::MsSpent, &[Hole::Number(totals.spent), Hole::Number(line.budget.numbers.budget)]),
+            ))
+            .expect("count, state and spend");
     }
     linked_from(
         b,
@@ -199,7 +195,7 @@ fn ended_rows(
                 goals::State::Landed => {
                     done = done.saturating_add(1);
                     if last.is_none() {
-                        last = Some(*goal);
+                        last = goal.ended_at;
                     }
                 }
                 goals::State::Failed => failed = failed.saturating_add(1),
@@ -219,17 +215,10 @@ fn ended_rows(
             }
             let mut part = words.say(word, &[Hole::Number(count)]);
             if word == Word::MsFoldDone
-                && let Some(last) = last
-                && let Some(at) = last.ended_at
+                && let Some(at) = last
             {
-                let name = match goals::id(last.chip.title.bytes()) {
-                    Some(id) => id.into(),
-                    None => crate::common::chat::cut_title(last.chip.title.bytes(), 40, false),
-                };
-                part = words.say(
-                    Word::MsLastDone,
-                    &[Hole::Name(part), Hole::Name(name), Hole::Name(times.say(words, TimeForm::Clock, at))],
-                );
+                part =
+                    words.say(Word::MsLastDone, &[Hole::Name(part), Hole::Name(times.say(words, TimeForm::Clock, at))]);
             }
             label = if label.is_empty() {
                 part
