@@ -12,7 +12,6 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     copy.copy_head = [3; 32];
     copy.offer_head = [4; 32];
     let due = forge::CopyDue::Repair { change: 42, head: [5; 32] };
-    copy.next_offer = 2;
     copy.offer = Some(forge::CopyOffer {
         documents: Some([6; 32]),
         number: 1,
@@ -29,7 +28,22 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
         spend: Some(105),
         prompt: b"Land this? It lands at once. It may spend up to 1.05.".as_slice().into(),
         hook: Some(b"0123456789abcdef0123456789abcdef01234567".as_slice().into()),
+        recipe_digest: None,
     });
+    let mut hand = copy.offer.clone().expect("landing offer");
+    hand.number = 3;
+    hand.commit = [7; 32];
+    hand.way = Some(b"hand-it-over".as_slice().into());
+    hand.recipe = Box::default();
+    hand.recipe_digest = Some([8; 32]);
+    hand.prompt = b"Hand this over? It lands at once. It may spend up to 1.05.".as_slice().into();
+    copy.copy_head = hand.commit;
+    copy.offer_head = hand.commit;
+    copy.offers = Box::new([forge::CopyExitOffer { offer: hand, saves_after: 0 }]);
+    copy.older_offers =
+        Box::new([forge::OlderOffer { number: 2, way: Some(b"hand-it-over".as_slice().into()), landing: false }]);
+    copy.next_offer = 4;
+    copy.tracked_from = 1;
     copy.saved = Some(forge::CopySave { at: Wall::from_nanos(64), outcome: forge::CopyLanding::Moved });
     copy.due = Some(due);
     copy.turn = Some(forge::CopyTurn { attempt: 3, start: Some(due) });

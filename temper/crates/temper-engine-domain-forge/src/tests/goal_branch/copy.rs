@@ -332,6 +332,7 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
             spend: None,
             prompt: Box::new([]),
             hook: None,
+            recipe_digest: None,
         })
     );
     assert_eq!((row.copy_head, row.offer_head, row.next_offer), (TIP, AFTER, 2));
@@ -612,6 +613,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
             spend: None,
             prompt: Box::new([]),
             hook: None,
+            recipe_digest: None,
         });
         row.next_offer = 2;
         let tag = row.repository;

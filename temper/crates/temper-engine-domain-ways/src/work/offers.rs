@@ -365,7 +365,8 @@ pub fn fitting<'a>(catalog: &Catalog<'_>, granted: &'a [Box<[u8]>], command: Com
     fitting.into_boxed()
 }
 
-fn names(catalog: &Catalog<'_>) -> Box<[Box<[u8]>]> {
+#[must_use]
+pub fn names(catalog: &Catalog<'_>) -> Box<[Box<[u8]>]> {
     match catalog {
         Catalog::Own { ways, .. } => ways.offer.clone(),
         Catalog::Stock => {

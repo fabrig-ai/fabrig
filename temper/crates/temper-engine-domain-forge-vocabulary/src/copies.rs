@@ -1,4 +1,4 @@
-//! A holder's durable copy, its latest offer and the facts of a turn (temper/docs/design/domain/copies/README.md, 2).
+//! A holder's durable copy, its offers and the facts of a turn (temper/docs/design/domain/copies/README.md, 2).
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::Wall;
@@ -26,6 +26,7 @@ pub struct CopyView {
     pub saved: Option<CopySaveView>,
     pub conflicts: Box<[Box<[u8]>]>,
     pub offer: Option<CopyOfferView>,
+    pub offers: Box<[CopyOfferView]>,
     pub change: Option<CopyChangeView>,
     pub asks: Box<[CopyAsk]>,
     pub state: CopyState,
@@ -39,11 +40,12 @@ impl CopyView {
             .saturating_add(self.branch.len())
             .saturating_add(size_of_val(self.conflicts.as_ref()))
             .saturating_add(size_of_val(self.asks.as_ref()))
-            .saturating_add(size_of_val(self.exits.as_ref()));
+            .saturating_add(size_of_val(self.exits.as_ref()))
+            .saturating_add(size_of_val(self.offers.as_ref()));
         for path in &self.conflicts {
             size = size.saturating_add(path.len());
         }
-        if let Some(offer) = &self.offer {
+        for offer in self.offer.iter().chain(self.offers.iter()) {
             size = size.saturating_add(offer.title.len());
             if let Some(prompt) = &offer.prompt {
                 size = size.saturating_add(prompt.len());
@@ -154,7 +156,12 @@ pub struct CopyRecord {
     pub offer_head: Commit,
     pub saved: Option<CopySave>,
     pub next_offer: u32,
+    /// The latest landing offer, including the single offer of an older layout.
     pub offer: Option<CopyOffer>,
+    pub offers: Box<[CopyExitOffer]>,
+    pub older_offers: Box<[OlderOffer]>,
+    /// Before this number the old layout kept no way history. Zero means not initialized.
+    pub tracked_from: u32,
     pub change: Option<CopyChange>,
     pub due: Option<CopyDue>,
     pub conflicts: Box<[Box<[u8]>]>,
@@ -163,7 +170,70 @@ pub struct CopyRecord {
     pub turn: Option<CopyTurn>,
 }
 
+/// The way catalogue names at most this many ways in a revision.
+pub const COPY_EXIT_LIMIT: u32 = 16;
+pub const COPY_OFFER_HISTORY: u32 = 256;
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyExitOffer {
+    pub offer: CopyOffer,
+    pub saves_after: u32,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct OlderOffer {
+    pub number: u32,
+    pub way: Option<Box<[u8]>>,
+    /// A re-offer may carry the checked commit to the new landing way.
+    pub landing: bool,
+}
+
 impl CopyRecord {
+    #[must_use]
+    pub fn offer(&self, number: u32) -> Option<&CopyOffer> {
+        if let Some(offer) = &self.offer
+            && offer.number == number
+        {
+            return Some(offer);
+        }
+        for entry in &self.offers {
+            if entry.offer.number == number {
+                return Some(&entry.offer);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn newest_for_way(&self, way: Option<&[u8]>) -> Option<&CopyOffer> {
+        if let Some(offer) = &self.offer
+            && offer.way.as_deref() == way
+        {
+            return Some(offer);
+        }
+        for entry in &self.offers {
+            if entry.offer.way.as_deref() == way {
+                return Some(&entry.offer);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn mutable_offer(&mut self, number: u32) -> Option<&mut CopyOffer> {
+        if let Some(offer) = &mut self.offer
+            && offer.number == number
+        {
+            return Some(offer);
+        }
+        for entry in &mut self.offers {
+            if entry.offer.number == number {
+                return Some(&mut entry.offer);
+            }
+        }
+        None
+    }
+
     #[must_use]
     pub fn new(task: u64, repository: u64, base: Commit) -> Self {
         Self {
@@ -175,6 +245,9 @@ impl CopyRecord {
             saved: None,
             next_offer: 1,
             offer: None,
+            offers: Box::default(),
+            older_offers: Box::default(),
+            tracked_from: 0,
             change: None,
             due: None,
             conflicts: Box::new([]),
@@ -280,6 +353,7 @@ pub struct CopyOffer {
     pub way: Option<Box<[u8]>>,
     pub revision: u64,
     pub recipe: Box<[u8]>,
+    pub recipe_digest: Option<[u8; 32]>,
     pub spend: Option<u64>,
     pub prompt: Box<[u8]>,
     pub hook: Option<Box<[u8]>>,
@@ -344,7 +418,7 @@ pub struct CopyTurn {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CopyWrite {
-    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair>, exit: Option<OfferExit> },
+    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair>, exit: Option<Box<OfferExit>> },
     Rewind { from: Commit, onto: Commit },
 }
 
@@ -353,7 +427,7 @@ pub struct CopyPush {
     pub offer: Option<OfferFacts>,
     pub rewind: bool,
     /// Resolved by the engine at admission, never supplied by the worker.
-    pub exit: Option<OfferExit>,
+    pub exit: Option<Box<OfferExit>>,
 }
 
 /// The exit as read when the checked delivery's write was admitted.
@@ -362,8 +436,11 @@ pub struct OfferExit {
     pub way: Box<[u8]>,
     pub revision: u64,
     pub recipe: Box<[u8]>,
+    pub recipe_digest: Option<[u8; 32]>,
     pub spend: Option<u64>,
     pub prompt: Box<[u8]>,
+    /// The admission catalogue, used to make room if ways have changed.
+    pub offered_ways: Box<[Box<[u8]>]>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

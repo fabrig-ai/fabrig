@@ -1,10 +1,11 @@
-//! Capture a landing exit and its prompt (temper/docs/design/domain/copies/offers.md, 2).
-use super::{ChangeResolving, Unresolved, landing};
+//! Capture a chat exit and its prompt (temper/docs/design/domain/copies/offers.md, 2).
+use super::{ChangeResolving, RECIPE_CHANGE, Resolved, Unresolved, landing};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::spend::SpendAmount;
 use skein_lib::{Decimal, Writer, usize_of};
 use temper_engine_domain_forge_vocabulary::OfferExit;
-use temper_protocol_temper_dir::{Way, WayChange, stock_defaults, write_change};
+use temper_protocol_temper_dir::{Executor, Into, Recipe, Way, WayChange, read_change, stock_defaults, write_change};
+use temper_protocol_ways::judgement::find;
 
 /// Resolve only the exit's starting change, without the chat's start overrides.
 ///
@@ -16,8 +17,7 @@ pub fn capture_landing_exit(
     revision: u64,
     text_bytes: u32,
 ) -> Result<OfferExit, Unresolved> {
-    let start = temper_protocol_ways::judgement::find(&way.tasks, &way.start)
-        .expect("the judged landing exit has its start recipe");
+    let start = find(&way.tasks, &way.start).expect("the judged landing exit has its start recipe");
     let (stock, stock_tasks) = stock_defaults();
     let change = landing::resolve(input, way, start, &stock, &stock_tasks)?;
     let recipe = write_change(&change);
@@ -25,20 +25,112 @@ pub fn capture_landing_exit(
         return Err(Unresolved::TooLarge);
     }
     let spend = start.budget;
-    Ok(OfferExit { way: way.name.clone(), revision, recipe, spend, prompt: landing_offer_prompt(&change, spend) })
+    Ok(OfferExit {
+        way: way.name.clone(),
+        revision,
+        recipe,
+        recipe_digest: None,
+        spend,
+        prompt: landing_offer_prompt(&change, spend),
+        offered_ways: Box::default(),
+    })
+}
+
+/// Pin the resolved recipe graph, not the repository revision that located it.
+///
+/// # Errors
+/// The resolved prompt is too large to keep.
+///
+/// # Panics
+/// `way` and `work` must describe the same judged, resolved work.
+pub fn capture_delegate_exit(way: &Way, work: &Resolved) -> Result<OfferExit, Unresolved> {
+    let start = find(&way.tasks, &way.start).expect("a judged way names a start");
+    let spend = start.budget;
+    let prompt = delegate_offer_prompt(way, start, work, spend);
+    if prompt.len() > 512 {
+        return Err(Unresolved::TooLarge);
+    }
+    let recipes = &work.recipes;
+    let recipe_digest = skein_lib::state_digest(&(&work.start, &recipes.parameters, &recipes.recipes));
+    Ok(OfferExit {
+        way: way.name.clone(),
+        revision: recipes.revision,
+        recipe: Box::default(),
+        recipe_digest: Some(recipe_digest),
+        spend,
+        prompt,
+        offered_ways: Box::default(),
+    })
+}
+
+fn delegate_offer_prompt(way: &Way, start: &Recipe, work: &Resolved, spend: Option<u64>) -> Box<[u8]> {
+    let question =
+        if start.executor == Executor::Gathering { b"Start this milestone?".as_slice() } else { b"Hand this over?" };
+    let mut words = b" It lands ".as_slice();
+    let mut change = base_change(work, &start.name);
+    if change.is_none() {
+        if let Some(goal) = &start.gathers {
+            words = b" Each goal lands ";
+            change = base_change(work, goal);
+        } else if let Executor::Agent { .. } = start.executor {
+            for edge in start.delegates.as_deref().unwrap_or_default() {
+                if let Some(recipe) = find(&way.tasks, &edge.recipe)
+                    && recipe.executor == Executor::Change
+                    && let Some(landing) = base_change(work, &edge.recipe)
+                {
+                    words = b" Its changes land ";
+                    change = Some(landing);
+                    break;
+                }
+            }
+        }
+    }
+    prompt(question, words, change.as_ref(), spend)
+}
+
+fn base_change(work: &Resolved, name: &[u8]) -> Option<WayChange> {
+    for recipe in &work.recipes.recipes {
+        if recipe.name.as_ref() == name {
+            let text = crate::work::change::change_text(&recipe.parameters, RECIPE_CHANGE)?;
+            let change = read_change(text).expect("resolution writes the change text");
+            return if change.into == Into::Base { Some(change) } else { None };
+        }
+    }
+    None
 }
 
 #[must_use]
 pub fn landing_offer_prompt(change: &WayChange, spend: Option<u64>) -> Box<[u8]> {
+    prompt(b"Land this?", b" It lands ", Some(change), spend)
+}
+
+fn prompt(question: &[u8], words: &[u8], change: Option<&WayChange>, spend: Option<u64>) -> Box<[u8]> {
     let mut measure = Writer::measure(usize::MAX);
-    write_prompt(change, spend, &mut measure);
+    write_prompt(question, words, change, spend, &mut measure);
     let mut out = Writer::new(measure.written());
-    write_prompt(change, spend, &mut out);
+    write_prompt(question, words, change, spend, &mut out);
     out.finish()
 }
 
-fn write_prompt(change: &WayChange, spend: Option<u64>, out: &mut Writer) {
-    put(out, b"Land this? It lands ");
+fn write_prompt(question: &[u8], words: &[u8], change: Option<&WayChange>, spend: Option<u64>, out: &mut Writer) {
+    put(out, question);
+    if let Some(change) = change {
+        put(out, words);
+        write_waits(change, out);
+    } else {
+        put(out, b" It lands nothing by itself");
+    }
+    put(out, b".");
+    if let Some(spend) = spend {
+        put(out, b" It may spend up to ");
+        for part in SpendAmount::of(spend).parts() {
+            put(out, part);
+        }
+        put(out, b".");
+    }
+}
+
+fn write_waits(change: &WayChange, out: &mut Writer) {
     let mut separator = b"".as_slice();
     for (required, words) in
         [(change.landing.ci, b"after CI".as_slice()), (change.landing.up_to_date, b"once up to date".as_slice())]
@@ -75,14 +167,6 @@ fn write_prompt(change: &WayChange, spend: Option<u64>, out: &mut Writer) {
     }
     if separator.is_empty() {
         put(out, b"at once");
-    }
-    put(out, b".");
-    if let Some(spend) = spend {
-        put(out, b" It may spend up to ");
-        for part in SpendAmount::of(spend).parts() {
-            put(out, part);
-        }
-        put(out, b".");
     }
 }
 

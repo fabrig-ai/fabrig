@@ -21,17 +21,24 @@ const CHAT_HEAD: &str = "offer = ['way']\n[chat]\nexecutor = { agent = 'guide' }
 fn exits_keep_offer_order_and_the_ways_words() {
     let [land, hand, mile] = stock_ways() else { panic!("one landing exit and two direct starts") };
     let stock = [land, hand, mile].map(|file| read_way(file.name, file.text).expect("stock way reads"));
-    assert_eq!(stock.each_ref().map(exit_kind), [Some(ExitKind::Landing), None, None]);
+    let stock = exits(&stock);
+    let [land, hand, mile] = stock.as_ref() else { panic!("the stock has three exits") };
     assert_eq!(
-        exits(&stock).as_ref(),
-        [Exit {
+        land,
+        &Exit {
             name: b"land".as_slice().into(),
             headline: b"Land what you and the agent made".as_slice().into(),
             line: Some(b"The change you made together, checked by CI, lands in main.".as_slice().into()),
             kind: ExitKind::Landing,
             takes: Box::new([Take::Diff]),
-        }]
+        }
     );
+    for (exit, name) in [(hand, b"hand-it-over".as_slice()), (mile, b"milestone")] {
+        assert_eq!(
+            (exit.name.as_ref(), exit.kind, exit.takes.as_ref()),
+            (name, ExitKind::Delegate, &[Take::Words, Take::Documents][..])
+        );
+    }
 
     let own = read_way(b"ship", format!("{HEAD}takes = ['diff']\n{HANDED}").as_bytes()).expect("a renamed exit reads");
     assert_eq!(exit_kind(&own), Some(ExitKind::Landing));

@@ -10,6 +10,10 @@ use temper_protocol_worker_wire::v1 as wire;
 #[path = "copies/exits.rs"]
 mod exits;
 
+#[path = "copies/multiple.rs"]
+mod multiple;
+pub(crate) use multiple::seeded_multiple_exits;
+
 const CHANNEL: Token = Token::new(7);
 const REPO_PATH: &[u8] = b"org/repo";
 
@@ -200,7 +204,8 @@ fn deliver_as(world: &mut World, run: &engine::Assignment, commit: u64, facts: w
         world.external_at(
             REPO_PATH,
             1,
-            raw::Op::Git(raw::Git::Push { branch: branch.into(), commit, expected: Some(expected) })
+            // Like the worker, lease the offer even when the copy has replayed onto another base.
+            raw::Op::Git(raw::Git::PushWithLease { branch: branch.into(), commit, expected })
         ),
         raw::Answer::Pushed(raw::Pushed::Pushed)
     );

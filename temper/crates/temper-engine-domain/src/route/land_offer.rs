@@ -54,7 +54,7 @@ pub(super) fn admitted(
         }
     };
     let Selected { offer, repair } = selected;
-    match check_exit(domain, env, decision, call.project, &offer.offer) {
+    match check_exit(domain, env, decision, call.project, person, &offer.offer) {
         ExitCheck::Stale { reason, replacement } => {
             domain.forge.refuse_stale_offer(&judge, request, token, retention, call, reason, replacement, &mut out);
         }
@@ -224,17 +224,18 @@ fn select(
         return Err(No::NotRequester { person: requester });
     }
     let copy = copy.ok_or(No::NoOffer)?;
-    let offer = copy.offer.as_ref().ok_or(No::NoOffer)?;
-    if call.offer == 0 || call.offer > offer.number {
-        return Err(No::NoOffer);
-    }
-    if call.offer < offer.number || offer.state == forge::CopyOfferState::Superseded {
-        return Err(No::Superseded { newest: offer.number });
-    }
+    let Some(offer) = copy.offer(call.offer) else {
+        return Err(missing_offer(copy, call.offer));
+    };
     match offer.state {
         forge::CopyOfferState::Retired => return Err(No::Retired),
         forge::CopyOfferState::Landed => return Err(No::Landed),
-        forge::CopyOfferState::Standing | forge::CopyOfferState::Superseded => {}
+        forge::CopyOfferState::Superseded => return Err(No::Superseded { newest: offer.number }),
+        forge::CopyOfferState::Standing => {}
+    }
+    // Delegate acceptance replaces this refusal, not the landing builder below.
+    if offer.recipe_digest.is_some() {
+        return Err(No::DelegateNotAccepted);
     }
     let repair = if let Some(change) = copy.change
         && !change.landed
@@ -250,6 +251,35 @@ fn select(
     Ok(Selected { offer, repair })
 }
 
+fn missing_offer(copy: &forge::CopyRecord, number: u32) -> forge::LandRefusal {
+    use forge::LandRefusal as No;
+    if number == 0 {
+        return No::NoOffer;
+    }
+    for old in &copy.older_offers {
+        if old.number == number {
+            if let Some(newest) = copy.newest_for_way(old.way.as_deref()) {
+                return No::Superseded { newest: newest.number };
+            }
+            if old.landing
+                && let Some(newest) = &copy.offer
+            {
+                // A code re-offer may have changed the landing way's name.
+                return No::Superseded { newest: newest.number };
+            }
+            return No::NoOffer;
+        }
+    }
+    if let Some(newest) = &copy.offer
+        && number < newest.number
+        && (copy.tracked_from == 0 || number < copy.tracked_from)
+    {
+        // The earlier single-slot layout did not keep superseded offers by number.
+        return No::Superseded { newest: newest.number };
+    }
+    No::NoOffer
+}
+
 enum ExitCheck {
     Kept,
     Unread,
@@ -261,6 +291,7 @@ fn check_exit(
     env: &Env<Limits>,
     decision: &mut Decision,
     project: u32,
+    person: u64,
     offer: &forge::CopyOffer,
 ) -> ExitCheck {
     let Some(way) = &offer.way else { return ExitCheck::Kept }; // The old Pair has no exit to re-read.
@@ -271,7 +302,7 @@ fn check_exit(
             let Ok(current) = select_exit(&catalog, Some(way)) else { return ExitCheck::Unread };
             let origin = catalog.origin();
             let revision = origin.revision;
-            let Ok(current) = work::capture_exit(domain, env, decision, project, origin, &current) else {
+            let Ok(current) = work::capture_exit(domain, env, decision, project, person, origin, current) else {
                 return ExitCheck::Unread;
             };
             if current.recipe == offer.recipe && current.spend == offer.spend {
@@ -292,7 +323,7 @@ fn check_exit(
     }
     let reason = forge::LandRefusal::WayNotExit { way: way.clone(), exits: names.into_boxed(), again: None };
     let replacement = match select_exit(&catalog, None) {
-        Ok(current) => work::capture_exit(domain, env, decision, project, catalog.origin(), &current).ok(),
+        Ok(current) => work::capture_exit(domain, env, decision, project, person, catalog.origin(), current).ok(),
         Err(_) => None,
     };
     ExitCheck::Stale { reason, replacement }
@@ -350,6 +381,7 @@ mod tests {
                 spend: None,
                 prompt: Box::new([]),
                 hook: None,
+                recipe_digest: None,
             });
             if busy {
                 row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });

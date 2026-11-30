@@ -2,7 +2,7 @@
 pub(crate) mod landing;
 pub use landing::{ChangeResolving, CharterNames, loosens};
 mod offer;
-pub use offer::{capture_landing_exit, landing_offer_prompt};
+pub use offer::{capture_delegate_exit, capture_landing_exit, landing_offer_prompt};
 mod template;
 pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE, gate_charter};
 

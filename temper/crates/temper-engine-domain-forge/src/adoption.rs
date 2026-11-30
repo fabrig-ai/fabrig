@@ -152,7 +152,7 @@ impl Domain {
             return;
         }
         let again = match replacement {
-            Some(exit) => super::domain::copy_branch::reoffer(self, call.task, exit, out),
+            Some(exit) => super::domain::copy_branch::reoffer(self, call.task, call.offer, exit, out),
             None => None,
         };
         let number = Decimal::of(u64::from(call.offer));
@@ -188,7 +188,8 @@ impl Domain {
             | crate::LandRefusal::Retired
             | crate::LandRefusal::Landed
             | crate::LandRefusal::Busy { .. }
-            | crate::LandRefusal::HeadMoved { .. } => {
+            | crate::LandRefusal::HeadMoved { .. }
+            | crate::LandRefusal::DelegateNotAccepted => {
                 unreachable!("only a stale exit can be offered again")
             }
         };

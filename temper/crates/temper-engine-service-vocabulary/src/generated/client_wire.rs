@@ -1089,6 +1089,7 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge::LandRefusal) -
                 None => None,
             }
         }),
+        temper_engine_domain_forge::LandRefusal::DelegateNotAccepted => temper_client_protocol_wire::v1::LandRefusal::DelegateNotAccepted,
     })
 }
 
@@ -2315,7 +2316,7 @@ pub fn copy_ask_to_record(value: &temper_engine_domain_forge::CopyAsk) -> temper
 }
 
 pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Result<temper_client_protocol_wire::v1::CopyAnswer, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009 } = value;
+    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010 } = value;
     Ok(temper_client_protocol_wire::v1::CopyAnswer {
         branch: field_000000.clone(),
         head: *field_000001,
@@ -2368,6 +2369,16 @@ pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Re
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
                 let converted = chat_exit_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        offers: {
+            let source = field_000010;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_ANSWER_OFFERS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = standing_offer_to_record(item);
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated

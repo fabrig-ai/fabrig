@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xd9, 0x3c, 0x64, 0xf0, 0x8f, 0x24, 0x9c, 0x34, 0x25, 0x4b, 0x16, 0xbf, 0x3d, 0x84, 0x02, 0xca, 0x88, 0x62, 0x7a,
-    0xa6, 0xeb, 0x05, 0xfc, 0x76, 0x0a, 0x34, 0x8a, 0x5b, 0xbb, 0x8b, 0x7d, 0xad,
+    0x67, 0x9f, 0x38, 0x3d, 0xa9, 0x17, 0xca, 0xd4, 0xdd, 0x17, 0xb4, 0xa0, 0x87, 0x30, 0x2c, 0xf7, 0xd5, 0x84, 0x2c,
+    0x9c, 0x51, 0x8c, 0x38, 0x91, 0x81, 0x32, 0x98, 0x82, 0x43, 0x4d, 0x11, 0x16,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -227,6 +227,7 @@ pub struct Limits {
     pub copy_answer_conflicts_item: u32,
     pub copy_answer_asks: u32,
     pub copy_answer_exits: u32,
+    pub copy_answer_offers: u32,
     pub documents_summary_reference: u32,
     pub linked_document_name: u32,
     pub linked_document_bytes: u32,
@@ -615,6 +616,7 @@ pub const CEILINGS: Limits = Limits {
     copy_answer_conflicts_item: 4_096,
     copy_answer_asks: 2,
     copy_answer_exits: 64,
+    copy_answer_offers: 16,
     documents_summary_reference: 1_024,
     linked_document_name: 128,
     linked_document_bytes: 65_536,
@@ -1003,6 +1005,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_answer_conflicts_item",
     "copy_answer_asks",
     "copy_answer_exits",
+    "copy_answer_offers",
     "documents_summary_reference",
     "linked_document_name",
     "linked_document_bytes",
@@ -1395,6 +1398,7 @@ impl Limits {
             self.copy_answer_conflicts_item,
             self.copy_answer_asks,
             self.copy_answer_exits,
+            self.copy_answer_offers,
             self.documents_summary_reference,
             self.linked_document_name,
             self.linked_document_bytes,
@@ -1788,6 +1792,7 @@ impl Limits {
             copy_answer_conflicts_item: self.copy_answer_conflicts_item.min(most),
             copy_answer_asks: self.copy_answer_asks.min(most),
             copy_answer_exits: self.copy_answer_exits.min(most),
+            copy_answer_offers: self.copy_answer_offers.min(most),
             documents_summary_reference: self.documents_summary_reference.min(most),
             linked_document_name: self.linked_document_name.min(most),
             linked_document_bytes: self.linked_document_bytes.min(most),
@@ -2178,6 +2183,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_ANSWER_CONFLICTS,
     paths::COPY_ANSWER_ASKS,
     paths::COPY_ANSWER_EXITS,
+    paths::COPY_ANSWER_OFFERS,
     paths::DOCUMENTS_SUMMARY_REFERENCE,
     paths::LINKED_DOCUMENT_NAME,
     paths::LINKED_DOCUMENT_BYTES,
@@ -3427,6 +3433,7 @@ pub mod paths {
     pub const COPY_ANSWER_ASKS: Path = Path::new("CopyAnswer.asks");
     pub const COPY_ANSWER_STATE: Path = Path::new("CopyAnswer.state");
     pub const COPY_ANSWER_EXITS: Path = Path::new("CopyAnswer.exits");
+    pub const COPY_ANSWER_OFFERS: Path = Path::new("CopyAnswer.offers");
     pub const COPY_ANSWER_VERSION: Path = Path::new("CopyAnswer (version)");
     pub const COPY_ANSWER_TAIL: Path = Path::new("CopyAnswer (tail)");
     pub const DOCUMENTS_SUMMARY_REFERENCE: Path = Path::new("DocumentsSummary.reference");
@@ -14292,6 +14299,7 @@ pub enum LandRefusal {
     HeadMoved(CopyBusy),
     WayNotExit(WayNotExit),
     RecipeChanged(RecipeChanged),
+    DelegateNotAccepted,
 }
 
 // Record: LandRefusal.
@@ -14308,7 +14316,8 @@ impl LandRefusal {
         skein_codec::bounds::Node::Named("CopyBusy"),
         skein_codec::bounds::Node::Named("WayNotExit"),
         skein_codec::bounds::Node::Named("RecipeChanged"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -14349,6 +14358,7 @@ impl Record for LandRefusal {
             Self::HeadMoved(value) => { field::put(out, &[8], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
             Self::WayNotExit(value) => { field::put(out, &[9], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
             Self::RecipeChanged(value) => { field::put(out, &[10], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::DelegateNotAccepted => field::put(out, &[11], paths::LAND_REFUSAL_TAG),
         }
     }
 
@@ -14366,7 +14376,8 @@ impl Record for LandRefusal {
             8 => Ok(Self::HeadMoved(CopyBusy::read(limits, reader)?)),
             9 => Ok(Self::WayNotExit(WayNotExit::read(limits, reader)?)),
             10 => Ok(Self::RecipeChanged(RecipeChanged::read(limits, reader)?)),
-            11..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            11 => Ok(Self::DelegateNotAccepted),
+            12..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -25838,6 +25849,7 @@ pub struct CopyAnswer {
     pub asks: List<CopyAsk>,
     pub state: CopyState,
     pub exits: List<ChatExit>,
+    pub offers: List<StandingOffer>,
 }
 
 // Record: CopyAnswer.
@@ -25859,11 +25871,13 @@ impl CopyAnswer {
         skein_codec::bounds::Node::Named("CopyState"),
         skein_codec::bounds::Node::Named("ChatExit"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_answer_exits), item: 14, size: size_of::<ChatExit>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 4, 6, 8, 10, 12, 13, 15] },
+        skein_codec::bounds::Node::Named("StandingOffer"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_answer_offers), item: 16, size: size_of::<StandingOffer>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 4, 6, 8, 10, 12, 13, 15, 17] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 194;
+    pub const ENCODED_AT_ZERO: u64 = 198;
 }
 
 impl Record for CopyAnswer {
@@ -25899,6 +25913,7 @@ impl Record for CopyAnswer {
         field::write(field::Sequence { limit: limits.copy_answer_asks.min(CEILINGS.copy_answer_asks), minimum: 20, item: field::Nested }, &self.asks, limits, out, paths::COPY_ANSWER_ASKS)?;
         field::write(field::Nested, &self.state, limits, out, paths::COPY_ANSWER_STATE)?;
         field::write(field::Sequence { limit: limits.copy_answer_exits.min(CEILINGS.copy_answer_exits), minimum: 14, item: field::Nested }, &self.exits, limits, out, paths::COPY_ANSWER_EXITS)?;
+        field::write(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 47, item: field::Nested }, &self.offers, limits, out, paths::COPY_ANSWER_OFFERS)?;
         Ok(())
     }
 
@@ -25915,6 +25930,7 @@ impl Record for CopyAnswer {
             asks: field::read(field::Sequence { limit: limits.copy_answer_asks.min(CEILINGS.copy_answer_asks), minimum: 20, item: field::Nested }, limits, reader, paths::COPY_ANSWER_ASKS)?,
             state: field::read(field::Nested, limits, reader, paths::COPY_ANSWER_STATE)?,
             exits: field::read(field::Sequence { limit: limits.copy_answer_exits.min(CEILINGS.copy_answer_exits), minimum: 14, item: field::Nested }, limits, reader, paths::COPY_ANSWER_EXITS)?,
+            offers: field::read(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 47, item: field::Nested }, limits, reader, paths::COPY_ANSWER_OFFERS)?,
         })
     }
 }
@@ -25997,7 +26013,7 @@ impl TaskDetailsAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 245;
+    pub const ENCODED_AT_ZERO: u64 = 249;
 }
 
 impl Record for TaskDetailsAnswer {
@@ -40769,6 +40785,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_answer_conflicts_item,
     CEILINGS.copy_answer_asks,
     CEILINGS.copy_answer_exits,
+    CEILINGS.copy_answer_offers,
     CEILINGS.documents_summary_reference,
     CEILINGS.linked_document_name,
     CEILINGS.linked_document_bytes,

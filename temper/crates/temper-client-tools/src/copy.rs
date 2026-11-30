@@ -26,7 +26,7 @@ pub(super) fn watch(task: u64) -> Watchable {
 
 pub(super) fn offered(record: &Family) -> bool {
     let Some(copy) = watched_copy(record) else { return false };
-    copy.offer.is_some()
+    copy.offer.is_some() || !copy.offers.is_empty()
 }
 
 fn watched_copy(record: &Family) -> Option<w::CopyAnswer> {
@@ -90,7 +90,9 @@ fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
     for exit in &copy.exits {
         exit_text(exit, out);
     }
-    offer_text(copy.offer.as_ref(), out);
+    for offer in copy.offer.iter().chain(copy.offers.iter()) {
+        offer_text(offer, out);
+    }
     if let Some(change) = &copy.change {
         out.put(b"change: task ");
         out.number(change.task);
@@ -166,7 +168,7 @@ fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
     out.array_end();
     out.key(b"offers");
     out.array_start();
-    if let Some(offer) = &copy.offer {
+    for offer in copy.offer.iter().chain(copy.offers.iter()) {
         offer_json(offer, out);
     }
     out.array_end();
@@ -359,8 +361,7 @@ fn take(take: &w::ExitTake) -> &'static [u8] {
     }
 }
 
-fn offer_text(offer: Option<&w::StandingOffer>, out: &mut Text) {
-    let Some(offer) = offer else { return };
+fn offer_text(offer: &w::StandingOffer, out: &mut Text) {
     out.put(b"offer ");
     out.number(u64::from(offer.number));
     if let Some(way) = &offer.way {

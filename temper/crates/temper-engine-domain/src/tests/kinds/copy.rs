@@ -210,6 +210,7 @@ fn paired_in(root: (Domain, Env<RootLimits>), role: Option<Role>, text: &[u8]) -
         spend: None,
         prompt: Box::new([]),
         hook: None,
+        recipe_digest: None,
     });
     row.change = Some(forge::CopyChange { task: change, offer: 1, landed: false, onto: None, commit: Some(BASE) });
     row.conflicts = Box::new([b"src/button.rs".as_slice().into()]);

@@ -7,8 +7,7 @@ use crate::wire::{Answer, Asking};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use temper_engine_domain_ways::work::offers::select_exit;
-use temper_engine_domain_ways::work::{Refusal, tool_refusal_words, unresolved};
-use temper_protocol_temper_dir::{ExitKind, exit_kind};
+use temper_engine_domain_ways::work::{Refusal, tool_refusal_words};
 
 #[derive(Hash, Debug)]
 pub(crate) struct Claim {
@@ -273,7 +272,7 @@ fn offer_exit(
     decision: &mut Decision,
     task: u64,
     way: Option<&[u8]>,
-) -> Result<Option<forge::OfferExit>, Box<[u8]>> {
+) -> Result<Option<Box<forge::OfferExit>>, Box<[u8]>> {
     let Some(record) = domain.core().work(task) else { return Ok(None) };
     if record.name.as_ref() != b"chat" {
         return Ok(None); // The old Pair's work keeps its own offers recipe.
@@ -289,12 +288,12 @@ fn offer_exit(
         Ok(way) => way,
         Err(why) => return Err(tool_refusal_words(why)),
     };
-    if exit_kind(&way) != Some(ExitKind::Landing) {
-        return Err(b"this build cannot offer for a delegate exit".as_slice().into());
-    }
-    match work::capture_exit(domain, env, decision, project, catalogue.origin(), &way) {
-        Ok(exit) => Ok(Some(exit)),
-        Err(why) => Err(unresolved(why)),
+    let Some(person) = super::super::decided::person(domain, task) else {
+        return Err(b"this chat has no person requester".as_slice().into());
+    };
+    match work::capture_exit(domain, env, decision, project, person, catalogue.origin(), way) {
+        Ok(exit) => Ok(Some(Box::new(exit))),
+        Err(why) => Err(tool_refusal_words(why)),
     }
 }
 

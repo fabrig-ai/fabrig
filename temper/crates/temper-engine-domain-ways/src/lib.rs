@@ -17,8 +17,8 @@ pub use path::cards::role_card;
 pub use path::*;
 pub use resolving::{
     ChangeResolving, CharterNames, RECIPE_CHANGE, RECIPE_LLM, RECIPE_OFFERS, Resolved, Resolving, Unresolved,
-    WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues, capture_landing_exit, landing_offer_prompt, loosens, resolve,
-    resolve_chat,
+    WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues, capture_delegate_exit, capture_landing_exit,
+    landing_offer_prompt, loosens, resolve, resolve_chat,
 };
 pub use ways::*;
 pub use words::{can, cut_on_word, first_sentence, role_who};

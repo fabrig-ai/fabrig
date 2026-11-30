@@ -121,7 +121,7 @@ pub(super) fn offer_write(world: &mut World, attempt: u64, commit: u64, exit: Op
     let expected = world.branch(OFFER);
     let facts = top::CopyPush {
         rewind: false,
-        exit,
+        exit: exit.map(Box::new),
         offer: Some(top::OfferFacts {
             way: None,
             hook: None,
@@ -156,6 +156,56 @@ fn an_offer_whose_push_did_not_land_is_dropped_on_readback() {
     assert_eq!((row.copy_head, row.offer_head), (tip, tip));
     let offer = row.offer.as_ref().expect("the later offer landed");
     assert_eq!((row.next_offer, offer.number, offer.commit), (2, 1, tip));
+}
+
+#[test]
+fn settled_deliveries_keep_the_other_exits_at_their_commits() {
+    let mut world = held_world(World::new(HOLDER));
+    let mut commits = Vec::new();
+    for (attempt, way, digest) in [
+        (1, b"land".as_slice(), None),
+        (2, b"hand-it-over".as_slice(), Some([9; 32])),
+        (3, b"milestone".as_slice(), Some([10; 32])),
+        (4, b"hand-it-over".as_slice(), Some([9; 32])),
+    ] {
+        claim(&mut world, attempt);
+        world.push_attempt(&ref_name(COPY), (HOLDER, attempt), COPY, b"file", &attempt.to_be_bytes());
+        let commit = world.branch(COPY);
+        let write = offer_write(
+            &mut world,
+            attempt,
+            commit,
+            Some(top::OfferExit {
+                way: way.into(),
+                revision: 3,
+                recipe: Box::default(),
+                recipe_digest: digest,
+                spend: Some(105),
+                prompt: b"A prompt kept by the admission".as_slice().into(),
+                offered_ways: Box::default(),
+            }),
+        );
+        assert_eq!(world.external(write, 1), raw::Answer::Pushed(raw::Pushed::Pushed));
+        finish_turn(&mut world, attempt);
+        assert_eq!(world.branch(OFFER), commit);
+        let id = translate::commit(commit);
+        assert_eq!(world.domain().copy(HOLDER).unwrap().offer_head, id);
+        commits.push(id);
+    }
+    let row = world.domain().copy(HOLDER).unwrap();
+    assert_eq!(row.next_offer, 5);
+    for (number, index, digest) in [(1, 0, None), (3, 2, Some([10; 32])), (4, 3, Some([9; 32]))] {
+        let offer = row.offer(number).expect("standing whole offer");
+        assert_eq!(
+            (offer.commit, offer.state, offer.recipe_digest, offer.spend),
+            (commits[index], top::CopyOfferState::Standing, digest, Some(105))
+        );
+    }
+    assert!(row.offer(2).is_none());
+    assert_eq!(
+        row.older_offers.as_ref(),
+        [top::OlderOffer { number: 2, way: Some(b"hand-it-over".as_slice().into()), landing: false }]
+    );
 }
 
 const CHANGE: u64 = 73;

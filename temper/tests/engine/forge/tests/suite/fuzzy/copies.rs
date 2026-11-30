@@ -37,6 +37,8 @@ fn revise(world: &mut World, ci: bool) -> top::OfferExit {
                 recipe: recipe.into_bytes().into_boxed_slice(),
                 spend: None,
                 prompt: prompt.into(),
+                recipe_digest: None,
+                offered_ways: Box::default(),
             };
         }
     }

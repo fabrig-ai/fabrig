@@ -96,11 +96,13 @@ record CopyRepair = d::CopyRepair
 enum CopyOfferState = d::CopyOfferState
 record Documents = d::Documents
 record CopyOffer = d::CopyOffer
+record CopyExitOffer = d::CopyExitOffer
+record OlderOffer = d::OlderOffer
 record CopyChange = d::CopyChange
 record CopyReplay
 enum CopyDue = d::CopyDue
 record CopyTurn = d::CopyTurn
-record CopyRecord = d::CopyRecord { conflicts slice, asks slice }
+record CopyRecord = d::CopyRecord { conflicts slice, asks slice, offers slice, older_offers slice }
 record LimitHold = d::LimitHold { at via s::wall }
 record LandingsTopic
 record CiTopic
@@ -714,8 +716,8 @@ record WriteEntry
 enum WriteSender = wr::Sender
 enum WriteState = wr::WriteState
 record OfferFacts = d::OfferFacts
-record OfferExit = d::OfferExit
-record CopyWriteOffer
+record OfferExit = d::OfferExit { offered_ways slice }
+record CopyWriteOffer { exit boxed }
 enum CopyWrite = d::CopyWrite
 enum DocumentEdit = d::DocumentEdit
 record EditedDocument = d::EditedDocument

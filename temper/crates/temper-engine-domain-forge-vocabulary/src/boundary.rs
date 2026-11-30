@@ -843,6 +843,7 @@ pub enum LandRefusal {
     HeadMoved { change: u64 },
     WayNotExit { way: Box<[u8]>, exits: Box<[Box<[u8]>]>, again: Option<u32> },
     RecipeChanged { way: Box<[u8]>, offered_revision: u64, current_revision: u64, again: Option<u32> },
+    DelegateNotAccepted,
 }
 
 /// The repository facts shown by the adoption's terminal (client/forge/records.md).

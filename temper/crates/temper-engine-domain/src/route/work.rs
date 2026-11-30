@@ -143,7 +143,7 @@ fn root_member(
 ) -> Result<Member, Refusal> {
     let person = selection.person;
     let chat = call.command == Command::Chat;
-    let resolved = resolution(domain, env, decision, call.project, selection, &call.values)?;
+    let resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     if call.values.priority.is_some() && call.command != Command::Change && recipe.template.tracked.is_none() {
         if chat {
@@ -233,19 +233,40 @@ pub(super) fn capture_exit(
     env: &Env<Limits>,
     decision: &mut Decision,
     project: u32,
+    person: u64,
     origin: Origin,
-    way: &Way,
-) -> Result<forge::OfferExit, temper_engine_domain_ways::Unresolved> {
-    forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
-    let bindings = charter_bindings(domain, project, origin.revision);
-    let input = temper_engine_domain_ways::ChangeResolving {
-        ways: origin.ways.as_deref(),
-        stock: origin.ways.is_none(),
-        questions: questions(domain, project),
-        values: &WorkValues::EMPTY,
-        charters: bindings.names(),
+    way: Way,
+) -> Result<forge::OfferExit, Refusal> {
+    let offered_ways = match &origin.ways {
+        Some(ways) => ways.offer.clone(),
+        None => {
+            temper_engine_domain_ways::work::offers::names(&temper_engine_domain_ways::work::offers::Catalog::Stock)
+        }
     };
-    temper_engine_domain_ways::capture_landing_exit(&input, way, origin.revision, env.limits.tasks.spec_bytes)
+    let exit = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
+        forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
+        let bindings = charter_bindings(domain, project, origin.revision);
+        let input = temper_engine_domain_ways::ChangeResolving {
+            ways: origin.ways.as_deref(),
+            stock: origin.ways.is_none(),
+            questions: questions(domain, project),
+            values: &WorkValues::EMPTY,
+            charters: bindings.names(),
+        };
+        temper_engine_domain_ways::capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes)
+    } else {
+        let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None };
+        let resolved = resolution(domain, env, decision, project, &selection, &WorkValues::EMPTY)?;
+        let StartRecipe::Way(way) = &selection.start else { unreachable!("a delegate exit is a way") };
+        temper_engine_domain_ways::capture_delegate_exit(way, &resolved)
+    };
+    match exit {
+        Ok(mut exit) => {
+            exit.offered_ways = offered_ways;
+            Ok(exit)
+        }
+        Err(why) => Err(Refusal::Unresolved(why)),
+    }
 }
 
 pub(super) fn questions(domain: &Domain, project: u32) -> method::Questions {
@@ -260,12 +281,12 @@ fn resolution(
     env: &Env<Limits>,
     decision: &mut Decision,
     project: u32,
-    selection: Selection<'_>,
+    selection: &Selection<'_>,
     values: &WorkValues,
 ) -> Result<Resolved, Refusal> {
     let Selection { person, start, origin: Origin { revision, source, ways }, grant } = selection;
-    forge_route::project_charters::ensure(domain, env, decision, project, revision);
-    let bindings = charter_bindings(domain, project, revision);
+    forge_route::project_charters::ensure(domain, env, decision, project, *revision);
+    let bindings = charter_bindings(domain, project, *revision);
     let names = bindings.names();
     let engine = domain.engine.core();
     let mut shapes = List::with_capacity(3);
@@ -282,7 +303,7 @@ fn resolution(
         return Err(words(b"the deployment lacks the chat, goal or milestone template"));
     }
     let classes = domain.forge.project_classes(project);
-    let name = match &start {
+    let name = match start {
         StartRecipe::Way(way) => &way.name,
         StartRecipe::Chat(chat) => &chat.name,
     };
@@ -290,8 +311,8 @@ fn resolution(
         ways: ways.as_deref(),
         stock: ways.is_none(),
         name: name.clone(),
-        source,
-        revision,
+        source: source.clone(),
+        revision: *revision,
         questions: questions(domain, project),
         classes: &classes,
         values,
@@ -300,10 +321,10 @@ fn resolution(
         deployment: names.deployment,
         shapes: shapes.as_slice(),
         text_bytes: env.limits.tasks.spec_bytes,
-        requester: tasks::PersonAddress::Person(person),
+        requester: tasks::PersonAddress::Person(*person),
         forge: domain.config.forge_connector,
     };
-    let resolved = match &start {
+    let resolved = match start {
         StartRecipe::Way(way) => resolve(&input, way),
         StartRecipe::Chat(chat) => resolve_chat(&input, chat),
     };
@@ -315,7 +336,7 @@ fn resolution(
         return Err(Refusal::Approval(why));
     }
     if let Some(grant) = grant
-        && let StartRecipe::Way(way) = &start
+        && let StartRecipe::Way(way) = start
         && let Some(why) = temper_engine_domain_ways::loosens(&input, way, grant)
     {
         return Err(Refusal::Words(why));
@@ -387,7 +408,7 @@ fn moving(
     let values = landing_values(&held.parameters)?;
     let origin = catalog.origin();
     let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None };
-    let resolved = resolution(domain, env, decision, project, selection, &values)?;
+    let resolved = resolution(domain, env, decision, project, &selection, &values)?;
     Ok(Box::new(resolved.recipes))
 }
 

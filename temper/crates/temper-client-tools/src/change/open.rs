@@ -586,6 +586,10 @@ fn accept_words(why: &w::LandRefused, project: &[u8], out: &mut Text) {
             named_number(out, b"offer ", offer);
             out.put(b" is retired: its base moved");
         }
+        w::LandRefusal::DelegateNotAccepted => {
+            named_number(out, b"offer ", offer);
+            out.put(b" is a delegate exit's offer and isn't accepted by this build yet");
+        }
         w::LandRefusal::Landed => {
             named_number(out, b"offer ", offer);
             out.put(b" has landed");

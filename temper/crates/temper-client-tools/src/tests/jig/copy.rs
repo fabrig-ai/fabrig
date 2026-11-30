@@ -20,6 +20,7 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
         *byte = digit;
     }
     w::CopyAnswer {
+        offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),
         head,
         base,
@@ -44,6 +45,51 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
             takes: List::from_boxed(Box::new([w::ExitTake::Diff])),
         }])),
         state: w::CopyState::AsksYou,
+    }
+}
+
+fn handover() -> w::StandingOffer {
+    w::StandingOffer {
+        number: 3,
+        way: Some(b"hand-it-over".as_slice().into()),
+        commit: [0x12; 32],
+        documents: Some([0x34; 32]),
+        title: b"Hand off receipts".as_slice().into(),
+        saves_after: 0,
+        prompt: Some(b"Hand this over? It lands after CI.".as_slice().into()),
+    }
+}
+
+#[test]
+fn task_show_renders_each_standing_offer_in_text_and_json() {
+    let mut copy = copy_record(w::CopySaveOutcome::Landed);
+    let milestone = w::StandingOffer {
+        number: 4,
+        way: Some(b"milestone".as_slice().into()),
+        commit: [0x56; 32],
+        documents: None,
+        title: b"Split the work".as_slice().into(),
+        saves_after: 2,
+        prompt: Some(b"Start this milestone? Each goal lands at once.".as_slice().into()),
+    };
+    copy.offers = List::from_boxed(Box::new([handover(), milestone]));
+    for (json, fragments) in [
+        (false, [
+            b"offer 2 for land: 1a2b3c4".as_slice(),
+            b"offer 3 for hand-it-over: 1212121 \"Hand off receipts\", 0 saves after it, Hand this over? It lands after CI.; documents: 3434343434343434343434343434343434343434343434343434343434343434",
+            b"offer 4 for milestone: 5656565 \"Split the work\", 2 saves after it, Start this milestone? Each goal lands at once.",
+        ]),
+        (true, [
+            br#""number":2,"way":"land""#.as_slice(),
+            br#""number":3,"way":"hand-it-over","commit":"1212121212121212121212121212121212121212121212121212121212121212","title":"Hand off receipts","saves_after":0,"prompt":"Hand this over? It lands after CI.","documents":"3434343434343434343434343434343434343434343434343434343434343434""#,
+            br#""number":4,"way":"milestone","commit":"5656565656565656565656565656565656565656565656565656565656565656","title":"Split the work","saves_after":2,"prompt":"Start this milestone? Each goal lands at once.","documents":null"#,
+        ]),
+    ] {
+        let mut root = task_show(page(Some(&copy)), json);
+        let answer = root.answer(root.next).expect("task and copy");
+        for words in fragments {
+            assert!(skein_lib::bytes::find(&answer.stdout, words).is_some(), "{answer:?}");
+        }
     }
 }
 
@@ -224,18 +270,19 @@ fn parked_copy_read(copy: Option<&w::CopyAnswer>) -> Box<[u8]> {
 }
 
 #[test]
-fn offered_wait_answers_on_the_standing_copy_offer() {
+fn offered_wait_answers_on_a_standing_delegate_offer() {
     let (mut root, call) = f::plain_wait(UNTIL_OFFERED);
     root.deliver_subject(&f::task_watch(), f::parked());
     deliver_copy(&mut root, Some(&watched_record(false)));
     assert!(root.answer(call).is_none(), "a parked chat is not yet offered");
 
-    let copy = watched_record(true);
+    let mut copy = watched_record(false);
+    copy.offers = List::from_boxed(Box::new([handover()]));
     deliver_copy(&mut root, Some(&copy));
     let answer = root.answer(call).expect("met when the copy delivered the offer");
     assert_eq!(answer.status, 0);
     assert_eq!(answer.stdout, f::appended(&parked_copy_read(Some(&copy)), b"met\n"));
-    assert!(skein_lib::bytes::find(&answer.stdout, b"offer 1 for land: 1a2b3c4").is_some());
+    assert!(skein_lib::bytes::find(&answer.stdout, b"offer 3 for hand-it-over: 1212121").is_some());
 }
 
 #[test]

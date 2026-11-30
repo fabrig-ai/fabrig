@@ -1140,4 +1140,4 @@ mod use_tools;
 
 #[path = "work/copies.rs"]
 mod copies;
-pub(crate) use copies::seeded_copy_accepts;
+pub(crate) use copies::{seeded_copy_accepts, seeded_multiple_exits};

@@ -371,9 +371,13 @@ fn task_accept_prints_its_ordered_refusal_vocabulary() {
         (w::LandRefusal::Ended, "task 5 has ended\n"),
         (w::LandRefusal::NotRequester(w::OfferRequester { person: 4 }), "only person 4 accepts task 5's offers\n"),
         (w::LandRefusal::NoOffer, "task 5 has made no offer 2\n"),
-        (w::LandRefusal::Superseded(w::SupersededOffer { newest: 3 }), "offer 2 is superseded by offer 3\n"),
+        (w::LandRefusal::Superseded(w::SupersededOffer { newest: 5 }), "offer 2 is superseded by offer 5\n"),
         (w::LandRefusal::Retired, "offer 2 is retired: its base moved\n"),
         (w::LandRefusal::Landed, "offer 2 has landed\n"),
+        (
+            w::LandRefusal::DelegateNotAccepted,
+            "offer 2 is a delegate exit's offer and isn't accepted by this build yet\n",
+        ),
         (w::LandRefusal::Busy(w::CopyBusy { change: 7 }), "task 5's change 7 is still landing\n"),
         (
             w::LandRefusal::WayNotExit(w::WayNotExit {
