@@ -631,21 +631,9 @@ fn close_request(domain: &Domain, closer: &forge::CloserRow, branch: &[u8]) -> B
 fn landing_words(words: &[u8]) -> Box<[u8]> {
     let mut result = List::uncapped();
     append(&mut result, c::first_line(words));
-    let mut offset = 0_usize;
-    for _ in 0..=words.len() {
-        let rest = words.get(offset..).expect("line offset within goal words");
-        let end = skein_lib::bytes::find(rest, b"\n").unwrap_or(rest.len());
-        let line = rest.get(..end).expect("line within goal words");
-        if line.starts_with(b"Draft: ") {
-            append(&mut result, b"\n\n");
-            append(&mut result, line.strip_suffix(b"\r").unwrap_or(line));
-            break;
-        }
-        if end == rest.len() {
-            break;
-        }
-        offset =
-            offset.checked_add(end).expect("line within goal words").checked_add(1).expect("newline within goal words");
+    if let Some(path) = temper_client_protocol_wire::goal_draft(words) {
+        append(&mut result, b"\n\nDraft: ");
+        append(&mut result, path);
     }
     result.into_boxed()
 }

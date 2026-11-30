@@ -18,7 +18,7 @@ const CHAT: u64 = fixtures::chat::TASK;
 const BODY: &[u8] = b"# Our draft\nKeep the work whole.\n";
 // The snapshot, its goal line and provenance fit in the long-text entrance.
 const LONG_TEXT: u32 = 2048;
-const SNAPSHOT: &[u8] = b"a-draft\n\nImplement this draft. First commit it, as it stands, at docs/design/draft/a-draft.md.\n\n# Our draft\nKeep the work whole.\n\n\nYou are a goal: the work your person asked for, yours to plan and to change; you start no goal but an advisor.\nDraft: docs/design/draft/a-draft.md\nChat: T9";
+const SNAPSHOT: &[u8] = b"a-draft\nDraft: docs/design/draft/a-draft.md\nChat: T9\n\nImplement this draft. First commit it, as it stands, at docs/design/draft/a-draft.md.\n\n# Our draft\nKeep the work whole.\n\n\nYou are a goal: the work your person asked for, yours to plan and to change; you start no goal but an advisor.";
 
 fn with_document(me: c::Me, body: &[u8]) -> Harness {
     let mut h = Harness::new(me);

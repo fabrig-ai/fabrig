@@ -44,31 +44,56 @@ enum Sent {
 #[must_use]
 pub fn words(name: &[u8], path: &[u8], chat: Option<u64>, always: bool) -> Box<[u8]> {
     let path = path.trim_ascii();
-    let mut size = name.len().checked_add(path.len().checked_mul(2).expect("draft words fit")).expect("goal words fit");
-    size = size.checked_add(b"\n\nBuild .\nDraft: ".len()).expect("goal words fit");
+    with_words(name, Some(path), chat, &[b"Build ", path, b"."], always)
+}
+
+/// Write the title and provenance ahead of the body (temper/docs/design/domain/goal-provenance.md, 1).
+pub(super) fn with_words(
+    name: &[u8],
+    draft: Option<&[u8]>,
+    chat: Option<u64>,
+    body: &[&[u8]],
+    always: bool,
+) -> Box<[u8]> {
+    const DRAFT: &[u8] = b"\nDraft: ";
+    const CHAT: &[u8] = b"\nChat: T";
+    const BODY: &[u8] = b"\n\n";
+    const ASKS: &[u8] = b"\nAsks: always";
+    let mut size = name.len().checked_add(BODY.len()).expect("title and separator fit");
+    if let Some(path) = draft {
+        size = size.checked_add(DRAFT.len()).expect("draft prefix fits");
+        size = size.checked_add(path.len()).expect("draft path fits");
+    }
     let number = match chat {
         Some(number) => Some(skein_lib::Decimal::of(number)),
         None => None,
     };
     if let Some(number) = &number {
-        size = size.checked_add(b"\nChat: T".len()).expect("chat words fit");
+        size = size.checked_add(CHAT.len()).expect("chat prefix fits");
         size = size.checked_add(number.as_bytes().len()).expect("chat words fit");
     }
+    for part in body {
+        size = size.checked_add(part.len()).expect("body words fit");
+    }
     if always {
-        size = size.checked_add(b"\nAsks: always".len()).expect("asks words fit");
+        size = size.checked_add(ASKS.len()).expect("asks words fit");
     }
     let mut words = Writer::new(size);
     words.put(name).expect("measured name");
-    words.put(b"\n\nBuild ").expect("measured build");
-    words.put(path).expect("measured path");
-    words.put(b".\nDraft: ").expect("measured draft");
-    words.put(path).expect("measured path");
+    if let Some(path) = draft {
+        words.put(DRAFT).expect("measured draft prefix");
+        words.put(path).expect("measured path");
+    }
     if let Some(number) = number {
-        words.put(b"\nChat: T").expect("measured chat");
+        words.put(CHAT).expect("measured chat prefix");
         words.put(number.as_bytes()).expect("measured chat number");
     }
+    words.put(BODY).expect("measured separator");
+    for part in body {
+        words.put(part).expect("measured body words");
+    }
     if always {
-        words.put(b"\nAsks: always").expect("measured asks");
+        words.put(ASKS).expect("measured asks");
     }
     words.finish()
 }

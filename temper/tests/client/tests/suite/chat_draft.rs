@@ -220,9 +220,11 @@ fn a_chat_opened_again_starts_in_chat() {
     assert_eq!(chat(&probe).mode, Mode::Chat);
 }
 
+const GOAL_DRAFT_BODY: &str = "# Our draft\nFirst\nDraft: other.md\nChat: T99\n";
+
 fn goal_from_document() -> (Joint, u64, u64, Probe) {
     let (mut front, task, mut probe) = opened_with_goal(true);
-    write(&mut front, task, 1, None, "# Our draft\nFirst\n", &mut probe);
+    write(&mut front, task, 1, None, GOAL_DRAFT_BODY, &mut probe);
     pump(&mut front, &mut probe);
     act(
         &mut front,
@@ -240,13 +242,13 @@ fn a_goal_starts_from_a_document() {
     let root = probe.0.person();
     let goal_row = front.engine.task(goal).expect("created goal");
     let expected = format!(
-        "our-draft\n\nImplement this draft. First commit it, as it stands, at docs/design/draft/our-draft.md.\n\n# Our draft\nFirst\n\n\nYou are a goal: the work your person asked for, yours to plan and to change; you start no goal but an advisor.\nDraft: docs/design/draft/our-draft.md\nChat: T{task}"
+        "our-draft\nDraft: docs/design/draft/our-draft.md\nChat: T{task}\n\nImplement this draft. First commit it, as it stands, at docs/design/draft/our-draft.md.\n\n{GOAL_DRAFT_BODY}\n\nYou are a goal: the work your person asked for, yours to plan and to change; you start no goal but an advisor."
     );
     assert_eq!(goal_row.spec.words.as_ref(), expected.as_bytes());
     assert!(root.pages().start().is_none());
     assert_eq!(root.forge().goals_from(PROJECT, task).collect::<Vec<_>>(), [(goal, env().wall.as_nanos())]);
     assert!(root.pages().task().unwrap().document(root.client()).is_some());
-    Temper::step(&mut probe.0, &env(), Temper::went(fixtures::chat_page(task)), &mut probe.1);
+    follow_draft(&mut front, &mut probe, "our-draft.md", task);
     pump(&mut front, &mut probe);
     let root = probe.0.person();
     let chat = root.pages().chat().unwrap();
@@ -258,6 +260,58 @@ fn a_goal_starts_from_a_document() {
         Act::OpenStart { draft: Some(b"docs/design/draft/our-draft.md".as_slice().into()), chat: Some(task) },
     );
     assert!(probe.0.person().pages().start().is_none(), "a linked goal prevents another start");
+}
+
+fn follow_draft(front: &mut Joint, probe: &mut Probe, file: &str, chat: u64) {
+    use skein_ui::Role;
+    let (_, mut view) = Temper::new(fixtures::SEED);
+    let mut patches = Queue::with_capacity(Temper::patch_limit(&view));
+    Temper::build(&mut view, &probe.0, &mut patches);
+    let nodes = Temper::tree(&view).nodes();
+    let planning = format!("Planning from {file}: reading it and the designs it cites.");
+    let headings = nodes
+        .iter()
+        .filter(|node| node.role == (Role::Heading { level: 1 }))
+        .filter_map(|node| node.name.as_deref().map(String::from_utf8_lossy))
+        .collect::<Vec<_>>();
+    assert!(headings.iter().any(|heading| heading == &planning), "planning from {file}: {headings:?}");
+    let draft = nodes
+        .iter()
+        .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b"Draft"))
+        .expect("the goal's Draft link opens its chat")
+        .id;
+    let event = Temper::act(&mut view, draft, skein_ui::Act::Press).expect("bound Draft link");
+    Temper::step(&mut probe.0, &env(), event, &mut probe.1);
+    pump(front, probe);
+    assert_eq!(probe.0.person().pages().address(), &fixtures::chat_page(chat));
+}
+
+#[test]
+fn an_older_goals_page_still_names_its_draft_and_chat() {
+    use jig_domain_contract::{
+        ops::{Batch, Op},
+        requests::ApplicationScope,
+    };
+    use jig_domain_people as people;
+    use temper_client_world::front::account_acts::party_ask;
+
+    let (mut front, _, mut probe) = opened_with_goal(true);
+    let words = b"Away\n\nBuild away.md.\nDraft: away.md\nChat: T4";
+    let Some(Op::Create { batch: Batch::People(mut batch) }) =
+        front.engine.chat_ask(PROJECT, words).ops.into_boxed().into_iter().next()
+    else {
+        panic!("a goal fixture");
+    };
+    batch[0].tracked = Some(0);
+    batch[0].label = 2;
+    batch[0].flags.conversation = false;
+    batch[0].flags.listed = true;
+    batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
+    let ask = people::PartyIntent::one(ApplicationScope::Project(PROJECT), Op::Create { batch: Batch::People(batch) });
+    let people::Outcome::Created { first, .. } = party_ask(&mut front, 58, ask) else { panic!("older goal created") };
+    Temper::step(&mut probe.0, &env(), Temper::went(fixtures::task_page(first)), &mut probe.1);
+    pump(&mut front, &mut probe);
+    follow_draft(&mut front, &mut probe, "away.md", 4);
 }
 
 #[test]
@@ -401,7 +455,7 @@ fn a_goal_from_goals_asks_its_person_and_the_answer_wakes_it() {
     let goal = probe.0.person().pages().task().expect("goal page").number;
     assert_eq!(
         front.engine.task(goal).expect("goal").spec.words.as_ref(),
-        b"our-draft\n\nBuild docs/design/draft/our-draft.md.\nDraft: docs/design/draft/our-draft.md"
+        b"our-draft\nDraft: docs/design/draft/our-draft.md\n\nBuild docs/design/draft/our-draft.md."
     );
     answer_person_task(&mut front, goal, &mut probe);
 }

@@ -264,14 +264,17 @@ fn a_double_press_joins_the_pending_request() {
 fn the_words_read_back_through_draft_of() {
     for path in [PATH, b" docs/design/draft/away-mode.md "] {
         for chat in [None, Some(CHAT)] {
-            let words = start_goal::words(b"Away mode", path, chat, false);
             let expected: &[u8] = if chat.is_some() {
-                b"Away mode\n\nBuild docs/design/draft/away-mode.md.\nDraft: docs/design/draft/away-mode.md\nChat: T4"
+                b"Away mode\nDraft: docs/design/draft/away-mode.md\nChat: T4\n\nBuild docs/design/draft/away-mode.md."
             } else {
-                b"Away mode\n\nBuild docs/design/draft/away-mode.md.\nDraft: docs/design/draft/away-mode.md"
+                b"Away mode\nDraft: docs/design/draft/away-mode.md\n\nBuild docs/design/draft/away-mode.md."
             };
-            assert_eq!(words.as_ref(), expected);
-            assert_eq!(pages::goal::draft_of(&words), (Some(PATH.into()), chat));
+            for always in [false, true] {
+                let words = start_goal::words(b"Away mode", path, chat, always);
+                let without_asks = if always { words.strip_suffix(b"\nAsks: always").unwrap() } else { &words };
+                assert_eq!(without_asks, expected);
+                assert_eq!(pages::goal::draft_of(&words), (Some(PATH.into()), chat));
+            }
         }
     }
 }
@@ -540,7 +543,7 @@ fn another_way_holds_the_landed_path_and_create_marks_it_started_after_the_sheet
     let c::Ask::Create { tasks, .. } = ask else { panic!("create from path") };
     assert_eq!(
         tasks.get(0).unwrap().spec.words.bytes(),
-        b"away-mode\n\nBuild docs/design/draft/away-mode.md.\nDraft: docs/design/draft/away-mode.md"
+        b"away-mode\nDraft: docs/design/draft/away-mode.md\n\nBuild docs/design/draft/away-mode.md."
     );
     h.answer(key, done(c::DocumentOutcome::Created { first: GOAL, last: GOAL, given: None }));
     let Some(Request::Client(jig_client::Event::Send {
