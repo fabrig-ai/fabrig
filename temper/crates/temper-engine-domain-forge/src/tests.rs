@@ -729,6 +729,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ApplicationAgain { .. }
         | Request::FollowAnswer { .. }
         | Request::FullTableFact { .. }
+        | Request::UnreadableAreas { .. }
         | Request::CatchUpLanding { .. }
         | Request::CatchUpMade { .. }
         | Request::MarkedForges
@@ -850,6 +851,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ApplicationAgain { .. }
         | Request::FollowAnswer { .. }
         | Request::FullTableFact { .. }
+        | Request::UnreadableAreas { .. }
         | Request::CatchUpLanding { .. }
         | Request::CatchUpMade { .. }
         | Request::MarkedForges
@@ -964,6 +966,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ApplicationAgain { .. }
         | Request::FollowAnswer { .. }
         | Request::FullTableFact { .. }
+        | Request::UnreadableAreas { .. }
         | Request::CatchUpLanding { .. }
         | Request::CatchUpMade { .. }
         | Request::MarkedForges

@@ -5,6 +5,7 @@ use jig_domain_core::Core;
 use skein_lib::List;
 use temper_engine_domain_forge::{self as forge, settings};
 
+mod areas;
 mod dependencies;
 mod follows;
 mod landing;
@@ -33,21 +34,40 @@ pub fn refusal(
 /// Name an area owner or triager absent from the project or deployment.
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-pub fn owner_refusal_words(core: &Core, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    match owner_refusal(core, bounds, asked) {
+pub fn owner_refusal_words(
+    core: &Core,
+    forge: &forge::Domain,
+    bounds: &settings::Bounds,
+    asked: &settings::Asked,
+    check_file: bool,
+) -> Option<Box<[u8]>> {
+    if check_file && let Some(why) = areas::file_refusal(core, forge, asked) {
+        return Some(why);
+    }
+    match owner_refusal(core, forge, bounds, asked) {
         Some(why) => Some(why.words()),
         None => None,
     }
 }
-fn owner_refusal(core: &Core, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<settings::Refusal> {
+fn owner_refusal(
+    core: &Core,
+    forge: &forge::Domain,
+    bounds: &settings::Bounds,
+    asked: &settings::Asked,
+) -> Option<settings::Refusal> {
     let value = match &asked.edit {
         settings::Edit::Set(value) => &value.value,
         settings::Edit::Remove | settings::Edit::Reset => return None,
     };
     match value {
         settings::Value::ProjectAreas(value) => {
+            let kept = if forge.project_areas(asked.scope).source.is_some() {
+                forge.project_area_owners(asked.scope)
+            } else {
+                &[]
+            };
             for area in &value.areas {
-                if !owner_of_project(core, bounds, asked.scope, &area.owner) {
+                if !kept.contains(area) && !owner_of_project(core, bounds, asked.scope, &area.owner) {
                     let mut name = List::uncapped();
                     for part in [b"area ".as_slice(), area.name.as_ref()] {
                         for &byte in part {

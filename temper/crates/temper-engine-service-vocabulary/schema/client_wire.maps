@@ -205,6 +205,8 @@ record FileRevision by hand
 record FileRefusal by hand
 enum FileState = ways::FileState { absent tuple, held tuple }
 record RepositoryFile = ways::RepositoryFile
+enum SettingsCombine = f::LandingCombine
+record HeldCombine = ways::HeldCombine
 record SettingAnswer by hand
 enum SettingEdit by hand
 record ProposalItem by hand

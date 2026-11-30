@@ -38,11 +38,12 @@ pub fn facts() -> Facts {
             rows: List::from_boxed(Box::new([team::Area {
                 name: b"tests".as_slice().into(),
                 words: b"Tests, fuzzing and the tiers".as_slice().into(),
-                owner: owner_task(52),
+                owner: Some(owner_task(52)),
                 holder: Some(holder_task(52)),
             }])),
             triager: Some(owner_task(52)),
             holder: holder_task(52),
+            source: None,
         }),
         follows: List::with_capacity(0),
         roles: List::from_boxed(Box::new([team::Role {

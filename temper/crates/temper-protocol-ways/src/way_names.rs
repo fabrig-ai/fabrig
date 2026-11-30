@@ -25,6 +25,7 @@ pub(crate) enum Place {
     Offer,
     Command,
     Defaults,
+    Combine,
     LandingTarget,
     GateTarget,
     Set,
@@ -175,6 +176,7 @@ impl Place {
         Self::Offer,
         Self::Command,
         Self::Defaults,
+        Self::Combine,
         Self::LandingTarget,
         Self::GateTarget,
         Self::Set,
@@ -206,6 +208,7 @@ impl Place {
             Self::Offer => (b"The project's `ways.toml`", OFFER),
             Self::Command => (b"The command choices in `[default]`", COMMAND),
             Self::Defaults => (b"The project's `[defaults]`", DEFAULTS),
+            Self::Combine => (b"The methods in `[defaults.combine]`", COMBINE),
             Self::LandingTarget => (b"The targets in `[defaults.landing]`", LANDING_TARGET),
             Self::GateTarget => (b"The targets in `[defaults.gates]`", GATE_TARGET),
             Self::Set => (b"A `defaults.sets` entry", SET),
@@ -693,6 +696,16 @@ const DEFAULTS: &[Row] = &[
         b"No default path rules",
         b"Add landing requirements by path. No way or start can lift a covering rule.",
     ),
+    row(
+        b"combine",
+        b"A table of `main` and `other` methods",
+        b"Use the project's landing settings",
+        b"Set how trains combine their members; a member's `share.combine` can override it.",
+    ),
+];
+const COMBINE: &[Row] = &[
+    row(b"main", b"`merge` or `squash`", b"`merge`", b"Combine train members into the repository's landing branch."),
+    row(b"other", b"`merge` or `squash`", b"`squash`", b"Combine train members into any other branch."),
 ];
 const LANDING_TARGET: &[Row] = &[
     row(
@@ -821,7 +834,7 @@ pub fn way_file_reference(out: &mut Writer) -> Result<(), Overflow> {
             Place::GrantLine => out.put(b"\nWrite grant lines once each, from the first byte of a line. A value may appear only once across both `May` lines.\n")?,
             Place::Way | Place::Takes | Place::Recipe | Place::Change | Place::Branch | Place::Delegation | Place::Agent
             | Place::Composition | Place::Later | Place::SubAgent | Place::Landing | Place::Approval
-            | Place::Reaches | Place::Narrow | Place::Offer | Place::Command | Place::Defaults
+            | Place::Reaches | Place::Narrow | Place::Offer | Place::Command | Place::Defaults | Place::Combine
             | Place::LandingTarget | Place::GateTarget | Place::Set | Place::DefaultGate | Place::Chat | Place::GrantValue => {}
         }
         for row in section.rows {

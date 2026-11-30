@@ -884,6 +884,7 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
             | crate::SeeAnswer::Search { .. }
             | crate::SeeAnswer::Landing(_)
             | crate::SeeAnswer::Gates(_)
+            | crate::SeeAnswer::Areas(_)
             | crate::SeeAnswer::Proposal(_)
             | crate::SeeAnswer::Unknown => true,
         },

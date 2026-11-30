@@ -102,9 +102,19 @@ each whole, as before:
 ## 4. Combine
 
 - **A member's own `combine`** makes its prefix: its share's, where it
-  names one, else the train's `combine` (`landing-settings.md`, 1.1). A
-  member that brings its upstream's commits is merged whatever either
-  says (`landing-prepare.md`, 1.2).
+  names one, else the train's `combine`. A member that brings its
+  upstream's commits is merged whatever either says
+  (`landing-prepare.md`, 1.2).
+- **The train's `combine`** is the project's: its `main` for a train
+  into the repository's landing branch, its `other` for one into any
+  other branch. The project's combine is its home's `ways.toml`
+  `[defaults] combine` (`../protocol/way-file.md`, 6) where the home's
+  last good revision holds one, read in the decision that makes the
+  prepare request, so a landing that changes it reaches the next round
+  formed after it; else kind 4's `combine` as the start took it
+  (`landing-settings.md`, 1.1). Kind 4's stays settable meanwhile, and
+  is ignored while the file holds one (`../draft/temper-dir-settings.md`,
+  4.3).
 - **In the request** (`../protocol/tooling.md`, 4), a member's `combine`
   is given only where it differs from the train's; temper's own prepare
   and a project's prepare command read it alike. `head_trailers` follows
@@ -163,6 +173,11 @@ Focused, with fuzzy where it says.
 - **Combine:** a request giving a member's own `combine` only where it
   differs from the train's; the worker squashing and merging members of
   one stack each by its own; a request without it read as the train's.
+- **The project's combine:** a train's request taking `main` and `other`
+  from the home's `[defaults] combine` where its revision holds one, a
+  member left out at its default, and kind 4's where it holds none or
+  the project has no home; a share's `combine` still narrowing it; a
+  revision taken between two rounds reaching the second.
 - **Recorded:** a way's change and a branch landing whole recording their
   share and way's name, and a change of no way none.
 - **The gallery's `night-batch`** lands its goals sharing landings

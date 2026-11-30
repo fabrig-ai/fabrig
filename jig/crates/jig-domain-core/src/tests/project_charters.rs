@@ -46,7 +46,7 @@ fn send(core: &mut Core, limits: &Limits, set: ProjectCharters) -> Queue<Output>
     step(
         core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
-        CoreEvent::Application(application::In::Charters(set)),
+        CoreEvent::Application(application::In::Charters { set, followers: Box::new([]) }),
     )
 }
 

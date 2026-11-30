@@ -42,6 +42,7 @@ pub struct Defaults {
     pub gates_held: Option<Box<[Name]>>,
     pub reaches: Option<Classes>,
     pub questions: Option<Questions>,
+    pub combine: Option<ProjectCombine>,
     pub sets: Box<[DefaultSet]>,
     pub rules: Box<[DefaultRule]>,
 }
@@ -140,6 +141,12 @@ pub enum Combine {
     Squash,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProjectCombine {
+    pub main: Combine,
+    pub other: Combine,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Share {
     pub alone: bool,
@@ -208,6 +215,7 @@ impl Defaults {
             gates_held: None,
             reaches: None,
             questions: None,
+            combine: None,
             sets: Box::default(),
             rules: Box::default(),
         }

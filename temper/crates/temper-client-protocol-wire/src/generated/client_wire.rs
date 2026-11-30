@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xcd, 0x31, 0xb3, 0x5c, 0xe6, 0xb1, 0x9c, 0xf4, 0x54, 0xc5, 0x3c, 0x97, 0x0b, 0x5c, 0x54, 0x8a, 0xa1, 0x7e, 0x3c,
-    0x24, 0xc1, 0xd9, 0xeb, 0x76, 0xb1, 0x70, 0x83, 0xdc, 0x82, 0x9b, 0x53, 0x3a,
+    0x64, 0xa0, 0xb9, 0xb6, 0x5b, 0xad, 0x18, 0x24, 0x0e, 0x96, 0x6c, 0xd0, 0x5b, 0xa0, 0x5c, 0x96, 0x8d, 0xcb, 0xba,
+    0xfa, 0xf0, 0x47, 0x07, 0x72, 0x9d, 0x04, 0xfe, 0xd8, 0xac, 0x30, 0x52, 0x1d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -176,6 +176,10 @@ pub struct Limits {
     pub file_refusal_commit_some: u32,
     pub file_refusal_words: u32,
     pub repository_file_name: u32,
+    pub held_areas_home: u32,
+    pub held_areas_names: u32,
+    pub held_areas_names_item: u32,
+    pub held_combine_home: u32,
     pub setting_answer_value_some: u32,
     pub setting_answer_files: u32,
     pub setting_value_value: u32,
@@ -608,6 +612,10 @@ pub const CEILINGS: Limits = Limits {
     file_refusal_commit_some: 64,
     file_refusal_words: 1_024,
     repository_file_name: 256,
+    held_areas_home: 256,
+    held_areas_names: 16,
+    held_areas_names_item: 32,
+    held_combine_home: 256,
     setting_answer_value_some: 1_048_576,
     setting_answer_files: 16,
     setting_value_value: 1_048_576,
@@ -1040,6 +1048,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "file_refusal_commit_some",
     "file_refusal_words",
     "repository_file_name",
+    "held_areas_home",
+    "held_areas_names",
+    "held_areas_names_item",
+    "held_combine_home",
     "setting_answer_value_some",
     "setting_answer_files",
     "setting_value_value",
@@ -1476,6 +1488,10 @@ impl Limits {
             self.file_refusal_commit_some,
             self.file_refusal_words,
             self.repository_file_name,
+            self.held_areas_home,
+            self.held_areas_names,
+            self.held_areas_names_item,
+            self.held_combine_home,
             self.setting_answer_value_some,
             self.setting_answer_files,
             self.setting_value_value,
@@ -1913,6 +1929,10 @@ impl Limits {
             file_refusal_commit_some: self.file_refusal_commit_some.min(most),
             file_refusal_words: self.file_refusal_words.min(most),
             repository_file_name: self.repository_file_name.min(most),
+            held_areas_home: self.held_areas_home.min(most),
+            held_areas_names: self.held_areas_names.min(most),
+            held_areas_names_item: self.held_areas_names_item.min(most),
+            held_combine_home: self.held_combine_home.min(most),
             setting_answer_value_some: self.setting_answer_value_some.min(most),
             setting_answer_files: self.setting_answer_files.min(most),
             setting_value_value: self.setting_value_value.min(most),
@@ -2347,6 +2367,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FILE_REFUSAL_COMMIT,
     paths::FILE_REFUSAL_WORDS,
     paths::REPOSITORY_FILE_NAME,
+    paths::HELD_AREAS_HOME,
+    paths::HELD_AREAS_NAMES,
+    paths::HELD_AREAS_NAMES,
+    paths::HELD_COMBINE_HOME,
     paths::SETTING_ANSWER_VALUE,
     paths::SETTING_ANSWER_FILES,
     paths::SETTING_VALUE_VALUE,
@@ -3348,9 +3372,21 @@ pub mod paths {
     pub const REPOSITORY_FILE_TAKEN: Path = Path::new("RepositoryFile.taken");
     pub const REPOSITORY_FILE_REFUSED: Path = Path::new("RepositoryFile.refused");
     pub const REPOSITORY_FILE_TAIL: Path = Path::new("RepositoryFile (tail)");
+    pub const HELD_AREAS_HOME: Path = Path::new("HeldAreas.home");
+    pub const HELD_AREAS_REVISION: Path = Path::new("HeldAreas.revision");
+    pub const HELD_AREAS_NAMES: Path = Path::new("HeldAreas.names");
+    pub const HELD_AREAS_TAIL: Path = Path::new("HeldAreas (tail)");
+    pub const SETTINGS_COMBINE_TAG: Path = Path::new("SettingsCombine (tag)");
+    pub const HELD_COMBINE_HOME: Path = Path::new("HeldCombine.home");
+    pub const HELD_COMBINE_REVISION: Path = Path::new("HeldCombine.revision");
+    pub const HELD_COMBINE_MAIN: Path = Path::new("HeldCombine.main");
+    pub const HELD_COMBINE_OTHER: Path = Path::new("HeldCombine.other");
+    pub const HELD_COMBINE_TAIL: Path = Path::new("HeldCombine (tail)");
     pub const SETTING_ANSWER_VALUE: Path = Path::new("SettingAnswer.value");
     pub const SETTING_ANSWER_REVISION: Path = Path::new("SettingAnswer.revision");
     pub const SETTING_ANSWER_FILES: Path = Path::new("SettingAnswer.files");
+    pub const SETTING_ANSWER_AREAS_FROM: Path = Path::new("SettingAnswer.areas_from");
+    pub const SETTING_ANSWER_COMBINE_FROM: Path = Path::new("SettingAnswer.combine_from");
     pub const SETTING_ANSWER_VERSION: Path = Path::new("SettingAnswer (version)");
     pub const SETTING_ANSWER_TAIL: Path = Path::new("SettingAnswer (tail)");
     pub const SETTING_VALUE_VALUE: Path = Path::new("SettingValue.value");
@@ -4392,7 +4428,6 @@ pub mod paths {
     pub const SETTINGS_FLAKE_RERUN_PROCESSES: Path = Path::new("SettingsFlakeRerun.processes");
     pub const SETTINGS_FLAKE_RERUN_TAIL: Path = Path::new("SettingsFlakeRerun (tail)");
     pub const SETTINGS_FLAKES_TAG: Path = Path::new("SettingsFlakes (tag)");
-    pub const SETTINGS_COMBINE_TAG: Path = Path::new("SettingsCombine (tag)");
     pub const NAMED_MODEL_MODEL: Path = Path::new("NamedModel.model");
     pub const NAMED_MODEL_EFFORT: Path = Path::new("NamedModel.effort");
     pub const NAMED_MODEL_SPEED: Path = Path::new("NamedModel.speed");
@@ -4593,6 +4628,7 @@ pub mod paths {
     pub const FINDINGS_TRIAGER: Path = Path::new("Findings.triager");
     pub const FINDINGS_HOLDER: Path = Path::new("Findings.holder");
     pub const FINDINGS_CUT: Path = Path::new("Findings.cut");
+    pub const FINDINGS_AREAS_FROM: Path = Path::new("Findings.areas_from");
     pub const FINDINGS_VERSION: Path = Path::new("Findings (version)");
     pub const FINDINGS_TAIL: Path = Path::new("Findings (tail)");
     pub const AGENT_FIGURE_NAME: Path = Path::new("AgentFigure.name");
@@ -18861,12 +18897,192 @@ impl Record for RepositoryFile {
     }
 }
 
+// Type: HeldAreas.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HeldAreas {
+    pub home: Box<[u8]>,
+    pub revision: FileRevision,
+    pub names: List<Box<[u8]>>,
+}
+
+// Record: HeldAreas.
+impl HeldAreas {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, held_areas_home) },
+        skein_codec::bounds::Node::Named("FileRevision"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, held_areas_names_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, held_areas_names), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for HeldAreas {
+    type Limits = Limits;
+    const TAIL: Path = paths::HELD_AREAS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HeldAreas")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HeldAreas")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.held_areas_home.min(CEILINGS.held_areas_home) }, &self.home, limits, out, paths::HELD_AREAS_HOME)?;
+        field::write(field::Nested, &self.revision, limits, out, paths::HELD_AREAS_REVISION)?;
+        field::write(field::Sequence { limit: limits.held_areas_names.min(CEILINGS.held_areas_names), minimum: 4, item: field::Text { limit: limits.held_areas_names_item.min(CEILINGS.held_areas_names_item) } }, &self.names, limits, out, paths::HELD_AREAS_NAMES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            home: field::read(field::Text { limit: limits.held_areas_home.min(CEILINGS.held_areas_home) }, limits, reader, paths::HELD_AREAS_HOME)?,
+            revision: field::read(field::Nested, limits, reader, paths::HELD_AREAS_REVISION)?,
+            names: field::read(field::Sequence { limit: limits.held_areas_names.min(CEILINGS.held_areas_names), minimum: 4, item: field::Text { limit: limits.held_areas_names_item.min(CEILINGS.held_areas_names_item) } }, limits, reader, paths::HELD_AREAS_NAMES)?,
+        })
+    }
+}
+
+// Type: SettingsCombine.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum SettingsCombine {
+    Merge,
+    Squash,
+}
+
+// Record: SettingsCombine.
+impl SettingsCombine {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for SettingsCombine {
+    type Limits = Limits;
+    const TAIL: Path = paths::SETTINGS_COMBINE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsCombine")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsCombine")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Merge => field::put(out, &[0], paths::SETTINGS_COMBINE_TAG),
+            Self::Squash => field::put(out, &[1], paths::SETTINGS_COMBINE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::SETTINGS_COMBINE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Merge),
+            1 => Ok(Self::Squash),
+            2..=u8::MAX => Err(Problem { path: paths::SETTINGS_COMBINE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: HeldCombine.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HeldCombine {
+    pub home: Box<[u8]>,
+    pub revision: FileRevision,
+    pub main: SettingsCombine,
+    pub other: SettingsCombine,
+}
+
+// Record: HeldCombine.
+impl HeldCombine {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, held_combine_home) },
+        skein_codec::bounds::Node::Named("FileRevision"),
+        skein_codec::bounds::Node::Named("SettingsCombine"),
+        skein_codec::bounds::Node::Named("SettingsCombine"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 18;
+}
+
+impl Record for HeldCombine {
+    type Limits = Limits;
+    const TAIL: Path = paths::HELD_COMBINE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HeldCombine")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HeldCombine")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.held_combine_home.min(CEILINGS.held_combine_home) }, &self.home, limits, out, paths::HELD_COMBINE_HOME)?;
+        field::write(field::Nested, &self.revision, limits, out, paths::HELD_COMBINE_REVISION)?;
+        field::write(field::Nested, &self.main, limits, out, paths::HELD_COMBINE_MAIN)?;
+        field::write(field::Nested, &self.other, limits, out, paths::HELD_COMBINE_OTHER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            home: field::read(field::Text { limit: limits.held_combine_home.min(CEILINGS.held_combine_home) }, limits, reader, paths::HELD_COMBINE_HOME)?,
+            revision: field::read(field::Nested, limits, reader, paths::HELD_COMBINE_REVISION)?,
+            main: field::read(field::Nested, limits, reader, paths::HELD_COMBINE_MAIN)?,
+            other: field::read(field::Nested, limits, reader, paths::HELD_COMBINE_OTHER)?,
+        })
+    }
+}
+
 // Type: SettingAnswer.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SettingAnswer {
     pub value: Option<Box<[u8]>>,
     pub revision: Option<u32>,
     pub files: List<RepositoryFile>,
+    pub areas_from: Option<HeldAreas>,
+    pub combine_from: Option<HeldCombine>,
 }
 
 // Record: SettingAnswer.
@@ -18878,11 +19094,15 @@ impl SettingAnswer {
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("RepositoryFile"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, setting_answer_files), item: 4, size: size_of::<RepositoryFile>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5] },
+        skein_codec::bounds::Node::Named("HeldAreas"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Named("HeldCombine"),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 56;
 }
 
 impl Record for SettingAnswer {
@@ -18911,6 +19131,8 @@ impl Record for SettingAnswer {
         field::write(field::Optional { item: field::Bytes { limit: limits.setting_answer_value_some.min(CEILINGS.setting_answer_value_some) } }, &self.value, limits, out, paths::SETTING_ANSWER_VALUE)?;
         field::write(field::Optional { item: field::U32 }, &self.revision, limits, out, paths::SETTING_ANSWER_REVISION)?;
         field::write(field::Sequence { limit: limits.setting_answer_files.min(CEILINGS.setting_answer_files), minimum: 13, item: field::Nested }, &self.files, limits, out, paths::SETTING_ANSWER_FILES)?;
+        field::write(field::Optional { item: field::Nested }, &self.areas_from, limits, out, paths::SETTING_ANSWER_AREAS_FROM)?;
+        field::write(field::Optional { item: field::Nested }, &self.combine_from, limits, out, paths::SETTING_ANSWER_COMBINE_FROM)?;
         Ok(())
     }
 
@@ -18920,6 +19142,8 @@ impl Record for SettingAnswer {
             value: field::read(field::Optional { item: field::Bytes { limit: limits.setting_answer_value_some.min(CEILINGS.setting_answer_value_some) } }, limits, reader, paths::SETTING_ANSWER_VALUE)?,
             revision: field::read(field::Optional { item: field::U32 }, limits, reader, paths::SETTING_ANSWER_REVISION)?,
             files: field::read(field::Sequence { limit: limits.setting_answer_files.min(CEILINGS.setting_answer_files), minimum: 13, item: field::Nested }, limits, reader, paths::SETTING_ANSWER_FILES)?,
+            areas_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_ANSWER_AREAS_FROM)?,
+            combine_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTING_ANSWER_COMBINE_FROM)?,
         })
     }
 }
@@ -38362,63 +38586,6 @@ impl Record for SettingsFlakes {
     }
 }
 
-// Type: SettingsCombine.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum SettingsCombine {
-    Merge,
-    Squash,
-}
-
-// Record: SettingsCombine.
-impl SettingsCombine {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
-}
-
-impl Record for SettingsCombine {
-    type Limits = Limits;
-    const TAIL: Path = paths::SETTINGS_COMBINE_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsCombine")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SettingsCombine")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Merge => field::put(out, &[0], paths::SETTINGS_COMBINE_TAG),
-            Self::Squash => field::put(out, &[1], paths::SETTINGS_COMBINE_TAG),
-        }
-    }
-
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::SETTINGS_COMBINE_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Merge),
-            1 => Ok(Self::Squash),
-            2..=u8::MAX => Err(Problem { path: paths::SETTINGS_COMBINE_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
 // Type: NamedModel.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NamedModel {
@@ -41529,7 +41696,7 @@ impl Record for Welcome {
 pub struct AreaRow {
     pub name: Box<[u8]>,
     pub words: Box<[u8]>,
-    pub owner: AreaOwner,
+    pub owner: Option<AreaOwner>,
     pub holder: Option<Holder>,
 }
 
@@ -41539,13 +41706,14 @@ impl AreaRow {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, area_row_name) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, area_row_words) },
         skein_codec::bounds::Node::Named("AreaOwner"),
+        skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("Holder"),
-        skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 27;
+    pub const ENCODED_AT_ZERO: u64 = 28;
 }
 
 impl Record for AreaRow {
@@ -41572,7 +41740,7 @@ impl Record for AreaRow {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Text { limit: limits.area_row_name.min(CEILINGS.area_row_name) }, &self.name, limits, out, paths::AREA_ROW_NAME)?;
         field::write(field::Text { limit: limits.area_row_words.min(CEILINGS.area_row_words) }, &self.words, limits, out, paths::AREA_ROW_WORDS)?;
-        field::write(field::Nested, &self.owner, limits, out, paths::AREA_ROW_OWNER)?;
+        field::write(field::Optional { item: field::Nested }, &self.owner, limits, out, paths::AREA_ROW_OWNER)?;
         field::write(field::Optional { item: field::Nested }, &self.holder, limits, out, paths::AREA_ROW_HOLDER)?;
         Ok(())
     }
@@ -41581,7 +41749,7 @@ impl Record for AreaRow {
         Ok(Self {
             name: field::read(field::Text { limit: limits.area_row_name.min(CEILINGS.area_row_name) }, limits, reader, paths::AREA_ROW_NAME)?,
             words: field::read(field::Text { limit: limits.area_row_words.min(CEILINGS.area_row_words) }, limits, reader, paths::AREA_ROW_WORDS)?,
-            owner: field::read(field::Nested, limits, reader, paths::AREA_ROW_OWNER)?,
+            owner: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AREA_ROW_OWNER)?,
             holder: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AREA_ROW_HOLDER)?,
         })
     }
@@ -41596,6 +41764,7 @@ pub struct Findings {
     pub triager: Option<AreaOwner>,
     pub holder: Holder,
     pub cut: bool,
+    pub areas_from: Option<FileRevision>,
 }
 
 // Record: Findings.
@@ -41610,11 +41779,13 @@ impl Findings {
         skein_codec::bounds::Node::Option { item: 5 },
         skein_codec::bounds::Node::Named("Holder"),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 6, 7, 8] },
+        skein_codec::bounds::Node::Named("FileRevision"),
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 6, 7, 8, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 34;
+    pub const ENCODED_AT_ZERO: u64 = 47;
 }
 
 impl Record for Findings {
@@ -41642,10 +41813,11 @@ impl Record for Findings {
         field::put(out, &VERSION.to_be_bytes(), paths::FINDINGS_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::FINDINGS_PROJECT)?;
         field::write(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 31, item: field::Nested }, &self.rows, limits, out, paths::FINDINGS_ROWS)?;
-        field::write(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 14, item: field::Nested }, &self.areas, limits, out, paths::FINDINGS_AREAS)?;
+        field::write(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 10, item: field::Nested }, &self.areas, limits, out, paths::FINDINGS_AREAS)?;
         field::write(field::Optional { item: field::Nested }, &self.triager, limits, out, paths::FINDINGS_TRIAGER)?;
         field::write(field::Nested, &self.holder, limits, out, paths::FINDINGS_HOLDER)?;
         field::write(field::Boolean, &self.cut, limits, out, paths::FINDINGS_CUT)?;
+        field::write(field::Optional { item: field::Nested }, &self.areas_from, limits, out, paths::FINDINGS_AREAS_FROM)?;
         Ok(())
     }
 
@@ -41654,10 +41826,11 @@ impl Record for Findings {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::FINDINGS_PROJECT)?,
             rows: field::read(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 31, item: field::Nested }, limits, reader, paths::FINDINGS_ROWS)?,
-            areas: field::read(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 14, item: field::Nested }, limits, reader, paths::FINDINGS_AREAS)?,
+            areas: field::read(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 10, item: field::Nested }, limits, reader, paths::FINDINGS_AREAS)?,
             triager: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDINGS_TRIAGER)?,
             holder: field::read(field::Nested, limits, reader, paths::FINDINGS_HOLDER)?,
             cut: field::read(field::Boolean, limits, reader, paths::FINDINGS_CUT)?,
+            areas_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDINGS_AREAS_FROM)?,
         })
     }
 }
@@ -42299,6 +42472,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "GoalReport", nodes: GoalReport::SHAPE },
     skein_codec::bounds::Declaration { name: "GroupFailed", nodes: GroupFailed::SHAPE },
     skein_codec::bounds::Declaration { name: "HandFinding", nodes: HandFinding::SHAPE },
+    skein_codec::bounds::Declaration { name: "HeldAreas", nodes: HeldAreas::SHAPE },
+    skein_codec::bounds::Declaration { name: "HeldCombine", nodes: HeldCombine::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldFaults", nodes: HeldFaults::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldRead", nodes: HeldRead::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldRecord", nodes: HeldRecord::SHAPE },
@@ -42838,6 +43013,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.file_refusal_commit_some,
     CEILINGS.file_refusal_words,
     CEILINGS.repository_file_name,
+    CEILINGS.held_areas_home,
+    CEILINGS.held_areas_names,
+    CEILINGS.held_areas_names_item,
+    CEILINGS.held_combine_home,
     CEILINGS.setting_answer_value_some,
     CEILINGS.setting_answer_files,
     CEILINGS.setting_value_value,

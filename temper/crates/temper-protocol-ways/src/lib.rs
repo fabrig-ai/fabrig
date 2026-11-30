@@ -34,8 +34,8 @@ pub use way_stock::{STOCK_LAND, stock_chat, stock_defaults, stock_ways};
 pub use way_types::{
     AgentCharter, Approval, CatchUp, CharterScope, Combine, Command, ComposedPart, ContractKind, DefaultRule,
     DefaultSet, Defaults, Edge, Executor, Exit, ExitKind, Freshness, GateCharter, GateFrom, Holding, Into, Landing,
-    Name, Producer, Questions, Recipe, ResolvedLanding, Share, StockWay, Take, Wake, Way, WayChange, WayGate, WayLlm,
-    WayModel, WayRule, WaysToml,
+    Name, Producer, ProjectCombine, Questions, Recipe, ResolvedLanding, Share, StockWay, Take, Wake, Way, WayChange,
+    WayGate, WayLlm, WayModel, WayRule, WaysToml,
 };
 pub use ways::{read_way, read_ways_toml};
 

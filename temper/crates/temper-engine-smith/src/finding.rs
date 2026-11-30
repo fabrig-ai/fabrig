@@ -126,7 +126,7 @@ pub(crate) fn decode(value: &Value) -> Result<FindingCall, Problem> {
     }
 }
 mod render;
-pub(crate) use render::render;
+pub(crate) use render::{owner, render};
 
 fn numbers(value: &Value) -> Result<(u32, Box<[u32]>), Problem> {
     let numbers = value.required(b"numbers")?.array(b"numbers")?;

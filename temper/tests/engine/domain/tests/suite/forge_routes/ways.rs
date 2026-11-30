@@ -1,4 +1,8 @@
 //! The same home before and after it lands its ways (temper/docs/design/domain/ways/README.md, 12).
+mod areas;
+#[path = "ways/triager.rs"]
+mod triager;
+
 use super::approval_identity::{post_approval_read, settle};
 use super::goal_closer::{wait_ended, wait_landing};
 use super::goal_closes::{hello_goal_worker, stock_goal_ask};

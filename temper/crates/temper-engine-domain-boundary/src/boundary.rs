@@ -319,6 +319,10 @@ pub struct WorkClassesDiagnostic {
 pub enum Fact {
     ProjectCharters(ProjectChartersDiagnostic),
     WorkClassesUnreadable(WorkClassesDiagnostic),
+    UnreadableAreas {
+        project: u32,
+        commit: skein_forge::api::Commit,
+    },
     /// A forge table full past its bound or free again (protocol/service-process.md, 1.3).
     ForgeTable {
         words: Box<[u8]>,
@@ -594,6 +598,14 @@ pub use temper_engine_domain_views::documents::{
     TaskDetails,
 };
 
+/// The home revision holding the areas in force (client/forge/records.md, A project's ways).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HeldAreas {
+    pub home: Box<[u8]>,
+    pub revision: forge::ChecksRevision,
+    pub names: Box<[Box<[u8]>]>,
+}
+
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeReadAnswer {
@@ -621,6 +633,8 @@ pub enum ForgeReadAnswer {
         value: Option<Box<forge::settings::SizedValue>>,
         revision: Option<u32>,
         files: Box<[temper_engine_domain_ways::RepositoryFile]>,
+        areas_from: Option<Box<HeldAreas>>,
+        combine_from: Option<Box<temper_engine_domain_ways::HeldCombine>>,
     },
     /// The proposal's items and whether an enforcing approval covers an owned Forgejo (domain/forge/change/questions.md, 2).
     ProposalItems {

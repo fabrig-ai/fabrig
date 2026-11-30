@@ -715,6 +715,29 @@ Add landing requirements by path. No way or start can lift a covering rule.
 Form: Up to 8 path rules.
 If omitted: No default path rules.
 
+### `combine`
+
+Set how trains combine their members; a member's `share.combine` can override it.
+
+Form: A table of `main` and `other` methods.
+If omitted: Use the project's landing settings.
+
+## The methods in `[defaults.combine]`
+
+### `main`
+
+Combine train members into the repository's landing branch.
+
+Form: `merge` or `squash`.
+If omitted: `merge`.
+
+### `other`
+
+Combine train members into any other branch.
+
+Form: `merge` or `squash`.
+If omitted: `squash`.
+
 ## The targets in `[defaults.landing]`
 
 ### `base`

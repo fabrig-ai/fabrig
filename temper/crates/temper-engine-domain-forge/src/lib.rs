@@ -104,10 +104,10 @@ pub use away::{
     decided_subject,
 };
 pub use findings::{
-    AreaRow, Because, BlameAct, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer,
-    FindingDone, FindingKind, FindingRefusal, FindingReply, FindingRow, FindingState, FindingWrite, Findings,
-    HandFinding, HandFindingAnswer, Holder, RepairAct, Severity, Triage, TriageFinding, TriageFindingAnswer,
-    VerdictFiling, findings_subject, owner,
+    AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, EscalateAct, Escalation,
+    FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingDone, FindingKind, FindingRefusal,
+    FindingReply, FindingRow, FindingState, FindingWrite, Findings, HandFinding, HandFindingAnswer, Holder, RepairAct,
+    Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod dismissed;

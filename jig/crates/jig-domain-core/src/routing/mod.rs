@@ -823,7 +823,7 @@ fn route_application(
             out.push(Output::Port(Request::Now(Peer::Application(application::Out::RecipesMoved { root, result }))));
             out
         }
-        In::Charters(set) => core.take_project_charters(&env.limits, set),
+        In::Charters { set, followers } => core.take_project_charters(env, set, &followers),
         In::Settling => {
             core.settling = true;
             stopping::empty()

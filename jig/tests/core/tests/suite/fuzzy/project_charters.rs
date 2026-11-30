@@ -18,6 +18,7 @@ use std::{
 mod binding;
 
 const PROJECT: u32 = 1;
+const NAME: &[u8] = b"implementer";
 
 fn set(revision: u64) -> core::ProjectCharters {
     core::ProjectCharters {
@@ -26,15 +27,15 @@ fn set(revision: u64) -> core::ProjectCharters {
         revision,
         source: Box::from(revision.to_be_bytes()),
         charters: Box::new([core::ProjectCharter {
-            name: Box::from(b"implementer".as_slice()),
-            settings: Box::from(b"implementer".as_slice()),
+            name: NAME.into(),
+            settings: NAME.into(),
             instructions: Box::from(b"Be careful.".as_slice()),
             parts: Box::new([]),
         }]),
     }
 }
 
-fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
+fn make(world: &mut World, template: &tasks::TaskRecord, standing: bool) -> u64 {
     let number =
         core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task).expect("task numbers");
     let mut authority = template.authority.clone();
@@ -55,7 +56,10 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
                 charter_scope: tasks::CharterScope::Project,
                 deadline: tasks::Deadline::Named,
                 label: 0,
-                flags: tasks::Flags::PLAIN,
+                flags: tasks::Flags {
+                    ended_by: if standing { tasks::EndedBy::Standing } else { tasks::EndedBy::Result },
+                    ..tasks::Flags::PLAIN
+                },
                 number,
                 project: PROJECT,
                 executor: template.executor,
@@ -98,10 +102,15 @@ fn end(world: &mut World, task: u64, by: tasks::Party) {
     assert!(world.domain.core().tasks.task(task).is_none(), "an unclaimed task ends");
 }
 
-fn agree(world: &World, newest: u64, live: &BTreeMap<u64, u64>) {
+struct Live {
+    revision: u64,
+    standing: bool,
+}
+
+fn agree(world: &World, newest: u64, live: &BTreeMap<u64, Live>) {
     let core = world.domain.core();
     assert_eq!(core.project_charters(PROJECT), newest);
-    let mut expected: BTreeSet<u64> = live.values().copied().filter(|rev| *rev != 0).collect();
+    let mut expected: BTreeSet<u64> = live.values().map(|task| task.revision).filter(|rev| *rev != 0).collect();
     if newest != 0 {
         expected.insert(newest);
     }
@@ -123,9 +132,10 @@ fn agree(world: &World, newest: u64, live: &BTreeMap<u64, u64>) {
         assert_eq!(core.project_charter_set(PROJECT, revision), expected.as_ref());
     }
     assert_eq!(core.tasks.view_tasks().len(), live.len());
-    for (number, revision) in live {
+    for (number, task) in live {
         let row = core.tasks.task(*number).expect("model's live agent");
-        assert_eq!(row.charters, *revision);
+        assert_eq!(row.charters, task.revision);
+        assert_eq!(row.scope, (task.revision != 0).then(|| tasks::CharterRef::Project(NAME.into())));
     }
 }
 
@@ -136,7 +146,11 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
         1720..1728,
         |seed| {
             let mut rng = Rng::new(seed);
-            let mut setup = Setup { seed, ..Setup::default() };
+            let (mut config, _) = jig_core_world::world::fixture(seed, false);
+            config.core.defaults.charters[0].name = Some(NAME.into());
+            let restart = |world: &mut World| world.restart_with(jig_core_world::clone_configuration(&config));
+            let mut setup =
+                Setup { seed, configuration: Some(jig_core_world::clone_configuration(&config)), ..Setup::default() };
             // Each step can create one live task; the model never runs out of task slots.
             setup.limits.core.tasks.tasks = 24;
             setup.limits.core.tasks.project_tasks = 24;
@@ -146,7 +160,7 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
             fixtures::finish_chat(&mut world, 0, b"fixture finished");
             end(&mut world, task, template.requester);
             // No worker reconnects: the model can end tasks without simulating a worker's stop.
-            world.restart(seed, false);
+            restart(&mut world);
             let mut live = BTreeMap::new();
             let mut newest = 0;
             agree(&world, newest, &live);
@@ -154,13 +168,24 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
                 match rng.below(4) {
                     0 => {
                         newest += 1;
+                        let followers = if rng.below(2) == 0 {
+                            Box::<[Box<[u8]>]>::from([])
+                        } else {
+                            for task in live.values_mut() {
+                                if task.standing {
+                                    task.revision = newest;
+                                }
+                            }
+                            Box::new([NAME.into()])
+                        };
                         world.send(root::Event::Engine(jig_domain_core::Event::Application(
-                            application::In::Charters(set(newest)),
+                            application::In::Charters { set: set(newest), followers },
                         )));
                     }
                     1 => {
-                        let number = make(&mut world, &template);
-                        live.insert(number, newest);
+                        let standing = rng.below(2) == 0;
+                        let number = make(&mut world, &template, standing);
+                        live.insert(number, Live { revision: newest, standing });
                     }
                     2 => {
                         if let Some((&number, _)) = live.first_key_value() {
@@ -168,7 +193,7 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
                             live.remove(&number);
                         }
                     }
-                    _ => world.restart(seed, false),
+                    _ => restart(&mut world),
                 }
                 agree(&world, newest, &live);
             }

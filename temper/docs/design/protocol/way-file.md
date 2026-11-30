@@ -5,7 +5,9 @@ Provisional, 2026-11-28, revised 2026-11-29, from
 5.3 and 7.3, and `../draft/ways-temper-dir.md`, sections 1 to 3
 (`../draft/ways.execution.md`, W4, W5, W6, W7, W8, W12 and W13), and
 `../draft/one-door.md`, sections 4.2 and 7 (`../draft/one-door.execution.md`,
-C1). What a way's file
+C1), and revised 2026-11-30 from `../draft/temper-dir-settings.md`, 4.3
+(`../draft/temper-dir-settings.execution.md`, S2), for `[defaults]
+combine`. What a way's file
 `.temper/ways/NAME.toml` says, what it takes from a chat's offer, what
 `ways.toml` adds for the project's defaults across its ways and for the
 chat's own recipe, the stock ways' own files, the checks they
@@ -355,7 +357,23 @@ What reaches the work's requester, written out
     what it says to every change touching one of its sets; with
     `unless_only = true`, to every change but one touching only its sets
     ("CI unless only documentation"), a form the floor's rules don't
-    have (`../draft/ways.md`, 5.3).
+    have (`../draft/ways.md`, 5.3);
+  - `combine = { main = METHOD, other = METHOD }`, each METHOD `"merge"`
+    or `"squash"`: the project's combine, how a train combines its
+    members, `main` for the trains into a repository's landing branch and
+    `other` for those into any other branch, the default a change's
+    `share.combine` narrows (4.5; `../domain/landing-share.md`, 4).
+    Present, it holds the project's combine whole: a member it leaves
+    out takes its default, `main` `"merge"` and `other` `"squash"`,
+    never kind 4's. Absent, the project's combine is kind 4's
+    (`../domain/landing-settings.md`, 1.1), as before. Its members are
+    judged as kind 4's are, by their names alone:
+    ``.temper/ways.toml:9: `combine.main`: `merge` or `squash` ``; any
+    other member is an unknown key (`temper-dir.md`, 3.1). It is read
+    from the home's last good revision in each decision that makes a
+    train's prepare request (`../domain/landing-prepare.md`, 1.2), never
+    at a start, and the stock's defaults hold none
+    (`../draft/temper-dir-settings.md`, 3.2 and 4.3).
 - **`[tasks]`**, at most 8 gate recipes, each an agent with `contract =
   "verdict"`, its `lens`, `advisory` and `freshness` as a way's gate's
   (3), and no other member, its `agent` a charter's name and never
@@ -652,6 +670,9 @@ Focused, with fuzzy where it says, in the reader's crate.
   65,535, a `with` naming no way of the tree); a change text with and
   without them read back to the same values, fuzzy over any share and
   priority within the bounds.
+- **`[defaults] combine`** (6): each member read as written and left
+  out, and the table absent; each member's fault and an unknown member
+  with their lines.
 - **A gathering's branch and `catch_up`** (4.2): `holds = ["branch"]`
   on a gathering and each branch member there, and `catch_up` on an
   agent's branch and a gathering's, read as written and left out; each
@@ -693,6 +714,14 @@ Focused, with fuzzy where it says, in the reader's crate.
   a project's revision holding one stays its last good revision.
 - **dev.fabrig.ai** needs no step: fabrig's `.temper/` holds no
   `ways.toml`.
+- **`[defaults] combine`** is format 1's too, read first by the build of
+  `../draft/temper-dir-settings.execution.md`'s S2; a build before it
+  refuses it by name as a later build's, so a project landing it keeps
+  its last good revision there. fabrig's `ways.toml` gains it only once
+  dev.fabrig.ai runs a build that reads it
+  (`../draft/temper-dir-settings.md`, 8). No stored value moves: the
+  train's combine is read from the revision's bytes, and a prepare
+  request keeps its form (`../domain/landing-share.md`, 7).
 - **The chat's members** (`[chat]`, `takes`) are format 1's too, changed
   in place (`../draft/one-door.md`, 7), read first by the build that
   reads them; a build before it refuses both as unknown keys, so a

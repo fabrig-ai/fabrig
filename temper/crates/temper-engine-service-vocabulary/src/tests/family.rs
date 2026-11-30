@@ -2583,11 +2583,84 @@ fn forge_settings_reads_reach_the_root_with_their_authorization_envelope() {
     }
 }
 #[test]
+fn the_setting_wire_carries_file_combine_beside_an_empty_value() {
+    const HOME: &[u8] = b"org/repo";
+    const COMMIT: [u8; 32] = [0xab; 32];
+    const COMMIT_HEX: &[u8] = b"abababababababababababababababababababababababababababababababab";
+    const REVISION: u64 = 3;
+    let record = family::forge_read(
+        root::ForgeReadAnswer::Setting {
+            files: Box::default(),
+            value: None,
+            revision: None,
+            areas_from: None,
+            combine_from: Some(Box::new(ways::HeldCombine {
+                home: HOME.into(),
+                revision: forge::ChecksRevision { number: REVISION, commit: COMMIT },
+                main: forge::LandingCombine::Squash,
+                other: forge::LandingCombine::Merge,
+            })),
+        },
+        &[],
+        &w::CEILINGS,
+    )
+    .expect("setting answer");
+    let answer = wire::decode_setting_answer(&record, &w::CEILINGS).expect("setting answer decodes");
+    assert_eq!(answer.value, None);
+    assert_eq!(answer.areas_from, None);
+    assert_eq!(
+        answer.combine_from,
+        Some(w::HeldCombine {
+            home: HOME.into(),
+            revision: w::FileRevision { number: REVISION, commit: COMMIT_HEX.into() },
+            main: w::SettingsCombine::Squash,
+            other: w::SettingsCombine::Merge,
+        })
+    );
+}
+
+#[test]
+fn the_setting_wire_carries_the_home_areas_in_file_order() {
+    const HOME: &[u8] = b"acme/shop";
+    const COMMIT: [u8; 32] = [0xcd; 32];
+    const REVISION: u64 = 4;
+    let names = [b"store".as_slice().into(), b"ci".as_slice().into()];
+    let record = family::forge_read(
+        root::ForgeReadAnswer::Setting {
+            files: Box::default(),
+            value: None,
+            revision: None,
+            areas_from: Some(Box::new(root::HeldAreas {
+                home: HOME.into(),
+                revision: forge::ChecksRevision { number: REVISION, commit: COMMIT },
+                names: Box::new(names.clone()),
+            })),
+            combine_from: None,
+        },
+        &[],
+        &w::CEILINGS,
+    )
+    .expect("setting answer");
+    let answer = wire::decode_setting_answer(&record, &w::CEILINGS).expect("setting answer decodes");
+    assert_eq!(answer.value, None);
+    assert_eq!(
+        answer.areas_from,
+        Some(w::HeldAreas {
+            home: HOME.into(),
+            revision: w::FileRevision { number: REVISION, commit: forge::commit_text(&COMMIT) },
+            names: List::from_boxed(Box::new(names)),
+        })
+    );
+}
+
+#[test]
 fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     use forge::settings::{Edit, SettingKey, SettingSlot, SizedValue, Value};
     let value = SizedValue { size: 4, value: Value::Charter(6) };
     let record = family::forge_read(
         root::ForgeReadAnswer::Setting {
+            areas_from: None,
+            combine_from: None,
             files: Box::default(),
             value: Some(Box::new(value.clone())),
             revision: Some(4),
@@ -2603,7 +2676,13 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     assert_eq!(&wire::decode_setting_answer(&record, &w::CEILINGS).unwrap().revision, &Some(4));
     for revision in [Some(5), None] {
         let empty = family::forge_read(
-            root::ForgeReadAnswer::Setting { files: Box::default(), value: None, revision },
+            root::ForgeReadAnswer::Setting {
+                areas_from: None,
+                combine_from: None,
+                files: Box::default(),
+                value: None,
+                revision,
+            },
             &[],
             &w::CEILINGS,
         )
@@ -4871,6 +4950,10 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
             }
         );
     }
+    findings_document_keeps_rows_and_source();
+}
+
+fn findings_document_keeps_rows_and_source() {
     let (row, expected_row) = finding_row_pair();
     let (retired, expected_retired) = retired_finding_row_pair();
     let document = forge::Findings {
@@ -4879,12 +4962,13 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
         areas: Box::new([forge::AreaRow {
             name: repeated(b'a', 32),
             words: repeated(b'w', 480),
-            owner: forge::settings::AreaOwner::Charter(6),
+            owner: Some(forge::settings::AreaOwner::Charter(6)),
             holder: None,
         }]),
         triager: Some(forge::settings::AreaOwner::Party(19)),
         holder: forge::Holder::Party(19),
         cut: true,
+        areas_from: Some(forge::AreaRevision { number: 8, commit: [0xab; 32] }),
     };
     let bytes =
         family::document(forge::Document::Findings(document.clone()), &fixtures::forge_table(&[]), &w::CEILINGS)
@@ -4893,12 +4977,19 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
     assert_eq!(got.project, 3);
     assert_eq!(got.rows.as_slice(), &[expected_retired, expected_row]);
     assert!(got.cut);
+    assert_eq!(
+        got.areas_from,
+        Some(w::FileRevision {
+            number: 8,
+            commit: b"abababababababababababababababababababababababababababababababab".as_slice().into()
+        })
+    );
     assert_eq!(&got.holder, &w::Holder::Party(w::HolderParty { number: 19 }));
     assert_eq!(&got.triager, &Some(w::AreaOwner::Party(w::AreaParty { number: 19 })));
     let area = got.areas.iter().next().unwrap();
     assert_eq!(area.name.as_ref(), repeated(b'a', 32).as_ref());
     assert_eq!(area.words.as_ref(), repeated(b'w', 480).as_ref());
-    assert_eq!(&area.owner, &w::AreaOwner::Charter(w::AreaCharter { number: 6 }));
+    assert_eq!(&area.owner, &Some(w::AreaOwner::Charter(w::AreaCharter { number: 6 })));
     assert_eq!(&area.holder, &None);
     assert!(
         family::document(

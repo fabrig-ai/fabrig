@@ -111,12 +111,12 @@ pub use drafts::{
     draft_path, drafts_subject,
 };
 pub use findings::{
-    AreaRow, Because, BlameAct, BlameMove, BlameStrength, BlamedGoal, BlamedLanding, CheckFlake, EscalateAct,
-    Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingBlame, FindingCleared,
-    FindingClearing, FindingDone, FindingKind, FindingRefusal, FindingRepair, FindingReply, FindingRow,
-    FindingSignature, FindingState, FindingWrite, Findings, FindingsFilter, HandFinding, HandFindingAnswer, Holder,
-    RepairAct, RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject,
-    owner,
+    AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, BlameMove, BlameStrength,
+    BlamedGoal, BlamedLanding, CheckFlake, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer, Finding,
+    FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone, FindingKind, FindingRefusal,
+    FindingRepair, FindingReply, FindingRow, FindingSignature, FindingState, FindingWrite, Findings, FindingsFilter,
+    HandFinding, HandFindingAnswer, Holder, RepairAct, RepairJudging, Severity, Triage, TriageFinding,
+    TriageFindingAnswer, VerdictFiling, findings_subject, owner,
 };
 pub use follows::{
     FollowAct, FollowCommit, FollowEntry, FollowLag, FollowParity, FollowQuestion, FollowRefusal, FollowRow,

@@ -169,6 +169,8 @@ fn project_domain(second: Option<c::PartyKind>) -> Domain {
             );
             ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("ways bytes");
             let answer = w::SettingAnswer {
+                areas_from: None,
+                combine_from: None,
                 files: List::with_capacity(0),
                 revision: None,
                 value: if setting.kind == 7 { Some(writer.finish()) } else { None },

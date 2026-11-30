@@ -45,7 +45,13 @@
       whose owner does not stand (`../../domain/areas.md`, section 3), its
       `holder` none, has in the chip's place, muted, the owner as written:
       "Task 61, ended", "Party 7, not of PROJECT", "Charter 15's role, not
-      started", and nothing in its last two columns.
+      started", and nothing in its last two columns; an area with no
+      owner (`../../domain/areas.md`, section 2), muted, "No owner: the
+      triager's", and nothing in its last two columns.
+    - *From the file:* where the document has `areas_from`, under the
+      table, small and muted, "These areas come from .temper/areas.toml
+      at C12: a landing changes them.", C12 its commit's first twelve hex
+      digits.
     - *Their Now:* for a listed role, its Now's first line, while one is
       read; for a party, their line, as their box says it (*A person's
       line*), while it is read; for any other holder, "–", muted.
@@ -287,8 +293,9 @@
     its acts at its foot:
     - *Which area:* a choice of the project's areas, a line each, its
       name in the strong weight, its words, and muted its owner's name,
-      the first chosen; then, while the project has fewer than 16, "A new
-      area", which shows two fields, "Name" and "What it covers", judged
+      the first chosen; then, while the project has fewer than 16 and the
+      document has no `areas_from`, "A new area", which shows two fields,
+      "Name" and "What it covers", judged
       as kind 14 judges them (`../../protocol/configuration/settings-kinds.md`,
       1): "A name is 1 to 32 lowercase letters, digits and -, starting
       with a letter.", "PROJECT has an area named NAME already." and "What
@@ -315,7 +322,11 @@
     - *What it sends:* a change of kind 14, the project's areas
       (`../../domain/areas.md`, section 2), whole: the record read at its
       newest revision, with the chosen area's owner changed, or the new
-      area added last; the owner `task N` for a listed role and `charter
+      area added last; where the document has `areas_from`, the chosen
+      area's entry is written with the row's name and words, the file's,
+      replacing the stored entry of its name or added last where kind 14
+      has none, every other entry as stored, so that kind 14's judgement
+      takes it (`../../domain/areas.md`, section 2); the owner `task N` for a listed role and `charter
       15` or `charter 16` for one from the stock, standing once that role
       runs (`../../domain/areas.md`, section 3). An owner of the project
       sends it as `Ask::ChangeSettings` against that revision, running
@@ -341,7 +352,9 @@
     the project, else "Propose". It sends a change of kind 14, whole, as
     *Hand an area to a role* does, each area the role holds as an owner
     of the record, `task N` or a `charter` standing as it, given the
-    owner `party P`, P its requester: an owner's toast "Given back, as
+    owner `party P`, P its requester, each changed entry written with
+    the file's name and words where the document has `areas_from`, as
+    *What it sends* says: an owner's toast "Given back, as
     revision N.", anyone else's "Proposed: it applies once an owner
     accepts it.". The triager, the last row, is changed by proposal
     through Ask temper (*Who routes*), never given back here.

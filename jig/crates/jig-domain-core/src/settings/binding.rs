@@ -199,15 +199,8 @@ impl Core {
         })
     }
 
-    #[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]
     pub(crate) fn project_charter_words(&self, project: u32, revision: u64, name: &[u8]) -> Option<&ProjectCharter> {
-        let set = self.project_charter_set(project, revision)?;
-        for charter in &set.charters {
-            if charter.name.as_ref() == name {
-                return Some(charter);
-            }
-        }
-        None
+        self.project_charter_set(project, revision)?.named(name)
     }
 }
 
@@ -233,7 +226,7 @@ fn reference_name(reference: &CharterRef) -> Box<[u8]> {
     }
 }
 
-fn composed_bound(
+pub(super) fn composed_bound(
     limits: &Limits,
     instructions: &[u8],
     parts: &[crate::CharterPart],

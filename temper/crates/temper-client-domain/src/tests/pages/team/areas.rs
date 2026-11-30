@@ -16,11 +16,12 @@ fn areas() -> team::Areas {
         rows: List::from_boxed(Box::new([team::Area {
             name: b"tests".as_slice().into(),
             words: b"Tests and fuzzing".as_slice().into(),
-            owner: owner(52),
+            owner: Some(owner(52)),
             holder: Some(task(52)),
         }])),
         triager: Some(owner(52)),
         holder: task(52),
+        source: None,
     }
 }
 fn facts() -> Facts {
@@ -71,7 +72,7 @@ fn areas_parts_follow_holders_and_offered_talk() {
     assert!(team::parts(&facts).standing_roles && team::parts(&facts).roles_cut);
     facts.roles = List::from_boxed(Box::new([role(52)]));
     facts.roles_cut = false;
-    facts.areas = Some(team::Areas { rows: List::with_capacity(0), triager: None, holder: owners() });
+    facts.areas = Some(team::Areas { rows: List::with_capacity(0), triager: None, holder: owners(), source: None });
     let parts = team::parts(&facts);
     assert!(parts.areas && parts.areas_empty && parts.standing_roles);
     assert!(!parts.areas_table && !parts.who_routes && !parts.lede_areas);
@@ -94,6 +95,7 @@ pub(super) fn send(f: &mut Reads, areas: team::Areas) {
         triager: areas.triager,
         holder: areas.holder,
         cut: false,
+        areas_from: areas.source.as_deref().cloned(),
     };
     client(
         f,
@@ -151,7 +153,7 @@ fn team_watches_areas_redraws_and_closes_without_retrying_refusals() {
     rows.push(team::Area {
         name: b"core".as_slice().into(),
         words: b"The protocol".as_slice().into(),
-        owner: w::AreaOwner::Party(w::AreaParty { number: YOU }),
+        owner: Some(w::AreaOwner::Party(w::AreaParty { number: YOU })),
         holder: Some(w::Holder::Party(w::HolderParty { number: YOU })),
     })
     .unwrap();
@@ -162,7 +164,7 @@ fn team_watches_areas_redraws_and_closes_without_retrying_refusals() {
     let parts = team::parts(team::shown(&f.root, PROJECT).facts().unwrap());
     assert_eq!(parts.area_rows.len(), 3);
     assert_eq!(parts.box_areas.get(0).unwrap().1.as_slice(), &[team::AreaName::Named(b"core".as_slice().into())]);
-    document.rows.get_mut(1).unwrap().owner = owner(52);
+    document.rows.get_mut(1).unwrap().owner = Some(owner(52));
     document.rows.get_mut(1).unwrap().holder = Some(task(52));
     send(&mut f, document.clone());
     assert_eq!(team::shown(&f.root, PROJECT).facts().unwrap().areas, Some(document));

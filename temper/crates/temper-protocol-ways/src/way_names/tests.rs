@@ -337,10 +337,15 @@ fn samples(place: Place) -> &'static [Sample] {
             const {
                 &[sample(
                     "offer = ['example']\n[defaults]\n",
-                    &["landing = {}\ngates = {}\nreaches = {}\nquestions = 'up'\nsets = []\nrules = []\n"],
+                    &[
+                        "landing = {}\ngates = {}\nreaches = {}\nquestions = 'up'\nsets = []\nrules = []\ncombine = {}\n",
+                    ],
                     "",
                 )]
             }
+        }
+        Place::Combine => {
+            const { &[sample("offer = ['example']\n[defaults.combine]\n", &["main = 'merge'\nother = 'squash'\n"], "")] }
         }
         Place::LandingTarget => {
             const {
@@ -412,6 +417,7 @@ fn toml(place: Place, body: &str) -> Result<(), Box<[Fault]>> {
         Place::Offer
         | Place::Command
         | Place::Defaults
+        | Place::Combine
         | Place::LandingTarget
         | Place::GateTarget
         | Place::Set

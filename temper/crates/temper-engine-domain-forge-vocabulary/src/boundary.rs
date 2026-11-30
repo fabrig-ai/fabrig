@@ -3918,6 +3918,12 @@ pub enum Request {
     SaveTemperRevision {
         row: DotTemperRevision,
         moved: bool,
+        old_areas: Option<Box<[crate::AreaInForce]>>,
+    },
+    /// A retained home file does not read under this build.
+    UnreadableAreas {
+        project: u32,
+        commit: skein_forge::api::Commit,
     },
     /// Erase one record atomically with the current decision.
     Erase {
