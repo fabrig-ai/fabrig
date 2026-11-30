@@ -18,6 +18,8 @@
 
 - **Not yet:** 1: `landing times` [in flight: change 2671].
 
+- **Not yet:** 1: `chat show` opening with the task's asked words where its page holds the conversation's start [in flight: change 26442].
+
 
 
 - **Not yet:** 1: `project show` of a deleted project prints `unknown` or `gone`, never `project 3 was deleted` [in flight: change 634].
