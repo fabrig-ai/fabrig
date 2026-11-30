@@ -9,10 +9,12 @@ use jig_domain_core::{
 
 pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, value: Assemble) {
     match value {
-        Assemble::Answer { to, key, part, .. } => {
+        Assemble::Answer { to, key, part, executors } => {
             let to = super::host_route::bind_jig(domain, to, key);
             let answer = forge_route::effect_answer(domain, key, &part);
-            relay_call(domain, &env.limits, decision, to, answer);
+            let right = to.into_token();
+            super::host_route::kept(domain, right, &answer, executors);
+            relay_call(domain, &env.limits, decision, skein_lib::ReplyTo::new(right), answer);
         }
         Assemble::Claimed(claimed) => {
             let assembled = crate::assemble::assemble(domain, *claimed);
@@ -44,7 +46,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 domain.release_bytes(parts.transcript_bytes, "dropped assignment transcript was held");
             }
         }
-        Assemble::Read { to, key, kind, answer, .. } => {
+        Assemble::Read { to, key, kind, answer, settings } => {
             let to = super::host_route::bind_jig(domain, to, key);
             match kind {
                 core::reads::RunReadKind::RelatedTaskText => {
@@ -59,7 +61,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 }
                 core::reads::RunReadKind::Settings => {
                     let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
-                    super::host_route::settings(domain, to, Box::new(answer));
+                    super::host_route::settings(domain, to, Box::new(answer), settings);
                 }
                 core::reads::RunReadKind::Requester => super::see::person::answered(domain, to, *answer),
             }
@@ -78,12 +80,27 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let to = super::host_route::bind_jig(domain, to, key);
             relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
         }
-        Assemble::ProofRestored { task, attempt, tools, .. } => {
+        Assemble::ProofRestored { task, attempt, tools, project, requester, executor, contract } => {
+            crate::link::keep_run(domain, task, crate::link::Run { attempt, project, requester, executor, contract });
             super::settings_parts::restored(domain, task, attempt, tools);
         }
-        Assemble::ProofDropped { task, attempt } => super::settings_parts::dropped(domain, task, attempt),
-        Assemble::CallRoomRefused { .. } => {}
-        Assemble::LoadedNote { .. } => unreachable!("no loaded note check was requested"),
+        Assemble::ProofDropped { task, attempt } => {
+            crate::link::drop_run(domain, task, attempt);
+            super::settings_parts::dropped(domain, task, attempt);
+        }
+        Assemble::LoadedNote { .. } => unreachable!("checked recall takes its own same-step answer"),
+        Assemble::CallRoomRefused { key, tool } => {
+            super::diagnostics::emit(
+                domain,
+                crate::Fact::CallAdmissionRefused {
+                    task: key.task,
+                    attempt: key.attempt,
+                    tool,
+                    layer: "core-call-room",
+                    reason: "named call has no record room",
+                },
+            );
+        }
         Assemble::Claimed(_) | Assemble::Answer { .. } => unreachable!("held host assembly"),
     }
 }

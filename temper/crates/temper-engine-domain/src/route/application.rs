@@ -162,8 +162,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             keep_period(domain, project, period);
             emit(decision, &env.limits, Delivery::ProjectMade { project });
         }
-        // Pages will consume this in-process terminal (jig/docs/design/domain/engine/peers.md, 1).
-        read @ Out::Read { .. } => drop(read),
+        Out::Read { reply, answer, facts } => super::see::person::named(domain, reply, *answer, facts),
         Out::TaskWatch(watch) => super::trials::watched(domain, env, watch),
         Out::Facts { .. } => unreachable!("facts are taken by the synchronous exchange"),
         Out::Drained => emit(decision, &env.limits, Delivery::Drained),

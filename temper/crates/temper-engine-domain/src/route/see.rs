@@ -8,7 +8,6 @@ use super::{Decision, Delivery, Domain, Env, Limits, ReplyTo, Work, emit};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use temper_engine_domain_see::SeeAnswer;
-use temper_engine_domain_see::person::Gathered;
 pub(crate) use temper_engine_domain_see::{Address, address};
 
 /// A `see` read in flight (domain/agent/ask-temper.md, 1).
@@ -23,7 +22,7 @@ pub(crate) enum SeeReading {
     Head,
     File,
     Proposal,
-    Person(Box<Gathered>),
+    Person(Box<person::Flight>),
 }
 
 pub(crate) fn call(
@@ -35,11 +34,14 @@ pub(crate) fn call(
     line: Box<[u8]>,
     from: u32,
 ) {
-    let context = domain.engine.core().tasks.delegation(key.task).expect("authorized chat delegation");
-    let project = context.project;
+    let right = to.into_token();
+    let to = ReplyTo::new(right);
+    let flight = domain.call_renders.get(&right).expect("admitted see flight");
+    let project = flight.project.expect("caller project");
+    let caller = flight.requester.expect("caller requester");
     let read = match address(&line, project) {
         Address::Ways => {
-            let party = match context.requester {
+            let party = match caller {
                 jig_domain_tasks::Party::Person(party) => party,
                 jig_domain_tasks::Party::Task(_) | jig_domain_tasks::Party::Deployment { .. } => {
                     deliver(env, decision, to, line, from, SeeAnswer::Unknown);
@@ -55,11 +57,11 @@ pub(crate) fn call(
         Address::Revisions => core::SettingsRead::Revisions { before: None },
         Address::Revision { number } => core::SettingsRead::Revision { number },
         Address::Landing => {
-            forge::landing(domain, env, decision, to, key, line, from);
+            forge::landing(domain, env, decision, to, project, line, from);
             return;
         }
         Address::Gates { repository } => {
-            forge::gates(domain, env, decision, to, key, line, from, repository);
+            forge::gates(domain, env, decision, to, project, line, from, repository);
             return;
         }
         Address::File { repository, path, branch } => {

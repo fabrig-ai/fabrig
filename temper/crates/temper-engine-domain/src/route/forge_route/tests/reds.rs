@@ -154,6 +154,9 @@ fn tool_call(
         .insert(
             owner,
             Staged {
+                task,
+                attempt: 1,
+                reply_bound: None,
                 name: Box::new([u8::try_from(position).unwrap()]),
                 tool: b"red".as_slice().into(),
                 body: crate::Call { completion: 1, position, tool: crate::Tool::Red(call) },
@@ -161,13 +164,28 @@ fn tool_call(
         )
         .unwrap();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let caller = jig_domain_contract::requests::Caller {
+        context: domain.engine.core().tasks.run_context(task).unwrap(),
+        delegation: domain.engine.core().tasks.delegation(task).unwrap(),
+        tools: jig_domain_tasks::Tools(0),
+        tool_families: jig_domain_core::ToolFamilies::JIG,
+        creating_offer: None,
+        roster: jig_domain_contract::settings::Roster { scope: 1, members: Box::new([]) },
+        tail_priority: 0,
+    };
     host_route::take_up(
         domain,
         env,
         &mut decision,
-        owner,
-        skein_lib::ReplyTo::new(right),
-        crate::CallKey { task, attempt: 1, completion: 1, position },
+        jig_domain_contract::requests::Ask::Call {
+            owner,
+            to: skein_lib::ReplyTo::new(right),
+            key: crate::CallKey { task, attempt: 1, completion: 1, position },
+            deadline: env.wall,
+            caller: Box::new(caller),
+            disposition: jig_domain_contract::requests::Disposition::Fresh,
+            named_tasks: Box::new([]),
+        },
         None,
     );
     crate::route::route_into(domain, env, &mut decision);

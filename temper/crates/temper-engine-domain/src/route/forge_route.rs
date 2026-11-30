@@ -1182,18 +1182,13 @@ pub(crate) fn goal_subscribed(domain: &mut Domain, env: &Env<Limits>, subscriber
     domain.work.push(Work::Forge(forge::Event::Names { task: task.number, resources: names }));
 }
 
-fn may_push(
-    domain: &Domain,
-    env: &Env<Limits>,
-    context: &tasks::RunContext,
-    repository: &forge::Repository,
-    branch: &[u8],
-) -> bool {
+fn may_push(domain: &Domain, env: &Env<Limits>, task: u64, repository: &forge::Repository, branch: &[u8]) -> bool {
     let Some(what) = branch_what(branch, env.limits.forge.name_bytes) else { return false };
     let Some(name) = resource_name(repository, &what, env.limits.authority.segments) else { return false };
+    let Some(context) = domain.engine.core().tasks.run_context(task) else { return false };
     let mut findings = Queue::uncapped();
     domain.engine.core().connector_run_write_admit(
-        context,
+        &context,
         authority::Effect {
             connector: domain.config.forge_connector,
             kind: 2,
@@ -1265,17 +1260,16 @@ pub(crate) fn check_timeout(domain: &Domain, task: u64) -> Option<skein_lib::Dur
     }
 }
 
+pub(super) fn workspace_disabled(policy: parts::WorkspacePolicy) -> bool {
+    temper_engine_domain_room::asking(policy.tools) || !(policy.inspect || policy.modify || policy.shell)
+}
+
 /// Resolve a run's repository tags and change ancestry before asking policy
 /// or taking the connector writer slot.
 #[expect(clippy::too_many_lines, reason = "one claim translates and checks all repository writes and holds")]
-pub(crate) fn run_workspace(
-    domain: &Domain,
-    env: &Env<Limits>,
-    context: &tasks::RunContext,
-    root: u64,
-) -> Option<RunWorkspace> {
+pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts::Preparation) -> Option<RunWorkspace> {
     if let tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER | STATUS_CHARTER } = context.executor {
-        return Some(status_route::workspace(domain, context));
+        return Some(status_route::workspace(domain, context.project, context.task));
     }
     if context.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
         && let tasks::Party::Task(parent) = context.requester
@@ -1326,18 +1320,15 @@ pub(crate) fn run_workspace(
             own_holds: Box::new([]),
         });
     }
-    let modify = match context.executor {
-        tasks::Executor::Agent { charter } => match domain.engine.core().charter(charter) {
-            Some(charter) => {
-                if crate::no_workspace(&charter.policy) {
-                    return Some(status_route::workspace(domain, context));
-                }
-                charter.policy.modify
-            }
-            None => false,
-        },
-        tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => false,
+    let modify = if let Some(policy) = context.workspace_policy {
+        if workspace_disabled(policy) {
+            return Some(status_route::workspace(domain, context.project, context.task));
+        }
+        policy.modify
+    } else {
+        false
     };
+    let root = context.root;
     let parent = match context.requester {
         tasks::Party::Task(task) => Some(task),
         tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
@@ -1424,7 +1415,7 @@ pub(crate) fn run_workspace(
         if item.delivers
             && item.copy.is_none()
             && let Some(branch) = &item.push
-            && !may_push(domain, env, context, repository, branch)
+            && !may_push(domain, env, context.task, repository, branch)
         {
             seed.modify = false;
             item = domain.forge.workspace_item(seed)?;
@@ -1444,7 +1435,7 @@ pub(crate) fn run_workspace(
         }
         if inherited.is_none() {
             let permitted = match &push {
-                Some(branch) => may_push(domain, env, context, repository, branch),
+                Some(branch) => may_push(domain, env, context.task, repository, branch),
                 None => false,
             };
             if !permitted {
@@ -1493,7 +1484,7 @@ pub(crate) fn run_workspace(
             }
         }
         if let Some(copy) = &item.copy {
-            if push.is_none() || !may_push(domain, env, context, repository, &copy.offer) {
+            if push.is_none() || !may_push(domain, env, context.task, repository, &copy.offer) {
                 return None;
             }
             let name = forge::Name {

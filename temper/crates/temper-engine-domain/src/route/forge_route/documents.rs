@@ -8,7 +8,7 @@ use skein_lib::bytes;
 pub(super) fn workspace(
     domain: &Domain,
     env: &Env<Limits>,
-    context: &tasks::RunContext,
+    context: &jig_domain_contract::parts::Preparation,
     root: u64,
     inherited: Option<(&forge::ChangeRow, forge_change::Delegate)>,
     designs: &[forge::Name],

@@ -118,6 +118,8 @@ pub struct Domain {
     pub(crate) brief_document_titles: Map<u64, Box<[Box<[u8]>]>>,
     pub(crate) run_workspaces: Map<(u64, Token), forge_route::RunWorkspace>,
     pub(crate) waiting_workspaces: Map<u64, Box<jig_domain_contract::parts::Preparation>>,
+    pub(crate) worker_admissions: Map<Token, crate::link::Worker>,
+    pub(crate) claimed_runs: Map<u64, crate::link::Run>,
     pub(crate) job_workspaces: Map<u64, crate::boundary::JobWorkspace>,
     pub(crate) push_claims: Map<u64, forge_route::push_admission::Claim>,
     pub(crate) forge: forge::Domain,
@@ -323,21 +325,14 @@ impl Domain {
     /// The task project's readable repositories, as its inventory names them;
     /// empty for a task with no project (temper/docs/design/domain/agent/agents.md, 1, and temper/docs/design/domain/agent/ask-temper.md, 2).
     #[must_use]
-    pub fn repository_identities(&self, task: u64) -> Box<[crate::RepositoryIdentity]> {
-        let Some(context) = self.engine.core().tasks.delegation(task) else { return Box::new([]) };
-        let repositories = self.forge.readable_repositories(context.project);
-        let mut identities = List::with_capacity(u32::try_from(repositories.len()).expect("bounded repositories"));
-        for repository in &repositories {
-            identities
-                .push(crate::RepositoryIdentity {
-                    host: repository.host.clone(),
-                    owner: repository.owner.clone(),
-                    name: repository.name.clone(),
-                    landing: repository.landing.clone(),
-                })
-                .expect("one identity per readable repository");
-        }
-        identities.into_boxed()
+    pub fn repository_identities(&self, task: u64, attempt: u64) -> Box<[crate::RepositoryIdentity]> {
+        let Some(run) = self.claimed_run(task, attempt) else { return Box::new([]) };
+        temper_engine_domain_see::forge::repositories(&self.forge, run.project)
+    }
+
+    pub(crate) fn claimed_run(&self, task: u64, attempt: u64) -> Option<&crate::link::Run> {
+        let facts = self.claimed_runs.get(&task)?;
+        if facts.attempt == attempt { Some(facts) } else { None }
     }
 
     /// Whole current model settings (jig/docs/design/domain/engine/settings-catalogue.md, 1).
@@ -351,13 +346,28 @@ impl Domain {
     /// names, else the local agent's; `None` where neither names one.
     #[must_use]
     pub fn reply_bound(&self, key: CallKey) -> Option<u32> {
-        self.attempt_reply_bound(Token::new(key.task), Token::new(key.attempt))
+        for (_, flight) in &self.call_renders {
+            if flight.key == Some(key) {
+                return flight.reply_bound;
+            }
+        }
+        self.limits.host_reply_bytes
     }
 
     /// The receiving agent's configured reply bound, available before decoding its call.
     #[must_use]
-    pub fn attempt_reply_bound(&self, run: Token, attempt: Token) -> Option<u32> {
-        self.engine.core().fleet.reply_bound(run, attempt).or(self.limits.host_reply_bytes)
+    pub fn attempt_reply_bound(&self, channel: Token) -> Option<u32> {
+        let reply_bound = match self.worker_admissions.get(&channel) {
+            Some(worker) => worker.reply_bound,
+            None => None,
+        };
+        reply_bound.or(self.limits.host_reply_bytes)
+    }
+
+    /// The bound taken with this exact reply's render flight.
+    #[must_use]
+    pub fn render_reply_bound(&self, right: Token) -> Option<u32> {
+        self.call_renders.get(&right)?.reply_bound
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
@@ -394,11 +404,12 @@ impl Domain {
     /// The run channel admitted at this worker's configured position.
     #[must_use]
     pub fn worker_channel(&self, position: u32) -> Option<Token> {
-        self.worker_fleet().worker_channel(position)
-    }
-
-    pub(crate) fn worker_fleet(&self) -> &jig_domain_fleet::Domain {
-        &self.engine.core().fleet
+        for (&channel, worker) in &self.worker_admissions {
+            if worker.position == position {
+                return Some(channel);
+            }
+        }
+        None
     }
 
     /// Tasks whose prepared assignment has not yet been handed to a worker.
@@ -420,12 +431,21 @@ impl Domain {
     /// Retained live conversation source, without copying provisional text or calls.
     /// A new attempt and every retained source change have distinct positions.
     #[must_use]
-    pub fn live_text_revision(&self, task: u64) -> Option<(u64, u64)> {
-        let token = Token::new(task);
-        Some((
-            jig_domain_views::retained_attempt(&self.engine.core().views, token)?,
-            jig_domain_views::revision(&self.engine.core().views, token)?,
-        ))
+    pub fn live_text_revision(&mut self, env: &Env<Limits>, party: u64, task: u64) -> Option<(u64, u64)> {
+        use jig_domain_core::engine::{Peer, application::Out, party::In};
+        use jig_domain_core::reads::{Answer, Read, Reader};
+        if !self.ready() {
+            return None;
+        }
+        let token = Token::new(0);
+        let reader = Reader::Application { reply: ReplyTo::new(token), party };
+        let input = jig_domain_core::Event::Party(In::Read { reader, read: Read::RunText { task } });
+        let mut out = crate::engine::step(&mut self.engine, env, input);
+        let Some(engine::Request::Held(Peer::Application(Out::Read { reply, answer, .. }))) = out.pop() else {
+            unreachable!("live text positions read no store and do not advance work")
+        };
+        assert!(reply == ReplyTo::new(token) && out.is_empty(), "one terminal for the in-process read");
+        if let Answer::RunText(position) = *answer { position } else { None }
     }
 
     /// Conservative mutation revision, including refused inputs, empty probes,
@@ -805,6 +825,8 @@ impl Domain {
             brief_document_titles: Map::with_capacity(limits.tasks.tasks),
             run_workspaces: Map::with_capacity(limits.tasks.tasks),
             waiting_workspaces: Map::with_capacity(limits.tasks.tasks),
+            worker_admissions: Map::with_capacity(limits.fleet.workers),
+            claimed_runs: Map::with_capacity(limits.tasks.tasks),
             job_workspaces: Map::with_capacity(limits.tasks.tasks),
             push_claims: Map::with_capacity(limits.tasks.tasks),
             forge,

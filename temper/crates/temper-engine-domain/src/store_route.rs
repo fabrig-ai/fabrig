@@ -159,7 +159,7 @@ pub(crate) fn load_outputs(
                         crate::route::forge_route::goal_report::loaded(domain, waiter, rows, next, cut, out);
                     }
                     Some(Waiting::Remember) => crate::route::remember::loaded(domain, waiter, rows, next, cut, out),
-                    Some(Waiting::SettingsNote) => settings_note_loaded(domain, waiter, rows, next, cut),
+                    Some(Waiting::SettingsNote) => settings_note_loaded(domain, env, waiter, rows, next, cut),
                     Some(Waiting::GoalWords) if cut.is_none() && next.is_none() => {
                         goal_loaded(domain, waiter, rows, out);
                     }

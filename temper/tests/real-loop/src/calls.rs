@@ -484,7 +484,9 @@ fn is_settings(argv: &Argv) -> bool {
     matches!(argv.0.as_slice(), [Arg::Lit("settings"), Arg::Lit("apply"), ..])
 }
 impl Caller {
-    pub(crate) fn observe_read_version(&self, engine: &temper_engine_domain::Domain) {
+    pub(crate) fn observe_read_version(&self, engine: &mut temper_engine_service::Engine) {
+        // This world's ctl signs in as the initially configured owner.
+        const OWNER: u64 = 1;
         let version = if let Some(Step::Until { argv, .. }) = self.steps.get(self.next)
             && let [Arg::Lit("chat"), Arg::Lit("show"), task, ..] = argv.0.as_slice()
         {
@@ -494,11 +496,11 @@ impl Caller {
                 Arg::Task(call) => task_number(&self.calls[*call].stdout),
                 _ => panic!("chat task number"),
             };
-            (engine.commit_position(), engine.live_text_revision(task))
+            (engine.domain().commit_position(), engine.live_text_revision(OWNER, task))
         } else {
             // Other reads include task runtime and forge diagnostics not covered
             // by the conversation's source position. Keep their conservative revision.
-            (engine.revision(), None)
+            (engine.domain().revision(), None)
         };
         self.read_version.set(version);
     }

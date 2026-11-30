@@ -283,9 +283,9 @@ impl Engine {
                 up,
                 self.domain.models(),
                 &self.domain.catalogue(),
-                &self.domain.repository_identities(run.raw()),
+                &self.domain.repository_identities(run.raw(), attempt.raw()),
                 &self.env.limits,
-                self.domain.attempt_reply_bound(run, attempt),
+                self.domain.attempt_reply_bound(channel),
             )
         };
         crate::limit_settings::admission::arrival(self.limits_in_force.as_deref(), &mut call, answer_bytes);

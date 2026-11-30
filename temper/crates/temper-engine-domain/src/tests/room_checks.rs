@@ -818,12 +818,10 @@ fn run_proposal(
 ) -> (crate::CallKey, crate::Decision) {
     use crate::route::host_route::{Flight, FlightRender};
     let key = crate::CallKey { task, attempt: 1, completion: 1, position: 0 };
-    root.call_renders
-        .insert(
-            REPLY,
-            Flight::new(key, b"proposal".as_slice().into(), b"propose_settings".as_slice().into(), FlightRender::Plain),
-        )
-        .unwrap();
+    let mut flight =
+        Flight::new(key, b"proposal".as_slice().into(), b"propose_settings".as_slice().into(), FlightRender::Plain);
+    flight.project = Some(1);
+    root.call_renders.insert(REPLY, flight).unwrap();
     let mut decision = crate::Decision::decide(&mut root.journal, &env.limits.journal);
     crate::route::relay_payload(
         root,
@@ -846,6 +844,7 @@ fn run_proposal(
             tools: resume_fixture::charter().policy.tools,
             roster: jig_domain_contract::settings::Roster { scope: 1, members: Box::default() },
         }),
+        None,
     );
     (key, decision)
 }
@@ -935,6 +934,7 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
         ReplyTo::new(REPLY),
         next,
         crate::Call { completion: 2, position: 0, tool: crate::Tool::Unavailable },
+        None,
         None,
     );
     crate::route::route_into(&mut root, &env, &mut decision);

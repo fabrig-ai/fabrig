@@ -165,7 +165,7 @@ fn decode(
         &input,
         driver.root.models(),
         &driver.root.catalogue(),
-        &driver.root.repository_identities(run.task),
+        &driver.root.repository_identities(run.task, run.attempt),
     )
     .expect("valid host call")
 }

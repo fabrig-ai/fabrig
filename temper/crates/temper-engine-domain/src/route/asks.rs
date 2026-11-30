@@ -423,10 +423,9 @@ pub(super) fn connector_ask(
         | Ask::Lifecycle(lifecycle::Ask::Adopted { .. }) => {
             unreachable!("the connector takes these notifications in the step that asked for them")
         }
-        Ask::Requests(requests::Ask::Call { owner, to, key, caller, .. }) => {
+        Ask::Requests(ask @ requests::Ask::Call { .. }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
-            let settings = super::settings_parts::Caller { tools: caller.tools, roster: caller.roster };
-            super::host_route::take_up(domain, env, decision, owner, to, key, Some(settings));
+            super::host_route::take_up(domain, env, decision, ask, None);
         }
         Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number, .. }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged asks name temper's forge connector");

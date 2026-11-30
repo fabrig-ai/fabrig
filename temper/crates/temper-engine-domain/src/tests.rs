@@ -41,6 +41,7 @@ mod projection_settled;
 mod public;
 mod remember;
 pub(crate) use projection_settled::{funded_task, live_task, make_task, plain_task_batch};
+pub(crate) mod host_ports;
 mod kinds;
 mod release;
 mod removal;
@@ -542,7 +543,9 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
     core.call_parts.insert(unrendered, pending.clone()).unwrap();
     core.call_settled.insert(rendered, call.clone()).unwrap();
     assignment.answered = core.settled_calls(task, assignment.attempt);
-    let claim = agent_claim(assignment, Box::new([]), Box::new([(unrendered, pending)]));
+    let mut claim = agent_claim(assignment, Box::new([]), Box::new([(unrendered, pending)]));
+    let core::ClaimedRun::Agent { settled_parts, .. } = &mut claim.run else { panic!("agent claim") };
+    *settled_parts = Box::new([(rendered, core::CallPart::Unavailable)]);
     let core::engine::host::Assembled::Run { assignment, .. } = crate::assemble::assemble(&mut domain, claim) else {
         panic!("the replacement agent starts");
     };
@@ -728,6 +731,16 @@ pub(crate) fn restore_people(
 }
 
 pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32>, attempt: u64, placement: Token) {
+    if let Some(row) = domain.engine.core().tasks.task(task) {
+        let facts = crate::link::Run {
+            attempt,
+            project: row.project,
+            requester: row.requester,
+            executor: row.executor,
+            contract: row.contract.clone(),
+        };
+        crate::link::keep_run(domain, task, facts);
+    }
     let proof = core::RunProof {
         kept_part: 0,
         worker,

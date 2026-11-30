@@ -10,11 +10,10 @@ pub(super) fn landing(
     env: &Env<Limits>,
     decision: &mut Decision,
     to: ReplyTo,
-    key: CallKey,
+    project: u32,
     line: Box<[u8]>,
     from: u32,
 ) {
-    let project = project(domain, key);
     let answer = answers::landing(&domain.forge, project);
     super::deliver(env, decision, to, line, from, SeeAnswer::Landing(Box::new(answer)));
 }
@@ -25,12 +24,11 @@ pub(super) fn gates(
     env: &Env<Limits>,
     decision: &mut Decision,
     to: ReplyTo,
-    key: CallKey,
+    project: u32,
     line: Box<[u8]>,
     from: u32,
     repository: Box<[u8]>,
 ) {
-    let project = project(domain, key);
     let answer = match super::super::forge_route::named_repository(domain, project, Some(&repository)) {
         Ok(adopted) => SeeAnswer::Gates(Box::new(answers::repository_answer(&domain.forge, project, &adopted))),
         Err(_) => refused_repository(domain, project, repository),
@@ -52,7 +50,9 @@ pub(super) fn file(
     _path: Box<[u8]>,
     branch: Option<Box<[u8]>>,
 ) {
-    let project = project(domain, key);
+    let right = to.into_token();
+    let to = ReplyTo::new(right);
+    let project = domain.call_renders.get(&right).expect("see flight").project.expect("see caller project");
     let Ok(adopted) = super::super::forge_route::named_repository(domain, project, Some(&repository)) else {
         let answer = refused_repository(domain, project, repository);
         super::deliver(env, decision, to, line, from, answer);
@@ -70,10 +70,6 @@ pub(super) fn file(
         asked: None,
     };
     Domain::read_forge_call(domain, &env.limits, ReplyTo::new(right), key, adopted.provider, Read::Branch { branch });
-}
-
-fn project(domain: &Domain, key: CallKey) -> u32 {
-    domain.engine.core().tasks.delegation(key.task).expect("authorized chat delegation").project
 }
 
 fn refused_repository(domain: &Domain, project: u32, named: Box<[u8]>) -> SeeAnswer {
@@ -99,7 +95,7 @@ pub(crate) fn answered(domain: &mut Domain, to: ReplyTo, answer: CallAnswer) {
     };
     if let Some(head) = head {
         let key = flight.key.expect("decoded forge call");
-        let project = project(domain, key);
+        let project = flight.project.expect("see caller project");
         let (repository, path) = match super::address(&see.line, project) {
             super::Address::File { repository, path, .. } => (repository, path),
             super::Address::Ways

@@ -3,6 +3,7 @@
 use super::{Call, CallAnswer, CallKey, Decision, Delivery, Domain, Env, Limits, Request, Work, emit, relay_payload};
 use crate::{CallInput, IncomingCall};
 use alloc::boxed::Box;
+use jig_domain_contract::{ops, requests};
 use jig_domain_core::engine;
 use jig_domain_core::engine::{
     Peer,
@@ -18,6 +19,11 @@ pub use temper_engine_domain_boundary::{AskHow, HostDelivery, HostRequest};
 pub(crate) struct Flight {
     pub task: u64,
     pub attempt: u64,
+    pub project: Option<u32>,
+    pub requester: Option<ops::Party>,
+    pub reply_bound: Option<u32>,
+    pub how: AskHow,
+    pub kept: Option<Box<KeptAnswer>>,
     pub key: Option<CallKey>,
     pub note_decoding: bool,
     pub settings_caller: Option<Box<super::settings_parts::Caller>>,
@@ -33,6 +39,11 @@ impl Flight {
         Self {
             task: key.task,
             attempt: key.attempt,
+            project: None,
+            requester: None,
+            reply_bound: None,
+            how: AskHow::None,
+            kept: None,
             key: Some(key),
             note_decoding: false,
             settings_caller: None,
@@ -42,6 +53,27 @@ impl Flight {
             job: None,
             page: None,
         }
+    }
+}
+
+/// The retained part's measurement and any unpersisted delegation refusal names.
+#[derive(Hash, Debug)]
+pub(crate) struct KeptAnswer {
+    bytes: Option<u64>,
+    executors: Box<[jig_domain_authority::ExecutorFinding]>,
+}
+
+pub(super) fn kept(
+    domain: &mut Domain,
+    right: Token,
+    answer: &CallAnswer,
+    executors: Box<[jig_domain_authority::ExecutorFinding]>,
+) {
+    if !executors.is_empty() {
+        let CallAnswer::DelegationDenied { .. } = answer else { unreachable!("executor findings name a denial") };
+    }
+    if let Some(flight) = domain.call_renders.get_mut(&right) {
+        flight.kept = Some(Box::new(KeptAnswer { bytes: crate::store::call_answer_bytes(answer), executors }));
     }
 }
 
@@ -194,15 +226,18 @@ impl DocumentFlight {
 pub(crate) struct ChangeChoice {
     named: Option<Box<[u8]>>,
     project: u32,
-    producers: Box<[Option<u32>]>,
+    producers: Box<[u32]>,
     ignored: Box<[Box<[u8]>]>,
 }
 
 #[derive(Hash, Debug)]
 pub(crate) struct Staged {
+    pub(super) task: u64,
+    pub(super) attempt: u64,
     pub(super) name: Box<[u8]>,
     pub(super) tool: Box<[u8]>,
     pub(super) body: Call,
+    pub(super) reply_bound: Option<u32>,
 }
 
 /// Render context for replies that jig routes, by their call key rather than a staged part.
@@ -212,6 +247,7 @@ pub(crate) struct JigCall {
     tool: Box<[u8]>,
     render: JigRender,
     pending: u32,
+    reply_bound: Option<u32>,
 }
 
 #[derive(Clone, Copy, Hash, Debug)]
@@ -268,12 +304,18 @@ pub(super) fn jig_call(
         // While the forge settles, take up live calls only to answer busy.
         // Staging the refusal preserves the fleet's envelope fence first.
         let body = Call { completion, position, tool: crate::Tool::Unavailable };
-        call.decoded = stage(domain, &call.name, &call.tool, body);
+        call.decoded = stage(domain, channel.0, key.task, key.attempt, &call.name, &call.tool, body);
         let outputs = super::forge_route::step_engine(domain, env, engine::Event::Host(channel, host::In::Call(call)));
         super::route_engine_requests(domain, env, decision, outputs);
         return;
     }
-    let context = JigCall { name: call.name.clone(), tool: call.tool.clone(), render, pending: 1 };
+    let context = JigCall {
+        name: call.name.clone(),
+        tool: call.tool.clone(),
+        render,
+        pending: 1,
+        reply_bound: domain.attempt_reply_bound(channel.0),
+    };
     let outputs = super::forge_route::step_engine(domain, env, engine::Event::Host(channel, host::In::Call(call)));
     // A refusal relayed in this step is for the arriving envelope, even if an
     // earlier call with the same key still awaits its answer. Keep no context
@@ -320,9 +362,20 @@ pub(super) fn bind_jig(domain: &mut Domain, to: ReplyTo, key: CallKey) -> ReplyT
         domain.jig_calls.remove(&key).expect("kept reply context")
     } else {
         kept.pending = kept.pending.checked_sub(1).expect("a pending reply is bound once");
-        JigCall { name: kept.name.clone(), tool: kept.tool.clone(), render: kept.render, pending: 1 }
+        JigCall {
+            name: kept.name.clone(),
+            tool: kept.tool.clone(),
+            render: kept.render,
+            pending: 1,
+            reply_bound: kept.reply_bound,
+        }
     };
-    let flight = Flight::new(key, context.name, context.tool, context.render.flight());
+    let mut flight = Flight::new(key, context.name, context.tool, context.render.flight());
+    flight.reply_bound = context.reply_bound;
+    if let Some(run) = domain.claimed_run(key.task, key.attempt) {
+        flight.project = Some(run.project);
+        flight.requester = Some(run.requester);
+    }
     domain.call_renders.insert(right, flight).expect("render flights fit the fleet");
     ReplyTo::new(right)
 }
@@ -336,7 +389,7 @@ pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
             domain.work.push(Work::JigCall { channel, call, from });
             return;
         }
-        CallInput::Tool(body) => stage(domain, &name, &tool, body),
+        CallInput::Tool(body) => stage(domain, channel, run.raw(), attempt.raw(), &name, &tool, body),
     };
     domain.work.push(Work::Engine(engine::Event::Host(
         Channel(channel),
@@ -344,24 +397,132 @@ pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
     )));
 }
 
-fn stage(domain: &mut Domain, name: &[u8], tool: &[u8], body: Call) -> host::Decoded {
+fn stage(
+    domain: &mut Domain,
+    channel: Token,
+    task: u64,
+    attempt: u64,
+    name: &[u8],
+    tool: &[u8],
+    body: Call,
+) -> host::Decoded {
+    let body = super::checked_call(body, &domain.limits);
     let owner = domain.fresh_part();
     let completion = body.completion;
     let position = body.position;
     let recorded = !crate::translate::is_core_read(&body.tool);
     let connector = jig_domain_contract::Connector(domain.config.forge_connector);
+    let checks = call_checks(domain, task, attempt, &body.tool);
+    let reply_bound = domain.attempt_reply_bound(channel);
     domain
         .staged_calls
-        .insert(owner, Staged { name: name.into(), tool: tool.into(), body })
+        .insert(owner, Staged { task, attempt, name: name.into(), tool: tool.into(), body, reply_bound })
         .expect("the staged call lives only through its fence");
-    host::Decoded::Staged {
-        owner,
-        connector,
-        completion,
-        position,
-        recorded,
-        checks: Box::new([]),
-        named_tasks: Box::new([]),
+    host::Decoded::Staged { owner, connector, completion, position, recorded, checks, named_tasks: Box::new([]) }
+}
+
+fn call_checks(domain: &Domain, task: u64, attempt: u64, tool: &crate::Tool) -> Box<[host::CallCheck]> {
+    use jig_domain_core::ToolKind;
+    use jig_domain_notes::{Recall, Scope};
+    let mut checks = List::with_capacity(3);
+    if let Some(kind) = super::tool_kind(tool) {
+        checks.push(host::CallCheck::Tool(kind)).expect("one tool family");
+    }
+    if let crate::Tool::Document { .. } = tool
+        && let Some(run) = domain.claimed_run(task, attempt)
+    {
+        let scope = Scope::Goal { project: run.project, goal: task };
+        let mut scopes = List::with_capacity(1);
+        scopes.push(scope.clone()).expect("own goal");
+        let recall = Recall::Search { scopes, query: Box::new([]) };
+        checks.push(host::CallCheck::Tool(ToolKind::Recall { by: recall })).expect("document recall");
+        checks.push(host::CallCheck::Tool(ToolKind::Note { scope })).expect("document write");
+    }
+    if let crate::Tool::ProposeSettingsNote { note, reason, .. } = tool
+        && reason.len() <= skein_lib::usize_of(domain.limits.tasks.message_bytes)
+    {
+        let kind = ToolKind::Recall { by: Recall::Name { name: *note } };
+        checks.push(host::CallCheck::Tool(kind)).expect("settings source recall");
+    }
+    checks.into_boxed()
+}
+
+pub(super) fn proof_diagnostic(domain: &mut Domain, outputs: &skein_lib::Queue<engine::Request>) {
+    // The engine has already answered the fence. Observe its result; this does
+    // not admit, synthesize or otherwise change the relay.
+    let mut dropped = None;
+    let mut invalid = false;
+    for output in outputs {
+        if let engine::Request::Ask(_, jig_domain_contract::Ask::Requests(requests::Ask::Drop { owner })) = output {
+            dropped = domain.staged_calls.get(owner);
+        }
+        if let engine::Request::Now(Peer::Host(_, host::Down::Relayed { answer: Some(call), .. }))
+        | engine::Request::Held(Peer::Host(_, host::Down::Relayed { answer: Some(call), .. })) = output
+            && let SettledAnswer::Host { error: true, body } = &call.answer
+            && body.as_ref() == b"invalid call"
+        {
+            invalid = true;
+        }
+    }
+    if let Some(staged) = dropped
+        && invalid
+    {
+        let reason = if staged.body.completion == 0 { "completion is zero" } else { "task attempt is not current" };
+        super::diagnostics::emit(
+            domain,
+            crate::Fact::CallAdmissionRefused {
+                task: staged.task,
+                attempt: staged.attempt,
+                tool: staged.tool.clone(),
+                layer: "call-proof",
+                reason,
+            },
+        );
+    }
+}
+
+pub(super) fn admission_refused(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: ReplyTo,
+    key: CallKey,
+    staged: Staged,
+    refusal: host::AdmissionRefusal,
+) {
+    let right = to.into_token();
+    let reading = crate::translate::is_core_read(&staged.body.tool);
+    let ops::Why::Denied { answer, findings } = refusal.refused.why else {
+        refused(&env.limits, decision, ReplyTo::new(right), staged.tool);
+        return;
+    };
+    let mut render = FlightRender::Plain;
+    if let crate::Tool::Document { action, body } = &staged.body.tool {
+        let checked = match refusal.detail {
+            host::AdmissionDetail::Tool(jig_domain_core::ToolFamily::Recall) => Some(crate::NoteFamily::Recall),
+            host::AdmissionDetail::Tool(jig_domain_core::ToolFamily::Note) => Some(crate::NoteFamily::Note),
+            host::AdmissionDetail::Tool(_)
+            | host::AdmissionDetail::Note(_)
+            | host::AdmissionDetail::Read
+            | host::AdmissionDetail::RunWrite
+            | host::AdmissionDetail::Choice { .. }
+            | host::AdmissionDetail::Delegation(_) => None,
+        };
+        render = FlightRender::Document(Box::new(DocumentFlight {
+            action: *action,
+            heading: super::document::heading(*action, body),
+            checked,
+        }));
+    }
+    let mut flight = Flight::new(key, staged.name, staged.tool, render);
+    flight.reply_bound = staged.reply_bound;
+    domain.call_renders.insert(right, flight).expect("engine admitted the reply slot");
+    if reading {
+        read(domain, ReplyTo::new(right), CallAnswer::ToolDenied { answer, findings });
+    } else {
+        let part = jig_domain_core::CallPart::ToolDenied { answer, findings };
+        let event = engine::Event::Hosting(Hosting::Decided { to: ReplyTo::new(right), key, part });
+        domain.work.push(Work::Engine(event));
     }
 }
 
@@ -382,7 +543,7 @@ pub(crate) fn decoded_note(domain: &mut Domain, env: &Env<Limits>, decision: &mu
         flight.note_decoding = false;
         let body = super::checked_call(body, &env.limits);
         let caller = flight.settings_caller.take();
-        relay_payload(domain, env, decision, to, key, body, caller.as_deref());
+        relay_payload(domain, env, decision, to, key, body, caller.as_deref(), None);
     }
 }
 
@@ -390,22 +551,27 @@ pub(super) fn take_up(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    owner: Token,
-    to: ReplyTo,
-    key: CallKey,
-    mut caller: Option<super::settings_parts::Caller>,
+    ask: requests::Ask,
+    decided: Option<Box<jig_domain_core::CallPart>>,
 ) {
-    let Staged { name, tool, body } = domain.staged_calls.remove(&owner).expect("take up the one staged call");
+    let requests::Ask::Call { owner, to, key, caller, disposition, .. } = ask else { unreachable!("call take-up") };
+    let Staged { name, tool, body, reply_bound, .. } =
+        domain.staged_calls.remove(&owner).expect("take up the one staged call");
     if domain.settling.active() || domain.stopping {
         crate::stopping::call(domain, to);
         return;
     }
     let right = to.into_token();
     let to = ReplyTo::new(right);
-    let flight = Flight::new(key, name, tool, FlightRender::Plain);
+    let mut flight = Flight::new(key, name, tool, FlightRender::Plain);
+    flight.project = Some(caller.delegation.project);
+    flight.requester = Some(caller.delegation.requester);
+    flight.reply_bound = reply_bound;
+    flight.how = call_how(&caller);
     assert!(domain.call_renders.insert(right, flight).is_ok(), "typed flights fit fleet calls");
-    let body = super::checked_call(body, &env.limits);
-    let Some(to) = admit(domain, to, key, &body.tool) else { return };
+    if disposition == requests::Disposition::Fresh && !admit_archive(domain, right, key, &body.tool) {
+        return;
+    }
     let mut job = None;
     let mut page = None;
     let render = if let crate::Tool::Finding(crate::FindingCall::List { .. } | crate::FindingCall::Show { .. })
@@ -429,9 +595,9 @@ pub(super) fn take_up(
             checked: None,
         }))
     } else if let crate::Tool::Change { changes } = &body.tool {
-        change_choice(domain, key.task, changes)
-    } else if let crate::Tool::Delegate { batch } = &body.tool {
-        person_roles(domain, key.task, batch)
+        change_choice(domain, caller.delegation.project, changes)
+    } else if let crate::Tool::Delegate { .. } = &body.tool {
+        FlightRender::PersonRoles(Box::new([]))
     } else if let crate::Tool::Amend { amendment, .. } = &body.tool {
         FlightRender::Amended(crate::Changed::amendment(amendment))
     } else {
@@ -441,35 +607,39 @@ pub(super) fn take_up(
     flight.render = render;
     flight.job = job;
     flight.page = page;
-    if let crate::Tool::ProposeSettingsNote { .. } = &body.tool
-        && let Some(settings) = caller.take()
-    {
-        flight.settings_caller = Some(Box::new(settings));
+    if super::tools::resume_call(domain, env, decision, right, key, disposition, decided) {
+        return;
     }
-    relay_payload(domain, env, decision, to, key, body, caller.as_ref());
+    let settings = super::settings_parts::Caller { tools: caller.tools, roster: caller.roster };
+    if let crate::Tool::ProposeSettingsNote { .. } = &body.tool {
+        domain.call_renders.get_mut(&right).expect("settings note flight").settings_caller = Some(Box::new(settings));
+        relay_payload(domain, env, decision, to, key, body, None, Some(&caller.delegation));
+    } else {
+        relay_payload(domain, env, decision, to, key, body, Some(&settings), Some(&caller.delegation));
+    }
 }
 
-fn change_choice(domain: &Domain, task: u64, changes: &[crate::ChangeCall]) -> FlightRender {
-    let Some(context) = domain.engine.core().tasks.delegation(task) else { return FlightRender::Plain };
+fn call_how(caller: &requests::Caller) -> AskHow {
+    let families = caller.tool_families;
+    match caller.delegation.requester {
+        ops::Party::Task(_) if caller.delegation.authority.tools.0 & families.message.0 != 0 => AskHow::Message,
+        ops::Party::Person(person) if caller.tools.0 & families.delegate.0 != 0 => AskHow::Person(person),
+        ops::Party::Task(_) | ops::Party::Person(_) | ops::Party::Deployment { .. } => AskHow::None,
+    }
+}
+
+fn change_choice(domain: &Domain, project: u32, changes: &[crate::ChangeCall]) -> FlightRender {
     let mut producers = List::with_capacity(u32::try_from(changes.len()).expect("admitted change batch"));
     for change in changes {
         let charter = change.producer.unwrap_or(domain.forge.charters().change);
-        let executor = jig_domain_tasks::AuthorityExecutor::Charter(charter);
-        let permission = jig_domain_authority::Executor::Charter(charter);
-        let mut missing = !context.authority.delegation.kinds.contains(&executor)
-            || !domain.engine.core().authority.rules().ceiling.delegation.kinds.contains(&permission);
-        if let Some(policy) = domain.engine.core().authority.policy(context.project) {
-            missing |= !policy.ceiling.delegation.kinds.contains(&permission);
-        }
-        let producer = if missing { Some(charter) } else { None };
-        producers.push(producer).expect("bounded producer context");
+        producers.push(charter).expect("one producer per change");
     }
     FlightRender::Change(Box::new(ChangeChoice {
         named: match changes.first() {
             Some(change) => change.repository.clone(),
             None => None,
         },
-        project: context.project,
+        project,
         producers: producers.into_boxed(),
         ignored: Box::new([]),
     }))
@@ -484,36 +654,27 @@ pub(super) fn change_ignored(domain: &mut Domain, right: Token, ignored: Box<[Bo
     }
 }
 
-fn person_roles(domain: &Domain, task: u64, batch: &[crate::Delegate]) -> FlightRender {
-    let Some(context) = domain.engine.core().tasks.delegation(task) else { return FlightRender::Plain };
-    let mut roles = List::with_capacity(u32::try_from(batch.len()).expect("admitted delegate batch"));
-    for member in batch {
-        if let jig_domain_tasks::Executor::Person(jig_domain_tasks::PersonAddress::Role(role)) = member.executor {
-            let permission = jig_domain_authority::Executor::Role(role);
-            let mut missing =
-                !context.authority.delegation.kinds.contains(&jig_domain_tasks::AuthorityExecutor::Role(role))
-                    || !domain.engine.core().authority.rules().ceiling.delegation.kinds.contains(&permission);
-            if let Some(policy) = domain.engine.core().authority.policy(context.project) {
-                missing |= !policy.ceiling.delegation.kinds.contains(&permission);
-            }
-            if missing {
-                roles.push(role).expect("bounded person roles");
-            }
+/// Name refused person roles before settlement so retries keep the same feedback.
+fn person_refusal(domain: &Domain, flight: &Flight, answer: SettledAnswer) -> SettledAnswer {
+    let FlightRender::PersonRoles(_) = &flight.render else { return answer };
+    let Some(kept) = &flight.kept else { return answer };
+    if kept.executors.is_empty() {
+        return answer;
+    }
+    let mut roles = List::with_capacity(u32::try_from(kept.executors.len()).expect("bounded executor findings"));
+    for finding in &kept.executors {
+        if let jig_domain_authority::Executor::Role(role) = finding.executor
+            && !roles.as_slice().contains(&(finding.member, role))
+        {
+            roles.push((finding.member, role)).expect("one role per finding");
         }
     }
-    FlightRender::PersonRoles(roles.into_boxed())
-}
-
-/// Name refused person roles before settlement so retries keep the same feedback.
-fn person_refusal(domain: &Domain, render: &FlightRender, key: CallKey, answer: SettledAnswer) -> SettledAnswer {
-    let FlightRender::PersonRoles(roles) = render else { return answer };
     if roles.is_empty() {
         return answer;
     }
-    let Some(CallAnswer::DelegationDenied { .. }) = super::call_answer(domain, key) else { return answer };
     let SettledAnswer::Host { error: true, body } = &answer else { return answer };
     let mut capacity = body.len();
-    for role in roles {
+    for (_, role) in &roles {
         let digits = Decimal::of(u64::from(*role)).as_bytes().len();
         capacity = capacity
             .saturating_add(b"Person role  requires {\"role\":} in delegation.kinds; ".len())
@@ -523,7 +684,7 @@ fn person_refusal(domain: &Domain, render: &FlightRender, key: CallKey, answer: 
         return SettledAnswer::Host { error: true, body: Box::from(b"busy".as_slice()) };
     }
     let mut words = Writer::new(capacity);
-    for role in roles {
+    for (_, role) in &roles {
         let number = Decimal::of(u64::from(*role));
         if words.put(b"Person role ").is_err()
             || words.put(number.as_bytes()).is_err()
@@ -544,46 +705,26 @@ fn finish_refusal(mut words: Writer, body: &[u8]) -> SettledAnswer {
     SettledAnswer::Host { error: true, body: words.finish() }
 }
 
-fn admit(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: &crate::Tool) -> Option<ReplyTo> {
-    let refusal = if key.completion == 0 {
-        Some(("call-proof", "completion is zero", true))
-    } else if !super::current_proof(domain, key.task, key.attempt) {
-        Some(("call-proof", "task attempt is not current", true))
-    } else if crate::translate::is_core_read(tool) {
-        None
-    } else if !domain.engine.core().call_room(key) {
-        Some(("core-call-room", "named call has no record room", false))
-    } else if super::call_needs_input(tool) && domain.archive_reads.len() >= domain.archive_reads.capacity() {
-        Some(("archive-read-room", "archive read room full", false))
-    } else {
-        None
-    };
-    let Some((layer, reason, invalid)) = refusal else {
-        return Some(to);
-    };
-    let right = to.into_token();
+fn admit_archive(domain: &mut Domain, right: Token, key: CallKey, tool: &crate::Tool) -> bool {
+    if crate::translate::is_core_read(tool)
+        || !super::call_needs_input(tool)
+        || domain.archive_reads.len() < domain.archive_reads.capacity()
+    {
+        return true;
+    }
     let flight = domain.call_renders.remove(&right).expect("current typed flight");
     super::diagnostics::emit(
         domain,
         crate::Fact::CallAdmissionRefused {
             task: key.task,
             attempt: key.attempt,
-            tool: flight.tool.clone(),
-            layer,
-            reason,
+            tool: flight.tool,
+            layer: "archive-read-room",
+            reason: "archive read room full",
         },
     );
-    let answer = if invalid {
-        Some(SettledCall {
-            serial: 0,
-            tool: flight.tool,
-            answer: SettledAnswer::Host { error: true, body: Box::from(&b"invalid call"[..]) },
-        })
-    } else {
-        None
-    };
-    answered(domain, ReplyTo::new(right), answer);
-    None
+    answered(domain, ReplyTo::new(right), None);
+    false
 }
 
 pub(crate) fn render(domain: &mut Domain, limits: &Limits, decision: &mut Decision, to: ReplyTo, answer: CallAnswer) {
@@ -592,14 +733,6 @@ pub(crate) fn render(domain: &mut Domain, limits: &Limits, decision: &mut Decisi
     // A flight dropped with its call has no host left to answer.
     let Some(flight) = domain.call_renders.get(&right) else { return };
     let key = flight.key.expect("decoded typed call");
-    if !flight.render.is_core_read()
-        && !is_decided(&answer)
-        && let Some(call) = domain.engine.core().call_settled.get(&key).cloned()
-    {
-        drop(domain.call_renders.remove(&right));
-        hold_answer(limits, decision, to, call);
-        return;
-    }
     if let FlightRender::Settings { see: Some(see), from, .. } = &flight.render {
         match see.reading {
             super::see::SeeReading::Settings | super::see::SeeReading::Proposal | super::see::SeeReading::Person(_) => {
@@ -661,7 +794,7 @@ pub(crate) fn render(domain: &mut Domain, limits: &Limits, decision: &mut Decisi
             read: flight.render.read(),
             job: flight.job,
             page: flight.page,
-            ask: if is_decided(&answer) { super::decided::how(domain, key.task) } else { AskHow::None },
+            ask: if is_decided(&answer) { flight.how } else { AskHow::None },
             answer,
         })),
     );
@@ -679,21 +812,13 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
     let Some(key) = flight.key else {
         return;
     };
-    let answer = change_refusal(domain, &flight.render, key, answer);
-    let answer = person_refusal(domain, &flight.render, key, answer);
+    let answer = change_refusal(domain, &flight, answer);
+    let answer = person_refusal(domain, &flight, answer);
     let mut call = SettledCall { serial: 0, tool: flight.tool, answer };
-    let reading = flight.render.is_core_read();
-    // A replayed decision is rendered from its stored part with the caller's current HOW.
-    let recorded = !reading
-        && domain.engine.core().call_parts.contains_key(&key)
-        && !domain.engine.core().call_settled.contains_key(&key);
-    let answer_bytes = if reading {
-        Some(0)
-    } else {
-        match super::call_answer(domain, key) {
-            Some(answer) => crate::store::call_answer_bytes(&answer),
-            None => Some(0),
-        }
+    let recorded = !flight.render.is_core_read() && flight.kept.is_some();
+    let answer_bytes = match flight.kept {
+        Some(kept) if recorded => kept.bytes,
+        Some(_) | None => Some(0),
     };
     change_notices(domain, &flight.render, &mut call, answer_bytes);
     let excess = render_excess(domain, &call, answer_bytes);
@@ -818,39 +943,40 @@ fn read_size_refusal(
 }
 
 /// Add the blocked producers before settlement, so replay keeps these words.
-fn change_refusal(domain: &Domain, render: &FlightRender, key: CallKey, answer: SettledAnswer) -> SettledAnswer {
-    let FlightRender::Change(change) = render else { return answer };
-    let Some(CallAnswer::DelegationDenied { .. }) = super::call_answer(domain, key) else { return answer };
+fn change_refusal(domain: &Domain, flight: &Flight, answer: SettledAnswer) -> SettledAnswer {
+    let FlightRender::Change(change) = &flight.render else { return answer };
+    let Some(kept) = &flight.kept else { return answer };
+    if kept.executors.is_empty() {
+        return answer;
+    }
     let SettledAnswer::Host { error: true, body } = &answer else { return answer };
+    let mut producers = List::with_capacity(u32::try_from(kept.executors.len()).expect("bounded executor findings"));
     let mut capacity = body.len();
-    for (index, producer) in change.producers.iter().enumerate() {
-        if let Some(charter) = producer {
-            let member = u64::try_from(index).expect("bounded change index").checked_add(1).expect("change member");
-            let length = b"Change member : producer charter ; "
-                .len()
-                .checked_add(Decimal::of(member).as_bytes().len())
-                .expect("bounded member number")
-                .checked_add(Decimal::of(u64::from(*charter)).as_bytes().len())
-                .expect("bounded charter number");
-            capacity = capacity.checked_add(length).expect("admitted change context");
+    for finding in &kept.executors {
+        let index = usize::try_from(finding.member).expect("bounded change index");
+        if let jig_domain_authority::Executor::Charter(charter) = finding.executor
+            && change.producers.get(index) == Some(&charter)
+            && !producers.as_slice().contains(&(finding.member, charter))
+        {
+            producers.push((finding.member, charter)).expect("one producer per finding");
+            let member = u64::from(finding.member).checked_add(1).expect("change member");
+            capacity = capacity
+                .saturating_add(b"Change member : producer charter ; ".len())
+                .saturating_add(Decimal::of(member).as_bytes().len())
+                .saturating_add(Decimal::of(u64::from(charter)).as_bytes().len());
         }
     }
     if capacity > usize::try_from(domain.limits.call_answer_bytes).expect("u32 fits") {
         return SettledAnswer::Host { error: true, body: Box::from(b"busy".as_slice()) };
     }
     let mut words = Writer::new(capacity);
-    for (index, producer) in change.producers.iter().enumerate() {
-        if let Some(charter) = producer {
-            let member = u64::try_from(index).expect("bounded change index").checked_add(1).expect("change member");
-            if words.put(b"Change member ").is_err()
-                || words.put(Decimal::of(member).as_bytes()).is_err()
-                || words.put(b": producer charter ").is_err()
-                || words.put(Decimal::of(u64::from(*charter)).as_bytes()).is_err()
-                || words.put(b"; ").is_err()
-            {
-                return SettledAnswer::Host { error: true, body: Box::from(b"busy".as_slice()) };
-            }
-        }
+    for (index, charter) in &producers {
+        let member = u64::from(*index).checked_add(1).expect("change member");
+        words.put(b"Change member ").expect("measured refusal");
+        words.put(Decimal::of(member).as_bytes()).expect("measured refusal");
+        words.put(b": producer charter ").expect("measured refusal");
+        words.put(Decimal::of(u64::from(*charter)).as_bytes()).expect("measured refusal");
+        words.put(b"; ").expect("measured refusal");
     }
     finish_refusal(words, body)
 }
@@ -916,25 +1042,43 @@ pub(crate) fn read(domain: &mut Domain, to: ReplyTo, answer: CallAnswer) {
 }
 
 /// A settings read crosses the same journal door as other fresh reads.
-pub(crate) fn settings(domain: &mut Domain, to: ReplyTo, answer: Box<jig_domain_core::SettingsAnswer>) {
+#[expect(clippy::too_many_lines, reason = "setting fallback and inventory rendering share one host delivery")]
+pub(crate) fn settings(
+    domain: &mut Domain,
+    to: ReplyTo,
+    answer: Box<jig_domain_core::SettingsAnswer>,
+    facts: Option<Box<host::SettingsFacts>>,
+) {
     let right = to.into_token();
     let to = ReplyTo::new(right);
     let flight = domain.call_renders.get(&right).expect("settings read flight");
     let FlightRender::Settings { see, from, requested, asked } = &flight.render else {
         unreachable!("settings rendering context")
     };
-    let mut application = super::tools::settings_value(domain, &answer);
+    let (project, head, scope_exists, listed) = match facts {
+        Some(facts) => match *facts {
+            host::SettingsFacts::Inventory(inventory) => (None, None, false, Some(inventory)),
+            host::SettingsFacts::Setting { project, head, scope_exists } => {
+                (Some(project), Some(head), scope_exists, None)
+            }
+        },
+        None => (None, None, false, None),
+    };
+    let mut application = match head {
+        Some(head) => super::tools::settings_value(domain, &answer, head),
+        None => None,
+    };
     let mut answer = answer;
-    let newest = domain.engine.core().current.newest();
     if let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
         && let Some((
             setting @ Setting::Application { kind: kind @ (2 | 6 | 7 | 8 | 9 | 10 | 11 | 12), scope, number },
             revision,
         )) = *asked
+        && let Some(newest) = head
         && (revision == 0 || revision == newest)
         && match kind {
             9 | 11 => scope == 0 && number > 0 && number <= jig_domain_people::NUMBERS,
-            2 | 6 | 7 | 8 | 10 | 12 => domain.engine.core().people.project_members(scope).is_some(),
+            2 | 6 | 7 | 8 | 10 | 12 => scope_exists,
             _ => false,
         }
         && let Some(value) = match kind {
@@ -965,17 +1109,22 @@ pub(crate) fn settings(domain: &mut Domain, to: ReplyTo, answer: Box<jig_domain_
     let project_landing_rule = if see.is_some()
         && let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
         && let Some((Setting::Application { kind: 1, scope: 0, number }, _)) = *asked
-        && let Some(context) = domain.engine.core().tasks.delegation(flight.task)
-        && domain.forge.setting(2, context.project, number).is_some()
+        && let Some(project) = project
+        && domain.forge.setting(2, project, number).is_some()
     {
         Some(number)
     } else {
         None
     };
-    let repositories = inventory::repositories(domain.engine.core(), &domain.forge, flight.task, &answer);
-    let people = settings_people(domain, flight, &answer);
-    let forge_people = inventory::forge_people(domain.engine.core(), &domain.forge, flight.task, &answer);
-    let offer = inventory::offer(domain.engine.core(), flight.task, &answer);
+    let (repositories, people, forge_people, offer) = match listed {
+        Some(listed) => (
+            temper_engine_domain_see::forge::repositories(&domain.forge, listed.project),
+            settings_people(domain, flight.requester, listed.project, &listed.members),
+            inventory::forge_people(&domain.forge, listed.project),
+            inventory::offer(listed.models),
+        ),
+        None => (Box::from([]), Box::from([]), Box::from([]), Box::from([])),
+    };
     let delivery = match see {
         Some(see) => HostDelivery::See {
             to,
@@ -1009,36 +1158,25 @@ pub(crate) fn settings(domain: &mut Domain, to: ReplyTo, answer: Box<jig_domain_
 }
 
 /// Project roles and forge identities are context of an authorized inventory alone.
-fn settings_people(domain: &Domain, flight: &Flight, answer: &jig_domain_core::SettingsAnswer) -> Box<[ProjectPerson]> {
-    use jig_domain_core::SettingsAnswer;
-    match answer {
-        SettingsAnswer::Inventory(_) => {}
-        SettingsAnswer::Setting(_)
-        | SettingsAnswer::Revision(_)
-        | SettingsAnswer::Revisions(_)
-        | SettingsAnswer::Unknown => return Box::new([]),
-    }
-    let Some(context) = domain.engine.core().tasks.delegation(flight.task) else { return Box::new([]) };
-    let Some(members) = domain.engine.core().people.project_members(context.project) else { return Box::new([]) };
-    let Some(task) = domain.engine.core().tasks.task(flight.task) else { return Box::new([]) };
-    let requester = match task.requester {
-        jig_domain_tasks::Party::Person(person) => Some(person),
-        jig_domain_tasks::Party::Task(_) | jig_domain_tasks::Party::Deployment { .. } => None,
-    };
+fn settings_people(
+    domain: &Domain,
+    requester: Option<ops::Party>,
+    project: u32,
+    members: &[host::SettingsMember],
+) -> Box<[ProjectPerson]> {
     let mut people = List::with_capacity(u32::try_from(members.len()).expect("bounded project members"));
     for member in members {
-        match domain.engine.core().people.kind(member.person) {
-            Some(jig_domain_people::Kind::Person) => {}
-            Some(jig_domain_people::Kind::Service) | None => continue,
+        match member.kind {
+            jig_domain_people::Kind::Person => {}
+            jig_domain_people::Kind::Service => continue,
         }
-        let Some(identity) = domain.engine.core().people.identity(member.person) else { continue };
         people
             .push(ProjectPerson {
                 person: member.person,
                 role: member.role.number(),
-                login: identity.login.clone(),
-                forges: super::forge_route::person_forges(domain, context.project, member.person),
-                you: requester == Some(member.person),
+                login: member.identity.login.clone(),
+                forges: super::forge_route::person_forges(domain, project, member.person),
+                you: requester == Some(ops::Party::Person(member.person)),
             })
             .expect("at most one person per holding");
     }
@@ -1053,16 +1191,6 @@ pub(crate) fn settings_note(domain: &mut Domain, env: &Env<Limits>, decision: &m
         return;
     }
     let right = to.into_token();
-    let flight = domain.call_renders.get(&right).expect("settings note flight");
-    let key = flight.key.expect("decoded settings note");
-    if let Some(part) = domain
-        .engine
-        .core()
-        .authorize_tool(key, jig_domain_core::ToolKind::Recall { by: jig_domain_notes::Recall::Name { name: note } })
-    {
-        domain.work.push(Work::Engine(engine::Event::Hosting(Hosting::Decided { to: ReplyTo::new(right), key, part })));
-        return;
-    }
     let read = crate::boundary::Read::SettingsNote { to: right, call: Box::new(call) };
     match domain.archive_reads.insert(Some(read)) {
         Ok(id) => emit(
@@ -1086,6 +1214,7 @@ pub(crate) fn note_refused(domain: &mut Domain, to: ReplyTo, words: &[u8]) {
 
 pub(crate) fn settings_note_loaded(
     domain: &mut Domain,
+    env: &Env<Limits>,
     to: ReplyTo,
     call: Call,
     rows: Box<[crate::Record]>,
@@ -1093,29 +1222,47 @@ pub(crate) fn settings_note_loaded(
 ) {
     let right = to.into_token();
     let Some(flight) = domain.call_renders.get(&right) else { return };
-    let task = flight.task;
+    let (task, attempt) = (flight.task, flight.attempt);
     let crate::Tool::ProposeSettingsNote { note, revision, .. } = call.tool else { unreachable!("note source") };
-    if cut || rows.len() != 1 {
+    if cut || rows.len() > 1 {
         note_refused(domain, ReplyTo::new(right), b"settings note missing or exceeds load bounds");
         return;
     }
-    let Some(crate::Record::Core(jig_domain_core::Record::Notes(jig_domain_notes::Record::Entry(entry)))) =
-        rows.into_iter().next()
-    else {
-        note_refused(domain, ReplyTo::new(right), b"settings note missing");
-        return;
+    let empty = rows.is_empty();
+    let entry =
+        if let Some(crate::Record::Core(jig_domain_core::Record::Notes(jig_domain_notes::Record::Entry(entry)))) =
+            rows.into_iter().next()
+        {
+            Some(Box::new(entry))
+        } else {
+            None
+        };
+    let check = Hosting::RecallLoadedNote { to: ReplyTo::new(right), task, attempt, name: note, revision, entry };
+    let mut out = crate::engine::step(&mut domain.engine, env, engine::Event::Hosting(check));
+    let Some(engine::Request::Now(Peer::Hosting(host::Assemble::LoadedNote { to, recall }))) = out.pop() else {
+        unreachable!("checked recall answers in the same step")
     };
-    if entry.name != note
-        || !jig_domain_notes::valid_entry(&entry, &domain.limits.notes)
-        || !domain.engine.core().note_readable(task, &entry.scope)
-    {
-        note_refused(domain, ReplyTo::new(right), b"settings note inaccessible");
-        return;
-    }
-    if entry.revision != revision {
-        note_refused(domain, ReplyTo::new(right), b"settings note revision moved; recall and submit its revision");
-        return;
-    }
+    assert!(to == ReplyTo::new(right) && out.is_empty(), "checked recall has one terminal");
+    let entry = match recall {
+        host::LoadedNote::Missing => {
+            let words = if empty {
+                b"settings note missing or exceeds load bounds".as_slice()
+            } else {
+                b"settings note missing"
+            };
+            note_refused(domain, ReplyTo::new(right), words);
+            return;
+        }
+        host::LoadedNote::Inaccessible => {
+            note_refused(domain, ReplyTo::new(right), b"settings note inaccessible");
+            return;
+        }
+        host::LoadedNote::Moved { .. } => {
+            note_refused(domain, ReplyTo::new(right), b"settings note revision moved; recall and submit its revision");
+            return;
+        }
+        host::LoadedNote::Entry(entry) => entry,
+    };
     domain.call_renders.get_mut(&right).expect("note flight").note_decoding = true;
     assert!(
         super::now(
@@ -1129,3 +1276,6 @@ pub(crate) fn settings_note_loaded(
         "note decode door reserved"
     );
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,12 +1,12 @@
 //! The asking family's document call (temper/docs/design/domain/agent/ask-temper.md, 3).
-use super::{CallKey, Decision, Delivery, Domain, Env, Limits, Request, Work, emit};
+use super::{CallKey, Decision, Delivery, Domain, Env, Limits, Request, emit};
 use crate::boundary::Read;
 use crate::{
     CallAnswer, CoreRange, DocumentAction, DocumentOutcome, DocumentRefusal, Documented, Key, Range, Record, loads,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
-use jig_domain_core::{self as core, ToolKind};
+use jig_domain_core as core;
 use jig_domain_notes as notes;
 use skein_lib::{Id, List, Queue, ReplyTo, Token};
 
@@ -40,31 +40,12 @@ pub(crate) fn call(
     body: Box<[u8]>,
 ) {
     let right = to.into_token();
-    let Some(context) = domain.engine.core().tasks.delegation(key.task) else {
+    let Some(run) = domain.claimed_run(key.task, key.attempt) else {
         refused(domain, right, action, &body, DocumentRefusal::Unread);
         return;
     };
-    let scope = notes::Scope::Goal { project: context.project, goal: key.task };
-    let mut scopes = List::with_capacity(1);
-    scopes.push(scope.clone()).expect("one document scope");
-    for (family, kind) in [
-        (crate::NoteFamily::Recall, ToolKind::Recall { by: notes::Recall::Search { scopes, query: Box::new([]) } }),
-        (crate::NoteFamily::Note, ToolKind::Note { scope: scope.clone() }),
-    ] {
-        if let Some(part) = domain.engine.core().authorize_tool(key, kind) {
-            let flight = domain.call_renders.get_mut(&right).expect("document flight");
-            let super::host_route::FlightRender::Document(document) = &mut flight.render else {
-                unreachable!("document context")
-            };
-            document.checked = Some(family);
-            domain.work.push(Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Decided {
-                to: ReplyTo::new(right),
-                key,
-                part,
-            })));
-            return;
-        }
-    }
+    // The engine admitted Recall and Note for this exact scope before take-up.
+    let scope = notes::Scope::Goal { project: run.project, goal: key.task };
     let range = Range::Core(CoreRange::ApplicationNotes(notes::Range::Lines { scope: scope.clone(), after: None }));
     let read = DocumentRead { to: right, key, action, body, scope, phase: Phase::Index { after: None } };
     match domain.archive_reads.insert(Some(Read::Document(Box::new(read)))) {
@@ -160,11 +141,7 @@ fn index(
         let Record::Core(core::Record::Notes(notes::Record::Line(line))) = row else {
             return Err(DocumentRefusal::Unread);
         };
-        if !notes::valid_line(&line, &domain.limits.notes)
-            || line.scope != read.scope
-            || !domain.engine.core().note_readable(read.key.task, &line.scope)
-            || Some(line.name) <= last
-        {
+        if !notes::valid_line(&line, &domain.limits.notes) || line.scope != read.scope || Some(line.name) <= last {
             return Err(DocumentRefusal::Unread);
         }
         last = Some(line.name);
@@ -207,7 +184,6 @@ fn entry(
         || entry.scope != read.scope
         || entry.description.starts_with(b"work:")
         || !notes::valid_entry(&entry, &domain.limits.notes)
-        || !domain.engine.core().note_readable(read.key.task, &entry.scope)
     {
         return Err(DocumentRefusal::Unread);
     }

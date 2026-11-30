@@ -100,24 +100,15 @@ fn root(requester: tasks::Party) -> (crate::Domain, Env<crate::Limits>, crate::C
     let (mut domain, env) =
         super::resume_fixture::root_with_records(super::resume_fixture::config(7), &limits, records.as_slice());
     let key = crate::CallKey { task, attempt: 1, completion: 1, position: 0 };
-    domain
-        .call_renders
-        .insert(
-            RIGHT,
-            host_route::Flight {
-                task,
-                attempt: 1,
-                key: Some(key),
-                note_decoding: false,
-                settings_caller: None,
-                job: None,
-                page: None,
-                render: host_route::FlightRender::Plain,
-                name: b"call".as_slice().into(),
-                tool: b"remember".as_slice().into(),
-            },
-        )
-        .unwrap();
+    let mut flight = host_route::Flight::new(
+        key,
+        b"call".as_slice().into(),
+        b"remember".as_slice().into(),
+        host_route::FlightRender::Plain,
+    );
+    flight.requester = Some(requester);
+    flight.project = Some(1);
+    domain.call_renders.insert(RIGHT, flight).unwrap();
     (domain, env, key)
 }
 

@@ -229,14 +229,14 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, why: &Why) -> bool {
     }
 }
 
-pub(super) fn workspace(domain: &Domain, context: &tasks::RunContext) -> RunWorkspace {
+pub(super) fn workspace(domain: &Domain, project: u32, task: u64) -> RunWorkspace {
     RunWorkspace {
         size: 0,
         workspace: super::ForgeWorkspace {
-            hook_timeout_max_seconds: super::hook_timeout_max_seconds(domain, context.project),
+            hook_timeout_max_seconds: super::hook_timeout_max_seconds(domain, project),
             ..super::ForgeWorkspace::default()
         },
-        workstream: context.task,
+        workstream: task,
         writes: Box::new([]),
         names: Box::new([]),
         designs: Box::new([]),

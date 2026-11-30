@@ -296,24 +296,15 @@ fn chat(requester: jig_domain_tasks::Party) -> (crate::Domain, skein_lib::Env<cr
     let (mut domain, env) =
         super::resume_fixture::root_with_records(super::resume_fixture::config(7), &env.limits, records.as_slice());
     let key = crate::CallKey { task: number, attempt: 1, completion: 2, position: 3 };
-    domain
-        .call_renders
-        .insert(
-            Token::new(90),
-            crate::route::host_route::Flight {
-                task: number,
-                attempt: 1,
-                key: Some(key),
-                note_decoding: false,
-                settings_caller: None,
-                job: None,
-                page: None,
-                render: crate::route::host_route::FlightRender::Plain,
-                name: b"read".as_slice().into(),
-                tool: b"see".as_slice().into(),
-            },
-        )
-        .unwrap();
+    let mut flight = crate::route::host_route::Flight::new(
+        key,
+        b"read".as_slice().into(),
+        b"see".as_slice().into(),
+        crate::route::host_route::FlightRender::Plain,
+    );
+    flight.project = Some(1);
+    flight.requester = Some(requester);
+    domain.call_renders.insert(Token::new(90), flight).unwrap();
     (domain, env, key)
 }
 
@@ -353,10 +344,11 @@ fn person_now(
 fn delivered(
     domain: &mut crate::Domain,
     env: &skein_lib::Env<crate::Limits>,
-    decision: crate::Decision,
+    mut decision: crate::Decision,
     line: &[u8],
 ) -> crate::SeeAnswer {
     let mut out = skein_lib::Queue::uncapped();
+    crate::route::route_into(domain, env, &mut decision);
     crate::domain::close(domain, env, decision, &mut out);
     crate::release(domain, env, &mut out);
     crate::release(domain, env, &mut out);

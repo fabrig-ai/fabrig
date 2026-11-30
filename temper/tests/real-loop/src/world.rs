@@ -846,6 +846,11 @@ impl Judge {
 }
 impl Referee<Proc> for Judge {
     fn act(&mut self, now: Time, procs: &mut [Proc]) {
+        if let [_, Proc { kind: Kind::Service(service), .. }, Proc { kind: Kind::Caller(caller), .. }, ..] = procs
+            && let Some(engine) = service.service.as_mut().and_then(crate::service::Driven::engine_component)
+        {
+            caller.observe_read_version(engine);
+        }
         let context = diagnostics::Context {
             lifecycle: self.lifecycle,
             failure: self.failure.as_ref(),
@@ -873,9 +878,6 @@ impl Referee<Proc> for Judge {
         else {
             return Err("root admission order".into());
         };
-        if let Some(engine) = service.service.as_ref().and_then(crate::service::Driven::engine_domain) {
-            caller.observe_read_version(engine);
-        }
         let caller_end = 3;
         let (workers, children) = procs[caller_end..].split_at(self.workers.len());
         let mut workers_changed = false;

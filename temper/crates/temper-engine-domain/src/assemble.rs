@@ -15,13 +15,24 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 
 pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled {
-    let core::Claimed { task, attempt, workspace, run, .. } = claimed;
+    let core::Claimed { task, attempt, project, workspace, requester, run } = claimed;
     let (workspace, workstream) = take_workspace(domain, task, &workspace);
     match run {
-        core::ClaimedRun::Agent { mut assignment, saved, unrendered, kinds, version, .. } => {
+        core::ClaimedRun::Agent { mut assignment, saved, settled_parts, unrendered, kinds, version } => {
+            crate::link::keep_run(
+                domain,
+                task,
+                crate::link::Run {
+                    attempt,
+                    project,
+                    requester,
+                    executor: tasks::Executor::Agent { charter: assignment.charter },
+                    contract: assignment.run.contract.clone(),
+                },
+            );
             let transcript_bytes = crate::budget::transcript_bytes(&assignment.transcript, &assignment.parts);
             domain.hold_bytes(transcript_bytes);
-            let answered = call_records(domain, &assignment.answered, unrendered);
+            let answered = call_records(domain, &assignment.answered, settled_parts, unrendered);
             let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {
                 sections: take_sections(domain, task, brief),
@@ -36,6 +47,17 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
             Assembled::Run { assignment, kinds, version, workstream }
         }
         core::ClaimedRun::Job { kind, spec, deadline, result, grants } => {
+            crate::link::keep_run(
+                domain,
+                task,
+                crate::link::Run {
+                    attempt,
+                    project,
+                    requester,
+                    executor: tasks::Executor::Job { kind: kind.0 },
+                    contract: tasks::Contract::Job { bytes: result },
+                },
+            );
             forge_route::job_history::claimed(domain, task, attempt, kind.0);
             let workspace = if workspace.repositories.is_empty() {
                 None
@@ -52,16 +74,18 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
 fn call_records(
     domain: &Domain,
     settled: &[core::Settled],
+    settled_parts: Box<[(core::CallKey, core::CallPart)]>,
     unrendered: Box<[(core::CallKey, core::CallPart)]>,
 ) -> Box<[crate::CallRecord]> {
     // Opaque answers stay in settlement order on the core assignment. Temper's
     // call records instead travel in key order, regardless of rendering.
     let mut by_key = Map::with_capacity(domain.limits.call_records);
-    for core::Settled { key, call } in settled {
-        if let Some(answer) = crate::route::call_answer(domain, *key) {
-            let record = crate::CallRecord { key: *key, answer, settled: Some(call.clone()) };
-            assert!(by_key.insert(*key, record) == Ok(None), "one retained answer per call key");
-        }
+    assert_eq!(settled.len(), settled_parts.len(), "one typed part per settled answer");
+    for (core::Settled { key, call }, (part_key, part)) in settled.iter().zip(settled_parts) {
+        assert_eq!(*key, part_key, "settled part names the assignment's answer");
+        let answer = forge_route::effect_answer(domain, *key, &part);
+        let record = crate::CallRecord { key: *key, answer, settled: Some(call.clone()) };
+        assert!(by_key.insert(*key, record) == Ok(None), "one retained answer per call key");
     }
     for (key, part) in unrendered {
         let answer = forge_route::effect_answer(domain, key, &part);
@@ -289,24 +313,6 @@ fn bind_documents(domain: &mut Domain, context: &parts::Preparation, plan: &mut 
         .expect("one section per charter document");
     }
     drop(domain.brief_document_titles.insert(context.task, titles.into_boxed()).expect("one title list per live task"));
-}
-
-/// Missing documents have a kind but no token in the placed brief. Keep their
-/// titles even after Drop, until the preparation hands them over or ends.
-pub(crate) fn retire_document_titles(domain: &mut Domain) {
-    if domain.brief_document_titles.is_empty() {
-        return;
-    }
-    let mut stale = List::with_capacity(domain.brief_document_titles.len());
-    for (task, _) in &domain.brief_document_titles {
-        match domain.engine.core().tasks.task(*task) {
-            Some(row) if row.phase == tasks::Phase::Active(tasks::Active::Preparing) => {}
-            Some(_) | None => stale.push(*task).expect("bounded title lists"),
-        }
-    }
-    for task in &stale {
-        drop(domain.brief_document_titles.remove(task));
-    }
 }
 
 fn plan_home_access(

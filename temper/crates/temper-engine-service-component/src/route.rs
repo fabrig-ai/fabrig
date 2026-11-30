@@ -545,7 +545,9 @@ fn render_host(
         rows: engine.env.limits.forge.client.rows,
         answer_bytes: engine.env.limits.forge.client.answer_bytes,
     };
-    let receiving = engine.domain.reply_bound(key).unwrap_or(u32::MAX);
+    let right = to.into_token();
+    let to = skein_lib::ReplyTo::new(right);
+    let receiving = engine.domain.render_reply_bound(right).unwrap_or(u32::MAX);
     let event = if let Some(read) = read {
         crate::tools::render_read(to, answer, read, bytes.min(receiving), forge)
     } else {

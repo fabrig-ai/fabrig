@@ -428,17 +428,24 @@ pub(crate) fn route_engine_requests(
 ) {
     forge_route::limit_holds::reconcile(domain, env, decision);
     if outputs.is_empty() {
-        crate::assemble::retire_document_titles(domain);
         return;
     }
     let mut job_answer = None;
+    let mut dropped_call = None;
+    let mut retired_titles = skein_lib::Set::with_capacity(env.limits.tasks.tasks);
+    host_route::proof_diagnostic(domain, &outputs);
     let note_projects = parts::note_projects(&outputs);
     let amended = crate::decided::amended(&outputs);
     application::keep_head(domain, &outputs);
     for _ in 0..outputs.len() {
-        let Some(write) =
-            engine_output(domain, env, decision, outputs.pop().expect("engine output count"), &mut job_answer)
-        else {
+        let Some(write) = engine_output(
+            domain,
+            env,
+            decision,
+            outputs.pop().expect("engine output count"),
+            &mut job_answer,
+            &mut dropped_call,
+        ) else {
             if domain.start_stop.is_some() {
                 return;
             }
@@ -449,6 +456,15 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::Wires);
             }
             store::Write::Save(record) => {
+                if let core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = &record
+                    && domain.brief_document_titles.contains_key(&row.number)
+                {
+                    if row.phase == tasks::Phase::Active(tasks::Active::Preparing) {
+                        let _preparing = retired_titles.remove(&row.number);
+                    } else {
+                        retired_titles.insert(row.number).expect("one retirement per title list");
+                    }
+                }
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
@@ -507,7 +523,10 @@ pub(crate) fn route_engine_requests(
             }
         }
     }
-    crate::assemble::retire_document_titles(domain);
+    // A claim in this batch may still name a missing document's title.
+    for task in &retired_titles {
+        drop(domain.brief_document_titles.remove(task));
+    }
 }
 
 /// Consume port outputs at their mark. Store writes return to the write route.
@@ -517,6 +536,7 @@ fn engine_output(
     decision: &mut Decision,
     output: core::Request,
     job_answer: &mut Option<forge_route::job_history::Answer>,
+    dropped_call: &mut Option<host_route::Staged>,
 ) -> Option<store::Write> {
     match output {
         core::Request::Write(write) => return Some(write),
@@ -526,6 +546,15 @@ fn engine_output(
         core::Request::Held(Peer::Application(report)) => application::held(domain, env, decision, report),
         core::Request::Held(Peer::Resume(resume)) => {
             emit(decision, &env.limits, Delivery::Resume(crate::StartResume::Core(resume)));
+        }
+        core::Request::Now(Peer::Hosting(core::engine::host::Assemble::Refused {
+            to,
+            key,
+            admission: Some(admission),
+            ..
+        })) => {
+            let staged = dropped_call.take().expect("admission refusal follows the staged drop");
+            host_route::admission_refused(domain, env, decision, to, key, staged, *admission);
         }
         core::Request::Now(Peer::Hosting(value)) => hosting::now(domain, env, decision, value),
         core::Request::Held(Peer::Hosting(value)) => hosting::held(domain, env, decision, value),
@@ -551,9 +580,15 @@ fn engine_output(
                 assert!(job_answer.replace(answer).is_none(), "one job answer in its decision");
             }
         }
+        core::Request::Ask(_, jig_domain_contract::Ask::Requests(requests::Ask::Drop { owner }))
+            if domain.staged_calls.contains_key(&owner) =>
+        {
+            *dropped_call = domain.staged_calls.remove(&owner);
+        }
         core::Request::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),
-        core::Request::AskDecided(connector, ask, _) => {
-            asks::connector_ask(domain, env, decision, connector, jig_domain_contract::Ask::Requests(ask));
+        core::Request::AskDecided(connector, ask, part) => {
+            assert_eq!(connector.0, domain.config.forge_connector, "staged calls name temper's forge connector");
+            host_route::take_up(domain, env, decision, ask, Some(part));
         }
         core::Request::Held(Peer::Connector(connector, released)) => {
             asks::connector_released(domain, env, decision, connector, released);
@@ -656,6 +691,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
     forge_route::entry_numbers::retain(domain, env);
 }
 
+#[cfg(test)]
 pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {
     match domain.engine.core().replay_call(key) {
         Some(core::CallReplay::Core(part)) => Some(forge_route::effect_answer(domain, key, &part)),
@@ -709,7 +745,8 @@ pub(crate) fn decide_call(
         | core::CallPart::Unavailable => false,
     };
     let connector = jig_domain_contract::Connector(domain.config.forge_connector);
-    let input = core::Event::Hosting(Hosting::ConnectorDecided { connector, key, part });
+    let input = core::Event::Hosting(Hosting::ConnectorDecided { connector, key, part: part.clone() });
+    let right = to.into_token();
     let mut outputs = crate::engine::step(&mut domain.engine, env, input);
     if !outputs.is_empty() {
         let Some(core::Request::Ask(source, jig_domain_contract::Ask::Requests(requests::Ask::Kept { key: kept }))) =
@@ -722,6 +759,8 @@ pub(crate) fn decide_call(
             assert!(keep_connector_answer(domain, key, answer.clone()) == Ok(None), "connector answer room reserved");
         }
         save_connector_answer(domain, &env.limits, decision, key);
+        let retained = forge_route::effect_answer(domain, key, &part);
+        host_route::kept(domain, right, &retained, Box::new([]));
         let Some(core::Request::Write(store::Write::Save(record))) = outputs.pop() else {
             unreachable!("kept named call saves its core record");
         };
@@ -729,19 +768,15 @@ pub(crate) fn decide_call(
         assert!(outputs.is_empty(), "named call decision only keeps its core record");
     }
     // The connector's full answer, including render-only fields, stays on this relay.
-    relay_call(domain, &env.limits, decision, to, answer);
+    relay_call(domain, &env.limits, decision, ReplyTo::new(right), answer);
 }
 
 pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, key: CallKey, batch: Box<[Delegate]>) {
-    if let Some(context) = domain.engine.core().tasks.delegation(key.task)
-        && let Err(body) = forge_route::follow_route::check_batch(
-            domain,
-            env,
-            context.project,
-            tasks::Party::Task(key.task),
-            &batch,
-            &[],
-        )
+    let right = to.into_token();
+    let to = ReplyTo::new(right);
+    if let Some(project) = call_project(domain, key, right)
+        && let Err(body) =
+            forge_route::follow_route::check_batch(domain, env, project, tasks::Party::Task(key.task), &batch, &[])
     {
         host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body });
         return;
@@ -749,10 +784,23 @@ pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo,
     run_act(domain, to, key, Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(batch) }, None);
 }
 
-fn run_act(domain: &mut Domain, to: ReplyTo, key: CallKey, op: Op, carrying: Option<core::Carrying>) {
-    if let Some(act) = domain.engine.core().run_act(key, to, op, carrying) {
-        domain.work.push(Work::Engine(core::Event::Hosting(act)));
+fn call_project(domain: &Domain, key: CallKey, right: Token) -> Option<u32> {
+    // Asynchronous host continuations retain the admitted project with the call.
+    if let Some(flight) = domain.call_renders.get(&right)
+        && let Some(project) = flight.project
+    {
+        return Some(project);
     }
+    Some(domain.claimed_run(key.task, key.attempt)?.project)
+}
+
+fn run_act(domain: &mut Domain, to: ReplyTo, key: CallKey, op: Op, carrying: Option<core::Carrying>) {
+    let right = to.into_token();
+    let Some(project) = call_project(domain, key, right) else { return };
+    let actor = jig_domain_contract::ops::Actor::Run { call: key, reply: ReplyTo::new(right) };
+    let act = Act::one(actor, requests::ApplicationScope::Project(project), op);
+    let input = Hosting::Act { act: Box::new(act), carrying, models: Box::new([]) };
+    domain.work.push(Work::Engine(core::Event::Hosting(input)));
 }
 
 pub(crate) fn discard_after_stop(domain: &mut Domain, event: Event) {
@@ -795,7 +843,7 @@ pub(crate) fn discard_after_stop(domain: &mut Domain, event: Event) {
 }
 
 pub(crate) fn current_proof(domain: &Domain, task: u64, attempt: u64) -> bool {
-    domain.engine.core().current_proof(task, attempt)
+    domain.claimed_run(task, attempt).is_some()
 }
 
 pub(crate) fn save_connector_answer(domain: &Domain, limits: &Limits, decision: &mut Decision, key: CallKey) {

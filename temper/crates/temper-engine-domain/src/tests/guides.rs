@@ -25,7 +25,10 @@ pub(crate) fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
     place_claim(phase, live_task(None, tasks::Executor::Agent { charter: 1 }))
 }
 
-fn place_claim(phase: link::Phase, (mut root, env, task): (Domain, Env<Limits>, u64)) -> (Domain, Env<Limits>, u64) {
+pub(super) fn place_claim(
+    phase: link::Phase,
+    (mut root, env, task): (Domain, Env<Limits>, u64),
+) -> (Domain, Env<Limits>, u64) {
     let mut tasks_out = Queue::uncapped();
     for event in [
         tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(task)), task },

@@ -37,11 +37,12 @@ pub(crate) fn call(
     action: RememberAction,
 ) {
     let right = to.into_token();
-    let Some(context) = domain.engine.core().tasks.delegation(key.task) else {
+    let requester = if let Some(flight) = domain.call_renders.get(&right) { flight.requester } else { None };
+    let Some(requester) = requester else {
         refused(domain, right, RememberRefusal::Unread);
         return;
     };
-    let party = match context.requester {
+    let party = match requester {
         jig_domain_tasks::Party::Person(party) => party,
         jig_domain_tasks::Party::Task(_) | jig_domain_tasks::Party::Deployment { .. } => {
             refused(domain, right, RememberRefusal::NoPerson);

@@ -65,6 +65,7 @@ pub(crate) fn note_failed(domain: &mut Domain, waiter: Token) {
 
 pub(crate) fn settings_note_loaded(
     domain: &mut Domain,
+    env: &Env<Limits>,
     waiter: Token,
     rows: Box<[Record]>,
     next: Option<Key>,
@@ -74,6 +75,7 @@ pub(crate) fn settings_note_loaded(
     domain.archive_reads.retire(Id::from_token(waiter));
     crate::route::host_route::settings_note_loaded(
         domain,
+        env,
         ReplyTo::new(to),
         *call,
         rows,

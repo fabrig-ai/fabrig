@@ -469,15 +469,20 @@ fn record(connector: &forge::Domain, address: Address, person: u64, project: u32
 /// Finish a person read with its answers and the display names they need.
 #[must_use]
 pub fn answer(
-    core: &core::Core,
+    mut names: crate::SeeNames,
     connector: &forge::Domain,
     address: Address,
     person: u64,
     project: u32,
     gathered: Gathered,
 ) -> SeePerson {
-    let names = names::make(core, project, &gathered);
+    if let Some(Part::Jig(Answer::Document(document))) = &gathered.first
+        && let documents::Document::Project(row) = document.as_ref()
+    {
+        names.project.name.clone_from(&row.name.bytes);
+    }
     SeePerson { read: record(connector, address, person, project, gathered), names }
 }
 
 mod names;
+pub use names::make as names;

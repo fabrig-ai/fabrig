@@ -558,6 +558,11 @@ impl engine::Engine {
     pub fn domain(&self) -> &temper_engine_domain::Domain {
         &self.domain
     }
+    /// The observed live-text position for a numbered party in a world.
+    #[must_use]
+    pub fn live_text_revision(&mut self, party: u64, task: u64) -> Option<(u64, u64)> {
+        self.domain.live_text_revision(&self.env, party, task)
+    }
     pub fn shutdown(&mut self) {
         if let Some(state) = &mut self.checkpoint {
             state.shutdown(io::kernel::ServiceSignal::Terminate);
