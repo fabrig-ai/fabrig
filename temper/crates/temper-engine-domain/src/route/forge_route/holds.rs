@@ -598,9 +598,7 @@ mod tests {
             }),
         );
         let Some(Work::Forge(event)) = domain.work.pop() else { panic!("the forge hears the taking") };
-        assert_eq!(
-            event,
-            forge::Event::Ask(Ask::Resources(resources::Ask::Hold { entry: ENTRY, task, resource, context }))
-        );
+        assert_eq!(domain.forge.resource_holder_context(&resource), Some(context.as_ref()));
+        assert_eq!(event, forge::Event::ResourceHold { entry: ENTRY, task, resource });
     }
 }

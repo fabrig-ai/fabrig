@@ -1423,7 +1423,15 @@ fn goal_brief_wait() -> (super::Domain, BriefEnv, u64, super::forge::Name) {
     };
     restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Hold(hold));
     assert!(domain.forge.goal_workspace_waiting(task, true));
-    plan_brief(&mut domain, &env, task, ops::Party::Deployment { project: 1 }, task, &[]);
+    let mut plan = crate::tests::brief_plan(&env, task, ops::Party::Deployment { project: 1 }, task, Box::new([]));
+    let policy = &domain.engine.core().charter(1).unwrap().policy;
+    plan.workspace_policy = Some(jig_domain_contract::parts::WorkspacePolicy {
+        tools: policy.tools,
+        inspect: policy.inspect,
+        modify: policy.modify,
+        shell: policy.shell,
+    });
+    ask_brief(&mut domain, &env, jig_domain_contract::parts::Ask::Plan(Box::new(plan)));
     (domain, env, task, name)
 }
 
@@ -1496,6 +1504,7 @@ fn plan_brief(
 }
 
 fn restore_repair_brief(domain: &mut super::Domain, env: &BriefEnv, why: super::forge_change::Repair) {
+    fresh_procedure_forge(domain, env);
     let mut row = change_row(Some(7));
     row.change.last_head = Some(SHA1);
     row.delegate = Some((8, super::forge_change::Delegate::Repair(why)));

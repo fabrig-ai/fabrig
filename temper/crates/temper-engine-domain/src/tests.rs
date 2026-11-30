@@ -741,6 +741,17 @@ pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32
         };
         crate::link::keep_run(domain, task, facts);
     }
+    place_core_run_proof(domain, task, worker, attempt, placement);
+}
+
+/// Place only the engine's proof when the root receives its facts through the host port.
+pub(crate) fn place_core_run_proof(
+    domain: &mut Domain,
+    task: u64,
+    worker: Option<u32>,
+    attempt: u64,
+    placement: Token,
+) {
     let proof = core::RunProof {
         kept_part: 0,
         worker,

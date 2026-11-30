@@ -172,6 +172,8 @@ fn review_root() -> (Domain, skein_lib::Env<crate::Limits>, u64) {
             crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
         ],
     );
+    // A restoration notice mirrors an engine proof; it does not place one.
+    crate::tests::place_core_run_proof(&mut domain, task, None, 1, Token::new(7));
     crate::tests::host_ports::restored_proof(
         &mut domain,
         &env,

@@ -687,10 +687,13 @@ fn a_replayed_decision_reads_how_from_the_caller_now() {
     let (mut world, requester) = asking_change_world(false);
     let change = super::questions::make_change(&mut world, &requester, CALL, engine::ChangeQuestions::Up);
     let producer = super::questions::next_producer(&mut world, change);
-    let answer = world.scripted_call(&producer, CALL + 1, tool(Kind::Implementation));
-    let completion = live_task(&world, producer.task).turn;
+    world.scripted_read_inbox(&producer);
+    let completion = live_task(&world, producer.task).turn + 1;
+    let call = engine::Call { completion, position: 1, tool: tool(Kind::Implementation) };
+    // Keep the decision durable but unrendered. A settled call replays its saved bytes.
+    let answer = unrendered_decision(&mut world, &producer, CALL + 1, call.clone());
     assert_eq!(last_how(&world), engine::AskHow::Message);
-    world.until(Until::Ready);
+    world.protocol.pending_renders.clear();
     // Restore the saved decision with a caller that no longer holds Message.
     let mut caller = live_task(&world, producer.task).clone();
     caller.authority.tools.0 &= !jig_domain_core::ToolFamilies::JIG.message.0;
@@ -701,20 +704,39 @@ fn a_replayed_decision_reads_how_from_the_caller_now() {
     world.restart_same();
     world.oracle_settle();
     let before = world.store.rows.clone();
-    let event = world.protocol.call(
-        CHANNEL,
-        producer.task,
-        producer.attempt,
-        CALL + 3,
-        engine::Call { completion, position: 1, tool: tool(Kind::Implementation) },
-    );
-    world.send(event);
-    world.until(Until::Ready);
-    assert_eq!(world.answers.last(), Some(&answer));
+    let replay = unrendered_decision(&mut world, &producer, CALL + 3, call);
+    assert_eq!(replay, answer);
     assert_eq!(last_how(&world), engine::AskHow::None);
     assert_answer(&world, &answer, None, "no person is asked through you");
-    assert_eq!(world.store.rows, before, "rendering HOW writes no new decision or settled record");
+    assert_eq!(world.store.rows, before, "supplying HOW writes no new decision or settled record");
+    world.protocol.defer_render = false;
+    let (to, name) = world.protocol.pending_renders.pop().expect("the replay's render right");
+    world.send(engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
+        to,
+        answer: jig_domain_core::SettledAnswer::Host { error: false, body: name },
+    }));
+    world.until(Until::Ready);
+    assert_eq!(world.answers.last(), Some(&answer));
     world.close();
+}
+
+fn unrendered_decision(
+    world: &mut World,
+    run: &engine::Assignment,
+    name: u64,
+    call: engine::Call,
+) -> engine::CallAnswer {
+    world.protocol.defer_render = true;
+    let event = world.protocol.call(CHANNEL, run.task, run.attempt, name, call);
+    world.send(event);
+    for _ in 0..STEPS {
+        world.tick();
+        if !world.protocol.pending_renders.is_empty() {
+            world.drain_cut();
+            return world.protocol.answers.last().expect("decision to render").1.clone();
+        }
+    }
+    panic!("the named decision reaches the renderer");
 }
 
 #[test]

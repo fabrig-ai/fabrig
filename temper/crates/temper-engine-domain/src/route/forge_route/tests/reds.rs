@@ -34,13 +34,16 @@ fn hold(domain: &mut Domain, env: &Env<Limits>, task: u64, branch: &[u8]) {
     );
 }
 fn fixture(base: &[u8]) -> (Domain, Env<Limits>) {
+    // Seven live tasks and one stray engine proof for the nonlive test.
+    const TASK_ROOM: u32 = 8;
     let (mut domain, mut env, context) = change_start_fixture();
-    env.limits.tasks.tasks = 8;
-    env.limits.tasks.project_tasks = 8;
-    env.limits.tasks.tree_tasks = 8;
-    env.limits.tasks.delegates = 8;
+    env.limits.tasks.tasks = TASK_ROOM;
+    env.limits.tasks.project_tasks = TASK_ROOM;
+    env.limits.tasks.tree_tasks = TASK_ROOM;
+    env.limits.tasks.delegates = TASK_ROOM;
     env.limits.tasks.depth = 3;
-    test_access::core_mut(&mut domain.engine).proofs = skein_lib::Map::with_capacity(8);
+    test_access::core_mut(&mut domain.engine).proofs = skein_lib::Map::with_capacity(TASK_ROOM);
+    domain.claimed_runs = skein_lib::Map::with_capacity(TASK_ROOM);
     let template = domain.engine.core().tasks.task(context.task).unwrap().clone();
     let ledger = *domain.engine.core().tasks.funding(template.funder).unwrap();
     super::reset_tasks_for_restore(&mut domain, &env, 7);
@@ -144,8 +147,20 @@ fn tool_call(
     position: u32,
     call: crate::RedCall,
 ) -> (crate::CallAnswer, Box<[crate::Write]>) {
+    tool_call_with_part(domain, env, task, position, call, None)
+}
+
+fn tool_call_with_part(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    position: u32,
+    call: crate::RedCall,
+    decided: Option<Box<jig_domain_core::CallPart>>,
+) -> (crate::CallAnswer, Box<[crate::Write]>) {
     use crate::route::host_route::{self, Staged};
     use crate::{Decision, JournalOutput, Request, WorkerRequest};
+    use contract::requests::Disposition;
     let right = Token::new(99);
     let owner = Token::new(98);
     domain.limits = env.limits;
@@ -184,10 +199,10 @@ fn tool_call(
             key: crate::CallKey { task, attempt: 1, completion: 1, position },
             deadline: env.wall,
             caller: Box::new(caller),
-            disposition: jig_domain_contract::requests::Disposition::Fresh,
+            disposition: if decided.is_some() { Disposition::Decided } else { Disposition::Fresh },
             named_tasks: Box::new([]),
         },
-        None,
+        decided,
     );
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "route start failure: {:?}", domain.start_stop());
@@ -240,29 +255,28 @@ fn a_goals_red_call_keeps_its_answer_with_its_record_and_replays_once() {
         && red.by == forge::Recorder::Task(7)
         && red.at == env.wall.as_nanos()));
     assert!(writes.iter().filter_map(saved_reply).any(|kept| kept == reply));
-    assert!(writes.iter().any(|write| {
-        if let crate::Write::Save(crate::Record::Core(jig_domain_core::Record::Core(
-            jig_domain_core::CoreRecord::Call(_),
-        ))) = write
-        {
-            true
-        } else {
-            false
-        }
-    }));
-    // Restoring the connector snapshot leaves the core call's unsettled replay unchanged.
-    let payload =
-        domain.forge.named_answer(forge::NamedCall { task: 7, attempt: 1, completion: 1, position: 1 }).unwrap();
-    domain.forge.forget_named_answer(forge::NamedCall { task: 7, attempt: 1, completion: 1, position: 1 });
-    restore_forge(
-        &mut domain,
-        &env,
-        forge::Stored::Call {
-            key: forge::NamedCall { task: 7, attempt: 1, completion: 1, position: 1 },
-            answer: payload,
-        },
-    );
-    let (repeated, writes) = tool_call(&mut domain, &env, 7, 1, record(b"new", 10));
+    let key = forge::NamedCall { task: 7, attempt: 1, completion: 1, position: 1 };
+    let kept = writes
+        .iter()
+        .find_map(|write| {
+            if let crate::Write::Save(crate::Record::Core(jig_domain_core::Record::Core(
+                jig_domain_core::CoreRecord::Call(kept),
+            ))) = write
+            {
+                Some(kept)
+            } else {
+                None
+            }
+        })
+        .expect("the same decision keeps a core call record");
+    assert_eq!(kept.key, crate::translate::core_call(key));
+    assert_eq!(kept.settled, None);
+    // An unsettled replay carries the core's retained part beside the ask.
+    let payload = domain.forge.named_answer(key).unwrap();
+    domain.forge.forget_named_answer(key);
+    restore_forge(&mut domain, &env, forge::Stored::Call { key, answer: payload });
+    let (repeated, writes) =
+        tool_call_with_part(&mut domain, &env, 7, 1, record(b"new", 10), Some(Box::new(kept.part.clone())));
     assert_eq!(repeated, answer);
     assert!(writes.is_empty(), "replay records nothing");
     assert_eq!(domain.forge.reds(7).find(|(_, row)| row.key.as_ref() == b"new").unwrap().1.generation, generation);
