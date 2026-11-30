@@ -319,8 +319,8 @@ pub(crate) fn observed(d: &mut Domain, repository: Repository, branch: &[u8], af
     for key in keys.into_boxed() {
         d.follow_retry.remove(&key);
         let task = d.follow_rows.get(&key).expect("collected follow").task;
-        let held = match task {
-            Some(task) => d.inspection_follow_held(task),
+        let stalled = match task {
+            Some(task) => follow::source_stalled(d, task),
             None => false,
         };
         let row = d.follow_rows.get_mut(&key).expect("collected follow");
@@ -332,7 +332,7 @@ pub(crate) fn observed(d: &mut Domain, repository: Repository, branch: &[u8], af
         if first {
             wake(row, out);
         }
-        if row.heard.is_none() && !held {
+        if row.heard.is_none() && !stalled {
             row.heard = Some(after);
             save(row, false, out);
         }
@@ -406,7 +406,7 @@ pub(crate) fn read_wait(d: &Domain, row: &FollowRow, fresh_tip: bool) -> Option<
 fn next(d: &Domain) -> Option<((u32, u32), ReadWait)> {
     for (key, row) in &d.follow_rows {
         if let Some(task) = row.task
-            && d.inspection_follow_held(task)
+            && follow::source_stalled(d, task)
         {
             continue;
         }

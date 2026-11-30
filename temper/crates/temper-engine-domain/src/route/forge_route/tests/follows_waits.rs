@@ -88,7 +88,9 @@ fn a_released_follow_applies_the_skip_kept_while_held() {
     let (mut domain, env, task) = follow();
     forge_request(&mut domain, &env, forge::Request::FollowStalled { task, words: Box::from(WORDS) });
     route(&mut domain, &env);
-    let tasks::Phase::Held { source: Some(source), .. } = &domain.engine.core().tasks.task(task).unwrap().phase else {
+    let tasks::Phase::Held { why: tasks::Hold::Stalled, source: Some(source), .. } =
+        &domain.engine.core().tasks.task(task).unwrap().phase
+    else {
         panic!("the stalled source read holds its procedure task")
     };
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("a forge hold account") };

@@ -103,6 +103,7 @@ fn a_follow_stall_names_its_read_and_reasks_on_release() {
     assert!(fired.contains(&Request::FollowStalled { task: TASK, words: Box::from(WORDS) }), "{fired:?}");
     assert_eq!(wait_report(&fired, TASK), Some([].as_slice()));
     assert!(d.inspection_follow_held(TASK));
+    assert!(!follows::waiting(&d), "a source stall parks the next read until release");
     d.release_follow_wait(TASK);
     let mut out = Queue::uncapped();
     follows::resume(&mut d, &expired, &mut out);

@@ -928,9 +928,9 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
                     if code == forge_route::GOAL_CLOSER_CODE {
                         domain.forge.bind_closer_project(task.number, task.project);
                     } else if code == forge_route::FOLLOW_CODE
-                        && let tasks::Phase::Held { .. } = task.phase
+                        && let tasks::Phase::Held { why, .. } = task.phase
                     {
-                        domain.forge.hold_follow_wait(task.number);
+                        forge_route::follow_route::held_wait(&mut domain.forge, task.number, why);
                     }
                 }
             }

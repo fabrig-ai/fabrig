@@ -15,6 +15,12 @@ enum Step {
     Delegated,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Hold {
+    Task,
+    SourceStall,
+}
+
 /// These clocks count again at a start. The queue retains which entries ended, not when.
 #[derive(Hash, Debug)]
 pub(super) struct Progress {
@@ -22,20 +28,13 @@ pub(super) struct Progress {
     since: Wall,
     last: Option<Error>,
     ended: List<(Commit, Wall)>,
-    held: bool,
+    hold: Option<Hold>,
     fresh_tip: bool,
 }
 
 impl Progress {
     fn new() -> Self {
-        Self {
-            step: None,
-            since: Wall::EPOCH,
-            last: None,
-            ended: List::with_capacity(0),
-            held: false,
-            fresh_tip: false,
-        }
+        Self { step: None, since: Wall::EPOCH, last: None, ended: List::with_capacity(0), hold: None, fresh_tip: false }
     }
 
     fn observe(&mut self, step: Step, since: Wall) {
@@ -97,18 +96,28 @@ impl Domain {
         Some((entry, self.restore_started?, others))
     }
 
-    /// A hold parks the follow, not the shared watch of its source branch.
+    /// A task hold suppresses its wait report, not collection of source moves.
     pub fn hold_follow_wait(&mut self, task: u64) {
         let Some(row) = self.follow_task(task) else { return };
         if row.stopped.is_some() || self.inspection_follow_held(task) {
             return;
         }
-        let key = (row.project, row.follow);
         let mut progress = take(self, task);
-        progress.held = true;
+        progress.hold = Some(Hold::Task);
         keep(self, task, progress);
-        follows::forget_reads(self, key);
         super::changed(self, task);
+    }
+
+    /// A source-read stall also parks the follow's own reads until release.
+    pub fn stall_follow_wait(&mut self, task: u64) {
+        let Some(row) = self.follow_task(task) else { return };
+        if row.stopped.is_some() || source_stalled(self, task) {
+            return;
+        }
+        let key = (row.project, row.follow);
+        self.hold_follow_wait(task);
+        self.wait_reports.follows.get_mut(&task).expect("held follow progress").hold = Some(Hold::SourceStall);
+        follows::forget_reads(self, key);
     }
 
     /// The released step takes any retained owner act and restarts the source read.
@@ -116,9 +125,9 @@ impl Domain {
         let Some(row) = self.follow_task(task) else { return };
         let branch_ready = follows::branch_ready(self, row);
         let mut progress = take(self, task);
-        if progress.held {
+        if progress.hold.is_some() {
             progress.fresh_tip |= progress.step == Some(Step::Reading(ReadWait::Fresh)) || !branch_ready;
-            progress.held = false;
+            progress.hold = None;
             progress.step = None;
             progress.last = None;
         }
@@ -128,7 +137,7 @@ impl Domain {
 
     #[must_use]
     pub fn inspection_follow_held(&self, task: u64) -> bool {
-        if let Some(progress) = self.wait_reports.follows.get(&task) { progress.held } else { false }
+        if let Some(progress) = self.wait_reports.follows.get(&task) { progress.hold.is_some() } else { false }
     }
 }
 
@@ -141,6 +150,14 @@ fn take(d: &mut Domain, task: u64) -> Progress {
 
 fn keep(d: &mut Domain, task: u64, progress: Progress) {
     d.wait_reports.follows.insert(task, progress).expect("one clock per live follow");
+}
+
+pub(crate) fn source_stalled(d: &Domain, task: u64) -> bool {
+    if let Some(progress) = d.wait_reports.follows.get(&task) {
+        progress.hold == Some(Hold::SourceStall)
+    } else {
+        false
+    }
 }
 
 pub(crate) fn fresh_tip(d: &Domain, task: Option<u64>) -> bool {
@@ -221,7 +238,7 @@ pub(super) fn waits(d: &mut Domain, env: &Env<Limits>, task: u64) -> List<Report
     }
     let start = d.restore_started.unwrap_or(env.wall);
     progress.observe_ends(row, start);
-    if progress.held {
+    if progress.hold.is_some() {
         keep(d, task, progress);
         return waits;
     }
@@ -293,7 +310,7 @@ fn read_report(d: &Domain, row: &FollowRow, read: ReadWait, since: Wall, figure:
 }
 
 fn due(d: &Domain, row: &FollowRow, progress: &Progress) -> Option<(ReadWait, Wall)> {
-    if progress.held || row.stopped.is_some() {
+    if progress.hold.is_some() || row.stopped.is_some() {
         return None;
     }
     let Some(Step::Reading(read)) = progress.step else { return None };
@@ -334,7 +351,7 @@ pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         }
     }
     for (task, words) in expired.into_boxed() {
-        d.hold_follow_wait(task);
+        d.stall_follow_wait(task);
         out.push(Request::FollowStalled { task, words });
     }
 }

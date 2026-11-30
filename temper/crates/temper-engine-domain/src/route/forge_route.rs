@@ -4249,7 +4249,7 @@ fn outputs_judging(
             forge::Request::MarkedForges => domain.mark_forges(),
             forge::Request::PartMarked { task } => super::parts::marked(domain, task),
             forge::Request::FollowStalled { task, words } => {
-                holds::hold(domain, task, &words);
+                holds::hold_as(domain, task, tasks::Hold::Stalled, &words);
             }
             forge::Request::Waits { task, waits } => {
                 super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));

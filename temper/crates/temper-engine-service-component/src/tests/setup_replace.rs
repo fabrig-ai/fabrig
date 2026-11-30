@@ -416,8 +416,9 @@ fn changed_or_missing_carried_rows_stop_before_any_plan() {
 #[test]
 #[expect(clippy::match_like_matches_macro, reason = "the step subset uses explicit matches")]
 fn full_replacement_answers_busy_without_reading_the_carried_row() {
+    const NO_RUN_ROOM: u32 = 0;
     let mut service = routing_service(4, Duration::from_secs(60));
-    service.engine.as_mut().unwrap().setup.env.limits.runs = 0;
+    service.engine.as_mut().unwrap().setup.env.limits.runs = NO_RUN_ROOM;
     let (_, bundle) = app_bundle();
     let carried = carried(&mut service, bundle);
     let engine = service.engine.as_mut().unwrap();
@@ -428,7 +429,12 @@ fn full_replacement_answers_busy_without_reading_the_carried_row() {
     assert!(engine.events.iter().any(|event| match event {
         root::Event::Forge(event) => match event.as_ref() {
             domain::Event::ConnectAnswered {
-                answer: domain::ConnectAnswer::Refused(domain::ForgeRefusal::Busy),
+                request: REQUEST,
+                answer:
+                    domain::ConnectAnswer::Refused(domain::ForgeRefusal::Full(ForgeFull {
+                        table: ForgeTable::SetupRuns,
+                        figure: NO_RUN_ROOM,
+                    })),
                 ..
             } => true,
             _ => false,

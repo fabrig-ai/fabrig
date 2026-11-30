@@ -784,6 +784,14 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> b
     super::holds::hold(domain, task, words.as_slice());
     true
 }
+pub(in crate::route) fn held_wait(forge: &mut forge::Domain, task: u64, why: tasks::Hold) {
+    if why == tasks::Hold::Stalled {
+        forge.stall_follow_wait(task);
+    } else {
+        forge.hold_follow_wait(task);
+    }
+}
+
 pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
     let jig_domain_core::Record::Tasks(stored) = record else { return };
     let (tasks::Stored::Live(task) | tasks::Stored::Ended(task)) = stored else { return };
@@ -792,8 +800,8 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
         match &task.phase {
             tasks::Phase::Closing(closing) => row.stopped = Some(ending(&closing.ending)),
             tasks::Phase::Ended(end) => row.stopped = Some(ending(end)),
-            tasks::Phase::Held { .. } => {
-                domain.forge.hold_follow_wait(number);
+            tasks::Phase::Held { why, .. } => {
+                held_wait(&mut domain.forge, number, *why);
                 return;
             }
             tasks::Phase::Waiting | tasks::Phase::Active(_) => return,
