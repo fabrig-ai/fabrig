@@ -417,6 +417,48 @@ fn uncertain_idempotent_effect_repeats_after_its_saved_deadline() {
 }
 
 #[test]
+fn an_unguarded_idempotent_effect_waits_for_its_retry_deadline_without_blocking_catch_up() {
+    const SEED: u64 = 72;
+    let configuration = || {
+        let (mut config, limits) = jig_core_world::world::fixture(SEED, false);
+        config.first.kinds[0].recovery = connector::Recovery::Idempotent;
+        config.first.kinds[0].form = connector::Form::Set;
+        (config, limits)
+    };
+    let (config, limits) = configuration();
+    let mut world = World::new(Setup { seed: SEED, configuration: Some(config), limits, ..Setup::default() });
+
+    world.hold_writes = true;
+    world.call(1, 200);
+    let (number, write) = world.pending_writes.pop().expect("committed idempotent attempt");
+    assert_eq!(number, 1);
+    let lost = world.systems[0].answer(write, Fault::AfterApply);
+    assert!(matches!(lost, connector::SystemEvent::Applied { result: connector::ApplyResult::Uncertain, .. }));
+    let deadline = world
+        .store
+        .rows
+        .values()
+        .find_map(|row| match row {
+            root::Record::Connector { number: 1, record: connector::Record::Outbox(entry) } => {
+                entry.attempt.map(|attempt| attempt.deadline)
+            }
+            _ => None,
+        })
+        .expect("saved write deadline");
+    world.hold_writes = false;
+
+    world.restart_with(configuration().0);
+    assert!(world.domain.core().caught_up(1), "a future retry does not block connector catch-up");
+    let before = deadline.as_nanos() - 1;
+    world.fire_due(Time::from_nanos(before), Wall::from_nanos(before));
+    assert_eq!(world.systems[0].observed().len(), 1, "no retry before the saved deadline");
+    world.fire_due(Time::from_nanos(deadline.as_nanos()), deadline);
+    let writes = world.systems[0].observed();
+    assert_eq!(writes.len(), 2);
+    assert!(writes.iter().all(|row| row.applied && row.target == 13));
+}
+
+#[test]
 fn unrecoverable_effect_holds_its_task_and_writer() {
     let mut started = Harness::new(4);
     started.started();
