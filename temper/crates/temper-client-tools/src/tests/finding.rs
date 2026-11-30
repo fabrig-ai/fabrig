@@ -941,6 +941,7 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
             body: b"Boot twice".as_slice().into(),
             filer: w::Filer::Party(w::HolderParty { number: 8 }),
             blame: Some(w::FindingBlame { strength: w::BlameStrength::Unblamed, landings: List::uncapped() }),
+            outlook: Box::new([]),
         };
         let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
         root.serve_readout(
