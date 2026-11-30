@@ -336,7 +336,7 @@ work beneath the chat, in the step that admits it
     the description; a way without `words` gets the title alone;
   - *documents:* where the offer keeps a documents commit, an agent
     start's own documents start at it, and a change start's agents read
-    it read-only, by parameter 22 (`../documents/README.md`, 2 and 5);
+    it read-only, by parameter 23 (`../documents/README.md`, 2 and 5);
     an offer with none gives none;
   - *branch:* the start's branch is made at the offer's commit, not at
     its base's tip, its base still the repository's landing branch, so

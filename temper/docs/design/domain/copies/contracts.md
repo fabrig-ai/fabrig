@@ -17,7 +17,7 @@ On the offer push's ask, beside the finish relation and the hook's identity (`of
 
 ## 3. A work's documents started at an offer's
 
-An input of the forge child's, made by the engine in the decision that admits an accept's act, for each work 3.2 or 3.3 of `offers.md` starts with documents: `StartDocuments { task, source, commit }`, `task` the new work's (an agent's, or a milestone goal's), `source` the chat's task, whose documents ref holds `commit`. It makes the work's documents record with `commit` as its head and the chat's ref as its source (`../documents/README.md`, 2). A change start takes none: it carries parameter 22 instead (`../documents/README.md`, 5).
+An input of the forge child's, made by the engine in the decision that admits an accept's act, for each work 3.2 or 3.3 of `offers.md` starts with documents: `StartDocuments { task, source, commit }`, `task` the new work's (an agent's, or a milestone goal's), `source` the chat's task, whose documents ref holds `commit`. It makes the work's documents record with `commit` as its head and the chat's ref as its source (`../documents/README.md`, 2). A change start takes none: it carries parameter 23 instead (`../documents/README.md`, 5).
 
 ## 4. The accept's act
 

@@ -239,7 +239,7 @@ the forges were checked for.
   by its words, carried by code.
 - **A change handed documents:** a change an accept starts for a way
   whose start is a change taking `documents` (`../copies/offers.md`,
-  3.2) carries bytes parameter 22, `TASK:COMMIT`, the chat and its
+  3.2) carries bytes parameter 23, `TASK:COMMIT`, the chat and its
   documents' commit the offer keeps, COMMIT 40 or 64 lowercase
   hexadecimal digits (`../forge/change/README.md`). Each agent run on it,
   its producer's, a repair's, a resolution's and a review's, is given
@@ -397,10 +397,10 @@ while the plan is built and run after its landing:
 - **dev.fabrig.ai** needs no step by hand: its goals gain documents with
   their next run, which its charters' words name only as the brief does,
   and no page changes.
-- **A source, and parameter 22** (2 and 5): the documents' record gains
+- **A source, and parameter 23** (2 and 5): the documents' record gains
   its source, none by default, so a record of the build before reads as
   a work with its own ref or none; a change of the build before carries
-  no parameter 22 and reads none. A run whose documents are read from a
+  no parameter 23 and reads none. A run whose documents are read from a
   source fetches that ref as it fetches its own, so a worker of the
   build before prepares it as it prepares any.
 
@@ -431,9 +431,9 @@ worlds, the forge's and the engine's worlds; real-git stories compiled.
   first run prepared from the source, its first save a child pushed
   with the lease absent, making its ref and dropping the source;
   `documents versions` and `show` of such a work before and after its
-  first save; a change carrying parameter 22 giving each of its agent
+  first save; a change carrying parameter 23 giving each of its agent
   runs the chat's commit read-only, with the line, and hearing no
-  correction; a malformed parameter 22 refusing its start.
+  correction; a malformed parameter 23 refusing its start.
 - **Kept:** at a goal's and a chat's release, read into the kept record
   within bounds, `reading` resumed after a restart, erased with the
   record; a work with no head keeping none; the ref left.
