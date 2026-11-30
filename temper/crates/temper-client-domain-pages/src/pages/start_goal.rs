@@ -1,4 +1,4 @@
-//! Starting a goal from its draft (client/pages/goal.md, 3).
+//! Starting a goal from a request or a draft (temper/docs/design/client/pages/goal.md, 3).
 use super::{Pages, Request, goal, needs::Toasted};
 use crate::{Address, Limits, owner::Owner};
 use alloc::boxed::Box;
@@ -16,6 +16,7 @@ pub struct StartGoal {
     pub given: Option<Box<[u8]>>,
     pub chat: Option<u64>,
     pub landed: Option<super::work::LandedDraft>,
+    pub request: Box<[u8]>,
     pub draft: Box<[u8]>,
     pub name: Box<[u8]>,
     pub way: Option<u32>,
@@ -25,6 +26,7 @@ pub struct StartGoal {
     pub pending: Option<Key>,
     pub error: Option<Failure>,
     named: bool,
+    request_error: Option<RequestError>,
     sent: Option<Sent>,
 }
 #[derive(Debug)]
@@ -33,7 +35,14 @@ pub enum Failure {
     NotOffered(shapes::NotOffered),
     Outcome(Outcome),
     TooLong,
+    TypedProvenance,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RequestError {
+    TooLong,
+    TypedProvenance,
+}
+
 #[derive(Debug)]
 enum Sent {
     Create,
@@ -45,6 +54,36 @@ enum Sent {
 pub fn words(name: &[u8], path: &[u8], chat: Option<u64>, always: bool) -> Box<[u8]> {
     let path = path.trim_ascii();
     with_words(name, Some(path), chat, &[b"Build ", path, b"."], always)
+}
+
+fn request_words(name: &[u8], path: &[u8], chat: Option<u64>, request: &[u8], always: bool) -> Box<[u8]> {
+    if path.is_empty() {
+        with_words(name, None, chat, &[request], always)
+    } else if request.is_empty() {
+        words(name, path, chat, always)
+    } else {
+        with_words(name, Some(path), chat, &[b"Build ", path, b".\n\n", request], always)
+    }
+}
+
+fn provenance_prefix(line: &[u8]) -> bool {
+    line.starts_with(b"Draft: ") || line.starts_with(b"Chat: ")
+}
+
+fn request_has_provenance(request: &[u8]) -> bool {
+    // Trimming can expose a prefix on the first written line.
+    if provenance_prefix(request.trim_ascii_start()) {
+        return true;
+    }
+    for (at, byte) in request.iter().enumerate() {
+        if skein_lib::bytes::is_line_end(*byte)
+            && let Some(rest) = request.get(at.saturating_add(1)..)
+            && provenance_prefix(rest)
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// Write the title and provenance ahead of the body (temper/docs/design/domain/goal-provenance.md, 1).
@@ -222,6 +261,7 @@ pub(super) fn open(pages: &mut Pages, client: &Client, draft: Option<Box<[u8]>>,
         given: if given { Some(draft.clone()) } else { None },
         chat,
         landed: None,
+        request: Box::default(),
         draft,
         name,
         way,
@@ -231,6 +271,7 @@ pub(super) fn open(pages: &mut Pages, client: &Client, draft: Option<Box<[u8]>>,
         pending: None,
         error: None,
         named: false,
+        request_error: None,
         sent: None,
     });
 }
@@ -261,6 +302,41 @@ pub(super) fn open_landed(
     }
 }
 impl StartGoal {
+    /// The required fields are present and no start is pending.
+    #[must_use]
+    pub fn ready(&self) -> bool {
+        self.pending.is_none()
+            && !self.name.trim_ascii().is_empty()
+            && (self.request_error.is_some()
+                || !self.request.trim_ascii().is_empty()
+                || !self.draft.trim_ascii().is_empty())
+    }
+
+    pub(super) fn request_field(&mut self, words: Box<[u8]>, bound: u32) {
+        if self.chat.is_some() || self.pending.is_some() {
+            return;
+        }
+        let trimmed = words.trim_ascii();
+        let size = skein_lib::length::usize_of(bound);
+        let over = trimmed.len() > size;
+        // Keep the refusal even if the displayed prefix drops the offending line.
+        self.request_error = if request_has_provenance(&words) {
+            Some(RequestError::TypedProvenance)
+        } else if over {
+            Some(RequestError::TooLong)
+        } else {
+            None
+        };
+        self.request = if words.len() <= size {
+            words
+        } else if over {
+            super::composer::held(words, bound).0
+        } else {
+            trimmed.into()
+        };
+        self.error = None;
+    }
+
     pub(super) fn draft_field(&mut self, words: Box<[u8]>) {
         if self.given.is_some() || self.pending.is_some() {
             return;
@@ -298,7 +374,16 @@ impl StartGoal {
         }
     }
     pub(super) fn send(&mut self, env: &Env<Limits>, me: Option<&c::Me>, serial: &mut u64, out: &mut Queue<Request>) {
-        if self.pending.is_some() || self.name.trim_ascii().is_empty() || self.draft.trim_ascii().is_empty() {
+        if !self.ready() {
+            return;
+        }
+        let name = self.name.trim_ascii();
+        if self.request_error == Some(RequestError::TypedProvenance)
+            || provenance_prefix(name)
+            || skein_lib::bytes::line_end(&self.name).is_some()
+            || skein_lib::bytes::line_end(&self.draft).is_some()
+        {
+            self.error = Some(Failure::TypedProvenance);
             return;
         }
         let Some(me) = me else { return };
@@ -310,16 +395,21 @@ impl StartGoal {
             return;
         };
         self.draft = self.draft.trim_ascii().into();
-        let bound =
-            if self.body.is_some() { env.limits.client.domain.long_text } else { env.limits.client.domain.text };
-        if c::Text::new(self.name.clone(), bound).is_err() || c::Text::new(self.draft.clone(), bound).is_err() {
+        let request = self.request.trim_ascii();
+        let receiving = &env.limits.client.domain;
+        let field_bound = if self.body.is_some() { receiving.long_text } else { receiving.text };
+        let bound = if request.is_empty() { field_bound } else { receiving.long_text };
+        if self.request_error == Some(RequestError::TooLong)
+            || c::Text::new(self.name.clone(), field_bound).is_err()
+            || c::Text::new(self.draft.clone(), field_bound).is_err()
+        {
             self.error = Some(Failure::TooLong);
             return;
         }
         let mut bytes = if let Some(body) = &self.body {
-            super::chat::sheet::snapshot(self.name.trim_ascii(), &self.draft, body, self.chat)
+            super::chat::sheet::snapshot(name, &self.draft, body, self.chat)
         } else {
-            words(self.name.trim_ascii(), &self.draft, self.chat, self.always)
+            request_words(name, &self.draft, self.chat, request, self.always)
         };
         if self.body.is_some() && self.always {
             let mut writer = Writer::new(bytes.len().checked_add(b"\nAsks: always".len()).expect("asks words fit"));
@@ -347,7 +437,8 @@ impl StartGoal {
             }
         }
         let draft = shapes::GoalDraft { words, executor, budget, deadline: None, priority: None, llm: None };
-        let reason = c::Text::new(b"Started from its draft".as_slice().into(), bound);
+        let reason: &[u8] = if self.draft.is_empty() { b"Started from its request" } else { b"Started from its draft" };
+        let reason = c::Text::new(reason.into(), bound);
         let Ok(reason) = reason else {
             self.error = Some(Failure::TooLong);
             return;

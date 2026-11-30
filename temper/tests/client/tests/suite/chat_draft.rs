@@ -442,7 +442,7 @@ fn a_goal_from_goals_asks_its_person_and_the_answer_wakes_it() {
         .tree()
         .nodes()
         .iter()
-        .find(|node| node.role == skein_ui::Role::Button && node.name.as_deref() == Some(b"Start one from a draft"))
+        .find(|node| node.role == skein_ui::Role::Button && node.name.as_deref() == Some(b"Start one"))
         .expect("Goals start button")
         .id;
     let action = temper_client_view::act(&mut view, button, skein_ui::Act::Press).expect("start action");

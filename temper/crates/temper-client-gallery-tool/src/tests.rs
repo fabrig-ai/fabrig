@@ -484,7 +484,7 @@ fn reference_lede_names_the_worlds_templates_in_number_order() {
         nodes[start..end].iter().flat_map(|node| node.text.iter()).flat_map(|run| run.text.iter().copied()).collect();
     assert_eq!(
         String::from_utf8(text).expect("lede UTF-8"),
-        "A goal turns a draft into landed work, its own way: task by task, plan, tasks, land whole, plan, then wait for me, one agent, one branch."
+        "A goal turns a request or a draft into landed work, its own way: task by task, plan, tasks, land whole, plan, then wait for me, one agent, one branch."
     );
 }
 

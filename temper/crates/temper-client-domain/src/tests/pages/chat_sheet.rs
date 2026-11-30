@@ -8,6 +8,7 @@ use crate::{
     pages::{
         Act, Event,
         chat::sheet::{self, WayKind},
+        goal,
         start_goal::Failure,
     },
 };
@@ -59,11 +60,16 @@ fn the_shared_sheet_takes_a_snapshot_and_provenance() {
     let document = h.pages.chat().unwrap().document;
     let handle = jig_client::Handle { number: document.number.checked_add(2).unwrap(), ..document };
     h.event(Event::Told { told: Told::Page { handle, page: notes_page(&[draft_note(1, 2, b"# Changed")]) } });
+    h.act(Act::StartRequest { words: b"Draft: unowned.md".as_slice().into() });
     h.act(Act::StartGoal);
     let (_, ask) = h.sent();
     let c::Ask::Create { tasks, .. } = ask else { panic!("create from document") };
     let spec = tasks.get(0).unwrap().spec.words.bytes();
     assert_eq!(spec, SNAPSHOT);
+    let path = b"docs/design/draft/a-draft.md".as_slice();
+    assert_eq!(temper_client_protocol_wire::goal_draft(spec), Some(path));
+    assert_eq!(temper_client_protocol_wire::goal_chat(spec), Some(CHAT));
+    assert_eq!(goal::draft_of(spec), (Some(path.into()), Some(CHAT)));
 }
 
 #[test]

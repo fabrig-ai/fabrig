@@ -8,12 +8,12 @@ Menu:
   * Pat
   [5] Sign out
 Shop · goals
-A goal turns a draft into landed work, its own way: task by task, plan, tasks, land whole.
+A goal turns a request or a draft into landed work, its own way: task by task, plan, tasks, land whole.
 [6] All (pressed)
 [7] Needs you
 [8] Under way
 [9] Ended
-[10] Start one from a draft
+[10] Start one
 [11] OAuth login · 6 / 9 · needs you
 Choose the provider.
 [12] Refresh token handling · 2 / 4 · running
