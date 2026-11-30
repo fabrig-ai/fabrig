@@ -2,6 +2,7 @@
 
 use std::fs;
 
+use fabrig_boundary::codecs::dependency_prefix_findings;
 use jig_protocol_config as config;
 use skein_forge::forgejo::pin::Platform;
 use skein_scratch::paths;
@@ -49,6 +50,13 @@ fn client_crates_carry_the_client_prefix() {
         ],
     );
     assert!(breaches.is_empty(), "client crates without the temper-client- prefix: {}", breaches.join(", "));
+}
+
+#[test]
+fn the_box_depends_on_no_temper_crate_but_the_setup() {
+    let packages = super::codecs::workspace_packages();
+    let failures = dependency_prefix_findings(&packages, "temper-box-machine", "temper-", "temper-forge-setup");
+    assert!(failures.is_empty(), "Box dependency findings:\n{}", failures.join("\n"));
 }
 
 #[test]

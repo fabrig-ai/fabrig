@@ -1320,8 +1320,10 @@ fn supplied_trees_leave_the_moved_path_conflicted_in_the_view() {
 #[expect(clippy::too_many_lines, reason = "the real story shares a bare remote through two saves and a fresh fetch")]
 fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
     use checkout::documents::Saved;
-    use std::os::unix::fs::PermissionsExt;
     const REF: &str = "refs/temper/temper/1/d2";
+    // Worker git runs at the fixture's root. Keep the remote within the
+    // checkout name limit regardless of the path to the scratch directory.
+    const REMOTE: &str = "./documents.git";
     let scratch = skein_scratch::Scratch::new_in(&skein_scratch::paths::target_tmp(), "documents-delivery");
     let root = scratch.path().join("worker");
     fs::create_dir_all(&root).expect("workspace root");
@@ -1343,15 +1345,14 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
         hold: None,
         operations: Vec::new(),
     };
-    let remote = world.root.join("documents.git");
-    world.run_git(".", &["init", "--bare", remote.to_str().expect("remote path")]);
+    world.run_git(".", &["init", "--bare", REMOTE]);
     let spec = |start| checkout::Spec {
         key: b"documents".as_slice().into(),
         rerun: None,
         repositories: Box::new([]),
         documents: Some(Box::new(checkout::documents::Item {
             name: b"documents-2".as_slice().into(),
-            remote: remote.as_os_str().as_bytes().into(),
+            remote: REMOTE.as_bytes().into(),
             git: None,
             identity: 1,
             account: None,
@@ -1363,10 +1364,9 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
         })),
     };
     let client = Token::new(27);
-    let checkout::Request::Prepared { prepared: checkout::Prepared::Ready { workspace, .. }, .. } =
-        world.finish(checkout::Event::Prepare { client, spec: spec(None) })
-    else {
-        panic!("empty documents")
+    let answer = world.finish(checkout::Event::Prepare { client, spec: spec(None) });
+    let checkout::Request::Prepared { prepared: checkout::Prepared::Ready { workspace, .. }, .. } = answer else {
+        panic!("empty documents: {answer:?}")
     };
     let directory = world.root.join(format!("workspaces/{}/documents-2", workspace.raw()));
     assert!(directory.is_dir() && !directory.join(".git").exists());
@@ -1388,11 +1388,12 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
                 message: checkout::Message { title: b"Save".as_slice().into(), body: Box::new([]) },
             }
         };
+        let answer = world.finish(event);
         let checkout::Request::AdmitPush {
             branch, expected, commit, admission: checkout::Admission::Documents(_), ..
-        } = world.finish(event)
+        } = answer
         else {
-            panic!("admit a documents push")
+            panic!("admit a documents push: {answer:?}")
         };
         assert_eq!(&*branch, REF.as_bytes());
         assert_eq!(expected, prior);
@@ -1408,25 +1409,24 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
         assert!(
             matches!(outcome, checkout::Outcome::Pushed { documents: Some(documents), .. } if *documents == Saved::Landing(Box::new(checkout::Landing::Landed { commit })))
         );
-        assert_eq!(world.run_git("documents.git", &["show", &format!("{REF}:plan.md")]), bytes);
+        assert_eq!(world.run_git(REMOTE, &["show", &format!("{REF}:plan.md")]), bytes);
         let subject = if index == 0 { "delivered" } else { "ended" };
         assert_eq!(
-            world.run_git("documents.git", &["log", "-1", "--format=%s", REF]),
+            world.run_git(REMOTE, &["log", "-1", "--format=%s", REF]),
             format!("Documents of task 2, saved by run 3 as it {subject}\n").as_bytes()
         );
         let mut parent = if let Some(commit) = prior { invocation::hex(commit).into_vec() } else { Vec::new() };
         parent.push(b'\n');
-        assert_eq!(world.run_git("documents.git", &["log", "-1", "--format=%P", REF]), parent);
+        assert_eq!(world.run_git(REMOTE, &["log", "-1", "--format=%P", REF]), parent);
         if index == 0 {
             start = Some(commit);
         }
         prior = Some(commit);
     }
     world.release();
-    let checkout::Request::Prepared { prepared: checkout::Prepared::Ready { workspace, .. }, .. } =
-        world.finish(checkout::Event::Prepare { client, spec: spec(start) })
-    else {
-        panic!("reachable older documents")
+    let answer = world.finish(checkout::Event::Prepare { client, spec: spec(start) });
+    let checkout::Request::Prepared { prepared: checkout::Prepared::Ready { workspace, .. }, .. } = answer else {
+        panic!("reachable older documents: {answer:?}")
     };
     assert_eq!(
         fs::read(world.root.join(format!("workspaces/{}/documents-2/plan.md", workspace.raw())))
@@ -1434,4 +1434,5 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
         first
     );
     world.release();
+    world.git.borrow_mut().close();
 }

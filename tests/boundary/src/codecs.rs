@@ -5,6 +5,7 @@
 //! Allowances and exceptions only shrink: unmatched entries fail the check too.
 //! Metadata, generated or schema directories the check cannot read always fail it.
 //! Schema files directly under `schema/` must name their family and version.
+//! The workspace graph also checks the box's dependencies (tools/repository-step/design.md, 3).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -236,6 +237,20 @@ pub fn findings(packages: &[Package], allowed: &[Allowance], exceptions: &[Excep
         }
     }
     failures
+}
+
+/// Report normal dependencies of `name` with the given prefix other than `allowed`, or a missing workspace package.
+#[must_use]
+pub fn dependency_prefix_findings(packages: &[Package], name: &str, prefix: &str, allowed: &str) -> Vec<String> {
+    let Some(package) = packages.iter().find(|package| package.name == name) else {
+        return vec![format!("{name}: missing workspace package")];
+    };
+    package
+        .dependencies
+        .iter()
+        .filter(|dependency| dependency.starts_with(prefix) && dependency.as_str() != allowed)
+        .map(|dependency| format!("{name}: forbidden normal dependency on {dependency}"))
+        .collect()
 }
 
 /// Report multiple versions of current texts, source failures and unused allowances.

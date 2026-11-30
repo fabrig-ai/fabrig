@@ -123,7 +123,7 @@ fn read(
 }
 
 fn store(parent: u64, files: &[(&[u8], &[u8])], message: &[u8], commit: u64) -> (Call, Response) {
-    let call = Call::CommitTree { parent, merging: None, tree: tree(files), message: message.into() };
+    let call = Call::CommitTree { parent: Some(parent), merging: None, tree: tree(files), message: message.into() };
     (call, Response::Answer(RemoteAnswer::Stored(Some(commit))))
 }
 

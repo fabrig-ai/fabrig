@@ -4,7 +4,7 @@ use temper_service::stock;
 use std::path::Path;
 use temper_config_shell::{File, Shape};
 
-/// A standalone fixture's explicit file values (configuration/file.md, 4).
+/// A standalone fixture's explicit file values (temper/docs/design/protocol/configuration/file.md, 4).
 #[must_use]
 pub fn file() -> File {
     File {
@@ -26,7 +26,8 @@ pub fn parse(text: &[u8], shape: Shape) -> temper_config_shell::Read {
     parse_with_key(text, shape, false)
 }
 
-pub(crate) fn parse_with_key(text: &[u8], shape: Shape, provider_key: bool) -> temper_config_shell::Read {
+#[must_use]
+pub fn parse_with_key(text: &[u8], shape: Shape, provider_key: bool) -> temper_config_shell::Read {
     let facts = temper_config_shell::Facts { login: "ada".into(), hostname: "fixture".into(), provider_key };
     temper_config_shell::parse(text, shape, &facts).expect("fixture file")
 }
@@ -272,7 +273,7 @@ pub fn cluster_limits(value: &mut temper_playground::documents::Configuration, t
 }
 
 /// The worker and its fleet must agree on the window the agent offers at hello.
-pub(crate) fn cluster_agent_limits(
+pub fn cluster_agent_limits(
     value: &mut temper_playground::documents::Configuration,
     agents: &temper_client_protocol_wire::v1::AgentFigures,
 ) {
@@ -282,7 +283,7 @@ pub(crate) fn cluster_agent_limits(
 
 /// All directories are explicit and belong to this fixture's scratch.
 #[must_use]
-pub fn directories(directory: &Path) -> temper_box_shell::directories::Directories {
+pub fn directories(directory: &Path) -> temper_shell::directories::Directories {
     use std::os::unix::ffi::OsStrExt;
     let values = [
         b"--config".as_slice(),
@@ -292,7 +293,7 @@ pub fn directories(directory: &Path) -> temper_box_shell::directories::Directori
         b"--cache",
         directory.as_os_str().as_bytes(),
     ];
-    temper_box_shell::directories::resolve(&values.iter().map(|v| Box::from(*v)).collect::<Vec<_>>(), &[], b"/")
+    temper_shell::directories::resolve(&values.iter().map(|v| Box::from(*v)).collect::<Vec<_>>(), &[], b"/")
         .expect("fixture directories")
         .0
 }

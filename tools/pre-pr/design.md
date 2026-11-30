@@ -10,7 +10,7 @@ for the failures file, `temper/docs/design/draft/archive/pre-pr-failure-list.md`
 for the boundary packages and the fuzzy tests, the user's word of 2026-11-15,
 after a landing's gate caught three reds in tests no delivery had run, for
 the repository step in the boundary packages' place,
-`temper/docs/design/draft/own-files.md`, 6, and,
+`temper/docs/design/draft/archive/own-files.md`, 6, and,
 for the failures file's place in the tree and a prose-only delivery's check
 with no build, `temper/docs/design/draft/archive/small-fixes-1116.md`, 1 and 3,
 and, for the budgets it holds where its builder keeps main's ledgers,
@@ -422,7 +422,7 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   names a member of C by its package name.
 - **No path readers:** a package reads only its own files and what the
   packages it depends on export
-  (`temper/docs/design/draft/own-files.md`, 2), so C and D hold every
+  (`temper/docs/design/draft/archive/own-files.md`, 2), so C and D hold every
   package a change can break, and no list adds a package that reads
   another's files by path: a read across packages that remains is the
   repository step's guard's to count (`tools/repository-step/design.md`, 4).

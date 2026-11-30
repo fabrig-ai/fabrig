@@ -18,9 +18,15 @@ fn github_fake_commit_ranges_preserve_order_and_pages() {
     ids.push(first).unwrap();
     for message in [b"second".as_slice(), b"third"] {
         let parent = *ids.as_slice().last().unwrap();
-        let id =
-            skein_fake_forge_domain::commit_tree(&mut h.domain, &h.env.limits, parent, None, Box::new([]), message)
-                .unwrap();
+        let id = skein_fake_forge_domain::commit_tree(
+            &mut h.domain,
+            &h.env.limits,
+            Some(parent),
+            None,
+            Box::new([]),
+            message,
+        )
+        .unwrap();
         ids.push(id).unwrap();
     }
     r::call(
