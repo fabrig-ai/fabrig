@@ -30,7 +30,7 @@ temper-client-redaction.workspace = true
 smith-transcript.workspace = true
 temper-client-protocol-wire.workspace = true
 skein-scratch.workspace = true
-skein-tls-world = { path = "../../../skein/tests/tls" }
+skein-tls-kit.workspace = true
 jig-client-test-records.workspace = true
 skein-codec.workspace = true
 skein-sim.workspace = true

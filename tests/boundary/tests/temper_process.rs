@@ -52,6 +52,19 @@ fn binary_exit_codes_do_not_exempt_processes_or_file_locks() {
     }
 }
 #[test]
+fn walk_checkout_import_does_not_exempt_file_locks_or_other_processes() {
+    let path = Path::new("temper-client-walk-tool/src/cli.rs");
+    let source = "use std::{\n    process::{Command as Child, ExitCode, Stdio},\n};";
+    assert!(!forbidden_at(path, source), "checkout lookup import");
+    for forbidden_form in
+        ["file.lock()", "file.try_lock()", "file.lock_shared()", "std::process::exit(1)", "CommandExt"]
+    {
+        assert!(forbidden_at(path, &format!("{source}\n{forbidden_form}")), "{forbidden_form}");
+    }
+    assert!(forbidden_at(path, "use std::process::{Command as Child, ExitCode, Stdio};"));
+    assert!(forbidden_at(Path::new("temper-client-walk-tool/src/lib.rs"), source));
+}
+#[test]
 fn serve_stdin_guard_does_not_exempt_file_locks_or_processes() {
     let path = Path::new("temper-box-shell/src/serve.rs");
     for (source, expected) in [

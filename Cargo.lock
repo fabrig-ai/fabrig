@@ -6421,7 +6421,7 @@ dependencies = [
  "skein-shell",
  "skein-sim",
  "skein-tls",
- "skein-tls-world",
+ "skein-tls-kit",
  "skein-ui",
  "skein-ui-screen",
  "skein-ui-screen-terminal",

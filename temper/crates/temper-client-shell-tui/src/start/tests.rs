@@ -76,7 +76,7 @@ fn named_origins_resolve_once_and_use_machine_roots_for_tls() {
     };
     use std::cell::Cell;
     let scratch = skein_scratch::Scratch::new("tui-roots");
-    let root = skein_tls_world::pki::ROOT;
+    let root = skein_tls_kit::pki::ROOT;
     let mut writer = Writer::new(
         usize::try_from(
             base64::encoded_len(Alphabet::Standard, u32::try_from(root.len()).expect("root length"))

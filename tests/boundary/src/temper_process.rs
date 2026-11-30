@@ -22,9 +22,15 @@ pub fn forbidden_at(path: &Path, source: &str) -> bool {
         || path.ends_with("temper-agent/main.rs")
         || path.ends_with("temper-agent-shell/src/entry.rs")
         || path.ends_with("temper-worker-shell/src/binary.rs")
-        || path.ends_with("temper-client-walk-tool/src/cli.rs")
     {
         source.replace("std::process::ExitCode", "ExitCode").replace("process::ExitCode", "ExitCode")
+    } else if path.ends_with("temper-client-walk-tool/src/cli.rs") {
+        // The walk tool finds the checkout it reads with git rev-parse --show-toplevel
+        // (temper/docs/design/client/journey-walks.md, 5). Locks and other process operations stay guarded.
+        source
+            .replacen("\n    process::{Command as Child, ExitCode, Stdio},\n", "\n    CheckoutProcess,\n", 1)
+            .replace("std::process::ExitCode", "ExitCode")
+            .replace("process::ExitCode", "ExitCode")
     } else if path.ends_with("temper-client-shell-tui/src/start.rs") {
         // The front prints the box's final diagnostic after leaving the terminal (client/tui/box.md).
         // A stderr guard is not a file lock; all process operations stay guarded.
