@@ -422,13 +422,17 @@ impl World {
             lede: b"The change is ready. More follows.".as_slice().into(),
             at: self.rng.below(5) * SECOND,
             landed,
+            main: landed,
         });
         let document = w::ProjectStatus {
             project,
             landed,
+            main: landed,
             seen,
+            seen_main: seen,
             previous,
             last_landed: (landed > 0).then_some(SECOND),
+            last_main: (landed > 0).then_some(SECOND),
             brief,
             queued: 0,
             red: false,

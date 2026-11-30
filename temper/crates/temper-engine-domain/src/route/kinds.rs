@@ -620,9 +620,9 @@ pub(super) fn read(
                 crate::ForgeRead::Ways { project } => {
                     crate::ForgeReadAnswer::Ways(Box::new(super::work::ways(domain, project)))
                 }
-                crate::ForgeRead::Milestone { project, task } => {
-                    crate::ForgeReadAnswer::Milestone(super::milestones::read(domain, project, task))
-                }
+                crate::ForgeRead::Milestone { project, task } => crate::ForgeReadAnswer::Milestone(
+                    temper_engine_domain_views::milestones::read(domain.engine.core(), &domain.forge, project, task),
+                ),
                 crate::ForgeRead::Finding { project, number } => {
                     crate::ForgeReadAnswer::Finding(match super::findings::read(domain, project, number) {
                         Some(answer) => Some(Box::new(answer)),

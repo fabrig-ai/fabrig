@@ -117,7 +117,7 @@ fn settle_scope_question(
     questions::wait_answer(world, producer.task, child);
 }
 
-fn await_landed(world: &mut World, change: u64) {
+pub(super) fn await_landed(world: &mut World, change: u64) {
     let mut reviewed = None;
     for _ in 0..STEPS {
         world.tick();

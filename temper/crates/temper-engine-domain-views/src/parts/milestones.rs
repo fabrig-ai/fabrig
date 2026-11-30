@@ -1,30 +1,36 @@
 //! Compose live lines, kept ended lines and exact totals (temper/docs/design/client/forge/parts.md, 3).
 use super::{
-    Box, CoreRange, Domain, Ended, Env, Limits, List, Making, Map, Phase, Range, TaskLine, core, d, encode, encoded,
-    note_load, nothing, tasks, unreadable,
+    Box, Core, CoreRange, Ended, Limits, List, Making, Map, Memory, Phase, Range, TaskLine, core, d, encode, encoded,
+    forge, note_load, nothing, tasks, unreadable,
 };
 
-pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row: &TaskLine) -> Making {
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
+pub(super) fn milestone(
+    memory: &mut Memory,
+    core: &Core,
+    forge: &forge::Domain,
+    limits: &Limits,
+    party: u64,
+    row: &TaskLine,
+) -> Making {
     let task = row.chip.number;
-    let record = domain.engine.core().tasks.task(task);
-    if let Some(live) = record {
-        if live.project != row.project {
-            return unreadable();
-        }
-        if !tasks::gathering::executor(live.executor) {
-            return nothing();
-        }
+    let record = core.tasks.task(task);
+    match record {
+        Some(live) if live.project != row.project => return unreadable(),
+        Some(live) if !tasks::gathering::executor(live.executor) => return nothing(),
+        Some(_) | None => {}
     }
-    let totals = super::super::milestones::read(domain, row.project, task);
+    let is_live = record.is_some();
+    let totals = crate::milestones::read(core, forge, row.project, task);
     let count = match &totals {
         Some(totals) => totals.done.saturating_add(totals.failed).saturating_add(totals.closed),
         None => 0,
     };
-    let kept = domain.parts.entry(row.project, task).ended.clone();
+    let kept = memory.entry(row.project, task).ended.clone();
     let kept = match kept {
-        Some(kept) if (record.is_some() || kept.totals.is_some()) && (totals.is_none() || kept.count == count) => kept,
+        Some(kept) if (is_live || kept.totals.is_some()) && (totals.is_none() || kept.count == count) => kept,
         Some(_) | None => {
-            let Some(live) = domain.engine.core().tasks.task(task) else {
+            let Some(live) = core.tasks.task(task) else {
                 return Making::Load(
                     Phase::Milestone { project: row.project, task },
                     Range::Core(CoreRange::TaskResult { task }),
@@ -39,26 +45,25 @@ pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row:
                 },
                 totals: None,
                 lines: List::with_capacity(16),
+                oldest_failed: None,
             };
             if count != 0 {
-                return delegates(env, party, row.project, task, ended, 0, None);
+                return delegates(limits, party, row.project, task, ended, 0, None);
             }
-            domain.parts.entry(row.project, task).ended = Some(ended.clone());
+            memory.entry(row.project, task).ended = Some(ended.clone());
             ended
         }
     };
     if !kept.loaded {
-        return delegates(env, party, row.project, task, kept, 0, None);
+        return delegates(limits, party, row.project, task, kept, 0, None);
     }
     let Some(mut totals) = totals.or(kept.totals) else { return unreadable() };
-    totals.reds = domain.forge.reds_owed(row.project, task);
+    totals.reds = forge.reds_owed(row.project, task);
     let mut ordered = Map::uncapped();
-    if let Some(live) = domain.engine.core().tasks.task(task) {
+    if let Some(live) = core.tasks.task(task) {
         for goal in &live.delegates {
-            let goal = domain.engine.core().tasks.task(*goal).expect("live delegate");
-            let Ok(line) =
-                d::task_line(domain.engine.core(), &crate::limits::environment_core(env).limits, party, goal, None)
-            else {
+            let goal = core.tasks.task(*goal).expect("live delegate");
+            let Ok(line) = d::task_line(core, limits, party, goal, None) else {
                 return unreadable();
             };
             ordered.insert((goal.tracked.is_none(), goal.tracked.unwrap_or(0), goal.number), line).expect("live goals");
@@ -88,8 +93,8 @@ pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row:
     }
     let mut goals = List::with_capacity(lines.len());
     for line in lines.into_boxed() {
-        let Some(notes) = domain.parts.entry(row.project, line.chip.number).notes.clone() else {
-            return note_load(domain, row.project, line.chip.number);
+        let Some(notes) = memory.entry(row.project, line.chip.number).notes.clone() else {
+            return note_load(memory, row.project, line.chip.number);
         };
         let headline = match notes.report {
             Some((headline, _)) => Some(headline),
@@ -97,18 +102,19 @@ pub(super) fn milestone(domain: &mut Domain, env: &Env<Limits>, party: u64, row:
         };
         goals.push((line, headline)).expect("goal prefix");
     }
-    let whole = match domain.engine.core().tasks.task(task) {
+    let whole = match core.tasks.task(task) {
         Some(live) => match live.concluded {
             Some(concluded) => Some(concluded.at),
             None => None,
         },
         None => kept.whole,
     };
-    encoded(encode::milestone(whole, &totals, goals.as_slice()))
+    let attention = super::attention::milestone(core, forge, row, kept.oldest_failed, &totals, limits.tasks.depth);
+    encoded(encode::milestone(whole, &totals, goals.as_slice(), attention))
 }
 
-pub(super) fn delegates(
-    env: &Env<Limits>,
+fn delegates(
+    limits: &Limits,
     party: u64,
     project: u32,
     task: u64,
@@ -116,7 +122,20 @@ pub(super) fn delegates(
     page: u32,
     after: Option<core::reads::Position>,
 ) -> Making {
-    Making::Joined(
+    let (phase, range) = delegate_read(limits, party, project, task, ended, page, after);
+    Making::Joined(phase, range)
+}
+
+pub(super) fn delegate_read(
+    limits: &Limits,
+    party: u64,
+    project: u32,
+    task: u64,
+    ended: Ended,
+    page: u32,
+    after: Option<core::reads::Position>,
+) -> (Phase, Box<core::reads::Range>) {
+    (
         Phase::Delegates { project, task, ended, page },
         Box::new(core::reads::Range {
             party,
@@ -136,8 +155,8 @@ pub(super) fn delegates(
             },
             after,
             backwards: true,
-            rows: env.limits.documents.rows,
-            bytes: env.limits.loads.read_bytes,
+            rows: limits.documents.rows,
+            bytes: limits.load_bytes,
         }),
     )
 }

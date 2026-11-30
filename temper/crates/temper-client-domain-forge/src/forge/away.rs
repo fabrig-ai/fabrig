@@ -13,6 +13,7 @@ pub struct AwayRow {
     pub since: Wall,
     pub until: Option<Wall>,
     pub landed: u64,
+    pub main: u64,
     pub off: Option<Wall>,
 }
 impl AwayRow {

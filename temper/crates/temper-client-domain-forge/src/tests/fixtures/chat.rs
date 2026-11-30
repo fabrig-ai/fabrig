@@ -74,3 +74,28 @@ pub fn change_value(words: &[u8]) -> c::ResultValue {
         words: document_text(words),
     }
 }
+
+pub fn line() -> c::TaskLine {
+    let task = task();
+    c::TaskLine {
+        parts: List::with_capacity(0),
+        chip: task.chip,
+        project: task.project,
+        requester: c::Requester::Task(812),
+        tracked: task.priority,
+        label: task.label,
+        flags: task.flags,
+        changed: task.changed,
+        last_activity: task.last_activity,
+        ended_at: None,
+        budget: task.budget,
+        waits_on: task.waits_on,
+        wait: None,
+        nearest: None,
+        phases: c::PhaseCounts::ZERO,
+        delegates_done: 0,
+        delegates_total: 0,
+        held_below: 0,
+        conversation: None,
+    }
+}

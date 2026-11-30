@@ -69,7 +69,8 @@ fn source(account: u32, number: u32, kind: accounts::Kind) -> Record {
 pub(crate) fn shared(project_key: bool) -> Shared {
     // All three sessions cover this world's interleaved, multi-hour sittings.
     let world = status_world_with_sessions(true, true, None, Duration::from_secs(8 * 3600));
-    let (mut world, requester) = opened_chat_in(world);
+    // Each repeated landing is standalone work, not another change of one goal.
+    let (mut world, requester) = opened_requester(world, false);
     let owner = (1, world.signed_in.expect("owner signed in"));
     let second = sign_in(&mut world, 8);
     let third = sign_in(&mut world, 9);

@@ -5217,7 +5217,7 @@ fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::ChangesPanel {
     }
     v::ChangesPanel {
         catching_up: None,
-        landed_default: List::with_capacity(0),
+        landed_default: landed.clone(),
         landed_default_more: 0,
         project: PROJECT,
         landing: b"main".as_slice().into(),
@@ -5241,10 +5241,17 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
         _ => return None,
     };
     let now = now(FirstRun { step: 7 });
+    let last_landed = last.map(|minutes: u64| {
+        now.as_nanos()
+            .checked_sub(minutes.checked_mul(60_000_000_000).expect("Home span fits"))
+            .expect("Home landing follows epoch")
+    });
     Some(w::ProjectStatus {
         project: PROJECT,
         landed,
+        main: landed,
         seen,
+        seen_main: seen,
         queued,
         red,
         previous: previous.map(|minutes: u64| {
@@ -5252,11 +5259,8 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
                 .checked_sub(minutes.checked_mul(60_000_000_000).expect("Home span fits"))
                 .expect("Home previous follows epoch")
         }),
-        last_landed: last.map(|minutes: u64| {
-            now.as_nanos()
-                .checked_sub(minutes.checked_mul(60_000_000_000).expect("Home span fits"))
-                .expect("Home landing follows epoch")
-        }),
+        last_landed,
+        last_main: last_landed,
         brief: None,
         branch: b"main".as_slice().into(),
         unpaid: false,
@@ -5758,6 +5762,7 @@ pub(super) fn away_record(on: bool) -> Box<[u8]> {
         since: wall.as_nanos(),
         until: Some(until.as_nanos()),
         landed: 0,
+        main: 0,
         off: if on { None } else { Some(wall.as_nanos()) },
     };
     wire::aways(&w::Aways { rows: List::from_boxed(Box::new([row])) })
@@ -5810,6 +5815,7 @@ pub(super) fn home_away_record(name: &str) -> Box<[u8]> {
         since: now - 534 * minute,
         until: None,
         landed: 0,
+        main: 0,
         off: if name == "home-away-one" { Some(now - minute) } else { None },
     };
     if matches!(name, "home-decided" | "needs-decided" | "needs-decided-project") {
@@ -5824,11 +5830,14 @@ pub(super) fn home_away_status() -> temper_client_protocol_wire::v1::ProjectStat
     w::ProjectStatus {
         project: PROJECT,
         landed: 57,
+        main: 57,
         seen: 0,
+        seen_main: 0,
         queued: 3,
         red: false,
         previous: None,
         last_landed: Some(now - 6 * 60_000_000_000),
+        last_main: Some(now - 6 * 60_000_000_000),
         branch: b"main".as_slice().into(),
         unpaid: false,
         brief: Some(w::StatusBrief {
@@ -5836,6 +5845,7 @@ pub(super) fn home_away_status() -> temper_client_protocol_wire::v1::ProjectStat
             lede: lede.as_bytes().into(),
             at: now - 9 * 60_000_000_000,
             landed: 57,
+            main: 57,
         }),
     }
 }

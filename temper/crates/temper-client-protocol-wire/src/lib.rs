@@ -81,12 +81,16 @@ pub const GOAL_PART: u32 = 1;
 pub const CHAT_PART: u32 = 2;
 /// A milestone's totals and goals (temper/docs/design/client/forge/parts.md, 2).
 pub const MILESTONE_PART: u32 = 3;
+/// A change's attention (temper/docs/design/client/forge/parts.md, 2).
+pub const CHANGE_PART: u32 = 4;
 /// A goal part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const GOAL_PART_BYTES: u32 = 1024;
 /// A chat part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const CHAT_PART_BYTES: u32 = 1024;
 /// A milestone part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const MILESTONE_PART_BYTES: u32 = 32768;
+/// A change part's byte limit (temper/docs/design/client/forge/parts.md, 2).
+pub const CHANGE_PART_BYTES: u32 = 1024;
 /// The application's stable owners on jig's client wire (client/forge/records.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
@@ -787,18 +791,38 @@ pub fn decode_goal_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::GoalPar
     match v1::GoalPart::decode(limits, &mut reader) {
         Ok(part) if reader.is_empty() => Some(part),
         Err(problem) if problem == v1::paths::GOAL_PART_OWN_BRANCH.problem(skein_codec::Reason::Short) => {
-            // Row parts carry the owner's version only. A part ending exactly
-            // before own_branch takes that field's default.
-            let mut out = skein_lib::Writer::new(bytes.len().checked_add(1)?);
-            out.put(bytes).ok()?;
-            out.put(&[0]).ok()?;
-            let corrected = out.finish();
-            let mut reader = Reader::new(&corrected);
-            let part = v1::GoalPart::decode(limits, &mut reader).ok()?;
-            if reader.is_empty() { Some(part) } else { None }
+            let bytes = with_part_defaults(bytes, &[0, 0])?;
+            v1::GoalPart::decode(limits, &mut Reader::new(&bytes)).ok()
+        }
+        Err(problem) if problem == v1::paths::GOAL_PART_ATTENTION.problem(skein_codec::Reason::Short) => {
+            let bytes = with_part_defaults(bytes, &[0])?;
+            v1::GoalPart::decode(limits, &mut Reader::new(&bytes)).ok()
         }
         Ok(_) | Err(_) => None,
     }
+}
+
+/// Decode a complete milestone row part (temper/docs/design/client/forge/parts.md, 3).
+#[must_use]
+pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::MilestonePart> {
+    let mut reader = Reader::new(bytes);
+    match v1::MilestonePart::decode(limits, &mut reader) {
+        Ok(part) if reader.is_empty() => Some(part),
+        Err(problem) if problem == v1::paths::MILESTONE_PART_ATTENTION.problem(skein_codec::Reason::Short) => {
+            let bytes = with_part_defaults(bytes, &[0])?;
+            v1::MilestonePart::decode(limits, &mut Reader::new(&bytes)).ok()
+        }
+        Ok(_) | Err(_) => None,
+    }
+}
+
+// Opaque parts carry the owner's version only. Default only a tail ending
+// exactly at the start of a defaulted field, not a truncated value in it.
+fn with_part_defaults(bytes: &[u8], tail: &[u8]) -> Option<Box<[u8]>> {
+    let mut out = skein_lib::Writer::new(bytes.len().checked_add(tail.len())?);
+    out.put(bytes).ok()?;
+    out.put(tail).ok()?;
+    Some(out.finish())
 }
 
 /// Encode a milestone's totals (temper/docs/design/domain/milestones.md, 7).

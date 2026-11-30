@@ -12,7 +12,7 @@ use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 use skein_lib::Wall;
-const WHAT: AwayRow = AwayRow { project: f::PROJECT, since: Wall::EPOCH, until: None, landed: 0, off: None };
+const WHAT: AwayRow = AwayRow { project: f::PROJECT, since: Wall::EPOCH, until: None, landed: 0, off: None, main: 0 };
 const OTHER: AwayRow = AwayRow { project: 17, ..WHAT };
 
 fn event(root: &mut Domain, event: Event) -> Queue<Request> {
@@ -62,6 +62,7 @@ fn row_record(values: &[AwayRow]) -> Family {
             since: row.since.as_nanos(),
             until: nanos(row.until),
             landed: row.landed,
+            main: row.main,
             off: nanos(row.off),
         })
         .unwrap();
@@ -121,7 +122,8 @@ fn rows_are_delivered_by_project() {
     let (mut root, watch, _) = opened();
     assert_eq!(root.forge().away(WHAT.project), None);
     let shown = forge::shown(root.forge());
-    let row = AwayRow { since: minute(3), until: Some(minute(500)), landed: 42, off: Some(minute(6)), ..WHAT };
+    let row =
+        AwayRow { since: minute(3), until: Some(minute(500)), landed: 42, off: Some(minute(6)), main: 17, ..WHAT };
     up(&mut root, Up::FamilyDelivered { watch, record: row_record(&[row, OTHER]), digest: [0; 32] });
     assert_eq!(root.forge().away(WHAT.project), Some(row));
     assert_eq!(root.forge().away(OTHER.project), Some(OTHER));

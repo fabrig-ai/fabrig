@@ -60,3 +60,11 @@ pub const PARTY: u64 = 73;
 pub mod acts;
 pub mod chat;
 pub mod panel;
+
+pub fn row_part(bytes: Box<[u8]>) -> jig_client::contract::RowPart {
+    jig_client::contract::RowPart::Value(jig_client::Family {
+        family: FORGE,
+        version: temper_client_protocol_wire::CLIENT_VERSION,
+        bytes,
+    })
+}

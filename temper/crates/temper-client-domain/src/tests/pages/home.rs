@@ -1396,15 +1396,27 @@ fn landed_since_saturates() {
 fn a_brief_can_be_new_by_landing_or_by_when_it_was_written() {
     let mut facts = home::facts(&fixture().root, f::PROJECT, Wall::EPOCH);
     assert!(facts.brief().is_none());
-    for (brief, previous, shown) in [
+    for (main, previous, shown) in [
         (None, Some(50), false),
-        (Some(2), None, false),
-        (Some(2), Some(99), true),
-        (Some(2), Some(100), false),
-        (Some(3), None, true),
+        (Some(0), None, false),
+        (Some(0), Some(99), true),
+        (Some(0), Some(100), false),
+        (Some(0), Some(101), false),
+        (Some(4), Some(101), true),
+        (Some(4), None, true),
     ] {
-        let mut parts = crate::tests::fixtures::status::document(4, 2, brief);
+        let landed = match main {
+            None => None,
+            Some(0) => Some(9),
+            Some(count) => Some(count),
+        };
+        let mut parts = crate::tests::fixtures::status::document(9, 5, landed);
+        parts.main = 4;
+        parts.seen_main = 3;
         parts.previous = previous;
+        if let Some(brief) = &mut parts.brief {
+            brief.main = main.unwrap();
+        }
         let document = parts;
         facts.status = home::Status::Shown(Box::new(document.clone()));
         assert_eq!(facts.brief(), if shown { document.brief.as_ref() } else { None });
@@ -1952,7 +1964,15 @@ fn task_reads(out: &Queue<Request>) -> Box<[(u64, Token)]> {
 }
 fn spell(f: &mut Fixture, off: Option<u64>, until: Option<u64>, landed: u64) {
     let mut rows = List::with_capacity(1);
-    rows.push(w::AwayRow { project: f::PROJECT, since: 10, until, off, landed }).unwrap();
+    rows.push(w::AwayRow {
+        project: f::PROJECT,
+        since: 10,
+        until,
+        off,
+        landed: landed.saturating_add(2),
+        main: landed,
+    })
+    .unwrap();
     up(
         &mut f.root,
         Up::FamilyDelivered {

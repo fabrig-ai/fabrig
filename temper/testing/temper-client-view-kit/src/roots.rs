@@ -1807,6 +1807,7 @@ pub fn away_frame(until: Option<Wall>, off: Option<Wall>) -> (temper_client_doma
         },
 
         landed: 0,
+        main: 0,
         off: match off {
             Some(wall) => Some(wall.as_nanos()),
             None => None,

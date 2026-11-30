@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xc1, 0x16, 0x42, 0xde, 0xd3, 0x69, 0x7a, 0x05, 0xd4, 0xd1, 0x84, 0xac, 0xd2, 0x6f, 0x27, 0x70, 0xbb, 0x16, 0x54,
-    0xb5, 0x85, 0x45, 0x89, 0xa5, 0x04, 0xf2, 0x17, 0xa4, 0xd7, 0xe6, 0xde, 0xc0,
+    0x9a, 0xd4, 0x60, 0x1b, 0x82, 0xff, 0x91, 0xfb, 0x91, 0x63, 0x46, 0x4e, 0x39, 0xea, 0xfe, 0x5e, 0x66, 0xde, 0x63,
+    0x07, 0xbd, 0x7d, 0xab, 0xa2, 0x9c, 0x7b, 0xb8, 0x62, 0x35, 0x80, 0x07, 0x4b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4264,15 +4264,19 @@ pub mod paths {
     pub const STATUS_BRIEF_AT: Path = Path::new("StatusBrief.at");
     pub const STATUS_BRIEF_LANDED: Path = Path::new("StatusBrief.landed");
     pub const STATUS_BRIEF_FINDINGS: Path = Path::new("StatusBrief.findings");
+    pub const STATUS_BRIEF_MAIN: Path = Path::new("StatusBrief.main");
     pub const STATUS_BRIEF_TAIL: Path = Path::new("StatusBrief (tail)");
     pub const STATUS_RUNNING_TASK: Path = Path::new("StatusRunning.task");
     pub const STATUS_RUNNING_LANDED: Path = Path::new("StatusRunning.landed");
     pub const STATUS_RUNNING_SINCE: Path = Path::new("StatusRunning.since");
     pub const STATUS_RUNNING_FINDINGS: Path = Path::new("StatusRunning.findings");
+    pub const STATUS_RUNNING_MAIN: Path = Path::new("StatusRunning.main");
     pub const STATUS_RUNNING_TAIL: Path = Path::new("StatusRunning (tail)");
     pub const PROJECT_FACTS_PROJECT: Path = Path::new("ProjectFacts.project");
     pub const PROJECT_FACTS_LANDED: Path = Path::new("ProjectFacts.landed");
     pub const PROJECT_FACTS_LAST_LANDED: Path = Path::new("ProjectFacts.last_landed");
+    pub const PROJECT_FACTS_MAIN: Path = Path::new("ProjectFacts.main");
+    pub const PROJECT_FACTS_LAST_MAIN: Path = Path::new("ProjectFacts.last_main");
     pub const PROJECT_FACTS_TAIL: Path = Path::new("ProjectFacts (tail)");
     pub const PERSON_BRIEF_PARTY: Path = Path::new("PersonBrief.party");
     pub const PERSON_BRIEF_PROJECT: Path = Path::new("PersonBrief.project");
@@ -4286,6 +4290,8 @@ pub mod paths {
     pub const LOOKED_LATEST: Path = Path::new("Looked.latest");
     pub const LOOKED_SEEN: Path = Path::new("Looked.seen");
     pub const LOOKED_NEXT_SEEN: Path = Path::new("Looked.next_seen");
+    pub const LOOKED_SEEN_MAIN: Path = Path::new("Looked.seen_main");
+    pub const LOOKED_NEXT_SEEN_MAIN: Path = Path::new("Looked.next_seen_main");
     pub const LOOKED_TAIL: Path = Path::new("Looked (tail)");
     pub const AWAY_PARTY: Path = Path::new("Away.party");
     pub const AWAY_PROJECT: Path = Path::new("Away.project");
@@ -4293,6 +4299,7 @@ pub mod paths {
     pub const AWAY_UNTIL: Path = Path::new("Away.until");
     pub const AWAY_LANDED: Path = Path::new("Away.landed");
     pub const AWAY_OFF: Path = Path::new("Away.off");
+    pub const AWAY_MAIN: Path = Path::new("Away.main");
     pub const AWAY_TAIL: Path = Path::new("Away (tail)");
     pub const DECIDED_PROJECT: Path = Path::new("Decided.project");
     pub const DECIDED_NUMBER: Path = Path::new("Decided.number");
@@ -33927,6 +33934,7 @@ pub struct StatusBrief {
     pub at: u64,
     pub landed: u64,
     pub findings: Option<[u8; 32]>,
+    pub main: u64,
 }
 
 // Record: StatusBrief.
@@ -33938,11 +33946,12 @@ impl StatusBrief {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 57;
+    pub const ENCODED_AT_ZERO: u64 = 65;
 }
 
 impl Record for StatusBrief {
@@ -33972,6 +33981,7 @@ impl Record for StatusBrief {
         field::write(field::U64, &self.at, limits, out, paths::STATUS_BRIEF_AT)?;
         field::write(field::U64, &self.landed, limits, out, paths::STATUS_BRIEF_LANDED)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.findings, limits, out, paths::STATUS_BRIEF_FINDINGS)?;
+        field::write(field::U64, &self.main, limits, out, paths::STATUS_BRIEF_MAIN)?;
         Ok(())
     }
 
@@ -33982,6 +33992,7 @@ impl Record for StatusBrief {
             at: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_AT)?,
             landed: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_LANDED)?,
             findings: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::STATUS_BRIEF_FINDINGS)?,
+            main: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_MAIN)?,
         })
     }
 }
@@ -33993,6 +34004,7 @@ pub struct StatusRunning {
     pub landed: u64,
     pub since: u64,
     pub findings: Option<[u8; 32]>,
+    pub main: u64,
 }
 
 // Record: StatusRunning.
@@ -34004,11 +34016,12 @@ impl StatusRunning {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 58;
+    pub const ENCODED_AT_ZERO: u64 = 66;
 }
 
 impl Record for StatusRunning {
@@ -34037,6 +34050,7 @@ impl Record for StatusRunning {
         field::write(field::U64, &self.landed, limits, out, paths::STATUS_RUNNING_LANDED)?;
         field::write(field::U64, &self.since, limits, out, paths::STATUS_RUNNING_SINCE)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.findings, limits, out, paths::STATUS_RUNNING_FINDINGS)?;
+        field::write(field::U64, &self.main, limits, out, paths::STATUS_RUNNING_MAIN)?;
         Ok(())
     }
 
@@ -34046,6 +34060,7 @@ impl Record for StatusRunning {
             landed: field::read(field::U64, limits, reader, paths::STATUS_RUNNING_LANDED)?,
             since: field::read(field::U64, limits, reader, paths::STATUS_RUNNING_SINCE)?,
             findings: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::STATUS_RUNNING_FINDINGS)?,
+            main: field::read(field::U64, limits, reader, paths::STATUS_RUNNING_MAIN)?,
         })
     }
 }
@@ -34056,6 +34071,8 @@ pub struct ProjectFacts {
     pub project: u32,
     pub landed: u64,
     pub last_landed: u64,
+    pub main: u64,
+    pub last_main: u64,
 }
 
 // Record: ProjectFacts.
@@ -34064,11 +34081,13 @@ impl ProjectFacts {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 20;
+    pub const ENCODED_AT_ZERO: u64 = 36;
 }
 
 impl Record for ProjectFacts {
@@ -34096,6 +34115,8 @@ impl Record for ProjectFacts {
         field::write(field::U32, &self.project, limits, out, paths::PROJECT_FACTS_PROJECT)?;
         field::write(field::U64, &self.landed, limits, out, paths::PROJECT_FACTS_LANDED)?;
         field::write(field::U64, &self.last_landed, limits, out, paths::PROJECT_FACTS_LAST_LANDED)?;
+        field::write(field::U64, &self.main, limits, out, paths::PROJECT_FACTS_MAIN)?;
+        field::write(field::U64, &self.last_main, limits, out, paths::PROJECT_FACTS_LAST_MAIN)?;
         Ok(())
     }
 
@@ -34104,6 +34125,8 @@ impl Record for ProjectFacts {
             project: field::read(field::U32, limits, reader, paths::PROJECT_FACTS_PROJECT)?,
             landed: field::read(field::U64, limits, reader, paths::PROJECT_FACTS_LANDED)?,
             last_landed: field::read(field::U64, limits, reader, paths::PROJECT_FACTS_LAST_LANDED)?,
+            main: field::read(field::U64, limits, reader, paths::PROJECT_FACTS_MAIN)?,
+            last_main: field::read(field::U64, limits, reader, paths::PROJECT_FACTS_LAST_MAIN)?,
         })
     }
 }
@@ -34133,7 +34156,7 @@ impl PersonBrief {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 138;
+    pub const ENCODED_AT_ZERO: u64 = 154;
 }
 
 impl Record for PersonBrief {
@@ -34186,6 +34209,8 @@ pub struct Looked {
     pub latest: u64,
     pub seen: u64,
     pub next_seen: u64,
+    pub seen_main: u64,
+    pub next_seen_main: u64,
 }
 
 // Record: Looked.
@@ -34198,11 +34223,13 @@ impl Looked {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 45;
+    pub const ENCODED_AT_ZERO: u64 = 61;
 }
 
 impl Record for Looked {
@@ -34233,6 +34260,8 @@ impl Record for Looked {
         field::write(field::U64, &self.latest, limits, out, paths::LOOKED_LATEST)?;
         field::write(field::U64, &self.seen, limits, out, paths::LOOKED_SEEN)?;
         field::write(field::U64, &self.next_seen, limits, out, paths::LOOKED_NEXT_SEEN)?;
+        field::write(field::U64, &self.seen_main, limits, out, paths::LOOKED_SEEN_MAIN)?;
+        field::write(field::U64, &self.next_seen_main, limits, out, paths::LOOKED_NEXT_SEEN_MAIN)?;
         Ok(())
     }
 
@@ -34244,6 +34273,8 @@ impl Record for Looked {
             latest: field::read(field::U64, limits, reader, paths::LOOKED_LATEST)?,
             seen: field::read(field::U64, limits, reader, paths::LOOKED_SEEN)?,
             next_seen: field::read(field::U64, limits, reader, paths::LOOKED_NEXT_SEEN)?,
+            seen_main: field::read(field::U64, limits, reader, paths::LOOKED_SEEN_MAIN)?,
+            next_seen_main: field::read(field::U64, limits, reader, paths::LOOKED_NEXT_SEEN_MAIN)?,
         })
     }
 }
@@ -34257,6 +34288,7 @@ pub struct Away {
     pub until: Option<u64>,
     pub landed: u64,
     pub off: Option<u64>,
+    pub main: u64,
 }
 
 // Record: Away.
@@ -34270,11 +34302,12 @@ impl Away {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 46;
+    pub const ENCODED_AT_ZERO: u64 = 54;
 }
 
 impl Record for Away {
@@ -34305,6 +34338,7 @@ impl Record for Away {
         field::write(field::Optional { item: field::U64 }, &self.until, limits, out, paths::AWAY_UNTIL)?;
         field::write(field::U64, &self.landed, limits, out, paths::AWAY_LANDED)?;
         field::write(field::Optional { item: field::U64 }, &self.off, limits, out, paths::AWAY_OFF)?;
+        field::write(field::U64, &self.main, limits, out, paths::AWAY_MAIN)?;
         Ok(())
     }
 
@@ -34316,6 +34350,7 @@ impl Record for Away {
             until: field::read(field::Optional { item: field::U64 }, limits, reader, paths::AWAY_UNTIL)?,
             landed: field::read(field::U64, limits, reader, paths::AWAY_LANDED)?,
             off: field::read(field::Optional { item: field::U64 }, limits, reader, paths::AWAY_OFF)?,
+            main: field::read(field::U64, limits, reader, paths::AWAY_MAIN)?,
         })
     }
 }

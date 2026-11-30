@@ -27,7 +27,7 @@ fn each_step_supplies_its_slot_line_and_held_word() {
         (w::Step::Resolving, Some(4), W::ResolveLine, W::HeldResolving),
         (repair(w::Reason::Ci), Some(2), W::RepairCi, W::HeldRepairing),
         (repair(w::Reason::Gate(w::GateReason { gate: 123 })), Some(3), W::RepairGate, W::HeldRepairing),
-        (repair(w::Reason::Semantic), Some(4), W::RepairSemantic, W::HeldRepairing),
+        (repair(w::Reason::Semantic), Some(4), W::RepairUpdatedHead, W::HeldRepairing),
         (repair(w::Reason::Review), Some(3), W::RepairReview, W::HeldRepairing),
         (w::Step::Landing, Some(5), W::LandingLine, W::HeldLanding),
         (w::Step::Landed(w::Landed { merge: [0xab; 32] }), None, W::LandedLine, W::HeldLanded),
