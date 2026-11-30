@@ -2,7 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [acts.md](acts.md).
 
-- **Not yet:** 1, `Seen`: over the words held for a party at one task [in flight: change 27371].
 
 
 

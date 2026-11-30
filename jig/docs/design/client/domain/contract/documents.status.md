@@ -2,7 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [documents.md](documents.md).
 
-- **Not yet:** 1: `me`'s count of words, the inbox's `words` need and the words document [in flight: change 27371].
 
 
 

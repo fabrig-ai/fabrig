@@ -8,4 +8,3 @@
   bound and no `room` record in the task's waits.
 - **Not yet:** 1.3: every effect of a step within its one decision.
   1.7: a procedure told to drain.
-- **Not yet:** 1.1, *What it takes*, and 1.3, a step told where its passed messages went: no connector declares what a procedure takes [in flight: change 27366].
