@@ -95,7 +95,8 @@ jig's task numbers (the draft's 6.7).
   (`../connectors-procedures.md`, 1.8); the holds taken and released on its resources, by
   task, each with its holder's selected recipe, that recipe's parameters and revision and its
   standing, a holder's recipe move, and a claim declared and not yet taken, as a hold from its
-  claim (`../connectors.md`, 3.3); and at its restoration, the context of each of its live
+  claim (`../connectors.md`, 3.3); and at its restoration, each hold taken and each claim
+  waiting on its resources, told as when it was made, the context of each of its live
   procedure tasks, and the liveness and context of each task its restored rows name, which it
   names in its restore answer. So what it keeps of its own tasks is current, and the engine fences a
   decision made from a stale copy by what it names, as it fences one today: a step no longer
