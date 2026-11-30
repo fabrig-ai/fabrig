@@ -40,6 +40,7 @@ fn new_world(kind: forge::Kind) -> Pages {
                 row: Box::new(forge::Stored::Forge(forge::ForgeRecord {
                     person: None,
                     git_program: None,
+                    link_client: None,
                     number: FORGE,
                     kind,
                     mode: forge::Mode::Connected,

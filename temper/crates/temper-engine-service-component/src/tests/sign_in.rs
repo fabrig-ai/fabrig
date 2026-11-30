@@ -67,7 +67,7 @@ pub(crate) fn world_settings(
         &config.jig,
         &config.clients,
         &fixtures::seeds(),
-        &config.limits.root.journal,
+        &config.limits,
         None,
         None,
         files,
@@ -114,7 +114,7 @@ pub(crate) fn world_settings(
     .unwrap();
     (service, issuer)
 }
-fn oauth_limits() -> oauth::Limits {
+pub(super) fn oauth_limits() -> oauth::Limits {
     oauth::Limits {
         document_bytes: 65_536,
         string_bytes: 16_384,

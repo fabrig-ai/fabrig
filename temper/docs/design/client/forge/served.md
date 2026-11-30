@@ -54,8 +54,9 @@ rule or charter before joining it with revision metadata (`../ctl/tools-reads.md
 A GitHub connect's browser steps are temper's routes on the clients'
 listener (`../engine.md`): temper's server asks jig's clients'
 component first whether it claims a path (jig claims `/jig/...`), then
-routes `/forges/N/github/...`, N a number in decimal, then serves the
-browser's bundle. GitHub sends the person's browser to them, and
+routes `/forges/N/github/...` and `/forges/N/link`, N a number in
+decimal, then serves the browser's bundle. GitHub, or for a person's
+link a Forgejo, sends the person's browser to them, and
 nothing of temper's client calls them. Every other path, the client's
 `/forges` and `/forges/connect` among them, is the bundle's
 (`../web/addresses.md`, 1).
@@ -65,6 +66,7 @@ nothing of temper's client calls them. Every other path, the client's
 | `GET /forges/N/github/manifest?state=S` | temper's page for that state, rendered from what the setup's host's `Manifest` run answered, the form's target and the manifest, and held with it, at most `page_bytes`: one form, the manifest its hidden `manifest` field, escaped as an attribute's value, posting temper's manifest to `WEB/settings/apps/new?state=S`, the person's own account's, which posts itself as the page loads; a browser that runs no script, or one come back to the page through its history, shows instead "temper’s App, on GitHub" and its button "Continue to GitHub", and nothing after it: the page is the new tab's (below); the manifest's redirect and setup addresses are whole URLs on the clients' listener, `http://LISTENER/forges/N/github/redirect` and `http://LISTENER/forges/N/github/setup`, and its `url`, the App's homepage, `http://LISTENER/` | `200`, the page |
 | `GET /forges/N/github/redirect?code=C&state=S` | `Convert`: the code exchanged for the App's id, slug and key, each kept before the browser is answered, and its user; the App's hook points at `https://SLUG.invalid/`, so no webhook secret is kept on GitHub; then `Install` for a fresh state, held with the connect's `back`, whose link answers the browser, and the forge connects | `302` to the install page, `Install`'s link for that state |
 | `GET /forges/N/github/setup?installation_id=I&setup_action=A&state=S` | `Accept`: the installation checked and accepted, then the forge's installations handed to its component again | `303` to the state's `back`, where a request named one; with none, as every client's way now has, `200`, the new tab's end, a short page: "GitHub is connected", "temper has the installation; you may close this tab.", and nothing after it |
+| `GET /forges/N/link?code=C&state=S`, or `?error=E&state=S` | a person's link's return, a Forgejo's alone (`../../domain/forge/adoption-person.md`, 4): the state's start matched, the code exchanged at the forge's API place and its ID token checked, then the evidence held under a finishing code; or the forge's error, the start spent | `200`, the return's page for what it found (`../../domain/forge/adoption-person.md`, 4), `Cache-Control: no-store`; nothing is kept but in memory, and no address is followed |
 
 N is the forge's `number`, WEB its record's `web` address and
 LISTENER the clients' listener's address, as temper builds the

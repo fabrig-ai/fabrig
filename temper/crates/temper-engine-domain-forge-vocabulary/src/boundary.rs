@@ -263,6 +263,10 @@ pub enum Ask {
         forge: u16,
         back: Option<Box<[u8]>>,
     },
+    LinkClient {
+        forge: u16,
+        client: Option<Box<[u8]>>,
+    },
     Accept {
         forge: u16,
         installation: core::num::NonZeroU64,
@@ -320,6 +324,7 @@ pub enum Answered {
     EndPlayground(EndAnswer),
     Connect(ConnectAnswer),
     Install(InstallAnswer),
+    LinkAccount(LinkAccountAnswer),
     Accept(AcceptAnswer),
     Reachable(ReachableAnswer),
     Dismiss(crate::DismissAnswer),
@@ -364,6 +369,74 @@ pub enum InstallAnswer {
     Connecting,
     Refused(ForgeRefusal),
 }
+/// A person's request to start or finish a link (adoption-person.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct LinkAccount {
+    pub forge: u16,
+    pub code: Option<Box<[u8]>>,
+}
+impl core::fmt::Debug for LinkAccount {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LinkAccount").field("forge", &self.forge).field("finishing", &self.code.is_some()).finish()
+    }
+}
+
+/// The connector's answer to configuring or making a person's link (adoption-person.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum LinkAccountAnswer {
+    ClientKept,
+    Link(LinkStartAddress),
+    Linked { forge: u16, user: u64, login: Box<[u8]>, host: Box<[u8]>, was: Option<u64>, from: Option<u64> },
+    ForgeRefused(ForgeRefusal),
+    Refused(LinkRefusal),
+}
+
+/// An authorization address can be handed to the caller but not logged.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct LinkStartAddress(pub Box<[u8]>);
+impl core::fmt::Debug for LinkStartAddress {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("LinkStartAddress([redacted])")
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LinkRefusal {
+    NotAPerson,
+    NotOffered,
+    InvalidClient,
+    NoClient,
+    NoWeb,
+    Busy,
+    UnknownCode,
+    Writer,
+    Full,
+}
+
+/// The service's answer to a person's Forgejo authorization start (adoption-person.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub enum LinkStart {
+    Address(Box<[u8]>),
+    Busy,
+    NoWeb,
+}
+impl core::fmt::Debug for LinkStart {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::Address(_) => "Address([redacted])",
+            Self::Busy => "Busy",
+            Self::NoWeb => "NoWeb",
+        })
+    }
+}
+
+/// The identity the service checked and handed to the person who started.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum LinkEvidence {
+    User { person: u64, user: u64, login: Box<[u8]> },
+    Unknown,
+}
+
 /// An existing installation, verified and retained by the setup host.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum AcceptAnswer {
@@ -545,10 +618,41 @@ pub enum PersonAnswer {
 /// What happened to the forge's link (temper/docs/design/domain/forge/adoption-person.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LinkNote {
+    StartUnclaimed,
+    FinishUnclaimed,
     Gone,
     Writer,
     Replaced,
     Cleared,
+}
+
+/// A person's own link, kept independently of a box's link (temper/docs/design/protocol/store.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PersonLink {
+    pub forge: u16,
+    pub person: u64,
+    pub user: u64,
+    pub at: u64,
+}
+
+/// The result of a person's link decision (temper/docs/design/domain/forge/adoption-person.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Linking {
+    Linked { was: Option<u64>, from: Option<u64> },
+    Same,
+    Writer,
+    Full,
+    Ended,
+}
+
+/// What a person's link decision notes (temper/docs/design/domain/forge/adoption-person.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PersonLinkNote {
+    Linked { user: u64 },
+    Replaced { was: u64, user: u64 },
+    Taken { from: u64, user: u64 },
+    Writer { user: u64 },
+    Full { user: u64 },
 }
 
 /// A forge kept in the connector's store (temper/docs/design/protocol/forge/engine.md, 1).
@@ -567,6 +671,8 @@ pub struct ForgeRecord {
     pub first: Option<FirstIntent>,
     /// The forge's link to a box's person, or none (temper/docs/design/protocol/forge/engine.md, 1).
     pub person: Option<Link>,
+    /// The forge's `OAuth2` application for people's own links, if configured.
+    pub link_client: Option<Box<[u8]>>,
 }
 /// Kept, or ended with removal's answers (temper/docs/design/domain/forge/adoption-connection.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -2364,6 +2470,7 @@ pub enum Stored {
     /// A forge's durable setup and removal state (temper/docs/design/protocol/forge/engine.md, 1; temper/docs/design/domain/forge/adoption-connection.md, 1).
     Forge(ForgeRecord),
     /// The last forge number given (temper/docs/design/protocol/forge/engine.md, 1).
+    PersonLink(PersonLink),
     ForgeNumber {
         last: u16,
     },
@@ -2510,6 +2617,7 @@ pub enum Key {
     PendingDocumentsChange { work: u64, order: u64 },
     PendingOfferDocuments { name: Name, order: u64 },
     Escalation { task: u64 },
+    PersonLink { forge: u16, person: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
@@ -2859,6 +2967,16 @@ pub enum Event {
         request: Token,
         answer: InstallAnswer,
         stopped: Option<Box<[u8]>>,
+    },
+    LinkStarted {
+        forge: u16,
+        request: Token,
+        answer: LinkStart,
+    },
+    LinkFinished {
+        forge: u16,
+        request: Token,
+        answer: LinkEvidence,
     },
     /// The latest held GitHub way ended without an installation (client/forge/served.md, 1).
     WayEnded {
@@ -3393,6 +3511,12 @@ pub enum Event {
         person: bool,
         call: crate::AddDevice,
     },
+    LinkAccount {
+        request: Token,
+        token: Token,
+        person: Option<u64>,
+        call: LinkAccount,
+    },
     RemoveDevice {
         request: Token,
         token: Token,
@@ -3600,6 +3724,19 @@ pub enum Request {
         forge: u16,
         request: Token,
         back: Option<Box<[u8]>>,
+    },
+    LinkStart {
+        forge: u16,
+        person: u64,
+        request: Token,
+        client: Box<[u8]>,
+        place: Place,
+    },
+    LinkFinish {
+        forge: u16,
+        person: u64,
+        request: Token,
+        code: Box<[u8]>,
     },
     AdoptAccess {
         forge: u16,
@@ -3902,6 +4039,12 @@ pub enum Request {
     LinkNoted {
         forge: u16,
         note: LinkNote,
+    },
+    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    PersonLinkNoted {
+        forge: u16,
+        person: u64,
+        note: PersonLinkNote,
     },
 }
 

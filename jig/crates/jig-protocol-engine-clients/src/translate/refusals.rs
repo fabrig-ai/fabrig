@@ -35,6 +35,7 @@ pub(crate) fn refusal(value: p::Refusal, limits: &w::Limits) -> Result<w::Refusa
         p::Refusal::Ended { how } => w::Refusal::Ended(w::RefusalEnded { how: ending(how, limits)? }),
         p::Refusal::Taken { by } => w::Refusal::Taken(w::RefusalTaken { by }),
         p::Refusal::NotRequester { person } => w::Refusal::NotRequester(w::RefusalNotRequester { person }),
+        p::Refusal::NotAPerson { party } => w::Refusal::NotAPerson(w::RefusalNotAPerson { party }),
         p::Refusal::Recipe { words } => w::Refusal::Recipe(w::RefusalRecipe { words }),
         p::Refusal::Judged { at, setting, why } => {
             w::Refusal::Judged(w::RefusalJudged { at, setting: super::settings::name(setting), why })

@@ -240,7 +240,7 @@ fn the_recovery_link_uses_the_first_google_owner_without_a_link_owner() {
         &config.jig,
         &config.clients,
         &fixtures::seeds(),
-        &config.limits.root.journal,
+        &config.limits,
         Some(&sign_in),
         None,
         &[],

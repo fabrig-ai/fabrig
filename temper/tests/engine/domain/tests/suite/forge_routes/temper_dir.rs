@@ -1,5 +1,7 @@
 //! The root maps owners' reviews for `.temper/` independently of landing rules.
-use super::approval_identity::{box_world, forge_with_only_temper, post_approval_read, settle};
+use super::approval_identity::{
+    adopt_with_identity, box_world, forge_with_only_temper, post_approval_read, seed_person_link, settle,
+};
 use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_as};
 use super::*;
 use skein_forge::api::{Commit, Read};
@@ -26,6 +28,10 @@ fn world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
 fn world_with_files(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8], &[u8])]) -> World {
     let mut world = before_adoption(mode, sign_off, files);
     world.adopt();
+    restore_adoption(world)
+}
+
+fn restore_adoption(mut world: World) -> World {
     world.until(Until::ForgeReplies);
     world.restart_same();
     world.until(Until::ForgeReplies);
@@ -34,6 +40,15 @@ fn world_with_files(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u
 }
 
 fn before_adoption(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8], &[u8])]) -> World {
+    before_adoption_as(&forge_top::user_key(1, 7), mode, sign_off, files)
+}
+
+fn before_adoption_as(
+    owner: &people::IdentityKey,
+    mode: forge_top::Mode,
+    sign_off: Option<bool>,
+    files: &[(&[u8], &[u8])],
+) -> World {
     let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, StoryLimits::default())
         .with_landing_deployment(Box::new([engine::LandingRule {
             sets: Box::new([]),
@@ -49,7 +64,7 @@ fn before_adoption(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8
             gates: Box::new([]),
             approvals: Box::new([]),
         }]))
-        .with_settings_owner_configured(&forge_top::user_key(1, 7), |config| {
+        .with_settings_owner_configured(owner, |config| {
             let implementer = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 2);
             implementer.expect("world's producer charter").name = Some(b"implementer".as_slice().into());
             config.forges[0].mode = mode;
@@ -210,6 +225,24 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
     settle(&mut world);
     assert_eq!(world.merges, 1, "uncovered changes don't need an owner");
     assert!(!world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
+    world.close();
+}
+
+#[test]
+fn a_covered_change_waits_for_its_linked_owners_sign_off() {
+    let identity = people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() };
+    let mut fixture = before_adoption_as(&identity, forge_top::Mode::Connected, Some(true), &[]);
+    seed_person_link(&mut fixture, &identity, 7);
+    adopt_with_identity(&mut fixture, identity);
+    let (mut world, task, _, _) =
+        pushed_path_change_after_adoption(restore_adoption(fixture), b"main", METHOD, Some(b"other"));
+    settle(&mut world);
+    assert_eq!(world.merges, 0, "the covered change needs the owner's approval");
+    let row = change_row(&world, task);
+    assert!(matches!(row.change.state, State::Queued { .. }), "{:?}", row.change);
+    post_approval_read(&mut world, task, 7);
+    settle(&mut world);
+    assert_eq!(world.merges, 1, "the linked owner's sign-off permits landing");
     world.close();
 }
 

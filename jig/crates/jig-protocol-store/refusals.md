@@ -1,7 +1,7 @@
 # Store refusal words
 
-These are the words the store's open refusals print, which
-`src/tests/words.rs` pins to `OpenRefusal::words()`. `<deployment>` stands
+The opening words below are what the store's open refusals print;
+`src/tests/words.rs` pins them to `OpenRefusal::words()`. `<deployment>` stands
 for the deployment's directory and `<bridge>` for `FLOOR_BRIDGE`.
 
 ## 1. Deployment directory and maps
@@ -174,3 +174,8 @@ for the deployment's directory and `<bridge>` for `FLOOR_BRIDGE`.
   serves, so this build takes no checkpoint of it, and nothing in it
   has changed. Take it with the build that served it, or start this
   build, which upgrades it, and take one while it serves."
+
+## 5. A role's holder
+
+- `NotAPerson { party }`: "party N isn't a person who can hold a role here",
+  where N is the refused party's number.

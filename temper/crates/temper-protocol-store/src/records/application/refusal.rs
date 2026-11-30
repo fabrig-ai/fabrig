@@ -331,6 +331,7 @@ pub(super) fn decode_limit_kind(value: w::LimitKind) -> p::LimitKind {
 pub(super) fn encode_refusal(value: &p::Refusal, l: &w::Limits) -> Result<w::Refusal, w::Problem> {
     Ok(match value {
         p::Refusal::NotRequester { person } => w::Refusal::NotRequester(w::RefusalNotRequester { person: *person }),
+        p::Refusal::NotAPerson { party } => w::Refusal::NotAPerson(w::RefusalNotAPerson { party: *party }),
         p::Refusal::Recipe { words } => w::Refusal::Recipe(w::RefusalRecipe { words: words.clone() }),
         p::Refusal::QuestionAnswered { question, by } => w::Refusal::QuestionAnswered(w::RefusalQuestionAnswered {
             question: *question,
@@ -467,6 +468,7 @@ pub(super) fn decode_refusal(value: w::Refusal) -> p::Refusal {
         // Forge application records cannot contain a settings decision's stale revision.
         w::Refusal::QuestionAnswered(v) => decode_question_refusal(v),
         w::Refusal::NotRequester(v) => p::Refusal::NotRequester { person: v.person },
+        w::Refusal::NotAPerson(v) => p::Refusal::NotAPerson { party: v.party },
         w::Refusal::Recipe(v) => p::Refusal::Recipe { words: v.words },
         w::Refusal::Unlinked(v) => p::Refusal::Unlinked { worker: v.worker },
         w::Refusal::Concluded(v) => p::Refusal::Concluded { at: Wall::from_nanos(v.at) },

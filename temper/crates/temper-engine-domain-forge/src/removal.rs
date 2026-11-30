@@ -62,6 +62,7 @@ pub(crate) fn begin(d: &mut Domain, forge: u16, out: &mut Queue<Request>) -> boo
     if d.writers.remove(&forge).is_some() {
         out.push(Request::Erase { key: Key::Writer(forge) });
     }
+    crate::link::remove(d, forge, out);
     crate::domain::retire_forge(d, forge);
     let mut shared = List::with_capacity(d.repositories.capacity());
     for (provider, row) in &d.repositories {

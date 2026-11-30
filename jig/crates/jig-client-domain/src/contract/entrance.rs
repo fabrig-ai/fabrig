@@ -85,6 +85,7 @@ fn fixed(refusal: &Refusal) -> bool {
         | Refusal::KeyConflict
         | Refusal::NoEscalationHolder => true,
         Refusal::NotRequester { .. }
+        | Refusal::NotAPerson { .. }
         | Refusal::Recipe { .. }
         | Refusal::Judged { .. }
         | Refusal::Full(_)

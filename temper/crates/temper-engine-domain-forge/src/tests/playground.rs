@@ -114,6 +114,7 @@ fn a_real_forge_kept_refuses_the_start_not_offered() {
             record: Stored::Forge(ForgeRecord {
                 person: None,
                 git_program: None,
+                link_client: None,
                 number: 2,
                 kind: Kind::Forgejo,
                 mode: Mode::Connected,

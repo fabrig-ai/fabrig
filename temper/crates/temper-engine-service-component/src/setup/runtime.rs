@@ -74,6 +74,24 @@ impl Runtime {
             .insert(endpoint.number, Endpoint { address: skein_io::Addr::Ip(endpoint.address), transport })
             .expect("admitted setup endpoint");
     }
+    pub(super) fn link_endpoint(&self, forge: u16, api: &domain::Address) -> Option<crate::clients::fetch::Endpoint> {
+        use crate::clients::{fetch, person_link};
+        let endpoint = self.resolved.get(&forge)?;
+        let address = endpoint.address.socket()?;
+        if address == crate::forge::HELD_ADDRESS || address.port() != api.port {
+            return None;
+        }
+        let transport = match &endpoint.transport {
+            host::Transport::Plaintext { .. } if api.tls.is_none() && address.ip().is_loopback() => {
+                fetch::Transport::Plaintext
+            }
+            host::Transport::Tls { server_name, trust } if api.tls.is_some() => {
+                fetch::Transport::Tls { server_name: server_name.clone(), trust: trust.clone() }
+            }
+            host::Transport::Plaintext { .. } | host::Transport::Tls { .. } => return None,
+        };
+        Some(fetch::Endpoint { origin: person_link::api_origin(api)?, address, transport })
+    }
     pub(super) fn listening(&mut self, address: core::net::SocketAddr) {
         self.webhooks = Some(address);
         let mut numbers = List::with_capacity(self.endpoints.len());

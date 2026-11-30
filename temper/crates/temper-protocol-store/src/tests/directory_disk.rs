@@ -26,8 +26,8 @@ impl Disk {
     pub fn with_items(items: &[skein_fake_machine::Item]) -> Self {
         let mut limits = jig_protocol_config_fixtures::small().store;
         limits.store.budget = 4_194_304;
-        // The first commit writes the registry, including both application row layouts.
-        limits.store.ops = 257;
+        // The first commit writes the registry, including the person-link value type.
+        limits.store.ops = 260;
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         let files = Limits {
             files: 8,

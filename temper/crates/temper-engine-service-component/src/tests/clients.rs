@@ -84,7 +84,7 @@ fn before_start_with_secrets(local_secret: Option<skein_lib::Secret>) -> crate::
         &settings.jig,
         &settings.clients,
         &seeds,
-        &settings.limits.root.journal,
+        &settings.limits,
         None,
         None,
         &[],
@@ -552,14 +552,14 @@ fn a_sign_in_digest_and_expiry_are_kept_in_secrets() {
 #[test]
 fn a_sign_in_ending_waits_for_its_erase_to_commit() {
     let config = super::fixtures::engine().jig;
-    let mut journal = super::fixtures::engine().limits.root.journal;
-    journal.commits = 1;
+    let mut limits = super::fixtures::engine().limits;
+    limits.root.journal.commits = 1;
     let mut clients = crate::clients::Clients::new(
         &jig_protocol_config::Directories::working(),
         &config,
         &super::fixtures::engine().clients,
         &super::fixtures::seeds(),
-        &journal,
+        &limits,
         None,
         None,
         &[],
@@ -1023,7 +1023,7 @@ fn clients_public_admits_the_public_and_listener_hosts_and_refuses_an_unknown_ho
         &config.jig,
         &config.clients,
         &super::fixtures::seeds(),
-        &config.limits.root.journal,
+        &config.limits,
         None,
         None,
         &[],
