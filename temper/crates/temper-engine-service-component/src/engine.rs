@@ -492,6 +492,9 @@ impl Engine {
             root::Fact::HoldDropped { name, task } => {
                 self.notes.push(crate::Note::HoldDropped { name, task });
             }
+            root::Fact::PersonLink { forge, person, note } => {
+                self.notes.push(crate::Note::PersonLink { forge, person, note });
+            }
             root::Fact::ForgeLink { forge, note } => {
                 self.notes.push(crate::Note::ForgeLink { forge, note });
             }

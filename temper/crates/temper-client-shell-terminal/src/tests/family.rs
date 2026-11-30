@@ -22,6 +22,8 @@ fn an_adoption_round_trips_through_the_family_record() {
             | w::Request::Replace(_)
             | w::Request::Connect(_)
             | w::Request::Accept(_)
+            | w::Request::LinkClient(_)
+            | w::Request::LinkAccount(_)
             | w::Request::Install(_)
             | w::Request::SetUp(_)
             | w::Request::RemoveForge(_)

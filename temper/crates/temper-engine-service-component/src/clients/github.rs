@@ -1,4 +1,4 @@
-//! Deferred replies for the setup route (client/forge/served.md, 1).
+//! Deferred replies for the forge browser routes (client/forge/served.md, 1).
 use super::Clients;
 use crate::setup::{MANIFEST_SCRIPT_HASH, MANIFEST_STYLE_HASH, PAGE_STYLE_HASH};
 use alloc::boxed::Box;
@@ -24,8 +24,14 @@ pub(super) fn claims(target: &[u8]) -> bool {
             || path.ends_with(b"/github/redirect"))
 }
 impl Clients {
+    pub(super) fn forge_page_open(&mut self, call: Token) {
+        self.forge_pages.insert(call, Reply { body: None, offset: 0 }).expect("bounded HTTP calls");
+    }
+    pub(super) fn forge_page(&mut self, call: Token, status: u16, body: &[u8]) {
+        self.forge_response(call, status, None, body, Some(b"default-src 'none'"));
+    }
     pub(super) fn github_call(&mut self, call: Token, head: http::Call) {
-        self.github.insert(call, Reply { body: None, offset: 0 }).expect("bounded HTTP calls");
+        self.forge_page_open(call);
         if self.github_calls.room() == 0 {
             crate::setup::busy(self, call);
             return;
@@ -34,7 +40,7 @@ impl Clients {
     }
     pub(crate) fn github_answer(&mut self, call: Token, status: u16, location: Option<&[u8]>, body: &[u8]) {
         if location.is_some() || body.is_empty() {
-            self.github_response(call, status, location, body, None);
+            self.forge_response(call, status, location, body, None);
             return;
         }
         let parts = [b"default-src 'none'; style-src 'sha256-".as_slice(), PAGE_STYLE_HASH, b"'"];
@@ -61,10 +67,10 @@ impl Clients {
         for part in parts {
             writer.put(part).expect("measured CSP");
         }
-        self.github_response(call, status, None, body, Some(&writer.finish()));
+        self.forge_response(call, status, None, body, Some(&writer.finish()));
     }
-    fn github_response(&mut self, call: Token, status: u16, location: Option<&[u8]>, body: &[u8], csp: Option<&[u8]>) {
-        let Some(reply) = self.github.get_mut(&call) else { return };
+    fn forge_response(&mut self, call: Token, status: u16, location: Option<&[u8]>, body: &[u8], csp: Option<&[u8]>) {
+        let Some(reply) = self.forge_pages.get_mut(&call) else { return };
         reply.body = Some(bytes::copy_of(body));
         let mut headers = List::with_capacity(4);
         for (name, value) in [
@@ -110,10 +116,10 @@ impl Clients {
             }),
         );
     }
-    pub(super) fn github_event(&mut self, call: Token, event: http::Event) {
+    pub(super) fn forge_page_event(&mut self, call: Token, event: http::Event) {
         match event {
             http::Event::Reply(Up::Room) => {
-                let reply = self.github.get_mut(&call).expect("route reply");
+                let reply = self.forge_pages.get_mut(&call).expect("route reply");
                 let Some(body) = &reply.body else { return };
                 let end = reply.offset.saturating_add(usize::try_from(self.send).expect("chunk bound")).min(body.len());
                 let chunk = bytes::copy_of(body.get(reply.offset..end).expect("page cursor"));
@@ -139,7 +145,8 @@ impl Clients {
             | http::Event::Closed
             | http::Event::Reply(Up::Failed(_))
             | http::Event::Body(Up::Failed(_)) => {
-                self.github.remove(&call);
+                self.forge_pages.remove(&call);
+                self.person_links.abandon(call);
                 self.server.done(call, &mut self.server_out);
             }
             http::Event::Body(_) | http::Event::Reply(_) => {}

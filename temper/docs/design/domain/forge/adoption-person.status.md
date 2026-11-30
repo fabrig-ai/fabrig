@@ -1,6 +1,7 @@
 # adoption-person: status
 
-2026-11-22. Where the tree's code lags or departs from [adoption-person.md](adoption-person.md).
+2026-11-30. Where the tree's code lags or departs from [adoption-person.md](adoption-person.md).
+
 
 - **Not yet:** 1, *Only under a box*: a link restored by a connector built
   without `--box` survives when its person remains the deployment's sole

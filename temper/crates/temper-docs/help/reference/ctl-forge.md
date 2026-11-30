@@ -178,3 +178,34 @@ Prints: `removed`, or `refused: WHY` (exit 2)
 --json: the record forge-remove.
 Key: --key KEY, optional.
 ```
+
+## forge link-client
+
+```
+forge link-client FORGE [CLIENT]
+  FORGE (forge): a number from 1 to 65535; required. The Forgejo's forge number
+  CLIENT (client): text, at most 1048576 bytes; optional. The public OAuth2 application's client ID; omit to clear it
+Keep or clear a Forgejo's public OAuth2 client ID
+Prints: `link client kept on forge F; its redirect address: ADDRESS`, or `cleared`
+--json: the record forge-link-client.
+Key: none.
+A deployment owner sets this on a kept Forgejo. Register the
+redirect with Forgejo as PUBLIC/forges/FORGE/link, substituting
+temper's public address for PUBLIC, or its listener address if
+no public address is configured. Leave Confidential client off.
+```
+
+## forge link
+
+```
+forge link FORGE [CODE]
+  FORGE (forge): a number from 1 to 65535; required. The Forgejo's forge number
+  CODE (code): text, at most 1048576 bytes; optional. The finishing code shown in the browser
+Link your own Forgejo account
+Prints: An address to open without CODE; `linked: LOGIN (user U) on HOST` with CODE
+--json: the record forge-link.
+Key: none.
+Open the address in a browser signed in to Forgejo as yourself.
+Then run forge link FORGE CODE from the same temper sign-in.
+The owner sets the client ID with forge link-client first.
+```

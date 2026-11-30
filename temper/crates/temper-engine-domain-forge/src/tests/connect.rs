@@ -80,6 +80,8 @@ fn refused(d: &mut Domain, ask: Ask, role: Option<PartyRole>, carried: Option<Ca
         | Request::Replace { .. }
         | Request::Connect { .. }
         | Request::Manifest { .. }
+        | Request::LinkStart { .. }
+        | Request::LinkFinish { .. }
         | Request::Install { .. }
         | Request::Accept { .. } = r
         {
@@ -1373,4 +1375,135 @@ fn bot_login_ignores_other_forges_ended_records_and_invalid_lengths() {
     let mut d = github(Kind::Forgejo, Mode::Connected);
     assert!(outputs(&mut d, Event::BotLogin { forge: 1, login: b"new".as_slice().into() }).is_empty());
     assert!(outputs(&mut d, Event::BotLogin { forge: 2, login: b"new".as_slice().into() }).is_empty());
+}
+
+const LINK_FORGE: u16 = 1;
+const LINK_REQUEST: Token = Token::new(61);
+const LINK_PERSON: u64 = 43;
+const LINK_CLIENT: &[u8] = b"forgejo-client";
+// .goal/contracts.md, 1: a client ID has at most 255 bytes.
+const CLIENT_AT_BOUND: [u8; 255] = [b'~'; 255];
+const CLIENT_OVER_BOUND: [u8; 256] = [b'~'; 256];
+
+fn links(record: Option<ForgeRecord>) -> Domain {
+    let mut d = setup_domain(&[], false);
+    if let Some(record) = record {
+        outputs(&mut d, Event::Restore { record: Stored::Forge(record) });
+    }
+    d
+}
+
+fn link_client(d: &mut Domain, role: PartyRole, client: Option<&[u8]>) -> Box<[Request]> {
+    application(
+        d,
+        LINK_REQUEST.raw(),
+        Ask::LinkClient { forge: LINK_FORGE, client: client.map(Box::from) },
+        Some(role),
+        None,
+    )
+}
+
+fn link_account(d: &mut Domain, person: Option<u64>) -> Box<[Request]> {
+    outputs(
+        d,
+        Event::LinkAccount {
+            request: LINK_REQUEST,
+            token: LINK_REQUEST,
+            person,
+            call: LinkAccount { forge: LINK_FORGE, code: None },
+        },
+    )
+}
+
+fn link_refused(d: &Domain, out: &[Request], answer: LinkAccountAnswer) {
+    assert_eq!(out, &[Request::ApplicationDone { request: LINK_REQUEST, token: LINK_REQUEST }]);
+    assert_eq!(d.application_answer(LINK_REQUEST), Some(Answered::LinkAccount(answer)));
+}
+
+#[test]
+fn link_client_refuses_before_saving_or_asking_the_service() {
+    let forge = records::record(LINK_FORGE);
+    let not_offered = LinkAccountAnswer::Refused(LinkRefusal::NotOffered);
+    let not_found = LinkAccountAnswer::ForgeRefused(ForgeRefusal::NoSuchForge);
+    for (record, role, client, answer) in [
+        (Some(forge.clone()), PartyRole::Member, LINK_CLIENT, LinkAccountAnswer::ForgeRefused(ForgeRefusal::Role)),
+        (Some(ForgeRecord { kind: Kind::GitHub, ..forge.clone() }), PartyRole::Owner, LINK_CLIENT, not_offered.clone()),
+        (Some(ForgeRecord { mode: Mode::Fake, ..forge.clone() }), PartyRole::Owner, LINK_CLIENT, not_offered),
+        (None, PartyRole::Owner, LINK_CLIENT, not_found.clone()),
+        (
+            Some(ForgeRecord {
+                state: ForgeState::Ended { secrets_erased: false, box_removed: false },
+                ..forge.clone()
+            }),
+            PartyRole::Owner,
+            LINK_CLIENT,
+            not_found,
+        ),
+        (Some(forge.clone()), PartyRole::Owner, b"", LinkAccountAnswer::Refused(LinkRefusal::InvalidClient)),
+        (
+            Some(forge.clone()),
+            PartyRole::Owner,
+            b"contains space",
+            LinkAccountAnswer::Refused(LinkRefusal::InvalidClient),
+        ),
+        (Some(forge.clone()), PartyRole::Owner, b"has\x7FDEL", LinkAccountAnswer::Refused(LinkRefusal::InvalidClient)),
+        (Some(forge), PartyRole::Owner, &CLIENT_OVER_BOUND, LinkAccountAnswer::Refused(LinkRefusal::InvalidClient)),
+    ] {
+        let mut d = links(record);
+        let out = link_client(&mut d, role, Some(client));
+        link_refused(&d, &out, answer);
+    }
+}
+
+#[test]
+fn link_account_refuses_before_asking_the_service() {
+    let forge = ForgeRecord { link_client: Some(LINK_CLIENT.into()), ..records::record(LINK_FORGE) };
+    let not_offered = LinkAccountAnswer::Refused(LinkRefusal::NotOffered);
+    for (record, person, answer) in [
+        (forge.clone(), None, LinkAccountAnswer::Refused(LinkRefusal::NotAPerson)),
+        (ForgeRecord { kind: Kind::GitHub, ..forge.clone() }, Some(LINK_PERSON), not_offered.clone()),
+        (ForgeRecord { mode: Mode::Fake, ..forge.clone() }, Some(LINK_PERSON), not_offered),
+        (
+            ForgeRecord { link_client: None, ..forge },
+            Some(LINK_PERSON),
+            LinkAccountAnswer::Refused(LinkRefusal::NoClient),
+        ),
+    ] {
+        let mut d = links(Some(record));
+        let out = link_account(&mut d, person);
+        link_refused(&d, &out, answer);
+    }
+}
+
+fn kept_link_client(d: &mut Domain, client: Option<&[u8]>) -> ForgeRecord {
+    let out = link_client(d, PartyRole::Owner, client);
+    let [
+        Request::Save { record: Stored::Forge(record), .. },
+        Request::ApplicationDone { request: LINK_REQUEST, token: LINK_REQUEST },
+    ] = out.as_ref()
+    else {
+        unreachable!("one forge save before the answer: {out:?}");
+    };
+    assert_eq!(d.application_answer(LINK_REQUEST), Some(Answered::LinkAccount(LinkAccountAnswer::ClientKept)));
+    record.clone()
+}
+
+#[test]
+fn link_client_is_saved_restored_and_cleared_by_the_owner() {
+    let forge = records::record(LINK_FORGE);
+    let mut d = links(Some(forge.clone()));
+    let kept = kept_link_client(&mut d, Some(&CLIENT_AT_BOUND));
+    let mut restarted = links(Some(kept));
+    assert_eq!(
+        link_account(&mut restarted, Some(LINK_PERSON)).as_ref(),
+        &[Request::LinkStart {
+            forge: LINK_FORGE,
+            person: LINK_PERSON,
+            request: LINK_REQUEST,
+            client: CLIENT_AT_BOUND.as_slice().into(),
+            place: forge.place.clone(),
+        }]
+    );
+    let cleared = kept_link_client(&mut restarted, None);
+    assert_eq!(cleared, forge);
 }

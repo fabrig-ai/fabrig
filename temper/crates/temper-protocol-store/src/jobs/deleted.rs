@@ -355,6 +355,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::Setting(_)
         | Stored::RefusedSetting(_)
         | Stored::Flight { .. }
+        | Stored::PersonLink(_)
         | Stored::Forge(_)
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)

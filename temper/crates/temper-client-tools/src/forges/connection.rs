@@ -344,6 +344,8 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 },
                 w::Request::DismissMaking(_)
                 | w::Request::MakeRepository(_)
+                | w::Request::LinkClient(_)
+                | w::Request::LinkAccount(_)
                 | w::Request::RemoveForge(_)
                 | w::Request::EndPlayground
                 | w::Request::StartPlayground
@@ -493,6 +495,9 @@ fn answer(value: &Answered, limits: &Limits) -> Option<Answer> {
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_) => None,
     }

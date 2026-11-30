@@ -33,6 +33,7 @@ pub fn recovery(object: &Object) -> Recovery {
             Refusal::Stale(_) | Refusal::Moved { .. } => recovery.look_again = true,
             Refusal::Forgotten { .. }
             | Refusal::NotRequester { .. }
+            | Refusal::NotAPerson { .. }
             | Refusal::Recipe { .. }
             | Refusal::Judged { .. }
             | Refusal::Full(_)

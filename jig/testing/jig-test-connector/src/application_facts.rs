@@ -11,6 +11,7 @@ pub(super) fn refusal(value: people::Refusal) -> application::Refusal {
         | people::Refusal::Judged { .. }
         | people::Refusal::Recipe { .. }
         | people::Refusal::NotRequester { .. }
+        | people::Refusal::NotAPerson { .. }
         | people::Refusal::NotWellFormed { why: people::Malformed::Name(_), .. }
         | people::Refusal::Stale { .. }
         | people::Refusal::Full { .. }

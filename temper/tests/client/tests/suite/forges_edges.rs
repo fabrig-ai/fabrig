@@ -117,6 +117,7 @@ fn configured_accounts(owner: bool, under_box: bool, rows: &[forge::Configured],
         let record = forge::ForgeRecord {
             person: None,
             git_program: None,
+            link_client: None,
             number: row.number,
             kind: row.kind,
             mode: row.mode,

@@ -5,7 +5,7 @@
     clippy::disallowed_methods,
     reason = "ordinary fixtures and printed-byte assertions; testing-strategy.md, step tests"
 )]
-use super::party::PARTY_REISSUE_KEYED;
+use super::{party::PARTY_REISSUE_KEYED, project_role};
 use crate::{
     jig::{call, rows},
     tests::fixtures as f,
@@ -326,6 +326,7 @@ const DIRECT_CALLS: &[&[&str]] = &[
     f::WITHDRAW_CALL,
     &["project", "fund", "1", "2.00", "--key", "fund"],
     &["project", "amend", "1", "--visibility", "public", "--key", "visibility"],
+    project_role::GIVE,
     &["project", "delete", "1", "--key", "drop-1"],
     PARTY_REISSUE_KEYED,
     &["forge", "setup", "3", "--key", "setup"],
@@ -368,7 +369,7 @@ fn direct(argv: &[&str]) {
         let mut expected = None;
         let mut request = None;
         let mut key = None;
-        for _ in 0_u32..2 {
+        for replaying in [false, true] {
             let value = if crate::table::TOOLS[usize::from(parsed.tool)].name == b"push add" {
                 Some(skein_lib::Secret::new(f::PUSH_SUBSCRIPTION.into()))
             } else if crate::table::TOOLS[usize::from(parsed.tool)].name == b"forge replace" {
@@ -388,6 +389,8 @@ fn direct(argv: &[&str]) {
             let number = root.submit_prepared(parsed.clone(), json, value);
             if (rows::WORKER_ADD_AT..=rows::WORKER_REMOVE_AT).contains(&parsed.tool) {
                 super::workers::serve(&mut root, number, vec![super::workers::row(1, "w1", false)]);
+            } else if parsed.tool == rows::PROJECT_ROLE_AT {
+                root.serve(number, project_role::replay_roster(replaying));
             }
             let mut accounts = f::accounts();
             if parsed.tool == rows::DISCONNECT_AT {
@@ -405,9 +408,18 @@ fn direct(argv: &[&str]) {
             }
             request = Some(sent.2.clone());
             key = root.sent_name(number);
-            root.answered(number, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: None });
-            let actual = root.answer(number).expect("engine refusal rendered");
-            assert_eq!(actual.status, 2, "{argv:?}");
+            let status = if parsed.tool == rows::PROJECT_ROLE_AT {
+                root.done(
+                    number,
+                    c::Outcome::Document(c::DocumentOutcome::RolesSet { project: project_role::PROJECT }),
+                );
+                0
+            } else {
+                root.answered(number, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: None });
+                2
+            };
+            let actual = root.answer(number).expect("engine answer rendered");
+            assert_eq!(actual.status, status, "{argv:?}");
             let actual = (actual.status, actual.stdout, actual.stderr);
             if let Some(expected) = &expected {
                 assert_eq!(&actual, expected, "{argv:?}");

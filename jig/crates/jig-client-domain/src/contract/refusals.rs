@@ -319,6 +319,10 @@ pub enum Refusal {
         tasks: skein_lib::List<u64>,
         more: u32,
     },
+    /// The application's root refused a new or changed role for this party.
+    NotAPerson {
+        party: u64,
+    },
 }
 
 /// The role the engine actually found held, when known.
