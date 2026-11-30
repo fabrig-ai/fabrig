@@ -3635,24 +3635,38 @@ pub fn change_result_to_domain(record: crate::v25::ChangeResult) -> temper_engin
 
 #[must_use]
 pub fn open_to_record(value: &temper_engine_domain_forge_change::Open) -> crate::v25::Open {
-    let temper_engine_domain_forge_change::Open { asker: field_000000, number: field_000001, line: field_000002, words: field_000003, stands: field_000004 } = value;
+    let temper_engine_domain_forge_change::Open { asker: field_000000, number: field_000001, line: field_000002, words: field_000003, stands: field_000004, person: field_000005 } = value;
     crate::v25::Open {
         asker: *field_000000,
         number: *field_000001,
         line: field_000002.clone(),
         words: field_000003.clone(),
-        stands: crate::records::by_hand::stands_to_record(field_000004)
+        stands: crate::records::by_hand::stands_to_record(field_000004),
+        person: match field_000005 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 pub fn open_to_domain(record: crate::v25::Open) -> Result<temper_engine_domain_forge_change::Open, crate::v25::Problem> {
-    let crate::v25::Open { asker: field_000000, number: field_000001, line: field_000002, words: field_000003, stands: field_000004 } = record;
+    let crate::v25::Open { asker: field_000000, number: field_000001, line: field_000002, words: field_000003, stands: field_000004, person: field_000005 } = record;
     Ok(temper_engine_domain_forge_change::Open {
         asker: field_000000,
         number: field_000001,
         line: field_000002,
         words: field_000003,
-        stands: crate::records::by_hand::stands_to_domain(field_000004)?
+        stands: crate::records::by_hand::stands_to_domain(field_000004)?,
+        person: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

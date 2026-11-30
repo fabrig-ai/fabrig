@@ -351,6 +351,7 @@ fn a_stored_question_of_an_ended_asker_no_longer_exempts_the_stall() {
         line: b"Old question".as_slice().into(),
         words: b"Old question".as_slice().into(),
         stands: temper_engine_domain_forge_change::Stands::Asked,
+        person: None,
     }]);
     seed_projection(&mut world, projection);
     let bound = world.env.limits.forge.change_policy.stall;

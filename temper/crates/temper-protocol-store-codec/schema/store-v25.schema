@@ -253,7 +253,7 @@ record LlmChoice { main: ModelEffort subagents: list 64 ModelEffort account: opt
 enum Route { none, retired, up }
 record Held { answer: bytes 262144 question: u64 = 0 dependency: option u64 = none since: option u64 = none }
 enum Stands { taken, retired, asked, held: Held }
-record Open { asker: u64 number: u64 line: bytes 256 words: bytes 262144 stands: Stands }
+record Open { asker: u64 number: u64 line: bytes 256 words: bytes 262144 stands: Stands person: option u64 = none }
 record Waiting { from: u64 number: u64 words: bytes 262144 passed: option u64 }
 record Answered { asker: u64 number: u64 line: bytes 256 answer: bytes 262144 revision: u64 = 0 }
 record Amended { revision: u64 reason: bytes 262144 }

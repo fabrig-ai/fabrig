@@ -28,6 +28,7 @@ fn heard() -> RelayHeard<'static> {
         message_bytes: 4096,
         asked: &[],
         answer: None,
+        can_ask: true,
         ended: &[],
         released: false,
         dependency: None,
@@ -41,6 +42,7 @@ fn open(asker: u64, number: u64, stands: Stands) -> Open {
         number,
         line: Box::from(b"Which path?".as_slice()),
         words: Box::from(b"Which path?\nOptions follow.".as_slice()),
+        person: None,
         stands,
     }
 }
@@ -99,6 +101,7 @@ fn answers_are_kept_at_the_step_that_takes_them_once() {
         number: 3,
         line: b"Question: keep both lines?".as_slice().into(),
         words: b"Question: keep both lines?\nOptions".as_slice().into(),
+        person: None,
         stands: Stands::Asked,
     };
     let q = Questions { open: Box::new([question.clone()]), route: Route::Up, ..Questions::default() };

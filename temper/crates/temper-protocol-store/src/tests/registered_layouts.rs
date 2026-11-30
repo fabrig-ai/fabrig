@@ -1003,6 +1003,7 @@ fn a_held_answer_in_an_earlier_layout_defaults_to_no_question_or_blocker() {
         number: 21,
         line: b"Which path?".as_slice().into(),
         words: b"Which path?".as_slice().into(),
+        person: None,
         stands: Stands::Held {
             answer: b"Use the path.".as_slice().into(),
             question: 50,

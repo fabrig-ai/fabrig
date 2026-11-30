@@ -770,6 +770,7 @@ fn a_panel_shows_its_questions() {
                 number: 1,
                 line: Box::from(b"Which branch?".as_slice()),
                 words: Box::from(b"Which branch?".as_slice()),
+                person: None,
                 stands: change::Stands::Asked,
             },
             change::Open {
@@ -777,6 +778,7 @@ fn a_panel_shows_its_questions() {
                 number: 2,
                 line: Box::from(b"Which check?".as_slice()),
                 words: Box::from(b"Which check?".as_slice()),
+                person: None,
                 stands: change::Stands::Taken,
             },
             change::Open {
@@ -784,6 +786,7 @@ fn a_panel_shows_its_questions() {
                 number: 3,
                 line: Box::from(b"Which dependency?".as_slice()),
                 words: Box::from(b"Which dependency?".as_slice()),
+                person: None,
                 stands: change::Stands::Held {
                     answer: Box::from(b"answer words stay private".as_slice()),
                     question: 83,
@@ -833,6 +836,7 @@ fn a_panel_shows_at_most_eight_questions() {
             number,
             line: Box::from(b"Question".as_slice()),
             words: Box::from(b"Question".as_slice()),
+            person: None,
             stands: change::Stands::Taken,
         })
         .expect("nine questions fit the record");

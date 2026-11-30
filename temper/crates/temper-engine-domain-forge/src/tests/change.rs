@@ -3631,6 +3631,7 @@ fn only_a_live_askers_question_exempts_a_title_wait() {
             number: 1,
             line: b"Question".as_slice().into(),
             words: b"Question".as_slice().into(),
+            person: None,
             stands: change::Stands::Asked,
         }]);
         outputs(&mut d, waiting_step(live, false));

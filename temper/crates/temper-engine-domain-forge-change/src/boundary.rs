@@ -929,6 +929,8 @@ pub struct Open {
     /// The question's whole words, within the deployment's message bound.
     pub words: Box<[u8]>,
     pub stands: Stands,
+    /// The person task carrying this question, if it was not passed up in question form.
+    pub person: Option<u64>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

@@ -331,7 +331,7 @@ fn a_pool_tightened_after_delivery_refuses_the_whole_handover() {
     world.close();
 }
 
-fn handover_with_question() -> (World, u64, u64, engine::Assignment, u64) {
+fn handover_with_questions_up() -> (World, u64, u64, engine::Assignment) {
     let method = [b"takes = ['words']\n".as_slice(), GIVE].concat();
     let mut world = method_world(
         unadopted(),
@@ -346,16 +346,13 @@ fn handover_with_question() -> (World, u64, u64, engine::Assignment, u64) {
     deliver_exit(&mut world, &run, HAND, b"Proposed change");
     let start = Application::AcceptOffer(accept_request(chat, 1));
     let change = work_task(&application(&mut world, 181, 181, start), None);
-    let mut producer = None;
-    for _ in 0..BOUND {
-        producer = world.store.change(change).and_then(|row| row.delegate).map(|(task, _)| task);
-        if producer.is_some() {
-            break;
-        }
-        world.tick();
-    }
-    let run = first_turn(&mut world, producer.expect("change placed its producer"));
-    let question = b"Which behaviour should we keep?";
+    let run = wait_producer(&mut world, change);
+    (world, chat, change, run)
+}
+
+fn handover_with_question() -> (World, u64, u64, engine::Assignment, u64) {
+    let (mut world, chat, change, run) = handover_with_questions_up();
+    let question = IMPLEMENTATION_QUESTION;
     world.producer_question(&run, 1, question);
     for _ in 0..BOUND {
         if live_task(&world, chat).inbox.iter().any(|word| word.words.as_ref() == question) {
@@ -559,6 +556,119 @@ fn task_cancel_keeps_the_handover_and_its_question_until_it_lands() {
     );
     goal_landing::status(&mut world, head, raw::Check::Passed);
     goal_landing::await_landed(&mut world, change);
+    world.close();
+}
+
+const CHAT_PERSON: u64 = 1;
+const PERSON_ANSWER: &[u8] = b"Keep the new behaviour";
+
+fn close_handover(world: &mut World, chat: u64) {
+    let chat_number = chat.to_string();
+    let printed = tier_task_show::call(world, &close_args(chat_number.as_bytes()), false, ctl_act);
+    assert_eq!(printed.status, 0, "{printed:?}");
+}
+
+fn wait_person_question(world: &mut World, change: u64) -> u64 {
+    for _ in 0..BOUND {
+        for &child in &live_task(world, change).delegates {
+            if let tasks::Executor::Person(_) = live_task(world, child).executor {
+                return child;
+            }
+        }
+        world.tick();
+    }
+    panic!("no person task for change {change}: {:?}", world.store.change(change));
+}
+
+fn closed_handover_question() -> (World, u64, u64, u64, u64) {
+    let (mut world, chat, change, producer) = handover_with_questions_up();
+    close_handover(&mut world, chat);
+    let number = world.producer_question(&producer, 1, IMPLEMENTATION_QUESTION);
+    let person_task = wait_person_question(&mut world, change);
+    (world, change, producer.task, number, person_task)
+}
+
+fn assert_person_answer(mut world: World, producer: u64, change: u64, question: u64, expected: &[u8]) {
+    use crate::forge_routes::questions;
+    questions::wait_answer(&mut world, producer, change);
+    let answers = questions::replies(&world, producer, change);
+    assert!(
+        answers
+            .iter()
+            .any(|word| word.kind == tasks::MessageKind::Answer { question } && word.words.as_ref() == expected),
+        "answers to the producer: {answers:?}"
+    );
+    world.close();
+}
+
+#[test]
+fn a_closed_chats_handover_asks_its_person_by_a_person_task() {
+    let (mut world, change, producer, question, person_task) = closed_handover_question();
+    let row = live_task(&world, person_task);
+    assert_eq!(row.requester, tasks::Party::Task(change));
+    assert_eq!(row.executor, tasks::Executor::Person(tasks::PersonAddress::Person(CHAT_PERSON)));
+    let words = str::from_utf8(IMPLEMENTATION_QUESTION).expect("question fixture");
+    assert_eq!(row.spec.words.as_ref(), format!("Change {change} asks (question {question}): {words}").as_bytes());
+    let intent = people::PartyIntent::one(
+        ApplicationScope::Project(PROJECT),
+        Op::AnswerPerson {
+            task: person_task,
+            revision: row.revisions.person,
+            result: people::PersonResult::Report { words: PERSON_ANSWER.into() },
+        },
+    );
+    let outcome = party_act(&mut world, [185; 16], intent);
+    assert!(!matches!(outcome, people::Outcome::Refused(_)), "{outcome:?}");
+    assert_person_answer(world, producer, change, question, PERSON_ANSWER);
+}
+
+#[test]
+fn a_closed_chats_handover_answers_no_answer_when_its_person_task_is_cancelled() {
+    let (mut world, change, producer, question, person_task) = closed_handover_question();
+    world.drain_cut();
+    world.restart_same();
+    world.sign_in();
+    let intent = people::PartyIntent::one(
+        ApplicationScope::Project(PROJECT),
+        Op::Cancel { task: person_task, reason: b"No answer".as_slice().into(), grace: None },
+    );
+    let outcome = party_act(&mut world, [185; 16], intent);
+    assert!(!matches!(outcome, people::Outcome::Refused(_)), "{outcome:?}");
+    assert_person_answer(world, producer, change, question, b"The change's person gave no answer.");
+}
+
+#[test]
+fn a_question_queued_before_close_asks_its_person_when_its_turn_comes() {
+    use temper_engine_domain_forge_change::Stands;
+    const QUEUED: &str = "What should the test cover?";
+    let (mut world, chat, change, producer, passed) = handover_with_question();
+    let queued = world.producer_question(&producer, 2, QUEUED.as_bytes());
+    for _ in 0..BOUND {
+        if world.store.change(change).is_some_and(|row| row.questions.open.len() == 2) && world.store.pending.is_empty()
+        {
+            break;
+        }
+        world.tick();
+    }
+    let row = world.store.change(change).expect("hand-over change");
+    let [first, second] = &*row.questions.open else { panic!("two taken questions: {:?}", row.questions.open) };
+    assert_eq!(first.stands, Stands::Asked);
+    assert_eq!((second.number, &second.stands), (queued, &Stands::Taken));
+    close_handover(&mut world, chat);
+    let task = change.to_string();
+    let message = passed.to_string();
+    let printed = tier_task_show::call(
+        &mut world,
+        &[b"task", b"answer", task.as_bytes(), message.as_bytes(), PERSON_ANSWER],
+        false,
+        ctl_act,
+    );
+    assert_eq!(printed.status, 0, "{printed:?}");
+    let person_task = wait_person_question(&mut world, change);
+    assert_eq!(
+        live_task(&world, person_task).spec.words.as_ref(),
+        format!("Change {change} asks (question {queued}): {QUEUED}").as_bytes(),
+    );
     world.close();
 }
 

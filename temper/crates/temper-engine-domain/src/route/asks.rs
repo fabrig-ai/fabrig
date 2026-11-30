@@ -628,13 +628,22 @@ fn step_made(
         domain.work.push(Work::Forge(forge::Event::TierWords { task, words: row.spec.words.clone() }));
     }
     if let Some(pending) = domain.forge_delegating.remove(&(task, step)) {
+        let person_question = match &pending.passing {
+            Some(passing) => passing.person_question,
+            None => false,
+        };
         if let Some((kind, close_at)) = pending.delegate
-            && let Some(child) = child
+            && let Some(first) = child
         {
             // Jobs prepare at activation, after their parent row names them.
+            let child = if person_question { first.checked_add(1).expect("second task in the batch") } else { first };
             super::forge_event(domain, env, decision, forge::Event::Delegated { task, child, kind, close_at });
         }
-        if let Some(relayed) = pending.relayed {
+        if let Some(mut relayed) = pending.relayed {
+            if person_question {
+                let head = relayed.questions.open.first_mut().expect("the person task relays the open head");
+                head.person = Some(child.expect("the admitted batch made its person task"));
+            }
             let event = match pending.refusal {
                 Some(words) => forge::Event::RelayRefused { task, questions: relayed.questions, words },
                 None => forge::Event::Relayed { task, questions: relayed.questions },

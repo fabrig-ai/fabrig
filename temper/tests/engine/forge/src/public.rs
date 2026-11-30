@@ -84,6 +84,7 @@ pub fn mark(row: &mut top::ChangeRow) {
         line: Box::from(MARKERS[5]),
         words: Box::from(MARKERS[5]),
         stands: c::Stands::Taken,
+        person: None,
     }]);
 }
 pub fn ready(world: &mut World, task: u64, branch: &[u8]) {

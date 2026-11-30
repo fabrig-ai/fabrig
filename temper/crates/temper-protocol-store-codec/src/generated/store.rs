@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xad, 0x21, 0xaf, 0xc7, 0x2c, 0x00, 0x3f, 0x1b, 0xe2, 0xd9, 0x6e, 0xc5, 0x34, 0x43, 0xe2, 0x33, 0x17, 0xa7, 0xb3,
-    0x37, 0xd0, 0x2b, 0x13, 0x12, 0x3f, 0x20, 0x7b, 0xa9, 0x33, 0xd0, 0xc6, 0x66,
+    0x38, 0x0d, 0xc0, 0xad, 0xf3, 0xbc, 0x7e, 0x4f, 0xed, 0xbd, 0xe9, 0x2f, 0x88, 0xe8, 0xd0, 0x55, 0x50, 0xd5, 0xf9,
+    0xd6, 0xe4, 0x97, 0x09, 0x21, 0x9a, 0x7c, 0xac, 0x50, 0x07, 0x77, 0x01, 0x74,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3726,6 +3726,7 @@ pub mod paths {
     pub const OPEN_LINE: Path = Path::new("Open.line");
     pub const OPEN_WORDS: Path = Path::new("Open.words");
     pub const OPEN_STANDS: Path = Path::new("Open.stands");
+    pub const OPEN_PERSON: Path = Path::new("Open.person");
     pub const OPEN_TAIL: Path = Path::new("Open (tail)");
     pub const WAITING_FROM: Path = Path::new("Waiting.from");
     pub const WAITING_NUMBER: Path = Path::new("Waiting.number");
@@ -19836,6 +19837,7 @@ pub struct Open {
     pub line: Box<[u8]>,
     pub words: Box<[u8]>,
     pub stands: Stands,
+    pub person: Option<u64>,
 }
 
 // Record: Open.
@@ -19846,11 +19848,13 @@ impl Open {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, open_line) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, open_words) },
         skein_codec::bounds::Node::Named("Stands"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 55;
+    pub const ENCODED_AT_ZERO: u64 = 64;
 }
 
 impl Record for Open {
@@ -19880,6 +19884,7 @@ impl Record for Open {
         field::write(field::Bytes { limit: limits.open_line.min(CEILINGS.open_line) }, &self.line, limits, out, paths::OPEN_LINE)?;
         field::write(field::Bytes { limit: limits.open_words.min(CEILINGS.open_words) }, &self.words, limits, out, paths::OPEN_WORDS)?;
         field::write(field::Nested, &self.stands, limits, out, paths::OPEN_STANDS)?;
+        field::write(field::Optional { item: field::U64 }, &self.person, limits, out, paths::OPEN_PERSON)?;
         Ok(())
     }
 
@@ -19890,6 +19895,7 @@ impl Record for Open {
             line: field::read(field::Bytes { limit: limits.open_line.min(CEILINGS.open_line) }, limits, reader, paths::OPEN_LINE)?,
             words: field::read(field::Bytes { limit: limits.open_words.min(CEILINGS.open_words) }, limits, reader, paths::OPEN_WORDS)?,
             stands: field::read(field::Nested, limits, reader, paths::OPEN_STANDS)?,
+            person: field::read(field::Optional { item: field::U64 }, limits, reader, paths::OPEN_PERSON)?,
         })
     }
 }
@@ -20194,7 +20200,7 @@ impl Record for Questions {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.route, limits, out, paths::QUESTIONS_ROUTE)?;
         field::write(field::U32, &self.taken, limits, out, paths::QUESTIONS_TAKEN)?;
-        field::write(field::Sequence { limit: limits.questions_open.min(CEILINGS.questions_open), minimum: 25, item: field::Nested }, &self.open, limits, out, paths::QUESTIONS_OPEN)?;
+        field::write(field::Sequence { limit: limits.questions_open.min(CEILINGS.questions_open), minimum: 26, item: field::Nested }, &self.open, limits, out, paths::QUESTIONS_OPEN)?;
         field::write(field::Sequence { limit: limits.questions_waiting.min(CEILINGS.questions_waiting), minimum: 21, item: field::Nested }, &self.waiting, limits, out, paths::QUESTIONS_WAITING)?;
         field::write(field::Sequence { limit: limits.questions_answered.min(CEILINGS.questions_answered), minimum: 32, item: field::Nested }, &self.answered, limits, out, paths::QUESTIONS_ANSWERED)?;
         field::write(field::Sequence { limit: limits.questions_amended.min(CEILINGS.questions_amended), minimum: 12, item: field::Nested }, &self.amended, limits, out, paths::QUESTIONS_AMENDED)?;
@@ -20206,7 +20212,7 @@ impl Record for Questions {
         Ok(Self {
             route: field::read(field::Nested, limits, reader, paths::QUESTIONS_ROUTE)?,
             taken: field::read(field::U32, limits, reader, paths::QUESTIONS_TAKEN)?,
-            open: field::read(field::Sequence { limit: limits.questions_open.min(CEILINGS.questions_open), minimum: 25, item: field::Nested }, limits, reader, paths::QUESTIONS_OPEN)?,
+            open: field::read(field::Sequence { limit: limits.questions_open.min(CEILINGS.questions_open), minimum: 26, item: field::Nested }, limits, reader, paths::QUESTIONS_OPEN)?,
             waiting: field::read(field::Sequence { limit: limits.questions_waiting.min(CEILINGS.questions_waiting), minimum: 21, item: field::Nested }, limits, reader, paths::QUESTIONS_WAITING)?,
             answered: field::read(field::Sequence { limit: limits.questions_answered.min(CEILINGS.questions_answered), minimum: 32, item: field::Nested }, limits, reader, paths::QUESTIONS_ANSWERED)?,
             amended: field::read(field::Sequence { limit: limits.questions_amended.min(CEILINGS.questions_amended), minimum: 12, item: field::Nested }, limits, reader, paths::QUESTIONS_AMENDED)?,

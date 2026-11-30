@@ -4894,7 +4894,7 @@ fn delegate_change_step(
         domain.work.push(super::procedure_step(connector, task, step, code, decision));
         return;
     }
-    let mut decision = append_change_replies(domain, env, task, ProcedureStep::new(StepEnd::Wait));
+    let mut decision = relay::apply_with_delegate(domain, env, task, ProcedureStep::new(StepEnd::Wait), true);
     if let StepEnd::Hold(_) | StepEnd::HoldFrom { .. } = &decision.end {
         domain.work.push(super::procedure_step(connector, task, step, code, decision));
         return;
@@ -4928,9 +4928,23 @@ fn delegate_change_step(
             )
             .expect("one forge procedure delegate");
     }
-    append_ops(&mut decision, Box::new([create(delegate)]));
+    append_change_delegate(&mut decision, delegate);
     decision.started_from = producer_started_from(domain, env, task, kind);
     domain.work.push(super::procedure_step(connector, task, step, code, decision));
+}
+
+// Jig admits one create batch per step. The relay's person task, if any, is first.
+fn append_change_delegate(decision: &mut ProcedureStep, delegate: jig_domain_core::Delegate) {
+    for op in &mut decision.ops {
+        if let Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(batch) } = op {
+            let mut members = List::from_boxed(core::mem::replace(batch, Box::new([])));
+            members.raise(members.len().saturating_add(1));
+            members.push(delegate).expect("the relay reserved room for the change delegate");
+            *batch = members.into_boxed();
+            return;
+        }
+    }
+    append_ops(decision, Box::new([create(delegate)]));
 }
 
 fn producer_started_from(domain: &Domain, env: &Env<Limits>, task: u64, kind: forge_change::Delegate) -> Box<[u64]> {

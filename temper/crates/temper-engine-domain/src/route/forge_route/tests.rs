@@ -3211,6 +3211,7 @@ fn a_hold_past_questions_names_its_bound() {
                 number: 12,
                 line: b"Which behavior?".as_slice().into(),
                 words: Box::new([]),
+                person: None,
                 stands: forge_change::Stands::Taken,
             }][..],
             b"its questions are spent: 4 of 4 taken; question 12 of task 9 waits; release it to pass the question up"
@@ -3503,6 +3504,7 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
         number: 17,
         line: b"Which path?".as_slice().into(),
         words: b"Which path?".as_slice().into(),
+        person: None,
         stands: change::Stands::Asked,
     }]);
     domain.forge.restore_begin(env.wall);

@@ -672,6 +672,7 @@ fn forbidden_sources_never_reach_the_bytes() {
         line: Box::from(MARKERS[6]),
         words: Box::from(MARKERS[6]),
         stands: c::Stands::Taken,
+        person: None,
     }]);
     row.change.state = c::State::Held {
         was: Box::new(c::State::Red { merge: MERGE, since: env().wall }),

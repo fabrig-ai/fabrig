@@ -1,4 +1,5 @@
-//! The root's half of a change's relay (temper/docs/design/domain/forge/change/questions.md, 1).
+//! The root's half of a change's relay (temper/docs/design/domain/forge/change/questions.md, 1;
+//! temper/docs/design/domain/copies/README.md, 5).
 pub(super) use super::forge::relay_route::questions_held;
 use super::forge::relay_route::{asking_delegate, find_question, has_ask, left_words, question_words, word_message};
 use super::forge::routing::answer_refusal;
@@ -25,12 +26,25 @@ pub(crate) struct Passing {
     words: change::Passed,
     /// If admission instead holds and consumes the inbox, none of these replies went out.
     replies: Box<[change::Reply]>,
+    /// When made, the first task in the batch carries the open head's question.
+    pub(crate) person_question: bool,
+}
+
+pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, decision: ProcedureStep) -> ProcedureStep {
+    apply_with_delegate(domain, env, task, decision, false)
 }
 
 #[expect(clippy::too_many_lines, reason = "one change step assembles its relay with its existing decision")]
-pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decision: ProcedureStep) -> ProcedureStep {
-    let Some(row) = domain.engine.core().tasks.task(task) else { return decision };
-    let offered = domain.engine.core().tasks.procedure_offered(task).unwrap_or(0);
+pub(super) fn apply_with_delegate(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    mut decision: ProcedureStep,
+    creating_delegate: bool,
+) -> ProcedureStep {
+    let tasks = &domain.engine.core().tasks;
+    let Some(row) = tasks.task(task) else { return decision };
+    let offered = tasks.procedure_offered(task).unwrap_or(0);
     let change_row = domain.forge.change(task);
     let questions = match change_row {
         Some(row) => &row.questions,
@@ -66,7 +80,7 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
     passing_questions.replies = replies.get(sent..).expect("sent reply prefix").into();
     let mut ended = List::with_capacity(u32::try_from(change::QUESTIONS_OPEN).expect("question bound fits u32"));
     for question in &questions.open {
-        let done = match domain.engine.core().tasks.task(question.asker) {
+        let done = match tasks.task(question.asker) {
             Some(task) => match task.phase {
                 tasks::Phase::Ended(_) | tasks::Phase::Closing(_) => true,
                 tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => false,
@@ -77,7 +91,7 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
             ended.push(question.asker).expect("at most the open questions");
         }
     }
-    let (_, _, step) = domain.engine.core().tasks.procedure_due(task).expect("an offered change step is due");
+    let (_, _, step) = tasks.procedure_due(task).expect("an offered change step is due");
     let released = match domain.forge_delegating.get(&(task, step)) {
         Some(pending) => pending.released,
         None => false,
@@ -96,12 +110,20 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
         blocker = Some(*dependency);
         break;
     }
+    // A person task shares the create batch with any forge delegate this step makes.
+    let person_room = !creating_delegate || env.limits.tasks.batch > 1;
+    let can_ask = match row.requester {
+        tasks::Party::Task(_) => true,
+        tasks::Party::Person(_) => person_room && decision.end == StepEnd::Wait,
+        tasks::Party::Deployment { .. } => false,
+    };
     let heard = change::RelayHeard {
         revision: row.revisions.spec,
         amended: amended.as_slice(),
         message_bytes: usize::try_from(env.limits.tasks.message_bytes).expect("message bound"),
         asked: asked.as_slice(),
         answer,
+        can_ask,
         ended: ended.as_slice(),
         released,
         dependency: blocker,
@@ -117,6 +139,7 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
         amend_delegate(domain, env, task, reason, &relayed.questions, &mut decision);
     }
     let mut notice = None;
+    let mut person_question = false;
     for act in &relayed.acts {
         match act {
             change::RelayAct::Answer { asker, number, words } => {
@@ -150,18 +173,24 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
                     .expect("relay reserves ordinary room for delivery and its notice together");
             }
             change::RelayAct::Ask { asker, number, reasons } => {
-                let tasks::Party::Task(target) = row.requester else {
-                    unreachable!("only a task's change relays questions")
-                };
                 let question =
                     find_question(&relayed.questions.open, *asker, *number).expect("an asked question stays open");
-                messages
-                    .push(Op::Message {
-                        task: target,
-                        kind: tasks::MessageKind::Question,
-                        words: question_words(&question.words, reasons, env.limits.tasks.message_bytes),
-                    })
-                    .expect("relay respects message room");
+                match row.requester {
+                    tasks::Party::Task(target) => messages
+                        .push(Op::Message {
+                            task: target,
+                            kind: tasks::MessageKind::Question,
+                            words: question_words(&question.words, reasons, env.limits.tasks.message_bytes),
+                        })
+                        .expect("relay respects message room"),
+                    tasks::Party::Person(person) => {
+                        messages
+                            .push(person_question_op(env, row, person, question))
+                            .expect("relay reserves one operation for a question");
+                        person_question = true;
+                    }
+                    tasks::Party::Deployment { .. } => {}
+                }
             }
             change::RelayAct::Left { asker, number, line, answered } => {
                 let tasks::Party::Task(target) = row.requester else { continue };
@@ -199,6 +228,14 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
         }
     }
     relayed.more |= passed.more || !relayed.questions.replies.is_empty();
+    if !person_room
+        && decision.end == StepEnd::Wait
+        && let tasks::Party::Person(_) = row.requester
+        && let Some(question) = relayed.questions.open.first()
+        && question.stands == change::Stands::Taken
+    {
+        relayed.more = true;
+    }
     if !relayed.questions.replies.is_empty()
         && let StepEnd::Result(_) = decision.end
     {
@@ -209,7 +246,7 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
     }
     super::append_ops(&mut decision, messages.into_boxed());
     if relayed.questions != *questions || relayed.more || !passed.acts.is_empty() {
-        let passing = Passing { words: passed, replies };
+        let passing = Passing { words: passed, replies, person_question };
         if let Some(pending) = domain.forge_delegating.get_mut(&(task, step)) {
             pending.relayed = Some(relayed);
             pending.passing = Some(passing);
@@ -230,6 +267,20 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
         }
     }
     decision
+}
+
+fn person_question_op(env: &Env<Limits>, row: &tasks::TaskRecord, person: u64, question: &change::Open) -> Op {
+    let change = skein_lib::Decimal::of(row.number);
+    let number = skein_lib::Decimal::of(question.number);
+    let words = skein_lib::bytes::concat(&[
+        b"Change ",
+        change.as_bytes(),
+        b" asks (question ",
+        number.as_bytes(),
+        b"): ",
+        &question.words,
+    ]);
+    super::create(super::follow_route::question_task(env, row.authority.clone(), person, &words))
 }
 
 // The fixed text, two u64 decimals and a UTC second fit the notice bound.
@@ -433,16 +484,12 @@ fn keep_refused_answer(
     open: &mut [change::Open],
 ) -> Option<StepNotice> {
     let first = open.first_mut()?;
-    if first.stands != change::Stands::Asked {
-        return None;
-    }
-    let offered = domain.engine.core().tasks.procedure_offered(task)?;
-    let row = domain.engine.core().tasks.task(task)?;
-    let tasks::Party::Task(target) = row.requester else { return None };
+    let tasks = &domain.engine.core().tasks;
+    let offered = tasks.procedure_offered(task)?;
+    let row = tasks.task(task)?;
     for word in &row.inbox {
         if word.number <= offered
-            && word.from == row.requester
-            && let tasks::MessageKind::Answer { question } = word.kind
+            && let Some(answer) = answer_word(first, row.requester, word)
         {
             let mut dependency = None;
             for act in &relayed.acts {
@@ -452,9 +499,43 @@ fn keep_refused_answer(
                 }
             }
             let blocked = change::Blocked { dependency, since: env.wall };
-            first.stands = change::Stands::Held { answer: word.words.clone(), question, blocked: Some(blocked) };
-            return Some(held_notice(target, question, blocked));
+            first.stands =
+                change::Stands::Held { answer: answer.words.into(), question: answer.question, blocked: Some(blocked) };
+            return match row.requester {
+                tasks::Party::Task(target) => Some(held_notice(target, answer.question, blocked)),
+                tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
+            };
         }
+    }
+    None
+}
+
+fn answer_word<'a>(
+    open: &change::Open,
+    requester: tasks::Party,
+    word: &'a tasks::Word,
+) -> Option<change::RelayAnswer<'a>> {
+    if open.stands != change::Stands::Asked {
+        return None;
+    }
+    if let Some(person_task) = open.person {
+        if word.from != tasks::Party::Task(person_task) {
+            return None;
+        }
+        let result = word.kind.result()?;
+        let words = if let tasks::ResultKind::Report = result {
+            &word.words
+        } else {
+            b"The change's person gave no answer.".as_slice()
+        };
+        // No question credit was made on the change, so there is no held-answer notice to deliver.
+        return Some(change::RelayAnswer { question: 0, words });
+    }
+    // Jig admitted the answer against this relay's one question credit, including a moved credit.
+    if word.from == requester
+        && let tasks::MessageKind::Answer { question } = word.kind
+    {
+        return Some(change::RelayAnswer { question, words: &word.words });
     }
     None
 }
@@ -484,12 +565,16 @@ fn take<'a>(
         replies.push(reply.clone()).expect("retained replies");
     }
     let bound = env.limits.tasks.message_bytes;
-    let accepts_answer = match questions.open.first() {
-        Some(question) => question.stands == change::Stands::Asked,
-        None => false,
-    };
     for word in &row.inbox {
         if word.number > offered {
+            continue;
+        }
+        if questions.route != change::Route::None
+            && answer.is_none()
+            && let Some(open) = questions.open.first()
+            && let Some(reply) = answer_word(open, row.requester, word)
+        {
+            answer = Some(reply);
             continue;
         }
         let kind = match word.kind {
@@ -518,16 +603,6 @@ fn take<'a>(
             | tasks::MessageKind::EffectNotMade { .. }
             | tasks::MessageKind::News { .. } => continue,
         };
-        // Jig admitted the answer against this relay's one question credit.
-        if questions.route != change::Route::None
-            && let tasks::MessageKind::Answer { question } = word.kind
-            && word.from == row.requester
-            && accepts_answer
-            && answer.is_none()
-        {
-            answer = Some(change::RelayAnswer { question, words: &word.words });
-            continue;
-        }
         // Fallback feedback and the other relayed messages are for tasks only.
         let tasks::Party::Task(target) = word.from else { continue };
         if questions.route != change::Route::None
@@ -676,6 +751,7 @@ mod tests {
                 number: 9,
                 line: b"Which one?".as_slice().into(),
                 words: b"Which one?".as_slice().into(),
+                person: None,
                 stands,
             }]),
             ..change::Questions::default()
