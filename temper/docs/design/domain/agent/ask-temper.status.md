@@ -117,4 +117,3 @@
   10,240 now; no record names the shortening a departure.
 
 - **Not yet:** 1: what Ask temper can read to size temper's own way.
-- **Not yet:** 1: `settings project-areas` naming the home's file, or writing kind 14 out as one [in flight: change 27458].

@@ -12,5 +12,3 @@
 - **Not yet:** 6, *A way names it*: Draft first's kind 15, `charter 14`, and its triager started by the way's act [in flight: change 748].
 - **Not yet:** 7, *Through*: `temper ctl`'s `finding` group [in flight: change 749].
 - **Not yet:** 7, *Through*: the agents' `finding` tool [in flight: change 750].
-- **Not yet:** 1, 2, 4, 5 and 8: a project's areas from its home's `.temper/areas.toml`, owned by kind 14's entries by name, an area with no owner falling to the triager, kind 14 judged while the file holds them, and a landing that moves the areas moving their findings [in flight: change 27447].
-- **Not yet:** 2, *Moving to the file is a landing* and *Else changed as any setting*: Ask temper writing kind 14 out as a file, and the stock's roles proposing their area's words as a change of the file [in flight: change 27458].
