@@ -244,3 +244,15 @@ fn no_source_of_the_bundle_or_the_servers_pages_names_the_old_mark() {
         assert!(!source.to_ascii_lowercase().contains("#b8664e"), "old mark in {}", path.display());
     }
 }
+
+#[test]
+fn one_landing_milestone_file_matches_the_draft_byte_for_byte() {
+    let root = skein_scratch::paths::workspace().join("temper");
+    let draft = std::fs::read_to_string(root.join("docs/design/draft/ways-gallery.md")).expect("gallery draft");
+    let (_, section) = draft.split_once("### 2.6 One-landing milestone\n").expect("section 2.6");
+    let (_, example) = section.split_once("```toml\n").expect("the way's TOML block");
+    let (text, _) = example.split_once("```").expect("the end of the block");
+    let file = std::fs::read_to_string(root.join("crates/temper-protocol-ways/src/gallery/one-landing-milestone.toml"))
+        .expect("built way file");
+    assert_eq!(file.as_bytes(), text.as_bytes());
+}

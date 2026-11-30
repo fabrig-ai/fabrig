@@ -428,7 +428,7 @@ impl World {
     }
 
     fn closer_due(&mut self, task: u64) {
-        if self.domain.task(task).is_some_and(|row| row.closer.is_none()) {
+        if self.domain.closer_due(task) {
             let number = self
                 .pending
                 .iter()
@@ -667,6 +667,7 @@ impl World {
             | Event::ResizePool { .. }
             | Event::ResizePeriod { .. }
             | Event::Make { .. }
+            | Event::MakeApplicationDelegate { .. }
             | Event::MakeResultFollowups { .. }
             | Event::Prepare { .. }
             | Event::Claim { .. }
@@ -789,6 +790,7 @@ impl World {
             | Event::ResizePool { .. }
             | Event::ResizePeriod { .. }
             | Event::Make { .. }
+            | Event::MakeApplicationDelegate { .. }
             | Event::MakeResultFollowups { .. }
             | Event::Prepare { .. }
             | Event::Claim { .. }
@@ -1336,13 +1338,29 @@ impl World {
     }
 
     pub fn make(&mut self, creator: Party, batch: Vec<New>) -> Reply {
+        // When filling a gathering, the ordinary scripted maker is its party.
+        let maker = match creator {
+            Party::Task(task)
+                if self
+                    .domain
+                    .task(task)
+                    .is_some_and(|row| row.executor == Executor::Procedure { connector: u16::MAX, code: 2 }) =>
+            {
+                Some(PERSON)
+            }
+            _ => None,
+        };
+        self.make_with_maker(creator, maker, batch)
+    }
+
+    pub fn make_with_maker(&mut self, creator: Party, maker: Option<u64>, batch: Vec<New>) -> Reply {
         let before = self.records.keys().copied().collect::<BTreeSet<_>>();
         let members = batch.iter().map(|task| task.number).collect();
         let reply_to = self.to();
         let call = self.call;
         self.send(Event::Make {
             reads_project: false,
-            maker: None,
+            maker,
             places: Box::new([]),
             reply_to,
             creator,

@@ -43,7 +43,7 @@ pub fn words(
         append(&mut words, b": ");
         append(&mut words, Decimal::of(u64::from(row.ended_delegates.done)).as_bytes());
         append(&mut words, b" of ");
-        let total = delegate_total(row);
+        let total = delegate_total(core, row);
         append(&mut words, Decimal::of(u64::from(total)).as_bytes());
         append(&mut words, b" parts done");
         append_open_questions(&mut words, open_to_a_person(core, row));
@@ -64,9 +64,9 @@ pub fn words(
     words
 }
 
-fn delegate_total(row: &tasks::TaskRecord) -> u32 {
-    u32::try_from(row.delegates.len())
-        .expect("bounded live delegates")
+fn delegate_total(core: &Core, row: &tasks::TaskRecord) -> u32 {
+    core.tasks
+        .live_delegate_count(row)
         .saturating_add(row.ended_delegates.done)
         .saturating_add(row.ended_delegates.failed)
 }

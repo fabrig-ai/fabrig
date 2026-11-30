@@ -24,7 +24,7 @@ pub fn page() -> Tree {
         &mut b,
         Role::Paragraph,
         look::GOALS_LEDE,
-        b"A goal turns a draft into landed work, its own way: task by task, plan, tasks, land whole.",
+        b"A goal turns a request or a draft into landed work, its own way: task by task, plan, tasks, land whole.",
     );
     b.close();
     b.open(Role::Slot);
@@ -45,7 +45,7 @@ pub fn page() -> Tree {
     b.close();
     b.open(Role::Button);
     b.style(look::SHEET_LINK);
-    b.name(b"Start one from a draft");
+    b.name(b"Start one");
     b.bind(binding());
     b.close();
     b.close();

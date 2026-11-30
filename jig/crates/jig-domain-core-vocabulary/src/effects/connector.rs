@@ -139,12 +139,10 @@ impl RepairSeed {
         if authority.budget.spend == 0 {
             return Err(tasks::Refusal::Funding);
         }
-        Ok(tasks::Event::Make {
+        Ok(tasks::Event::MakeApplicationDelegate {
             reads_project: false,
-            maker: None,
-            places: Box::new([]),
             reply_to: skein_lib::ReplyTo::new(Token::new(self.number)),
-            creator: tasks::Party::Task(task),
+            task,
             batch: Box::new([tasks::New {
                 recipe: None,
                 recipes: None,

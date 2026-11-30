@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Decimal, Env, List, Map, Queue, Set, Time, Token, bytes, len_u64};
-use temper_protocol_temper_dir::{Home, Reading, Touch, Verdict};
+use temper_protocol_temper_dir::{Reading, Touch, Verdict};
 
 use crate::{Domain, DotTemperFile, DotTemperRefusal, DotTemperRevision, Key, Limits, Request, Role, effect_words};
 
@@ -11,11 +11,11 @@ const WORDS: usize = 1024;
 impl Domain {
     /// Replace the volatile bounds used at the next judgement, without triggering a read.
     pub fn give_deployment_charters(&mut self, charters: crate::DeploymentCharters) {
-        self.deployment_charters = charters;
+        *self.deployment_charters = charters;
     }
 
     #[must_use]
-    pub const fn deployment_charters(&self) -> &crate::DeploymentCharters {
+    pub fn deployment_charters(&self) -> &crate::DeploymentCharters {
         &self.deployment_charters
     }
 
@@ -350,7 +350,7 @@ pub(crate) fn answered(
                 d.temper_revisions.reads.insert(owner, pending).expect("read retains its place");
                 return;
             }
-            let judged = tree.reading.judge(Home::Here, d.deployment_charters());
+            let judged = crate::domain::temper_dir::judge_tree(d, pending.home, &tree.reading);
             let tip = tree.commit;
             take(d, &pending, Some(tip), judgement(&tree.reading, &judged), out);
             if judged.method {

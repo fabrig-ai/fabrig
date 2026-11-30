@@ -119,7 +119,12 @@ pub(crate) fn start_closer_step(
     };
     let dependencies = domain.engine.core().tasks.task(task).expect("due closer").dependencies.len();
     let at = goal_report::At { step: procedure_step, dependencies };
-    let Some(observation) = goal_report::observed(domain, env, task, at) else { return };
+    let observation = if tasks::gathering::executor(goal_record.executor) {
+        c::ReportRead::Read(c::ReportFields::empty())
+    } else {
+        let Some(observation) = goal_report::observed(domain, env, task, at) else { return };
+        observation
+    };
     let facts = facts(domain, &row, branch.as_deref(), landing_check, observation);
     let stepped = c::step(&row.closer, &facts);
     let mut replacement = None;
@@ -154,6 +159,14 @@ pub(crate) fn start_closer_step(
                     return;
                 }
             };
+            if let Some(what) = super::branch_what(&base, env.limits.forge.name_bytes) {
+                let name =
+                    forge::Name { forge: repository.provider.forge, repository: repository.provider.repository, what };
+                if domain.forge.goal_branch_waiting(&name) {
+                    submit(domain, env, row, ProcedureStep::new(StepEnd::Wait), Some(forge::CloserPark::Making(name)));
+                    return;
+                }
+            }
             domain.work.push(Work::Forge(forge::Event::Closer { row }));
             domain.work.push(Work::Forge(forge::Event::CheckCloser {
                 task,
@@ -235,7 +248,7 @@ pub(crate) fn start_closer_step(
             row.closer = stepped.closer;
             let decision = ProcedureStep::new(StepEnd::HoldFrom {
                 why: tasks::Hold::Procedure,
-                source: Box::new(super::holds::source(domain, None, hold_words(domain, &row, hold))),
+                source: Box::new(super::holds::source(domain, None, hold_words(domain, &env.limits, &row, hold))),
             });
             (decision, Some(forge::CloserPark::DelegateOrHeld))
         }
@@ -331,10 +344,11 @@ fn facts(
     landing: Option<c::LandingCheck>,
     report: c::ReportRead,
 ) -> c::Facts {
+    let subject = subject(domain, row.goal);
     let mut landed = List::uncapped();
     for number in domain.forge.change_tasks() {
         let change = domain.forge.change(number).expect("enumerated change");
-        if original(domain, row, change)
+        if original(domain, subject, row, change)
             && branch == Some(change.base.as_ref())
             && ending(change) == Some(forge::Ending::Landed)
         {
@@ -429,7 +443,27 @@ fn goal_branch(
     if domain.forge.hold(&name)?.task == goal { Some((branch, name)) } else { None }
 }
 
-fn original(domain: &Domain, closer: &forge::CloserRow, row: &forge::ChangeRow) -> bool {
+fn subject(domain: &Domain, task: u64) -> c::Subject {
+    if let Some(row) = domain.tasks().task(task)
+        && tasks::gathering::executor(row.executor)
+    {
+        c::Subject::Milestone(task)
+    } else {
+        c::Subject::Goal(task)
+    }
+}
+
+/// A milestone's closer relays questions on every step, regardless of the project's default.
+pub(super) fn milestone_step(domain: &Domain, requester: tasks::Party) -> bool {
+    let tasks::Party::Task(closer) = requester else { return false };
+    let Some(row) = domain.tasks().task(closer) else { return false };
+    let tasks::Party::Task(holder) = row.requester else { return false };
+    row.executor
+        == tasks::Executor::Procedure { connector: domain.config.forge_connector, code: super::GOAL_CLOSER_CODE }
+        && subject(domain, holder) == c::Subject::Milestone(holder)
+}
+
+fn original(domain: &Domain, subject: c::Subject, closer: &forge::CloserRow, row: &forge::ChangeRow) -> bool {
     if closer.close_changes.contains(&row.task)
         || closer.catch_up_changes.contains(&row.task)
         || closer.superseded.contains(&row.task)
@@ -437,9 +471,12 @@ fn original(domain: &Domain, closer: &forge::CloserRow, row: &forge::ChangeRow) 
     {
         return false;
     }
-    match row.goal {
-        Some(goal) => goal == closer.goal,
-        None => super::tracked_ancestor(domain, tasks::Party::Task(row.task)) == Some(closer.goal),
+    match subject {
+        c::Subject::Milestone(task) => row.milestone == Some(task),
+        c::Subject::Goal(task) => match row.goal {
+            Some(goal) => goal == task,
+            None => super::tracked_ancestor(domain, tasks::Party::Task(row.task)) == Some(task),
+        },
     }
 }
 
@@ -608,9 +645,10 @@ fn close_request(domain: &Domain, closer: &forge::CloserRow, branch: &[u8]) -> B
     append(&mut words, &super::decimal(closer.goal));
     append(&mut words, b",\"changes\":[");
     let mut comma = false;
+    let subject = subject(domain, closer.goal);
     for number in domain.forge.change_tasks() {
         let row = domain.forge.change(number).expect("enumerated change");
-        if !original(domain, closer, row) || row.base.as_ref() != branch {
+        if !original(domain, subject, closer, row) || row.base.as_ref() != branch {
             continue;
         }
         let Some(ended) = ending(row) else { continue };
@@ -631,21 +669,9 @@ fn close_request(domain: &Domain, closer: &forge::CloserRow, branch: &[u8]) -> B
 fn landing_words(words: &[u8]) -> Box<[u8]> {
     let mut result = List::uncapped();
     append(&mut result, c::first_line(words));
-    let mut offset = 0_usize;
-    for _ in 0..=words.len() {
-        let rest = words.get(offset..).expect("line offset within goal words");
-        let end = skein_lib::bytes::find(rest, b"\n").unwrap_or(rest.len());
-        let line = rest.get(..end).expect("line within goal words");
-        if line.starts_with(b"Draft: ") {
-            append(&mut result, b"\n\n");
-            append(&mut result, line.strip_suffix(b"\r").unwrap_or(line));
-            break;
-        }
-        if end == rest.len() {
-            break;
-        }
-        offset =
-            offset.checked_add(end).expect("line within goal words").checked_add(1).expect("newline within goal words");
+    if let Some(path) = temper_client_protocol_wire::goal_draft(words) {
+        append(&mut result, b"\n\nDraft: ");
+        append(&mut result, path);
     }
     result.into_boxed()
 }
@@ -824,10 +850,13 @@ fn delegate(
     let minimum = domain.engine.core().authority.rules().minimum_run_spend;
     let origin =
         super::ChangeOrigin { authority: context.authority.clone(), tasks_left: context.tasks_left, source: None };
+    let subject = subject(domain, row.goal);
     let (kind, draft) = match step {
         c::Step::Close => {
             let mut words = List::uncapped();
-            append(&mut words, b"Settle goal ");
+            append(&mut words, b"Settle ");
+            append(&mut words, subject.noun());
+            append(&mut words, b" ");
             append(&mut words, &super::decimal(row.goal));
             append(&mut words, b"'s status.");
             let change = questions_up(words.into_boxed());
@@ -835,7 +864,10 @@ fn delegate(
         }
         c::Step::Land => {
             let landing = landing(domain, env, row.goal, repository).or(Err(Short::Terms))?;
-            let words = landing_words(goal_words);
+            let words = match subject {
+                c::Subject::Milestone(_) => c::first_line(goal_words).into(),
+                c::Subject::Goal(_) => landing_words(goal_words),
+            };
             let (words, head) = match &facts.landing {
                 Some(c::LandingCheck::Prepared { files, others }) => {
                     (prepared_words(row.goal, words, files, *others), super::ChangeHead::Prepared(branch.into()))
@@ -852,7 +884,7 @@ fn delegate(
         }
         c::Step::CatchUp => {
             let close = catch_up::last_close(domain, row).expect("a catch-up follows an outdated close");
-            (c::Step::CatchUp, catch_up::delegate(domain, env, &origin, repository, close, row.goal, spend))
+            (c::Step::CatchUp, catch_up::delegate(domain, env, &origin, repository, close, subject, spend))
         }
     };
     let mut delegate = match draft {
@@ -901,20 +933,8 @@ fn landing<'a>(
     repository: &forge::Repository,
 ) -> Result<BranchLanding<'a>, super::ChangeRefused> {
     let row = domain.tasks().task(goal).ok_or(super::ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
-    if let Some(work) = domain.tasks().work(goal)
-        && let Some(name) = row.recipe.as_deref()
-        && let Some(recipe) = work.named(name)
-        && let Some(text) =
-            super::work_change::change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)
-    {
-        let Ok(landing) = temper_protocol_temper_dir::read_change(text) else {
-            return Err(super::ChangeRefused::Refusal(tasks::Refusal::Spec));
-        };
-        let parent = match row.requester {
-            tasks::Party::Task(parent) => Some(parent),
-            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
-        };
-        let base = super::work_change::destination(domain, env, parent, repository, landing.into)?;
+    if let Some(text) = super::work_change::held_recipe(domain, row) {
+        let base = super::work_change::held_destination(domain, env, row, repository, text)?;
         Ok(BranchLanding { base, text: Some(text) })
     } else {
         Ok(BranchLanding { base: repository.landing.clone(), text: None })
@@ -966,6 +986,7 @@ fn why(row: &forge::ChangeRow, ending: forge::Ending) -> c::Why {
     }
 }
 fn report(domain: &Domain, closer: &forge::CloserRow, words: &[u8], branch: Option<&[u8]>) -> c::Report {
+    let subject = subject(domain, closer.goal);
     let mut landed = List::uncapped();
     let mut unlanded = List::uncapped();
     let mut selections = List::uncapped();
@@ -974,8 +995,11 @@ fn report(domain: &Domain, closer: &forge::CloserRow, words: &[u8], branch: Opti
             continue;
         }
         let row = domain.forge.change(number).expect("enumerated change");
-        let is_original = original(domain, closer, row);
-        let settlement = closer.close_changes.contains(&number) || closer.catch_up_changes.contains(&number);
+        let is_original = original(domain, subject, closer, row);
+        let settlement = match subject {
+            c::Subject::Goal(_) => closer.close_changes.contains(&number) || closer.catch_up_changes.contains(&number),
+            c::Subject::Milestone(_) => false,
+        };
         let landing = closer.landing_changes.contains(&number);
         if !is_original && !settlement && !landing {
             continue;
@@ -1004,7 +1028,29 @@ fn report(domain: &Domain, closer: &forge::CloserRow, words: &[u8], branch: Opti
                 .expect("goal tree bounds report");
         }
     }
-    let landing = match closer.closer.landing {
+    let concluded = match subject {
+        c::Subject::Milestone(task) => {
+            let counts = domain.tasks().task(task).expect("live milestone").ended_delegates;
+            Some(c::Concluded { done: counts.done, failed: counts.failed, cancelled: counts.cancelled })
+        }
+        c::Subject::Goal(_) => None,
+    };
+    c::Report {
+        goal: closer.goal,
+        concluded,
+        title: c::first_line(words).into(),
+        landed: landed.into_boxed(),
+        unlanded: unlanded.into_boxed(),
+        goal_asked: closer.closer.goal_asked.clone(),
+        goal_left: closer.closer.goal_left.clone(),
+        landing: report_landing(domain, closer, branch),
+        selections: selections.into_boxed(),
+        goal_finish: if concluded.is_none() { goal_finish(domain, closer.goal) } else { None },
+    }
+}
+
+fn report_landing(domain: &Domain, closer: &forge::CloserRow, branch: Option<&[u8]>) -> c::Landing {
+    match closer.closer.landing {
         Some(task) => match domain.forge.change(task) {
             Some(row) => match &row.change.state {
                 super::forge_change::State::Landed { merge, .. }
@@ -1053,17 +1099,6 @@ fn report(domain: &Domain, closer: &forge::CloserRow, words: &[u8], branch: Opti
                 c::Landing::NoBranch
             }
         }
-    };
-    c::Report {
-        goal: closer.goal,
-        title: c::first_line(words).into(),
-        landed: landed.into_boxed(),
-        unlanded: unlanded.into_boxed(),
-        goal_asked: closer.closer.goal_asked.clone(),
-        goal_left: closer.closer.goal_left.clone(),
-        landing,
-        selections: selections.into_boxed(),
-        goal_finish: goal_finish(domain, closer.goal),
     }
 }
 
@@ -1087,9 +1122,9 @@ fn report_hold_words(closer: &c::Closer) -> Box<[u8]> {
     skein_lib::bytes::concat(&[PREFIX, &line])
 }
 
-fn hold_words(domain: &Domain, closer: &forge::CloserRow, hold: c::Hold) -> Box<[u8]> {
+fn hold_words(domain: &Domain, limits: &Limits, closer: &forge::CloserRow, hold: c::Hold) -> Box<[u8]> {
     let c::Hold::ClosingStep { step, change } = hold;
-    if let Some(words) = catch_up::hold_words(domain, closer, step, change) {
+    if let Some(words) = catch_up::hold_words(domain, limits, closer, step, change) {
         return words;
     }
     let mut words = List::uncapped();

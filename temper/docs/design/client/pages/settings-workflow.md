@@ -256,7 +256,7 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
     | Label | Small | Words | Member |
     |---|---|---|---|
     | Chats can write drafts | A chat keeps a document beside it, in docs/design/draft/, that a goal can start from. | On / Off | `drafts` |
-    | Goals | Bigger work from a draft: a plan, tasks, landing. | Shown / Hidden | `goals` |
+    | Goals | Bigger work, from a request or a draft: a plan, tasks, landing. | Shown / Hidden | `goals` |
     | Changes | The landing queue, as Work's filter. | Shown / Hidden | `changes` |
 
     The Away switch is no row of it: the classes show it (`shared-behaviour.md`, 1, *Away*).

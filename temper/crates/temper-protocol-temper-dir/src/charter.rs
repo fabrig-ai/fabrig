@@ -2,7 +2,7 @@
 use crate::{FILE_BYTES, judge::Report};
 use alloc::boxed::Box;
 use alloc::string::ToString;
-use jig_domain_core_vocabulary::{CharterPart, limits::parts_owned_bytes};
+use jig_domain_core_vocabulary::{CharterPart, ProjectCharter, limits::parts_owned_bytes};
 use jig_domain_tasks::{REASON_NAMES, Reasons};
 use skein_lib::{Decimal, List, Writer, bytes, len_u64};
 use temper_charter_set::FormatFault;
@@ -21,6 +21,15 @@ pub struct CharterRoom {
 pub struct DeploymentCharters {
     pub offered: Box<[CharterRoom]>,
     pub limit: u32,
+    pub reviewer: Option<FloorReviewer>,
+}
+
+/// The words a work path uses to recognize that a recipe shares the floor review.
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub struct FloorReviewer {
+    pub name: Option<Box<[u8]>>,
+    pub instructions: Box<[u8]>,
+    pub parts: Box<[CharterPart]>,
 }
 
 #[expect(clippy::disallowed_methods, reason = "the protocol decodes charter text and locates invalid UTF-8")]
@@ -34,11 +43,7 @@ pub(crate) fn check(path: &[u8], body: &[u8], deployment: &DeploymentCharters, r
             return;
         }
     };
-    let mut reasons = [""; REASON_NAMES.len()];
-    for (slot, name) in reasons.iter_mut().zip(REASON_NAMES) {
-        *slot = core::str::from_utf8(name).expect("jig's reason names are ASCII");
-    }
-    let file = match temper_charter_set::read_charter(text, &reasons) {
+    let file = match read(text) {
         Ok(file) => file,
         Err(fault) => {
             report.add(path, fault.line, fault.to_string().into_bytes().into_boxed_slice());
@@ -56,17 +61,10 @@ pub(crate) fn check(path: &[u8], body: &[u8], deployment: &DeploymentCharters, r
     };
     for room in &deployment.offered {
         if room.name.as_ref() == settings {
-            let parts = u32::try_from(file.parts.len()).expect("the file bounds its parts");
-            let mut made = List::with_capacity(parts);
-            for part in file.parts {
-                let mut on = Reasons::EMPTY;
-                for reason in &part.reasons {
-                    on.0 |= Reasons::named(reason.as_bytes()).expect("the reader checked jig's names").0;
-                }
-                made.push(CharterPart { on, instructions: part.text.into_boxed_bytes() }).expect("parts counted");
-            }
+            let made = parts(file.parts);
+            let parts = u32::try_from(made.len()).expect("the file bounds its parts");
             let word_bytes = len_u64(file.instructions.len())
-                .checked_add(parts_owned_bytes(made.as_slice()).expect("bounded file and parts"))
+                .checked_add(parts_owned_bytes(&made).expect("bounded file and parts"))
                 .expect("bounded words");
             if let Some(bound) = room.bytes
                 && word_bytes <= bound
@@ -88,6 +86,45 @@ pub(crate) fn check(path: &[u8], body: &[u8], deployment: &DeploymentCharters, r
         (0, bytes::concat(&[b"no `settings`, and this deployment offers no charter `", settings, b"`"]))
     };
     report.add(path, line, words);
+}
+
+#[expect(clippy::disallowed_methods, reason = "the charter parser takes UTF-8 reason names")]
+fn read(text: &str) -> Result<temper_charter_set::CharterFile, temper_charter_set::CharterFault> {
+    let mut reasons = [""; REASON_NAMES.len()];
+    for (slot, name) in reasons.iter_mut().zip(REASON_NAMES) {
+        *slot = core::str::from_utf8(name).expect("jig's reason names are ASCII");
+    }
+    temper_charter_set::read_charter(text, &reasons)
+}
+
+fn parts(parts: Box<[temper_charter_set::FilePart]>) -> Box<[CharterPart]> {
+    let mut made = List::with_capacity(u32::try_from(parts.len()).expect("the file bounds its parts"));
+    for part in parts {
+        let mut on = Reasons::EMPTY;
+        for reason in &part.reasons {
+            on = on.union(Reasons::named(reason.as_bytes()).expect("the reader checked jig's names"));
+        }
+        made.push(CharterPart { on, instructions: part.text.into_boxed_bytes() }).expect("parts counted");
+    }
+    made.into_boxed()
+}
+
+/// Read the named project charter's words as a work started from this file takes them.
+///
+/// # Errors
+/// The charter cannot be read as a project file.
+pub fn read_project_charter(name: &[u8], text: &str) -> Result<ProjectCharter, temper_charter_set::CharterFault> {
+    let file = read(text)?;
+    let settings = match file.settings {
+        Some(settings) => settings.into_boxed_bytes(),
+        None => Box::from(name),
+    };
+    Ok(ProjectCharter {
+        name: Box::from(name),
+        settings,
+        instructions: file.instructions.into_boxed_bytes(),
+        parts: parts(file.parts),
+    })
 }
 
 pub(crate) fn check_count(count: u32, deployment: &DeploymentCharters, report: &mut Report) {

@@ -477,6 +477,7 @@ impl Task {
             | Act::Project { .. }
             | Act::OpenStart { .. }
             | Act::OpenLanded { .. }
+            | Act::StartRequest { .. }
             | Act::StartDraft { .. }
             | Act::StartName { .. }
             | Act::StartWay { .. }
@@ -630,6 +631,7 @@ impl Task {
             | Act::Project { .. }
             | Act::OpenStart { .. }
             | Act::OpenLanded { .. }
+            | Act::StartRequest { .. }
             | Act::StartDraft { .. }
             | Act::StartName { .. }
             | Act::StartWay { .. }

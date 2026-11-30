@@ -5,6 +5,7 @@
 temper/docs/design/testing/qa/setups.md
 temper/crates/temper-docs/help/**
 temper/docs/design/draft/reference-code-production.md
+temper/docs/design/draft/ways-gallery.md
 temper/docs/design/protocol/setup/owned.md
 temper/crates/temper-docs/reference/README.md
 temper/crates/temper-client-tools/formats/**/*.md

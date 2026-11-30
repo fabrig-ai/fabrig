@@ -61,6 +61,7 @@ fn families(repository: api::Repository, project: u32, n: u32) -> Vec<(Key, Stor
             writer: None,
             drift: None,
             beside: None,
+            caught_up: None,
             dot_goal: DotGoal::Unrecorded,
             design_writers: Box::new([]),
         }),

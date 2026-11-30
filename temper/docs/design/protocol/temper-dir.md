@@ -258,7 +258,10 @@ this judgement's, at its line. Missing, it is silent.
   (`../domain/agent/room.md`, 4), once that charter's own fields and its
   overlay's words are counted; the words counted as jig counts a
   charter's, its instructions and each part with what joins it. Beside
-  them, `tasks.charters`, the most charters a project may keep.
+  them, `tasks.charters`, the most charters a project may keep, and the
+  floor's reviewer as a work's path takes it (its name, words and parts),
+  so that a nested path (`way-file.md`, 9) is counted against the tree's
+  own charters as the work it starts will draw it.
 - **Given by the root,** which holds the settings and the limits: at its
   start, before the forge's first read, and in each decision that makes a
   settings revision. The forge keeps the last in memory, never in the

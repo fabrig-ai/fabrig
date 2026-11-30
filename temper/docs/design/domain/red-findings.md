@@ -109,8 +109,9 @@ What waits is section 12.
   chat's person (`milestones.md`, section 5). It is found as the change
   registers, while its goal lives, and kept on the change's row beside
   its goal and milestone, with the goal's title, the first line of its
-  words within 256 bytes, and the path its words' first `Draft: ` line
-  names, within 256 bytes; the log takes them from the row.
+  words within 256 bytes, and its draft's path, as
+  `goal-provenance.md`, 2 reads it from its words, within 256 bytes;
+  the log takes them from the row.
 - **Bounds:** at most `forge.landings_pending` landings, the range's
   oldest, and at most `forge.landing_members` goals each.
 - **Moved** by the finding's holder or a project owner with the act

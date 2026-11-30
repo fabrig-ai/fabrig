@@ -5,7 +5,11 @@ pub use jig_domain_contract::ops::{Closer, EndedBy, Flags, Retention};
 #[must_use]
 pub fn shaped(flags: Flags, executor: crate::Executor) -> bool {
     if crate::gathering::executor(executor) {
-        return flags.ended_by == EndedBy::Requester && !flags.conversation;
+        return !flags.conversation
+            && match flags.ended_by {
+                EndedBy::Requester | EndedBy::Closer(_) => true,
+                EndedBy::Result | EndedBy::Standing => false,
+            };
     }
     if crate::batch::matches_job(executor) {
         return flags.ended_by == EndedBy::Result && !flags.conversation;
@@ -30,8 +34,9 @@ pub(crate) fn valid(flags: Flags, executor: crate::Executor, requester: crate::P
         return false;
     }
     match flags.ended_by {
-        EndedBy::Result | EndedBy::Closer(_) => return true,
-        EndedBy::Requester | EndedBy::Standing => {}
+        EndedBy::Result => return true,
+        EndedBy::Closer(_) if !crate::gathering::executor(executor) => return true,
+        EndedBy::Closer(_) | EndedBy::Requester | EndedBy::Standing => {}
     }
     match requester {
         crate::Party::Person(number) => number != 0,

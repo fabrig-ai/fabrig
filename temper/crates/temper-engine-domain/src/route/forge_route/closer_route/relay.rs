@@ -45,8 +45,15 @@ pub(super) fn apply(
     };
     let batch = env.limits.tasks.batch;
     let room = c::relay::Room { left: super::super::message_room(decision, batch), batch };
-    let relayed =
-        c::relay::relay(&row.relay, row.goal, done, room, env.limits.tasks.message_bytes, env.wall, took_answer);
+    let relayed = c::relay::relay(
+        &row.relay,
+        super::subject(domain, row.goal),
+        done,
+        room,
+        env.limits.tasks.message_bytes,
+        env.wall,
+        took_answer,
+    );
     let mut messages = List::with_capacity(room.left);
     for message in relayed.messages {
         // A reply kept for lack of room can also outlive its recipient.
@@ -62,6 +69,7 @@ pub(super) fn apply(
             .push(Op::Message { task: message.target, kind, words: message.words })
             .expect("relay uses remaining message room");
     }
+    // The held notice spends its question's room, not one of the ordinary slots.
     if let Some(notice) = relayed.notice {
         decision.notices = Box::new([StepNotice { question: notice.question, target: row.goal, words: notice.words }]);
     }

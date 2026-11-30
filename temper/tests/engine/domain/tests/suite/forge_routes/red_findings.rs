@@ -155,6 +155,50 @@ fn failed_status_link(world: &World, commit: skein_forge::api::Commit) -> &[u8] 
 }
 
 #[test]
+fn the_goal_closers_landing_and_a_late_red_name_the_same_draft() {
+    use super::{goal_branch::branch_tip, goal_closer, goal_landing};
+    use temper_engine_domain_forge_change::Wait;
+
+    let cases: &[(&str, Option<&str>)] = &[
+        ("NAME\n\nREQUEST", None),
+        ("NAME\nDraft: PATH\n\nBuild PATH.", Some("PATH")),
+        ("NAME\nDraft: PATH \t\r\n\nBuild PATH.\n\nREQUEST\nDraft: other.md", Some("PATH")),
+        ("NAME\nDraft: PATH\nChat: T4\n\nImplement this draft.\nDraft: other.md\nChat: T9", Some("PATH")),
+        ("NAME\n\nBuild PATH.\nDraft: PATH\nChat: T4", Some("PATH")),
+    ];
+    for (words, draft) in cases {
+        let options = tier_runs::Tier { wait: Wait::Landed, ..tier_runs::Tier::default() };
+        let (mut world, goal, branch) = goal_closer::goal_world_for_words(words.as_bytes(), options);
+        tiers::baseline(&mut world);
+        goal_closer::add_change(&mut world, &goal, &branch, 93, b"failures", b"done");
+        let head = branch_tip(&mut world, &branch);
+        goal_landing::status(&mut world, head, raw::Check::Passed);
+        goal_landing::finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+        until(&mut world, LANDING_TICKS, "goal made its closer", |world| task(world, goal.task).closer.is_some());
+        let closer = task(&world, goal.task).closer.expect("goal made its closer");
+        let landing = goal_closer::wait_landing(&mut world, closer);
+        until(&mut world, LANDING_TICKS, "goal ended at landing", |world| {
+            goal_landing::ended(world, goal.task).is_some()
+        });
+        let row = goal_landing::row(&world, landing);
+        let expected = draft.map_or_else(|| "NAME".to_owned(), |path| format!("NAME\n\nDraft: {path}"));
+        assert_eq!(row.body.as_ref(), expected.as_bytes(), "{words:?}");
+        assert_eq!(row.draft.as_deref(), draft.map(str::as_bytes), "{words:?}");
+        assert_eq!(tier(&world).record.sequence, 1, "no range verdict before ending: {words:?}");
+        until(&mut world, RUN_TICKS * 3, "late red verdict posted", |world| {
+            tier(world).record.sequence == 2 && tier(world).posting.is_none()
+        });
+        let findings = findings(&world);
+        let [finding] = findings.as_slice() else { panic!("one late red: {findings:?}") };
+        let body = std::str::from_utf8(&finding.body).expect("finding text");
+        let named = body.lines().find(|line| line.starts_with("Draft: "));
+        let expected = draft.map(|path| format!("Draft: {path}."));
+        assert_eq!(named, expected.as_deref(), "{words:?}: {body}");
+        world.close();
+    }
+}
+
+#[test]
 fn a_landing_ended_before_verification_posts_red_from_the_log_and_files_once_without_goal_news() {
     let (mut world, triager) = world_with_wait(temper_engine_domain_forge_change::Wait::Landed);
     tiers::sign_in(&mut world);

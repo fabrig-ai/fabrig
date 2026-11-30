@@ -322,7 +322,16 @@ fn check(
         return Err(denied(Some(recipes), from, fault.recipe.as_deref().or(asked), fault.why.words()));
     }
     let Some(asked) = asked else {
-        if own.is_some() || origin != RecipeOrigin::Procedure && !leaf(new) {
+        // A gathering never runs: its makerless batches come from the application.
+        let machinery = match origin {
+            RecipeOrigin::Procedure => true,
+            RecipeOrigin::Party => false,
+            RecipeOrigin::Delegate => match parent {
+                Some(parent) => crate::gathering::executor(parent.executor),
+                None => false,
+            },
+        };
+        if own.is_some() || !machinery && !leaf(new) {
             return Err(denied(Some(recipes), from, None, b"a task without a recipe must be a leaf"));
         }
         return Ok(());

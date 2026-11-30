@@ -482,7 +482,7 @@ pub(crate) fn refusal_deadline(domain: &Domain) -> Option<skein_lib::Wall> {
 }
 
 /// Bounded refusal names for the sans-I/O domain (temper/docs/design/domain/landing-forming.md, 3).
-fn refusal_words(why: Option<tasks::Refusal>) -> &'static [u8] {
+pub(super) fn refusal_words(why: Option<tasks::Refusal>) -> &'static [u8] {
     match why {
         Some(tasks::Refusal::Concluded { .. }) => b"Concluded",
         Some(tasks::Refusal::NotStanding) => b"NotStanding",

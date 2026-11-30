@@ -1,7 +1,8 @@
 # Milestones
 
 Provisional, 2026-11-16, from `../draft/milestones.md`, sections 3, 6,
-7 and 8. A milestone is a set of goals, as a goal is a set of changes:
+7 and 8; revised 2026-11-29 for a milestone landing whole
+(`../draft/ways.execution.md`, W13). A milestone is a set of goals, as a goal is a set of changes:
 a name, the goals in it, and done once every one of them is done. Each
 goal lands on its own, by its own way. temper offers the primitive and
 nothing around it: a person or their scripts make milestones through
@@ -34,6 +35,9 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
   names a goal by its milestone (section 9).
 - **Kept out of goals:** no goal list, count, way, forge issue or public
   goal takes a milestone (section 10).
+- **Landing whole:** a milestone of a way whose gathering holds a branch
+  gathers its goals' landings on it, and its closer lands it whole
+  (section 12).
 
 ## 2. Its identity
 
@@ -171,7 +175,8 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
 - **It ends done** in the decision where it is whole, no goal of it
   lives and it is not held: at `Conclude` with no live goal, or when its
   last live goal ends. Its report's words are jig's,
-  `Concluded: D done, F failed, C cancelled.`.
+  `Concluded: D done, F failed, C cancelled.`. One holding a branch ends
+  by its closer's success instead, its report the closer's (section 12).
 - **Its outcome,** from its ending and its goals' endings: *complete*,
   ended done with no goal failed; *ended*, ended done with some failed;
   *closed*, cancelled, by Close or a cancel of its tree. A goal closed
@@ -336,14 +341,69 @@ Focused stories, each where its owner's are:
   recorded with no issue; `Milestone` answered live and ended; the
   status words naming milestones and a goal by its milestone; the reds
   its goals owe counted and said, a complete milestone staying complete
-  (`red-findings.md`, section 11).
+  (`red-findings.md`, section 11). A milestone holding a branch
+  (section 12): its branch made at the landing branch's tip, a goal's
+  made at its tip and landing into it, a catch-up after a landing into
+  the landing branch, then whole, its closer landing it and ending it
+  done with its report, its last landing its own and its counts its
+  goals' alone; a closer ending failed holding it, a release landing it.
 - **The client's tools' harness and the joined client world**
   (`temper/tests/client`): `temper ctl`'s milestone commands and `goal
   start`'s flags (`../client/ctl/milestones.md`, section 5).
 - **The client domain's focused tests:** `milestones::facts` and
   `milestones::of`; a way never template 8.
 
-## 12. Open questions
+## 12. Its branch
+
+A milestone of a way whose gathering holds a branch
+(`../protocol/way-file.md`, 4.2; `../draft/ways-recipes.md`, 3) lands
+whole (the user, 2026-11-27): its goals land into its branch, and its
+closer lands that branch into the repository's landing branch once it
+is whole and nothing of it lives. A milestone of no way, or of a way
+whose gathering holds none, is as the sections before say: its goals
+land on their own.
+
+- **Its branch:** `temper/<M>/g<M>` in its project's home, M its
+  number and its tree's root, held by it from its making and made at
+  the landing branch's tip as the hold is taken, as a goal's own is
+  (`forge/branches.md`, 1). Its goals' branches sit beside it,
+  `temper/<M>/g<G>`, each made at its tip.
+- **Its goals land into it:** a goal it gathers holds a branch landing
+  `into = "parent"`, and the goal's closer lands the goal's branch into
+  the milestone's under the goal recipe's rule and gates
+  (`forge/branches-closer.md`, 1; `ways/README.md`, 7). A failed or
+  cancelled goal's work never reaches it.
+- **Caught up by way:** with `catch_up = "after-each-landing"`, temper
+  makes a catch-up into it after each landing into the landing branch,
+  as its delegate, from its branch's making until its closer is made,
+  whole or not (`forge/updates.md`, 1).
+- **Its end:** whole is its maker's `Conclude`, as ever (section 6).
+  Once it is whole and nothing of it lives, jig makes its closer, the
+  goal closer, which settles its branch, lands it whole into the
+  landing branch under the gathering recipe's rule and gates, and
+  reports; the closer's success ends the milestone done, its result the
+  closer's report (`jig/docs/design/domain/tasks/gatherings.md`, 3;
+  `forge/branches-closer.md`, 1). A closer that ends failed or
+  cancelled holds the milestone, an escalation its maker decides: a
+  release makes its closer again, a cancel closes it with its branch
+  kept.
+- **Its outcome** is section 6's: *complete* where it ended done with no
+  goal failed, its branch having landed; *ended* where some failed;
+  *closed* where cancelled.
+- **Its counts and totals** (sections 6 and 7) are its goals' alone:
+  its catch-ups and its closer are its delegates but no goals, counted
+  in none (`jig/docs/design/domain/tasks/gatherings.md`, 3, *What it
+  counts*), live or ended.
+- **Its last landing** (section 8): its goals' landings into its branch
+  set none; its own landing into the landing branch, its closer's land
+  change, sets it, its `goal` the milestone's own number, since that
+  change has no goal.
+- **What reaches its maker:** its closer's questions and its catch-ups',
+  passed to the milestone, reach its maker's inbox as a goal's do
+  (section 5); their holds escalate past it to its maker
+  (`jig/docs/design/domain/tasks/gatherings.md`, 4).
+
+## 13. Open questions
 
 - **A goal's question when a maintainer added it:** it asks the maker,
   not the maintainer who started it. Default: the maker, as the draft

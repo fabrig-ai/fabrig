@@ -59,9 +59,9 @@ comes and lands its branch, and the report carries what the run said
      goal's, held by the goal and not by the closer or the change; its
      landing branch the repository's (`adoption.md`, 12); its words the
      goal's title, the first line of the goal's words, then a blank
-     line and `Draft: PATH`, where the goal's words hold a line
-     `Draft: PATH`, as a goal started from a draft's do, and nothing
-     more where they hold none. CI, the queue, taking the base,
+     line and `Draft: PATH`, PATH the goal's draft as
+     `../goal-provenance.md`, 2 reads it from the goal's words, and
+     nothing more where they name none. CI, the queue, taking the base,
      a conflict's resolution, a CI repair and the after-landing
      verification are what they are for any change, and the step waits
      for the landing's result: at cleared, repaired or not, or, where
@@ -414,6 +414,29 @@ comes and lands its branch, and the report carries what the run said
   `forge.client.poll_max`, as the client's own reads and polls back off
   (skein's `forge/client.md`, sections 4 and 5). A known answer ends the
   run of waits, and a restart starts it again from `backoff`.
+- **A goal landing into its parent's branch** (`../../protocol/way-file.md`,
+  4.2): its base is the branch its parent holds, so its land step lands
+  into that branch, its containment is read against that branch's tip,
+  the tip its close change reads as its landing commit is that
+  branch's, and its catch-up for a close found outdated takes it, its
+  words `Catch goal G up from B at C.`, B that branch's name.
+- **A milestone's closer** (`../milestones.md`, 12): this procedure,
+  made by jig for a gathering holding a branch once it is concluded and
+  nothing of it lives (jig's `domain/tasks/gatherings.md`, 3), the
+  milestone its goal throughout. Its close request names the milestone
+  and each change of its tree whose landing branch is the milestone's,
+  its goals' landings and its catch-ups among them, and its close step's
+  words are `Settle milestone M's status.`; its land step's words the
+  milestone's name, its spec's first line; its catch-up for a close
+  found outdated `Catch milestone M up from main at C.`; a question it
+  passes up `Change C, the milestone's STEP, asks:`, reaching the
+  maker's inbox through the gathering (jig's `domain/tasks/gatherings.md`,
+  4), whose answer comes back as the milestone's. A milestone has no
+  agent: no report note is read, nothing holds the closer before its
+  steps, and its report has no `Asked:`, `Left by the goal:` or finish
+  part. Its report's heading is `Milestone TM: NAME`, then jig's count
+  of its goals' endings, `Concluded: D done, F failed, C cancelled.`,
+  then the parts below.
 
 **The report.** The closer's result, a report in the words of the
 goal's contract, from what the store and the forge already hold, each

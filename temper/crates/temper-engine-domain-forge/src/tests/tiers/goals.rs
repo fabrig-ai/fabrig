@@ -26,6 +26,7 @@ fn hold(d: &mut Domain, goal: u64, branch: &[u8]) {
         Event::Restore {
             record: Stored::Hold(Hold {
                 beside: None,
+                caught_up: None,
                 dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name(branch),

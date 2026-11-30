@@ -320,7 +320,15 @@ pub(crate) fn activation(
     match (&end, result_admitted) {
         (End::FinishedWithFollowups { followups: ResultFollowups::Delegates(batch), .. }, true) => {
             crate::domain::remember_result_followups(domain, &environment.limits, number, batch);
-            crate::domain::make_admitted(domain, environment, crate::Party::Task(number), batch.clone(), bindings, out);
+            crate::domain::make_admitted(
+                domain,
+                environment,
+                crate::Party::Task(number),
+                crate::MakeOrigin::Ordinary(None),
+                batch.clone(),
+                bindings,
+                out,
+            );
         }
         (End::FinishedWithFollowups { followups: ResultFollowups::Proposal(proposal), .. }, true) => {
             crate::proposals::propose_result(domain, environment, (**proposal).clone(), out);

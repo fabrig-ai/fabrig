@@ -14,41 +14,22 @@ pub enum WayKind {
     Agreed,
 }
 
-/// The snapshot's instructions, before its draft and chat provenance.
+/// The snapshot's instructions without provenance.
 #[must_use]
 pub fn words(name: &[u8], slug: &[u8], body: &[u8], kind: WayKind) -> Box<[u8]> {
-    let mut size = name.len();
-    for part in [
-        b"\n\nImplement this draft. First commit it, as it stands, at docs/design/draft/".as_slice(),
-        slug,
-        b".md.\n\n",
-        body,
-        b"\n\n",
-        GOAL_SCOPE,
-    ] {
-        size = size.checked_add(part.len()).expect("draft words fit");
-    }
-    if kind == WayKind::Agreed {
-        size = size.checked_add(1).expect("separator fits").checked_add(GOAL_AGREED.len()).expect("agreed words fit");
-    }
-    let mut words = Writer::new(size);
-    for part in [
+    let path = path(slug);
+    let agreement: &[u8] = if kind == WayKind::Agreed { b"\n" } else { b"" };
+    let agreed = if kind == WayKind::Agreed { GOAL_AGREED } else { b"" };
+    super::super::start_goal::with_words(
         name,
-        b"\n\nImplement this draft. First commit it, as it stands, at docs/design/draft/",
-        slug,
-        b".md.\n\n",
-        body,
-        b"\n\n",
-        GOAL_SCOPE,
-    ] {
-        words.put(part).expect("measured draft words");
-    }
-    if kind == WayKind::Agreed {
-        words.put(b"\n").expect("measured separator");
-        words.put(GOAL_AGREED).expect("measured agreement");
-    }
-    words.finish()
+        None,
+        None,
+        &[COMMIT_DRAFT, &path, b".\n\n", body, b"\n\n", GOAL_SCOPE, agreement, agreed],
+        false,
+    )
 }
+
+const COMMIT_DRAFT: &[u8] = b"Implement this draft. First commit it, as it stands, at ";
 
 #[must_use]
 pub fn path(slug: &[u8]) -> Box<[u8]> {
@@ -66,35 +47,13 @@ pub fn path(slug: &[u8]) -> Box<[u8]> {
 }
 
 pub(crate) fn snapshot(name: &[u8], path: &[u8], body: &[u8], chat: Option<u64>) -> Box<[u8]> {
-    let slug = super::super::goal::file_of(path);
-    let slug = slug.strip_suffix(b".md").unwrap_or(slug);
-    let words = words(name, slug, body, WayKind::TaskByTask);
-    let mut size = words
-        .len()
-        .checked_add(b"\nDraft: ".len())
-        .expect("draft separator fits")
-        .checked_add(path.len())
-        .expect("draft provenance fits");
-    let chat = match chat {
-        Some(number) => Some(skein_lib::Decimal::of(number)),
-        None => None,
-    };
-    if let Some(chat) = &chat {
-        size = size
-            .checked_add(b"\nChat: T".len())
-            .expect("chat separator fits")
-            .checked_add(chat.as_bytes().len())
-            .expect("chat provenance fits");
-    }
-    let mut writer = Writer::new(size);
-    for part in [words.as_ref(), b"\nDraft: ", path] {
-        writer.put(part).expect("measured provenance");
-    }
-    if let Some(chat) = chat {
-        writer.put(b"\nChat: T").expect("measured chat");
-        writer.put(chat.as_bytes()).expect("measured chat number");
-    }
-    writer.finish()
+    super::super::start_goal::with_words(
+        name,
+        Some(path),
+        chat,
+        &[COMMIT_DRAFT, path, b".\n\n", body, b"\n\n", GOAL_SCOPE],
+        false,
+    )
 }
 
 /// Supply the shared sheet's project facts at its page boundary.

@@ -175,37 +175,65 @@ fn gate_charter(
     separate: bool,
 ) -> Option<WayCharter> {
     if let Some(reviewer) = reviewer
-        && copies_reviewer(&selected, reviewer, set, separate)
+        && copies_reviewer(&selected, &ReviewerWords::of(reviewer), charter_files(set), separate)
     {
         return Some(WayCharter::Deployment(reviewer.number));
     }
     charter(core, task, selected)
 }
 
+pub(crate) struct ReviewerWords<'a> {
+    pub name: Option<&'a [u8]>,
+    pub instructions: &'a [u8],
+    pub parts: &'a [jig_domain_core_vocabulary::CharterPart],
+}
+
+impl ReviewerWords<'_> {
+    pub(crate) fn of(charter: &Charter) -> ReviewerWords<'_> {
+        ReviewerWords {
+            name: charter.name.as_deref(),
+            instructions: &charter.policy.instructions,
+            parts: &charter.parts,
+        }
+    }
+}
+
+pub(crate) fn charter_files(set: Option<&ProjectCharters>) -> &[ProjectCharter] {
+    match set {
+        Some(set) => &set.charters,
+        None => &[],
+    }
+}
+
 /// Compare the words as a project file binds them (temper/docs/design/domain/ways/README.md, 5 and 7).
 pub(crate) fn copies_reviewer(
     selected: &dir::GateCharter,
-    reviewer: &Charter,
-    set: Option<&ProjectCharters>,
+    reviewer: &ReviewerWords<'_>,
+    charters: &[ProjectCharter],
     separate: bool,
 ) -> bool {
     if separate || selected.scope != dir::CharterScope::Project {
         return false;
     }
-    let Some(set) = set else { return false };
-    let Some(project) = project_charter(set, &selected.name) else { return false };
-    if reviewer.name.as_deref() != Some(&project.settings)
-        || trim_outer_lfs(&reviewer.policy.instructions) != project.instructions.as_ref()
-        || reviewer.parts.len() != project.parts.len()
-    {
-        return false;
-    }
-    for (deployment, project) in reviewer.parts.iter().zip(project.parts.iter()) {
-        if deployment.on != project.on || trim_outer_lfs(&deployment.instructions) != project.instructions.as_ref() {
+    for project in charters {
+        if project.name != selected.name {
+            continue;
+        }
+        if reviewer.name != Some(&project.settings)
+            || trim_outer_lfs(reviewer.instructions) != project.instructions.as_ref()
+            || reviewer.parts.len() != project.parts.len()
+        {
             return false;
         }
+        for (deployment, project) in reviewer.parts.iter().zip(&project.parts) {
+            if deployment.on != project.on || trim_outer_lfs(&deployment.instructions) != project.instructions.as_ref()
+            {
+                return false;
+            }
+        }
+        return true;
     }
-    true
+    false
 }
 
 // Match the project charter reader's trimming, not whitespace normalization.

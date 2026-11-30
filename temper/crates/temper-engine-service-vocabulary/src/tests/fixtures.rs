@@ -202,6 +202,7 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         recipe: None,
         recipe_counts: Box::new([]),
         concluded: None,
+        application_delegate: false,
         session: None,
         talk: None,
         activation_open: false,
