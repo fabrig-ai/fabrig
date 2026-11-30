@@ -30,9 +30,10 @@ landing, `landing-members.md`'s.
   cancelled one ends, withdraws its unsent writes and settles those in
   flight.
 - **At start** (section 6): a live row whose task jig doesn't hold is
-  ended by the forge, a merge of unknown outcome read back first once
-  its repository is read afresh; every other live landing is checked by
-  its first step on fresh facts.
+  ended by the forge, its writes in the outbox settled first, then a
+  merge of unknown outcome read back once its repository is read
+  afresh; every other live landing is checked by its first step on
+  fresh facts.
 
 ## 2. The check
 
@@ -223,19 +224,44 @@ this case takes in:
   (`landing-members.md`, 3), as the turn records it; then it ends as
   above. A squashed member's pull request is not recorded merged: that
   write is its gone task's (section 9).
-- **With an entry in its outbox,** the link pass refuses it, as before
-  (`landing-forming.md`, 4, *What it still refuses*).
+- **With writes in its outbox** (2026-11-30), entries its task wrote,
+  unsent, held or sent with no outcome kept: its ending waits, keeping
+  its train, until they have settled, and only then is it judged by the
+  two bullets above. So a crash between a landing's write and its
+  outcome never refuses the next start, and what that write may have
+  landed is read back before the row ends:
+  - **Each is withdrawn** once the forge's client has restored its
+    outbox (`skein/docs/design/forge/client-effects.md`, 1.2,
+    *Withdrawal*): one never sent ends withdrawn at once; one sent is
+    never sent again and ends as what was sent settles, made where its
+    find finds it, else withdrawn. A merge the forge's queue holds is
+    the queue's and ends as the queue decides (its 1.7). A held entry,
+    awaiting a person's remake, is settled not made, as a closing
+    settles one (`forge/room.md`, 2).
+  - **An outcome settles its entry alone:** no task steps for it, and
+    the row keeps nothing of it but the entry's leaving, so a merge its
+    withdrawal found made is recorded by the readback, from the tip that
+    holds it, once (the bullet above). The start's links accept these
+    entries as the row's while it settles them.
+  - **Through an outage** the entries wait as any entry does, each
+    found or settled once the forge answers, and the row keeps its train
+    meanwhile.
 - **Unstored:** a restart before a deferred ending finds the row
-  taskless again and starts over.
+  taskless again and starts over, with whatever of its entries is still
+  in the outbox.
 - **Logged,** a warning each, `L`, `BRANCH`, `F/R` and the changes as
-  `landing-forming.md`, 3 names them; the clause for changes landed by
-  the readback, and the one for changes that wait again, are dropped
-  where they name none, and the last is added only where a squashed
-  member landed:
+  `landing-forming.md`, 3 names them, `E1, E2` the entries settled, by
+  number, in their order; the clause for entries settled, the one for
+  changes landed by the readback, and the one for changes that wait
+  again, are dropped where they name none, `and reading back its merge`
+  is added only where it read one back, and the last clause only where
+  a squashed member landed:
 
   ```
   BINARY serve: warning: landing L into BRANCH of repository F/R has no task: ended; its changes C1, C2 wait again
   BINARY serve: warning: landing L into BRANCH of repository F/R has no task: ended after reading back its merge; changes C1, C2 landed; its changes C3 wait again; the pull requests of changes C2 are not recorded merged
+  BINARY serve: warning: landing L into BRANCH of repository F/R has no task: ended after settling its outbox entries E1, E2; its changes C1, C2 wait again
+  BINARY serve: warning: landing L into BRANCH of repository F/R has no task: ended after settling its outbox entries E1 and reading back its merge; changes C1 landed; its changes C2 wait again
   ```
 
 ## 7. In the store and on the wires
@@ -278,7 +304,9 @@ Focused and fuzzy suites only.
   a member stopped by a party named by that party's number;
   each wake of section 4 in the decision that saves its cause; each
   ending's settling of section 5, the failed one's included; and the
-  start's cases of 6.2, from stores holding such rows.
+  start's cases of 6.2, from stores holding such rows, among them a
+  row with an unsent entry and one at its turn with its merge sent and
+  no outcome kept, found made and not.
 
 ## 9. Later
 
