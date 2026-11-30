@@ -113,7 +113,9 @@ fn judged_by_the_engine(stored: &w::ProjectAreas, items: &List<c::SettingItem>) 
     };
     let judged = forge.judge_settings(&bounds, core::slice::from_ref(&asked));
     let Some(s::Judged::Accept { .. }) = judged.first() else { panic!("{judged:?}") };
-    let core = jig_test_profile::new_core(jig_test_profile::config(7).core, &jig_test_profile::limits().core).unwrap();
+    // The core's handoff needs no roster or task facts for a numbered charter owner.
+    let core =
+        jig_domain_contract::settings::Facts::rules_only(REVISION, jig_test_profile::config(7).core.defaults.rules);
     // The engine checks the file's words and the owner after judging kind 14's shape.
     assert_eq!(
         temper_engine_domain_translate::project_settings::owner_refusal_words(&core, &forge, &bounds, &asked, true),
