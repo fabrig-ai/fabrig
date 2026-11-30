@@ -4132,7 +4132,7 @@ fn jig_admission_refuses_a_procedures_producer_beyond_its_creators_kinds() {
         authority::check_batch(&domain.engine.core().authority, &ask, &mut why).answer,
         authority::Answer::Propose
     );
-    let Some(authority::Finding::Authority { source: authority::Source::Task, lacks }) = why.pop() else {
+    let Some(authority::Finding::Authority { source: authority::Source::Task, lacks, .. }) = why.pop() else {
         panic!("the procedure's producer exceeds its creator's delegation kinds");
     };
     assert!(lacks.executors);

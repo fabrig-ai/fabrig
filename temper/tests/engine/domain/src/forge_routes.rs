@@ -2860,6 +2860,17 @@ impl World {
         self.restart_domain(crate::oracle::config::copy(&self.restart_config), true);
     }
 
+    /// Restart a release over the same store and peers, changing only its rules,
+    /// policy 1 and brought list. The existing project's policy stays in the store.
+    pub fn restart_with_delegation_defaults(&mut self, defaults: &jig_domain_core::settings::Defaults) {
+        let mut config = crate::oracle::config::copy(&self.restart_config);
+        config.core.defaults.rules = defaults.rules.clone();
+        config.core.defaults.brought.clone_from(&defaults.brought);
+        let policy = defaults.policies.get(&1).expect("stock policy 1");
+        config.core.defaults.policies.insert(1, policy.clone()).expect("stock policy 1 fits");
+        self.restart_domain(config, true);
+    }
+
     /// Crash at a tick boundary, not a drained cut (draft/reconciling-start.md, 7).
     /// The independent forge keeps running; only this process's reply rights and
     /// uncommitted store work are lost. Hosted worker attempts survive as on `restart_same`.
@@ -4853,11 +4864,15 @@ impl World {
         // Start the cold open before draining its terminals and the queued reconnects.
         self.send(engine::Event::Restart { pending: self.store.pending_generation });
         self.oracle_settle();
-        snapshot.compare_rows_after_restart(&self.store.rows).unwrap_or_else(|finding| panic!("{finding}"));
+        let delegation = crate::oracle::RestartDelegation::from_config(&self.restart_config, &self.env.limits);
+        snapshot.compare_rows_after_restart(&self.store.rows, delegation).unwrap_or_else(|finding| panic!("{finding}"));
         crate::oracle::compare_forges(forges, self.root.forges()).unwrap_or_else(|finding| panic!("{finding}"));
         for (index, (sign_in, read)) in snapshot.queries.iter().enumerate() {
             let answer = self.oracle_read(*sign_in, read.clone());
-            snapshot.compare_answer(index, answer).unwrap_or_else(|finding| panic!("{finding}"));
+            let delegation = crate::oracle::RestartDelegation::from_config(&self.restart_config, &self.env.limits);
+            snapshot
+                .compare_answer_after_restart(index, answer, delegation)
+                .unwrap_or_else(|finding| panic!("{finding}"));
         }
         for ((sign_in, project, subject), before) in subjects.iter().zip(documents) {
             let after = self.oracle_document(*sign_in, *project, *subject);

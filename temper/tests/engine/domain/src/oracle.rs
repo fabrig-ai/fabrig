@@ -11,11 +11,14 @@ pub mod config;
 pub mod durable;
 
 use crate::direct::Driver;
+use jig_domain_authority::Executor;
 use jig_domain_core::{
     self as core,
+    documents::{Document, PhaseLine},
     reads::{Answer, Read},
 };
 use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use std::{borrow::Cow, collections::BTreeMap};
 use temper_engine_domain::{self as engine, Delivery, Key, Record};
@@ -90,15 +93,23 @@ impl Snapshot {
     }
 
     pub fn compare_rows(&self, rows: &BTreeMap<Key, Record>) -> Result<(), String> {
-        self.compare_inventory(rows, false)
+        self.compare_inventory(rows, None)
     }
 
-    /// Check the settled inventory after startup has made its fresh observations.
-    pub fn compare_rows_after_restart(&self, rows: &BTreeMap<Key, Record>) -> Result<(), String> {
-        self.compare_inventory(rows, true)
+    /// Check the settled inventory after startup has observed the forge and brought delegation.
+    pub fn compare_rows_after_restart(
+        &self,
+        rows: &BTreeMap<Key, Record>,
+        delegation: RestartDelegation<'_>,
+    ) -> Result<(), String> {
+        self.compare_inventory(rows, Some(delegation))
     }
 
-    fn compare_inventory(&self, rows: &BTreeMap<Key, Record>, restarted: bool) -> Result<(), String> {
+    fn compare_inventory(
+        &self,
+        rows: &BTreeMap<Key, Record>,
+        restart: Option<RestartDelegation<'_>>,
+    ) -> Result<(), String> {
         // Walk both sorted maps once. Report a difference in the saved keys
         // before reporting a newly present key, as in the restart oracle.
         let mut afters = rows.iter().peekable();
@@ -112,7 +123,12 @@ impl Snapshot {
                 }
             }
             let after = afters.next_if(|(after_key, _)| *after_key == key).map(|(_, row)| row);
-            if after == Some(before) || restarted && startup_observed_temper_tree(before, after) {
+            if after == Some(before)
+                || restart.is_some_and(|delegation| {
+                    startup_observed_temper_tree(before, after)
+                        || after.is_some_and(|after| delegation.brought_row(before, after))
+                })
+            {
                 continue;
             }
             let before = retained(key, before, self.wall);
@@ -130,6 +146,15 @@ impl Snapshot {
     }
 
     pub fn compare_answer(&self, index: usize, answer: Answer) -> Result<(), String> {
+        self.compare_answer_after_restart(index, answer, RestartDelegation::default())
+    }
+
+    pub fn compare_answer_after_restart(
+        &self,
+        index: usize,
+        answer: Answer,
+        delegation: RestartDelegation<'_>,
+    ) -> Result<(), String> {
         let before = &self.answers[index];
         // Exact equality also implies equality under the pair's durable projection.
         if *before == answer {
@@ -138,7 +163,7 @@ impl Snapshot {
         let mut before = before.clone();
         let mut after = answer;
         durable::answers(&mut before, &mut after);
-        if before == after {
+        if before == after || delegation.brought_answer(&before, &after) {
             return Ok(());
         }
         let (sign_in, read) = &self.queries[index];
@@ -146,6 +171,86 @@ impl Snapshot {
             "assertion `left == right` failed: restart oracle document {read:?}, sign-in {sign_in}, field {}\n  left: {before:?}\n right: {after:?}",
             difference(&format!("{before:#?}"), &format!("{after:#?}"))
         ))
+    }
+}
+
+/// The allowance for startup's live task delegation (jig/docs/design/domain/engine/settings-store.md, 1).
+#[derive(Clone, Copy, Default)]
+pub struct RestartDelegation<'a> {
+    brought: &'a [Executor],
+    executor_kinds: u32,
+}
+
+impl<'a> RestartDelegation<'a> {
+    #[must_use]
+    pub fn from_config(config: &'a engine::Config, limits: &engine::Limits) -> Self {
+        Self { brought: &config.core.defaults.brought, executor_kinds: limits.tasks.executor_kinds }
+    }
+
+    fn appended(self, before: &[tasks::AuthorityExecutor], after: &[tasks::AuthorityExecutor]) -> bool {
+        if before.is_empty() || after.len() <= before.len() || after.len() > skein_lib::usize_of(self.executor_kinds) {
+            return false;
+        }
+        let Some(added) = after.strip_prefix(before) else { return false };
+        // Ceilings and the creator can exclude entries. The remaining additions
+        // must be distinct, new to the task, and in release order.
+        let mut brought = self.brought.iter().copied();
+        added.iter().enumerate().all(|(index, &kind)| {
+            !before.contains(&kind)
+                && !added[..index].contains(&kind)
+                && brought.any(|executor| task_kind(executor) == kind)
+        })
+    }
+
+    fn brought_row(self, before: &Record, after: &Record) -> bool {
+        use tasks::Stored::{Live, LiveCold};
+        let (Record::Core(core::Record::Tasks(before)), Record::Core(core::Record::Tasks(after))) = (before, after)
+        else {
+            return false;
+        };
+        match (before, after) {
+            (Live(left), Live(right))
+                if left.project != people::DEPLOYMENT
+                    && !matches!(left.phase, tasks::Phase::Ended(_))
+                    && self.appended(&left.authority.delegation.kinds, &right.authority.delegation.kinds) =>
+            {
+                let mut restored = right.as_ref().clone();
+                restored.authority.delegation.kinds.clone_from(&left.authority.delegation.kinds);
+                left.as_ref() == &restored
+            }
+            (LiveCold { authority: left, .. }, LiveCold { authority: right, .. })
+                if self.appended(&left.delegation.kinds, &right.delegation.kinds) =>
+            {
+                let mut restored = after.clone();
+                let LiveCold { authority, .. } = &mut restored else { unreachable!() };
+                authority.delegation.kinds.clone_from(&left.delegation.kinds);
+                before == &restored
+            }
+            _ => false,
+        }
+    }
+
+    fn brought_answer(self, before: &Answer, after: &Answer) -> bool {
+        if let (Answer::Document(left), Answer::Document(right)) = (before, after)
+            && let (Document::Task(left), Document::Task(right)) = (left.as_ref(), right.as_ref())
+            && left.project != people::DEPLOYMENT
+            && !matches!(left.chip.phase, PhaseLine::Ended)
+            && self.appended(left.authority.executors.as_slice(), right.authority.executors.as_slice())
+        {
+            let mut restored = right.clone();
+            restored.authority.executors.truncate(left.authority.executors.len());
+            return left == &restored;
+        }
+        false
+    }
+}
+
+fn task_kind(executor: Executor) -> tasks::AuthorityExecutor {
+    match executor {
+        Executor::Charter(number) => tasks::AuthorityExecutor::Charter(number),
+        Executor::Procedure(number) => tasks::AuthorityExecutor::Procedure(number),
+        Executor::Role(number) => tasks::AuthorityExecutor::Role(number),
+        Executor::Job(number) => tasks::AuthorityExecutor::Job(number),
     }
 }
 
@@ -310,14 +415,16 @@ impl Driver {
         self.period_sent = true;
         self.ends.restarted(self.env.now);
         self.oracle_settle();
-        snapshot.compare_rows_after_restart(&self.store.rows)?;
+        let delegation = RestartDelegation::from_config(&self.restart_config, &self.env.limits);
+        snapshot.compare_rows_after_restart(&self.store.rows, delegation)?;
         compare_forges(forges, self.root.forges())?;
         for (index, (sign_in, read)) in snapshot.queries.iter().enumerate() {
             let answer = self.oracle_read(*sign_in, read);
             if let Some(observation) = &mut observation {
                 observation.after.push(answer.clone());
             }
-            snapshot.compare_answer(index, answer)?;
+            let delegation = RestartDelegation::from_config(&self.restart_config, &self.env.limits);
+            snapshot.compare_answer_after_restart(index, answer, delegation)?;
         }
         for ((sign_in, project, subject), before) in subjects.iter().zip(documents) {
             let after = self.oracle_document(*sign_in, *project, *subject);
@@ -593,7 +700,6 @@ impl Drop for Driver {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jig_domain_tasks as tasks;
 
     #[test]
     fn closing_twice_keeps_the_first_cold_readback() {
@@ -617,6 +723,94 @@ mod tests {
         let finding = snapshot.compare_answer(0, Answer::None(core::reads::Why::Gone)).expect_err("changed readback");
         assert!(finding.contains("restart oracle document Result { task: 7 }, sign-in 42, field"), "{finding}");
         assert!(finding.contains("Unknown") && finding.contains("Gone"), "{finding}");
+    }
+
+    #[test]
+    fn only_brought_kinds_can_differ_in_live_and_cold_task_rows() {
+        use tasks::AuthorityExecutor::{Charter, Job};
+
+        let (driver, assignment) = Driver::chat();
+        let brought = RestartDelegation { brought: &[Executor::Job(5), Executor::Job(6)], executor_kinds: 4 };
+        let held = [Charter(1), Charter(2)];
+        for task_key in [tasks::Key::Live(assignment.task), tasks::Key::LiveCold(assignment.task)] {
+            let key = Key::Core(core::Key::Tasks(task_key));
+            let label = format!("restart oracle row {key:?}, field");
+            let row = |kinds: &[tasks::AuthorityExecutor], another_field: bool| {
+                let mut row = driver.store.rows[&key].clone();
+                let authority = match &mut row {
+                    Record::Core(core::Record::Tasks(tasks::Stored::Live(task))) => &mut task.authority,
+                    Record::Core(core::Record::Tasks(tasks::Stored::LiveCold { authority, .. })) => authority,
+                    _ => panic!("expected a live or cold task row"),
+                };
+                authority.delegation.kinds = kinds.into();
+                if another_field {
+                    authority.delegation.depth += 1;
+                }
+                BTreeMap::from([(key.clone(), row)])
+            };
+            let before = row(&held, false);
+            let snapshot = Snapshot::new(&before, driver.env.wall);
+            let after = row(&[Charter(1), Charter(2), Job(5)], false);
+            assert_eq!(snapshot.compare_rows_after_restart(&after, brought), Ok(()));
+            assert!(snapshot.compare_rows(&after).expect_err("startup has not run").contains(&label));
+
+            let cases: &[(&str, &[tasks::AuthorityExecutor], bool)] = &[
+                ("not brought", &[Charter(1), Charter(2), Job(7)], false),
+                ("another field", &[Charter(1), Charter(2), Job(5)], true),
+                ("removal", &[Charter(1), Job(5)], false),
+                ("reordered prefix", &[Charter(2), Charter(1), Job(5)], false),
+                ("reordered gains", &[Charter(1), Charter(2), Job(6), Job(5)], false),
+                ("duplicate gain", &[Charter(1), Charter(2), Job(5), Job(5)], false),
+            ];
+            for &(name, kinds, another_field) in cases {
+                let finding = snapshot.compare_rows_after_restart(&row(kinds, another_field), brought).expect_err(name);
+                assert!(finding.contains(&label), "{name}: {finding}");
+            }
+            assert!(
+                snapshot
+                    .compare_rows_after_restart(&after, RestartDelegation { executor_kinds: 2, ..brought })
+                    .is_err()
+            );
+            assert!(
+                Snapshot::new(&row(&[], false), driver.env.wall)
+                    .compare_rows_after_restart(&row(&[Job(5)], false), brought)
+                    .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn only_brought_kinds_can_differ_in_a_task_answer() {
+        use tasks::AuthorityExecutor::{Charter, Job};
+
+        let (mut driver, assignment) = Driver::chat();
+        let sign_in = driver.session();
+        let read = Read::Task { task: assignment.task };
+        let Answer::Document(document) = driver.oracle_read(sign_in, &read) else { panic!("task answer") };
+        let Document::Task(task) = *document else { panic!("task document") };
+        let answer = |kinds: &[tasks::AuthorityExecutor], another_field: bool| {
+            let mut task = task.clone();
+            task.authority.executors = skein_lib::List::with_capacity(2);
+            for &kind in kinds {
+                task.authority.executors.push(kind).expect("fits the document");
+            }
+            if another_field {
+                task.spec_revision += 1;
+            }
+            Answer::Document(Box::new(Document::Task(task)))
+        };
+        let mut snapshot = Snapshot::new(&BTreeMap::new(), driver.env.wall);
+        let label = format!("restart oracle document {read:?}, sign-in {sign_in}, field");
+        snapshot.queries.push((sign_in, read));
+        snapshot.answers.push(answer(&[Charter(1)], false));
+        let brought = RestartDelegation { brought: &[Executor::Job(5)], executor_kinds: 2 };
+        assert_eq!(snapshot.compare_answer_after_restart(0, answer(&[Charter(1), Job(5)], false), brought), Ok(()));
+        for (kinds, another_field) in [([Charter(1), Job(6)], false), ([Charter(1), Job(5)], true)] {
+            let finding = snapshot
+                .compare_answer_after_restart(0, answer(&kinds, another_field), brought)
+                .expect_err("unexpected answer change");
+            assert!(finding.contains(&label), "{finding}");
+        }
     }
 
     #[test]

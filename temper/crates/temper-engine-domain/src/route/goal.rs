@@ -379,7 +379,7 @@ pub(crate) fn request_words(
 
 pub(crate) fn ready(domain: &mut Domain, env: &Env<Limits>, read: crate::boundary::GoalWords) {
     let to = skein_lib::ReplyTo::new(read.to);
-    let result = match domain.engine.core().tasks.delegation(read.key.task) {
+    let result = match domain.engine.handed_down(read.key.task) {
         Some(context) => member(
             domain,
             env,

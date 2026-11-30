@@ -125,7 +125,14 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
   milestone's tasks have left less one, its task document's `tasks_left`
   (jig's `client/domain/contract/documents.md`, 1), and none where its
   depth is zero; its deadline no later than the milestone's where it has
-  one. jig counts every task the milestone's subtree makes against its
+  one. Its delegation's kinds are the offer's. The offer is read from
+  the role as it stands, and a role never holds more than the ceilings
+  over it. So a milestone made before an owner narrowed the rules or
+  the policy still takes a new goal, though the milestone itself keeps
+  the executor in its stored delegation. A goal a task composes into a
+  milestone from its own authority reads that authority through
+  `Core::handed_down` (jig's `domain/authority.md`, section 6,
+  *Effective authority*). jig counts every task the milestone's subtree makes against its
   allowance, reserving none, and admits a delegate whose tasks and one
   more fit what is left (jig's `domain/authority.md`, 5), so a goal
   narrowed to what is left less one leaves the next goal room, each

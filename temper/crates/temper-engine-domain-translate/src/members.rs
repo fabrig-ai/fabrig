@@ -248,7 +248,7 @@ fn authority(
             };
             let mut deadline_task = None;
             if let Some(task) = parent {
-                let parent = parent_authority(domain.tasks(), task)?;
+                let parent = parent_authority(engine.handed_down(task))?;
                 offered.delegation.depth = offered.delegation.depth.min(parent.delegation.depth);
                 offered.delegation.tasks = offered.delegation.tasks.min(parent.delegation.tasks);
                 // Jig checks a party delegate against both. Only a given deadline takes this bound.
@@ -261,14 +261,14 @@ fn authority(
             }
             (offered, deadline_task)
         }
-        Requester::Task(task) => (parent_authority(domain.tasks(), task)?, Some(task)),
+        Requester::Task(task) => (parent_authority(engine.handed_down(task))?, Some(task)),
     };
     let budget = budget(&mut authority, recipe, call.values.budget);
     Ok((authority, budget, deadline_task))
 }
 
-fn parent_authority(tasks: &tasks::Domain, task: u64) -> Result<tasks::Authority, Refusal> {
-    let Some(context) = tasks.delegation(task) else { return Err(Refusal::Core(people::Refusal::Unknown)) };
+fn parent_authority(context: Option<tasks::DelegationContext>) -> Result<tasks::Authority, Refusal> {
+    let Some(context) = context else { return Err(Refusal::Core(people::Refusal::Unknown)) };
     let mut authority = context.authority;
     authority.delegation.tasks = authority.delegation.tasks.min(context.tasks_left);
     Ok(authority)
