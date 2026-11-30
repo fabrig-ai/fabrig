@@ -164,8 +164,11 @@ train passes over the unit (`landing.md`, 4.1).
   first: the live ones and the ended ones that still follow a run for a
   receipt or have an entry in the outbox; it is behind the oldest of
   them whose task lives. Refused by jig, a `step` wait naming the
-  refused make and the train's next try at its retry, with no deadline,
-  since the deployment's room is no member's to bound. So the waits
+  refused make and the train's next try at its retry, bounded by the
+  step figure, at which the change is held (`forge/waits.md`, 4): the
+  next try is a wake, not a bound, and a refusal that outlasts the
+  figure is a stopped train each waiting change's holder hears of, with
+  jig's reason. So the waits
   read and a change's `task show` say when the train is tried again
   (`../draft/bounded-waits.md`, 9); jig's words are `landing list`'s,
   since a wait's record names things by number alone.
@@ -225,11 +228,12 @@ the start's link pass refused that store, a hold linking a missing task.
   before `missing_link` judges the restored rows (`temper-engine-domain`'s
   `Work::ForgeRestored`):
   - **A live landing jig holds no task for,** its phase neither landed
-    nor cancelled, its outbox holding no entry, and jig's tasks holding
+    nor cancelled, and jig's tasks holding
     no task by its number, whether jig never made its task or its task
     has gone, is ended as `landing-liveness.md`, 6.2 ends it: as a
     cancelled landing ends (`landing.md`, 4.2), its row kept ended and
-    yielding its place, a merge of unknown outcome read back first. Each
+    yielding its place, its writes in the outbox settled and a merge of
+    unknown outcome read back first. Each
     member's change in it is ready, in no landing, keeping its place,
     unless it is recorded landed. A landing that never stepped writes
     nothing to the landing history.
@@ -249,9 +253,10 @@ the start's link pass refused that store, a hold linking a missing task.
     A landing row with no members, which forming never writes, names no
     repository: it is ended like the rest, without a line.
 - **What it still refuses:** every other link the pass judges, as
-  before: anything a task jig holds names, a hold a live writer names, a
-  live landing with an entry in its outbox, and every other family's
-  links.
+  before: anything a task jig holds names, a hold a live writer names,
+  and every other family's links. A taskless landing's entries in the
+  outbox are its row's, which settles them (`landing-liveness.md`,
+  6.2); they refuse nothing.
 - **Its writes are the start's,** in the link pass's commit, before the
   sweep and the switch, as jig's start repairs its projections there
   (jig's `domain/engine/restart.md`), so a second start finds nothing to
