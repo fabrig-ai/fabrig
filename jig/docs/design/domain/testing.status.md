@@ -22,6 +22,15 @@ and world-cost work.
   Its second cut is the last removal, and fuzzy retains every cut with the
   same recovery checks. No reason for the first cut's substitution is
   recorded; the named removal remains required.
+- **Not yet:**
+  5.1, 5.2: the kit plays jig's peers itself, its `Application` seven
+  functions, and jig's test root's world runs on it.
+  [in flight: change 27130]
+  5.1, 5.2: `ops`'s inline and joint worlds run on the kit.
+  [in flight: change 27134]
+  5.1, 5.2: temper's world runs on the kit. [in flight: change 27135]
+  5.2: one `Application`, one harness and one store trait; the old
+  harness gone. [in flight: change 27138]
 - **Departs:** 3: the brief and notes worlds do not check the heap at each
   iteration as section 2 requires. Their suite entry points install the
   counting allocator and their fuzzy exercises use seeds, but
