@@ -4,17 +4,6 @@
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
-- **Not yet:** 4: a fault at a change's own head repairs whatever the
-  base's tip holds, and a fault at a turn's candidate holds every covered
-  member with no repair: the tree below is never judged and no suspect
-  is searched [in flight: change 27020].
-- **Not yet:** 5: `temper_dir_sign_off` is off by default, refused
-  where no owner can sign, and asked of every forge where it is on
-  [in flight: change 27021].
-- **Not yet:** 5: the sign-off covers what the check covers alone: a
-  change touching `.temper/`, hooks among them, in a project whose tips
-  hold no method compares nothing and waits for no owner
-  [in flight: change 27036].
 
 - **Design departs:** 2: a home without method is not watched for moves; a
   first `.temper/ways.toml` added from outside temper is read at the next
