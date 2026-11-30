@@ -58,8 +58,12 @@ enum Ask { ... documents: DocumentsEnd }
   `Landing`. The engine answers `kept` once the decision
   settling it is committed, and `unadmitted` with words where the
   attempt isn't its task's live one or has no documents push awaiting
-  its end. Asked again after a lost answer, the same outcome of the
-  attempt's last told push is answered `kept` again, deciding nothing.
+  its end. Asked again after a lost answer, the attempt's last told
+  push is answered `kept` again, deciding nothing: `landed` at its
+  commit once confirmed, `moved` once refused, and `explained` or
+  `failed` whatever its read has since settled. A push told `explained`
+  or `failed` keeps its entry *sent* for its read; a lost attempt's
+  untold push turns *uncertain* (`README.md`, 4, *Settled*).
 - **The engine's side** asks the run's step-7 save for every run whose
   item is writable, whatever its saving policy, so the save as it ends
   is made.

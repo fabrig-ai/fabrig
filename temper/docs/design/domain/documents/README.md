@@ -156,8 +156,11 @@ the forges were checked for.
   any other failure may still have reached the forge, so a fresh read of
   the ref's tip (skein's `forge/vocabulary.md`, 1.2, `Ref`) settles it,
   as a branch push's entries are settled once their attempt has
-  answered (`../forge/writes.md`, 3). A lost attempt's documents push is
-  *uncertain* and settled by such reads, as a branch's is. The engine
+  answered (`../forge/writes.md`, 3): its entry is kept *sent* until
+  that read, through restarts, and a tip without the commit, or none for
+  a first save, refuses it. A lost attempt's documents push is
+  *uncertain* and settled by such reads, as a branch's is; the two
+  states keep the two rules apart, with nothing else stored. The engine
   admits no other push from an attempt whose documents push is
   admitted and not yet told, its words `its documents' save hasn't
   said how it ended`. Why the worker tells it: the order below needs the
@@ -215,6 +218,10 @@ the forges were checked for.
   C1 and C2 12 hex digits, the files in name order, each `added`,
   `changed` or `removed`, then a blank line and the diff the save's ask
   carried, a cut ending `[N bytes cut]`. A task that ended hears none.
+  Each correction is its own news, naming its own commits; news of one
+  subscription merges with its news still unread
+  (`jig/docs/design/domain/tasks/messages.md`, 2), so a task that hadn't
+  read one hears the newer alone, its `from` commit showing the gap.
   This is how a coordinator's corrected shape reaches its changes today,
   by its words, carried by code.
 
