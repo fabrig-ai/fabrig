@@ -1660,11 +1660,7 @@ fn configure_project_needs(
     if let Some(project) = &pages.needs.project {
         let latest = project.latest(client);
         if let Some(goals) = &mut pages.goals {
-            let selection = match latest {
-                Some(inbox) => inbox.selection.as_ref(),
-                None => None,
-            };
-            goals.project_needs(project.ended || latest.is_some(), selection);
+            goals.project_needs(project.ended, latest);
         }
         if !pages.launchpad && pages.home.is_some() && pages.inbox.is_none() {
             let mut inbox = inbox::Inbox::for_project(project, pages.next, &env.limits);
