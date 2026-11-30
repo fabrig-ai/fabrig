@@ -278,3 +278,16 @@ pub struct Reading<A: Application + ?Sized> {
   intents, from `end`) through its typed intake before the root steps
   `event`. `domain` is read only: temper's protocol reads its root's
   state as its service does. A story never gives a terminal itself.
+- **A call of jig's own tools, by its bytes** (2026-11-30, for `ops`'s
+  stories delegating and proposing batches the canned calls can't carry:
+  procedures with connector, parameters and authority, mixed batches):
+  `jig_fake_workers::Call::Tool { tool: Box<[u8]>, input: Box<[u8]> }`, a
+  jig tool's name and its JSON input. The kit decodes it itself with
+  `jig_protocol_tools::decode` (testing.md 5.1: a call that is one of jig's
+  operations or reads the kit makes itself, decoded) and plays the decoded
+  operation or read exactly as it plays the semantic calls: its typed
+  intake, the run act's evidence, the same call-answer correlation. A
+  decode problem is answered as the tool's error (`jig_protocol_tools::problem`);
+  a tool that isn't jig's is the script's fault, a panic naming it.
+  `Call::Opaque` keeps its meaning: relayed to the stand, never interpreted.
+  No application's stand decodes jig's own tools.
