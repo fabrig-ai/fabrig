@@ -93,8 +93,11 @@ jig's task numbers (the draft's 6.7).
 - **A connector's own work is told to it as it changes** (the draft's 6.3): its procedure
   tasks' lifecycle, each with the task's context, and each step's outcome
   (`../connectors-procedures.md`, 1.8); the holds taken and released on its resources, by
-  task (`../connectors.md`, 3.3); and at its restoration, the context of each of its live
-  procedure tasks. So what it keeps of its own tasks is current, and the engine fences a
+  task, each with its holder's selected recipe, that recipe's parameters and revision and its
+  standing, a holder's recipe move, and a claim declared and not yet taken, as a hold from its
+  claim (`../connectors.md`, 3.3); and at its restoration, the context of each of its live
+  procedure tasks, and the liveness and context of each task its restored rows name, which it
+  names in its restore answer. So what it keeps of its own tasks is current, and the engine fences a
   decision made from a stale copy by what it names, as it fences one today: a step no longer
   offered, a hold's or a spec's revision moved, a task gone, each refused with why.
 - **What jig judges, the engine judges.** No root or connector checks ahead what is jig's to
@@ -113,6 +116,8 @@ jig's task numbers (the draft's 6.7).
     decision that saves the roles (`../tasks/standing.md`, 3);
   - a holding may carry an idle bound, which jig keeps and holds its task at
     (`../tasks/holds.md`, 5);
+  - a charter's live standing task in a project jig resolves, and gives in the notices that
+    reach the decisions routing to it (the requester's ruling, 2026-11-30);
   - a row an application keeps of a task made for a person it reads, or watches, through
     this port as that person (section 1).
 - **Why no read.** A read would be a second edge beside the ports, every caller of it deciding
