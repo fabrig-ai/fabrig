@@ -1681,7 +1681,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             let record = w::ProgramEnvironmentAnswer { environment: program_environment.into() };
             record.encode(limits).ok()
         }
-        root::ForgeReadAnswer::Setting { value, revision, files, combine_from } => {
+        root::ForgeReadAnswer::Setting { value, revision, files, areas_from, combine_from } => {
             let value = match value {
                 Some(value) => Some(temper_engine_smith::kinds::encode(&value.value)),
                 None => None,
@@ -1694,7 +1694,15 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
                 Some(held) => Some(maps::held_combine_to_record(held)),
                 None => None,
             };
-            let record = w::SettingAnswer { value, revision, files: rows, areas_from: None, combine_from };
+            let areas_from = match areas_from {
+                Some(held) => Some(w::HeldAreas {
+                    home: held.home,
+                    revision: file_revision_to_record(&held.revision),
+                    names: List::from_boxed(held.names),
+                }),
+                None => None,
+            };
+            let record = w::SettingAnswer { value, revision, files: rows, areas_from, combine_from };
             record.encode(limits).ok()
         }
         root::ForgeReadAnswer::ProposalItems { items: values, owned_approval } => {

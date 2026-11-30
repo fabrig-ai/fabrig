@@ -230,8 +230,8 @@ pub(crate) const GROUPS: &[Group] = &[
             },
             Address {
                 form: "settings project-areas",
-                line: "This project's areas, or that it has none.",
-                next: "settings · revisions · help settings-fields",
+                line: "This project's areas and their source, or that it has none.",
+                next: "settings",
             },
             Address {
                 form: "settings agents",

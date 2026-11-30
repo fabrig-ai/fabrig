@@ -398,6 +398,45 @@ fn landing_and_gates_read_the_configured_values() {
     }
 }
 
+#[test]
+fn see_project_areas_shows_the_source_or_proposes_the_written_file() {
+    use temper_engine_domain::{SeeAreaSource, SeeAreas};
+    use temper_engine_domain_forge::{
+        AreaInForce,
+        settings::{Area, AreaOwner},
+    };
+    const ADDRESS: &str = "settings project-areas";
+    let store = AreaInForce {
+        name: b"store".as_slice().into(),
+        words: "The café store".as_bytes().into(),
+        owner: Some(AreaOwner::CharterNamed(b"prover".as_slice().into())),
+    };
+    let from_file = SeeAreas {
+        areas: Box::new([
+            store.clone(),
+            AreaInForce { name: b"ci".as_slice().into(), words: b"Checks".as_slice().into(), owner: None },
+        ]),
+        source: SeeAreaSource::File {
+            commit: [0xab; 32],
+            ignored: Box::new([Area {
+                name: b"old".as_slice().into(),
+                words: b"Previous words".as_slice().into(),
+                owner: AreaOwner::Party(2),
+            }]),
+        },
+    };
+    let export = SeeAreas {
+        areas: Box::new([store]),
+        source: SeeAreaSource::Settings("[[areas]]\nname = \"store\"\nwords = \"The café store\"\n".as_bytes().into()),
+    };
+    assert_eq!(rendered(ADDRESS, 0, SeeAnswer::Areas(Box::new(from_file)), 20_000), (
+        "project areas from .temper/areas.toml at abababababab:\n  store: charter prover\n    The café store\n  ci: no owner\n    Checks\narea old is not in .temper/areas.toml: its owner (party 2) owns nothing\n    Previous words\nsee: settings\n".into(), false,
+    ));
+    assert_eq!(rendered(ADDRESS, 0, SeeAnswer::Areas(Box::new(export)), 20_000), (
+        "project areas:\n  store: charter prover\n    The café store\n\n.temper/areas.toml to propose as a change of the home repository:\n```toml\n[[areas]]\nname = \"store\"\nwords = \"The café store\"\n```\nsee: settings\n".into(), false,
+    ));
+}
+
 const CI_HEADING: &str = "\n.temper/ci.toml to propose:\n```toml\n";
 const GATES_ADDRESS: &str = "settings gates org/repo";
 

@@ -111,10 +111,16 @@ fn setting_answer(page: &Readout) -> Option<w::SettingAnswer> {
 }
 
 pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
-    if kind != 4 && kind != 5 {
+    if kind != 4 && kind != 5 && kind != 14 {
         return;
     }
     let Some(answer) = setting_answer(page) else { return };
+    if kind == 14 {
+        if let Some(held) = &answer.areas_from {
+            areas_text(held, answer.value.as_deref(), out);
+        }
+        return;
+    }
     for row in &answer.files {
         out.put(b"repository ");
         out.put(&row.name);
@@ -170,6 +176,35 @@ pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
     }
 }
 
+fn areas_text(held: &w::HeldAreas, stored: Option<&[u8]>, out: &mut Text) {
+    out.put(b"areas from ");
+    out.put(&held.home);
+    out.put(b"'s .temper/areas.toml at ");
+    revision_text(&held.revision, out);
+    out.put(b": ");
+    for (at, name) in held.names.iter().enumerate() {
+        if at != 0 {
+            out.put(b", ");
+        }
+        out.put(name);
+    }
+    out.put(b"; names and words here are ignored, and each entry sets the owner of the file's area of its name\n");
+    if let Some(bytes) = stored {
+        let mut reader = Reader::new(bytes);
+        if let Ok(value) = w::ProjectAreas::decode(&w::CEILINGS, &mut reader)
+            && reader.is_empty()
+        {
+            for row in &value.areas {
+                if !held.names.as_slice().contains(&row.name) {
+                    out.put(b"area ");
+                    out.put(&row.name);
+                    out.put(b" is not in .temper/areas.toml: its owner owns nothing\n");
+                }
+            }
+        }
+    }
+}
+
 fn combine_word(method: &w::SettingsCombine) -> &'static [u8] {
     match method {
         w::SettingsCombine::Merge => b"merge",
@@ -188,10 +223,16 @@ fn revision_text(revision: &w::FileRevision, out: &mut Text) {
 }
 
 pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writer::Encoder) {
-    if kind != 4 && kind != 5 {
+    if kind != 4 && kind != 5 && kind != 14 {
         return;
     }
     let Some(answer) = setting_answer(page) else { return };
+    if kind == 14 {
+        if let Some(held) = &answer.areas_from {
+            areas_json(held, out);
+        }
+        return;
+    }
     out.key(b"files");
     out.array_start();
     for row in &answer.files {
@@ -259,6 +300,24 @@ pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writ
         out.string(combine_word(&held.other));
         out.object_end();
     }
+}
+
+fn areas_json(held: &w::HeldAreas, out: &mut skein_json::writer::Encoder) {
+    out.key(b"areas_from");
+    out.object_start();
+    out.key(b"home");
+    out.string(&held.home);
+    out.key(b"revision");
+    out.object_start();
+    revision_json(&held.revision, out);
+    out.object_end();
+    out.key(b"names");
+    out.array_start();
+    for name in &held.names {
+        out.string(name);
+    }
+    out.array_end();
+    out.object_end();
 }
 
 pub(crate) fn revision_json(revision: &w::FileRevision, out: &mut skein_json::writer::Encoder) {

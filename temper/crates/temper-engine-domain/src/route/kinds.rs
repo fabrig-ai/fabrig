@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Up, settings as application};
 use jig_domain_core::settings::application::{Follows, SizedEdit};
 use skein_lib::{Decimal, Env, List, Queue};
-use temper_engine_domain_forge::settings;
+use temper_engine_domain_forge::{self as forge, settings};
 
 use crate::{Decision, Domain, Limits, Work};
 use temper_engine_domain_translate::forge_people;
@@ -520,12 +520,28 @@ fn current_setting(domain: &Domain, kind: u32, scope: u32, number: u32) -> crate
         } else {
             Box::default()
         },
+        areas_from: if kind == 14 && scope != 0 && number == 1 { held_areas(&domain.forge, scope) } else { None },
         combine_from: if kind == 4 && scope != 0 && number == 1 {
             temper_engine_domain_translate::project_ways::held_combine(&domain.forge, scope)
         } else {
             None
         },
     }
+}
+
+fn held_areas(forge: &forge::Domain, project: u32) -> Option<Box<crate::HeldAreas>> {
+    let areas = forge.project_areas(project);
+    let source = areas.source?;
+    let home = forge.repository(source.home).expect("the project's home supplied the areas");
+    let mut names = List::with_capacity(u32::try_from(areas.areas.len()).expect("judged area count"));
+    for area in areas.areas {
+        names.push(area.name).expect("one name per area");
+    }
+    Some(Box::new(crate::HeldAreas {
+        home: temper_engine_domain_translate::project_ways::repository_file_name(home),
+        revision: source.revision,
+        names: names.into_boxed(),
+    }))
 }
 
 pub(super) fn read_party(domain: &Domain, env: &Env<Limits>, sign_in: u64) -> Option<u64> {
@@ -732,6 +748,7 @@ pub(super) fn revision_answer(
                 value: None,
                 revision: None,
                 files: Box::default(),
+                areas_from: None,
                 combine_from: None,
             },
         },
@@ -755,6 +772,7 @@ fn revision_value(
             value: None,
             revision: None,
             files: Box::default(),
+            areas_from: None,
             combine_from: None,
         };
     }
@@ -773,6 +791,7 @@ fn revision_value(
         value,
         revision: Some(record.head.number),
         files: Box::default(),
+        areas_from: None,
         combine_from: None,
     }
 }

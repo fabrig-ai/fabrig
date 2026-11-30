@@ -97,12 +97,12 @@ fn areas(b: &mut Builder, root: &Domain, open: &Open, w: &Words, bindings: &mut 
             b.close();
             b.close();
         }
-        if areas.rows.len() < 16 {
+        if open.can_add_area() {
             choice(b, &w.say(Word::HandNew, &[]), Act::Area(None), open.area.is_none(), open.locked(), bindings);
         }
     }
     b.close();
-    if open.area.is_none() {
+    if open.area.is_none() && open.can_add_area() {
         field(b, root, open, w, true, bindings);
         field(b, root, open, w, false, bindings);
     }

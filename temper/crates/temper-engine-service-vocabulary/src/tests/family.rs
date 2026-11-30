@@ -2578,6 +2578,7 @@ fn the_setting_wire_carries_file_combine_beside_an_empty_value() {
             files: Box::default(),
             value: None,
             revision: None,
+            areas_from: None,
             combine_from: Some(Box::new(ways::HeldCombine {
                 home: HOME.into(),
                 revision: forge::ChecksRevision { number: REVISION, commit: COMMIT },
@@ -2604,11 +2605,46 @@ fn the_setting_wire_carries_file_combine_beside_an_empty_value() {
 }
 
 #[test]
+fn the_setting_wire_carries_the_home_areas_in_file_order() {
+    const HOME: &[u8] = b"acme/shop";
+    const COMMIT: [u8; 32] = [0xcd; 32];
+    const REVISION: u64 = 4;
+    let names = [b"store".as_slice().into(), b"ci".as_slice().into()];
+    let record = family::forge_read(
+        root::ForgeReadAnswer::Setting {
+            files: Box::default(),
+            value: None,
+            revision: None,
+            areas_from: Some(Box::new(root::HeldAreas {
+                home: HOME.into(),
+                revision: forge::ChecksRevision { number: REVISION, commit: COMMIT },
+                names: Box::new(names.clone()),
+            })),
+            combine_from: None,
+        },
+        &[],
+        &w::CEILINGS,
+    )
+    .expect("setting answer");
+    let answer = wire::decode_setting_answer(&record, &w::CEILINGS).expect("setting answer decodes");
+    assert_eq!(answer.value, None);
+    assert_eq!(
+        answer.areas_from,
+        Some(w::HeldAreas {
+            home: HOME.into(),
+            revision: w::FileRevision { number: REVISION, commit: forge::commit_text(&COMMIT) },
+            names: List::from_boxed(Box::new(names)),
+        })
+    );
+}
+
+#[test]
 fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     use forge::settings::{Edit, SettingKey, SettingSlot, SizedValue, Value};
     let value = SizedValue { size: 4, value: Value::Charter(6) };
     let record = family::forge_read(
         root::ForgeReadAnswer::Setting {
+            areas_from: None,
             combine_from: None,
             files: Box::default(),
             value: Some(Box::new(value.clone())),
@@ -2625,7 +2661,13 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     assert_eq!(&wire::decode_setting_answer(&record, &w::CEILINGS).unwrap().revision, &Some(4));
     for revision in [Some(5), None] {
         let empty = family::forge_read(
-            root::ForgeReadAnswer::Setting { combine_from: None, files: Box::default(), value: None, revision },
+            root::ForgeReadAnswer::Setting {
+                areas_from: None,
+                combine_from: None,
+                files: Box::default(),
+                value: None,
+                revision,
+            },
             &[],
             &w::CEILINGS,
         )

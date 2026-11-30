@@ -2447,6 +2447,79 @@ fn project_settings_show_repository_files_without_changing_the_apply_value() {
 }
 
 #[test]
+fn project_areas_show_the_home_file_without_changing_the_apply_value() {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    const KIND: u32 = 14;
+    const PROJECT: u32 = 1;
+    const SETTINGS_REVISION: u32 = 5;
+    const COMMIT: &str = "1a2b3c4d5e6f0000111122223333444455556666";
+    const FILE_REVISION: u64 = 4;
+    const SOURCE: &str = "areas from acme/shop's .temper/areas.toml at 1a2b3c4d5e6f, revision 4: store, ci; names and words here are ignored, and each entry sets the owner of the file's area of its name";
+    const OLD: &str = "area old is not in .temper/areas.toml: its owner owns nothing";
+    const FORMER: &str = "area former is not in .temper/areas.toml: its owner owns nothing";
+    let value = forge_file_value(br#"{"items":[{"setting":{"kind":"project-areas","project":1},"set":{"areas":[{"name":"old","words":"Old code","owner":{"task":42}},{"name":"store","words":"Stored words","owner":{"role":0}},{"name":"former","words":"Former code","owner":{"party":2}}]}}]}"#);
+    let page = jig_client::Readout::Family {
+        family: wire::FORGE,
+        record: Some(wire::setting_answer(&w::SettingAnswer {
+            value: Some(value.clone()),
+            revision: Some(SETTINGS_REVISION),
+            files: list([]),
+            areas_from: Some(w::HeldAreas {
+                home: b"acme/shop".as_slice().into(),
+                revision: w::FileRevision { number: FILE_REVISION, commit: COMMIT.as_bytes().into() },
+                names: list([b"store".as_slice().into(), b"ci".as_slice().into()]),
+            }),
+            combine_from: None,
+        })),
+    };
+    for (json, historical) in [(false, false), (true, false), (false, true), (true, true)] {
+        let mut root = fixtures::signed_in(fixtures::PARTY);
+        let mut argv = vec!["settings", "show", "project-areas", "1"];
+        if historical {
+            argv.extend(["--revision", "5"]);
+        }
+        let call = root.submit_prepared(fixtures::call(&argv), json, None);
+        if !historical {
+            let setting = c::Setting::Application { kind: KIND, scope: PROJECT, number: 1 };
+            root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: SETTINGS_REVISION }));
+        }
+        if historical {
+            let w::Read::RevisionSetting(query) = forge_query(&root, call) else { panic!("revision read") };
+            assert_eq!((query.kind, query.scope, query.number, query.revision), (KIND, PROJECT, 1, SETTINGS_REVISION));
+        } else {
+            let w::Read::Setting(query) = forge_query(&root, call) else { panic!("current read") };
+            assert_eq!((query.kind, query.scope, query.number), (KIND, PROJECT, 1));
+        }
+        root.serve_readout(call, page.clone());
+        let answer = root.answer(call).expect("one forge read answers the call");
+        assert_eq!(answer.status, 0);
+        if json {
+            let shown: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("setting JSON");
+            if historical {
+                assert!(shown.get("areas_from").is_none(), "{shown}");
+            } else {
+                assert_eq!(
+                    shown["areas_from"],
+                    serde_json::json!({
+                        "home": "acme/shop", "revision": { "number": FILE_REVISION, "commit": COMMIT }, "names": ["store", "ci"],
+                    })
+                );
+            }
+            assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), value);
+        } else {
+            let stdout = core::str::from_utf8(&answer.stdout).expect("setting text");
+            assert!(stdout.contains("Stored words"), "{stdout}");
+            if historical {
+                assert!(!stdout.contains(".temper/areas.toml"), "{stdout}");
+            } else {
+                let tail = stdout.lines().skip(2).take(3).collect::<Vec<_>>();
+                assert_eq!(tail, [SOURCE, OLD, FORMER]);
+            }
+        }
+    }
+}
+
+#[test]
 fn project_landing_shows_the_home_combine_beside_the_stored_value() {
     use temper_client_protocol_wire::{self as wire, v1 as w};
 

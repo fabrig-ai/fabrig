@@ -371,11 +371,17 @@ pub(crate) fn landing_combine(method: temper_protocol_ways::Combine) -> forge::L
 pub fn held_combine(forge: &forge::Domain, project: u32) -> Option<Box<ways::HeldCombine>> {
     let (home, revision, combine) = file_combine(forge, project)?;
     Some(Box::new(ways::HeldCombine {
-        home: text(&forge::routing::repository_name(home), 256),
+        home: repository_file_name(home),
         revision,
         main: landing_combine(combine.main),
         other: landing_combine(combine.other),
     }))
+}
+
+/// The inventory name as the client file-source records carry it.
+#[must_use]
+pub fn repository_file_name(repository: &forge::Repository) -> Box<[u8]> {
+    text(&forge::routing::repository_name(repository), 256)
 }
 
 /// File sources shared by the ways panel and current landing and gates reads
@@ -417,7 +423,7 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
             .push(ways::RepositoryFile {
                 forge: key.forge,
                 repository: key.repository,
-                name: text(&forge::routing::repository_name(repository), 256),
+                name: repository_file_name(repository),
                 stored,
                 taken,
                 refused,

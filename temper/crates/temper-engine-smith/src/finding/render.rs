@@ -66,7 +66,7 @@ fn holder(text: &mut Text, holder: f::Holder) -> Result<(), Problem> {
     text.add(kind)?;
     text.number(number)
 }
-fn owner(text: &mut Text, owner: Option<&AreaOwner>) -> Result<(), Problem> {
+pub(crate) fn owner(text: &mut Text, owner: Option<&AreaOwner>) -> Result<(), Problem> {
     match owner {
         Some(AreaOwner::Task(n)) => holder(text, f::Holder::Task(*n)),
         Some(AreaOwner::Party(n)) => holder(text, f::Holder::Party(*n)),
