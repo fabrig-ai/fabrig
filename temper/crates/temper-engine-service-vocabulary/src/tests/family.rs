@@ -4508,13 +4508,17 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
         away_request(w::Request::TriageFinding(w::TriageFinding {
             project: 2,
             number: 3,
-            act: w::Triage::Repair(w::FindingRepair { more, words: b"repair together".as_slice().into() }),
+            act: w::Triage::Repair(w::FindingRepair {
+                more,
+                words: b"repair together".as_slice().into(),
+                answered: Some(31)
+            }),
         })),
         root::Application::TriageFinding(forge::TriageFinding {
             project: 2,
             number: 3,
             act: forge::Triage::Repair(forge::RepairAct {
-                answered: None,
+                answered: Some(31),
                 more: Box::new([5, u32::MAX]),
                 words: b"repair together".as_slice().into()
             }),
@@ -4544,14 +4548,65 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
 }
 
 #[test]
+fn a_party_escalation_preserves_its_question_and_choices() {
+    let question = b"Who should fix it?".as_slice();
+    let context = b"It failed after landing.".as_slice();
+    let choices: [Box<[u8]>; 2] = [b"Make a goal".as_slice().into(), b"Backlog".as_slice().into()];
+    let noun = b"reds".as_slice();
+    let phrase = b"in nightly".as_slice();
+    for (because, expected) in
+        [(w::EscalateBecause::Class, forge::Because::Class), (w::EscalateBecause::Decision, forge::Because::Decision)]
+    {
+        assert_eq!(
+            away_request(w::Request::TriageFinding(w::TriageFinding {
+                project: 2,
+                number: 4,
+                act: w::Triage::Escalate(w::Escalate {
+                    more: List::from_boxed(Box::new([5])),
+                    question: question.into(),
+                    context: context.into(),
+                    choices: List::from_boxed(Box::new(choices.clone())),
+                    noun: noun.into(),
+                    phrase: phrase.into(),
+                    repair: Some(0),
+                    because,
+                }),
+            })),
+            root::Application::TriageFinding(forge::TriageFinding {
+                project: 2,
+                number: 4,
+                act: forge::Triage::Escalate(forge::EscalateAct {
+                    more: Box::new([5]),
+                    question: question.into(),
+                    context: context.into(),
+                    choices: Box::new(choices.clone()),
+                    noun: noun.into(),
+                    phrase: phrase.into(),
+                    repair: Some(0),
+                    because: expected,
+                }),
+            })
+        );
+    }
+}
+
+#[test]
+fn triage_answers_name_the_escalation_not_a_goal() {
+    assert_eq!(
+        away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Escalated(u64::MAX)))),
+        w::Outcome::Triaged(w::Triaged { goal: None, escalation: Some(u64::MAX) }),
+    );
+}
+
+#[test]
 fn triage_answers_keep_the_repair_goal_and_long_refusal_words() {
     assert_eq!(
         away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Repaired(u64::MAX)))),
-        w::Outcome::Triaged(w::Triaged { goal: Some(u64::MAX) })
+        w::Outcome::Triaged(w::Triaged { goal: Some(u64::MAX), escalation: None })
     );
     assert_eq!(
         away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged))),
-        w::Outcome::Triaged(w::Triaged { goal: None })
+        w::Outcome::Triaged(w::Triaged { goal: None, escalation: None })
     );
     assert_eq!(
         away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Refused(
@@ -4580,7 +4635,7 @@ fn findings_answers_preserve_each_refusal_and_its_owner() {
         (root::ApplicationAnswer::HandFinding(forge::HandFindingAnswer::Handed), w::Outcome::Handed),
         (
             root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged),
-            w::Outcome::Triaged(w::Triaged { goal: None }),
+            w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }),
         ),
     ] {
         assert_eq!(away_answer(Some(answer)), expected);

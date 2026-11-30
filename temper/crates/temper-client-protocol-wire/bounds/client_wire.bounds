@@ -131,6 +131,8 @@ DraftsPanel: ceilings encoded=282954 decoded=288768; at_most(3) encoded=247 deco
 DraftsSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 EndRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 EndRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+Escalate: ceilings encoded=5571 decoded=5616; at_most(3) encoded=72 decoded=81
+EscalateBecause: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ExitKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ExitTake: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Fact: ceilings encoded=224 decoded=216; at_most(3) encoded=14 decoded=6
@@ -151,7 +153,7 @@ FindingNotYours: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FindingRead: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingRefusal: ceilings encoded=1029 decoded=1024; at_most(3) encoded=26 decoded=57
 FindingRefused: ceilings encoded=1029 decoded=1024; at_most(3) encoded=26 decoded=57
-FindingRepair: ceilings encoded=4164 decoded=4156; at_most(3) encoded=23 decoded=15
+FindingRepair: ceilings encoded=4173 decoded=4156; at_most(3) encoded=32 decoded=15
 FindingResult: ceilings encoded=441323 decoded=678008; at_most(3) encoded=470 decoded=821
 FindingRoute: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingRow: ceilings encoded=979 decoded=896; at_most(3) encoded=98 decoded=15
@@ -536,9 +538,9 @@ TierRefusal: ceilings encoded=1037 decoded=1024; at_most(3) encoded=16 decoded=3
 ToBegin: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Train: ceilings encoded=3090 decoded=3072; at_most(3) encoded=27 decoded=9
 TrainLanding: ceilings encoded=1127 decoded=1024; at_most(3) encoded=115 decoded=12
-Triage: ceilings encoded=4165 decoded=4156; at_most(3) encoded=24 decoded=15
-TriageFinding: ceilings encoded=4173 decoded=4156; at_most(3) encoded=32 decoded=15
-Triaged: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+Triage: ceilings encoded=5572 decoded=5616; at_most(3) encoded=73 decoded=81
+TriageFinding: ceilings encoded=5580 decoded=5616; at_most(3) encoded=81 decoded=81
+Triaged: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 TrialAnswered: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TrialClass: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 TrialEnded: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

@@ -148,10 +148,12 @@ record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal }
 record FindingBlame { strength: BlameStrength landings: list 256 BlamedLanding }
 record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" }
-record FindingRepair { more: list 15 u32 words: text 4096 }
+record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none }
+enum EscalateBecause { class, decision }
+record Escalate { more: list 15 u32 question: text 400 context: text 4096 choices: list 6 text 120 noun: text 64 phrase: text 180 repair: option u8 because: EscalateBecause }
 record FindingBlameAct { landing: option bytes 32 why: text 200 }
-record Triaged { goal: option u64 }
-enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct }
+record Triaged { goal: option u64 escalation: option u64 = none }
+enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct, escalate: Escalate }
 record TriageFinding { project: u32 number: u32 act: Triage }
 enum FindingRefusal { no_area: FindingAreas, full: FindingsFull, not_yours: FindingNotYours, no_finding, no_goal, ended, words: FindingWords }
 record FindingRefused { reason: FindingRefusal }

@@ -1,6 +1,9 @@
 //! A finding's grouped person question and its one-use repair choice (domain/escalations.md, 2–7).
 use super::*;
 use forge_top::{self as forge, settings as s};
+use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_engine_service_vocabulary::{family, forges};
+use w::Record as _;
 
 pub(super) const CALL: &str = r#"{"act":"escalate","numbers":[4,5],"question":"Two tests broke in temper. Repair them?","context":"Both fail since S7 landed.","choices":["A repair goal","Backlog them"],"noun":"reds","phrase":"in temper","repair":0,"because":"decision"}"#;
 const SPEC: &str = "Two tests broke in temper. Repair them?\n\nBoth fail since S7 landed.\n\nChoice: A repair goal (recommended)\nChoice: Backlog them\nFindings: 2/4 2/5\nGroup: reds · in temper";
@@ -279,7 +282,7 @@ pub(super) fn areas(triager: s::AreaOwner) -> s::Value {
 }
 
 #[test]
-fn hand_and_area_save_remove_links_then_the_owner_can_ask_the_owners_role() {
+fn hand_and_area_save_remove_links_then_a_party_escalates_from_the_client_wire() {
     let (mut world, triager) = project_two([None, None]);
     repairs::save_in(&mut world, 2, 14, &areas(s::AreaOwner::Task(triager.task)), 94);
     let answer =
@@ -294,34 +297,68 @@ fn hand_and_area_save_remove_links_then_the_owner_can_ask_the_owners_role() {
     repairs::save_in(&mut world, 2, 14, &areas(s::AreaOwner::Role(0)), 95);
     assert!(escalation(&world, number).unwrap().findings.is_empty());
     assert_eq!(repairs::row(&world, 5).escalation, None);
-    let engine::Tool::Finding(engine::FindingCall::Triage { act: escalation_act, .. }) =
-        repairs::call(&triager, CALL).tool
-    else {
-        panic!("escalation act")
+    let act = w::Escalate {
+        more: skein_lib::List::from_boxed(Box::new([5])),
+        question: b"Two tests broke in temper. Repair them?".as_slice().into(),
+        context: b"Both fail since S7 landed.".as_slice().into(),
+        choices: skein_lib::List::from_boxed(Box::new([
+            b"A repair goal".as_slice().into(),
+            b"Backlog them".as_slice().into(),
+        ])),
+        noun: b"reds".as_slice().into(),
+        phrase: b"in temper".as_slice().into(),
+        repair: Some(0),
+        because: w::EscalateBecause::Decision,
     };
-    world.send(engine::Event::Party(engine::PartyInput::Application {
-        scope: jig_domain_contract::requests::ApplicationScope::Project(2),
-        reply_to: ReplyTo::new(Token::new(96)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [96; 16],
-        digest: [96; 32],
-        carried: None,
-        request: engine::Application::TriageFinding(forge::TriageFinding {
-            project: 2,
-            number: 4,
-            act: escalation_act,
-        }),
-    }));
+    let record = wire::requesting(&w::Requesting {
+        request: w::Request::TriageFinding(w::TriageFinding { project: 2, number: 4, act: w::Triage::Escalate(act) }),
+    });
+    let event = family::to_root(
+        &jig_protocol_config::Directories::working(),
+        jig_protocol_engine_clients::ToApplication::Request {
+            reply_to: ReplyTo::new(Token::new(96)),
+            sign_in: world.signed_in.expect("owner"),
+            key: [96; 16],
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            scope: jig_domain_contract::requests::ApplicationScope::Project(2),
+            record,
+            digest: [96; 32],
+            carried: None,
+        },
+        &forges::Forges::with_capacity(0),
+        None,
+        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+        None,
+        &w::CEILINGS,
+    )
+    .expect("decode the party's escalation");
+    world.send(event);
     world.until(Until::Ready);
-    let Some(forge::TriageFindingAnswer::Escalated(owners)) = world.finding_triages.last().cloned() else {
-        panic!("{:?}", world.finding_triages)
-    };
+    let outcome = world.finding_triages.last().expect("the party's triage outcome");
+    let forge::TriageFindingAnswer::Escalated(owners) = *outcome else { panic!("{outcome:?}") };
+    let bytes = family::answer(
+        Some(engine::ApplicationAnswer::TriageFinding(outcome.clone())),
+        &w::CEILINGS,
+        &jig_client_protocol_wire::CEILINGS,
+    )
+    .expect("encode the committed triage outcome");
+    assert_eq!(
+        w::Answer::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&bytes))
+            .expect("decode the party's answer")
+            .outcome,
+        w::Outcome::Triaged(w::Triaged { goal: None, escalation: Some(owners) }),
+    );
     let row = task(&world, owners);
     assert_eq!(row.executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
     assert_eq!(row.requester, tasks::Party::Person(1));
     assert_eq!(row.numbers.budget, 0);
     assert_eq!(row.contract, tasks::Contract::Report { words: 4096 });
-    assert_eq!(repairs::row(&world, 4).escalation, Some(owners));
+    assert_eq!(&*row.spec.words, SPEC.as_bytes());
+    assert_eq!(escalation(&world, owners).expect("stored escalation").by, forge::Filer::Party(1));
+    for finding in [4, 5] {
+        assert_eq!(repairs::row(&world, finding).escalation, Some(owners));
+    }
     world.close();
 }
 

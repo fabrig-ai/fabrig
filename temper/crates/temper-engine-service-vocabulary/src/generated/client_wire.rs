@@ -851,6 +851,78 @@ pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswe
 }
 
 #[must_use]
+pub fn finding_repair_to_domain(record: temper_client_protocol_wire::v1::FindingRepair) -> temper_engine_domain_forge::RepairAct {
+    let temper_client_protocol_wire::v1::FindingRepair { more: field_000000, words: field_000001, answered: field_000002 } = record;
+    temper_engine_domain_forge::RepairAct {
+        more: {
+            let source = field_000000;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        words: field_000001,
+        answered: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn escalate_because_to_domain(record: temper_client_protocol_wire::v1::EscalateBecause) -> temper_engine_domain_forge::Because {
+    match record {
+        temper_client_protocol_wire::v1::EscalateBecause::Class => temper_engine_domain_forge::Because::Class,
+        temper_client_protocol_wire::v1::EscalateBecause::Decision => temper_engine_domain_forge::Because::Decision,
+    }
+}
+
+#[must_use]
+pub fn escalate_to_domain(record: temper_client_protocol_wire::v1::Escalate) -> temper_engine_domain_forge::EscalateAct {
+    let temper_client_protocol_wire::v1::Escalate { more: field_000000, question: field_000001, context: field_000002, choices: field_000003, noun: field_000004, phrase: field_000005, repair: field_000006, because: field_000007 } = record;
+    temper_engine_domain_forge::EscalateAct {
+        more: {
+            let source = field_000000;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        question: field_000001,
+        context: field_000002,
+        choices: {
+            let source = field_000003;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        noun: field_000004,
+        phrase: field_000005,
+        repair: match field_000006 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        because: escalate_because_to_domain(field_000007)
+    }
+}
+
+#[must_use]
 pub fn triage_to_domain(record: temper_client_protocol_wire::v1::Triage) -> temper_engine_domain_forge::Triage {
     match record {
         temper_client_protocol_wire::v1::Triage::Route(held) => temper_engine_domain_forge::Triage::Route({
@@ -862,8 +934,9 @@ pub fn triage_to_domain(record: temper_client_protocol_wire::v1::Triage) -> temp
             let temper_client_protocol_wire::v1::FindingDrop { reason: held } = held;
             held
         }),
-        temper_client_protocol_wire::v1::Triage::Repair(held) => temper_engine_domain_forge::Triage::Repair(crate::family::finding_repair_to_domain(held)),
+        temper_client_protocol_wire::v1::Triage::Repair(held) => temper_engine_domain_forge::Triage::Repair(finding_repair_to_domain(held)),
         temper_client_protocol_wire::v1::Triage::Blame(held) => temper_engine_domain_forge::Triage::Blame(crate::family::finding_blame_act_to_domain(held)),
+        temper_client_protocol_wire::v1::Triage::Escalate(held) => temper_engine_domain_forge::Triage::Escalate(escalate_to_domain(held)),
     }
 }
 

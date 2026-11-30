@@ -22,11 +22,6 @@ pub(crate) fn finding_blame_act_to_domain(value: w::FindingBlameAct) -> forge::B
     forge::BlameAct { landing, why }
 }
 
-pub(crate) fn finding_repair_to_domain(value: w::FindingRepair) -> forge::RepairAct {
-    let w::FindingRepair { more, words } = value;
-    forge::RepairAct { more: more.into_boxed(), words, answered: None }
-}
-
 fn refused(value: &forge::FindingRefusal) -> Option<w::Outcome> {
     let reason = maps::finding_refusal_to_record(value).ok()?;
     Some(w::Outcome::FindingRefused(w::FindingRefused { reason }))
@@ -45,12 +40,13 @@ pub(super) fn hand_answer(value: forge::HandFindingAnswer) -> Option<w::Outcome>
     }
 }
 pub(super) fn triage_answer(value: forge::TriageFindingAnswer) -> Option<w::Outcome> {
-    match value {
-        forge::TriageFindingAnswer::Triaged => Some(w::Outcome::Triaged(w::Triaged { goal: None })),
-        forge::TriageFindingAnswer::Repaired(goal) => Some(w::Outcome::Triaged(w::Triaged { goal: Some(goal) })),
-        forge::TriageFindingAnswer::Refused(value) => refused(&value),
-        forge::TriageFindingAnswer::Escalated(_) => None,
-    }
+    let (goal, escalation) = match value {
+        forge::TriageFindingAnswer::Triaged => (None, None),
+        forge::TriageFindingAnswer::Repaired(goal) => (Some(goal), None),
+        forge::TriageFindingAnswer::Escalated(task) => (None, Some(task)),
+        forge::TriageFindingAnswer::Refused(value) => return refused(&value),
+    };
+    Some(w::Outcome::Triaged(w::Triaged { goal, escalation }))
 }
 
 pub(super) fn document(value: &forge::Findings, limits: &w::Limits) -> Option<Box<[u8]>> {

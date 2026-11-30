@@ -163,7 +163,7 @@ fn finding_acts_send_their_fields_and_print_the_committed_holder() {
         let call = root.submit(argv);
         let w::Request::TriageFinding(triage) = request(&root, call) else { panic!("TriageFinding") };
         assert_eq!(triage, w::TriageFinding { project: 3, number: 12, act });
-        root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: None }));
+        root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));
         assert_eq!(root.answer(call).unwrap().stdout.as_ref(), output.as_bytes());
     }
 }
@@ -175,6 +175,164 @@ fn triage(root: &f::Harness, call: u32) -> w::TriageFinding {
         panic!("TriageFinding")
     };
     triage
+}
+
+const ESCALATION: u64 = 31;
+const ESCALATED: &[u8] = b"escalation 31 made for 2/4, 2/5\n";
+
+#[test]
+fn finding_escalate_sends_the_group_and_prints_its_task() {
+    for json in [false, true] {
+        let mut root = root_at(2);
+        let call = root.submit_call(f::call(f::FINDING_ESCALATE_CALL), json);
+        assert_eq!(root.sends.len(), 1);
+        assert_eq!(root.sent_name(call), Some(f::named("escalate-k")));
+        assert_eq!(
+            triage(&root, call),
+            w::TriageFinding {
+                project: 2,
+                number: 4,
+                act: w::Triage::Escalate(w::Escalate {
+                    more: List::from_boxed(Box::new([5])),
+                    question: b"Two tests broke in temper. Repair them?".as_slice().into(),
+                    context: b"Both fail since S7 landed.".as_slice().into(),
+                    choices: List::from_boxed(Box::new([
+                        b"A repair goal".as_slice().into(),
+                        b"Backlog them".as_slice().into()
+                    ])),
+                    noun: b"reds".as_slice().into(),
+                    phrase: b"in temper".as_slice().into(),
+                    repair: Some(0),
+                    because: w::EscalateBecause::Decision,
+                }),
+            }
+        );
+        root.adoption_answer(call, escalated());
+        let printed = root.answer(call).unwrap();
+        assert_eq!(printed.status, 0);
+        if json {
+            f::unique_keys(&printed.stdout).unwrap();
+            assert!(f::has(&printed, br#""escalation":31,"more":[5]"#));
+        } else {
+            assert_eq!(printed.stdout.as_ref(), ESCALATED);
+        }
+        assert!(root.family_reads.is_empty());
+    }
+}
+fn escalated() -> w::Outcome {
+    w::Outcome::Triaged(w::Triaged { goal: None, escalation: Some(ESCALATION) })
+}
+
+#[test]
+fn finding_escalate_replays_its_first_answer_by_key() {
+    let mut root = root_at(2);
+    let first = root.submit(f::FINDING_ESCALATE_CALL);
+    let key = root.sent_name(first).unwrap();
+    let request = root.adoption_bytes(first).clone();
+    root.adoption_answer(first, escalated());
+    let replay = root.submit(f::FINDING_ESCALATE_CALL);
+    assert_eq!(root.sent_name(replay), Some(key));
+    assert_eq!(root.adoption_bytes(replay), &request);
+    root.adoption_answer(replay, escalated());
+    let expected = root.answer(first).unwrap().stdout;
+    assert_eq!(root.answer(replay).unwrap().stdout, expected);
+
+    let mut restored = f::started(List::from_boxed(Box::new([skein_lib::RequestRecord {
+        key,
+        scope: f::PARTY,
+        first_sent: None,
+        request: client::Held { key: client::Key { asker: f::forge_asker(), number: 1 }, request },
+    }])));
+    restored.deliver(c::Delivery::Me(Box::new(f::me(f::PARTY))));
+    restored.adoption_answer(0, escalated());
+    let [line] = restored.kept_lines.as_slice() else { panic!("one restored answer") };
+    assert_eq!(line.strip_suffix(b"\n"), Some(ESCALATED));
+}
+
+// Byte and count caps and the reserved prefixes in domain/escalations.md, 2.
+#[test]
+fn finding_escalate_refuses_bad_members_without_sending() {
+    const QUESTION: usize = 400;
+    const CHOICE: usize = 120;
+    const CONTEXT: usize = 4096;
+    const NOUN: usize = 64;
+    const PHRASE: usize = 180;
+    for (flag, bad) in [
+        ("--question", ""),
+        ("--question", "first\nsecond"),
+        ("--question", &"x".repeat(QUESTION + 1)),
+        ("--choice", ""),
+        ("--choice", "first\nsecond"),
+        ("--choice", &"x".repeat(CHOICE + 1)),
+        ("--context", ""),
+        ("--context", &"x".repeat(CONTEXT + 1)),
+        ("--context", "Saw: smuggled"),
+        ("--context", "details\nChoice: smuggled"),
+        ("--context", "details\nFindings: smuggled"),
+        ("--context", "details\nGroup: smuggled"),
+        ("--noun", ""),
+        ("--noun", "first\nsecond"),
+        ("--noun", &"x".repeat(NOUN + 1)),
+        ("--phrase", ""),
+        ("--phrase", "first\nsecond"),
+        ("--phrase", &"x".repeat(PHRASE + 1)),
+        ("--repair", "3"),
+    ] {
+        let mut argv = f::FINDING_ESCALATE_CALL.to_vec();
+        let at = argv.iter().position(|word| *word == flag).unwrap();
+        argv[at + 1] = bad;
+        refused_escalation(&argv, flag);
+    }
+    let mut one_choice = f::FINDING_ESCALATE_CALL.to_vec();
+    let at = one_choice.iter().position(|word| *word == "--choice").unwrap();
+    drop(one_choice.drain(at..at + 2));
+    refused_escalation(&one_choice, "--choice");
+}
+fn refused_escalation(argv: &[&str], words: &str) {
+    let mut root = root_at(2);
+    let call = root.submit(argv);
+    assert!(root.nothing_sent(), "sent an escalation despite {words}");
+    let printed = root.answer(call).unwrap();
+    assert_eq!(printed.status, 1, "{argv:?}");
+    let text = String::from_utf8(printed.stderr.into_vec()).unwrap();
+    assert!(text.contains(words), "{text}");
+}
+
+#[test]
+fn finding_escalate_refuses_two_projects_or_a_repeated_finding() {
+    for (finding, words) in [("3/5", "findings must be of one project"), ("2/4", "finding named twice")] {
+        let mut argv = f::FINDING_ESCALATE_CALL.to_vec();
+        argv[3] = finding;
+        refused_escalation(&argv, words);
+    }
+}
+
+#[test]
+fn finding_escalate_usage_names_bounds_the_parser_checks() {
+    const MAX_FINDINGS: usize = 16;
+    const MAX_CHOICES: usize = 6;
+    let mut no_findings = f::FINDING_ESCALATE_CALL.to_vec();
+    drop(no_findings.drain(2..4));
+    let mut too_many_findings = f::FINDING_ESCALATE_CALL.to_vec();
+    drop(too_many_findings.splice(4..4, ["2/6"; MAX_FINDINGS - 1]));
+    let mut too_many_choices = f::FINDING_ESCALATE_CALL.to_vec();
+    drop(too_many_choices.splice(4..4, [["--choice", "Another"]; MAX_CHOICES - 1].into_iter().flatten()));
+    let mut zero_repair = f::FINDING_ESCALATE_CALL.to_vec();
+    let at = zero_repair.iter().position(|word| *word == "--repair").unwrap();
+    zero_repair[at + 1] = "0";
+    let mut invalid_because = f::FINDING_ESCALATE_CALL.to_vec();
+    let at = invalid_because.iter().position(|word| *word == "--because").unwrap();
+    invalid_because[at + 1] = "guess";
+    for (argv, words) in [
+        (no_findings, "findings"),
+        (too_many_findings, "findings"),
+        (too_many_choices, "--choice"),
+        (zero_repair, "--repair"),
+        (invalid_because, "--because"),
+    ] {
+        let text = usage_words(&argv);
+        assert!(text.contains(words), "{text}");
+    }
 }
 
 #[test]
@@ -192,10 +350,11 @@ fn finding_repair_sends_the_group_and_prints_the_committed_goal() {
                 act: w::Triage::Repair(w::FindingRepair {
                     more: List::from_boxed(Box::new([5])),
                     words: b"repair together".as_slice().into(),
+                    answered: None,
                 })
             }
         );
-        root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: Some(90) }));
+        root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: Some(90), escalation: None }));
         let printed = root.answer(call).unwrap();
         assert_eq!(printed.status, 0);
         if json {
@@ -208,13 +367,17 @@ fn finding_repair_sends_the_group_and_prints_the_committed_goal() {
     }
     // The one-finding form must reserve its last positional, even when TEXT looks like a finding.
     let mut root = root_at(2);
-    let call = root.submit(&["finding", "repair", "2/3", "2/5", "--key", "one"]);
+    let call = root.submit(&["finding", "repair", "2/4", "2/5", "--answered", "31", "--key", "one"]);
     assert_eq!(
         triage(&root, call).act,
-        w::Triage::Repair(w::FindingRepair { more: List::uncapped(), words: b"2/5".as_slice().into() })
+        w::Triage::Repair(w::FindingRepair {
+            more: List::uncapped(),
+            words: b"2/5".as_slice().into(),
+            answered: Some(31)
+        })
     );
-    root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: Some(91) }));
-    assert_eq!(root.answer(call).unwrap().stdout.as_ref(), b"repair goal 91 made for 2/3\n");
+    root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: Some(91), escalation: None }));
+    assert_eq!(root.answer(call).unwrap().stdout.as_ref(), b"repair goal 91 made for 2/4\n");
 }
 
 #[test]
@@ -297,7 +460,7 @@ fn finding_blame_sends_both_commit_lengths_or_none_and_prints_the_landing() {
             }
         );
         assert_eq!(root.sends.len(), 1);
-        root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: None }));
+        root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));
         assert_eq!(root.answer(call).unwrap().stdout.as_ref(), printed);
     }
     let mut root = root_at(2);
@@ -306,7 +469,7 @@ fn finding_blame_sends_both_commit_lengths_or_none_and_prints_the_landing() {
         triage(&root, call).act,
         w::Triage::Blame(w::FindingBlameAct { landing: None, why: b"no landing".as_slice().into() })
     );
-    root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: None }));
+    root.adoption_answer(call, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));
     assert_eq!(root.answer(call).unwrap().stdout.as_ref(), b"blamed: 2/3 on no landing\n");
 }
 
@@ -354,6 +517,7 @@ fn finding_triage_prints_act_refusal_words_whole_but_keeps_field_refusals_named(
     for argv in [
         &["finding", "repair", "2/3", "repair together", "--key", "repair"][..],
         &["finding", "blame", "2/3", "--none", "why", "--key", "blame"][..],
+        f::FINDING_ESCALATE_CALL,
     ] {
         for words in ["x".repeat(1024), "why".into()] {
             let mut root = root_at(2);
@@ -621,12 +785,13 @@ fn finding_show_prints_blame_landings_and_clearing_before_the_body() {
                 strength,
                 landings: List::from_boxed(landings.into_boxed_slice()),
             });
+            let outlook: &[u8] = if blame.is_some() { b"Repair: you decide\nAttempts: 0 of 2" } else { b"" };
             let detail = w::FindingDetail {
                 row: parts,
                 body: b"Boot twice".as_slice().into(),
                 filer: w::Filer::Party(w::HolderParty { number: 8 }),
                 blame: blame.clone(),
-                outlook: Box::new([]),
+                outlook: outlook.into(),
             };
             let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
             root.serve_readout(
@@ -639,6 +804,12 @@ fn finding_show_prints_blame_landings_and_clearing_before_the_body() {
                 f::unique_keys(&printed.stdout).unwrap();
                 assert!(f::has(&printed, json_blame.as_bytes()), "{}", String::from_utf8_lossy(&printed.stdout));
                 assert!(f::has(&printed, br#""cleared":{"tier":"nightly","run":412,"at":1795081200000000000}"#));
+                let field: &[u8] = if blame.is_some() {
+                    br#""outlook":"Repair: you decide\nAttempts: 0 of 2""#
+                } else {
+                    br#""outlook":null"#
+                };
+                assert!(f::has(&printed, field));
             } else {
                 assert!(
                     f::has(&printed, format!("dropped: duplicate\n{text}\nBoot twice\n").as_bytes()),
@@ -647,6 +818,9 @@ fn finding_show_prints_blame_landings_and_clearing_before_the_body() {
                 );
                 if blame.is_none() {
                     assert!(!f::has(&printed, b"blame:"));
+                    assert!(printed.stdout.ends_with(b"\nBoot twice\n"));
+                } else {
+                    assert!(printed.stdout.ends_with(b"\nBoot twice\n\nRepair: you decide\nAttempts: 0 of 2\n"));
                 }
             }
         }
@@ -731,6 +905,15 @@ fn finding_list_filters_blame_and_prints_clearing_and_row_fields() {
         }
     }
 }
+fn usage_words(argv: &[&str]) -> String {
+    let why = f::parse(argv).expect_err("usage error");
+    let bytes: Vec<&[u8]> = argv.iter().map(|word| word.as_bytes()).collect();
+    let mut measure = skein_lib::Writer::measure(512);
+    crate::table::refusal(why, &bytes, &mut measure).unwrap();
+    let mut text = skein_lib::Writer::new(measure.written());
+    crate::table::refusal(why, &bytes, &mut text).unwrap();
+    String::from_utf8(text.finish().into_vec()).unwrap()
+}
 #[test]
 fn finding_list_refuses_mixed_filters_naming_the_flags() {
     for (left, right) in [
@@ -743,13 +926,7 @@ fn finding_list_refuses_mixed_filters_naming_the_flags() {
         let mut argv = vec!["finding", "list", "--project", "2"];
         argv.extend_from_slice(left);
         argv.extend_from_slice(right);
-        let why = f::parse(&argv).expect_err("mixed filters");
-        let bytes: Vec<&[u8]> = argv.iter().map(|word| word.as_bytes()).collect();
-        let mut measure = skein_lib::Writer::measure(512);
-        crate::table::refusal(why, &bytes, &mut measure).unwrap();
-        let mut text = skein_lib::Writer::new(measure.written());
-        crate::table::refusal(why, &bytes, &mut text).unwrap();
-        let text = String::from_utf8(text.finish().into_vec()).unwrap();
+        let text = usage_words(&argv);
         assert!(text.contains(left[0]) && text.contains(right[0]), "{text}");
         // Prepared calls bypass argv but must still be usage failures, sending nothing.
         let mut call = f::call(&["finding", "list", "--project", "2"]);
