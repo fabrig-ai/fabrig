@@ -9,7 +9,7 @@
 - **Not yet:** 3: the stock's `status.txt` keeps its earlier words, a
   goal's line says "delegates done", and no goal's or role's line counts
   the questions it has open to a person [in flight: change 8561].
-- **Not yet:** 3: the status agent reading its project's live goals, milestones and standing roles itself, as its task's requester, the words carrying only the forge's and the notes' facts, and `status.txt` as quoted. [in flight: change 27350]
+- **Not yet:** 3: the status agent reading its project's live goals, milestones and standing roles itself, as its task's requester, the words carrying only the forge's and the notes' facts, and `status.txt` as quoted; an unpaid agent found by the root's read of its run choice rather than its watched Task document. [in flight: change 27350]
 
 
 

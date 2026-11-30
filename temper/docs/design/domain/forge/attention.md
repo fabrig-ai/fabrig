@@ -213,9 +213,9 @@ and only with something new to say to them
   unpaid where the root finds no seed for it, the pool having no room
   (or the run cap or the ceiling leaving nothing), or its admission
   refused; or where its agent's run waits with no account to name. The
-  root reads the agent's run choice (jig's `Core::run_choice`) in the
-  decision that makes the agent, once it is made; where it is
-  `RunWait::Account` naming no account, no account serves the person
+  root watches the agent's Task document once it is made, as a trial's
+  is (`../trial.md`, 4), until the procedure ends; where its run wait is
+  `TaskRunWait::Account` naming no account, no account serves the person
   for charter 9's models, and the root ends the procedure at once, its
   agent cancelled and its reservation given back to the pool, and
   answers `Event::StatusRefused { project, party }` for the party and

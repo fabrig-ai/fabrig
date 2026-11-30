@@ -46,7 +46,8 @@ each by the connectors' port (`vocabulary.md`, 2.5). No root takes one of the co
   subscription's news (`topics::Up::News`), an amendment's message among a procedure's
   operations, a notice.
 - **Asked and given within the step.** What a connector needs before it can go on (a seed it
-  names branches by, an owner it stages an effect under, a subscription it queues, a candidate
+  names branches by, with the delegation of the live task it would delegate under where it
+  names one, an owner it stages an effect under, a subscription it queues, a candidate
   entry a gather keeps across decisions, a call it reserves, parties it adopts) it asks for up,
   naming the request by a token of its own, in the capability the value is for. The engine
   takes it as the core takes it today (the same checks, numbers and refusals) and answers in
