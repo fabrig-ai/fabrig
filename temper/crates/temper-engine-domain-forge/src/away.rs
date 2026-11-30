@@ -283,6 +283,18 @@ impl Domain {
         false
     }
 
+    /// Kept judgements linking this person's chat to a question of its work.
+    #[must_use]
+    pub fn chat_judgements(&self, project: u32, party: u64, chat: u64) -> List<&Decided> {
+        let mut rows = List::with_capacity(self.decisions.len());
+        for (_, row) in self.decisions.range((project, 0)..=(project, u32::MAX)) {
+            if row.party == party && row.task == chat && row.answered.is_some() {
+                rows.push(row).expect("subset of the kept judgements");
+            }
+        }
+        rows
+    }
+
     pub(crate) fn decisions_view(&self, project: u32, party: u64) -> DecisionsView {
         let shown = u32::try_from(DECISIONS_SHOWN).expect("document bound fits");
         let mut rows = List::with_capacity(shown);

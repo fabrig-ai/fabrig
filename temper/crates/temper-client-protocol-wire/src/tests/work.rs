@@ -157,12 +157,8 @@ fn work_wire_round_trips_without_moving_existing_tags() {
     }
 }
 
-#[test]
-fn the_copy_read_and_its_complete_answer_round_trip() {
-    let limits = &w::CEILINGS;
-    let read = w::Reading { read: w::Read::Copy(w::CopyRead { task: 7 }) };
-    assert_eq!(crate::decode_reading(&read.encode(limits).unwrap(), limits), Some(read));
-    let answer = w::CopyAnswer {
+fn copy_answer() -> w::CopyAnswer {
+    w::CopyAnswer {
         attended: false,
         started: List::with_capacity(0),
         offers: List::with_capacity(0),
@@ -204,11 +200,66 @@ fn the_copy_read_and_its_complete_answer_round_trip() {
             },
         ])),
         state: w::CopyState::AsksYou,
-    };
+    }
+}
+
+#[test]
+fn the_copy_read_and_its_complete_answer_round_trip() {
+    let limits = &w::CEILINGS;
+    let read = w::Reading { read: w::Read::Copy(w::CopyRead { task: 7 }) };
+    assert_eq!(crate::decode_reading(&read.encode(limits).unwrap(), limits), Some(read));
+    let answer = copy_answer();
     let bytes = answer.encode(limits).unwrap();
     assert_eq!(crate::decode_copy_answer(&bytes, limits), Some(answer));
     let trailing = skein_lib::bytes::concat(&[&bytes, b"\0"]);
     assert_eq!(crate::decode_copy_answer(&trailing, limits), None);
+}
+
+#[test]
+fn the_previous_copy_layout_defaults_work_facts() {
+    let (before, started) = CLIENT_SCHEMA.split_once("record CopyStarted {").expect("started offers");
+    let (_, after) = started.split_once('}').expect("end of the started offer");
+    let prior = skein_lib::bytes::concat(&[
+        before.as_bytes(),
+        b"record CopyStarted { offer: u32 way: text 32 task: u64 state: text 16 }",
+        after.as_bytes(),
+    ]);
+    let old = schema::parse(&prior).expect("client layout without the joined facts");
+    let current = schema::parse(CLIENT_SCHEMA.as_bytes()).expect("current wire");
+    let name = b"CopyAnswer";
+    let old_root = old.root(name, None).unwrap();
+    let current_root = current.root(name, None).unwrap();
+    let write = Plan::between(Mode::Read, &current, current_root, &[], &old, old_root, &[]).unwrap();
+    let read = Plan::between(Mode::Read, &old, old_root, &[], &current, current_root, &[]).unwrap();
+    let mut answer = copy_answer();
+    answer.started = List::from_boxed(Box::new([w::CopyStarted {
+        offer: 3,
+        way: b"milestone".as_slice().into(),
+        task: 42,
+        state: b"asks you".as_slice().into(),
+        milestone: Some(w::CopyWorkMilestone { goals: 3, landed: 1 }),
+        reds: List::from_boxed(Box::new([w::CopyWorkRed { goal: 43, key: b"layout".as_slice().into() }])),
+        questions: List::from_boxed(Box::new([w::CopyWorkQuestion { task: 43, number: 9, suggestion: None }])),
+        answered: 2,
+        cut: true,
+    }]));
+    let encoded = answer.encode(&w::CEILINGS).unwrap();
+    let mut workspace = Workspace::new();
+    let mut previous = Buffer::with_capacity(4096);
+    assert!(workspace.fit(&write));
+    write.convert(&encoded, &mut previous, &mut workspace).unwrap();
+    assert!(previous.as_slice().len() < encoded.len());
+    let mut received = Buffer::with_capacity(4096);
+    assert!(workspace.fit(&read));
+    read.convert(previous.as_slice(), &mut received, &mut workspace).unwrap();
+    let decoded = crate::decode_copy_answer(received.as_slice(), &w::CEILINGS).expect("old copy decodes");
+    let [work] = decoded.started.as_slice() else { panic!("one started offer") };
+    assert_eq!((work.offer, work.task, work.state.as_ref()), (3, 42, b"asks you".as_slice()));
+    assert!(work.milestone.is_none());
+    assert!(work.reds.is_empty());
+    assert!(work.questions.is_empty());
+    assert_eq!(work.answered, 0);
+    assert!(!work.cut);
 }
 
 #[test]

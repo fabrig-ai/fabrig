@@ -45,7 +45,7 @@ fn small_messages() -> World {
     world
 }
 
-fn notices(world: &World, task: u64) -> Vec<String> {
+pub(in super::super) fn notices(world: &World, task: u64) -> Vec<String> {
     let mut lines: Vec<_> = world
         .store
         .rows
@@ -64,7 +64,7 @@ fn notices(world: &World, task: u64) -> Vec<String> {
     lines.into_iter().map(|(_, line)| line).collect()
 }
 
-fn landed(world: &mut World, change: u64) -> String {
+pub(in super::super) fn landed(world: &mut World, change: u64) -> String {
     goal_landing::await_landed(world, change);
     let row = world.store.change(change).expect("landed change");
     let change::State::Landed { merge, .. } = row.change.state else { panic!("change landed") };
@@ -114,13 +114,26 @@ fn deliver_change(world: &mut World, change: u64, title: &[u8]) {
     change_tool::deliver_change(world, &producer, &branch, title);
 }
 
+fn review_is_live(world: &World, task: u64) -> bool {
+    world.store.change_hot(task).is_some_and(|row| matches!(row.delegate, Some((_, change::Delegate::Gate { .. }))))
+}
+
 #[test]
 fn a_copy_chat_hears_its_handover_land_with_a_fitted_title() {
     let mut world = adopted(small_messages());
     let title = "界".repeat(58);
     let (chat, change) = handover(&mut world, title.as_bytes());
     deliver_change(&mut world, change, b"Small fix");
+    for _ in 0..BOUND {
+        if review_is_live(&world, change) {
+            break;
+        }
+        world.tick();
+    }
+    assert!(review_is_live(&world, change), "the handover is waiting for its review");
+    assert_eq!(world.party_copy(PROJECT, chat).unwrap().started[0].state.as_ref(), b"in review");
     let merge = landed(&mut world, change);
+    assert_eq!(world.party_copy(PROJECT, chat).unwrap().started[0].state.as_ref(), b"landed");
     assert_eq!(world.store.change(change).expect("durable change").title.as_ref(), title.as_bytes());
     let before = format!("Your work landed: task {change}, `");
     let after = format!("`, into main at {merge} (offer 1).");
@@ -204,7 +217,12 @@ fn a_copy_chat_keeps_both_goal_reds_in_activity_without_waking() {
         1,
         RedCall::Record { key: RED_KEY.as_bytes().into(), at: Box::new(HEAD), why: why.as_bytes().into() },
     );
+    let view = world.party_copy(PROJECT, chat).expect("chat copy");
+    let [work] = view.started.as_ref() else { panic!("one accepted goal") };
+    assert_eq!(work.state.as_ref(), b"working");
+    assert_eq!(work.reds.as_ref(), &[forge_top::CopyWorkRed { goal: goal.task, key: RED_KEY.as_bytes().into() }]);
     red(&mut world, &goal, 2, RedCall::End { key: RED_KEY.as_bytes().into(), why: HOW_ENDED.as_bytes().into() });
+    assert!(world.party_copy(PROJECT, chat).unwrap().started[0].reds.is_empty());
     assert_eq!(live_task(&world, chat).phase, tasks::Phase::Active(tasks::Active::Idle));
     assert!(world.assigned[before..].iter().all(|run| run.task != chat));
     let prefix = format!("Your work's goal {} recorded red {RED_KEY} at {HEAD_TEXT} (offer 1): ", goal.task);
@@ -216,6 +234,42 @@ fn a_copy_chat_keeps_both_goal_reds_in_activity_without_waking() {
     assert_eq!(heard.len(), 1, "jig coalesces pending news per subscription");
     assert_eq!(heard[0].words.as_ref(), ended.as_bytes());
     world.close();
+}
+
+#[test]
+fn an_accepted_goal_reads_cancelled_or_failed_after_it_ends() {
+    for cancelled in [true, false] {
+        let mut world = goal_world(b"takes = ['words']\n");
+        let (chat, run) = chat(&mut world);
+        deliver_exit(&mut world, &run, GOAL_WAY, b"Proposed goal");
+        let task = accept_work(&mut world, chat);
+        let goal = first_turn(&mut world, task);
+        if cancelled {
+            cancel_task(&mut world, goal.task);
+        } else {
+            goal_landing::finish_run(
+                &mut world,
+                &goal,
+                tasks::TaskResult::Failure { reason: b"No result".as_slice().into() },
+            );
+        }
+        for _ in 0..BOUND {
+            if goal_landing::ended(&world, goal.task).is_some() {
+                break;
+            }
+            world.tick();
+        }
+        let ending = &goal_landing::ended(&world, goal.task).expect("goal ended").phase;
+        if cancelled {
+            assert!(matches!(ending, tasks::Phase::Ended(tasks::Ending::Cancelled { .. })));
+        } else {
+            assert!(matches!(ending, tasks::Phase::Ended(tasks::Ending::Failed { .. })));
+        }
+        let view = world.party_copy(PROJECT, chat).expect("chat copy");
+        let [work] = view.started.as_ref() else { panic!("one accepted goal") };
+        assert_eq!(work.state.as_ref(), if cancelled { b"cancelled".as_slice() } else { b"failed".as_slice() });
+        world.close();
+    }
 }
 
 #[test]

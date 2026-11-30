@@ -1,9 +1,10 @@
 //! A chat's milestone accept, cut only at committed acts (copies/offers.md, 3.3).
 use super::super::super::{
-    decided,
+    decided, goal_closer, goal_landing,
     work_documents::{edit, save},
 };
 use super::{
+    delegate::hearing::{landed, notices},
     multiple::{GOALS, deliver_exit},
     *,
 };
@@ -299,6 +300,51 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
     let answer = world.scripted_call(&goal, 2, decided::tool(temper_protocol_reaches::Kind::Wording));
     assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(_), .. }), "{answer:?}");
     assert!(decided::rows(&world).iter().any(|row| row.task == goal.task && row.party == 1));
+    world.close();
+}
+
+#[test]
+fn the_copy_counts_milestone_goals_and_hears_its_goals_landing() {
+    let Offered { mut world, call, .. } = offered(false);
+    let answer = application(&mut world, ACCEPT, 187, Application::AcceptOffer(call));
+    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, goals, .. }) = answer else {
+        panic!("{answer:?}")
+    };
+    let [first, _, _] = goals.as_ref() else { panic!("three goals made") };
+    let goal = first_turn(&mut world, *first);
+    let branch = goal.workspace.repositories[0].push.clone().expect("goal branch");
+    let head = world.run_push_edit(&goal, &branch, b"store.txt", b"Store layout", 1);
+    goal_landing::status(&mut world, head, raw::Check::Passed);
+    goal_landing::finish_run(
+        &mut world,
+        &goal,
+        tasks::TaskResult::Report { words: b"Implemented the layout".as_slice().into() },
+    );
+    let closer = (0..BOUND)
+        .find_map(|_| {
+            world.tick();
+            live_task(&world, goal.task).closer
+        })
+        .expect("goal's closer");
+    let change = goal_closer::wait_landing(&mut world, closer);
+    let merge = landed(&mut world, change);
+    let row = world.store.change(change).expect("closer's change");
+    assert_eq!(row.base.as_ref(), b"main");
+    let title = str::from_utf8(&row.title).expect("closer's title");
+    assert_eq!(
+        notices(&world, call.task),
+        [format!("Your work landed: task {change}, `{title}`, into main at {merge} (offer 1).")]
+    );
+    for _ in 0..BOUND {
+        if goal_landing::ended(&world, goal.task).is_some() {
+            break;
+        }
+        world.tick();
+    }
+    let view = world.party_copy(PROJECT, call.task).expect("chat copy");
+    let [work] = view.started.as_ref() else { panic!("one accepted milestone") };
+    assert_eq!(work.task, task);
+    assert_eq!(work.milestone, Some(forge_top::CopyWorkMilestone { goals: 3, landed: 1 }));
     world.close();
 }
 

@@ -6,7 +6,7 @@ use jig_client::contract as c;
 use temper_engine_domain_world::tier_task_show;
 
 #[path = "delegate/hearing.rs"]
-mod hearing;
+pub(super) mod hearing;
 
 const HAND: &[u8] = b"hand-it-over";
 const LAND: &[u8] = b"land";
@@ -372,9 +372,16 @@ fn handover_with_question() -> (World, u64, u64, engine::Assignment, u64) {
 
 #[test]
 fn the_handover_producers_question_waits_with_the_chat_for_its_person() {
-    let (mut world, chat, _, _, message) = handover_with_question();
+    let (mut world, chat, change, _, message) = handover_with_question();
     let needs = world.root.core().people.inbox_needs(1).expect("person's inbox");
     assert!(needs.iter().any(|entry| entry.task == chat && entry.kind == (people::EntryKind::Question { message })));
+    let view = world.party_copy(PROJECT, chat).expect("chat copy");
+    let [work] = view.started.as_ref() else { panic!("one handover") };
+    assert_eq!(work.state.as_ref(), b"asks you");
+    assert_eq!(
+        work.questions.as_ref(),
+        &[forge_top::CopyWorkQuestion { task: change, number: message, suggestion: None }]
+    );
     world.close();
 }
 
@@ -945,12 +952,42 @@ fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
     assert_eq!(world.root.core().people.question_person(chat.task, question), None);
     let ticket = world.root.core().tasks.question_ticket(chat.task, question).expect("settled ticket");
     assert_eq!(ticket.by, Some(tasks::QuestionAnswerer::Task(chat.task)));
+    let view = world.party_copy(PROJECT, chat.task).expect("chat copy");
+    let [work] = view.started.as_ref() else { panic!("one handover") };
+    assert_eq!(work.answered, 1);
+    assert!(work.questions.is_empty());
     assert!(
         !live_task(&world, chat.task)
             .inbox
             .iter()
             .any(|word| word.kind == (tasks::MessageKind::QuestionAnswered { question }))
     );
+    world.close();
+}
+
+#[test]
+fn a_copy_read_counts_the_two_questions_the_chat_answered() {
+    let AskingHandover { mut world, chat, producer, change, question, .. } =
+        asking_handover("decide", Class::Decide, Always::Neither, false, 8);
+    let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
+    decided::assert_feedback(
+        &answer,
+        &format!("Decided: your answer Small went to task {change}'s question {question}."),
+        false,
+    );
+    world.producer_question(&producer, 2, b"Can we make the same choice for the tests?");
+    let next = open_question(&mut world, chat.task, change);
+    assert_ne!(question, next);
+    let answer = world.scripted_call(&chat, 202, decided::question_tool(next));
+    decided::assert_feedback(
+        &answer,
+        &format!("Decided: your answer Small went to task {change}'s question {next}."),
+        false,
+    );
+    let view = world.party_copy(PROJECT, chat.task).expect("chat copy");
+    let [work] = view.started.as_ref() else { panic!("one handover") };
+    assert_eq!(work.answered, 2);
+    assert!(work.questions.is_empty());
     world.close();
 }
 
@@ -979,6 +1016,20 @@ fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() 
     );
     assert_eq!(row.took, None);
     assert_eq!(world.root.core().people.question_person(chat.task, question), Some(1));
+    let view = world.party_copy(PROJECT, chat.task).expect("chat copy");
+    let [work] = view.started.as_ref() else { panic!("one handover") };
+    assert_eq!(work.answered, 0, "a suggestion did not answer the question");
+    assert_eq!(
+        work.questions.as_ref(),
+        &[forge_top::CopyWorkQuestion {
+            task: change,
+            number: question,
+            suggestion: Some(forge_top::CopyWorkSuggestion {
+                took: b"Small".as_slice().into(),
+                why: b"Fits the design".as_slice().into()
+            }),
+        }]
+    );
     let answer = world.scripted_call(&chat, 203, tool.clone());
     decided::assert_feedback(&answer, &format!("answers: question {question} was judged by your call already"), true);
     assert_eq!(decided::rows(&world), std::slice::from_ref(&row));
@@ -986,6 +1037,8 @@ fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() 
     let answer = world.scripted_call(&chat, 204, tool);
     decided::assert_feedback(&answer, &format!("answers: question {question} is not open in your inbox"), true);
     assert_eq!(decided::rows(&world), [row]);
+    let view = world.party_copy(PROJECT, chat.task).expect("chat copy");
+    assert!(view.started[0].questions.is_empty(), "the kept suggestion leaves with the question");
     world.close();
 }
 

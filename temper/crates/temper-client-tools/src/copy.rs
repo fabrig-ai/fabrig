@@ -113,6 +113,7 @@ fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
         out.put(b", ");
         out.put(&work.state);
         out.put(b"\n");
+        work_text(work, out);
     }
     if let Some(change) = &copy.change {
         out.put(b"change: task ");
@@ -144,6 +145,43 @@ fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
     out.put(b"\nattended: ");
     out.put(crate::attention::yes_no(copy.attended));
     out.put(b"\n");
+}
+
+fn work_text(work: &w::CopyStarted, out: &mut Text) {
+    if let Some(milestone) = &work.milestone {
+        out.put(b"  goals ");
+        out.number(u64::from(milestone.goals));
+        out.put(b", landed ");
+        out.number(u64::from(milestone.landed));
+        out.put(b"\n");
+    }
+    for red in &work.reds {
+        out.put(b"  red: ");
+        line(&bytes::utf8_replaced(&red.key), out);
+        out.put(b"\n");
+    }
+    for question in &work.questions {
+        out.put(b"  question ");
+        out.number(question.number);
+        out.put(b" of task ");
+        out.number(question.task);
+        if let Some(suggestion) = &question.suggestion {
+            out.put(b": suggested: ");
+            line(&bytes::utf8_replaced(&suggestion.took), out);
+            out.put(b" (");
+            line(&bytes::utf8_replaced(&suggestion.why), out);
+            out.put(b")");
+        }
+        out.put(b"\n");
+    }
+    if work.answered != 0 {
+        out.put(b"  answered for you: ");
+        out.number(u64::from(work.answered));
+        out.put(b"\n");
+    }
+    if work.cut {
+        out.put(b"  more reds or questions not shown\n");
+    }
 }
 
 pub(super) fn json(details: TaskDetails<'_>, out: &mut Encoder) {
@@ -207,6 +245,7 @@ fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
         out.unsigned(work.task);
         out.key(b"state");
         out.string(&work.state);
+        work_json(work, out);
         out.object_end();
     }
     out.array_end();
@@ -214,6 +253,61 @@ fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
     out.key(b"attended");
     out.boolean(copy.attended);
     out.object_end();
+}
+
+fn work_json(work: &w::CopyStarted, out: &mut Encoder) {
+    if let Some(milestone) = &work.milestone {
+        out.key(b"milestone");
+        out.object_start();
+        out.key(b"goals");
+        out.unsigned(u64::from(milestone.goals));
+        out.key(b"landed");
+        out.unsigned(u64::from(milestone.landed));
+        out.object_end();
+    }
+    if !work.reds.is_empty() {
+        out.key(b"reds");
+        out.array_start();
+        for red in &work.reds {
+            out.object_start();
+            out.key(b"goal");
+            out.unsigned(red.goal);
+            out.key(b"key");
+            out.string(&bytes::utf8_replaced(&red.key));
+            out.object_end();
+        }
+        out.array_end();
+    }
+    if !work.questions.is_empty() {
+        out.key(b"questions");
+        out.array_start();
+        for question in &work.questions {
+            out.object_start();
+            out.key(b"task");
+            out.unsigned(question.task);
+            out.key(b"number");
+            out.unsigned(question.number);
+            if let Some(suggestion) = &question.suggestion {
+                out.key(b"suggestion");
+                out.object_start();
+                out.key(b"took");
+                out.string(&bytes::utf8_replaced(&suggestion.took));
+                out.key(b"why");
+                out.string(&bytes::utf8_replaced(&suggestion.why));
+                out.object_end();
+            }
+            out.object_end();
+        }
+        out.array_end();
+    }
+    if work.answered != 0 {
+        out.key(b"answered");
+        out.unsigned(u64::from(work.answered));
+    }
+    if work.cut {
+        out.key(b"cut");
+        out.boolean(true);
+    }
 }
 
 fn documents_text(documents: Option<&w::DocumentsSummary>, out: &mut Text) {

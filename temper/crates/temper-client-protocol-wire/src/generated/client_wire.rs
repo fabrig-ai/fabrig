@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x6f, 0x78, 0xf4, 0xdb, 0x5f, 0x83, 0x53, 0xfe, 0x25, 0x2e, 0xd3, 0x5b, 0xd5, 0x57, 0x3a, 0xb8, 0x05, 0x78, 0x1b,
-    0x7d, 0x30, 0x2d, 0x59, 0x01, 0x66, 0x14, 0x85, 0x55, 0xf1, 0x58, 0x1a, 0x5d,
+    0x61, 0x22, 0x05, 0xef, 0xb2, 0x2c, 0x6d, 0x7a, 0xc8, 0x1d, 0x48, 0x10, 0xb9, 0x89, 0xd4, 0xec, 0xf2, 0xa7, 0xe6,
+    0x37, 0xa8, 0xf9, 0x79, 0x73, 0xe1, 0x8f, 0xd7, 0x30, 0x6a, 0x4b, 0xf7, 0x48,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -237,8 +237,13 @@ pub struct Limits {
     pub standing_offer_row_prompt_some: u32,
     pub offers_rows: u32,
     pub copy_change_state: u32,
+    pub copy_work_red_key: u32,
+    pub copy_work_suggestion_took: u32,
+    pub copy_work_suggestion_why: u32,
     pub copy_started_way: u32,
     pub copy_started_state: u32,
+    pub copy_started_reds: u32,
+    pub copy_started_questions: u32,
     pub copy_ask_words: u32,
     pub copy_answer_branch: u32,
     pub copy_answer_conflicts: u32,
@@ -645,8 +650,13 @@ pub const CEILINGS: Limits = Limits {
     standing_offer_row_prompt_some: 8_192,
     offers_rows: 64,
     copy_change_state: 16,
+    copy_work_red_key: 256,
+    copy_work_suggestion_took: 120,
+    copy_work_suggestion_why: 400,
     copy_started_way: 32,
     copy_started_state: 16,
+    copy_started_reds: 1_024,
+    copy_started_questions: 128,
     copy_ask_words: 1_024,
     copy_answer_branch: 1_024,
     copy_answer_conflicts: 64,
@@ -1053,8 +1063,13 @@ pub const LIMIT_NAMES: &[&str] = &[
     "standing_offer_row_prompt_some",
     "offers_rows",
     "copy_change_state",
+    "copy_work_red_key",
+    "copy_work_suggestion_took",
+    "copy_work_suggestion_why",
     "copy_started_way",
     "copy_started_state",
+    "copy_started_reds",
+    "copy_started_questions",
     "copy_ask_words",
     "copy_answer_branch",
     "copy_answer_conflicts",
@@ -1465,8 +1480,13 @@ impl Limits {
             self.standing_offer_row_prompt_some,
             self.offers_rows,
             self.copy_change_state,
+            self.copy_work_red_key,
+            self.copy_work_suggestion_took,
+            self.copy_work_suggestion_why,
             self.copy_started_way,
             self.copy_started_state,
+            self.copy_started_reds,
+            self.copy_started_questions,
             self.copy_ask_words,
             self.copy_answer_branch,
             self.copy_answer_conflicts,
@@ -1878,8 +1898,13 @@ impl Limits {
             standing_offer_row_prompt_some: self.standing_offer_row_prompt_some.min(most),
             offers_rows: self.offers_rows.min(most),
             copy_change_state: self.copy_change_state.min(most),
+            copy_work_red_key: self.copy_work_red_key.min(most),
+            copy_work_suggestion_took: self.copy_work_suggestion_took.min(most),
+            copy_work_suggestion_why: self.copy_work_suggestion_why.min(most),
             copy_started_way: self.copy_started_way.min(most),
             copy_started_state: self.copy_started_state.min(most),
+            copy_started_reds: self.copy_started_reds.min(most),
+            copy_started_questions: self.copy_started_questions.min(most),
             copy_ask_words: self.copy_ask_words.min(most),
             copy_answer_branch: self.copy_answer_branch.min(most),
             copy_answer_conflicts: self.copy_answer_conflicts.min(most),
@@ -2288,8 +2313,13 @@ const LIMIT_PATHS: &[Path] = &[
     paths::STANDING_OFFER_ROW_PROMPT,
     paths::OFFERS_ROWS,
     paths::COPY_CHANGE_STATE,
+    paths::COPY_WORK_RED_KEY,
+    paths::COPY_WORK_SUGGESTION_TOOK,
+    paths::COPY_WORK_SUGGESTION_WHY,
     paths::COPY_STARTED_WAY,
     paths::COPY_STARTED_STATE,
+    paths::COPY_STARTED_REDS,
+    paths::COPY_STARTED_QUESTIONS,
     paths::COPY_ASK_WORDS,
     paths::COPY_ANSWER_BRANCH,
     paths::COPY_ANSWER_CONFLICTS,
@@ -3574,10 +3604,28 @@ pub mod paths {
     pub const COPY_CHANGE_TASK: Path = Path::new("CopyChange.task");
     pub const COPY_CHANGE_STATE: Path = Path::new("CopyChange.state");
     pub const COPY_CHANGE_TAIL: Path = Path::new("CopyChange (tail)");
+    pub const COPY_WORK_MILESTONE_GOALS: Path = Path::new("CopyWorkMilestone.goals");
+    pub const COPY_WORK_MILESTONE_LANDED: Path = Path::new("CopyWorkMilestone.landed");
+    pub const COPY_WORK_MILESTONE_TAIL: Path = Path::new("CopyWorkMilestone (tail)");
+    pub const COPY_WORK_RED_GOAL: Path = Path::new("CopyWorkRed.goal");
+    pub const COPY_WORK_RED_KEY: Path = Path::new("CopyWorkRed.key");
+    pub const COPY_WORK_RED_TAIL: Path = Path::new("CopyWorkRed (tail)");
+    pub const COPY_WORK_SUGGESTION_TOOK: Path = Path::new("CopyWorkSuggestion.took");
+    pub const COPY_WORK_SUGGESTION_WHY: Path = Path::new("CopyWorkSuggestion.why");
+    pub const COPY_WORK_SUGGESTION_TAIL: Path = Path::new("CopyWorkSuggestion (tail)");
+    pub const COPY_WORK_QUESTION_TASK: Path = Path::new("CopyWorkQuestion.task");
+    pub const COPY_WORK_QUESTION_NUMBER: Path = Path::new("CopyWorkQuestion.number");
+    pub const COPY_WORK_QUESTION_SUGGESTION: Path = Path::new("CopyWorkQuestion.suggestion");
+    pub const COPY_WORK_QUESTION_TAIL: Path = Path::new("CopyWorkQuestion (tail)");
     pub const COPY_STARTED_OFFER: Path = Path::new("CopyStarted.offer");
     pub const COPY_STARTED_WAY: Path = Path::new("CopyStarted.way");
     pub const COPY_STARTED_TASK: Path = Path::new("CopyStarted.task");
     pub const COPY_STARTED_STATE: Path = Path::new("CopyStarted.state");
+    pub const COPY_STARTED_MILESTONE: Path = Path::new("CopyStarted.milestone");
+    pub const COPY_STARTED_REDS: Path = Path::new("CopyStarted.reds");
+    pub const COPY_STARTED_QUESTIONS: Path = Path::new("CopyStarted.questions");
+    pub const COPY_STARTED_ANSWERED: Path = Path::new("CopyStarted.answered");
+    pub const COPY_STARTED_CUT: Path = Path::new("CopyStarted.cut");
     pub const COPY_STARTED_TAIL: Path = Path::new("CopyStarted (tail)");
     pub const COPY_ASK_TASK: Path = Path::new("CopyAsk.task");
     pub const COPY_ASK_REVISION: Path = Path::new("CopyAsk.revision");
@@ -26505,6 +26553,227 @@ impl Record for CopyChange {
     }
 }
 
+// Type: CopyWorkMilestone.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyWorkMilestone {
+    pub goals: u32,
+    pub landed: u32,
+}
+
+// Record: CopyWorkMilestone.
+impl CopyWorkMilestone {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for CopyWorkMilestone {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_WORK_MILESTONE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyWorkMilestone")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyWorkMilestone")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.goals, limits, out, paths::COPY_WORK_MILESTONE_GOALS)?;
+        field::write(field::U32, &self.landed, limits, out, paths::COPY_WORK_MILESTONE_LANDED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            goals: field::read(field::U32, limits, reader, paths::COPY_WORK_MILESTONE_GOALS)?,
+            landed: field::read(field::U32, limits, reader, paths::COPY_WORK_MILESTONE_LANDED)?,
+        })
+    }
+}
+
+// Type: CopyWorkRed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyWorkRed {
+    pub goal: u64,
+    pub key: Box<[u8]>,
+}
+
+// Record: CopyWorkRed.
+impl CopyWorkRed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_work_red_key) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for CopyWorkRed {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_WORK_RED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyWorkRed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyWorkRed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.goal, limits, out, paths::COPY_WORK_RED_GOAL)?;
+        field::write(field::Bytes { limit: limits.copy_work_red_key.min(CEILINGS.copy_work_red_key) }, &self.key, limits, out, paths::COPY_WORK_RED_KEY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            goal: field::read(field::U64, limits, reader, paths::COPY_WORK_RED_GOAL)?,
+            key: field::read(field::Bytes { limit: limits.copy_work_red_key.min(CEILINGS.copy_work_red_key) }, limits, reader, paths::COPY_WORK_RED_KEY)?,
+        })
+    }
+}
+
+// Type: CopyWorkSuggestion.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyWorkSuggestion {
+    pub took: Box<[u8]>,
+    pub why: Box<[u8]>,
+}
+
+// Record: CopyWorkSuggestion.
+impl CopyWorkSuggestion {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_work_suggestion_took) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_work_suggestion_why) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for CopyWorkSuggestion {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_WORK_SUGGESTION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyWorkSuggestion")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyWorkSuggestion")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.copy_work_suggestion_took.min(CEILINGS.copy_work_suggestion_took) }, &self.took, limits, out, paths::COPY_WORK_SUGGESTION_TOOK)?;
+        field::write(field::Bytes { limit: limits.copy_work_suggestion_why.min(CEILINGS.copy_work_suggestion_why) }, &self.why, limits, out, paths::COPY_WORK_SUGGESTION_WHY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            took: field::read(field::Bytes { limit: limits.copy_work_suggestion_took.min(CEILINGS.copy_work_suggestion_took) }, limits, reader, paths::COPY_WORK_SUGGESTION_TOOK)?,
+            why: field::read(field::Bytes { limit: limits.copy_work_suggestion_why.min(CEILINGS.copy_work_suggestion_why) }, limits, reader, paths::COPY_WORK_SUGGESTION_WHY)?,
+        })
+    }
+}
+
+// Type: CopyWorkQuestion.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyWorkQuestion {
+    pub task: u64,
+    pub number: u64,
+    pub suggestion: Option<CopyWorkSuggestion>,
+}
+
+// Record: CopyWorkQuestion.
+impl CopyWorkQuestion {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("CopyWorkSuggestion"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 25;
+}
+
+impl Record for CopyWorkQuestion {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_WORK_QUESTION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyWorkQuestion")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyWorkQuestion")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::COPY_WORK_QUESTION_TASK)?;
+        field::write(field::U64, &self.number, limits, out, paths::COPY_WORK_QUESTION_NUMBER)?;
+        field::write(field::Optional { item: field::Nested }, &self.suggestion, limits, out, paths::COPY_WORK_QUESTION_SUGGESTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::COPY_WORK_QUESTION_TASK)?,
+            number: field::read(field::U64, limits, reader, paths::COPY_WORK_QUESTION_NUMBER)?,
+            suggestion: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_WORK_QUESTION_SUGGESTION)?,
+        })
+    }
+}
+
 // Type: CopyStarted.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CopyStarted {
@@ -26512,6 +26781,11 @@ pub struct CopyStarted {
     pub way: Box<[u8]>,
     pub task: u64,
     pub state: Box<[u8]>,
+    pub milestone: Option<CopyWorkMilestone>,
+    pub reds: List<CopyWorkRed>,
+    pub questions: List<CopyWorkQuestion>,
+    pub answered: u32,
+    pub cut: bool,
 }
 
 // Record: CopyStarted.
@@ -26521,11 +26795,19 @@ impl CopyStarted {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_started_way) },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_started_state) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Named("CopyWorkMilestone"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("CopyWorkRed"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_started_reds), item: 6, size: size_of::<CopyWorkRed>() },
+        skein_codec::bounds::Node::Named("CopyWorkQuestion"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_started_questions), item: 8, size: size_of::<CopyWorkQuestion>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9, 10, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 20;
+    pub const ENCODED_AT_ZERO: u64 = 42;
 }
 
 impl Record for CopyStarted {
@@ -26554,6 +26836,11 @@ impl Record for CopyStarted {
         field::write(field::Text { limit: limits.copy_started_way.min(CEILINGS.copy_started_way) }, &self.way, limits, out, paths::COPY_STARTED_WAY)?;
         field::write(field::U64, &self.task, limits, out, paths::COPY_STARTED_TASK)?;
         field::write(field::Text { limit: limits.copy_started_state.min(CEILINGS.copy_started_state) }, &self.state, limits, out, paths::COPY_STARTED_STATE)?;
+        field::write(field::Optional { item: field::Nested }, &self.milestone, limits, out, paths::COPY_STARTED_MILESTONE)?;
+        field::write(field::Sequence { limit: limits.copy_started_reds.min(CEILINGS.copy_started_reds), minimum: 12, item: field::Nested }, &self.reds, limits, out, paths::COPY_STARTED_REDS)?;
+        field::write(field::Sequence { limit: limits.copy_started_questions.min(CEILINGS.copy_started_questions), minimum: 17, item: field::Nested }, &self.questions, limits, out, paths::COPY_STARTED_QUESTIONS)?;
+        field::write(field::U32, &self.answered, limits, out, paths::COPY_STARTED_ANSWERED)?;
+        field::write(field::Boolean, &self.cut, limits, out, paths::COPY_STARTED_CUT)?;
         Ok(())
     }
 
@@ -26563,6 +26850,11 @@ impl Record for CopyStarted {
             way: field::read(field::Text { limit: limits.copy_started_way.min(CEILINGS.copy_started_way) }, limits, reader, paths::COPY_STARTED_WAY)?,
             task: field::read(field::U64, limits, reader, paths::COPY_STARTED_TASK)?,
             state: field::read(field::Text { limit: limits.copy_started_state.min(CEILINGS.copy_started_state) }, limits, reader, paths::COPY_STARTED_STATE)?,
+            milestone: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_STARTED_MILESTONE)?,
+            reds: field::read(field::Sequence { limit: limits.copy_started_reds.min(CEILINGS.copy_started_reds), minimum: 12, item: field::Nested }, limits, reader, paths::COPY_STARTED_REDS)?,
+            questions: field::read(field::Sequence { limit: limits.copy_started_questions.min(CEILINGS.copy_started_questions), minimum: 17, item: field::Nested }, limits, reader, paths::COPY_STARTED_QUESTIONS)?,
+            answered: field::read(field::U32, limits, reader, paths::COPY_STARTED_ANSWERED)?,
+            cut: field::read(field::Boolean, limits, reader, paths::COPY_STARTED_CUT)?,
         })
     }
 }
@@ -26708,7 +27000,7 @@ impl Record for CopyAnswer {
         field::write(field::Nested, &self.state, limits, out, paths::COPY_ANSWER_STATE)?;
         field::write(field::Sequence { limit: limits.copy_answer_exits.min(CEILINGS.copy_answer_exits), minimum: 14, item: field::Nested }, &self.exits, limits, out, paths::COPY_ANSWER_EXITS)?;
         field::write(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 51, item: field::Nested }, &self.offers, limits, out, paths::COPY_ANSWER_OFFERS)?;
-        field::write(field::Sequence { limit: limits.copy_answer_started.min(CEILINGS.copy_answer_started), minimum: 20, item: field::Nested }, &self.started, limits, out, paths::COPY_ANSWER_STARTED)?;
+        field::write(field::Sequence { limit: limits.copy_answer_started.min(CEILINGS.copy_answer_started), minimum: 34, item: field::Nested }, &self.started, limits, out, paths::COPY_ANSWER_STARTED)?;
         field::write(field::Boolean, &self.attended, limits, out, paths::COPY_ANSWER_ATTENDED)?;
         Ok(())
     }
@@ -26727,7 +27019,7 @@ impl Record for CopyAnswer {
             state: field::read(field::Nested, limits, reader, paths::COPY_ANSWER_STATE)?,
             exits: field::read(field::Sequence { limit: limits.copy_answer_exits.min(CEILINGS.copy_answer_exits), minimum: 14, item: field::Nested }, limits, reader, paths::COPY_ANSWER_EXITS)?,
             offers: field::read(field::Sequence { limit: limits.copy_answer_offers.min(CEILINGS.copy_answer_offers), minimum: 51, item: field::Nested }, limits, reader, paths::COPY_ANSWER_OFFERS)?,
-            started: field::read(field::Sequence { limit: limits.copy_answer_started.min(CEILINGS.copy_answer_started), minimum: 20, item: field::Nested }, limits, reader, paths::COPY_ANSWER_STARTED)?,
+            started: field::read(field::Sequence { limit: limits.copy_answer_started.min(CEILINGS.copy_answer_started), minimum: 34, item: field::Nested }, limits, reader, paths::COPY_ANSWER_STARTED)?,
             attended: field::read(field::Boolean, limits, reader, paths::COPY_ANSWER_ATTENDED)?,
         })
     }
@@ -40895,6 +41187,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CopyStarted", nodes: CopyStarted::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyState", nodes: CopyState::SHAPE },
     skein_codec::bounds::Declaration { name: "CopySubject", nodes: CopySubject::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyWorkMilestone", nodes: CopyWorkMilestone::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyWorkQuestion", nodes: CopyWorkQuestion::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyWorkRed", nodes: CopyWorkRed::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyWorkSuggestion", nodes: CopyWorkSuggestion::SHAPE },
     skein_codec::bounds::Declaration { name: "CoreRefused", nodes: CoreRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "CountedReview", nodes: CountedReview::SHAPE },
     skein_codec::bounds::Declaration { name: "CreateFailed", nodes: CreateFailed::SHAPE },
@@ -41615,8 +41911,13 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.standing_offer_row_prompt_some,
     CEILINGS.offers_rows,
     CEILINGS.copy_change_state,
+    CEILINGS.copy_work_red_key,
+    CEILINGS.copy_work_suggestion_took,
+    CEILINGS.copy_work_suggestion_why,
     CEILINGS.copy_started_way,
     CEILINGS.copy_started_state,
+    CEILINGS.copy_started_reds,
+    CEILINGS.copy_started_questions,
     CEILINGS.copy_ask_words,
     CEILINGS.copy_answer_branch,
     CEILINGS.copy_answer_conflicts,

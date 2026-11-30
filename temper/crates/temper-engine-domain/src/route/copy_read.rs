@@ -5,6 +5,8 @@ use skein_lib::{Decimal, Env, List, Wall, Writer, bytes};
 use temper_engine_domain_ways::work::{change, offers::exits};
 use temper_protocol_temper_dir::{ExitKind, Take};
 
+mod work;
+
 pub(super) fn read(
     domain: &Domain,
     env: &Env<Limits>,
@@ -33,7 +35,7 @@ pub(super) fn document(
     if !domain.core().open_project(holder.project) || super::kinds::read_role(domain, party, holder.project).is_none() {
         return Err(End::NotAllowed);
     }
-    Ok(view(domain, env, holder))
+    Ok(view(domain, env, holder, party))
 }
 
 pub(super) fn chat_person(domain: &Domain, task: u64) -> Option<u64> {
@@ -62,7 +64,7 @@ pub(super) fn offers(domain: &Domain, wall: Wall, party: u64) -> forge::Offers {
     domain.forge.offers(party, chats.as_slice(), wall)
 }
 
-fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> Option<Box<forge::CopyView>> {
+fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord, party: u64) -> Option<Box<forge::CopyView>> {
     let copy = domain.forge.copy(holder.number)?;
     let mut view = domain.forge.copy_view(copy, holder.project, holder.root, env.limits.forge.name_bytes)?;
     view.attended = match chat_person(domain, holder.number) {
@@ -92,80 +94,8 @@ fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> Optio
     }
     view.state = state(copy, &holder.phase, !asks.is_empty());
     view.asks = asks.into_boxed();
-    view.started = started(domain, copy);
+    view.started = work::read(domain, copy, holder, party);
     Some(Box::new(view))
-}
-
-fn started(domain: &Domain, copy: &forge::CopyRecord) -> Box<[forge::CopyStartedView]> {
-    let mut rows = List::with_capacity(forge::COPY_OFFER_HISTORY.saturating_add(forge::COPY_EXIT_LIMIT));
-    for old in &copy.older_offers {
-        if let Some(start) = copy.milestone_start(old.number) {
-            rows.push(starting_view(start)).expect("bounded offer history");
-        } else if let Some(task) = old.started
-            && let Some(way) = &old.way
-        {
-            rows.push(started_view(domain, old.number, way, task)).expect("bounded offer history");
-        }
-    }
-    for entry in &copy.offers {
-        let offer = &entry.offer;
-        if let Some(start) = copy.milestone_start(offer.number) {
-            rows.push(starting_view(start)).expect("bounded exits");
-        } else if let Some(task) = offer.state.started()
-            && let Some(way) = &offer.way
-        {
-            rows.push(started_view(domain, offer.number, way, task)).expect("bounded exits");
-        }
-    }
-    rows.into_boxed()
-}
-
-fn starting_view(start: &forge::MilestoneStart) -> forge::CopyStartedView {
-    forge::CopyStartedView {
-        offer: start.offer,
-        task: start.milestone,
-        way: start.way.clone(),
-        state: b"starting".as_slice().into(),
-    }
-}
-
-fn started_view(domain: &Domain, offer: u32, way: &[u8], task: u64) -> forge::CopyStartedView {
-    let state = started_state(domain, task);
-    forge::CopyStartedView { offer, task, way: way.into(), state: state.into() }
-}
-
-fn started_state(domain: &Domain, task: u64) -> &'static [u8] {
-    let Some(row) = domain.tasks().task(task) else {
-        return match domain.tasks().stub(task) {
-            Some(stub) => match stub.phase {
-                tasks::Status::Done => b"landed",
-                tasks::Status::Failed => b"failed",
-                tasks::Status::Cancelled => b"cancelled",
-            },
-            None => b"ended",
-        };
-    };
-    match &row.phase {
-        tasks::Phase::Ended(ending) => {
-            return match ending {
-                tasks::Ending::Done(_) => b"landed",
-                tasks::Ending::Failed { .. } => b"failed",
-                tasks::Ending::Cancelled { .. } => b"cancelled",
-            };
-        }
-        tasks::Phase::Held { .. } => return b"asks you",
-        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) => {}
-    }
-    if !row.waiting_on.is_empty() {
-        return b"waiting";
-    }
-    if let Some(change) = domain.forge.change(task) {
-        if let super::forge_change::State::Gating { .. } = &change.change.state {
-            return b"in review";
-        }
-        return b"landing";
-    }
-    b"working"
 }
 
 fn read_exits(domain: &Domain, project: u32) -> Box<[forge::CopyExitView]> {

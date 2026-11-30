@@ -39,7 +39,7 @@ pub(super) fn pending_milestone<'a>(
     sign_in: u64,
     key: [u8; 16],
 ) -> Option<(u64, &'a forge::MilestoneStart)> {
-    let person = domain.core().people.person(sign_in, env.now, env.wall)?;
+    let person = super::kinds::read_party(domain, env, sign_in)?;
     domain.forge.milestone_accept(person, key)
 }
 

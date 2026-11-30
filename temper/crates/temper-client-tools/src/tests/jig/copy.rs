@@ -273,6 +273,11 @@ fn task_show_names_a_started_offers_work_and_state() {
         way: b"hand-it-over".as_slice().into(),
         task: 12,
         state: b"waiting".as_slice().into(),
+        milestone: None,
+        reds: List::with_capacity(0),
+        questions: List::with_capacity(0),
+        answered: 0,
+        cut: false,
     }]));
     for (json, expected) in [
         (false, b"offer 3 (hand-it-over) started: task 12, waiting\n".as_slice()),
@@ -280,6 +285,40 @@ fn task_show_names_a_started_offers_work_and_state() {
     ] {
         let mut root = task_show(page(Some(&copy)), json);
         let answer = root.answer(root.next).expect("task and its work");
+        assert_eq!(answer.status, 0);
+        assert!(skein_lib::bytes::find(&answer.stdout, expected).is_some(), "{answer:?}");
+    }
+}
+
+#[test]
+fn task_show_draws_work_facts_under_their_offer() {
+    let mut copy = copy_record(w::CopySaveOutcome::Landed);
+    copy.started = List::from_boxed(Box::new([w::CopyStarted {
+        offer: 6,
+        way: b"milestone".as_slice().into(),
+        task: 810,
+        state: b"asks you".as_slice().into(),
+        milestone: Some(w::CopyWorkMilestone { goals: 3, landed: 1 }),
+        reds: List::from_boxed(Box::new([w::CopyWorkRed { goal: 812, key: b"layout".as_slice().into() }])),
+        questions: List::from_boxed(Box::new([
+            w::CopyWorkQuestion {
+                task: 812,
+                number: 4,
+                suggestion: Some(w::CopyWorkSuggestion {
+                    took: b"Small".as_slice().into(),
+                    why: b"Less work".as_slice().into(),
+                }),
+            },
+            w::CopyWorkQuestion { task: 813, number: 5, suggestion: None },
+        ])),
+        answered: 2,
+        cut: false,
+    }]));
+    let text = b"offer 6 (milestone) started: task 810, asks you\n  goals 3, landed 1\n  red: layout\n  question 4 of task 812: suggested: Small (Less work)\n  question 5 of task 813\n  answered for you: 2\n";
+    let json = br#""started":[{"offer":6,"way":"milestone","task":810,"state":"asks you","milestone":{"goals":3,"landed":1},"reds":[{"goal":812,"key":"layout"}],"questions":[{"task":812,"number":4,"suggestion":{"took":"Small","why":"Less work"}},{"task":813,"number":5}],"answered":2}]"#;
+    for (json_mode, expected) in [(false, text.as_slice()), (true, json.as_slice())] {
+        let mut root = task_show(page(Some(&copy)), json_mode);
+        let answer = root.answer(root.next).expect("task and its work facts");
         assert_eq!(answer.status, 0);
         assert!(skein_lib::bytes::find(&answer.stdout, expected).is_some(), "{answer:?}");
     }

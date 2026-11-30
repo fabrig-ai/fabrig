@@ -186,6 +186,39 @@ pub struct CopyStartedView {
     pub way: Box<[u8]>,
     pub task: u64,
     pub state: Box<[u8]>,
+    pub milestone: Option<CopyWorkMilestone>,
+    pub reds: Box<[CopyWorkRed]>,
+    pub questions: Box<[CopyWorkQuestion]>,
+    pub answered: u32,
+    pub cut: bool,
+}
+
+pub const COPY_WORK_REDS: u32 = 1024;
+pub const COPY_WORK_QUESTIONS: u32 = 128;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct CopyWorkMilestone {
+    pub goals: u32,
+    pub landed: u32,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyWorkRed {
+    pub goal: u64,
+    pub key: Box<[u8]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyWorkQuestion {
+    pub task: u64,
+    pub number: u64,
+    pub suggestion: Option<CopyWorkSuggestion>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyWorkSuggestion {
+    pub took: Box<[u8]>,
+    pub why: Box<[u8]>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
