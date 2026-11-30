@@ -898,6 +898,61 @@ fn a_call_record_of_each_part_reads_back() {
         core_round_trip(fixtures::calls::call(part));
     }
 }
+#[test]
+fn a_denied_call_keeps_each_missing_executor() {
+    use jig_domain_authority::{Answer, Finding, Source};
+    use jig_domain_contract::ops::AuthorityExecutor;
+    use jig_domain_core_vocabulary::CallPart;
+    let findings = Box::new([
+        Finding::Executor { source: Source::Task, executor: Some(AuthorityExecutor::Charter(1)) },
+        Finding::Executor { source: Source::Role, executor: Some(AuthorityExecutor::Procedure(2)) },
+        Finding::Executor { source: Source::Project, executor: Some(AuthorityExecutor::Role(3)) },
+        Finding::Executor { source: Source::Deployment, executor: Some(AuthorityExecutor::Job(u32::MAX)) },
+    ]);
+    core_round_trip(fixtures::calls::call(CallPart::DelegationDenied { answer: Answer::Refuse, findings }));
+}
+
+#[test]
+fn a_denied_call_at_the_earlier_layout_reads_without_an_executor() {
+    use jig_domain_authority::{Answer, Finding, Source};
+    use jig_domain_core_vocabulary::CallPart;
+    use skein_codec::{layout, schema};
+    use skein_lib::Buffer;
+
+    let current = jig_protocol_store_core::SCHEMA;
+    let (before, added) = current.split_once("record Charter { charter: u32 }").unwrap();
+    let (_, after) = added.split_once("\nrecord FindingTasks").unwrap();
+    let executor = "record FindingExecutor { source: Source }\nrecord FindingTasks";
+    let mut older = skein_lib::Writer::new(before.len() + executor.len() + after.len());
+    for piece in [before, executor, after] {
+        older.put(piece.as_bytes()).unwrap();
+    }
+    let older = older.finish();
+    let old = schema::parse(&older).unwrap();
+    let new = schema::parse(current.as_bytes()).unwrap();
+    let plan =
+        layout::Plan::derive(&old, old.root(b"Row", None).unwrap(), &[], &new, new.root(b"Row", None).unwrap(), &[])
+            .unwrap();
+
+    let row = fixtures::calls::call(CallPart::DelegationDenied {
+        answer: Answer::Refuse,
+        findings: Box::new([Finding::Executor { source: Source::Task, executor: None }]),
+    });
+    let limits = call_limits();
+    let encoded = crate::codec::core::encode(&row, &limits).unwrap();
+    // The absent executor precedes the call's final field, its absent settled answer.
+    let [head @ .., 0, 0] = encoded.as_ref() else { panic!("both options absent") };
+    let mut old_bytes = skein_lib::Writer::new(head.len() + 1);
+    old_bytes.put(head).unwrap();
+    old_bytes.put(&[0]).unwrap();
+    let old_bytes = old_bytes.finish();
+    let mut out = Buffer::with_capacity(u32::try_from(encoded.len()).unwrap());
+    let mut work = layout::Workspace::new();
+    assert!(work.fit(&plan));
+    plan.convert(&old_bytes, &mut out, &mut work).expect("added optional executor defaults to none");
+    assert_eq!(crate::codec::core::decode(out.as_slice(), &limits), Ok(row));
+}
+
 fn a_refused_delegation_reads_back_with_its_problem() {
     core_round_trip(fixtures::calls::call(jig_domain_core_vocabulary::CallPart::DelegationRefused(
         fixtures::calls::problem(),

@@ -185,14 +185,7 @@ pub fn task_authority(value: &authority::Authority) -> tasks::Authority {
     }
     let mut kinds = List::with_capacity(u32::try_from(value.delegation.kinds.len()).expect("validated executors"));
     for kind in &value.delegation.kinds {
-        kinds
-            .push(match kind {
-                authority::Executor::Charter(number) => tasks::AuthorityExecutor::Charter(*number),
-                authority::Executor::Procedure(number) => tasks::AuthorityExecutor::Procedure(*number),
-                authority::Executor::Role(number) => tasks::AuthorityExecutor::Role(*number),
-                authority::Executor::Job(number) => tasks::AuthorityExecutor::Job(*number),
-            })
-            .expect("executor capacity");
+        kinds.push(kind.contract()).expect("executor capacity");
     }
     tasks::Authority {
         tools: tasks::Tools(value.tools.0),

@@ -244,10 +244,17 @@ fn denied(answer: authority::Answer, findings: &[authority::Finding]) -> Rendere
                     }
                 }
             }
+            authority::Finding::Executor { executor: Some(executor), .. } => {
+                let (kind, number) = executor.words();
+                let number = Decimal::of(u64::from(number));
+                parts
+                    .push(text(&[b"; executor ", kind, b" ", number.as_bytes(), b" not permitted"], true).text)
+                    .expect("finding slot");
+            }
             other @ (authority::Finding::Oversized
             | authority::Finding::UnknownProject
             | authority::Finding::UnknownRole
-            | authority::Finding::Executor { .. }
+            | authority::Finding::Executor { executor: None, .. }
             | authority::Finding::Tasks { .. }
             | authority::Finding::Spend { .. }
             | authority::Finding::Arithmetic

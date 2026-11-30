@@ -175,7 +175,12 @@ fn batch(
             };
             if !kinds.contains(&task.executor) {
                 let strict = if origin == source { task_answer } else { Answer::Refuse };
-                find(&mut answer, why, strict, Finding::Executor { source: origin });
+                find(
+                    &mut answer,
+                    why,
+                    strict,
+                    Finding::Executor { source: origin, executor: Some(task.executor.contract()) },
+                );
             }
         }
         spend = match spend {

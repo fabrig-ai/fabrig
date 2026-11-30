@@ -457,7 +457,13 @@ fn batch_cells_count_direct_creation_and_reserve_only_after_every_check_allows()
     let mut why = findings();
     assert_eq!(check_batch(&domain, &ask, &mut why).answer, Answer::Refuse);
     assert!(
-        saw(&why, Finding::Executor { source: Source::Deployment }),
+        saw(
+            &why,
+            Finding::Executor {
+                source: Source::Deployment,
+                executor: Some(jig_domain_contract::ops::AuthorityExecutor::Charter(99))
+            }
+        ),
         "own executor must be delegated by every ceiling"
     );
     let mut ask = base.clone();

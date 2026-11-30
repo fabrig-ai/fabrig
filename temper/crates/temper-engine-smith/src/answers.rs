@@ -1224,7 +1224,17 @@ fn finding_text(text: &mut Text, finding: jig_domain_authority::Finding) -> Resu
         Finding::UnknownProject => text.add(b"unknown project"),
         Finding::UnknownRole => text.add(b"unknown role"),
         Finding::Authority { source, lacks } => authority_lacks(text, source, lacks),
-        Finding::Executor { source } => missing_authority(text, source, b"executor permission", b"delegation.kinds"),
+        Finding::Executor { source, executor } => {
+            text.add(b"missing executor permission")?;
+            if let Some(executor) = executor {
+                let (kind, number) = executor.words();
+                text.add(b" for ")?;
+                text.add(kind)?;
+                text.add(b" ")?;
+                text.number(u64::from(number))?;
+            }
+            authority_setting(text, source, b"delegation.kinds")
+        }
         Finding::Tasks { source } => missing_authority(text, source, b"task allowance", b"delegation.tasks"),
         Finding::Spend { source } => missing_authority(text, source, b"spend allowance", b"budget.spend"),
         Finding::Price { source } => missing_authority(text, source, b"effect price", b"budget.spend"),
@@ -1267,6 +1277,10 @@ fn missing_authority(
 ) -> Result<(), Problem> {
     text.add(b"missing ")?;
     text.add(dimension)?;
+    authority_setting(text, source, setting)
+}
+
+fn authority_setting(text: &mut Text, source: jig_domain_authority::Source, setting: &[u8]) -> Result<(), Problem> {
     text.add(b" (")?;
     text.add(authority_source(source))?;
     text.add(b".")?;

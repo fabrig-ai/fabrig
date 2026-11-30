@@ -272,7 +272,7 @@ fn task_source(finding: crate::Finding) -> crate::Finding {
     let source = |source| if source == crate::Source::Role { crate::Source::Task } else { source };
     match finding {
         Finding::Authority { source: origin, lacks } => Finding::Authority { source: source(origin), lacks },
-        Finding::Executor { source: origin } => Finding::Executor { source: source(origin) },
+        Finding::Executor { source: origin, executor } => Finding::Executor { source: source(origin), executor },
         Finding::Tasks { source: origin } => Finding::Tasks { source: source(origin) },
         Finding::Spend { source: origin } => Finding::Spend { source: source(origin) },
         Finding::Grant { source: origin } => Finding::Grant { source: source(origin) },

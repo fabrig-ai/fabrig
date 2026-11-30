@@ -2646,7 +2646,8 @@ fn change_refuses_malformed_repository_names() {
 #[test]
 fn a_delegate_executor_or_grant_denial_suggests_change() {
     use jig_domain_authority::{Answer, Finding, Source};
-    for finding in [Finding::Executor { source: Source::Task }, Finding::Grant { source: Source::Task }] {
+    for finding in [Finding::Executor { source: Source::Task, executor: None }, Finding::Grant { source: Source::Task }]
+    {
         let rendered =
             answer(&engine::CallAnswer::DelegationDenied { answer: Answer::Refuse, findings: Box::new([finding]) });
         assert!(rendered.error());
@@ -3268,10 +3269,30 @@ fn an_authority_refusal_ends_with_no_separator() {
     }
     let denied = engine::CallAnswer::DelegationDenied {
         answer: Answer::Refuse,
-        findings: Box::new([Finding::Executor { source: Source::Task }]),
+        findings: Box::new([Finding::Executor { source: Source::Task, executor: None }]),
     };
     let rendered = crate::answer_for_tool(&denied, b"change", 1024, crate::ForgeReadBounds::STOCK);
     assert_eq!(rendered.text(), b"Authority refused: missing executor permission (task authority.delegation.kinds). For a change to a repository, call change with what to change.");
+}
+
+#[test]
+fn a_delegate_denial_names_the_missing_executor_and_its_source() {
+    use jig_domain_authority::{Answer, Executor, Finding, Source};
+    for (executor, expected) in [
+        (
+            Some(Executor::Job(5).contract()),
+            b"Authority refused: missing executor permission for job 5 (task authority.delegation.kinds)".as_slice(),
+        ),
+        (None, b"Authority refused: missing executor permission (task authority.delegation.kinds)"),
+    ] {
+        let denied = engine::CallAnswer::DelegationDenied {
+            answer: Answer::Refuse,
+            findings: Box::new([Finding::Executor { source: Source::Task, executor }]),
+        };
+        let rendered = crate::answer_for_tool(&denied, b"delegate", 1024, crate::ForgeReadBounds::STOCK);
+        assert!(rendered.error());
+        assert_eq!(rendered.text(), expected);
+    }
 }
 
 #[test]
@@ -4067,7 +4088,7 @@ fn authority_findings_name_sources_and_dimensions() {
         }
         let value = engine::CallAnswer::DelegationDenied {
             answer: Answer::Refuse,
-            findings: Box::new([Finding::Executor { source }]),
+            findings: Box::new([Finding::Executor { source, executor: None }]),
         };
         let rendered = answer(&value);
         let expected = format!("missing executor permission ({setting}.delegation.kinds)");

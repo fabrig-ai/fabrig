@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0x94, 0xb1, 0xdb, 0x2c, 0xe0, 0x35, 0x1e, 0x61, 0x18, 0x15, 0xfe, 0xd3, 0x6b, 0xf1, 0xcf, 0xf8, 0x95, 0x2b, 0xa4,
-    0x71, 0x5c, 0x6e, 0x58, 0xff, 0x64, 0x7b, 0xd9, 0x13, 0x5e, 0x53, 0x45, 0x2d,
+    0x5f, 0x64, 0x72, 0x36, 0xe2, 0xa7, 0x68, 0x29, 0xe5, 0xad, 0xd6, 0xab, 0x1b, 0x86, 0xb2, 0xd0, 0xd9, 0x2c, 0xfb,
+    0xb2, 0x28, 0xe4, 0x06, 0x92, 0x3f, 0x6c, 0xb1, 0x99, 0xd8, 0xd4, 0xb9, 0x88,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -268,7 +268,17 @@ pub mod paths {
     pub const FINDING_AUTHORITY_SOURCE: Path = Path::new("FindingAuthority.source");
     pub const FINDING_AUTHORITY_LACKS: Path = Path::new("FindingAuthority.lacks");
     pub const FINDING_AUTHORITY_TAIL: Path = Path::new("FindingAuthority (tail)");
+    pub const CHARTER_CHARTER: Path = Path::new("Charter.charter");
+    pub const CHARTER_TAIL: Path = Path::new("Charter (tail)");
+    pub const CODE_CODE: Path = Path::new("Code.code");
+    pub const CODE_TAIL: Path = Path::new("Code (tail)");
+    pub const ROLE_ROLE: Path = Path::new("Role.role");
+    pub const ROLE_TAIL: Path = Path::new("Role (tail)");
+    pub const AUTHORITY_JOB_KIND: Path = Path::new("AuthorityJob.kind");
+    pub const AUTHORITY_JOB_TAIL: Path = Path::new("AuthorityJob (tail)");
+    pub const AUTHORITY_EXECUTOR_TAG: Path = Path::new("AuthorityExecutor (tag)");
     pub const FINDING_EXECUTOR_SOURCE: Path = Path::new("FindingExecutor.source");
+    pub const FINDING_EXECUTOR_EXECUTOR: Path = Path::new("FindingExecutor.executor");
     pub const FINDING_EXECUTOR_TAIL: Path = Path::new("FindingExecutor (tail)");
     pub const FINDING_TASKS_SOURCE: Path = Path::new("FindingTasks.source");
     pub const FINDING_TASKS_TAIL: Path = Path::new("FindingTasks (tail)");
@@ -1794,21 +1804,289 @@ impl Record for FindingAuthority {
     }
 }
 
+// Type: Charter.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Charter {
+    pub charter: u32,
+}
+
+// Record: Charter.
+impl Charter {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for Charter {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Charter")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Charter")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.charter, limits, out, paths::CHARTER_CHARTER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            charter: field::read(field::U32, limits, reader, paths::CHARTER_CHARTER)?,
+        })
+    }
+}
+
+// Type: Code.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Code {
+    pub code: u32,
+}
+
+// Record: Code.
+impl Code {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for Code {
+    type Limits = Limits;
+    const TAIL: Path = paths::CODE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Code")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Code")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.code, limits, out, paths::CODE_CODE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            code: field::read(field::U32, limits, reader, paths::CODE_CODE)?,
+        })
+    }
+}
+
+// Type: Role.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Role {
+    pub role: u32,
+}
+
+// Record: Role.
+impl Role {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for Role {
+    type Limits = Limits;
+    const TAIL: Path = paths::ROLE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Role")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Role")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.role, limits, out, paths::ROLE_ROLE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            role: field::read(field::U32, limits, reader, paths::ROLE_ROLE)?,
+        })
+    }
+}
+
+// Type: AuthorityJob.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct AuthorityJob {
+    pub kind: u32,
+}
+
+// Record: AuthorityJob.
+impl AuthorityJob {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for AuthorityJob {
+    type Limits = Limits;
+    const TAIL: Path = paths::AUTHORITY_JOB_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AuthorityJob")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AuthorityJob")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.kind, limits, out, paths::AUTHORITY_JOB_KIND)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            kind: field::read(field::U32, limits, reader, paths::AUTHORITY_JOB_KIND)?,
+        })
+    }
+}
+
+// Type: AuthorityExecutor.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum AuthorityExecutor {
+    Charter(Charter),
+    Procedure(Code),
+    Role(Role),
+    Job(AuthorityJob),
+}
+
+// Record: AuthorityExecutor.
+impl AuthorityExecutor {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Charter"),
+        skein_codec::bounds::Node::Named("Code"),
+        skein_codec::bounds::Node::Named("Role"),
+        skein_codec::bounds::Node::Named("AuthorityJob"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for AuthorityExecutor {
+    type Limits = Limits;
+    const TAIL: Path = paths::AUTHORITY_EXECUTOR_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AuthorityExecutor")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "AuthorityExecutor")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Charter(value) => { field::put(out, &[0], paths::AUTHORITY_EXECUTOR_TAG)?; value.write(limits, out) },
+            Self::Procedure(value) => { field::put(out, &[1], paths::AUTHORITY_EXECUTOR_TAG)?; value.write(limits, out) },
+            Self::Role(value) => { field::put(out, &[2], paths::AUTHORITY_EXECUTOR_TAG)?; value.write(limits, out) },
+            Self::Job(value) => { field::put(out, &[3], paths::AUTHORITY_EXECUTOR_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::AUTHORITY_EXECUTOR_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Charter(Charter::read(limits, reader)?)),
+            1 => Ok(Self::Procedure(Code::read(limits, reader)?)),
+            2 => Ok(Self::Role(Role::read(limits, reader)?)),
+            3 => Ok(Self::Job(AuthorityJob::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::AUTHORITY_EXECUTOR_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: FindingExecutor.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FindingExecutor {
     pub source: Source,
+    pub executor: Option<AuthorityExecutor>,
 }
 
 // Record: FindingExecutor.
 impl FindingExecutor {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("Source"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Named("AuthorityExecutor"),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 7;
 }
 
 impl Record for FindingExecutor {
@@ -1834,12 +2112,14 @@ impl Record for FindingExecutor {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.source, limits, out, paths::FINDING_EXECUTOR_SOURCE)?;
+        field::write(field::Optional { item: field::Nested }, &self.executor, limits, out, paths::FINDING_EXECUTOR_EXECUTOR)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             source: field::read(field::Nested, limits, reader, paths::FINDING_EXECUTOR_SOURCE)?,
+            executor: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_EXECUTOR_EXECUTOR)?,
         })
     }
 }
@@ -8503,6 +8783,8 @@ impl Record for Row {
 pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AccountBinding", nodes: AccountBinding::SHAPE },
     skein_codec::bounds::Declaration { name: "Answer", nodes: Answer::SHAPE },
+    skein_codec::bounds::Declaration { name: "AuthorityExecutor", nodes: AuthorityExecutor::SHAPE },
+    skein_codec::bounds::Declaration { name: "AuthorityJob", nodes: AuthorityJob::SHAPE },
     skein_codec::bounds::Declaration { name: "Bound", nodes: Bound::SHAPE },
     skein_codec::bounds::Declaration { name: "CallKey", nodes: CallKey::SHAPE },
     skein_codec::bounds::Declaration { name: "CallPart", nodes: CallPart::SHAPE },
@@ -8537,6 +8819,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CallPartWordsRecorded", nodes: CallPartWordsRecorded::SHAPE },
     skein_codec::bounds::Declaration { name: "CallRecord", nodes: CallRecord::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeBytes", nodes: ChangeBytes::SHAPE },
+    skein_codec::bounds::Declaration { name: "Charter", nodes: Charter::SHAPE },
+    skein_codec::bounds::Declaration { name: "Code", nodes: Code::SHAPE },
     skein_codec::bounds::Declaration { name: "Connector", nodes: Connector::SHAPE },
     skein_codec::bounds::Declaration { name: "Created", nodes: Created::SHAPE },
     skein_codec::bounds::Declaration { name: "Credential", nodes: Credential::SHAPE },
@@ -8615,6 +8899,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Proposer", nodes: Proposer::SHAPE },
     skein_codec::bounds::Declaration { name: "ProposerParty", nodes: ProposerParty::SHAPE },
     skein_codec::bounds::Declaration { name: "ProposerTask", nodes: ProposerTask::SHAPE },
+    skein_codec::bounds::Declaration { name: "Role", nodes: Role::SHAPE },
     skein_codec::bounds::Declaration { name: "Row", nodes: Row::SHAPE },
     skein_codec::bounds::Declaration { name: "RunProof", nodes: RunProof::SHAPE },
     skein_codec::bounds::Declaration { name: "SettingsRefusal", nodes: SettingsRefusal::SHAPE },

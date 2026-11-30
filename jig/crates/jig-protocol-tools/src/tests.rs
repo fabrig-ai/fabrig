@@ -335,6 +335,20 @@ fn a_denied_part_renders_as_an_error_naming_what_it_lacked() {
     );
 }
 #[test]
+fn a_delegate_refusal_names_its_executor_when_known() {
+    use jig_domain_authority::{Answer, Finding, Source};
+    for (executor, expected) in [
+        (Some(ops::AuthorityExecutor::Job(5)), b"Refused; executor job 5 not permitted".as_slice()),
+        (None, b"Refused; executor not permitted"),
+    ] {
+        let part = core::CallPart::DelegationDenied {
+            answer: Answer::Refuse,
+            findings: Box::new([Finding::Executor { source: Source::Task, executor }]),
+        };
+        assert_eq!(crate::render(&part), crate::Rendered { error: true, text: expected.into() });
+    }
+}
+#[test]
 fn an_unproposable_part_renders_as_an_error_saying_no_proposal_could_be_accepted() {
     let part = core::CallPart::ProposalRefused(jig_domain_tasks::Problem {
         task: Some(1),

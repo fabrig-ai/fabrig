@@ -195,6 +195,20 @@ pub enum Executor {
     Role(u32),
 }
 
+impl Executor {
+    /// This executor's identity as used in the authority contract.
+    #[must_use]
+    pub const fn contract(self) -> jig_domain_contract::ops::AuthorityExecutor {
+        use jig_domain_contract::ops::AuthorityExecutor;
+        match self {
+            Self::Charter(number) => AuthorityExecutor::Charter(number),
+            Self::Procedure(number) => AuthorityExecutor::Procedure(number),
+            Self::Role(number) => AuthorityExecutor::Role(number),
+            Self::Job(number) => AuthorityExecutor::Job(number),
+        }
+    }
+}
+
 /// Lifetime descendant capacity and executor permissions; direct creation also consumes a task slot
 /// and a depth level. (domain/authority.md, sections 3–5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
