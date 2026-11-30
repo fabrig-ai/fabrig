@@ -695,7 +695,7 @@ pub(super) fn restored_start_store() -> (super::resume_fixture::StartStore, Env<
     (store, env)
 }
 
-fn stored_deployment(store: &mut super::resume_fixture::StartStore) -> &mut jig_domain_core::Deployment {
+pub(super) fn stored_deployment(store: &mut super::resume_fixture::StartStore) -> &mut jig_domain_core::Deployment {
     let header = crate::Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment));
     let crate::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(deployment))) =
         store.rows.get_mut(&header).unwrap()

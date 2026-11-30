@@ -80,9 +80,15 @@ pub(super) fn connector_ask(
             unreachable!("seed replies return inline to their requesting route")
         }
         Ask::Procedures(procedures::Ask::StepMade { task, step, first, .. }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.answer_procedure_step(task, step);
+            }
             step_made(domain, env, decision, task, step, first);
         }
         Ask::Procedures(procedures::Ask::StepRefused { task, step, why }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.answer_procedure_step(task, step);
+            }
             let jig_domain_contract::ops::Refused { why, .. } = why;
             if connector == domain.config.forge_connector && forge_route::closer_refused(domain, task, step, &why) {
                 return;
@@ -158,41 +164,24 @@ pub(super) fn connector_ask(
             }
         }
         Ask::Procedures(procedures::Ask::Start { context, step, .. }) => {
-            if domain.engine_settling {
-                return;
+            start(domain, env, decision, connector, step, &context);
+            if connector == domain.config.forge_connector
+                && let tasks::Executor::Procedure { code, .. } = context.executor
+            {
+                domain.forge.offer_procedure_step(connector, code, step, context);
             }
-            let task = context.task;
-            let code = match context.executor {
-                tasks::Executor::Job { .. } => return,
-                tasks::Executor::Procedure { code, .. } => code,
-                tasks::Executor::Agent { .. } | tasks::Executor::Person(_) => {
-                    unreachable!("procedure route owns a procedure context")
-                }
-            };
-            if connector == domain.config.forge_connector && code == forge_route::CHANGE_CODE {
-                if forge_route::delegate_record::start(domain, env, decision, &context) {
-                    return;
-                }
-                if !forge_route::start_change(domain, env, &context) {
-                    forge_route::start_refused(domain, task);
-                }
-            } else if connector == domain.config.forge_connector && code == forge_route::LANDING_CODE {
-                forge_route::start_landing_step(domain, env, &context);
-            } else if connector == domain.config.forge_connector && code == forge_route::GOAL_CLOSER_CODE {
-                if let Some(row) = domain.engine.core().tasks.task(task)
-                    && row.due_reason == tasks::Why::Released
-                {
-                    domain.forge.release_closer_wait(task, env.wall);
-                }
-                forge_route::start_closer_step(domain, env, decision, &context);
-            } else if connector == domain.config.forge_connector && code == forge_route::STATUS_CODE {
-                forge_route::start_status_step(domain, env, &context);
-            } else if connector == domain.config.forge_connector && code == forge_route::FOLLOW_CODE {
-                forge_route::follow_route::step(domain, env, &context);
-            } else if connector == domain.config.forge_connector && code == forge_route::AFTER_LANDING_CODE {
-                forge_route::start_tier_step(domain, env, &context);
-            } else {
-                emit(decision, &env.limits, Delivery::Procedure { task, step, connector, code });
+        }
+        Ask::Procedures(
+            procedures::Ask::Made { context }
+            | procedures::Ask::Messaged { context, .. }
+            | procedures::Ask::Held { context }
+            | procedures::Ask::Released { context }
+            | procedures::Ask::Closing { context }
+            | procedures::Ask::Ended { context }
+            | procedures::Ask::Restored { context },
+        ) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.keep_procedure_context(context);
             }
         }
         ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
@@ -513,21 +502,6 @@ pub(super) fn connector_ask(
             | parts::Ask::Drop { .. }
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
-        )
-        | Ask::Resources(
-            resources::Ask::HoldTaken { .. }
-            | resources::Ask::HoldReleased { .. }
-            | resources::Ask::WriterTaken { .. }
-            | resources::Ask::WriterFreed { .. },
-        )
-        | Ask::Procedures(
-            procedures::Ask::Made { .. }
-            | procedures::Ask::Messaged { .. }
-            | procedures::Ask::Held { .. }
-            | procedures::Ask::Released { .. }
-            | procedures::Ask::Closing { .. }
-            | procedures::Ask::Ended { .. }
-            | procedures::Ask::Restored { .. },
         ) => {}
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
             if connector == domain.config.forge_connector {
@@ -537,10 +511,31 @@ pub(super) fn connector_ask(
             }
         }
         Ask::Resources(resources::Ask::Hold { task, resource, entry }) => {
-            if connector == domain.config.forge_connector
-                && !forge_route::hold_goal_at_base(domain, env, task, entry, &resource)
-            {
-                forward(domain, Ask::Resources(resources::Ask::Hold { task, resource, entry }));
+            if connector == domain.config.forge_connector {
+                domain.forge.resource_taken(resource.clone(), task);
+                if !forge_route::hold_goal_at_base(domain, env, task, entry, &resource) {
+                    forward(domain, Ask::Resources(resources::Ask::Hold { task, resource, entry }));
+                }
+            }
+        }
+        Ask::Resources(resources::Ask::HoldTaken { task, resource }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.resource_taken(resource, task);
+            }
+        }
+        Ask::Resources(resources::Ask::HoldReleased { task, resource }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.resource_released(&resource, task);
+            }
+        }
+        Ask::Resources(resources::Ask::WriterTaken { task, resource, writer }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.writer_taken(resource, writer, task);
+            }
+        }
+        Ask::Resources(resources::Ask::WriterFreed { resource, writer, .. }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.writer_freed(&resource, writer);
             }
         }
         ask @ (Ask::Lifecycle(lifecycle::Ask::ReleaseProject { .. })
@@ -559,6 +554,52 @@ pub(super) fn connector_ask(
                 forward(domain, ask);
             }
         }
+    }
+}
+
+fn start(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    connector: u16,
+    step: u64,
+    context: &tasks::RunContext,
+) {
+    if domain.engine_settling {
+        return;
+    }
+    let task = context.task;
+    let code = match context.executor {
+        tasks::Executor::Job { .. } => return,
+        tasks::Executor::Procedure { code, .. } => code,
+        tasks::Executor::Agent { .. } | tasks::Executor::Person(_) => {
+            unreachable!("procedure route owns a procedure context")
+        }
+    };
+    if connector == domain.config.forge_connector && code == forge_route::CHANGE_CODE {
+        if forge_route::delegate_record::start(domain, env, decision, context) {
+            return;
+        }
+        if !forge_route::start_change(domain, env, context) {
+            forge_route::start_refused(domain, task);
+        }
+    } else if connector == domain.config.forge_connector && code == forge_route::LANDING_CODE {
+        forge_route::start_landing_step(domain, env, context);
+    } else if connector == domain.config.forge_connector && code == forge_route::GOAL_CLOSER_CODE {
+        if let Some(row) = domain.engine.core().tasks.task(task)
+            && row.due_reason == tasks::Why::Released
+        {
+            domain.forge.release_closer_wait(task, env.wall);
+        }
+        forge_route::start_closer_step(domain, env, decision, context);
+    } else if connector == domain.config.forge_connector && code == forge_route::STATUS_CODE {
+        forge_route::start_status_step(domain, env, context);
+    } else if connector == domain.config.forge_connector && code == forge_route::FOLLOW_CODE {
+        forge_route::follow_route::step(domain, env, context);
+    } else if connector == domain.config.forge_connector && code == forge_route::AFTER_LANDING_CODE {
+        forge_route::start_tier_step(domain, env, context);
+    } else {
+        emit(decision, &env.limits, Delivery::Procedure { task, step, connector, code });
     }
 }
 
