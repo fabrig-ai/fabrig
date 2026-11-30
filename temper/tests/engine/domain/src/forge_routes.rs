@@ -144,7 +144,8 @@ pub struct World {
     iteration: u64,
     pub ends: crate::ends::Ends,
     idle_revision: Option<(u64, Option<Time>)>,
-    checked_quiet: Option<(u64, Time, bool)>,
+    // Root revision, last valid time (no bound if None), and landing hold.
+    checked_quiet: Option<(u64, Option<Time>, bool)>,
     auto_prepare: bool,
     restart_config: engine::Config,
     /// Delivered forge documents, including updates to a live watch.
@@ -3750,11 +3751,14 @@ impl World {
     }
 
     fn check_quiet(&mut self) {
-        // A frozen oracle can reach the same checked snapshot on another tick.
-        // Iteration labels findings; it is not an input to the invariant checks.
+        // A frozen root has the same inspection and core wall reading on each
+        // tick. Its verdict stands through the first time-sensitive bound.
         // The landing hold can change without a root revision.
-        let point = (self.root.revision(), self.env.now, self.root.forge().landing_held());
-        let checked = self.checked_quiet == Some(point);
+        let revision = self.root.revision();
+        let held = self.root.forge().landing_held();
+        let checked = self.checked_quiet.is_some_and(|(last_revision, through, last_held)| {
+            last_revision == revision && last_held == held && through.is_none_or(|bound| self.env.now <= bound)
+        });
         if (checked && self.bounds.is_none()) || !self.quiet() {
             return;
         }
@@ -3762,15 +3766,18 @@ impl World {
             self.checks
                 .quiet_reusing(&self.root, self.env.now, self.iteration, &mut self.inspection, &[])
                 .unwrap_or_else(|finding| panic!("{finding}"));
-            self.checked_quiet = Some(point);
+            let through = self
+                .inspection
+                .tables()
+                .iter()
+                .flat_map(|table| &table.refused)
+                .filter_map(|refused| refused.bound)
+                .chain(self.checks.next_bound())
+                .min();
+            self.checked_quiet = Some((revision, through, held));
         }
         if let Some((kinds, ledger)) = &mut self.bounds {
-            // A just-checked snapshot has the tables the saturation ledger reads.
-            // A previously checked point still takes a fresh saturation sample.
-            if checked {
-                self.inspection.reset();
-                temper_engine_inspect::inspect(&self.root, &mut self.inspection);
-            }
+            // Take each saturation sample, reusing the tables on a frozen root.
             ledger.saturation(kinds, &[&self.inspection], self.env.now).expect("monotonic quiet points");
         }
     }
