@@ -21,6 +21,7 @@ mod tests {
     };
     mod fixture;
     mod home;
+    mod resume;
     mod steady;
     mod waits;
     use fixture::{NOW, PROJECT, Project};
