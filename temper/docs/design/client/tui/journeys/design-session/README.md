@@ -15,7 +15,7 @@ Its `scripts.json` supplies the drafter, the answer and the started goal's
 report. The chat is T2 in project 1. Unlike the browser's `chat-draft`,
 this session creates note 2 directly; its answer replaces two lines at
 line 15 of revision 1, making revision 2. The goal is T3, cued by
-`farewell-line\n\nImplement this draft.`. Its report demonstrates the
+`farewell-line\nDraft: docs/design/draft/farewell-line.md`. Its report demonstrates the
 flow; the scripted model changes no repository.
 
 Each number has an `.html` page and a `.txt` frame:
