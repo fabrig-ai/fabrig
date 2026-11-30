@@ -103,6 +103,53 @@ pub struct FundingPeriod {
     pub period_spend: u64,
 }
 
+/// In-process reads for the application's own decisions (peers.md, 1).
+#[derive(Hash, Debug)]
+pub enum Read {
+    /// As the named payer in no project. A missing or foreign account answers `NotTheirs`.
+    PersonAccount { party: u64, account: u32, charter: u32 },
+    /// As the deployment, read the live projectless tasks of one charter at Open.
+    ProjectlessTasks { charter: u32 },
+    /// As the deployment, find its held account for one provider.
+    DeploymentAccount { provider: u32 },
+}
+
+#[derive(Hash, Debug)]
+pub enum Facts {
+    PersonAccount(AccountChoice),
+    ProjectlessTasks(List<u64>),
+    DeploymentAccount(Option<u32>),
+}
+
+#[derive(Hash, Debug)]
+pub enum AccountChoice {
+    NotTheirs,
+    Default,
+    Held(tasks::LlmChoice),
+    Unserved,
+}
+
+/// Delivery on the application's Task watch, under the payer's visibility.
+#[derive(Hash, Debug)]
+pub enum TaskWatch {
+    Document(Box<crate::documents::Task>),
+    /// Kept at the refused attempt's activity line, not at a later watch construction.
+    RunRefused {
+        task: u64,
+        took: Option<u32>,
+        limit: Option<AccountLimit>,
+    },
+    Ended {
+        task: u64,
+    },
+}
+
+/// A limit may be held without a known reset wall.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct AccountLimit {
+    pub until: Option<Wall>,
+}
+
 /// An output to the application, under the mark the engine gives it.
 #[derive(Hash, Debug)]
 pub enum Out {
@@ -180,6 +227,12 @@ pub enum Out {
         answer: Box<crate::reads::Answer>,
         facts: Option<Box<crate::reads::ApplicationFacts>>,
     },
+    /// An in-process facts read, ordered with the decision's other held answers.
+    Facts {
+        reply: ReplyTo,
+        facts: Facts,
+    },
+    TaskWatch(TaskWatch),
     /// Every earlier commit is durable when the journal releases this terminal.
     Drained,
     /// A settled stop has durably kept its restart word (domain/engine/restart.md, 5).

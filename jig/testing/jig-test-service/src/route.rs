@@ -66,7 +66,9 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
             | ApplicationOut::FundingPolicy { .. }
             | ApplicationOut::FundingPeriod { .. }
             | ApplicationOut::Status { .. }
-            | ApplicationOut::Catalogue { .. } => {
+            | ApplicationOut::Catalogue { .. }
+            | ApplicationOut::Facts { .. }
+            | ApplicationOut::TaskWatch(_) => {
                 unreachable!("the test root routes these outputs itself")
             }
         },
@@ -252,6 +254,8 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
             engine.outputs.push(PartyOutput::Held(root::Delivery::EngineApplication(acted)));
         }
         ApplicationOut::ProjectMade { .. }
+        | ApplicationOut::Facts { .. }
+        | ApplicationOut::TaskWatch(_)
         | ApplicationOut::Numbered { .. }
         | ApplicationOut::Start { .. }
         | ApplicationOut::Refused { .. }

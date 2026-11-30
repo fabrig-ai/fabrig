@@ -197,6 +197,7 @@ pub struct Core {
     /// Subjects owned by the parent; the child echoes each watch token.
     pub(crate) view_names: skein_lib::Slab<WatchedSubject>,
     pub(crate) changed_views: skein_lib::Set<skein_lib::Id<WatchedSubject>>,
+    pub(crate) application_watches: reads::application_watch::TaskWatches,
     pub(crate) watch_part_marks: skein_lib::Set<skein_lib::Token>,
     pub(crate) part_load_limit: Option<u32>,
     pub(crate) loads: loads::Loads,
@@ -489,6 +490,7 @@ impl Core {
             seed_projects: config.seed_projects,
             view_names: skein_lib::Slab::with_capacity(limits.views.watchers),
             changed_views: skein_lib::Set::with_capacity(limits.views.watchers),
+            application_watches: reads::application_watch::TaskWatches::new(limits.tasks.tasks),
             watch_part_marks: skein_lib::Set::with_capacity(limits.views.watchers),
             part_load_limit: None,
             loads: loads::Loads::new(limits.load_slots.saturating_add(2), limits.load_slots, limits.tasks.tasks),

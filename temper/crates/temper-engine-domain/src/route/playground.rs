@@ -52,25 +52,33 @@ fn key(original: [u8; 16], purpose: &[u8]) -> [u8; 16] {
     hash.update(purpose);
     hash.finish().get(..16).expect("digest prefix").try_into().expect("16-byte key")
 }
-fn held_account(domain: &Domain) -> Option<u32> {
+fn held_account(domain: &mut Domain, env: &Env<Limits>) -> Option<u32> {
     let provider = domain.playground_provider?;
-    for fact in &domain.engine.core().accounts.account_views() {
-        if let Some(account) = domain.engine.core().accounts.account(fact.account)
-            && account.provider() == provider
-            && account.holder() == jig_domain_accounts::Holder::Deployment
-        {
-            return Some(fact.account);
+    let application::Facts::DeploymentAccount(account) =
+        super::application::facts(domain, env, application::Read::DeploymentAccount { provider })
+    else {
+        unreachable!("one held account per deployment read")
+    };
+    account
+}
+
+pub(super) fn revision(domain: &mut Domain, facts: &jig_domain_contract::settings::Facts) {
+    for template in &facts.current.templates {
+        if template.number == CHAT_TEMPLATE {
+            domain.playground_chat_grace = template.grace;
+            return;
         }
     }
-    None
+    domain.playground_chat_grace = None;
 }
+
 pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, request: Token, forge: u16) {
     if domain.playground_start.is_some() {
         return;
     }
     let Some(context) = domain.playground_contexts.get_mut(&request) else { return };
     let carried = context.carried.take();
-    let account = held_account(domain);
+    let account = held_account(domain, env);
     domain.playground_start = Some(Start { request, forge, account, project: None });
     if account.is_some() {
         if let Some(carried) = carried {
@@ -165,7 +173,7 @@ pub(crate) fn reply(
     match phase {
         Reply::Account => {
             if let Some(people::Outcome::AccountKeyKept { .. }) = outcome {
-                let account = held_account(domain);
+                let account = held_account(domain, env);
                 domain.playground_start.as_mut().expect("start").account = account;
                 project(domain, env, decision);
             } else {
@@ -316,15 +324,9 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
 pub(crate) fn reset(domain: &mut Domain, key: [u8; 16], act: forge::ResetAct) {
     let reply_to = reply_to(domain, Reply::Reset { key, act });
     let (scope, op) = match act {
-        forge::ResetAct::RemoveProject { project } => (
-            ApplicationScope::Project(project),
-            Op::RemoveProject {
-                grace: match domain.engine.core().current.template(CHAT_TEMPLATE) {
-                    Some(template) => template.grace,
-                    None => None,
-                },
-            },
-        ),
+        forge::ResetAct::RemoveProject { project } => {
+            (ApplicationScope::Project(project), Op::RemoveProject { grace: domain.playground_chat_grace })
+        }
         forge::ResetAct::RemoveAccount { account } => (ApplicationScope::Deployment, Op::RemoveAccount { account }),
     };
     domain.work.push(Work::Engine(jig_domain_core::Event::Application(application::In::Act {

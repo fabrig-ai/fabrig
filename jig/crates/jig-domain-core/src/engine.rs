@@ -85,6 +85,10 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             let requests = settings::project_proposal(&mut engine.core, env, reply, sign_in, project, proposer, number);
             hosts::emit(&mut engine.core, env, requests, out);
         }
+        Event::Party(party::In::ReadFacts { reply, read }) => {
+            let facts = crate::reads::application::facts(&engine.core, read);
+            out.push(Request::Held(Peer::Application(application::Out::Facts { reply, facts })));
+        }
         Event::Party(input) => {
             let Some(input) = charter_admitted(&engine.core, input, out) else { return };
             let judged = match &engine.core.charter_room {

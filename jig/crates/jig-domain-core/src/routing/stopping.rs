@@ -168,6 +168,9 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
             | PartyIn::Read {
                 reader: crate::reads::Reader::Party { .. } | crate::reads::Reader::Application { .. }, ..
             }
+            | PartyIn::ReadFacts { .. }
+            | PartyIn::WatchTaskForApplication { .. }
+            | PartyIn::UnwatchTaskForApplication { .. }
             | PartyIn::PublicRead { .. }
             | PartyIn::Unwatch { .. }
             | PartyIn::Delivered { .. }
@@ -288,6 +291,7 @@ impl Core {
             || (self.draining == Some(true) && self.watch_flights() == 0)
             || !self.changed_views.is_empty()
             || !self.watch_part_marks.is_empty()
+            || self.application_watches.owed(self.stopping)
             || projections::owed(self)
             || routing::view::marks::retention_owed(self)
             || routing::view::marks::endings_owed(self)

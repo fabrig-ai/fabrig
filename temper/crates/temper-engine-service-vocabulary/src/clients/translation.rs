@@ -55,7 +55,10 @@ pub fn to_root(event: party::In) -> Result<root::PartyInput, Box<kit::Event>> {
         party::In::StreamDelivered { watcher } => root::PartyInput::StreamDelivered { watcher },
         party::In::Read {
             reader: core::reads::Reader::Run { .. } | core::reads::Reader::Application { .. }, ..
-        } => return Err(Box::new(kit::Event::Abort)),
+        }
+        | party::In::ReadFacts { .. }
+        | party::In::WatchTaskForApplication { .. }
+        | party::In::UnwatchTaskForApplication { .. } => return Err(Box::new(kit::Event::Abort)),
     };
     Ok(value)
 }

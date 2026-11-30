@@ -166,7 +166,7 @@ fn trial_rows(domain: &Domain, limits: &Limits, person: u64) -> Box<[crate::Tria
             task: row.task,
             run_wait: if row.state == temper_engine_domain_trials::State::Running {
                 match row.task {
-                    Some(task) => domain.trial_waits.get(&task).copied().flatten(),
+                    Some(task) => domain.trial_waits.get(&task).copied(),
                     None => None,
                 }
             } else {

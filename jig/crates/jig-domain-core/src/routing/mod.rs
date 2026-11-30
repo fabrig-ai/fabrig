@@ -753,6 +753,14 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
         CoreEvent::Read { reader, read }
         | CoreEvent::Party(PartyIn::Read { reader, read })
         | CoreEvent::Hosting(Hosting::Read { reader, read }) => crate::reads::start(core, env, work, reader, read),
+        CoreEvent::Party(PartyIn::ReadFacts { .. }) => unreachable!("facts are read without advancing work"),
+        CoreEvent::Party(PartyIn::WatchTaskForApplication { task, party, account }) => {
+            crate::reads::application_watch::open(core, task, party, account)
+        }
+        CoreEvent::Party(PartyIn::UnwatchTaskForApplication { task }) => {
+            core.application_watches.close(task);
+            Queue::uncapped()
+        }
         CoreEvent::Party(PartyIn::Watch { watcher, sign_in, subject, window }) => {
             open(core, env, watcher, sign_in, subject, window)
         }

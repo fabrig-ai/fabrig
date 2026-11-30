@@ -4,10 +4,23 @@ use jig_domain_brief as brief;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     Peer,
-    application::{FundingPeriod, In, Out},
+    application::{Facts, FundingPeriod, In, Out, Read},
+    party,
 };
 use skein_lib::Queue;
 use temper_engine_domain_calendar as calendar;
+
+/// Local, bounded answers take no load or continuation and advance no engine work.
+pub(super) fn facts(domain: &mut Domain, env: &Env<Limits>, read: Read) -> Facts {
+    let reply = super::internal(u64::MAX);
+    let mut out =
+        crate::engine::step(&mut domain.engine, env, core::Event::Party(party::In::ReadFacts { reply, read }));
+    let Some(core::Request::Held(Peer::Application(Out::Facts { reply: answered, facts }))) = out.pop() else {
+        unreachable!("facts answer their in-process read");
+    };
+    assert!(super::internal(u64::MAX) == answered && out.is_empty(), "facts do not advance work");
+    facts
+}
 
 pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, input: In) {
     // `route_into` checks start refusal before giving this input to the engine.
@@ -69,11 +82,11 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 domain.start_phases.push(phase);
             }
             if phase.is_none() {
+                super::trials::restarted(domain, env);
                 domain.opened = true;
                 if domain.rehearsal.is_some() {
                     domain.rehearsal = Some(true);
                 }
-                super::trials::restarted(domain);
             }
         }
         Out::Refused { failure: core::start::Failure::CharterRoom(failure), .. } => {
@@ -135,7 +148,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::NotesRefused { owner, why: _ } => {
             forge_route::status_route::notes_refused(domain, env, owner);
         }
-        Out::Read { .. } => unreachable!("application read answers are held"),
+        Out::Read { .. } | Out::Facts { .. } | Out::TaskWatch(_) => unreachable!("application read answers are held"),
         Out::ProjectMade { .. } | Out::Drained | Out::Restarting { .. } | Out::Acted { .. } => {
             unreachable!("application output is held")
         }
@@ -151,6 +164,8 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         }
         // Pages will consume this in-process terminal (jig/docs/design/domain/engine/peers.md, 1).
         read @ Out::Read { .. } => drop(read),
+        Out::TaskWatch(watch) => super::trials::watched(domain, env, watch),
+        Out::Facts { .. } => unreachable!("facts are taken by the synchronous exchange"),
         Out::Drained => emit(decision, &env.limits, Delivery::Drained),
         Out::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
         Out::Acted { to, outcome } => {

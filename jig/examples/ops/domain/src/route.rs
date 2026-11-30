@@ -256,6 +256,8 @@ pub(crate) fn engine_out(
                 application::Out::ProjectMade { .. }
                 | application::Out::Acted { .. }
                 | application::Out::Read { .. }
+                | application::Out::Facts { .. }
+                | application::Out::TaskWatch(_)
                 | application::Out::Drained
                 | application::Out::Restarting { .. } => {
                     unreachable!("application output is held")
@@ -341,6 +343,7 @@ fn hosting_now(domain: &mut Domain, value: Assemble) {
 fn application_held(decision: &mut Decision<Write, Output>, value: application::Out) {
     match value {
         application::Out::FundingPolicy { .. } => {}
+        application::Out::Facts { .. } | application::Out::TaskWatch(_) => unreachable!("no in-process consumer"),
         application::Out::ProjectMade { project, .. } => held(decision, Output::ProjectMade { project }),
         other @ (application::Out::Drained
         | application::Out::Restarting { .. }
