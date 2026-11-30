@@ -258,6 +258,7 @@ fn target(request: &Request, out: &mut Target) {
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }

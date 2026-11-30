@@ -50,6 +50,7 @@ pub(crate) enum Read {
     Issue { owner: Box<[u8]>, name: Box<[u8]>, number: u64 },
     Comments { owner: Box<[u8]>, name: Box<[u8]>, number: u64, page: u32, per_page: u32, since: Option<Wall> },
     Locate { owner: Box<[u8]>, name: Box<[u8]> },
+    Ref { owner: Box<[u8]>, name: Box<[u8]>, reference: Box<[u8]> },
     Branch { owner: Box<[u8]>, name: Box<[u8]>, branch: Box<[u8]> },
     Branches { owner: Box<[u8]>, name: Box<[u8]>, page: u32, per_page: u32 },
 }
@@ -77,6 +78,7 @@ pub(crate) enum Pending {
     Issue,
     Comments { target: Box<[u8]>, page: u32, size: u32 },
     Branch(Box<[u8]>),
+    Ref(Box<[u8]>),
     Branches { page: u32, size: u32, target: Box<[u8]> },
 }
 fn row<'a>(service: &'a Service, read: &Read) -> Option<&'a Row> {
@@ -103,6 +105,7 @@ fn row<'a>(service: &'a Service, read: &Read) -> Option<&'a Row> {
         | Read::Issue { owner, name, .. }
         | Read::Comments { owner, name, .. }
         | Read::Locate { owner, name }
+        | Read::Ref { owner, name, .. }
         | Read::Branch { owner, name, .. }
         | Read::Branches { owner, name, .. } => {
             for (_, row) in &service.repositories {
@@ -118,6 +121,7 @@ fn contents(read: &Read) -> bool {
     match read {
         Read::Repository(_)
         | Read::Locate { .. }
+        | Read::Ref { .. }
         | Read::Branch { .. }
         | Read::Branches { .. }
         | Read::Compare { .. }
@@ -298,6 +302,7 @@ pub(crate) fn call(
             }),
         ),
         Read::Repository(_) | Read::Locate { .. } => (Pending::Repository(row.clone()), Op::Read(a::Read::Settings)),
+        Read::Ref { reference, .. } => (Pending::Ref(reference.clone()), Op::Read(a::Read::Ref { name: reference })),
         Read::Branch { branch, .. } => (Pending::Branch(branch.clone()), Op::Read(a::Read::Branch { branch })),
         Read::Branches { page, per_page, .. } => (
             Pending::Branches { page, size: per_page.min(service.limits.page), target: bytes::copy_of(target) },
@@ -356,6 +361,7 @@ pub(crate) fn finish(
         | Pending::Issues { .. }
         | Pending::Issue
         | Pending::Comments { .. }
+        | Pending::Ref(_)
         | Pending::Branch(_)
         | Pending::Branches { .. }
         | Pending::Pull
@@ -403,6 +409,10 @@ pub(crate) fn finish(
         Pending::Issue => issues::item(answer, limits),
         Pending::Comments { target, page, size } => issues::comments(answer, &target, page, size, limits),
         Pending::Repository(row) => repository(row, answer, limits),
+        Pending::Ref(name) => {
+            let Answer::Commit(count) = answer else { return answers::failed() };
+            answers::response(200, &Body::Ref(&d::Branch { name, commit: commit(count) }), limits)
+        }
         Pending::Branch(name) => {
             let Answer::Commit(count) = answer else {
                 return answers::failed();

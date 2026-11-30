@@ -245,6 +245,7 @@ pub(crate) fn label(read: &api::Read) -> &'static [u8] {
         | api::Read::Tree { .. }
         | api::Read::Artifact { .. }
         | api::Read::Commits { .. }
+        | api::Read::Ref { .. }
         | api::Read::History { .. } => b"forge read",
     }
 }

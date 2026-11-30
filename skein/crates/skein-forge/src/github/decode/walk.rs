@@ -66,6 +66,7 @@ pub(super) enum Node {
     Repository,
     Owner,
     Branch,
+    Ref,
     Commit,
     BranchRows,
     BranchName,
@@ -547,6 +548,9 @@ fn document_fields(node: Node) -> &'static [Field] {
         Node::Branch => {
             const { &[field(b"name", Read::Text), field(b"commit", Read::Container(Role::Document(Node::Commit)))] }
         }
+        Node::Ref => {
+            const { &[field(b"ref", Read::Text), field(b"object", Read::Container(Role::Document(Node::Commit)))] }
+        }
         Node::MergeBase | Node::Commit => const { &[field(b"sha", Read::Text)] },
         Node::Error => {
             const { &[field(b"message", Read::Body), optional(b"errors", Read::Container(Role::Document(Node::Errors)))] }
@@ -679,6 +683,7 @@ fn element(role: Role) -> Option<Role> {
         | Node::BotUser
         | Node::Repository
         | Node::Owner
+        | Node::Ref
         | Node::Branch
         | Node::Commit
         | Node::BranchName
@@ -757,6 +762,7 @@ impl Walk {
             document::Kind::CollaboratorRows => Node::CollaboratorRows,
             document::Kind::Repository => Node::Repository,
             document::Kind::Branch => Node::Branch,
+            document::Kind::Ref => Node::Ref,
             document::Kind::BranchRows => Node::BranchRows,
             document::Kind::IssueRows => Node::IssueRows,
             document::Kind::Issue => Node::Issue,

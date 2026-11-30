@@ -878,6 +878,7 @@ fn authorized_read(
         | Read::PullFor { .. }
         | Read::Statuses { .. }
         | Read::Permission { .. }
+        | Read::Ref { .. }
         | Read::Branch { .. }
         | Read::GitTree { .. }
         | Read::Tree { .. }

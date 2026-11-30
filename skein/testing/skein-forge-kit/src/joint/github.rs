@@ -236,6 +236,7 @@ fn route(call: &http::Call) -> Option<Route> {
         R::CheckRuns { .. } => Route::Runs,
         R::Job { .. } => Route::Job,
         R::JobLog { .. } => Route::JobLog,
+        R::Ref { .. } => Route::Ref,
         R::Branch { .. } => Route::Branch,
         R::Branches { .. } => Route::Branches,
         R::PullFiles { .. } => Route::PullFiles,

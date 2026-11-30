@@ -196,6 +196,7 @@ pub fn expected(answer: Answer) -> (Document, Vec<Row>) {
         | Answer::Reviews(_)
         | Answer::ReviewComments(_)
         | Answer::Branch(_)
+        | Answer::Ref(_)
         | Answer::BranchRefs(_)
         | Answer::Branches(_)
         | Answer::Protection(_)

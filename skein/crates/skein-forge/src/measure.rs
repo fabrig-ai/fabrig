@@ -73,7 +73,7 @@ pub fn op(value: &Op) -> Option<u64> {
 }
 fn read(value: &Read) -> Option<u64> {
     match value {
-        Read::Artifact { name, .. } => bytes(name),
+        Read::Artifact { name, .. } | Read::Ref { name } => bytes(name),
         Read::Runs { workflow, .. } => bytes(workflow),
         Read::Locate { owner, name } => bytes(owner)?.checked_add(bytes(name)?),
         Read::File { path, .. } => bytes(path),

@@ -223,6 +223,7 @@ impl Fell {
             | Read::PullFor { .. }
             | Read::Permission { .. }
             | Read::ListingPermission
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Pages { .. }
             | Read::Page { .. } => {}

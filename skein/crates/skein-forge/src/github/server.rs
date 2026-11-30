@@ -107,6 +107,10 @@ fn repo_route(owner: Box<[u8]>, name: Box<[u8]>, tail: &[u8], query: &Query) -> 
             None => Some(Request::Job { owner, name, id: bytes::decimal(tail)? }),
         };
     }
+    if let Some(reference) = tail.strip_prefix(b"git/ref/") {
+        let reference = bytes::concat(&[b"refs/", &request::unescape(reference)?]);
+        return Some(Request::Ref { owner, name, reference });
+    }
     if tail == b"branches" {
         return Some(Request::Branches { owner, name, page: query.page()?, per_page: query.size()? });
     }
@@ -344,6 +348,30 @@ fn branch_json(name: &[u8], commit: &[u8], json: &mut Encoder) {
     json.string(name);
     json.key(b"commit");
     json.object_start();
+    json.key(b"sha");
+    json.string(commit);
+    json.object_end();
+    json.object_end();
+}
+/// Writes a full ref name and its object SHA.
+pub fn reference(row: &document::Branch, out: &mut Writer) -> Result<(), Overflow> {
+    let commit = id::write_commit(&row.commit).ok_or(Overflow)?;
+    let limits = output_limits(out)?;
+    let mut measure = Encoder::measure(&limits);
+    reference_json(&row.name, &commit, &mut measure);
+    let Ok(length) = measure.measured() else { return Err(Overflow) };
+    let mut json = Encoder::write(length, &limits);
+    reference_json(&row.name, &commit, &mut json);
+    out.put(&json.finish())
+}
+fn reference_json(name: &[u8], commit: &[u8], json: &mut Encoder) {
+    json.object_start();
+    json.key(b"ref");
+    json.string(name);
+    json.key(b"object");
+    json.object_start();
+    json.key(b"type");
+    json.string(b"commit");
     json.key(b"sha");
     json.string(commit);
     json.object_end();

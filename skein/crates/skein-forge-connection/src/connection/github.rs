@@ -241,6 +241,7 @@ fn raw_request(request: &github::request::Request) -> bool {
         | Request::CombinedStatus { .. }
         | Request::CheckRuns { .. }
         | Request::Job { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }

@@ -126,6 +126,7 @@ pub fn expected(answer: Answer) -> (Document, Vec<Row>) {
         Answer::Collaborators(v) => {
             (Document::Listed { skipped: 0 }, v.into_vec().into_iter().map(Row::User).collect())
         }
+        Answer::Ref(v) => (Document::Listed { skipped: 0 }, vec![Row::Branch(v)]),
         Answer::Branch(v) => (Document::Branch(v), vec![]),
         Answer::Protection(v) => (Document::Protection(v), vec![]),
         Answer::Permission(v) => (Document::Permission(v), vec![]),

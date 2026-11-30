@@ -123,6 +123,7 @@ fn read_op(read: &client::Read, l: &Limits) -> forge::Read {
         | client::Read::Remarks { number, .. } => forge::Read::Pull { number: *number },
         client::Read::PullFor { head, base } => forge::Read::PullFor { head: head.clone(), base: base.clone() },
         client::Read::Statuses { commit, .. } => forge::Read::Statuses { commit: number(*commit) },
+        client::Read::Ref { name } => forge::Read::Ref { name: name.clone() },
         client::Read::Branch { branch } => forge::Read::Branch { branch: branch.clone() },
         client::Read::Branches { .. } => unreachable!("branch enumeration uses clone"),
         client::Read::PullFiles { number, page, .. } => {
@@ -526,6 +527,7 @@ fn pull_answer(asked: &client::Op, pull: forge::Pull, l: &Limits) -> client::Ans
             client::Read::Items { .. }
             | client::Read::Item { .. }
             | client::Read::Statuses { .. }
+            | client::Read::Ref { .. }
             | client::Read::Branch { .. }
             | client::Read::Branches { .. }
             | client::Read::PullFiles { .. }

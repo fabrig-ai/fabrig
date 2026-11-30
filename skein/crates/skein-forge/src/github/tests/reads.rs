@@ -1601,3 +1601,34 @@ fn github_history_keeps_server_order_and_the_next_link() {
     }
     assert_eq!(call.done(document.unwrap()), ended(Ok(api::Answer::Commits { commits: Box::new(rows), more: true })));
 }
+
+#[test]
+fn github_ref_reads_only_the_exact_full_name() {
+    const REF: &[u8] = b"refs/temper/temper/1/d2";
+    const TARGET: &[u8] = b"/repos/acme/widgets/git/ref/temper/temper/1/d2";
+    let request = Request::Ref { owner: owner(), name: name(), reference: Box::from(REF) };
+    golden(&request, TARGET, Some(Kind::Ref), Accept::Json);
+    assert_eq!(server::route(request::Method::Get, TARGET, &limits()), Some(request.clone()));
+    assert_eq!(
+        request::encode(&request, &crate::github::limits::Limits { string_bytes: 16, ..limits() }),
+        Err(request::Refusal::TooLong)
+    );
+    for (returned, expected) in [
+        (REF, ended(Ok(api::Answer::Commit(crate::github::id::commit(fixtures::SHA).unwrap())))),
+        (b"refs/temper/temper/1/d20", ended(Err(api::Error::Missing))),
+    ] {
+        let wire =
+            skein_lib::bytes::concat(&[br#"{"ref":""#, returned, br#"","object":{"sha":""#, fixtures::SHA, br#""}}"#]);
+        let mut call = Call::new(api::Read::Ref { name: Box::from(REF) }, bounds(), true);
+        assert_eq!(call.begin(), Ok(Step::send(request.clone())));
+        call.head(false);
+        let (_, decoded) = decode(Kind::Ref, &wire, 1, &limits());
+        assert_eq!(call.done(decoded.unwrap()), expected);
+    }
+    let mut absent = Call::new(api::Read::Ref { name: Box::from(REF) }, bounds(), true);
+    assert_eq!(absent.begin(), Ok(Step::send(request)));
+    assert_eq!(absent.heard(Heard::Head { status: 404, head: Head::new() }), ended(Err(api::Error::Missing)));
+
+    let mut invalid = Call::new(api::Read::Ref { name: Box::from(*b"heads/main") }, bounds(), false);
+    assert_eq!(invalid.begin(), Err(api::Error::Empty), "even the repository lookup must not be sent");
+}

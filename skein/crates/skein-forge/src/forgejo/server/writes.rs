@@ -542,6 +542,7 @@ impl BodyDecoder {
                 | Request::CombinedStatus { .. }
                 | Request::Reviews { .. }
                 | Request::ReviewComments { .. }
+                | Request::Ref { .. }
                 | Request::Branch { .. }
                 | Request::Branches { .. }
                 | Request::Protection { .. }
@@ -764,6 +765,7 @@ impl BodyDecoder {
             | Request::CombinedStatus { .. }
             | Request::Reviews { .. }
             | Request::ReviewComments { .. }
+            | Request::Ref { .. }
             | Request::Branch { .. }
             | Request::Branches { .. }
             | Request::Protection { .. }
@@ -837,6 +839,7 @@ impl BodyDecoder {
             | Request::CombinedStatus { .. }
             | Request::Reviews { .. }
             | Request::ReviewComments { .. }
+            | Request::Ref { .. }
             | Request::Branch { .. }
             | Request::Branches { .. }
             | Request::Protection { .. }

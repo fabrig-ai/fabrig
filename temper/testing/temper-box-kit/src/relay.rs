@@ -32,7 +32,7 @@ pub struct Guard {
     pub installation: u64,
     /// The run's branch prefix: the only refs a write may name.
     pub prefix: String,
-    /// Set only for the documents story; admits one full ref to receive-pack.
+    /// Set only for the documents story; admits one full ref to receive-pack and the exact-ref API.
     pub document_ref: Option<String>,
 }
 impl Guard {
@@ -67,6 +67,15 @@ impl Guard {
             return method == "GET";
         }
         if let Some(rest) = path.strip_prefix(&format!("{repo}/")).filter(|rest| !rest.is_empty()) {
+            if git_ref_route(rest.as_bytes()) {
+                return method == "GET"
+                    && path == target
+                    && self
+                        .document_ref
+                        .as_deref()
+                        .and_then(|name| name.strip_prefix("refs/"))
+                        .is_some_and(|name| !name.is_empty() && rest.strip_prefix("git/ref/") == Some(name));
+            }
             return matches!(method, "GET" | "HEAD") || self.writes(method, rest, body);
         }
         if method == "POST" {
@@ -170,6 +179,28 @@ impl Guard {
         }
     }
 }
+// Catch escaped spellings before the generic repository GET rule. The
+// allowed spelling above is the canonical, unescaped path of the fixture.
+fn git_ref_route(mut path: &[u8]) -> bool {
+    for &byte in b"git/ref" {
+        if path_byte(&mut path) != Some(byte) {
+            return false;
+        }
+    }
+    path.is_empty() || path_byte(&mut path) == Some(b'/')
+}
+
+fn path_byte(path: &mut &[u8]) -> Option<u8> {
+    let (&byte, tail) = path.split_first()?;
+    if byte != b'%' {
+        *path = tail;
+        return Some(byte);
+    }
+    let (&[high, low], rest) = tail.split_first_chunk::<2>()?;
+    *path = rest;
+    Some(skein_lib::bytes::hex_value(high)? * 16 + skein_lib::bytes::hex_value(low)?)
+}
+
 fn number(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
@@ -1005,5 +1036,27 @@ fn documents_relay_admits_only_the_storys_exact_full_ref() {
         ("refs/heads/main", false),
     ] {
         assert_eq!(guard.allows("git", "POST", target, Some(request(name).as_bytes()), None), allowed, "{name}");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn documents_relay_admits_only_the_exact_ref_api_read() {
+    const REF: &str = "refs/temper/temper/1/d2";
+    const TIP: &str = "/repos/owner/probe/git/ref/temper/temper/1/d2";
+    let mut guard = crate::relay_fixture::guard();
+    assert!(!guard.allows("api", "GET", TIP, None, None));
+    guard.document_ref = Some(REF.into());
+    for (method, target, allowed) in [
+        ("GET", TIP, true),
+        ("HEAD", TIP, false),
+        ("GET", "/repos/elsewhere/probe/git/ref/temper/temper/1/d2", false),
+        ("GET", "/repos/owner/probe/git/ref/temper/temper/1/d20", false),
+        ("GET", "/repos/owner/probe/git/ref/temper/temper/1/d", false),
+        ("GET", "/repos/owner/probe/git%2Fref/temper/temper/1/d2", false),
+        ("GET", "/repos/owner/probe/git/ref", false),
+        ("GET", "/repos/owner/probe/git/matching-refs/heads/temper/live-1/", true),
+    ] {
+        assert_eq!(guard.allows("api", method, target, None, None), allowed, "{method} {target}");
     }
 }

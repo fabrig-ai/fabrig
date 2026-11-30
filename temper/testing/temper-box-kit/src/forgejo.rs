@@ -124,6 +124,10 @@ impl Throwaway {
         }
         .prove("ada", person.value(), |read| {
             let (path, token) = match read {
+                Read::Ref(name) => {
+                    let suffix = name.strip_prefix("refs/").ok_or("read requires a full ref name")?;
+                    (format!("/api/v1/repos/acme/widget/git/refs/{suffix}"), Some(person))
+                }
                 Read::File(head) => (format!("/api/v1/repos/acme/widget/contents/{NAME}?ref={head}"), Some(person)),
                 Read::Web(head) => (format!("/acme/widget/src/commit/{head}/{NAME}"), None),
                 Read::Runs(head) => {

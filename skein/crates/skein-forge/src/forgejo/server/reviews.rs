@@ -161,6 +161,7 @@ pub(super) fn write(json: &mut Encoder, answer: &Answer) -> Result<(), writer::R
         | Answer::Members(_)
         | Answer::CombinedStatus { .. }
         | Answer::Branch(_)
+        | Answer::Ref(_)
         | Answer::BranchRefs(_)
         | Answer::Branches(_)
         | Answer::Protection(_)

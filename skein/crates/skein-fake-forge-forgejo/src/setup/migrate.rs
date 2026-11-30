@@ -265,6 +265,7 @@ fn parts(request: &Request) -> Option<(&skein_forge::forgejo::request::Repo, Opt
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }

@@ -174,6 +174,10 @@ fn verify_documents(inputs: &Inputs, relay: &Relay, reference: &str) -> Result<(
     }
     .prove("x-access-token", token, |read| {
         match read {
+            Read::Ref(name) => {
+                let suffix = name.strip_prefix("refs/").ok_or("read requires a full ref name")?;
+                relay.ask("GET", &format!("{api}/git/ref/{suffix}"), &auth, b"")
+            }
             Read::File(head) => relay.ask("GET", &format!("{api}/contents/{NAME}?ref={head}"), &auth, b""),
             Read::Web(head) => relay.file_permalink(&format!("{web}/blob/{head}/{NAME}")),
             Read::Runs(head) => {

@@ -155,6 +155,10 @@ pub enum Read {
     Branch {
         branch: Box<[u8]>,
     },
+    /// Read the tip of an exact, full `refs/…` name.
+    Ref {
+        name: Box<[u8]>,
+    },
     /// Names starting with the nonempty branch prefix, bounded like a branch name.
     /// Only matching names count toward the adapter's answer limit.
     Branches {

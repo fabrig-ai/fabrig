@@ -219,6 +219,7 @@ fn pull_answer(config: &Config, setup: &Store, request: &Request, value: &a::Pul
         | Request::Issue { .. }
         | Request::Comments { .. }
         | Request::CombinedStatus { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }
@@ -304,6 +305,7 @@ fn checks(config: &Config, setup: &Store, request: &Request, values: &[a::CheckS
         | Request::PullFor { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }
@@ -595,6 +597,7 @@ fn collaborators(
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }

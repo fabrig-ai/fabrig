@@ -74,6 +74,7 @@ pub(super) fn page_bound(request: &Request) -> Option<u32> {
         | Request::Pull { .. }
         | Request::PullFor { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Protection { .. }
         | Request::Branches { prefix: Some(_), .. }

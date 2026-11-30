@@ -54,6 +54,7 @@ pub enum Route {
     CombinedStatus,
     Reviews,
     ReviewComments,
+    Ref,
     Branch,
     Branches,
     Protection,
@@ -136,6 +137,7 @@ impl Route {
             | Self::CombinedStatus
             | Self::Reviews
             | Self::ReviewComments
+            | Self::Ref
             | Self::Branch
             | Self::Branches
             | Self::Protection
@@ -220,6 +222,7 @@ pub fn route(request: &Request) -> Route {
         Request::CombinedStatus { .. } => Route::CombinedStatus,
         Request::Reviews { .. } => Route::Reviews,
         Request::ReviewComments { .. } => Route::ReviewComments,
+        Request::Ref { .. } => Route::Ref,
         Request::Branch { .. } => Route::Branch,
         Request::Branches { .. } => Route::Branches,
         Request::Protection { .. } => Route::Protection,

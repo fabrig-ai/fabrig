@@ -248,6 +248,10 @@ pub enum Request {
         number: u64,
         review: u64,
     },
+    Ref {
+        at: Repo,
+        reference: Box<[u8]>,
+    },
     Branch {
         at: Repo,
         name: Box<[u8]>,

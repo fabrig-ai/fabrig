@@ -2395,6 +2395,13 @@ fn documents_ref_leases_and_uploads_without_branch_effects() {
     assert_eq!(h.ok(PERSON, fetch.clone()), Answer::Commit(second));
     assert_eq!(h.ok(PERSON, Op::Git(Git::Clone)), clone);
     assert_eq!(h.branch(REF), None);
+    for (name, answer) in [
+        (REF, Ok(Answer::Commit(second))),
+        (b"refs/heads/main", Ok(Answer::Commit(FIRST))),
+        (b"refs/temper/temper/1/d", Err(Error::Missing(What::Commit))),
+    ] {
+        assert_eq!(h.inspect(&Read::Ref { name: copy_of(name) }), answer, "{name:?}");
+    }
     assert_eq!(h.inspect(&Read::File { commit: second, path: copy_of(PATH) }), Ok(Answer::File(copy_of(BODY))));
     let Ok(Answer::Tree(tree)) = h.inspect(&Read::Tree { commit: second }) else { panic!("commit tree") };
     assert!(tree.contains(&File { path: copy_of(PATH), content: copy_of(BODY) }));

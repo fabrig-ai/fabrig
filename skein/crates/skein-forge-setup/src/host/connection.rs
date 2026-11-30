@@ -505,6 +505,7 @@ fn forgejo_row_bound(request: &request::Request) -> Option<u32> {
         | Request::DeleteRepository { .. }
         | Request::CreateRepository { .. }
         | Request::Repository { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Raw { .. }
         | Request::User
@@ -601,6 +602,7 @@ fn github_row_bound(request: &dialect::request::Request) -> Option<u32> {
         | Request::Job { .. }
         | Request::Followed { .. }
         | Request::JobLog { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
@@ -679,6 +681,7 @@ pub(crate) fn kind_of(request: &dialect::request::Request) -> Result<Option<dial
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }

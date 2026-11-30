@@ -233,6 +233,7 @@ fn verdict_of(verdict: skein_forge::api::Verdict) -> a::Verdict {
     target_pointer_width = "64",
     expect(clippy::result_large_err, reason = "bounded inline responses avoid an allocation on refusals")
 )]
+#[expect(clippy::too_many_lines, reason = "exhaustive dispatch rejects read routes in the write handler")]
 fn operation(service: &Service, request: Request, access: &Access) -> Result<(Stage, Op), Response> {
     let (stage, write) = match request {
         Request::Merge { number, head, method, .. } => {
@@ -319,6 +320,7 @@ fn operation(service: &Service, request: Request, access: &Access) -> Result<(St
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }

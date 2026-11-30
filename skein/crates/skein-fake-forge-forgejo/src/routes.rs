@@ -100,6 +100,7 @@ pub fn repository(config: &Config, request: &Request) -> Option<Box<[u8]>> {
         | Request::CombinedStatus { at, .. }
         | Request::Reviews { at, .. }
         | Request::ReviewComments { at, .. }
+        | Request::Ref { at, .. }
         | Request::Branch { at, .. }
         | Request::Branches { at, .. }
         | Request::Protection { at, .. }
@@ -270,6 +271,7 @@ pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
         }
         Request::PullFor { head, base, .. } => Read::FirstPull { head: head.clone(), base: base.clone() },
         Request::CombinedStatus { commit: id, .. } => Read::Checks { commit: commit(id).ok_or(missing)? },
+        Request::Ref { reference, .. } => Read::Ref { name: reference.clone() },
         Request::Branch { name, .. } => Read::Branch { branch: name.clone() },
         Request::Branches { .. } => return Ok(Op::Git(a::Git::Clone)),
         Request::Protection { name, .. } => Read::Protection { branch: name.clone() },
@@ -452,6 +454,7 @@ fn write(config: &Config, request: &Request) -> Result<Op, a::Error> {
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }

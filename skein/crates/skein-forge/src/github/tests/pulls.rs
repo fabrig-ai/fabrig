@@ -231,6 +231,7 @@ fn github_pull_resolves_absent_repository() {
             | api::Read::Item { .. }
             | api::Read::Reviews { .. }
             | api::Read::Remarks { .. }
+            | api::Read::Ref { .. }
             | api::Read::Branch { .. }
             | api::Read::Branches { .. }
             | api::Read::PullFiles { .. }

@@ -1100,6 +1100,21 @@ fn forgejo_fake_git_round_trips_a_leased_documents_ref() {
     h.ask(b"GET", prefix, b"");
     assert_eq!(h.status(), 404, "searching heads does not find full refs");
     let head = crate::routes::object(THIRD);
+    for (reference, commit) in
+        [(REF, Some(head)), (b"refs/heads/main", Some(crate::routes::object(FIRST))), (b"refs/temper/temper/1/d", None)]
+    {
+        let request = Request::Ref { at: fixtures::at(), reference: boxed(reference) };
+        let encoded = client::encode(&request, &h.env.limits.documents).unwrap();
+        h.ask(b"GET", &encoded.target, b"");
+        if let Some(commit) = commit {
+            assert_eq!(h.status(), 200, "{reference:?}");
+            let decoded = h.decoded(&request);
+            let [Row::Branch(row)] = decoded.rows.as_ref() else { panic!("one ref row") };
+            assert_eq!((row.name.as_ref(), row.commit), (reference, commit));
+        } else {
+            assert_eq!(h.status(), 404, "{reference:?}");
+        }
+    }
     for (page, ids) in [(1, [THIRD, SECOND].as_slice()), (2, [FIRST].as_slice())] {
         let request = Request::History { at: fixtures::at(), head, page: Page { page: Some(page), limit: Some(2) } };
         let encoded = client::encode(&request, &h.env.limits.documents).unwrap();

@@ -96,6 +96,7 @@ pub fn encode(request: &Request, limits: &Limits) -> Result<Encoded, Refusal> {
         | Request::Job { .. }
         | Request::Jobs { .. }
         | Request::JobLog { .. } => files::encode(request, limits),
+        Request::Ref { reference, .. } => reviews::encode_ref(request, reference, limits),
         Request::Reviews { .. }
         | Request::ReviewComments { .. }
         | Request::Branch { .. }
@@ -187,6 +188,7 @@ pub fn decoder(request: &Request, limits: &Limits) -> Option<Decoder> {
         Request::Reviews { .. } => Kind::Review(ReviewKind::Reviews),
         Request::ReviewComments { .. } => Kind::Review(ReviewKind::Comments),
         Request::Branch { .. } | Request::CreateBranch { .. } => Kind::Branch(BranchKind::Branch),
+        Request::Ref { .. } => Kind::Branch(BranchKind::RefTips),
         Request::Branches { prefix, .. } => {
             Kind::Branch(if prefix.is_some() { BranchKind::Refs } else { BranchKind::Branches })
         }

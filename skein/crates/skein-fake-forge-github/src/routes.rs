@@ -90,6 +90,9 @@ pub(crate) fn decode(method: Method, target: &[u8], limits: &Limits) -> Option<R
         Request::Reachable { page, .. } if page > 0 => Route::Token(Token::Reachable(page)),
         Request::Repository { id } => Route::Token(Token::Read(reads::Read::Repository(id))),
         Request::Locate { owner, name } => Route::Token(Token::Read(reads::Read::Locate { owner, name })),
+        Request::Ref { owner, name, reference } => {
+            Route::Token(Token::Read(reads::Read::Ref { owner, name, reference }))
+        }
         Request::Branch { owner, name, branch } => {
             Route::Token(Token::Read(reads::Read::Branch { owner, name, branch }))
         }

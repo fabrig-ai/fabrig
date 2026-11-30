@@ -35,6 +35,7 @@ pub enum Kind {
     BotUser,
     Repository,
     Branch,
+    Ref,
     BranchRows,
     IssueRows,
     Issue,

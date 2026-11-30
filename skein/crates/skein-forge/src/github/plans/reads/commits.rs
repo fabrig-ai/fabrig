@@ -37,6 +37,7 @@ impl Plan {
             ),
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Items { .. }

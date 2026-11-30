@@ -117,6 +117,7 @@ pub fn documents(seed: u64) -> Vec<Reply> {
         | Answer::Jobs(_)
         | Answer::Pulls(_)
         | Answer::ReviewComments(_)
+        | Answer::Ref(_)
         | Answer::BranchRefs(_)
         | Answer::Branches(_)
         | Answer::Protection(_)
@@ -248,6 +249,7 @@ fn extra(seed: u64, compact: bool) -> Vec<Reply> {
 }
 
 // Each scalar stays in its admitted range; seed zero is exactly the moved fixture.
+#[expect(clippy::too_many_lines, reason = "the fixture variations enumerate every answer type")]
 fn vary(answer: &mut Answer, seed: u64) {
     if seed == 0 {
         return;
@@ -347,6 +349,7 @@ fn vary(answer: &mut Answer, seed: u64) {
         | Answer::Reachable(_)
         | Answer::RepoSearch { .. }
         | Answer::Error(_)
+        | Answer::Ref(_)
         | Answer::CreatedFile { .. } => {}
     }
 }
@@ -529,6 +532,7 @@ fn shorten(answer: &mut Answer) {
         | Answer::ApiSettings(_)
         | Answer::Run(_)
         | Answer::Branch(_)
+        | Answer::Ref(_)
         | Answer::Org(_)
         | Answer::CreatedRepository(_)
         | Answer::CreatedFile { .. }

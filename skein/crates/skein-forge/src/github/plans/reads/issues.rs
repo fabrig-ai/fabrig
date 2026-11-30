@@ -42,6 +42,7 @@ impl Plan {
             }
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -166,6 +167,7 @@ impl Plan {
                 | Read::Item { .. }
                 | Read::Locate { .. }
                 | Read::Settings
+                | Read::Ref { .. }
                 | Read::Branch { .. }
                 | Read::Branches { .. }
                 | Read::Pull { .. }
@@ -217,6 +219,7 @@ impl Plan {
             | Read::Items { .. }
             | Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -259,6 +262,7 @@ impl Plan {
             Read::Items { .. }
             | Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -314,6 +318,7 @@ impl Plan {
             | Read::Item { .. }
             | Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }

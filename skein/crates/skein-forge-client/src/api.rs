@@ -84,7 +84,7 @@ pub(crate) fn accepts(op: &Op, answer: &Answer) -> bool {
             Read::Reviews { .. } => Shape::Reviews,
             Read::Statuses { .. } => Shape::Statuses,
             Read::Remarks { .. } => Shape::Remarks,
-            Read::Branch { .. } => Shape::Commit,
+            Read::Branch { .. } | Read::Ref { .. } => Shape::Commit,
             Read::Branches { .. } => Shape::Branches,
             Read::PullFiles { .. } => Shape::PullFiles,
             Read::Compare { .. } => Shape::Compare,
@@ -233,6 +233,7 @@ fn read_accepts(read: &Read, answer: &Answer) -> bool {
         Read::Branches { prefix } => branch_names_match(answer, prefix),
         Read::Statuses { .. }
         | Read::Remarks { .. }
+        | Read::Ref { .. }
         | Read::Branch { .. }
         | Read::Protection { .. }
         | Read::Settings

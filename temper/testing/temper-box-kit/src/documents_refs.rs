@@ -23,6 +23,7 @@ pub(crate) struct Probe<'a> {
 }
 
 pub(crate) enum Read<'a> {
+    Ref(&'a str),
     File(&'a str),
     Web(&'a str),
     Runs(&'a str),
@@ -95,6 +96,7 @@ impl Probe<'_> {
         )?;
 
         refs.last_mut().expect("custom ref tracked before its push").2 = true;
+        check_tip(read, self.reference, &head)?;
         git.run(self.scratch, &["clone", self.remote, "documents-plain"])?;
         if !git.run(&plain, &["for-each-ref", "refs/temper/"])?.is_empty()
             || git.output(&plain, &["cat-file", "-t", &head])?.status.code() != Some(128)
@@ -129,6 +131,29 @@ impl Probe<'_> {
         refs.last_mut().expect("control ref tracked before its push").2 = true;
         check_runs(read, &head, &control)
     }
+}
+
+fn check_tip(
+    read: &impl Fn(Read<'_>) -> Result<(u16, Vec<u8>), String>,
+    reference: &str,
+    head: &str,
+) -> Result<(), String> {
+    let (status, body) = read(Read::Ref(reference)).map_err(|why| format!("API tip read for {reference}: {why}"))?;
+    if status != 200 {
+        return Err(format!("API tip read for {reference} returned HTTP {status}"));
+    }
+    let value: Value =
+        serde_json::from_slice(&body).map_err(|_| format!("API tip read for {reference}: invalid JSON"))?;
+    let row = match &value {
+        Value::Array(rows) => rows.iter().find(|row| row["ref"] == reference),
+        Value::Object(_) if value["ref"] == reference => Some(&value),
+        _ => None,
+    };
+    let tip = row.and_then(|row| row["object"]["sha"].as_str());
+    if tip != Some(head) {
+        return Err(format!("API tip read for {reference} returned {tip:?}, expected {head}"));
+    }
+    Ok(())
 }
 
 fn check_file((status, body): (u16, Vec<u8>), want: &[u8]) -> Result<(), String> {

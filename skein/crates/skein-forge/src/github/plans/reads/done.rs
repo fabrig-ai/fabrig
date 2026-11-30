@@ -39,6 +39,7 @@ impl Plan {
                 Read::Checks { .. } => self.checks_combined_done(),
                 Read::Locate { .. }
                 | Read::Settings
+                | Read::Ref { .. }
                 | Read::Branch { .. }
                 | Read::Branches { .. }
                 | Read::Items { .. }
@@ -87,8 +88,9 @@ impl Plan {
         if self.stage != Stage::Read {
             return Err(api::Error::InvalidAnswer);
         }
-        match self.read {
-            Read::Branch { .. } => self.terminal(api::Answer::Commit(branch.commit), bounds),
+        match &self.read {
+            Read::Ref { name } if *name != branch.name => Err(api::Error::Missing),
+            Read::Ref { .. } | Read::Branch { .. } => self.terminal(api::Answer::Commit(branch.commit), bounds),
             Read::Items { .. }
             | Read::Item { .. }
             | Read::Locate { .. }
@@ -124,6 +126,7 @@ impl Plan {
             Read::Pull { .. } | Read::PullFor { .. } | Read::Statuses { .. } => self.pull_rows_done(bounds),
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Permission { .. }
@@ -155,6 +158,7 @@ impl Plan {
             })),
             Read::Items { .. }
             | Read::Item { .. }
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -178,6 +182,7 @@ impl Plan {
             }
             Read::Items { .. }
             | Read::Item { .. }
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }

@@ -177,6 +177,7 @@ pub fn kind(request: &Request) -> Option<Kind> {
         Request::Review { .. } | Request::Post { .. } => Kind::Id,
         Request::CreateIssue { .. } | Request::OpenPull { .. } => Kind::Number,
         Request::Branch { .. } => Kind::Branch,
+        Request::Ref { .. } => Kind::Ref,
         Request::Branches { .. } => Kind::BranchRows,
         // Raw bodies, and an uninstall's empty answer.
         Request::Raw { .. }
@@ -386,6 +387,7 @@ impl Decoder {
                 | Node::Done
                 | Node::Repository
                 | Node::Owner
+                | Node::Ref
                 | Node::Branch
                 | Node::Commit
                 | Node::EntryRows
@@ -434,7 +436,7 @@ impl Decoder {
                     Kind::Pull => Document::Pull(self.pulls.pull()),
                     Kind::CombinedStatus => Document::Combined(self.pulls.combined()),
                     Kind::Repository => Document::Repository(self.repository.clone()),
-                    Kind::Branch => Document::Branch(self.branch.clone()),
+                    Kind::Branch | Kind::Ref => Document::Branch(self.branch.clone()),
                     Kind::RuleRows
                     | Kind::LogRows
                     | Kind::EntryRows
@@ -585,7 +587,8 @@ impl Decoder {
             (Node::Repository, b"allow_merge_commit", token) => self.repository.merge = token == Token::True,
             (Node::Repository, b"allow_squash_merge", token) => self.repository.squash = token == Token::True,
             (Node::Repository, b"allow_rebase_merge", token) => self.repository.rebase = token == Token::True,
-            (Node::Branch | Node::BranchName, b"name", Token::String(text)) => self.branch.name = text,
+            (Node::Branch | Node::BranchName, b"name", Token::String(text))
+            | (Node::Ref, b"ref", Token::String(text)) => self.branch.name = text,
             (Node::Commit, b"sha", Token::String(text)) => {
                 self.branch.commit = super::id::commit(&text).ok_or(Malformed::Id { field: key })?;
             }
@@ -608,6 +611,7 @@ impl Decoder {
                 | Node::Done
                 | Node::Repository
                 | Node::Owner
+                | Node::Ref
                 | Node::Branch
                 | Node::BranchName
                 | Node::Commit

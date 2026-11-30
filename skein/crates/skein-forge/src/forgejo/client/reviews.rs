@@ -58,6 +58,13 @@ pub(crate) fn element(kind: ReviewKind) -> Option<Kind> {
         ReviewKind::Review | ReviewKind::Comment => None,
     }
 }
+pub(super) fn encode_ref(request: &Request, name: &[u8], limits: &Limits) -> Result<Encoded, Refusal> {
+    crate::reference::suffix(name).ok_or(Refusal::Text)?;
+    if name.len() > usize_of(limits.string_bytes) {
+        return Err(Refusal::TooLong);
+    }
+    encode(request, limits)
+}
 pub(super) fn encode(request: &Request, limits: &Limits) -> Result<Encoded, Refusal> {
     let mut measure = Target { length: 0, writer: None };
     target(request, &mut measure);
@@ -84,6 +91,11 @@ fn target(request: &Request, out: &mut Target) {
             out.put(b"/reviews/");
             out.number(*review);
             out.put(b"/comments");
+        }
+        Request::Ref { at, reference } => {
+            out.repo(at);
+            out.put(b"/git/refs/");
+            out.file(crate::reference::suffix(reference).expect("validated name"));
         }
         Request::Branch { at, name } => {
             out.repo(at);

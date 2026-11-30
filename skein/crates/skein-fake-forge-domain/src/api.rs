@@ -208,6 +208,10 @@ pub enum Read {
     Branch {
         branch: Box<[u8]>,
     },
+    /// The tip of one exact full ref name, including `refs/heads/`.
+    Ref {
+        name: Box<[u8]>,
+    },
     /// The files of `commit`, which the repository has. Answered by
     /// [`Answer::Tree`].
     Tree {

@@ -338,6 +338,7 @@ pub(super) fn page_size(op: &api::Op, kind: crate::settings::Kind, cap: u32, l: 
                 };
             }
             api::Read::Locate { .. }
+            | api::Read::Ref { .. }
             | api::Read::Branch { .. }
             | api::Read::Protection { .. }
             | api::Read::Permission { .. }

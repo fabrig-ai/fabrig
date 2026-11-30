@@ -178,6 +178,7 @@ fn name(read: Option<&Read>) -> &'static [u8] {
         Some(Read::Reviews { .. }) => b"reviews",
         Some(Read::Statuses { .. }) => b"statuses",
         Some(Read::Remarks { .. }) => b"remarks",
+        Some(Read::Ref { .. }) => b"ref",
         Some(Read::Branch { .. }) => b"branch",
         Some(Read::Branches { .. }) => b"branches",
         Some(Read::PullFiles { .. }) => b"pull files",

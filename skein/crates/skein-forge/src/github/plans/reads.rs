@@ -31,6 +31,7 @@ enum Read {
     Locate { owner: Box<[u8]>, name: Box<[u8]> },
     Settings,
     Branch { branch: Box<[u8]> },
+    Ref { name: Box<[u8]> },
     Branches { prefix: Box<[u8]> },
     Items { since: skein_lib::Time, page: u32, kind: Option<api::Kind>, single: bool },
     Item { number: u64, after: u64, since: skein_lib::Time },
@@ -124,6 +125,7 @@ impl Plan {
             api::Read::Locate { owner, name } => Read::Locate { owner, name },
             api::Read::Settings => Read::Settings,
             api::Read::Branch { branch } => Read::Branch { branch },
+            api::Read::Ref { name } => Read::Ref { name },
             api::Read::Branches { prefix } => Read::Branches { prefix },
             api::Read::Items { since, page, kind, single } => Read::Items { since, page, kind, single },
             api::Read::Item { number, after, since } => Read::Item { number, after, since },
@@ -231,6 +233,11 @@ impl Plan {
                 }
             }
             Read::Protection { .. } => self.protection_admission(bounds)?,
+            Read::Ref { name } => {
+                if crate::reference::suffix(name).is_none() {
+                    return Err(api::Error::Empty);
+                }
+            }
             Read::Branch { .. } | Read::Job { .. } => {}
         }
         self.row = tables.repository(self.repository).cloned();
@@ -267,6 +274,7 @@ impl Plan {
             Read::Pull { .. } | Read::PullFor { .. } | Read::Statuses { .. } => return self.pull_initial(),
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Items { .. }
@@ -277,6 +285,7 @@ impl Plan {
         let name = row.name.clone();
         let request = match &self.read {
             Read::Branch { branch } => Request::Branch { owner, name, branch: branch.clone() },
+            Read::Ref { name: reference } => Request::Ref { owner, name, reference: reference.clone() },
             Read::Branches { .. } => Request::Branches { owner, name, page: self.page, per_page: self.limit },
             Read::Items { since, page, .. } => Request::Issues {
                 owner,
@@ -377,6 +386,7 @@ impl Plan {
                         | Read::Item { .. }
                         | Read::Locate { .. }
                         | Read::Settings
+                        | Read::Ref { .. }
                         | Read::Branch { .. }
                         | Read::Branches { .. }
                         | Read::Pull { .. }
@@ -488,7 +498,7 @@ impl Plan {
         refusal: Option<&document::Refusal>,
         tables: &mut Tables,
     ) -> api::Error {
-        let asked = if let (Read::Branch { .. }, Stage::Read)
+        let asked = if let (Read::Branch { .. } | Read::Ref { .. }, Stage::Read)
         | (Read::File { .. }, Stage::Raw)
         | (Read::PullFor { .. }, Stage::Listing) = (&self.read, self.stage)
         {
@@ -531,6 +541,7 @@ impl Plan {
             Read::Pull { .. } | Read::PullFor { .. } | Read::Statuses { .. } => return self.pull_row(row, bounds),
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Permission { .. }

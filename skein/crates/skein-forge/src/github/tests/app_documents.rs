@@ -452,6 +452,7 @@ fn github_app_server_round_trip() {
                 | Request::Job { .. }
                 | Request::JobLog { .. }
                 | Request::Followed { .. }
+                | Request::Ref { .. }
                 | Request::Branch { .. }
                 | Request::Branches { .. }
                 | Request::PullFiles { .. }

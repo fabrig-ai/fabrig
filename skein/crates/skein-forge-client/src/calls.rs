@@ -249,6 +249,7 @@ fn shared_resource(op: &Op) -> Option<crate::What> {
         | Read::Tree { .. }
         | Read::Artifact { .. }
         | Read::Commits { .. }
+        | Read::Ref { .. }
         | Read::History { .. } => None,
     }
 }

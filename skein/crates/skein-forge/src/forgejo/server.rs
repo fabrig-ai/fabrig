@@ -151,6 +151,7 @@ pub enum Answer {
     Branch(Branch),
     Branches(Box<[Branch]>),
     BranchRefs(Box<[Branch]>),
+    Ref(Branch),
     Protection(BranchProtection),
     Protections(Box<[BranchProtection]>),
     Collaborators(Box<[User]>),
@@ -239,6 +240,7 @@ fn write(json: &mut writer::Encoder, answer: &Answer) -> Result<(), writer::Refu
         }
         Answer::Pulls(_) | Answer::Reviews(_) | Answer::ReviewComments(_) => reviews::write(json, answer),
         Answer::Branch(_)
+        | Answer::Ref(_)
         | Answer::BranchRefs(_)
         | Answer::Branches(_)
         | Answer::Protection(_)

@@ -166,6 +166,7 @@ pub(super) fn write(json: &mut Encoder, answer: &Answer) {
         | Answer::Reviews(_)
         | Answer::ReviewComments(_)
         | Answer::Branch(_)
+        | Answer::Ref(_)
         | Answer::BranchRefs(_)
         | Answer::Branches(_)
         | Answer::Protection(_)

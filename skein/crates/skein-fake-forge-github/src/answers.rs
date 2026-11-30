@@ -35,6 +35,7 @@ pub(crate) enum Body<'a> {
     EnqueueRefusal(&'a [u8]),
     Repository(&'a d::Repository),
     Branch(&'a d::Branch, &'a [u8]),
+    Ref(&'a d::Branch),
     Branches(&'a [&'a [u8]]),
     Issues(&'a [d::Issue]),
     Issue(&'a d::Issue),
@@ -97,6 +98,7 @@ fn encode(body: &Body<'_>, out: &mut Writer) -> Result<(), Overflow> {
             out.put(br#","squash_merge_commit_title":"COMMIT_OR_PR_TITLE"}"#)
         }
         Body::Branch(row, message) => extra_json(Detail::Branch(row, message), out),
+        Body::Ref(row) => server::reference(row, out),
         Body::Branches(rows) => server::branches(rows, out),
         Body::Issues(rows) => server::issues(rows, out),
         Body::Issue(row) => server::issue(row, out),

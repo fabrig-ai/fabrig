@@ -220,6 +220,7 @@ impl Store {
             | Request::CombinedStatus { .. }
             | Request::Reviews { .. }
             | Request::ReviewComments { .. }
+            | Request::Ref { .. }
             | Request::Branch { .. }
             | Request::Branches { .. }
             | Request::Protection { .. }
@@ -299,6 +300,7 @@ impl Store {
             | Request::CombinedStatus { .. }
             | Request::Reviews { .. }
             | Request::ReviewComments { .. }
+            | Request::Ref { .. }
             | Request::Branch { .. }
             | Request::Branches { .. }
             | Request::Protection { .. }

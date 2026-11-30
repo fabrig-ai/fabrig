@@ -97,6 +97,7 @@ impl Service {
             | crate::reads::Read::Issues { .. }
             | crate::reads::Read::Issue { .. }
             | crate::reads::Read::Comments { .. }
+            | crate::reads::Read::Ref { .. }
             | crate::reads::Read::Branch { .. }
             | crate::reads::Read::Branches { .. } => return Outcome::Admit(admission),
         };

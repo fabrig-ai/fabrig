@@ -215,6 +215,7 @@ pub fn answer_for_read(answer: &CallAnswer, read: &api::Read, max_bytes: u32, fo
         | api::Read::Tree { .. }
         | api::Read::Artifact { .. }
         | api::Read::Commits { .. }
+        | api::Read::Ref { .. }
         | api::Read::History { .. }
         | api::Read::Protection { .. }
         | api::Read::Settings

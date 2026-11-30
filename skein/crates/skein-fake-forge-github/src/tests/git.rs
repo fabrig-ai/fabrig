@@ -305,6 +305,13 @@ fn github_fake_git_keeps_documents_refs_out_of_heads_but_reads_their_history() {
         Ok(client::Answer::Branches(Box::new([])))
     );
     let head = r::object(two);
+    for (name, answer) in [
+        (REF, Ok(client::Answer::Commit(head))),
+        (b"refs/heads/trunk", Ok(client::Answer::Commit(r::object(first)))),
+        (b"refs/temper/temper/1/d", Err(client::Error::Missing)),
+    ] {
+        assert_eq!(r::read(&mut h, &token, client::Read::Ref { name: boxed(name) }), answer, "{name:?}");
+    }
     let expected = [
         client::CommitMessage {
             id: head,

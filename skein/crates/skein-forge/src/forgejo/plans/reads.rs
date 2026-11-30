@@ -53,6 +53,7 @@ enum State {
     Pulls { row: Repository, head: Box<[u8]>, base: Box<[u8]>, pull: Box<d::PullRequest>, found: bool, page: u32 },
     Status { row: Repository, pull: Box<d::PullRequest>, actions: Box<super::actions::Plan> },
     Branch { format: ObjectFormat },
+    Ref { name: Box<[u8]>, format: ObjectFormat, tip: Option<api::Commit> },
     ProtectionBranch { row: Repository },
     Protection,
     Branches { prefix: Box<[u8]>, rows: List<Box<[u8]>>, size: u64, missing: bool },
@@ -79,6 +80,9 @@ impl Plan {
         let state = core::mem::replace(&mut self.state, State::Ended);
         let (state, step) = match state {
             State::New { read: api::Read::History { page: 0, .. } } => return Err(api::Error::Empty),
+            State::New { read: api::Read::Ref { ref name } } if crate::reference::suffix(name).is_none() => {
+                return Err(api::Error::Empty);
+            }
             State::New { read: api::Read::Branches { ref prefix } } if prefix.is_empty() => {
                 return Err(api::Error::Empty);
             }
@@ -112,6 +116,7 @@ impl Plan {
             | State::PullFor { .. }
             | State::Pulls { .. }
             | State::Status { .. }
+            | State::Ref { .. }
             | State::Branch { .. }
             | State::ProtectionBranch { .. }
             | State::Protection
@@ -230,6 +235,10 @@ impl Plan {
                 },
                 Request::ReviewComments { at, number, review },
             ),
+            api::Read::Ref { name } => (
+                State::Ref { name: name.clone(), format: row.object_format, tip: None },
+                Request::Ref { at, reference: name },
+            ),
             api::Read::Branch { branch: name } => {
                 (State::Branch { format: row.object_format }, Request::Branch { at, name })
             }
@@ -301,6 +310,7 @@ impl Plan {
             | State::PullFor { .. }
             | State::Pulls { .. }
             | State::Status { .. }
+            | State::Ref { .. }
             | State::Branch { .. }
             | State::ProtectionBranch { .. }
             | State::Protection
@@ -332,6 +342,7 @@ impl Plan {
             | State::Pull { .. }
             | State::PullFor { .. }
             | State::Pulls { .. }
+            | State::Ref { .. }
             | State::Branch { .. }
             | State::ProtectionBranch { .. }
             | State::Protection
@@ -391,6 +402,7 @@ impl Plan {
             | State::Pull { .. }
             | State::PullFor { .. }
             | State::Pulls { .. }
+            | State::Ref { .. }
             | State::Branch { .. }
             | State::ProtectionBranch { .. }
             | State::Protection
@@ -556,6 +568,14 @@ impl Plan {
                 }
                 _ => return Err(api::Error::InvalidAnswer),
             },
+            State::Ref { name, format, tip } => match value {
+                d::Row::Branch(branch) => {
+                    if branch.name == *name {
+                        *tip = Some(reading::commit(branch.commit, *format).ok_or(api::Error::InvalidAnswer)?);
+                    }
+                }
+                _ => return Err(api::Error::InvalidAnswer),
+            },
             State::Branches { prefix, rows, size, .. } => {
                 let branch = match value {
                     d::Row::Branch(branch) => branch.name,
@@ -661,7 +681,7 @@ fn head(
             *missing = true;
             return Ok(state);
         }
-        State::Branch { .. } | State::PullFor { .. } => super::failure::Asked::Leaf,
+        State::Branch { .. } | State::Ref { .. } | State::PullFor { .. } => super::failure::Asked::Leaf,
         State::Items { now, .. } => {
             if status == 200 {
                 *now = reading::time(fields.date.ok_or(api::Error::InvalidAnswer)?);

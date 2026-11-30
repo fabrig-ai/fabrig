@@ -187,7 +187,7 @@ fn asked(op: &api::Op) -> Asked {
             api::Read::Item { number, .. } => Asked::Item(*number),
             api::Read::Pull { number, .. } => Asked::Pull(*number),
             api::Read::Reviews { .. } => Asked::Reviews,
-            api::Read::Branch { .. } => Asked::Branch,
+            api::Read::Branch { .. } | api::Read::Ref { .. } => Asked::Branch,
             api::Read::Artifact { .. } => Asked::Artifact,
             api::Read::Commits { .. } | api::Read::History { .. } => Asked::Commits,
             api::Read::Compare { before, after } => Asked::Compare(*before, *after),

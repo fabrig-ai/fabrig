@@ -162,6 +162,11 @@ pub enum Request {
         name: Box<[u8]>,
         id: u64,
     },
+    Ref {
+        owner: Box<[u8]>,
+        name: Box<[u8]>,
+        reference: Box<[u8]>,
+    },
     Branch {
         owner: Box<[u8]>,
         name: Box<[u8]>,
@@ -387,6 +392,7 @@ pub fn encode(request: &Request, limits: &Limits) -> Result<Encoded, Refusal> {
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
@@ -612,6 +618,11 @@ fn target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         Request::Job { owner, name, id } => out.job(owner, name, *id, b"")?,
         Request::Followed { target } => out.put(target),
         Request::JobLog { owner, name, id } => out.job(owner, name, *id, b"/logs")?,
+        Request::Ref { owner, name, reference } => {
+            out.repo(owner, name)?;
+            out.put(b"/git/ref/");
+            out.file(crate::reference::suffix(reference).ok_or(Refusal::Text)?)?;
+        }
         Request::Branch { owner, name, branch } => {
             out.repo(owner, name)?;
             out.put(b"/branches/");
@@ -788,6 +799,7 @@ fn items_target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
@@ -876,6 +888,7 @@ fn selection(request: &Request) -> (Method, Auth) {
         | Request::CheckRuns { .. }
         | Request::Job { .. }
         | Request::JobLog { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
@@ -935,6 +948,7 @@ fn body(request: &Request, limits: &Limits) -> Result<Option<Box<[u8]>>, Refusal
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
@@ -1122,6 +1136,7 @@ fn body_json(request: &Request, json: &mut skein_json::writer::Encoder) -> Resul
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
@@ -1208,6 +1223,7 @@ fn app_target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
@@ -1247,6 +1263,7 @@ fn bounded(text: &[u8], limit: u32) -> Result<(), Refusal> {
 
 fn bounded_fields(request: &Request, limits: &Limits) -> Result<(), Refusal> {
     match request {
+        Request::Ref { reference, .. } => bounded(reference, limits.string_bytes)?,
         Request::LogDelivery { event, .. } => bounded(event, limits.string_bytes)?,
         Request::Enqueue { id, .. } => bounded(id, limits.string_bytes)?,
         Request::PullGraphql { owner, name, number } => {

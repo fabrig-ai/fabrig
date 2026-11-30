@@ -30,6 +30,7 @@ impl Plan {
             Read::Checks { commit } => Ok(commit),
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Items { .. }

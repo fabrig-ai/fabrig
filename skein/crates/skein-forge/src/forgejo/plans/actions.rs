@@ -69,6 +69,7 @@ impl Plan {
             | api::Read::PullFor { .. }
             | api::Read::Reviews { .. }
             | api::Read::Remarks { .. }
+            | api::Read::Ref { .. }
             | api::Read::Branch { .. }
             | api::Read::Branches { .. }
             | api::Read::Protection { .. }
