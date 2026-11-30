@@ -4,7 +4,7 @@
 //! Design writers' Home sections follow temper/docs/design/domain/forge/goal-plan.md, 2.
 use crate::brief_words::{self, bounds, busy, moved, moved_transient, room, unnamed};
 use crate::domain::read_line::{self, Waiter};
-use crate::{BriefCommit, BriefItem, BriefRead, BriefSource, Domain, DotGoal, Request};
+use crate::{BriefCommit, BriefItem, BriefRead, BriefSource, DocumentsBrief, Domain, DotGoal, Request};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Token};
 use temper_engine_domain_forge_change as change;
@@ -944,19 +944,32 @@ fn design_home(dot_goal: DotGoal, directory: Option<u64>, bytes: u32) -> BriefRe
 /// The copy and change lines each fit with the longest directory name.
 pub const DOCUMENTS_SECTION_BYTES: u32 = 320;
 
-fn documents_line(directory: u64, head: Option<BriefCommit>, bytes: u32) -> BriefRead {
+fn documents_line(directory: u64, from: DocumentsBrief, bytes: u32) -> BriefRead {
     let mut words = BriefWords::with_capacity(bytes.min(DOCUMENTS_SECTION_BYTES), false);
     let name = crate::routing::documents_directory(directory);
-    match head {
-        Some(BriefCommit(commit)) => {
+    match from {
+        DocumentsBrief::Goal(BriefCommit(commit)) => {
             append(&mut words, b"Your goal's documents, its plan, are the read-only directory ");
-            append(&mut words, &name);
-            append(&mut words, b" in your workspace, at ");
-            let commit = crate::commit_text(&commit);
-            append(&mut words, commit.get(..12).expect("commit has at least 12 digits"));
+            documents_at(&mut words, &name, &commit);
             append(&mut words, b" as the goal saved them when this run started; a correction reaches you as news.");
         }
-        None => {
+        DocumentsBrief::Handed(pin) => {
+            append(&mut words, b"The documents you were handed are the read-only directory ");
+            documents_at(&mut words, &name, &pin.commit);
+            append(&mut words, b" as task ");
+            append(&mut words, &decimal(pin.task));
+            append(&mut words, b" saved them when it offered this work.");
+        }
+        DocumentsBrief::Work => {
+            append(&mut words, b"Your documents are the directory ");
+            append(&mut words, &name);
+            append(
+                &mut words,
+                b" in your workspace: Markdown files at its top level, at most 32, each at most \
+                65,536 bytes and 262,144 in all, saved as you deliver and as each run ends; they never land.",
+            );
+        }
+        DocumentsBrief::Chat => {
             append(&mut words, b"Your documents are the directory ");
             append(&mut words, &name);
             append(
@@ -968,6 +981,13 @@ fn documents_line(directory: u64, head: Option<BriefCommit>, bytes: u32) -> Brie
         }
     }
     brief_part(&words, 1, bytes)
+}
+
+fn documents_at(words: &mut BriefWords, name: &[u8], commit: &skein_forge::api::Commit) {
+    append(words, name);
+    append(words, b" in your workspace, at ");
+    let commit = crate::commit_text(commit);
+    append(words, commit.get(..12).expect("commit has at least 12 digits"));
 }
 
 /// Start gathering a connector-owned section while its parent holds only
@@ -1014,8 +1034,8 @@ pub(crate) fn gather(
             Some(_) => BriefRead::Failed(bounds()),
             None => BriefRead::Failed(unnamed()),
         }),
-        BriefSource::Documents { directory, head } => {
-            Some(if parts > 0 { documents_line(directory, head, bytes) } else { BriefRead::Failed(bounds()) })
+        BriefSource::Documents { directory, from } => {
+            Some(if parts > 0 { documents_line(directory, from, bytes) } else { BriefRead::Failed(bounds()) })
         }
         BriefSource::Exits { project } => Some(exits::read(domain, project, parts, bytes)),
         BriefSource::Ci { item, head } => brief_ci(domain, owner, item, head, parts, bytes, max_job_bytes, out),

@@ -54,8 +54,12 @@ pub(crate) fn keep(domain: &mut Domain, task: u64, attempt: u64, workspace: &For
     }
     let documents = match &workspace.documents {
         Some(item) if item.writable => Some(
-            documents::full_name(item.provider, &item.reference, domain.limits.forge.name_bytes)
-                .expect("the assignment's full ref is bounded"),
+            documents::full_name(
+                item.provider,
+                item.destination.as_deref().unwrap_or(&item.reference),
+                domain.limits.forge.name_bytes,
+            )
+            .expect("the assignment's full ref is bounded"),
         ),
         Some(_) | None => None,
     };
@@ -93,6 +97,7 @@ pub(crate) fn ask(
     commit: Commit,
     mut copy: forge::CopyPush,
     change: Option<forge::DocumentsChange>,
+    documents_parent: Option<Commit>,
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
@@ -108,9 +113,25 @@ pub(crate) fn ask(
         let answer = if copy.offer.is_some() || copy.rewind {
             unadmitted(b"a documents push cannot write a copy or an offer")
         } else {
-            admit_documents(domain, env, decision, documents, asking, tag, branch, expected, commit, change)
+            admit_documents(
+                domain,
+                env,
+                decision,
+                documents,
+                asking,
+                tag,
+                branch,
+                expected,
+                documents_parent,
+                commit,
+                change,
+            )
         };
         answer_ask(decision, env, asking, answer);
+        return;
+    }
+    if documents_parent.is_some() {
+        answer_ask(decision, env, asking, unadmitted(b"only a documents push can carry a documents parent"));
         return;
     }
     let answer = if let Some(name) = named(domain, &env.limits, task, attempt, tag, branch, expected.is_none()) {
@@ -159,6 +180,7 @@ fn admit_documents(
     tag: u64,
     reference: &[u8],
     expected: Option<Commit>,
+    documents_parent: Option<Commit>,
     commit: Commit,
     change: forge::DocumentsChange,
 ) -> Answer {
@@ -177,11 +199,19 @@ fn admit_documents(
     }
     let mut out = Queue::uncapped();
     let sender = forge::Sender::Attempt { task, attempt };
-    let answer =
-        match domain.forge.admit_documents_push(&env.limits.forge, &name, expected, commit, sender, change, &mut out) {
-            Ok(()) => Answer::Admitted,
-            Err(words) => Answer::Unadmitted { words },
-        };
+    let answer = match domain.forge.admit_documents_push(
+        &env.limits.forge,
+        &name,
+        expected,
+        documents_parent,
+        commit,
+        sender,
+        change,
+        &mut out,
+    ) {
+        Ok(()) => Answer::Admitted,
+        Err(words) => Answer::Unadmitted { words },
+    };
     super::outputs(domain, env, decision, &mut out);
     answer
 }
@@ -397,6 +427,7 @@ mod tests {
             Event::Worker(WorkerInput::Ask {
                 asking,
                 decoded: Some(Box::new(crate::wire::Ask::Admit {
+                    documents_parent: None,
                     documents: None,
                     tag,
                     branch: branch.as_slice().into(),

@@ -67,6 +67,7 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         documents_item_remote: bounds.remote_bytes,
         documents_item_git_some: v1::CEILINGS.documents_item_git_some,
         documents_item_reference: bounds.name_bytes,
+        documents_item_destination_some: bounds.name_bytes,
         job_spec_command: v1::CEILINGS.job_spec_command,
         job_spec_request: v1::CEILINGS.job_spec_request,
         job_spec_fallback: v1::CEILINGS.job_spec_fallback,

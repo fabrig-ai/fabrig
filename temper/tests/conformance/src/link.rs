@@ -64,6 +64,7 @@ pub(crate) fn push(
             engine::Event::Worker(engine::WorkerInput::Ask {
                 asking,
                 decoded: Some(Box::new(engine::wire::Ask::Admit {
+                    documents_parent: None,
                     documents: None,
                     tag: item.tag,
                     branch: branch.into(),

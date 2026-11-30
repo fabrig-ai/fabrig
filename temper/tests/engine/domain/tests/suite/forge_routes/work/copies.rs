@@ -167,6 +167,7 @@ fn ask_offer(
     world.ask_admission(
         (CHANNEL, run.task, run.attempt),
         wire::Admit {
+            documents_parent: None,
             documents: None,
             tag: item.tag,
             branch: branch.into(),
@@ -1280,6 +1281,7 @@ fn replay_chat(
         world.ask_admission(
             (CHANNEL, task, run.attempt),
             wire::Admit {
+                documents_parent: None,
                 documents: None,
                 tag: item.tag,
                 branch: Box::from(copy_branch),

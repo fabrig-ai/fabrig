@@ -1350,6 +1350,7 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
         rerun: None,
         repositories: Box::new([]),
         documents: Some(Box::new(checkout::documents::Item {
+            destination: None,
             name: b"documents-2".as_slice().into(),
             remote: remote.as_os_str().as_bytes().into(),
             git: None,
@@ -1389,7 +1390,11 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
             }
         };
         let checkout::Request::AdmitPush {
-            branch, expected, commit, admission: checkout::Admission::Documents(_), ..
+            branch,
+            expected,
+            commit,
+            admission: checkout::Admission::Documents { .. },
+            ..
         } = world.finish(event)
         else {
             panic!("admit a documents push")

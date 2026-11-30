@@ -29,7 +29,7 @@ fn a_documents_end_confirms_only_the_admitted_commit_and_is_idempotent() {
     let name = reference();
     let mut out = Queue::uncapped();
     let at = env().wall;
-    d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, DocumentsChange::default(), &mut out).unwrap();
+    d.admit_documents_push(&LIMITS, &name, None, None, FIRST, SENDER, DocumentsChange::default(), &mut out).unwrap();
     assert!(d.documents_push_waiting(&name, SENDER));
     assert!(d.documents(WORK).is_none());
     let outcome = CopyLanding::Landed { commit: FIRST };
@@ -44,6 +44,7 @@ fn a_documents_end_confirms_only_the_admitted_commit_and_is_idempotent() {
         work: WORK,
         reference: REFERENCE.into(),
         repository: REPO,
+        source: None,
         head: Some(FIRST),
         saved: Some(CopySave { at, outcome: outcome.clone() }),
     };
@@ -52,7 +53,8 @@ fn a_documents_end_confirms_only_the_admitted_commit_and_is_idempotent() {
     d.tell_documents_push(at, &name, SENDER, outcome, &mut duplicate).unwrap();
     assert!(duplicate.is_empty());
     assert!(!d.documents_push_waiting(&name, SENDER));
-    d.admit_documents_push(&LIMITS, &name, Some(FIRST), NEXT, SENDER, DocumentsChange::default(), &mut out).unwrap();
+    d.admit_documents_push(&LIMITS, &name, Some(FIRST), None, NEXT, SENDER, DocumentsChange::default(), &mut out)
+        .unwrap();
 }
 
 #[test]
@@ -66,7 +68,8 @@ fn a_failed_documents_push_stops_fencing_but_waits_for_full_ref_readback() {
         let name = reference();
         let mut out = Queue::uncapped();
         let at = env().wall;
-        d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, DocumentsChange::default(), &mut out).unwrap();
+        d.admit_documents_push(&LIMITS, &name, None, None, FIRST, SENDER, DocumentsChange::default(), &mut out)
+            .unwrap();
         d.tell_documents_push(at, &name, SENDER, outcome.clone(), &mut out).unwrap();
         assert_eq!(d.nearest_write(&name).unwrap().state, state);
         let row = d.documents(WORK).unwrap();
@@ -78,7 +81,7 @@ fn a_failed_documents_push_stops_fencing_but_waits_for_full_ref_readback() {
     let mut d = domain();
     let name = reference();
     let mut out = Queue::uncapped();
-    d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, DocumentsChange::default(), &mut out).unwrap();
+    d.admit_documents_push(&LIMITS, &name, None, None, FIRST, SENDER, DocumentsChange::default(), &mut out).unwrap();
     d.finished(WORK, ATTEMPT, true, &mut out);
     assert_eq!(d.nearest_write(&name).unwrap().state, WriteState::Uncertain);
     assert!(d.inspection_write_readback(&name, 1));
@@ -135,6 +138,7 @@ fn admit(w: &mut World, before: Option<Commit>, after: Commit) {
         &LIMITS,
         &reference(),
         before,
+        None,
         after,
         SENDER,
         DocumentsChange::default(),
@@ -332,7 +336,7 @@ fn a_final_documents_save_reports_the_failure_and_keeps_the_head() {
             };
             step(&mut d, &env(), Event::Subscribe { subscription }, &mut out);
             if head.is_some() {
-                d.admit_documents_push(&LIMITS, &name, None, FIRST, SENDER, DocumentsChange::default(), &mut out)
+                d.admit_documents_push(&LIMITS, &name, None, None, FIRST, SENDER, DocumentsChange::default(), &mut out)
                     .unwrap();
                 d.tell_documents_push(at, &name, SENDER, CopyLanding::Landed { commit: FIRST }, &mut out).unwrap();
             }
@@ -378,7 +382,8 @@ fn a_pending_correction_survives_restart_and_is_consumed_by_readback() {
         };
         let mut out = Queue::uncapped();
         step(&mut w.d, &env(), Event::Subscribe { subscription }, &mut out);
-        w.d.admit_documents_push(&LIMITS, &reference(), Some(first), second, SENDER, change.clone(), &mut out).unwrap();
+        w.d.admit_documents_push(&LIMITS, &reference(), Some(first), None, second, SENDER, change.clone(), &mut out)
+            .unwrap();
         let order = w.d.nearest_write(&reference()).unwrap().order;
         let key = Key::PendingDocumentsChange { work: WORK, order };
         let pending = PendingDocumentsChange { work: WORK, order, change: change.clone() };
@@ -420,5 +425,102 @@ fn a_pending_correction_survives_restart_and_is_consumed_by_readback() {
         }
         assert!(erased, "the decision consumes the pending correction");
         repeated(&mut w, CopyLanding::Failed);
+    }
+}
+
+#[test]
+fn start_documents_keeps_the_source_until_the_absent_lease_settles() {
+    const CHAT: u64 = 2;
+    const CHAT_REF: &[u8] = b"refs/temper/temper/7/d2";
+    for read_back_first in [false, true] {
+        let mut w = world();
+        let offered = w.advance(DRAFT, b"at the offer");
+        let chat_tip = w.advance(DRAFT, b"after the offer");
+        let own = w.advance(DRAFT, b"at the work's save");
+        w.event(Event::Restore {
+            record: Stored::Documents(Documents {
+                work: CHAT,
+                repository: REPO,
+                reference: CHAT_REF.into(),
+                head: Some(chat_tip),
+                source: None,
+                saved: None,
+            }),
+        });
+        let mut out = Queue::uncapped();
+        assert!(w.d.can_start_documents(WORK, CHAT, LIMITS.name_bytes));
+        step(&mut w.d, &env(), Event::StartDocuments { task: WORK, source: CHAT, commit: offered }, &mut out);
+        assert!(!w.d.can_start_documents(WORK, CHAT, LIMITS.name_bytes));
+        let started = Documents {
+            work: WORK,
+            repository: REPO,
+            reference: REFERENCE.into(),
+            head: Some(offered),
+            source: Some(CHAT),
+            saved: None,
+        };
+        assert_eq!(w.d.documents(WORK), Some(&started));
+        let mut saved = None;
+        for request in &out {
+            if let Request::Save { record: Stored::Documents(row), .. } = request {
+                saved = Some(row);
+            }
+        }
+        assert_eq!(saved, Some(&started));
+
+        let name = reference();
+        let mut answer = Queue::uncapped();
+        w.d.documents_answered(env().wall, &name, SENDER, CopyLanding::Unchanged, &mut answer);
+        assert!(answer.is_empty());
+        for (lease, parent, after) in [
+            (Some(offered), None, own),
+            (Some(offered), Some(offered), own),
+            (None, None, own),
+            (None, Some(chat_tip), own),
+            (None, Some(offered), offered),
+        ] {
+            assert!(
+                w.d.admit_documents_push(
+                    &LIMITS,
+                    &name,
+                    lease,
+                    parent,
+                    after,
+                    SENDER,
+                    DocumentsChange::default(),
+                    &mut answer,
+                )
+                .is_err()
+            );
+        }
+        assert!(answer.is_empty(), "a bad lease or parent admits no write");
+        assert_eq!(w.d.documents(WORK), Some(&started));
+
+        w.d.admit_documents_push(
+            &LIMITS,
+            &name,
+            None,
+            Some(offered),
+            own,
+            SENDER,
+            DocumentsChange::default(),
+            &mut out,
+        )
+        .unwrap();
+        assert_eq!(w.d.nearest_write(&name).unwrap().operation, writes::Operation::Push { before: None, after: own },);
+        assert_eq!(w.d.documents(WORK), Some(&started), "admission does not change the documents record");
+        push_ref(&mut w, own, None);
+        if read_back_first {
+            tell(&mut w, CopyLanding::Failed, &mut out);
+            assert_eq!(w.d.documents(WORK).unwrap().source, Some(CHAT));
+            restart(&mut w, &out);
+            read_back(&mut w, Some(own), own);
+        } else {
+            tell(&mut w, CopyLanding::Landed { commit: own }, &mut out);
+        }
+        landed(&w, own);
+        assert_eq!(w.d.documents(WORK).unwrap().source, None);
+        let later = w.advance(DRAFT, b"another save");
+        admit(&mut w, Some(own), later);
     }
 }

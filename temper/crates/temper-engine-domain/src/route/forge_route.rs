@@ -892,6 +892,7 @@ pub(crate) fn subscribe_documents(domain: &mut Domain, assignment: &crate::Assig
     if let Some(item) = &assignment.workspace.documents
         && !item.writable
         && let Some(row) = domain.forge.change(assignment.workstream)
+        && row.handed_documents.is_none()
         && let Some(goal) = row.goal
         && goal != assignment.task
     {
@@ -1301,18 +1302,6 @@ pub(crate) fn run_workspace(
             own_holds: Box::new([]),
         });
     }
-    let modify = match context.executor {
-        tasks::Executor::Agent { charter } => match domain.engine.core().charter(charter) {
-            Some(charter) => {
-                if crate::no_workspace(&charter.policy) {
-                    return Some(status_route::workspace(domain, context));
-                }
-                charter.policy.modify
-            }
-            None => false,
-        },
-        tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => false,
-    };
     let parent = match context.requester {
         tasks::Party::Task(task) => Some(task),
         tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
@@ -1327,6 +1316,18 @@ pub(crate) fn run_workspace(
             Some(_) | None => None,
         },
         None => None,
+    };
+    let modify = match context.executor {
+        tasks::Executor::Agent { charter } => match domain.engine.core().charter(charter) {
+            Some(charter) => {
+                if crate::no_workspace(&charter.policy) {
+                    return documents_only_workspace(domain, env, context, root, inherited);
+                }
+                charter.policy.modify
+            }
+            None => false,
+        },
+        tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => false,
     };
     let adopted = match inherited {
         Some((row, _)) => domain.forge.repository(row.repository),
@@ -1488,10 +1489,7 @@ pub(crate) fn run_workspace(
     let documents =
         documents::workspace(domain, env, context, root, inherited, designs.as_slice(), repositories.as_slice());
     if let Some(item) = &documents {
-        for bytes in [&item.name, &item.owner, &item.repository, &item.reference] {
-            workspace_bytes = workspace_bytes.checked_add(skein_lib::len_u64(bytes.len()))?;
-        }
-        workspace_bytes = workspace_bytes.checked_add(u64::try_from(size_of::<crate::DocumentsItem>()).ok()?)?;
+        workspace_bytes = workspace_bytes.checked_add(documents::item_bytes(item)?)?;
         if workspace_bytes > u64::from(env.limits.journal.run_bytes) {
             return None;
         }
@@ -1513,6 +1511,33 @@ pub(crate) fn run_workspace(
         designs: designs.into_boxed(),
         own_holds: own_holds.into_boxed(),
     })
+}
+
+// A charter that takes no repositories can still be given an offer's plain
+// documents directory; no other workspace access changes for that charter.
+fn documents_only_workspace(
+    domain: &Domain,
+    env: &Env<Limits>,
+    context: &tasks::RunContext,
+    root: u64,
+    inherited: Option<(&forge::ChangeRow, forge_change::Delegate)>,
+) -> Option<RunWorkspace> {
+    let mut workspace = status_route::workspace(domain, context);
+    let has_offer_documents = match inherited {
+        Some((row, _)) => row.handed_documents.is_some(),
+        None => documents::owns_plain_documents(domain, context.task),
+    };
+    if has_offer_documents && let Some(item) = documents::workspace(domain, env, context, root, inherited, &[], &[]) {
+        workspace.size = u32::try_from(documents::item_bytes(&item)?).ok()?;
+        if workspace.size > env.limits.journal.run_bytes {
+            return None;
+        }
+        workspace.workspace.documents = Some(Box::new(item));
+        if let Some((row, _)) = inherited {
+            workspace.workstream = row.task;
+        }
+    }
+    Some(workspace)
 }
 
 fn workspace_effect(
@@ -2195,6 +2220,7 @@ fn change_start(
     if prepared_parameter_conflict(&context.spec.parameters) || close::refusal(domain, context).is_some() {
         return false;
     }
+    let Ok(handed_documents) = forge::routing::handed_documents(&context.spec.parameters) else { return false };
     let mut provider = None;
     let mut base = None;
     let mut branch = None;
@@ -2286,7 +2312,7 @@ fn change_start(
                 catch_up = Some(commit);
             }
             tasks::Parameter::Number { name: 20, value } if holder.is_none() => holder = Some(*value),
-            tasks::Parameter::Bytes { name: 6 | 10 | 20, .. } => {}
+            tasks::Parameter::Bytes { name: 6 | 10 | 20 | forge::routing::HANDED_DOCUMENTS, .. } => {}
             tasks::Parameter::Number { .. } | tasks::Parameter::Bytes { .. } | tasks::Parameter::Resource { .. } => {
                 return false;
             }
@@ -2454,6 +2480,7 @@ fn change_start(
                 regate: None,
                 ci_recheck: None,
                 opened_source: source.clone(),
+                handed_documents,
                 source: prepared_source,
                 source_head: None,
                 prepared_base: None,

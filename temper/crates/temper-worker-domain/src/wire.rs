@@ -49,6 +49,7 @@ pub enum Ask {
         offer: Option<OfferFacts>,
         rewind: bool,
         documents: Option<DocumentsChange>,
+        documents_parent: Option<[u8; 32]>,
     },
     /// A started dependency's landing (temper/docs/design/domain/worker/checkouts.md, Its ask).
     Landed {
@@ -165,6 +166,7 @@ pub struct DocumentsItem {
     pub reference: Box<[u8]>,
     pub start: Option<[u8; 32]>,
     pub writable: bool,
+    pub destination: Option<Box<[u8]>>,
 }
 
 /// The repositories a run works in (`domain/worker/hosted-runs.md`, 1.1). The checkout

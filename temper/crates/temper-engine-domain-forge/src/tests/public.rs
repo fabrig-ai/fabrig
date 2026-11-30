@@ -230,6 +230,7 @@ fn change_row() -> ChangeRow {
         behind_wait: None,
         room: None,
         opened_source: None,
+        handed_documents: None,
         source: None,
         source_head: None,
         prepared_base: None,

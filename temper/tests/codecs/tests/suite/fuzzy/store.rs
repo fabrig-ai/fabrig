@@ -618,6 +618,7 @@ fn verification_row(
         goal: Some(rng.next_u64()),
         milestone: None,
         opened_source: None,
+        handed_documents: None,
         source: None,
         base_repair: false,
         way_policy: way_policy(rng),

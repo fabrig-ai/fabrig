@@ -144,7 +144,7 @@ pub fn access_to_domain(record: temper_protocol_worker_wire::v1::Access) -> temp
 
 #[must_use]
 pub fn documents_item_to_domain(record: temper_protocol_worker_wire::v1::DocumentsItem) -> temper_worker_domain::wire::DocumentsItem {
-    let temper_protocol_worker_wire::v1::DocumentsItem { tag: field_000000, name: field_000001, remote: field_000002, git: field_000003, identity: field_000004, account: field_000005, reference: field_000006, start: field_000007, writable: field_000008 } = record;
+    let temper_protocol_worker_wire::v1::DocumentsItem { tag: field_000000, name: field_000001, remote: field_000002, git: field_000003, identity: field_000004, account: field_000005, reference: field_000006, start: field_000007, writable: field_000008, destination: field_000009 } = record;
     temper_worker_domain::wire::DocumentsItem {
         tag: field_000000,
         name: field_000001,
@@ -172,7 +172,14 @@ pub fn documents_item_to_domain(record: temper_protocol_worker_wire::v1::Documen
             }
             None => None,
         },
-        writable: field_000008
+        writable: field_000008,
+        destination: match field_000009 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
@@ -398,7 +405,7 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
         temper_worker_domain::wire::Ask::Landed { head: field_000000 } => temper_protocol_worker_wire::v1::Ask::Landed(temper_protocol_worker_wire::v1::Head {
             head: *field_000000
         }),
-        temper_worker_domain::wire::Ask::Admit { tag: field_000000, branch: field_000001, expected: field_000002, commit: field_000003, offer: field_000004, rewind: field_000005, documents: field_000006 } => temper_protocol_worker_wire::v1::Ask::Admit(temper_protocol_worker_wire::v1::Admit {
+        temper_worker_domain::wire::Ask::Admit { tag: field_000000, branch: field_000001, expected: field_000002, commit: field_000003, offer: field_000004, rewind: field_000005, documents: field_000006, documents_parent: field_000007 } => temper_protocol_worker_wire::v1::Ask::Admit(temper_protocol_worker_wire::v1::Admit {
             tag: *field_000000,
             branch: field_000001.clone(),
             expected: match field_000002 {
@@ -420,6 +427,13 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
             documents: match field_000006 {
                 Some(item) => {
                     let converted = documents_change_to_record(item)?;
+                    Some(converted)
+                }
+                None => None,
+            },
+            documents_parent: match field_000007 {
+                Some(item) => {
+                    let converted = *item;
                     Some(converted)
                 }
                 None => None,

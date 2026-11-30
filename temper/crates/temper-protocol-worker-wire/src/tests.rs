@@ -61,6 +61,7 @@ fn limits_take_each_bound_from_its_source_field() {
             documents_item_remote: 48,
             documents_item_git_some: 4096,
             documents_item_reference: 16,
+            documents_item_destination_some: 16,
             job_spec_command: 4096,
             job_spec_request: 1_048_576,
             job_spec_fallback: 4096,
@@ -266,6 +267,7 @@ fn largest_writable_items_count_the_own_delivery_head() {
         repositories.push(repository.clone()).unwrap();
     }
     let documents = v1::DocumentsItem {
+        destination: None,
         tag: 8,
         name: zeroed(usize::try_from(limits.documents_item_name).unwrap()),
         remote: zeroed(usize::try_from(limits.documents_item_remote).unwrap()),

@@ -2643,6 +2643,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::CopyAssigned { task, turn } => copy_branch::assigned(d, task, turn, out),
         Event::CopyAnswered { task, attempt, work } => copy_branch::answered(d, env, task, attempt, *work, out),
+        Event::StartDocuments { task, source, commit } => {
+            writes::documents::start(d, task, source, commit, env.limits.name_bytes, out);
+        }
         Event::DocumentsAnswered { name, task, attempt, outcome } => {
             d.documents_answered(env.wall, &name, crate::Sender::Attempt { task, attempt }, outcome, out);
         }
