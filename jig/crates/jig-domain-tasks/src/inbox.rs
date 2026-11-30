@@ -26,6 +26,26 @@ pub(crate) struct Prepared {
     pub inbox: Box<[Word]>,
 }
 
+/// A person's words count in this inbox but are neither offered nor taken by an executor.
+pub(crate) fn held_words(executor: crate::Executor, requester: Party, word: &Word) -> bool {
+    word.kind == MessageKind::Words && (matches_person(executor) || is_person(requester) && passed_to_person(word))
+}
+
+fn matches_person(executor: crate::Executor) -> bool {
+    match executor {
+        crate::Executor::Person(_) => true,
+        crate::Executor::Agent { .. } | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => false,
+    }
+}
+
+fn passed_to_person(word: &Word) -> bool {
+    if let Some(passed) = word.passed { passed.requester } else { false }
+}
+
+pub(crate) fn silent(executor: crate::Executor, requester: Party, word: &Word) -> bool {
+    held_words(executor, requester, word) || (word.kind == MessageKind::Question && passed_to_person(word))
+}
+
 fn merge_key(kind: &MessageKind) -> Option<(u8, u64)> {
     match kind {
         MessageKind::Notice { subscription, .. }
@@ -145,7 +165,10 @@ pub(crate) fn prepare_staged(
             inbox.push(old.clone()).expect("admitted inbox subset");
         }
     }
-    inbox.push(word.clone()).expect("admitted inbox room");
+    // For a person, the question line and the asker's credit are the delivery.
+    if word.kind != MessageKind::Question || !passed_to_person(&word) {
+        inbox.push(word.clone()).expect("admitted inbox room");
+    }
     Some(Prepared { previous, word, activity_word, inbox: inbox.into_boxed() })
 }
 
@@ -393,7 +416,17 @@ fn check(
         (MessageKind::Answer { question }, Party::Task(source)) if task.project == project => {
             let mut admitted = false;
             for credit in &task.questions {
-                admitted |= credit.number == *question && credit.ticket(number).task_may_answer(source);
+                if credit.number == *question {
+                    let ticket = credit.ticket(number);
+                    admitted = ticket.task_may_answer(source);
+                    if !admitted && ticket.asked == source && is_person(credit.answerer) {
+                        return Err(Box::new(crate::Problem::new(
+                            Some(number),
+                            Refusal::PersonAnswers { question: *question },
+                        )));
+                    }
+                    break;
+                }
             }
             if !admitted && let Some(why) = domain.late_task_answer(number, source, *question) {
                 return Err(Box::new(crate::Problem::new(Some(number), why)));
@@ -404,7 +437,13 @@ fn check(
     };
     let requester = match word.from {
         Party::Person(person) => task.requester == Party::Person(person) || authorized && person != 0,
-        Party::Task(source) => kept.is_some() || task_answer || crate::refs::allows(domain, source, number),
+        Party::Task(source) => {
+            let addressed = match word.passed {
+                Some(passed) => passed.task,
+                None => number,
+            };
+            kept.is_some() || task_answer || crate::refs::allows(domain, source, addressed)
+        }
         Party::Deployment { .. } => false,
     };
     let spoken = match crate::message_family(&word.kind) {
@@ -425,15 +464,13 @@ fn check(
             }));
         }
     };
-    if crate::batch::matches_job(task.executor) {
-        return Err(Box::new(crate::Problem {
-            task: Some(number),
-            why: Refusal::Executor,
-            blocked_by: None,
-            recipe: None,
-            capacity: None,
-            deferral: None,
-        }));
+    if crate::batch::matches_job(task.executor) && !silent(task.executor, task.requester, &word) {
+        let why = match spoken {
+            Spoken::Words => Refusal::Unread { question: false },
+            Spoken::Question => Refusal::Unread { question: true },
+            Spoken::Answer { .. } => Refusal::Executor,
+        };
+        return Err(Box::new(crate::Problem::new(Some(number), why)));
     }
     let available = match task.phase {
         Phase::Active(_) | Phase::Waiting | Phase::Held { was: crate::Was::Waiting | crate::Was::Active(_), .. } => {
@@ -528,8 +565,13 @@ fn check(
     if let Some(Answering { question, .. }) = answer {
         word.eligible = false;
         for credit in &task.questions {
-            if credit.number == question && credit.asked == task.requester {
-                word.eligible = true;
+            if credit.number == question {
+                if let Some(passed) = credit.passed {
+                    word.from = Party::Task(passed.task);
+                    word.eligible = word.from == task.requester;
+                } else {
+                    word.eligible = credit.asked == task.requester;
+                }
             }
         }
     }
@@ -622,7 +664,11 @@ pub(crate) fn apply_message(
     if let Some(source) = asked_by {
         let credit = question_credit(domain, source, number, &prepared.word);
         let source_row = task_mut(domain, source).expect("referenced questioner remains live");
-        source_row.record.asked_requester |= source_row.record.requester == Party::Task(number);
+        let addressed = match credit.passed {
+            Some(passed) => passed.task,
+            None => number,
+        };
+        source_row.record.asked_requester |= source_row.record.requester == Party::Task(addressed);
         crate::activity::append(
             &mut source_row.record,
             prepared.activity_word.at,
@@ -729,7 +775,7 @@ pub(crate) fn proposal_decision(
 fn entry(domain: &Domain, task: u64, number: u64) -> bool {
     let task_record = record(domain, task).expect("entry recipient live");
     for word in &task_record.inbox {
-        if word.number == number {
+        if word.number == number && !held_words(task_record.executor, task_record.requester, word) {
             return true;
         }
     }
@@ -793,7 +839,9 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
             unrecorded.insert(word.number, word);
         }
         for word in core::mem::replace(&mut task.inbox, Box::new([])) {
-            if !fence_takes(word.number, number, outstanding, &task.refused) {
+            if held_words(task.executor, task.requester, &word)
+                || !fence_takes(word.number, number, outstanding, &task.refused)
+            {
                 kept.push(word).expect("retained subset fits");
             } else if keeps_words && crate::words::keep_after_read(task, &word) {
                 unrecorded.insert(word.number, word);
@@ -816,6 +864,41 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
     }
 }
 
+/// The reader of a words message held in the live inbox, if it is a person's.
+#[must_use]
+pub fn words_address(task: &crate::TaskRecord, word: &Word) -> Option<crate::PersonAddress> {
+    if word.kind != MessageKind::Words {
+        return None;
+    }
+    if let Phase::Ended(_) = task.phase {
+        return None;
+    }
+    if let crate::Executor::Person(address) = task.executor {
+        return Some(match task.taken_by {
+            Some(person) => crate::PersonAddress::Person(person),
+            None => address,
+        });
+    }
+    if let Some(crate::Passed { requester: true, .. }) = word.passed
+        && let Party::Person(person) = task.requester
+    {
+        return Some(crate::PersonAddress::Person(person));
+    }
+    None
+}
+
+pub(crate) fn take_words(domain: &mut Domain, env: &Env<Limits>, number: u64, through: u64, out: &mut Queue<Request>) {
+    let task = &mut task_mut(domain, number).expect("admitted words task still live").record;
+    let mut kept = List::with_capacity(u32::try_from(task.inbox.len()).expect("bounded inbox count"));
+    for word in core::mem::replace(&mut task.inbox, Box::new([])) {
+        if word.number > through || words_address(task, &word).is_none() {
+            kept.push(word).expect("retained subset fits");
+        }
+    }
+    task.inbox = kept.into_boxed();
+    publish(domain, env, number, out);
+}
+
 pub(crate) fn fence_takes(number: u64, read: u64, outstanding: Option<&[u64]>, refused: &[u64]) -> bool {
     if number > read || refused.contains(&number) {
         return false;
@@ -835,13 +918,15 @@ pub(crate) fn finish_word(task: &crate::TaskRecord, message: u64) -> bool {
 }
 
 pub(crate) fn question_credit(domain: &Domain, source: u64, asked: u64, word: &Word) -> QuestionCredit {
-    let answerer = Party::Task(asked);
+    let requester = record(domain, asked).expect("question reader live").requester;
+    let answerer = if passed_to_person(word) && is_person(requester) { requester } else { Party::Task(asked) };
     QuestionCredit {
         number: word.number,
         answerer,
         asked: Party::Task(asked),
         line: record(domain, source).expect("question source live").activity.checked_add(1).expect("activity room"),
         offer: None,
+        passed: word.passed,
     }
 }
 

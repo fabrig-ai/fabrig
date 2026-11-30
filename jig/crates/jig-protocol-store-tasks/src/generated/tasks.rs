@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x89, 0xa6, 0x23, 0x58, 0xef, 0xbe, 0x72, 0x9b, 0x9e, 0xe0, 0x2e, 0x08, 0x1f, 0x61, 0x28, 0x8a, 0x91, 0x3f, 0x5f,
-    0xd3, 0x8a, 0x4c, 0xd2, 0xfe, 0xd8, 0xa6, 0x1d, 0x25, 0xe9, 0xbc, 0xfe, 0x4f,
+    0x75, 0xaf, 0xb3, 0xcb, 0x9d, 0x41, 0xd6, 0x90, 0x30, 0x96, 0x98, 0xa0, 0x5e, 0x88, 0x67, 0xac, 0xd1, 0x7f, 0x5b,
+    0x8b, 0x74, 0x2f, 0xb1, 0xb8, 0x3f, 0xb9, 0x02, 0x9c, 0x5c, 0x60, 0x9e, 0x63,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1459,6 +1459,9 @@ pub mod paths {
     pub const MET_MESSAGE_REMOVED: Path = Path::new("MetMessage.removed");
     pub const MET_MESSAGE_TAIL: Path = Path::new("MetMessage (tail)");
     pub const MESSAGE_KIND_TAG: Path = Path::new("MessageKind (tag)");
+    pub const PASSED_TASK: Path = Path::new("Passed.task");
+    pub const PASSED_REQUESTER: Path = Path::new("Passed.requester");
+    pub const PASSED_TAIL: Path = Path::new("Passed (tail)");
     pub const WORD_NUMBER: Path = Path::new("Word.number");
     pub const WORD_FROM: Path = Path::new("Word.from");
     pub const WORD_KIND: Path = Path::new("Word.kind");
@@ -1466,6 +1469,7 @@ pub mod paths {
     pub const WORD_AT: Path = Path::new("Word.at");
     pub const WORD_HITS: Path = Path::new("Word.hits");
     pub const WORD_ELIGIBLE: Path = Path::new("Word.eligible");
+    pub const WORD_PASSED: Path = Path::new("Word.passed");
     pub const WORD_TAIL: Path = Path::new("Word (tail)");
     pub const INVALID_RESULT_TAG: Path = Path::new("InvalidResult (tag)");
     pub const FAILED_END_CLASS: Path = Path::new("FailedEnd.class");
@@ -1655,6 +1659,7 @@ pub mod paths {
     pub const QUESTION_CREDIT_ASKED: Path = Path::new("QuestionCredit.asked");
     pub const QUESTION_CREDIT_LINE: Path = Path::new("QuestionCredit.line");
     pub const QUESTION_CREDIT_OFFER: Path = Path::new("QuestionCredit.offer");
+    pub const QUESTION_CREDIT_PASSED: Path = Path::new("QuestionCredit.passed");
     pub const QUESTION_CREDIT_TAIL: Path = Path::new("QuestionCredit (tail)");
     pub const NOTICE_CREDIT_ASKER: Path = Path::new("NoticeCredit.asker");
     pub const NOTICE_CREDIT_QUESTION: Path = Path::new("NoticeCredit.question");
@@ -2100,6 +2105,8 @@ pub mod paths {
     pub const REFUSAL_QUESTION_ANSWERED_QUESTION: Path = Path::new("RefusalQuestionAnswered.question");
     pub const REFUSAL_QUESTION_ANSWERED_BY: Path = Path::new("RefusalQuestionAnswered.by");
     pub const REFUSAL_QUESTION_ANSWERED_TAIL: Path = Path::new("RefusalQuestionAnswered (tail)");
+    pub const REFUSAL_UNREAD_QUESTION: Path = Path::new("RefusalUnread.question");
+    pub const REFUSAL_UNREAD_TAIL: Path = Path::new("RefusalUnread (tail)");
     pub const REFUSAL_TAG: Path = Path::new("Refusal (tag)");
     pub const DEFERRAL_QUESTION_QUESTION: Path = Path::new("DeferralQuestion.question");
     pub const DEFERRAL_QUESTION_TAIL: Path = Path::new("DeferralQuestion (tail)");
@@ -14113,6 +14120,60 @@ impl Record for MessageKind {
     }
 }
 
+// Type: Passed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Passed {
+    pub task: u64,
+    pub requester: bool,
+}
+
+// Record: Passed.
+impl Passed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for Passed {
+    type Limits = Limits;
+    const TAIL: Path = paths::PASSED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Passed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Passed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::PASSED_TASK)?;
+        field::write(field::Boolean, &self.requester, limits, out, paths::PASSED_REQUESTER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::PASSED_TASK)?,
+            requester: field::read(field::Boolean, limits, reader, paths::PASSED_REQUESTER)?,
+        })
+    }
+}
+
 // Type: Word.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Word {
@@ -14123,6 +14184,7 @@ pub struct Word {
     pub at: u64,
     pub hits: u32,
     pub eligible: bool,
+    pub passed: Option<Passed>,
 }
 
 // Record: Word.
@@ -14135,11 +14197,13 @@ impl Word {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Named("Passed"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 60;
+    pub const ENCODED_AT_ZERO: u64 = 70;
 }
 
 impl Record for Word {
@@ -14171,6 +14235,7 @@ impl Record for Word {
         field::write(field::U64, &self.at, limits, out, paths::WORD_AT)?;
         field::write(field::U32, &self.hits, limits, out, paths::WORD_HITS)?;
         field::write(field::Boolean, &self.eligible, limits, out, paths::WORD_ELIGIBLE)?;
+        field::write(field::Optional { item: field::Nested }, &self.passed, limits, out, paths::WORD_PASSED)?;
         Ok(())
     }
 
@@ -14183,6 +14248,7 @@ impl Record for Word {
             at: field::read(field::U64, limits, reader, paths::WORD_AT)?,
             hits: field::read(field::U32, limits, reader, paths::WORD_HITS)?,
             eligible: field::read(field::Boolean, limits, reader, paths::WORD_ELIGIBLE)?,
+            passed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORD_PASSED)?,
         })
     }
 }
@@ -14929,7 +14995,7 @@ impl HeardMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 60;
+    pub const ENCODED_AT_ZERO: u64 = 70;
 }
 
 impl Record for HeardMessage {
@@ -14981,7 +15047,7 @@ impl NotifiedMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 69;
+    pub const ENCODED_AT_ZERO: u64 = 79;
 }
 
 impl Record for NotifiedMessage {
@@ -15878,7 +15944,7 @@ impl Line {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 70;
+    pub const ENCODED_AT_ZERO: u64 = 80;
 }
 
 impl Record for Line {
@@ -15963,7 +16029,7 @@ impl ActivityLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 94;
+    pub const ENCODED_AT_ZERO: u64 = 104;
 }
 
 impl Record for ActivityLine {
@@ -17477,6 +17543,7 @@ pub struct QuestionCredit {
     pub asked: Party,
     pub line: u64,
     pub offer: Option<QuestionOffer>,
+    pub passed: Option<Passed>,
 }
 
 // Record: QuestionCredit.
@@ -17488,11 +17555,13 @@ impl QuestionCredit {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("QuestionOffer"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5] },
+        skein_codec::bounds::Node::Named("Passed"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 165;
+    pub const ENCODED_AT_ZERO: u64 = 175;
 }
 
 impl Record for QuestionCredit {
@@ -17522,6 +17591,7 @@ impl Record for QuestionCredit {
         field::write(field::Nested, &self.asked, limits, out, paths::QUESTION_CREDIT_ASKED)?;
         field::write(field::U64, &self.line, limits, out, paths::QUESTION_CREDIT_LINE)?;
         field::write(field::Optional { item: field::Nested }, &self.offer, limits, out, paths::QUESTION_CREDIT_OFFER)?;
+        field::write(field::Optional { item: field::Nested }, &self.passed, limits, out, paths::QUESTION_CREDIT_PASSED)?;
         Ok(())
     }
 
@@ -17532,6 +17602,7 @@ impl Record for QuestionCredit {
             asked: field::read(field::Nested, limits, reader, paths::QUESTION_CREDIT_ASKED)?,
             line: field::read(field::U64, limits, reader, paths::QUESTION_CREDIT_LINE)?,
             offer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::QUESTION_CREDIT_OFFER)?,
+            passed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::QUESTION_CREDIT_PASSED)?,
         })
     }
 }
@@ -19284,7 +19355,7 @@ impl InboxItem {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 166;
+    pub const ENCODED_AT_ZERO: u64 = 176;
 }
 
 impl Record for InboxItem {
@@ -19420,12 +19491,12 @@ impl Record for TaskInterests {
         field::write(field::Nested, &self.wake, limits, out, paths::TASK_INTERESTS_WAKE)?;
         field::write(field::U32, &self.turn, limits, out, paths::TASK_INTERESTS_TURN)?;
         field::write(field::U64, &self.last_message, limits, out, paths::TASK_INTERESTS_LAST_MESSAGE)?;
-        field::write(field::Sequence { limit: limits.task_interests_inbox.min(CEILINGS.task_interests_inbox), minimum: 28, item: field::Nested }, &self.inbox, limits, out, paths::TASK_INTERESTS_INBOX)?;
+        field::write(field::Sequence { limit: limits.task_interests_inbox.min(CEILINGS.task_interests_inbox), minimum: 29, item: field::Nested }, &self.inbox, limits, out, paths::TASK_INTERESTS_INBOX)?;
         field::write(field::Sequence { limit: limits.task_interests_saved.min(CEILINGS.task_interests_saved), minimum: 6, item: field::Nested }, &self.saved, limits, out, paths::TASK_INTERESTS_SAVED)?;
         field::write(field::Nested, &self.ever_turned, limits, out, paths::TASK_INTERESTS_EVER_TURNED)?;
         field::write(field::U32, &self.made, limits, out, paths::TASK_INTERESTS_MADE)?;
         field::write(field::Sequence { limit: limits.task_interests_notice_credits.min(CEILINGS.task_interests_notice_credits), minimum: 16, item: field::Nested }, &self.notice_credits, limits, out, paths::TASK_INTERESTS_NOTICE_CREDITS)?;
-        field::write(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 31, item: field::Nested }, &self.unrecorded_answers, limits, out, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?;
+        field::write(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 32, item: field::Nested }, &self.unrecorded_answers, limits, out, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?;
         Ok(())
     }
 
@@ -19442,12 +19513,12 @@ impl Record for TaskInterests {
             wake: field::read(field::Nested, limits, reader, paths::TASK_INTERESTS_WAKE)?,
             turn: field::read(field::U32, limits, reader, paths::TASK_INTERESTS_TURN)?,
             last_message: field::read(field::U64, limits, reader, paths::TASK_INTERESTS_LAST_MESSAGE)?,
-            inbox: field::read(field::Sequence { limit: limits.task_interests_inbox.min(CEILINGS.task_interests_inbox), minimum: 28, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_INBOX)?,
+            inbox: field::read(field::Sequence { limit: limits.task_interests_inbox.min(CEILINGS.task_interests_inbox), minimum: 29, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_INBOX)?,
             saved: field::read(field::Sequence { limit: limits.task_interests_saved.min(CEILINGS.task_interests_saved), minimum: 6, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_SAVED)?,
             ever_turned: field::read(field::Nested, limits, reader, paths::TASK_INTERESTS_EVER_TURNED)?,
             made: field::read(field::U32, limits, reader, paths::TASK_INTERESTS_MADE)?,
             notice_credits: field::read(field::Sequence { limit: limits.task_interests_notice_credits.min(CEILINGS.task_interests_notice_credits), minimum: 16, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_NOTICE_CREDITS)?,
-            unrecorded_answers: field::read(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 31, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?,
+            unrecorded_answers: field::read(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 32, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?,
         })
     }
 }
@@ -24261,6 +24332,56 @@ impl Record for RefusalQuestionAnswered {
     }
 }
 
+// Type: RefusalUnread.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RefusalUnread {
+    pub question: bool,
+}
+
+// Record: RefusalUnread.
+impl RefusalUnread {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for RefusalUnread {
+    type Limits = Limits;
+    const TAIL: Path = paths::REFUSAL_UNREAD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalUnread")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalUnread")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.question, limits, out, paths::REFUSAL_UNREAD_QUESTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            question: field::read(field::Boolean, limits, reader, paths::REFUSAL_UNREAD_QUESTION)?,
+        })
+    }
+}
+
 // Type: Refusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Refusal {
@@ -24314,6 +24435,7 @@ pub enum Refusal {
     Concluded(RefusalConcluded),
     Unreported,
     QuestionAnswered(RefusalQuestionAnswered),
+    Unread(RefusalUnread),
 }
 
 // Record: Refusal.
@@ -24369,7 +24491,8 @@ impl Refusal {
         skein_codec::bounds::Node::Named("RefusalConcluded"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("RefusalQuestionAnswered"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49] },
+        skein_codec::bounds::Node::Named("RefusalUnread"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -24449,6 +24572,7 @@ impl Record for Refusal {
             Self::Concluded(value) => { field::put(out, &[47], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::Unreported => field::put(out, &[48], paths::REFUSAL_TAG),
             Self::QuestionAnswered(value) => { field::put(out, &[49], paths::REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Unread(value) => { field::put(out, &[50], paths::REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -24505,7 +24629,8 @@ impl Record for Refusal {
             47 => Ok(Self::Concluded(RefusalConcluded::read(limits, reader)?)),
             48 => Ok(Self::Unreported),
             49 => Ok(Self::QuestionAnswered(RefusalQuestionAnswered::read(limits, reader)?)),
-            50..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            50 => Ok(Self::Unread(RefusalUnread::read(limits, reader)?)),
+            51..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -25743,6 +25868,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "PartPath", nodes: PartPath::SHAPE },
     skein_codec::bounds::Declaration { name: "PartSegment", nodes: PartSegment::SHAPE },
     skein_codec::bounds::Declaration { name: "Party", nodes: Party::SHAPE },
+    skein_codec::bounds::Declaration { name: "Passed", nodes: Passed::SHAPE },
     skein_codec::bounds::Declaration { name: "Pattern", nodes: Pattern::SHAPE },
     skein_codec::bounds::Declaration { name: "PendingPersonProposal", nodes: PendingPersonProposal::SHAPE },
     skein_codec::bounds::Declaration { name: "PendingProposal", nodes: PendingProposal::SHAPE },
@@ -25819,6 +25945,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RefusalPersonRevision", nodes: RefusalPersonRevision::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalPlaced", nodes: RefusalPlaced::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalQuestionAnswered", nodes: RefusalQuestionAnswered::SHAPE },
+    skein_codec::bounds::Declaration { name: "RefusalUnread", nodes: RefusalUnread::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusedRetry", nodes: RefusedRetry::SHAPE },
     skein_codec::bounds::Declaration { name: "RejectedEscalation", nodes: RejectedEscalation::SHAPE },
     skein_codec::bounds::Declaration { name: "RejectedPersonProposal", nodes: RejectedPersonProposal::SHAPE },

@@ -435,6 +435,29 @@ pub(super) fn escalation(
         task: Box::new(task),
     })
 }
+pub(crate) fn words(core: &Core, limits: &Limits, party: u64, task: u64, message: u64) -> Result<Words, Missing> {
+    let row = super::small::visible(core, party, task)?;
+    for word in &row.inbox {
+        if word.number == message
+            && let Some(address) = tasks::words_address(row, word)
+            && crate::inbox::words_for(core, party, row, address)
+        {
+            return Ok(Words {
+                task,
+                message,
+                addressed: match word.passed {
+                    Some(passed) => passed.task,
+                    None => task,
+                },
+                from: word.from,
+                at: word.at,
+                words: super::small::text(&word.words, limits.documents.text_bytes),
+            });
+        }
+    }
+    Err(Missing::Unknown)
+}
+
 pub(super) fn question(
     core: &Core,
     limits: &Limits,

@@ -117,6 +117,8 @@ pub(crate) fn request(
                 documents::Subject::Inbox { party: person, project: None, parts: skein_lib::List::with_capacity(0) },
             ),
             people::Seen::Conversation { task, .. } => (Act::Seen, documents::Subject::Task { task: *task }),
+            // The words route checks its current recipient, not the task's conversation owner.
+            people::Seen::Words { .. } => return Ok(()),
         },
         Op::EditNote { place, change, .. } => {
             let NotePlace::People(scope) = place.as_ref() else { return Err(people::Refusal::NotOffered) };

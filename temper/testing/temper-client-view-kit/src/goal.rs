@@ -393,6 +393,7 @@ pub fn read_value(
         | c::Read::Task { .. }
         | c::Read::Proposal { .. }
         | c::Read::Escalation { .. }
+        | c::Read::Words { .. }
         | c::Read::Question { .. }
         | c::Read::PersonTask { .. }
         | c::Read::Result { .. }

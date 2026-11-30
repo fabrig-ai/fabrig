@@ -50,7 +50,7 @@ fn the_frame_counts_needs_exactly_and_caps_updates_on_every_page() {
     let mut domain = Fixture::new(&LIMITS);
     let f = start(&mut domain, List::with_capacity(0));
     let mut value = frame(7);
-    value.needs = Needs { questions: u32::MAX, proposals: 2, escalations: 3, person_tasks: 4 };
+    value.needs = Needs { questions: u32::MAX, proposals: 2, escalations: 3, person_tasks: 4, words: 0 };
     value.needs_total = u32::MAX;
     value.updates = Count { value: 100, limited: false };
     delivered(&mut domain, Time::ZERO, f, value.clone());

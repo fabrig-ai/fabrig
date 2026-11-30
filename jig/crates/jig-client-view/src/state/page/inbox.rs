@@ -176,7 +176,7 @@ impl Inbox {
             rows: List::with_capacity(rows.checked_mul(4).expect("inbox source rows fit")),
             document: None,
             goal_context_pending: false,
-            needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+            needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
             updates: Count { value: 0, limited: false },
             live: List::with_capacity(rows.checked_mul(2).expect("two live groups fit")),
             live_more: false,
@@ -328,7 +328,11 @@ fn owner_membership(entry: &InboxEntry, goal: Option<u64>, document: Option<&Inb
 #[must_use]
 pub const fn needs(group: InboxGroup) -> bool {
     match group {
-        InboxGroup::Questions | InboxGroup::Proposals | InboxGroup::Escalations | InboxGroup::PersonTasks => true,
+        InboxGroup::Words
+        | InboxGroup::Questions
+        | InboxGroup::Proposals
+        | InboxGroup::Escalations
+        | InboxGroup::PersonTasks => true,
         InboxGroup::Results | InboxGroup::Replies => false,
     }
 }
@@ -368,6 +372,7 @@ pub const fn query_filter(query: Option<&Read>) -> Option<Filter> {
             | Read::Task { .. }
             | Read::Proposal { .. }
             | Read::Escalation { .. }
+            | Read::Words { .. }
             | Read::Question { .. }
             | Read::PersonTask { .. }
             | Read::Result { .. }
@@ -403,6 +408,7 @@ pub const fn address(key: ObjectKey) -> Option<Address> {
         | ObjectKey::Escalation(task)
         | ObjectKey::PersonTask(task)
         | ObjectKey::Result(task)
+        | ObjectKey::Words { task, .. }
         | ObjectKey::Question { task, .. } => task,
         ObjectKey::Proposal(proposal) => match proposal.proposer {
             jig_client::contract::Proposer::Task(task) => task,

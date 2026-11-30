@@ -76,7 +76,8 @@ pub use crate::{
     start::{Census, HeldLimit, Linked, ReadResults, Restore, RestoreRange, restore_cursor},
     stored::{
         CallKey, CallPart, CallRecord, CallReplay, CoreKey, CoreRecord, CurrentWindow, EscalationDecisionRecord, Key,
-        Made, PartKey, PartRecord, ProposalDecisionRecord, Record, RunProof, TerminalRecord, TurnProof, TurnRecord,
+        Made, MessagePass, PartKey, PartRecord, ProposalDecisionRecord, Record, RunProof, TerminalRecord, TurnProof,
+        TurnRecord,
     },
     translate::{authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority},
     vocabulary::{
@@ -151,6 +152,7 @@ pub struct Config {
     pub jobs: Box<[jig_domain_link::JobBound]>,
     /// Connectors' procedures that start kept (jig/docs/design/domain/connectors-procedures.md, 1.1).
     pub kept_starts: Box<[jig_domain_tasks::KeptStart]>,
+    pub procedure_takes: Box<[jig_domain_tasks::ProcedureTakes]>,
     /// Whether people answer directly in their inbox.
     pub person_answers: bool,
     /// Application task-row parts (domain/engine/views.md, 2).

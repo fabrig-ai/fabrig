@@ -888,6 +888,7 @@ fn read_value(what: &contract::Read) -> Option<contract::ReadValue> {
         Read::TaskText { .. }
         | Read::Turn { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }

@@ -22,6 +22,20 @@ pub fn message(run: Token, attempt: Token, word: &tasks::Word) -> host::LinkDown
 /// the receiving task, so an answer notice can distinguish its delegate's question.
 #[must_use]
 pub fn inbox_words(task: u64, word: &tasks::Word) -> Box<[u8]> {
+    if let Some(passed) = word.passed {
+        let sender = Decimal::of(source_number(word.from));
+        let addressed = Decimal::of(passed.task);
+        let label: &[u8] =
+            if word.kind == tasks::MessageKind::Question { b"Question from task " } else { b"Words from task " };
+        return skein_lib::bytes::concat(&[
+            label,
+            sender.as_bytes(),
+            b" (passed from task ",
+            addressed.as_bytes(),
+            b"):\n",
+            &word.words,
+        ]);
+    }
     if let tasks::MessageKind::SettingsDecision { outcome, .. } = word.kind {
         return settings_decision_words(outcome, &word.words);
     }
@@ -284,6 +298,7 @@ mod tests {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         };
         let host::LinkDown::Message { sender, words, name, .. } = message(Token::new(1), Token::new(2), &word) else {
             panic!("message translation")
@@ -365,6 +380,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             };
             assert_eq!(inbox_words(*task, &word).as_ref(), *expected);
             let host::LinkDown::Message { words: live, .. } = message(Token::new(*task), Token::new(1), &word) else {
@@ -388,6 +404,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             };
             let host::LinkDown::Message { words, sender, .. } = message(Token::new(2), Token::new(1), &word) else {
                 panic!("live message")
@@ -419,6 +436,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             };
             assert_eq!(inbox_words(2, &word).as_ref(), expected);
         }

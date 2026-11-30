@@ -47,8 +47,13 @@ fn a_credit_without_an_offer_reads_at_its_original_holder() {
     const ASKED: u64 = 21;
     const QUESTION: u64 = 41;
     const AT_LINE: u64 = 8;
+    // The offer and passed defaults each encode one absent option tag.
+    const ABSENT_OPTION_BYTES: usize = 2;
     let text = super::values::TASKS;
-    let older_text = text.replace(" offer: option QuestionOffer = none }", " }");
+    let (before, after) = text
+        .split_once(" offer: option QuestionOffer = none droppable passed: option Passed = none }")
+        .expect("credit's defaulted fields");
+    let older_text = format!("{before} }}{after}");
     let older = skein_codec::schema::parse(older_text.as_bytes()).expect("previous tasks schema");
     let current = skein_codec::schema::parse(text.as_bytes()).expect("current tasks schema");
     let plan = skein_codec::layout::Plan::derive(
@@ -63,13 +68,21 @@ fn a_credit_without_an_offer_reads_at_its_original_holder() {
     let holder = wire::Party::Task(wire::Number { value: ASKED });
     let holder_bytes = holder.encode(&wire::CEILINGS).expect("unchanged party encoding");
     let previous = [&QUESTION.to_be_bytes()[..], &holder_bytes, &holder_bytes, &AT_LINE.to_be_bytes()].concat();
-    let mut output = skein_lib::Buffer::with_capacity(u32::try_from(previous.len() + 1).expect("one more option byte"));
+    let size = u32::try_from(previous.len() + ABSENT_OPTION_BYTES).expect("credit with both defaults");
+    let mut output = skein_lib::Buffer::with_capacity(size);
     let mut work = skein_codec::layout::Workspace::new();
     assert!(work.fit(&plan));
     plan.convert(&previous, &mut output, &mut work).expect("convert old credit");
     let credit = wire::QuestionCredit::decode(&wire::CEILINGS, &mut Reader::new(output.as_slice())).expect("credit");
     assert_eq!(
         credit,
-        wire::QuestionCredit { number: QUESTION, answerer: holder.clone(), asked: holder, line: AT_LINE, offer: None }
+        wire::QuestionCredit {
+            number: QUESTION,
+            answerer: holder.clone(),
+            asked: holder,
+            line: AT_LINE,
+            offer: None,
+            passed: None
+        }
     );
 }

@@ -271,6 +271,7 @@ pub fn scope(party: u64, scope: &core::reads::Scope) -> Option<Box<[Range]>> {
             | core::reads::Group::Proposals
             | core::reads::Group::Escalations
             | core::reads::Group::Questions
+            | core::reads::Group::Words
             | core::reads::Group::PersonTasks => return None,
         },
         Scope::Proposal { proposer: jig_domain_people::Proposer::Task(_), .. }

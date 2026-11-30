@@ -74,7 +74,7 @@ pub fn frame(party: u64) -> WatchEvent {
             name: DocumentText::complete(contract::Text::new(Box::from(*b"Pat"), 32).expect("name fits")),
         },
         projects: List::with_capacity(0),
-        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         updates: contract::Count { value: 0, limited: false },
         results_seen: 0,
@@ -323,7 +323,7 @@ pub fn inbox_entries(root: &mut crate::Domain, watch: Token, rows: List<contract
     let limits = limits();
     let mut out = Queue::uncapped();
     let inbox = {
-        let counts = Needs { questions: 1, proposals: 0, escalations: 0, person_tasks: 0 };
+        let counts = Needs { questions: 1, proposals: 0, escalations: 0, person_tasks: 0, words: 0 };
         crate::tests::documents::inbox(
             rows,
             counts

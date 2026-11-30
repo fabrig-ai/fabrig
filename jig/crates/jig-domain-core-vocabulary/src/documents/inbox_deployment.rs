@@ -19,6 +19,7 @@ pub enum Card {
     PersonTask(Box<super::PersonTask>),
     Result(Box<super::ResultDoc>),
     LeftOff,
+    Words(Box<super::Words>),
 }
 
 /// One owner-supplied inbox reference, with a chat header when it is a reply.

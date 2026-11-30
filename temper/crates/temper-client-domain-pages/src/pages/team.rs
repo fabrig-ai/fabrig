@@ -858,6 +858,7 @@ fn other_waits(client: &Client, handle: Handle, party: u64) -> Option<Waits> {
             && line.ended_at.is_none()
         {
             match kind {
+                c::WaitedFor::Words => {}
                 c::WaitedFor::Question => waits.questions = waits.questions.saturating_add(1),
                 c::WaitedFor::Proposal => waits.proposals = waits.proposals.saturating_add(1),
                 c::WaitedFor::Escalation => waits.held = waits.held.saturating_add(1),
@@ -979,7 +980,7 @@ fn yours(root: &dyn Root, project: u32) -> Option<Waits> {
                 c::InboxGroup::Proposals => waits.proposals = waits.proposals.saturating_add(1),
                 c::InboxGroup::Escalations => waits.held = waits.held.saturating_add(1),
                 c::InboxGroup::PersonTasks => waits.person_tasks = waits.person_tasks.saturating_add(1),
-                c::InboxGroup::Replies | c::InboxGroup::Results => {}
+                c::InboxGroup::Words | c::InboxGroup::Replies | c::InboxGroup::Results => {}
             }
         }
     }

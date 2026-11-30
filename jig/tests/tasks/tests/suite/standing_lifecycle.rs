@@ -34,6 +34,7 @@ pub(super) fn wake(world: &mut World) {
                 at: world.env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         },
     });
@@ -225,6 +226,7 @@ fn talk_event(world: &mut World, party: u64) -> Event {
                 at: world.env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         },
     }

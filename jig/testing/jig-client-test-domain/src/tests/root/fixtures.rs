@@ -182,7 +182,7 @@ pub(super) fn confirm(root: &mut Domain, watch: Token, party: u64) -> Vec<Reques
             name: DocumentText::complete(contract::Text::new(Box::from(*b"Pat"), 32).unwrap()),
         },
         projects: List::with_capacity(0),
-        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         results_seen: 0,
         cut: false,

@@ -159,7 +159,7 @@ fn ask(world: &mut World, asker: &engine::Assignment, target: u64, name: u64) ->
         name,
         engine::Tool::Message { target, form: engine::MessageForm::Question, words: b"Ready?".as_slice().into() },
     );
-    let engine::CallAnswer::Sent { message, deferred: false } = answer else { panic!("question sent: {answer:?}") };
+    let engine::CallAnswer::Sent { message, deferred: false, .. } = answer else { panic!("question sent: {answer:?}") };
     message
 }
 

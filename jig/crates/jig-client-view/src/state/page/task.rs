@@ -375,6 +375,7 @@ pub(crate) fn document(domain: &mut Ui, env: &Env<crate::Config>, out: &mut Queu
             | Body::Chip(_)
             | Body::Proposal(_)
             | Body::Escalation(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)
@@ -484,6 +485,7 @@ pub(crate) fn fold(domain: &mut Ui, object: Token, open: bool, lent: &jig_client
         ObjectKey::Task(task) => task,
         ObjectKey::Proposal(_)
         | ObjectKey::Escalation(_)
+        | ObjectKey::Words { .. }
         | ObjectKey::Question { .. }
         | ObjectKey::PersonTask(_)
         | ObjectKey::Result(_)

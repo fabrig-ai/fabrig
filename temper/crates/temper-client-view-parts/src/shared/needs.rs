@@ -53,7 +53,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
                 let mark = match ask::read(card, w).kind {
                     ask::Kind::Question => NeedMark::Question,
                     ask::Kind::Funds { .. } => NeedMark::Money,
-                    ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask => NeedMark::Other,
+                    ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask => NeedMark::Other,
                 };
                 let act = match for_card(card, w) {
                     Some(question) => NeedAct::Answer(question),

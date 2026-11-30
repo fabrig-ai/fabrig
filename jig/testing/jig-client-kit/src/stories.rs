@@ -59,7 +59,7 @@ pub fn frame(party: u64) -> Me {
                 next: None,
             }),
         }]),
-        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         results_seen: 0,
         cut: false,
@@ -1173,6 +1173,7 @@ pub(crate) fn inbox_entry(
     reply: Option<Box<TaskLine>>,
 ) -> InboxEntry {
     let (task, object) = match object {
+        ObjectKey::Words { task, message } => (task, InboxObject::Words { message }),
         ObjectKey::Question { task, message } => (task, InboxObject::Question { message }),
         ObjectKey::Proposal(key) => (
             match key.proposer {

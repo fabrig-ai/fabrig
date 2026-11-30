@@ -183,7 +183,7 @@ impl Draw {
                     b"What should I wait for?",
                 );
                 world.try_drain()?;
-                let Some(core::CallPart::Sent { message, deferred: false }) = receipt(world, key) else {
+                let Some(core::CallPart::Sent { message, deferred: false, .. }) = receipt(world, key) else {
                     return Err(
                         held.finding(act, &format!("could not open the condition question: {:?}", receipt(world, key)))
                     );

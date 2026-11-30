@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 2;
 pub const LAYOUT: [u8; 32] = [
-    0x3d, 0x7a, 0x38, 0x22, 0x09, 0x78, 0xeb, 0xdc, 0x6d, 0x49, 0x17, 0xc8, 0xee, 0xf1, 0xf0, 0x63, 0xa5, 0x1f, 0x67,
-    0x04, 0xd4, 0x6a, 0x74, 0xfe, 0x47, 0x1c, 0x87, 0x79, 0xe2, 0x50, 0x1b, 0x3a,
+    0xab, 0x62, 0x06, 0x95, 0x7a, 0xf0, 0x16, 0x76, 0x5e, 0xf5, 0xcf, 0x33, 0x95, 0xf8, 0x63, 0x3d, 0x16, 0x53, 0xfb,
+    0xab, 0xff, 0xa7, 0x0b, 0x15, 0xc4, 0x1c, 0xb3, 0x59, 0x75, 0x36, 0x0c, 0x75,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -479,6 +479,7 @@ pub enum InboxObject {
     PersonTask,
     Reply(Number),
     Result(Number),
+    Words(Number),
 }
 
 // Record: InboxObject.
@@ -490,7 +491,8 @@ impl InboxObject {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("Number"),
         skein_codec::bounds::Node::Named("Number"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
+        skein_codec::bounds::Node::Named("Number"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -526,6 +528,7 @@ impl Record for InboxObject {
             Self::PersonTask => field::put(out, &[3], paths::INBOX_OBJECT_TAG),
             Self::Reply(value) => { field::put(out, &[4], paths::INBOX_OBJECT_TAG)?; value.write(limits, out) },
             Self::Result(value) => { field::put(out, &[5], paths::INBOX_OBJECT_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[6], paths::INBOX_OBJECT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -538,7 +541,8 @@ impl Record for InboxObject {
             3 => Ok(Self::PersonTask),
             4 => Ok(Self::Reply(Number::read(limits, reader)?)),
             5 => Ok(Self::Result(Number::read(limits, reader)?)),
-            6..=u8::MAX => Err(Problem { path: paths::INBOX_OBJECT_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::Words(Number::read(limits, reader)?)),
+            7..=u8::MAX => Err(Problem { path: paths::INBOX_OBJECT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -840,6 +844,7 @@ pub enum Group {
     PersonTasks,
     Results,
     Replies,
+    Words,
 }
 
 // Record: Group.
@@ -853,7 +858,8 @@ impl Group {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -891,6 +897,7 @@ impl Record for Group {
             Self::PersonTasks => field::put(out, &[5], paths::GROUP_TAG),
             Self::Results => field::put(out, &[6], paths::GROUP_TAG),
             Self::Replies => field::put(out, &[7], paths::GROUP_TAG),
+            Self::Words => field::put(out, &[8], paths::GROUP_TAG),
         }
     }
 
@@ -905,7 +912,8 @@ impl Record for Group {
             5 => Ok(Self::PersonTasks),
             6 => Ok(Self::Results),
             7 => Ok(Self::Replies),
-            8..=u8::MAX => Err(Problem { path: paths::GROUP_TAG, reason: skein_codec::Reason::Tag }),
+            8 => Ok(Self::Words),
+            9..=u8::MAX => Err(Problem { path: paths::GROUP_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
