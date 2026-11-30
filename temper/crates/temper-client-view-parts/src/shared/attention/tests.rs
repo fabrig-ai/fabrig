@@ -1,4 +1,4 @@
-use super::{Times, Words, reason, w};
+use super::{Attention, Times, Waits, Words, reason, w};
 use crate::words::Shell;
 use jig_client_protocol_wire::{self as jig, Record as _};
 use skein_lib::{Wall, bytes};
@@ -24,13 +24,13 @@ fn english(shell: Shell) -> Words {
 }
 
 struct Line {
-    attention: w::Attention,
+    attention: Attention,
     browser: &'static [u8],
     terminal: &'static [u8],
 }
 
 fn both(attention: w::Attention, expected: &'static [u8]) -> Line {
-    Line { attention, browser: expected, terminal: expected }
+    Line { attention: Attention::Part(attention), browser: expected, terminal: expected }
 }
 
 fn check(lines: &[Line]) {
@@ -76,7 +76,7 @@ fn a_forge_hold_keeps_the_full_authority_reason() {
     let authority = [b'x'; AUTHORITY_BYTES];
     let fact = forge_held(w::Hold::Authority(w::AuthorityHold { reason: authority.as_slice().into() }));
     let expected = bytes::concat(&[b"Held 40 min: ", &authority, b"."]);
-    assert_eq!(reason(&fact, &english(Shell::Browser), &mut Times::new(NOW)), Some(expected));
+    assert_eq!(reason(&Attention::Part(fact), &english(Shell::Browser), &mut Times::new(NOW)), Some(expected));
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn a_malformed_hold_category_has_no_attention_line() {
     let good = jig::HoldCategory::EffectFailed.encode(&jig::CEILINGS).expect("jig hold category");
     for hold in [Box::<[u8]>::default(), bytes::concat(&[&good, &[0]])] {
         let fact = w::Attention::Held(w::AttentionHeld { task: HELD_TASK, since: THREE_HOURS_AGO, hold });
-        assert_eq!(reason(&fact, &words, &mut Times::new(NOW)), None);
+        assert_eq!(reason(&Attention::Part(fact), &words, &mut Times::new(NOW)), None);
     }
 }
 
@@ -93,7 +93,7 @@ fn a_malformed_hold_category_has_no_attention_line() {
 fn goal_failure_uses_the_shells_clock_only_when_known() {
     check(&[
         Line {
-            attention: w::Attention::Failed(w::AttentionFailed { at: Some(FAILED_AT) }),
+            attention: Attention::Part(w::Attention::Failed(w::AttentionFailed { at: Some(FAILED_AT) })),
             browser: b"A goal failed at 14:20.",
             terminal: b"A goal failed at 12:20.",
         },
@@ -128,4 +128,20 @@ fn red_counts_use_words_below_ten_and_then_digits() {
         (12, b"12 reds after landing owed."),
     ];
     check(&counts.map(|(owed, expected)| both(w::Attention::Reds(w::AttentionReds { owed }), expected)));
+}
+
+#[test]
+fn waits_word_one_or_many_questions_or_needs() {
+    let counts: [(u32, bool, &[u8]); 5] = [
+        (1, true, b"Waits on you: one question."),
+        (2, true, b"Waits on you: two questions."),
+        (1, false, b"Waits on you: one need."),
+        (3, false, b"Waits on you: three needs."),
+        (12, true, b"Waits on you: 12 questions."),
+    ];
+    check(&counts.map(|(needs, questions, expected)| Line {
+        attention: Attention::Waits(Waits { needs, questions, since: Wall::from_nanos(THREE_HOURS_AGO) }),
+        browser: expected,
+        terminal: expected,
+    }));
 }

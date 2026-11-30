@@ -10,6 +10,9 @@ use skein_lib::{Env, List, Queue, Wall, bytes};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{source, v1 as w};
 
+mod stand;
+pub use stand::{Ended, Line, Stand, stand};
+
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "settings is a public read; request state belongs to this page")]
 pub struct Home {
@@ -196,6 +199,12 @@ impl Home {
             Look::NotSent | Look::Answered => false,
         }
     }
+    /// The previous look as it was on this entry's first status delivery.
+    #[must_use]
+    pub fn previous(&self) -> Option<Wall> {
+        Some(Wall::from_nanos(self.sitting.as_ref()?.previous?))
+    }
+
     fn shown_status(&self) -> Status {
         let (Some(document), Some(sitting)) = (&self.document, &self.sitting) else { return Status::Unknown };
         let mut shown = document.clone();

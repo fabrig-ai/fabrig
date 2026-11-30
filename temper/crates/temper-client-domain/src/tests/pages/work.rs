@@ -2,6 +2,8 @@ use crate::pages::work::{self, Belongs, Card, Change, Chat, Facts, Filters, Goal
 use skein_lib::{List, Set, Wall};
 use temper_client_protocol_wire::v1::Record;
 
+mod attention;
+
 const NOW: u64 = 1_209_600;
 const WEEK_AGO: u64 = 604_800;
 
@@ -51,7 +53,7 @@ fn answered() -> work::Known {
 }
 
 fn goal(task: u64, live: bool, activity: u64) -> Goal {
-    Goal { task, live, activity: wall(activity), milestone: None }
+    Goal { task, live, activity: wall(activity), milestone: None, ended_at: None }
 }
 
 fn chat(task: u64, activity: u64, draft: bool) -> Chat {
@@ -71,7 +73,7 @@ fn card(item: Item, changes: &[u64]) -> Card {
     for task in changes {
         rows.push(work::Row { task: *task, signed: None }).unwrap();
     }
-    Card { item, changes: rows, goals: List::uncapped() }
+    Card { item, changes: rows, goals: List::uncapped(), attention: None }
 }
 
 struct Expected {
@@ -439,7 +441,7 @@ fn milestone_project(live: bool) -> Case {
         &[queued(1, 1, 100, Belongs::Goal(3)), landed(2, NOW, Belongs::Goal(3))],
         &[],
     );
-    facts.milestones = list(&[work::Milestone { task: 100, live, activity: wall(10) }]);
+    facts.milestones = list(&[work::Milestone { task: 100, live, activity: wall(10), ended_at: None }]);
     let mut milestone = card(Item::Milestone(100), &[]);
     milestone.goals = list(&[
         work::GoalLine { task: 3, changes: card(Item::Goal(3), &[1]).changes },
@@ -512,6 +514,9 @@ use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::{Queue, Token, Writer};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
+const GOALS_LABEL: u32 = 8;
+const MILESTONES_LABEL: u32 = 9;
+
 struct Fixture {
     root: Domain,
     out: Queue<Request>,
@@ -520,9 +525,14 @@ struct Fixture {
     changes: Token,
     drafts: Token,
     needs: Token,
+    milestones: Option<Token>,
+    approvals: Token,
 }
 impl Fixture {
     fn new() -> Self {
+        Self::open(false)
+    }
+    fn open(with_milestones: bool) -> Self {
         let mut root = crate::unlinked(&work_limits(), f::SEED);
         let watch = f::start(&mut root, List::uncapped());
         let mut me = f::chats::me();
@@ -530,9 +540,14 @@ impl Fixture {
         let mut template = project.templates.get(0).unwrap().clone();
         template.number = jig_client::shapes::GOAL;
         template.tracked = Some(1);
-        template.label = 8;
-        project.templates = list(&[project.templates.get(0).unwrap().clone(), template]);
+        template.label = GOALS_LABEL;
+        let chat = project.templates.get(0).unwrap().clone();
+        let mut milestone = template.clone();
+        milestone.number = crate::milestones::TEMPLATE;
+        milestone.label = MILESTONES_LABEL;
+        project.templates = if with_milestones { list(&[chat, template, milestone]) } else { list(&[chat, template]) };
         let mut initial = super::welcome::deliver(&mut root, watch, c::Delivery::Me(Box::new(me)));
+        let approvals = crate::tests::approvals::opening(&initial).expect("session approvals");
         let mut out = super::welcome::event(
             &mut root,
             Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: WorkFilter::All }) },
@@ -542,6 +557,7 @@ impl Fixture {
         let mut changes = None;
         let mut drafts = None;
         let mut needs = None;
+        let mut milestones = None;
         for request in &out {
             if let Request::Unlinked {
                 request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
@@ -549,7 +565,9 @@ impl Fixture {
             {
                 match subject {
                     Watchable::Jig(c::Subject::Tasks { query, .. }) => {
-                        if query.tracked == Some(true) {
+                        if query.label == Some(MILESTONES_LABEL) {
+                            milestones = Some(*watch);
+                        } else if query.tracked == Some(true) {
                             goals = Some(*watch);
                         } else {
                             chats = Some(*watch);
@@ -580,6 +598,8 @@ impl Fixture {
             changes: changes.unwrap(),
             drafts: drafts.unwrap(),
             needs: needs.unwrap(),
+            milestones,
+            approvals,
         }
     }
     fn up(&mut self, up: Up) {
@@ -628,8 +648,11 @@ impl Fixture {
         }
         for (read, what) in reads.into_boxed() {
             if let c::Read::Tasks { query, .. } = what {
-                let rows =
-                    if query.tracked == Some(true) { list(&[ended_goal.clone()]) } else { list(&[chat.clone()]) };
+                let rows = match query.label {
+                    Some(MILESTONES_LABEL) => List::with_capacity(0),
+                    Some(GOALS_LABEL) => list(&[ended_goal.clone()]),
+                    _ => list(&[chat.clone()]),
+                };
                 self.answer(
                     read,
                     c::ReadValue::Tasks(Box::new(c::TaskPage {
@@ -997,6 +1020,7 @@ fn work_goals_and_changes_keep_the_drafts_watch_until_leaving() {
         }
         assert_eq!(work::facts(&fixture.root, f::PROJECT).unwrap().landed.len(), 1);
     }
+    let flight = work::place(&work::facts(&fixture.root, f::PROJECT).unwrap(), wall(NOW)).in_flight;
     let out = super::welcome::event(
         &mut fixture.root,
         Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) },
@@ -1013,6 +1037,12 @@ fn work_goals_and_changes_keep_the_drafts_watch_until_leaving() {
     }
     assert!(closed);
     assert!(fixture.root.pages().drafts().is_none());
+    assert_eq!(work::place(&work::facts(&fixture.root, f::PROJECT).unwrap(), wall(NOW)).in_flight, flight);
+    super::welcome::event(
+        &mut fixture.root,
+        Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: WorkFilter::All }) },
+    );
+    assert_eq!(work::place(&work::facts(&fixture.root, f::PROJECT).unwrap(), wall(NOW)).in_flight, flight);
 }
 
 #[test]
@@ -1209,7 +1239,7 @@ fn facts_name_signers_from_rows_independently_of_the_rails_project_read() {
         let expected = Some(b"signed by Sam".as_slice());
         assert_eq!(
             facts.landed_default.get(0).unwrap().milestone,
-            Some(work::LandedMilestone { name: b"Store shape".as_slice().into(), completed: None })
+            Some(work::LandedMilestone { task: 100, name: b"Store shape".as_slice().into(), completed: None })
         );
         assert_eq!(facts.changes.get(4).unwrap().signed.as_deref(), expected, "card fact, answer {answer}");
         assert_eq!(facts.landed_default.get(0).unwrap().signed.as_deref(), expected, "landed fact, answer {answer}");

@@ -955,8 +955,8 @@ fn a_fresh_load_of_a_playgrounds_chats_stays_live() {
     row.requester = w::Requester::Person(w::RequesterPerson { value: 7 }); // frame_record's person.
     row.label = jig_client::shapes::CHAT;
     row.flags.conversation = true;
-    // The live list requests the forge family's chat part, even for a chat with no draft.
-    row.parts = List::from_boxed(Box::new([w::RowPart::Unknown]));
+    // The live list requests both forge parts, even for a chat with no draft or change.
+    row.parts = List::from_boxed(Box::new([w::RowPart::Unknown, w::RowPart::Unknown]));
     let mut rows = Vec::new();
     wire_piece(&mut rows, &row.encode(&w::CEILINGS).expect("chat row"));
     let document = w::DeliveryValue::Tasks(w::Tasks { ended_mark: 0, rows: rows.into_boxed_slice(), more: false });

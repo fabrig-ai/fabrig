@@ -420,9 +420,10 @@ fn the_chats_watch_live_lines_by_last_activity() {
     let mut out = Queue::with_capacity(OUTPUTS);
     chats.configure(Some(&me), Some(fixtures::PROJECT), &limits, &mut out);
     let query = TaskQuery {
-        parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(
-            temper_client_protocol_wire::CHAT_PART,
-        )])),
+        parts: List::from_boxed(Box::new([
+            temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHAT_PART),
+            temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHANGE_PART),
+        ])),
         project: Some(fixtures::PROJECT),
         requester: Some(Requester::Person(fixtures::PARTY)),
         label: Some(7),
@@ -455,7 +456,10 @@ fn closed_chats_are_read_a_page_at_a_time() {
     };
     assert_eq!(
         query.parts.as_slice(),
-        &[temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHAT_PART)]
+        &[
+            temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHAT_PART),
+            temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHANGE_PART),
+        ]
     );
     assert_eq!(
         (handle, query.phase, query.order, live, ended),

@@ -51,6 +51,10 @@ pub enum Word {
     AttentionFailed,
     AttentionOneRed,
     AttentionReds,
+    AttentionWaitsOneQuestion,
+    AttentionWaitsQuestions,
+    AttentionWaitsOneNeed,
+    AttentionWaitsNeeds,
     MsGoals,
     MsCardOpen,
     MsCardFailedGoal,
@@ -2400,8 +2404,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Repository making rows use eight phrases and eighteen segments (client/pages/README.md).
 // Landing searches show the probe, both bounds and blamed prefixes (domain/landing-search.md, 8).
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
-// Five attention phrases (temper/docs/design/client/forge/parts.md, 5).
-const PHRASES: u32 = 2976;
+// Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
+const PHRASES: u32 = 2980;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2429,16 +2433,20 @@ const PHRASES: u32 = 2976;
 // The command’s Copy adds three literal segments (client/pages/README.md).
 // The composer picker removes the bar and explicit-apply phrase segments (3.5).
 // Landing waits add 17 literal segments (client/web/public.md, 3).
-// Attention adds thirteen literal and hole segments.
-const SEGMENTS: u32 = 5551;
+// Attention and its waits add twenty-one literal and hole segments.
+const SEGMENTS: u32 = 5559;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69062;
-const ALL: [Word; 2222] = [
+const ENGLISH_BYTES: u32 = 69158;
+const ALL: [Word; 2226] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
     Word::AttentionOneRed,
     Word::AttentionReds,
+    Word::AttentionWaitsOneQuestion,
+    Word::AttentionWaitsQuestions,
+    Word::AttentionWaitsOneNeed,
+    Word::AttentionWaitsNeeds,
     Word::MsGoals,
     Word::MsCardOpen,
     Word::MsCardFailedGoal,
@@ -5524,6 +5532,10 @@ impl Word {
             Self::AttentionFailed => 9769,
             Self::AttentionOneRed => 9770,
             Self::AttentionReds => 9771,
+            Self::AttentionWaitsOneQuestion => 9776,
+            Self::AttentionWaitsQuestions => 9777,
+            Self::AttentionWaitsOneNeed => 9778,
+            Self::AttentionWaitsNeeds => 9779,
             Self::MsGoals => 9755,
             Self::MsCardOpen => 9772,
             Self::MsCardFailedGoal => 9773,
@@ -8035,6 +8047,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::AttentionFailed => (&[b"A goal failed."], &[]),
         Word::AttentionOneRed => (&[b"One red after landing owed."], &[]),
         Word::AttentionReds => (&[b"", b" reds after landing owed."], &[Name]),
+        Word::AttentionWaitsOneQuestion => (&[b"Waits on you: one question."], &[]),
+        Word::AttentionWaitsQuestions => (&[b"Waits on you: ", b" questions."], &[Name]),
+        Word::AttentionWaitsOneNeed => (&[b"Waits on you: one need."], &[]),
+        Word::AttentionWaitsNeeds => (&[b"Waits on you: ", b" needs."], &[Name]),
         Word::MsGoals => (&[b"", b" of ", b" ", b""], &[Number, Number, Name]),
         Word::MsCardOpen => (&[b"More may join."], &[]),
         Word::MsCardFailedGoal => (&[b"", b" failed."], &[Name]),

@@ -115,7 +115,12 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
     for _ in 0..rng.between(0, ROWS) {
         facts
             .milestones
-            .push(Milestone { task: rng.between(100, 102), live: rng.chance(500), activity: activity(rng, now) })
+            .push(Milestone {
+                task: rng.between(100, 102),
+                live: rng.chance(500),
+                activity: activity(rng, now),
+                ended_at: None,
+            })
             .expect("uncapped milestones");
     }
     for _ in 0..rng.between(0, ROWS) {
@@ -126,6 +131,7 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
                 live: rng.chance(500),
                 activity: activity(rng, now),
                 milestone: rng.chance(700).then(|| rng.between(100, 103)),
+                ended_at: None,
             })
             .expect("uncapped goals");
     }

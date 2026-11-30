@@ -49,6 +49,7 @@ pub fn chat_offers_draft(root: &dyn Root, task: &jig_client::contract::Task) -> 
     asking || drafts_offered(root, task.project)
 }
 pub mod all_home;
+pub mod attention;
 pub mod chats;
 pub mod choice;
 pub mod composer;
@@ -2063,6 +2064,9 @@ fn went(
         reads.leave(out);
     }
     let changing = returned || pages.address != address;
+    let keep_work_lists = !returned
+        && milestones_project(&address).is_some()
+        && milestones_project(&address) == milestones_project(&pages.address);
     if let Some(mut page) = pages.waits.take() {
         page.reset(out);
     }
@@ -2294,7 +2298,7 @@ fn went(
         if let Some(drafts) = pages.drafts.take() {
             drafts.leave(out);
         }
-        if let Some(changes) = pages.changes.take() {
+        if !keep_work_lists && let Some(changes) = pages.changes.take() {
             changes.leave(out);
         }
         if let Some(home) = pages.home.take() {
@@ -2305,26 +2309,37 @@ fn went(
         if let Some(inbox) = pages.inbox.take() {
             pages.next = pages.next.max(inbox.leave(out));
         }
-        if let Some(chats) = pages.chats.take() {
-            pages.next = pages.next.max(chats.leave(out));
-        }
-        if let Some(goals) = pages.goals.take() {
-            pages.next = pages.next.max(goals.leave(out));
+        if !keep_work_lists {
+            if let Some(chats) = pages.chats.take() {
+                pages.next = pages.next.max(chats.leave(out));
+            }
+            if let Some(goals) = pages.goals.take() {
+                pages.next = pages.next.max(goals.leave(out));
+            }
         }
         leave_conversations(pages, out);
         pages.rail_handles = if rail_chats(&address) { RailHandles::Pending } else { RailHandles::None };
         if let Some(project) = work_project(&address) {
             pages.drafts = Some(drafts::Drafts::new(project));
-            // Goals and chats precede Changes' growing range, including the rail's chats.
-            let mut page = goals::Goals::new(pages.next);
-            if let Address::Goals { filter, .. } = address {
-                page.filter = filter;
+        }
+        if let Some(project) = milestones_project(&address) {
+            // Home and Work keep the same work lists for the project.
+            if pages.goals.is_none() {
+                pages.goals = Some(goals::Goals::new(pages.next));
+                pages.next = pages.next.checked_add(2).expect("goal handles fit");
             }
-            pages.goals = Some(page);
-            pages.next = pages.next.checked_add(2).expect("goal handles fit");
-            pages.chats = Some(chats::Chats::new(pages.next));
-            pages.next = pages.next.checked_add(3).expect("rail chat handles fit");
-            pages.changes = Some(changes::Changes::new(project));
+            if let Address::Goals { filter, .. } = address
+                && let Some(goals) = &mut pages.goals
+            {
+                goals.filter = filter;
+            }
+            if pages.chats.is_none() {
+                pages.chats = Some(chats::Chats::new(pages.next));
+                pages.next = pages.next.checked_add(3).expect("rail chat handles fit");
+            }
+            if pages.changes.is_none() {
+                pages.changes = Some(changes::Changes::new(project));
+            }
         }
         if let Address::Task { task } = address {
             pages.task = Some(task::Task::new(task, pages.next, &env.limits, out));
@@ -2349,10 +2364,6 @@ fn went(
         }
         if let Address::Home { project } = address {
             pages.home = Some(home::Home::new(project));
-            pages.goals = Some(goals::Goals::new(pages.next));
-            pages.next = pages.next.checked_add(2).expect("goal handles fit");
-            pages.chats = Some(chats::Chats::new(pages.next));
-            pages.next = pages.next.checked_add(3).expect("page handles fit");
             if pages.launchpad {
                 pages.all_home = Some(all_home::AllHome::new(true, None, env.limits.forge));
                 pages.left_off = Some(launchpad::LeftOff::new(project, &mut pages.next));

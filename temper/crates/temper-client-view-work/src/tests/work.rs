@@ -532,7 +532,7 @@ fn landed_this_week_names_the_goal_once_at_its_main_commit() {
 }
 
 fn heading_work(flight: u32, drafts: u32, landed: u32) -> Work {
-    let card = Card { goals: List::uncapped(), item: Item::Goal(GOAL), changes: List::uncapped() };
+    let card = Card { goals: List::uncapped(), item: Item::Goal(GOAL), changes: List::uncapped(), attention: None };
     let mut work = Work::default();
     for _ in 0..flight {
         work.in_flight.push(card.clone()).unwrap();
@@ -1093,7 +1093,7 @@ fn milestones_hold_their_goals_changes_and_folds_in_both_shells() {
             &mut bindings,
             &mut Times::new(NOW),
             f::PROJECT,
-            &Card { item: Item::Milestone(M), changes: List::uncapped(), goals: List::uncapped() },
+            &Card { item: Item::Milestone(M), changes: List::uncapped(), goals: List::uncapped(), attention: None },
         );
         let tree = b.finish();
         assert!(styled(&tree, look::WORK_QUOTE).is_empty());
@@ -1359,7 +1359,7 @@ fn a_milestones_quote_only_says_what_the_count_does_not() {
                 &mut bindings,
                 &mut Times::new(NOW),
                 f::PROJECT,
-                &Card { item: Item::Milestone(M), changes: List::uncapped(), goals: List::uncapped() },
+                &Card { item: Item::Milestone(M), changes: List::uncapped(), goals: List::uncapped(), attention: None },
             );
             let tree = b.finish();
             let quotes = styled(&tree, look::WORK_QUOTE);

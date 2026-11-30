@@ -1,6 +1,6 @@
 //! Work places each item by its own facts (temper/docs/design/client/pages/work.md, 1).
 
-use crate::pages::{Budget, Root};
+use crate::pages::{Budget, Root, attention};
 
 /// Stream, then one batch, whatever the project's size (client/pages/work.md, 1, Its budget).
 pub const BUDGET: Budget = Budget { waves: 2, requests: 2 };
@@ -21,6 +21,8 @@ pub struct Facts {
     pub chats: List<Chat>,
     pub landed: List<LandedDraft>,
     pub landed_default: List<Landing>,
+    pub part_attention: List<(u64, w::Attention)>,
+    pub needs: List<attention::Need>,
 }
 
 /// Which lists have answered, including refused and failed answers (client/pages/work.md, 1).
@@ -88,6 +90,8 @@ pub struct Goal {
     pub live: bool,
     pub activity: Wall,
     pub milestone: Option<u64>,
+    /// End time from the project's ended goals group, not a milestone's nested lines.
+    pub ended_at: Option<Wall>,
 }
 
 /// A drawn milestone, live or recently ended.
@@ -96,6 +100,7 @@ pub struct Milestone {
     pub task: u64,
     pub live: bool,
     pub activity: Wall,
+    pub ended_at: Option<Wall>,
 }
 
 /// A change on its way or landed, and where it came from.
@@ -147,6 +152,7 @@ pub struct Card {
     pub item: Item,
     pub changes: List<Row>,
     pub goals: List<GoalLine>,
+    pub attention: Option<attention::Attention>,
 }
 
 /// A live goal placed on a milestone, with only its changes on their way.
@@ -177,6 +183,7 @@ pub struct Landing {
 /// The lineage name on a goal landing and whether it completes its milestone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LandedMilestone {
+    pub task: u64,
     pub name: Box<[u8]>,
     /// Set only on its completing change; placement keeps the completion within the week.
     pub completed: Option<Wall>,
@@ -225,6 +232,8 @@ impl Default for Facts {
             chats: List::uncapped(),
             landed: List::uncapped(),
             landed_default: List::uncapped(),
+            part_attention: List::uncapped(),
+            needs: List::uncapped(),
         }
     }
 }
@@ -284,6 +293,7 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
                 item: Item::Goal(goal.task),
                 changes: belonging(&changes, Belongs::Goal(goal.task)),
                 goals: List::with_capacity(0),
+                attention: None,
             };
             insert_card(facts, &mut in_flight, ActiveCard { activity: goal.activity, task: goal.task, card });
         }
@@ -299,12 +309,17 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
             work.filters.chats = work.filters.chats.saturating_add(1);
         }
         if has_queued(&changes, Belongs::Chat(chat.task)) {
-            let card = Card { item: Item::Chat(chat.task), changes: held, goals: List::with_capacity(0) };
+            let card =
+                Card { item: Item::Chat(chat.task), changes: held, goals: List::with_capacity(0), attention: None };
             insert_card(facts, &mut in_flight, ActiveCard { activity: chat.activity, task: chat.task, card });
         }
         if chat.draft {
-            let card =
-                Card { item: Item::Draft(chat.task), changes: List::with_capacity(0), goals: List::with_capacity(0) };
+            let card = Card {
+                item: Item::Draft(chat.task),
+                changes: List::with_capacity(0),
+                goals: List::with_capacity(0),
+                attention: None,
+            };
             insert_card(facts, &mut drafts, ActiveCard { activity: chat.activity, task: chat.task, card });
         }
     }
@@ -316,8 +331,12 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
         }
         if draft.listed {
             let index = u32::try_from(index).expect("landed facts fit");
-            let card =
-                Card { item: Item::Landed(index), changes: List::with_capacity(0), goals: List::with_capacity(0) };
+            let card = Card {
+                item: Item::Landed(index),
+                changes: List::with_capacity(0),
+                goals: List::with_capacity(0),
+                attention: None,
+            };
             insert_card(facts, &mut drafts, ActiveCard { activity: draft.at, task: 0, card });
         }
     }
@@ -335,6 +354,7 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
                         item: Item::Change(change.task),
                         changes: List::with_capacity(0),
                         goals: List::with_capacity(0),
+                        attention: None,
                     };
                     insert_card(facts, &mut in_flight, ActiveCard { activity: since, task: change.task, card });
                 }
@@ -401,7 +421,8 @@ fn milestone_cards(facts: &Facts, changes: &List<Change>, in_flight: &mut List<A
         for (_, line) in &lines {
             goals.push(line.clone()).expect("one line per live goal");
         }
-        let card = Card { item: Item::Milestone(milestone.task), changes: List::with_capacity(0), goals };
+        let card =
+            Card { item: Item::Milestone(milestone.task), changes: List::with_capacity(0), goals, attention: None };
         insert_card(facts, in_flight, ActiveCard { activity, task: milestone.task, card });
     }
 }
@@ -483,6 +504,7 @@ fn newer(left: Wall, left_task: u64, right: Wall, right_task: u64) -> bool {
 }
 
 fn insert_card(facts: &Facts, cards: &mut List<ActiveCard>, mut card: ActiveCard) {
+    card.card.attention = attention::join(&card.card, &facts.part_attention, &facts.needs);
     for next in cards.iter_mut() {
         if card_before(facts, &card, next) {
             core::mem::swap(next, &mut card);
@@ -492,6 +514,11 @@ fn insert_card(facts: &Facts, cards: &mut List<ActiveCard>, mut card: ActiveCard
 }
 
 fn card_before(facts: &Facts, left: &ActiveCard, right: &ActiveCard) -> bool {
+    let left_attention = attention::order(left.card.attention.as_ref());
+    let right_attention = attention::order(right.card.attention.as_ref());
+    if left_attention != right_attention {
+        return left_attention < right_attention;
+    }
     if left.activity != right.activity {
         return left.activity > right.activity;
     }
@@ -661,7 +688,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
     let milestones = root.pages().milestones()?;
     let changes = root.pages().changes()?;
     let chats = root.pages().chats()?;
-    let drafts = root.pages().drafts()?;
+    let drafts = root.pages().drafts();
     if root.pages().project() != Some(project) || changes.project != project {
         return None;
     }
@@ -679,32 +706,41 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
                 State::Loading => false,
                 State::Shown(_) | State::Ended => true,
             },
-            drafts: match drafts.state() {
-                super::drafts::State::Loading => false,
-                super::drafts::State::Shown(_) | super::drafts::State::Ended => true,
+            drafts: match drafts {
+                Some(drafts) => match drafts.state() {
+                    super::drafts::State::Loading => false,
+                    super::drafts::State::Shown(_) | super::drafts::State::Ended => true,
+                },
+                None => false,
             },
         },
+        needs: attention::needs(root, project),
         drafts_only: root.pages().address() == &(crate::Address::Work { project, filter: crate::WorkFilter::Drafts }),
         ..Facts::default()
     };
     let reader = root.pages().me(root.client())?.party.number;
-    match drafts.state() {
-        super::drafts::State::Shown(panel) => {
-            for row in &panel.drafts {
-                facts.landed.push(LandedDraft::row(row)).expect("one fact per landed draft");
+    if let Some(drafts) = drafts {
+        match drafts.state() {
+            super::drafts::State::Shown(panel) => {
+                for row in &panel.drafts {
+                    facts.landed.push(LandedDraft::row(row)).expect("one fact per landed draft");
+                }
             }
+            super::drafts::State::Loading | super::drafts::State::Ended => {}
         }
-        super::drafts::State::Loading | super::drafts::State::Ended => {}
     }
     if let Some(live) = goals.live(root.client()) {
         for line in &live.rows {
-            gather_goal(&mut facts, milestones, goals, line, !super::chats::ended(&line.chip));
+            gather_goal(&mut facts, milestones, goals, line, !super::chats::ended(&line.chip), None);
         }
     }
     for line in goals.ended() {
-        gather_goal(&mut facts, milestones, goals, line, false);
+        gather_goal(&mut facts, milestones, goals, line, false, line.ended_at);
     }
     for milestone in milestones.drawn() {
+        if let Some(part) = &milestone.attention {
+            facts.part_attention.push((milestone.task, part.clone())).expect("one part per milestone");
+        }
         for line in milestones.lines() {
             if line.chip.task == milestone.task {
                 facts
@@ -713,12 +749,13 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
                         task: milestone.task,
                         live: !super::chats::ended(&line.chip),
                         activity: line.last_activity,
+                        ended_at: line.ended_at,
                     })
                     .expect("one fact per drawn milestone");
             }
         }
         for line in &milestone.goals {
-            gather_goal(&mut facts, milestones, goals, line, !super::chats::ended(&line.chip));
+            gather_goal(&mut facts, milestones, goals, line, !super::chats::ended(&line.chip), None);
         }
     }
     if let Some(panel) = panel {
@@ -772,7 +809,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
                     task: row.task,
                     commit: row.commit,
                     at: Wall::from_nanos(row.at),
-                    belongs: belongs(root, row.task),
+                    belongs: origins(row.goal.as_ref(), row.chat.as_ref()),
                     signed: signed(reader, row.signed.as_slice()),
                     milestone: landed_milestone(root, row),
                 })
@@ -806,23 +843,24 @@ fn gather_goal(
     goals: &super::goals::Goals,
     row: &c::TaskLine,
     live: bool,
+    ended_at: Option<Wall>,
 ) {
-    gather_goal_in(facts, row, live, milestones.of(row, goals));
-}
-
-fn gather_goal_in(facts: &mut Facts, row: &c::TaskLine, live: bool, milestone: Option<u64>) {
+    let task = row.chip.task;
+    let next = Goal { task, live, activity: row.last_activity, milestone: milestones.of(row, goals), ended_at };
     for goal in facts.goals.iter_mut() {
         if goal.task == row.chip.task {
             if !goal.live && live {
-                *goal = Goal { task: row.chip.task, live: true, activity: row.last_activity, milestone };
+                *goal = next;
+            } else if !goal.live && ended_at.is_some() {
+                goal.ended_at = ended_at;
             }
             return;
         }
     }
-    facts
-        .goals
-        .push(Goal { task: row.chip.task, live, activity: row.last_activity, milestone })
-        .expect("one fact per goal");
+    if let Some(part) = goals.attention(task) {
+        facts.part_attention.push((task, part.clone())).expect("one part per goal");
+    }
+    facts.goals.push(next).expect("one fact per goal");
 }
 
 fn landed_milestone(root: &dyn Root, row: &w::ChangesLanded) -> Option<LandedMilestone> {
@@ -842,7 +880,7 @@ fn landed_milestone(root: &dyn Root, row: &w::ChangesLanded) -> Option<LandedMil
             completed = Some(Wall::from_nanos(*ended));
         }
     }
-    Some(LandedMilestone { name: from.title.clone(), completed })
+    Some(LandedMilestone { task: from.task, name: from.title.clone(), completed })
 }
 
 #[expect(clippy::manual_find, reason = "step code uses no closures")]
@@ -861,6 +899,9 @@ fn gather_chat(facts: &mut Facts, chats: &super::chats::Chats, line: &jig_client
             return;
         }
     }
+    if let Some(part) = chats.attention(line.chip.task) {
+        facts.part_attention.push((line.chip.task, part.clone())).expect("one part per chat");
+    }
     facts
         .chats
         .push(Chat {
@@ -869,6 +910,16 @@ fn gather_chat(facts: &mut Facts, chats: &super::chats::Chats, line: &jig_client
             draft: chats.documents.contains_key(&line.chip.task),
         })
         .expect("one fact per chat row");
+}
+
+fn origins(goal: Option<&w::ChangeFrom>, chat: Option<&w::ChangeFrom>) -> Belongs {
+    if let Some(goal) = goal {
+        return Belongs::Goal(goal.task);
+    }
+    match chat {
+        Some(chat) => Belongs::Chat(chat.task),
+        None => Belongs::Nothing,
+    }
 }
 
 fn belongs(root: &dyn Root, task: u64) -> Belongs {
