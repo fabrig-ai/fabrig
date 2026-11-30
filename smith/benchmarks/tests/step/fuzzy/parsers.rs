@@ -1,5 +1,6 @@
 use skein_lib::Rng;
 use smith_bench::agent::codex::Observer;
+use smith_events_fixtures::golden;
 
 #[test]
 fn codex_lines_survive_seeded_truncations_corruptions_and_repetition() {
@@ -70,7 +71,7 @@ fn named_rollouts_survive_seeded_truncation_corruption_and_response_repetition()
 fn typed_event_chunks_preserve_records_under_seeded_cuts_and_corruption() {
     use smith_bench::agent::smith::events::Observer as Events;
     let limits = smith_events::Limits { string: 128, items: 16, ..smith_events_fixtures::SMALL };
-    let stream = include_bytes!("../../../../crates/smith-events/golden/v4/session_started_effective_limits.jsonl");
+    let stream = golden::v4("session_started_effective_limits").as_bytes();
     let mut rng = Rng::new(0xe7e0_0020);
     for _ in 0..128 {
         let mut observer = Events::new(&limits).expect("bounds");

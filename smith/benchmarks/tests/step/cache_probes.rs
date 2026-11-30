@@ -2,6 +2,7 @@
 
 use smith_bench::{CacheObservation, CheckVerdict, End, EventCheck, Judgment, Measure};
 use smith_events::Block;
+use smith_events_fixtures::golden;
 
 use crate::common;
 use crate::common::observe;
@@ -139,9 +140,7 @@ fn sequential_children_wait_for_the_parent_return_and_require_both_returns() {
         }
         let mut closed = baseline[5].clone();
         crate::common::edit::conversation_closed(&mut closed).conversation = child;
-        let mut returned = common::events::record(include_str!(
-            "../../../crates/smith-events/golden/v4/tool_completed_everything.jsonl"
-        ));
+        let mut returned = common::events::record(golden::v4("tool_completed_everything"));
         {
             let value = crate::common::edit::tool_completed(&mut returned);
             value.run = 0;

@@ -4885,7 +4885,6 @@ dependencies = [
  "skein-heap",
  "skein-json",
  "skein-lib",
- "skein-scratch",
  "smith-channel",
  "smith-charter",
  "smith-domain-session",
@@ -5005,12 +5004,15 @@ version = "0.0.0"
 dependencies = [
  "skein-json",
  "skein-lib",
+ "smith-events-fixtures",
 ]
 
 [[package]]
 name = "smith-events-fixtures"
 version = "0.0.0"
 dependencies = [
+ "skein-lib",
+ "skein-scratch",
  "smith-events",
 ]
 

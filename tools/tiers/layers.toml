@@ -86,6 +86,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "smith-channel::drift" = "step"
 "smith-charter::drift" = "step"
 "smith-codecs-world::suite" = "step"
+"smith-events-fixtures::drift" = "step" # Frozen event JSONL goldens, their inventory and typed samples.
 "smith-fake-claude::simulated" = "simulated" # step + simulated: encodings and the hosted fake.
 "smith-fake-claude::suite" = "end-to-end" # The fake executable's sign-in and status, startup refusal, sign-out without a configuration directory, server print and real signals.
 "smith-host-protocol::drift" = "step"

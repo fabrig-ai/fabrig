@@ -6,6 +6,7 @@ use skein_lib::{List, Reader, Writer};
 use smith_charter::Record;
 
 use smith_charter::v5 as charter;
+use smith_events_fixtures::samples;
 use smith_transcript::v8 as transcript;
 
 fn charter_limits() -> charter::Limits {
@@ -69,8 +70,6 @@ fn turn_at_its_largest_text_payload_stays_within_the_configured_heap_bound() {
     assert_eq!(meter.held(), 0, "turn allocations released");
 }
 
-use crate::support::events;
-
 #[test]
 fn every_event_at_its_largest_payload_stays_within_its_encoded_and_heap_bounds() {
     let limits = {
@@ -81,7 +80,7 @@ fn every_event_at_its_largest_payload_stays_within_its_encoded_and_heap_bounds()
         fixture_limits
     };
     let heap = smith_events::codec_bound(&limits).expect("codec heap bound");
-    for record in events::largest_samples(&limits) {
+    for record in samples::largest_samples(&limits) {
         for capture in [smith_events::Capture::None, smith_events::Capture::Calls, smith_events::Capture::Everything] {
             let bound = smith_events::largest_size(&record.event, &capture, &limits).expect("record bound");
             let meter = Meter::new();

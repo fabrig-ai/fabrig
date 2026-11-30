@@ -141,7 +141,7 @@ fn only_everything_captures_exact_report_content() {
 #[test]
 fn only_everything_captures_the_request_prompt() {
     let bounds = limits(1);
-    let request = golden(include_bytes!("../../../smith-events/golden/v4/response_started_everything.jsonl"), &bounds);
+    let request = golden(smith_events_fixtures::golden::v4("response_started_everything").as_bytes(), &bounds);
     let Event::ResponseStarted(expected) = &request.event else { panic!("golden request") };
     for (capture, prompt) in
         [(Capture::None, None), (Capture::Calls, None), (Capture::Everything, expected.prompt.clone())]
@@ -401,7 +401,7 @@ fn a_slow_complete_destination_preserves_order_and_reserves_authoritative_room()
     let mut sinks = Sinks::new(&limits, Capture::None, limits.output, DEADLINE);
     sinks.add(Destination::Trace, token, Delivery::Complete).unwrap();
     let mut expected = Vec::new();
-    let start = golden(include_bytes!("../../../smith-events/golden/v4/session_started_none.jsonl"), &limits);
+    let start = golden(smith_events_fixtures::golden::v4("session_started_none").as_bytes(), &limits);
     sinks.record(&start);
     expected.push(start);
     for name in 0..count {
@@ -413,10 +413,10 @@ fn a_slow_complete_destination_preserves_order_and_reserves_authoritative_room()
         expected.push(record);
     }
     assert!(!sinks.takes(), "the output cap holds the next fact");
-    let completed = golden(include_bytes!("../../../smith-events/golden/v4/run_completed_none.jsonl"), &limits);
+    let completed = golden(smith_events_fixtures::golden::v4("run_completed_none").as_bytes(), &limits);
     sinks.record(&completed);
     expected.push(completed);
-    let end = golden(include_bytes!("../../../smith-events/golden/v4/session_ended_none.jsonl"), &limits);
+    let end = golden(smith_events_fixtures::golden::v4("session_ended_none").as_bytes(), &limits);
     sinks.record(&end);
     expected.push(end);
     sinks.finish();

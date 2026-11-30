@@ -1,5 +1,7 @@
 //! Typed fixture values for frozen event goldens.
 
+use alloc::{boxed::Box, vec, vec::Vec};
+
 use skein_lib::List;
 use smith_events::{
     AccountState, Agent, AgentExit, AnswerClass, AnswerFailure, Backend, Block, Budget, BudgetStage, BudgetStanding,
@@ -918,6 +920,7 @@ fn notice_samples() -> Vec<(&'static str, Record, Capture)> {
     values
 }
 
+#[must_use]
 pub fn samples() -> Vec<(&'static str, Record, Capture)> {
     let mut samples = vec![reasoning_dropped_sample()];
     let mut signal = value_tool_completed(&Fill::DEFAULT);
@@ -1030,6 +1033,7 @@ fn null_samples() -> Vec<(&'static str, Record, Capture)> {
 }
 
 /// Header with exact scoped numbers and a policy share, independent of domain types.
+#[must_use]
 pub fn effective_record() -> Record {
     let mut started = value_session_started(&Fill::DEFAULT);
     let mut values = List::with_capacity(6);
@@ -1549,6 +1553,7 @@ fn value_message_unread() -> MessageUnread {
     MessageUnread { run: u64::MAX, name: u64::MAX }
 }
 
+#[must_use]
 pub fn largest_samples(limits: &smith_events::Limits) -> Vec<Record> {
     let fill = &Fill::largest(limits);
     vec![

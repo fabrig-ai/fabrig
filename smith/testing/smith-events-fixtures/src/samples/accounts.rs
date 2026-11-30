@@ -1,6 +1,10 @@
 //! Account and program failure fixtures for the version-four vocabulary.
-use super::*;
-use smith_events::AccountState;
+
+use alloc::{boxed::Box, vec::Vec};
+
+use smith_events::{AccountState, AgentExit, AnswerClass, Capture, Event, NoticeKind, Record, Status};
+
+use super::{Fill, value_notice, value_run_completed};
 
 pub(super) fn samples() -> Vec<(&'static str, Record, Capture)> {
     struct NoticeSample {
