@@ -364,7 +364,8 @@ fn queue_entry_obeys_the_mark_bound_and_a_reopen_reads_the_new_place() {
     watch(&mut driver, sign_in, 1, 78, 916);
     watch(&mut driver, sign_in, 1, 79, 917);
     watch(&mut driver, sign_in, 1, forge::changes_subject(1), 918);
-    for watcher in [910, 911, 916, 917, 918] {
+    watch(&mut driver, sign_in, 1, forge::status_subject(1), 919);
+    for watcher in [910, 911, 916, 917, 918, 919] {
         driver.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: Token::new(watcher) }));
     }
     driver.delivered.clear();
@@ -395,6 +396,13 @@ fn queue_entry_obeys_the_mark_bound_and_a_reopen_reads_the_new_place() {
                 if *watcher == Token::new(918) && matches!(document.as_ref(), forge::Document::Changes(_))
         )),
         "design client/forge/README.md 3: queue entry must mark the project's changes document"
+    );
+    assert!(
+        driver.delivered.iter().any(|delivery| matches!(delivery,
+            engine::Delivery::ForgeDocument { watcher, document }
+                if *watcher == Token::new(919) && matches!(document.as_ref(), forge::Document::Status(status) if status.queued == 36)
+        )),
+        "design client/forge/records.md 11: the marked status counts all 36 queued changes"
     );
     assert!(
         !driver.delivered.iter().any(|delivery| matches!(delivery,

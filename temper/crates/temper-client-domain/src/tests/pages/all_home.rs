@@ -385,14 +385,6 @@ impl Across {
         crate::route::told(&mut self.root, &f::env(&self.limits), Told::Answered { key, outcome }, &mut out);
         out
     }
-    fn task(&mut self, task: u64, read: Token) {
-        let mut document = f::chat::task();
-        document.chip.task = task;
-        self.up(Up::ReadDone {
-            read,
-            result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(document)))),
-        });
-    }
 }
 pub(super) fn closes(out: &Queue<Request>) -> Box<[Token]> {
     let mut values = List::uncapped();
@@ -576,9 +568,8 @@ fn each_status_waits_for_its_look_and_survives_other_failures() {
     }
 }
 #[test]
-fn decisions_keep_the_newest_seven_across_projects_and_read_them() {
+fn decisions_keep_the_newest_seven_across_projects_without_reads() {
     let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::AllHome);
-    let mut reads = List::uncapped();
     for project in [FIRST, SECOND, THIRD] {
         let mut rows = List::with_capacity(THREE);
         for offset in 0..THREE {
@@ -587,12 +578,7 @@ fn decisions_keep_the_newest_seven_across_projects_and_read_them() {
             row.overturned = number == NINE;
             rows.push(row).unwrap();
         }
-        for read in task_reads(&fixture.decisions(project, rows.as_slice())) {
-            reads.push(read).unwrap();
-        }
-    }
-    for (task, read) in reads.into_boxed() {
-        fixture.task(task, read);
+        assert!(task_reads(&fixture.decisions(project, rows.as_slice())).is_empty());
     }
     let rows: [(&str, Wall, u32, &[u32]); 3] = [
         ("all", Wall::EPOCH, NINE, &[3, 4, 5, 6, 7, 8, 9]),
@@ -608,7 +594,7 @@ fn decisions_keep_the_newest_seven_across_projects_and_read_them() {
         }
         assert_eq!(values.as_slice(), numbers, "{case}");
         for row in &facts.decided {
-            assert_eq!(row.line.state, pages::decided::DecisionTask::Live, "{case}: task read");
+            assert_eq!(row.line.state, pages::decided::DecisionTask::Live, "{case}: task facts");
             assert!(row.line.title.is_some(), "{case}");
             assert_eq!(row.line.overturned, row.line.number == NINE, "{case}");
         }
@@ -622,7 +608,7 @@ fn decisions_keep_the_newest_seven_across_projects_and_read_them() {
             crate::tests::decided::decision(NINE, u64::from(NINE)),
         ],
     );
-    assert!(task_reads(&unchanged).is_empty(), "unchanged rows are read once");
+    assert!(task_reads(&unchanged).is_empty(), "unchanged rows also use their facts");
 }
 #[test]
 fn overturn_uses_the_displayed_rows_project_on_wide_pages() {
@@ -632,10 +618,7 @@ fn overturn_uses_the_displayed_rows_project_on_wide_pages() {
         Address::Inbox { filter: Filter { project: Some(SECOND), ..Filter::ALL } },
     ] {
         let mut fixture = Across::new(&[FIRST, SECOND], address.clone());
-        let out = fixture.decisions(SECOND, &[crate::tests::decided::decision(FIRST, 0)]);
-        for (task, read) in task_reads(&out) {
-            fixture.task(task, read);
-        }
+        fixture.decisions(SECOND, &[crate::tests::decided::decision(FIRST, 0)]);
         let out = fixture.act(Act::Away(pages::away::Act::Overturn { project: SECOND, number: FIRST }));
         assert_eq!(
             sends(&out).as_ref(),

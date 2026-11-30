@@ -40,11 +40,13 @@ fn task_subject(fixture: &Across, project: Option<u32>, tracked: Option<bool>) -
     })
 }
 fn inbox_watch(fixture: &Across) -> Token {
-    fixture.watch(Watchable::Jig(c::Subject::Inbox {
-        window: fixture.root.pages().inbox().expect("Home inbox").window,
-        project: None,
-        parts: List::with_capacity(0),
-    }))
+    let inbox = fixture.root.pages().inbox().expect("Home inbox");
+    let parts = if inbox.filter.project.is_some() {
+        List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(temper_client_protocol_wire::NEED_PART)]))
+    } else {
+        List::with_capacity(0)
+    };
+    fixture.watch(Watchable::Jig(c::Subject::Inbox { window: inbox.window, project: inbox.filter.project, parts }))
 }
 fn inbox(fixture: &mut Across, projects: &[u32]) -> Queue<Request> {
     let mut rows = List::uncapped();
@@ -130,20 +132,17 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
             if enabled { Filter::ALL } else { Filter { project: Some(FIRST), kind: None, goal: None } }
         );
         let out = inbox(&mut fixture, &[]);
-        let mut filtered = 0_u32;
         for request in &out {
             if let Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: Down::Read { what: Readable::Jig(c::Read::Inbox { project, .. }), .. },
+                        down: Down::Read { what: Readable::Jig(c::Read::Inbox { .. }), .. },
                     },
             } = request
             {
-                assert_eq!(*project, Some(FIRST));
-                filtered = filtered.checked_add(1).expect("two inbox reads");
+                panic!("neither project's Home nor an empty launchpad reads an inbox page");
             }
         }
-        assert_eq!(filtered, if enabled { 0 } else { 2 });
         for tracked in [None, Some(true)] {
             assert_eq!(fixture.watches(task_subject(&fixture, None, tracked)), usize::from(enabled));
         }
@@ -351,8 +350,7 @@ fn launchpad_decided_prioritizes_root_then_distinct_open_needs_then_me_to_four()
     assert_eq!(needs::why(&fixture.root, need), Some(needs::Why::Reach { project: THIRD, reach }));
     let rows = [crate::tests::decided::decision(1, 0)];
     let out = fixture.decisions(THIRD, &rows);
-    assert_eq!(task_reads(&out).len(), 1, "across showing task read even while Home's To begin is unknown");
-    assert_eq!(task_reads(&out).first().expect("showing task").0, 1);
+    assert!(task_reads(&out).is_empty(), "the launchpad uses the row’s task facts");
     assert_eq!(all_home::decided(&fixture.root, Wall::EPOCH).len(), 1);
     assert_eq!(parts::needs_facts(&fixture.root, Wall::EPOCH).showing, 1);
 }

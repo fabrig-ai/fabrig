@@ -983,6 +983,37 @@ fn turn_fixture() -> Domain {
     d
 }
 
+#[test]
+fn joining_an_in_flight_train_recounts_the_waiters() {
+    use temper_engine_domain_forge_change as change;
+    let mut d = scripted_turn_repository();
+    let row = d.changes.get_mut(&fixtures::CHANGE).unwrap();
+    row.change.way = change::Way::Turn;
+    row.change.state = change::State::Ready { head: fixtures::HEAD, ready_since: env().wall };
+    row.change.last_head = Some(fixtures::HEAD);
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    let scope = jig_domain_people::ApplicationScope::Project(5);
+    let status = status_subject(5);
+    let Some(Document::Status(before)) = d.document(status, scope, 7, env().wall, &LIMITS) else { panic!("status") };
+    assert_eq!(before.queued, 1);
+    let out = member_landing_with_gates(&mut d, Box::new([]));
+    let Some(Document::Status(after)) = d.document(status, scope, 7, env().wall, &LIMITS) else { panic!("status") };
+    let queues = d.changes_view(5, env().wall, &LIMITS).unwrap();
+    assert_eq!(queues.more, 0);
+    let [group] = queues.queues.as_ref() else { panic!("in-flight-only group") };
+    assert!(group.in_flight.is_some());
+    assert!(group.changes.is_empty());
+    assert_eq!(after.queued, 0);
+    let mut marked = false;
+    for request in &out {
+        if let Request::Marked { tasks } = request {
+            marked |= tasks.contains(&status);
+        }
+    }
+    assert!(marked, "saving the landing removed a waiter");
+}
+
 fn turn_rule(d: &mut Domain, branch: &[u8], sets: &[u8], enforce: bool) {
     use crate::settings::{Asked, Edit, LandingRule, RuleApproval, SizedValue, Value};
     let rule = LandingRule {

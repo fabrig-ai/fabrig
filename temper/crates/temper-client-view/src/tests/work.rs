@@ -65,6 +65,7 @@ struct Fixture {
     root: Domain,
     out: Queue<Request>,
     goals: Token,
+    needs: Token,
     me: Token,
     inbox: Token,
     chats: Token,
@@ -102,6 +103,7 @@ impl Fixture {
             root,
             out: Queue::uncapped(),
             goals: Token::new(0),
+            needs: Token::new(0),
             me,
             inbox: inbox.expect("standing inbox watch"),
             chats: Token::new(0),
@@ -133,11 +135,13 @@ impl Fixture {
                             fixture.drafts = *watch;
                         }
                     }
+                    Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }) => fixture.needs = *watch,
                     Watchable::Jig(_) => {}
                 }
             }
         }
         assert_ne!(fixture.goals, fixture.chats);
+        assert_ne!(fixture.needs, Token::new(0), "project needs watch");
         fixture
     }
     fn event(&mut self, event: Event) {
@@ -179,6 +183,18 @@ impl Fixture {
         }
         reads.into_boxed()
     }
+    fn empty_needs(&mut self) {
+        self.up(Up::Watched {
+            watch: self.needs,
+            event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
+                List::with_capacity(0),
+                0,
+                c::Count { value: 0, limited: false },
+                0,
+                false,
+            )))),
+        });
+    }
     fn populate(&mut self, full: bool) {
         self.drafts(&[]);
         let mut goal = line(GOAL, b"membership-handoff");
@@ -208,12 +224,11 @@ impl Fixture {
                         ended: c::EndedGroup::None,
                     })),
                 );
-            } else if let c::Read::Inbox { .. } = what {
-                self.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)) });
-            } else if let c::Read::Notes { .. } = what {
-                panic!("Work rows read no notes");
+            } else if let c::Read::Notes { .. } | c::Read::Inbox { .. } = what {
+                panic!("Work rows read no notes or inbox pages");
             }
         }
+        self.empty_needs();
         let mut queued = List::with_capacity(3);
         if full {
             for (task, title) in [
@@ -487,8 +502,7 @@ impl TurningWork {
         let mut story = Self { page, watch, goals, milestone };
         story.inbox();
         assert!(story.page.reads().is_empty(), "the first inbox delivery is no move");
-        let read = story.needs_read();
-        story.page.up(Up::ReadDone { read, result: Self::needs() });
+        story.needs();
         assert!(story.page.reads().is_empty(), "every list has answered");
         story
     }
@@ -512,28 +526,23 @@ impl TurningWork {
     }
 
     fn inbox(&mut self) {
+        let window = limits().client.domain.rows;
+        let mut rows = List::with_capacity(window);
+        for n in 0..window {
+            let object = c::ObjectKey::PersonTask(u64::from(n) + 100);
+            rows.push(temper_fixtures::client_documents::entry(object, f::PROJECT + 1, 1, NOW, None)).unwrap();
+        }
         let inbox = temper_fixtures::client_documents::inbox(
-            list(&[Self::need()]),
-            1,
+            rows,
+            window.checked_add(1).unwrap(),
             c::Count { value: 0, limited: false },
             0,
-            false,
+            true,
         );
         self.page.up(Up::Watched {
             watch: self.page.inbox,
             event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(inbox))),
         });
-    }
-
-    fn needs_read(&mut self) -> Token {
-        self.inbox();
-        let reads = self.page.reads();
-        assert_eq!(reads.len(), 1, "the inbox delivery asks the goals' needs again");
-        let (read, what) = reads.first().unwrap();
-        let c::Read::Inbox { group: c::InboxReadGroup::Needs, project: Some(f::PROJECT), .. } = what else {
-            panic!("the project's goals' needs read")
-        };
-        *read
     }
 
     fn need() -> c::InboxEntry {
@@ -546,17 +555,19 @@ impl TurningWork {
         )
     }
 
-    fn needs() -> Readout {
-        Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(c::InboxPage {
-            rows: list(&[Self::need()]),
-            cut: false,
-            before: None,
-            after: None,
-            selection: Some(list(&[c::InboxSelection {
-                cursor: c::InboxCursor::Number { number: 1 },
-                goals: list(&[6, f::milestones::TASK]),
-            }])),
-        }))))
+    fn needs(&mut self) {
+        self.project_needs(Self::need(), &[6, f::milestones::TASK]);
+    }
+
+    fn project_needs(&mut self, row: c::InboxEntry, goals: &[u64]) {
+        let cursor = row.cursor;
+        let mut inbox =
+            temper_fixtures::client_documents::inbox(list(&[row]), 1, c::Count { value: 0, limited: false }, 0, false);
+        inbox.selection = Some(list(&[c::InboxSelection { cursor, goals: list(goals) }]));
+        self.page.up(Up::Watched {
+            watch: self.page.needs,
+            event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(inbox))),
+        });
     }
 
     #[expect(
@@ -615,19 +626,13 @@ fn work_draws_the_same_through_partial_answers_in_turns() {
         story.same(&words, &first, "milestone's part busy");
         story.milestone(None);
         story.same(&words, &first, "milestone's part whole again");
-        for result in [Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)), Readout::Limit, TurningWork::needs()] {
-            let read = story.needs_read();
-            story.same(&words, &first, "needs read pending");
-            story.page.up(Up::ReadDone { read, result });
-            story.same(&words, &first, "needs read answered");
-        }
+        story.inbox();
+        story.same(&words, &first, "rail delivered");
+        story.needs();
+        story.same(&words, &first, "project needs delivered unchanged");
         for milestone_first in [true, false] {
-            for (part, result) in [
-                (busy.clone(), Readout::Jig(c::ReadResult::None(c::ReadNone::Busy))),
-                (c::RowPart::Unknown, Readout::Limit),
-            ] {
-                let read = story.needs_read();
-                story.same(&words, &first, "all pending");
+            for part in [busy.clone(), c::RowPart::Unknown] {
+                story.inbox();
                 if milestone_first {
                     story.milestone(Some(part.clone()));
                     story.same(&words, &first, "milestone before goals");
@@ -638,12 +643,8 @@ fn work_draws_the_same_through_partial_answers_in_turns() {
                     story.milestone(Some(part));
                 }
                 story.same(&words, &first, "both watches' parts not made");
-                story.page.up(Up::ReadDone { read, result });
-                story.same(&words, &first, "all answers not made");
-                let read = story.needs_read();
-                story.same(&words, &first, "needs pending with both parts not made");
-                story.page.up(Up::ReadDone { read, result: TurningWork::needs() });
-                story.same(&words, &first, "needs whole before watches");
+                story.needs();
+                story.same(&words, &first, "project needs delivered before the parts return");
                 if milestone_first {
                     story.goals(None);
                     story.same(&words, &first, "whole goals before milestone");
@@ -657,6 +658,38 @@ fn work_draws_the_same_through_partial_answers_in_turns() {
             }
         }
     }
+}
+
+#[test]
+fn work_draws_a_replaced_project_need_past_the_rail_window_without_a_request() {
+    let mut story = TurningWork::new();
+    let old = 6;
+    let new = 5;
+    let row = temper_fixtures::client_documents::entry(c::ObjectKey::PersonTask(new), f::PROJECT, 1, NOW, None);
+    let old_rows = story.page.tree(&f::browser_words()).0;
+    assert_needs_goal(&old_rows, "K6 codec checks", true);
+    assert_needs_goal(&old_rows, "K5 codec writer", false);
+    story.project_needs(row, &[new, f::milestones::TASK]);
+    assert!(story.page.out.is_empty(), "project delivery needs no request behind the rail window");
+    let fresh_rows = story.page.tree(&f::browser_words()).0;
+    assert_needs_goal(&fresh_rows, "K6 codec checks", false);
+    assert_needs_goal(&fresh_rows, "K5 codec writer", true);
+    assert!(!story.page.root.pages().goals().unwrap().needs_person(old));
+}
+
+fn assert_needs_goal(tree: &Tree, title: &str, needs_person: bool) {
+    for (at, row) in tree.nodes().iter().enumerate() {
+        if !row.styles.as_slice().contains(&look::WORK_ROW) {
+            continue;
+        }
+        let end = at.checked_add(usize::try_from(row.size).expect("row node count")).expect("row extent");
+        let text = f::nodes_text(&tree.nodes()[at..end]);
+        if skein_lib::bytes::find(&text, title.as_bytes()).is_some() {
+            assert_eq!(skein_lib::bytes::find(&text, b"needs you").is_some(), needs_person, "{title}: {text:?}");
+            return;
+        }
+    }
+    panic!("missing goal row: {title}");
 }
 
 fn origin(task: u64) -> w::ChangeFrom {

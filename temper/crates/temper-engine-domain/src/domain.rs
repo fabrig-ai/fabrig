@@ -71,6 +71,7 @@ pub struct Domain {
     pub(crate) trial_waits: Map<u64, Option<jig_domain_core::documents::TaskRunWait>>,
     pub(crate) parts: temper_engine_domain_views::parts::Memory,
     pub(crate) changes_from: temper_engine_domain_views::changes_from::Memory,
+    pub(crate) decided: temper_engine_domain_views::decided::Memory,
     pub(crate) journal: Journal,
     pub(crate) journal_stop: Option<crate::JournalStop>,
     /// Store credit: sent and cumulatively answered commit numbers.
@@ -759,6 +760,7 @@ impl Domain {
             trial_waits: Map::with_capacity(crate::limits::trial_limits(limits).rows),
             parts: temper_engine_domain_views::parts::Memory::new(),
             changes_from: temper_engine_domain_views::changes_from::Memory::new(),
+            decided: temper_engine_domain_views::decided::Memory::new(),
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),

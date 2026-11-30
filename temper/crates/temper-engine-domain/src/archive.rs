@@ -1,12 +1,13 @@
 //! Temper-owned loads of durable rows outside the working set (temper/docs/design/domain/root.md, 7).
 
-use crate::boundary::{Read, Request, Work};
+use crate::boundary::{Read, Request, TaskFactsRead, Work};
 use crate::domain::Domain;
 use crate::store_route::request_load;
-use crate::{Key, Range, Record, loads};
+use crate::{CoreRange, Decision, Delivery, Key, Limits, Range, Record, domain::emit, loads};
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, requests};
 use jig_domain_tasks as tasks;
-use skein_lib::{Id, List, Queue, ReplyTo, Token};
+use skein_lib::{Env, Id, List, Queue, ReplyTo, Token};
 
 /// What a live load waiter reads, if it still reads anything.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -14,7 +15,7 @@ pub(crate) enum Waiting {
     ChangeDelegate,
     LandHolder,
     History,
-    ChangeFrom,
+    TaskFacts,
     GoalWords,
     SettingsNote,
     Document,
@@ -28,7 +29,7 @@ pub(crate) fn waiting(domain: &Domain, waiter: Token) -> Option<Waiting> {
         Some(Read::ChangeDelegate { .. }) => Some(Waiting::ChangeDelegate),
         Some(Read::LandHolder(_)) => Some(Waiting::LandHolder),
         Some(Read::History { .. }) => Some(Waiting::History),
-        Some(Read::ChangeFrom { .. }) => Some(Waiting::ChangeFrom),
+        Some(Read::TaskFacts(_)) => Some(Waiting::TaskFacts),
         Some(Read::GoalWords(_)) => Some(Waiting::GoalWords),
         Some(Read::SettingsNote { .. }) => Some(Waiting::SettingsNote),
         Some(Read::Document(_)) => Some(Waiting::Document),
@@ -80,9 +81,57 @@ pub(crate) fn settings_note_loaded(
     );
 }
 
-/// A provenance lookup is temper's own read, not an engine store load.
-pub(crate) fn change_from_loaded(domain: &mut Domain, waiter: Token, rows: Option<Box<[Record]>>) {
-    let Some(Read::ChangeFrom { task }) = take_read(domain, waiter) else { return };
+/// Coalesce archive reads by task across changes and decided documents.
+pub(crate) fn task_facts(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    decided: Option<Token>,
+) {
+    let mut pending = None;
+    for (id, read) in &domain.archive_reads {
+        if let Some(Read::TaskFacts(read)) = read
+            && read.task == task
+        {
+            pending = Some(id);
+            break;
+        }
+    }
+    if let Some(id) = pending {
+        let Some(Some(Read::TaskFacts(read))) = domain.archive_reads.get_mut(id) else {
+            unreachable!("known task facts waiter")
+        };
+        wait_for_facts(read, decided);
+        return;
+    }
+    let mut read = TaskFactsRead { task, changes: false, decided: List::with_capacity(domain.limits.people.projects) };
+    wait_for_facts(&mut read, decided);
+    match domain.archive_reads.insert(Some(Read::TaskFacts(read))) {
+        Ok(waiter) => emit(
+            decision,
+            &env.limits,
+            Delivery::Load { waiter: waiter.token(), range: Range::Core(CoreRange::TaskResult { task }), after: None },
+        ),
+        Err(refused) => {
+            let Some(Read::TaskFacts(read)) = refused else { unreachable!("refused task facts waiter") };
+            domain.work.push(Work::TaskFactsLoaded { read, row: None });
+        }
+    }
+}
+
+fn wait_for_facts(read: &mut TaskFactsRead, decided: Option<Token>) {
+    if let Some(subject) = decided {
+        if !read.decided.as_slice().contains(&subject) {
+            read.decided.push(subject).expect("one decided subject per project");
+        }
+    } else {
+        read.changes = true;
+    }
+}
+
+pub(crate) fn task_facts_loaded(domain: &mut Domain, waiter: Token, rows: Option<Box<[Record]>>) {
+    let Some(Read::TaskFacts(read)) = take_read(domain, waiter) else { return };
     domain.archive_reads.retire(Id::from_token(waiter));
     let mut row = None;
     if let Some(rows) = rows
@@ -91,7 +140,23 @@ pub(crate) fn change_from_loaded(domain: &mut Domain, waiter: Token, rows: Optio
     {
         row = Some(ended);
     }
-    domain.work.push(Work::ChangeFromLoaded { task, row });
+    domain.work.push(Work::TaskFactsLoaded { read, row });
+}
+
+pub(crate) fn task_facts_ready(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    read: TaskFactsRead,
+    row: Option<Box<tasks::TaskRecord>>,
+) {
+    if !read.decided.is_empty() {
+        domain.decided.loaded(&crate::core_limits(&domain.limits), read.task, row.as_deref());
+        crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects: read.decided }));
+    }
+    if read.changes {
+        crate::changes_from::loaded(domain, env, decision, read.task, row);
+    }
 }
 
 pub(crate) fn take_read(domain: &mut Domain, waiter: Token) -> Option<Read> {
@@ -150,7 +215,7 @@ pub(crate) fn goal_loaded(domain: &mut Domain, waiter: Token, rows: Box<[Record]
         domain.archive_reads.retire(Id::from_token(waiter));
         domain.work.push(Work::AgreedGoal(read));
     } else {
-        let range = Range::Core(crate::CoreRange::RequesterWord { task: read.key.task, position: read.position });
+        let range = Range::Core(CoreRange::RequesterWord { task: read.key.task, position: read.position });
         request_load(domain, waiter, range, None, out);
     }
 }

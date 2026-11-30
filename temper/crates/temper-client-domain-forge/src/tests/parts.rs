@@ -1,4 +1,4 @@
-//! Attention carried by task row parts (temper/docs/design/client/forge/parts.md, 3 and 5).
+//! Task and inbox row parts (temper/docs/design/client/forge/parts.md, 3 and 5).
 use super::fixtures::{chat, limits, row_part};
 use crate::parts;
 use jig_client::{Family, contract as c};
@@ -57,6 +57,65 @@ fn a_change_part_refuses_other_envelopes_and_bad_payloads() {
         Some(c::RowPart::Value(Family { family: wire::FORGE, version: UNRELATED_VERSION, bytes: encoded })),
     ] {
         assert_eq!(parts::change(&row(part)), None);
+    }
+}
+
+fn need_record() -> w::NeedPart {
+    w::NeedPart {
+        requester: Some(w::ChangeFrom { task: chat::TASK, title: b"Read the report".as_slice().into() }),
+        milestone: None,
+        goal: None,
+    }
+}
+
+fn need_entry(parts: Box<[c::RowPart]>) -> c::InboxEntry {
+    const QUESTION: u64 = 7;
+    let line = chat::line();
+    let object = c::InboxObject::Question { message: QUESTION };
+    c::InboxEntry {
+        reply: None,
+        task: c::TaskLink::Live(line.chip),
+        project: Some(line.project),
+        object,
+        activity: None,
+        at: None,
+        bound: None,
+        unread: None,
+        cursor: c::InboxCursor::Inbox { task: chat::TASK, object, at: None },
+        projects: List::with_capacity(0),
+        card: None,
+        parts: List::from_boxed(parts),
+    }
+}
+
+#[test]
+fn need_reads_the_first_forge_value_at_its_version() {
+    let part = need_record();
+    let value = row_part(part.encode(&w::CEILINGS).expect("need part"));
+    let entry = need_entry(Box::new([value, c::RowPart::Nothing]));
+    assert_eq!(parts::need(&entry), Some(part));
+}
+
+#[test]
+fn need_ignores_unavailable_parts_and_invalid_forge_values() {
+    let valid = need_record().encode(&w::CEILINGS).expect("need part");
+    let value = row_part(valid.clone());
+    for parts in [
+        Box::<[c::RowPart]>::from([]),
+        Box::new([c::RowPart::Nothing, value]),
+        Box::new([c::RowPart::Unknown]),
+        Box::new([c::RowPart::NotServed(c::NotServed { owner: c::Owner::Family(wire::FORGE) })]),
+        Box::new([c::RowPart::Failed(c::PartFailure::Unreadable)]),
+        Box::new([row_part(Box::new([]))]),
+        Box::new([row_part(bytes::concat(&[&valid, &[0]]))]),
+        Box::new([c::RowPart::Value(Family {
+            family: UNRELATED_FAMILY,
+            version: wire::CLIENT_VERSION,
+            bytes: valid.clone(),
+        })]),
+        Box::new([c::RowPart::Value(Family { family: wire::FORGE, version: UNRELATED_VERSION, bytes: valid })]),
+    ] {
+        assert_eq!(parts::need(&need_entry(parts)), None);
     }
 }
 

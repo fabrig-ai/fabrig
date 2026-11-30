@@ -467,6 +467,7 @@ impl World {
                 took: b"Small".as_slice().into(),
                 why: b"Within the landing rule.".as_slice().into(),
                 overturned: false,
+                facts: None,
             })
             .expect("bounded density fixture");
         }

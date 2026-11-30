@@ -969,7 +969,7 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::ProjectGoal(_)
             | Work::AgreedGoal(_)
             | Work::CloserReportReady { .. }
-            | Work::ChangeFromLoaded { .. }
+            | Work::TaskFactsLoaded { .. }
             | Work::ForgeSettings(_)
             | Work::PartsLoaded { .. }
             | Work::PartsFailed { .. }

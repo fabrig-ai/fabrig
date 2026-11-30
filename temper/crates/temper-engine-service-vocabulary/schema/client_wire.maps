@@ -72,6 +72,9 @@ enum ReachReason = reach::Reason { set tuple }
 record Reach = reach::Reach
 record AwayRow by hand
 record Aways = f::AwaysView { rows slice }
+record ChangeFrom = f::ChangeFrom
+record DecidedEnd = f::DecidedEnd { at via s::wall }
+record DecidedTask = f::DecidedTask
 record Decision = f::DecisionView { at via s::wall }
 record Asked = f::AskedView { at via s::wall }
 record Decisions = f::DecisionsView { rows slice, asked slice }
@@ -328,7 +331,6 @@ record LandingRound by hand
 enum LandingLeave by hand
 record PrefixGate by hand
 record PrefixJudgement = f::PrefixJudgement { gates slice }
-record ChangeFrom = f::ChangeFrom
 record TrainLanding = f::TrainLanding { ready_since via s::wall }
 record Member by hand
 enum LandingWaitFor = f::LandingWaitFor

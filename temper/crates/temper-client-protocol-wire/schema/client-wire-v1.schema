@@ -75,7 +75,10 @@ record SetAway { project: u32 on: bool until: option u64 }
 record Overturn { project: u32 number: u32 }
 record AwayRow { project: u32 since: u64 until: option u64 landed: u64 off: option u64 main: u64 = 0 }
 versioned record Aways { rows: list 1024 AwayRow }
-record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach }
+record ChangeFrom { task: u64 title: bytes 256 }
+record DecidedEnd { at: u64 done: bool }
+record DecidedTask { title: bytes 256 milestone: option ChangeFrom ended: option DecidedEnd }
+record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none }
 record Asked { number: u32 task: u64 at: u64 reach: Reach }
 versioned record Decisions { project: u32 rows: list 128 Decision asked: list 128 Asked cut: bool }
 enum OverturnRefusal { already, unknown }
@@ -453,7 +456,6 @@ record RefusedGate { gate: u64 }
 enum LandingLeave { conflict, head_moved: MovedHead, cancelled, held, refused: RefusedGate, failed: FailedGate, blamed: BlamedGate }
 record PrefixGate { number: u64 blocking: bool verdict: Ci }
 record PrefixJudgement { prefix: fixed 32 verdict: Ci gates: list 64 PrefixGate }
-record ChangeFrom { task: u64 title: bytes 256 }
 record TrainLanding { task: u64 member: u64 round: u16 step: LandingStep title: bytes 256 ready_since: u64 probe: option fixed 32 goal: option ChangeFrom chat: option ChangeFrom milestone: option ChangeFrom }
 record Member { change: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 pull: option Pull base: option fixed 32 candidate: option fixed 32 landed: option fixed 32 gates: list 8 GateProof head: option fixed 32 left: option LandingLeave judgement: option PrefixJudgement }
 enum LandingWaitFor { nothing, release, ready, turn, prepare, prefixes, open, close, delete, post, run, receipt, judgement, merge, record, ancestry, read, room }
@@ -512,6 +514,7 @@ versioned record ChatPart { document: option bytes 512 }
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none }
 versioned record ChangePart { attention: option Attention }
+versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom }
 
 enum GateKind { review, approval, check }
 enum Verdict { none, pending, approved, changes }

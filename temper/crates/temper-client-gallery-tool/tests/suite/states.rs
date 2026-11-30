@@ -1761,7 +1761,8 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "rail-person-menu",
-        heading: "tally",
+        // The headline counts the scoped needs delivery (temper/docs/design/client/pages/home.md, 1.1).
+        heading: "Two things need you.",
         parts: &[
             Part::Named { role: Role::Menu, name: "Robin" },
             Part::Named { role: Role::MenuItem, name: "Accounts" },
@@ -1770,7 +1771,8 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "rail-new-menu",
-        heading: "factory",
+        // The project's needs watch answered empty (temper/docs/design/client/pages/home.md, 1.1).
+        heading: "Nothing needs you.",
         parts: &[
             Part::Named { role: Role::Menu, name: "New draft or change" },
             Part::Named { role: Role::MenuItem, name: "Ask temper" },

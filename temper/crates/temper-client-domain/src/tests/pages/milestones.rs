@@ -339,6 +339,25 @@ fn home_rows_hide_old_milestones_and_keep_unknown_and_undrawn_goals() {
 }
 
 #[test]
+fn an_unchanged_milestone_ages_out_of_the_drawing() {
+    // The drawing's seven-day window includes its oldest instant (milestone.md, 1).
+    const WEEK: u64 = 7 * DAY;
+    let limits = limits();
+    let root = crate::unlinked(&limits, f::SEED);
+    let mut reads = Milestones::new(&mut 31);
+    let me = me();
+    let mut out = Queue::uncapped();
+    reads.configure(Some(&me), PROJECT, root.client(), &limits, WALL, &mut out);
+    let mut ended = done(M);
+    ended.ended_at = Some(Wall::from_nanos(WALL.as_nanos() - WEEK));
+    reads.told(&Told::Page { handle: reads.ended, page: page(&[ended], false) }, root.client(), &mut out);
+    for (wall, drawn) in [(WALL, true), (Wall::from_nanos(WALL.as_nanos() + 1), false)] {
+        reads.configure(Some(&me), PROJECT, root.client(), &limits, wall, &mut out);
+        assert_eq!(reads.milestone(M).is_some(), drawn, "seven-day drawing at {wall:?}");
+    }
+}
+
+#[test]
 fn milestones_read_the_query_and_keep_it_across_the_four_pages() {
     let root = crate::unlinked(&limits(), f::SEED);
     let mut next = 31;

@@ -105,8 +105,13 @@ fn every_open_row_counts_even_when_only_eight_cards_are_read() {
         ] {
             let root = f::groups::at(&questions, &findings, &[], cut, address);
             let inbox = root.pages().inbox().unwrap();
-            assert_eq!(inbox.rows.len(), 29);
-            assert_eq!(inbox.cards.len(), 8);
+            if let Address::Home { .. } = root.pages().address() {
+                assert_eq!(inbox.rows.len(), home_limits().client.domain.rows);
+                assert_eq!(inbox.cards.len(), home_limits().client.domain.rows);
+            } else {
+                assert_eq!(inbox.rows.len(), 29);
+                assert_eq!(inbox.cards.len(), 8);
+            }
             for card in &inbox.cards {
                 assert!(card.page.is_some());
             }
@@ -943,8 +948,8 @@ const QUESTIONS: [c::ObjectKey; 7] = [
     c::ObjectKey::Question { task: f::INBOX_TASK, message: 6 },
     c::ObjectKey::Question { task: f::INBOX_TASK, message: 7 },
 ];
-fn everyday(beginning: bool, objects: &[c::ObjectKey], cut: bool, read: bool) -> d::Domain {
-    home_with_needs(forge_rows(true), !beginning, true, Some(NeedsFixture { objects, cut, read, decided: true })).0
+fn everyday(beginning: bool, objects: &[c::ObjectKey], delivered: bool) -> d::Domain {
+    home_with_needs(forge_rows(true), !beginning, true, Some(NeedsFixture { objects, delivered, decided: true })).0
 }
 fn inbox_act() -> d::pages::Act {
     d::pages::Act::Go {
@@ -967,25 +972,23 @@ fn section_styles(tree: &skein_ui::Tree) -> Box<[skein_ui::Style]> {
     clippy::disallowed_methods,
     reason = "test fixtures and assertions inspect semantic nodes and public event deliveries"
 )]
-fn everyday_headlines_count_known_needs_and_mark_cut_reads() {
+fn everyday_headlines_count_known_needs() {
     let questions: Box<[_]> = (1..=11).map(|message| c::ObjectKey::Question { task: f::INBOX_TASK, message }).collect();
-    for (objects, cut, headline) in [
-        (&QUESTIONS[..0], false, "Nothing needs you."),
-        (&QUESTIONS[..1], false, "One thing needs you."),
-        (&questions[..2], false, "Two things need you."),
-        (&questions[..3], false, "Three things need you."),
-        (&questions[..4], false, "Four things need you."),
-        (&questions[..5], false, "Five things need you."),
-        (&questions[..6], false, "Six things need you."),
-        (&questions[..7], false, "Seven things need you."),
-        (&questions[..8], false, "Eight things need you."),
-        (&questions[..9], false, "Nine things need you."),
-        (&questions[..10], false, "10 things need you."),
-        (&questions[..11], false, "11 things need you."),
-        (&QUESTIONS[..1], true, "1+ things need you."),
-        (&QUESTIONS[..3], true, "3+ things need you."),
+    for (objects, headline) in [
+        (&QUESTIONS[..0], "Nothing needs you."),
+        (&QUESTIONS[..1], "One thing needs you."),
+        (&questions[..2], "Two things need you."),
+        (&questions[..3], "Three things need you."),
+        (&questions[..4], "Four things need you."),
+        (&questions[..5], "Five things need you."),
+        (&questions[..6], "Six things need you."),
+        (&questions[..7], "Seven things need you."),
+        (&questions[..8], "Eight things need you."),
+        (&questions[..9], "Nine things need you."),
+        (&questions[..10], "10 things need you."),
+        (&questions[..11], "11 things need you."),
     ] {
-        let root = everyday(false, objects, cut, true);
+        let root = everyday(false, objects, true);
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
             main_find(view.tree(), Role::Heading { level: 1 }, headline.as_bytes());
             let styles = section_styles(view.tree());
@@ -1003,7 +1006,7 @@ fn everyday_headlines_count_known_needs_and_mark_cut_reads() {
 fn first_need_keeps_card_order_navigation_and_terminal_words() {
     use d::forge::{approvals::ApprovalSet, forges::Kind};
     for beginning in [false, true] {
-        let root = everyday(beginning, &[PARSED], false, true);
+        let root = everyday(beginning, &[PARSED], true);
         for (mut view, browser) in [(f::page_view(&root), false), (f::browser_page_view(&root), true)] {
             let nodes = main_nodes(view.tree());
             assert_eq!(
@@ -1047,7 +1050,7 @@ fn first_need_keeps_card_order_navigation_and_terminal_words() {
         (Kind::GitHub, [].as_slice(), "Review on GitHub ↗"),
         (Kind::GitHub, [1].as_slice(), "Sign off on GitHub ↗"),
     ] {
-        let mut root = everyday(false, &[], false, true);
+        let mut root = everyday(false, &[], true);
         let row = d::forge::approvals::Row {
             kind,
             sets: sets.iter().map(|number| ApprovalSet { number: *number, name: b"core".as_slice().into() }).collect(),
@@ -1063,7 +1066,7 @@ fn first_need_keeps_card_order_navigation_and_terminal_words() {
 }
 #[test]
 fn unread_need_waits_in_both_shells_and_keeps_unknown_headline() {
-    let root = everyday(false, &QUESTIONS[..1], false, false);
+    let root = everyday(false, &QUESTIONS[..1], false);
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         main_find(view.tree(), Role::Heading { level: 1 }, b"Shop");
         assert!(!section_styles(view.tree()).contains(&crate::look::HOME_NEEDS));
@@ -1073,7 +1076,7 @@ fn unread_need_waits_in_both_shells_and_keeps_unknown_headline() {
 #[expect(clippy::disallowed_methods, clippy::disallowed_macros, reason = "the table inspects card counts and actions")]
 fn additional_needs_stop_at_three_and_link_to_the_project() {
     for (count, more) in [(1, None), (3, None), (4, Some("One more")), (5, Some("Two more")), (7, Some("Four more"))] {
-        let root = everyday(false, &QUESTIONS[..count], false, true);
+        let root = everyday(false, &QUESTIONS[..count], true);
         for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
             let region = styled(view.tree(), crate::look::HOME_NEEDS);
             let nodes = subtree(view.tree(), region.id);
@@ -1106,7 +1109,7 @@ fn nonquestion_need_keeps_its_kind_and_deciding_act() {
             "Accept",
         ),
     ] {
-        let root = everyday(false, &[object], false, true);
+        let root = everyday(false, &[object], true);
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
             contains(&f::main_text(view.tree()), kind);
             main_find(view.tree(), Role::Button, action.as_bytes());
@@ -1164,7 +1167,7 @@ fn home_chats(chats: ChatFixture) -> d::Domain {
         forge_rows(true),
         true,
         true,
-        Some(NeedsFixture { objects: &[], cut: false, read: true, decided: true }),
+        Some(NeedsFixture { objects: &[], delivered: true, decided: true }),
         Some(chats),
     )
     .0
@@ -1280,7 +1283,7 @@ fn sections_are_hidden_while_to_begin_shows() {
                 forge_rows(true),
                 false,
                 false,
-                Some(NeedsFixture { objects, cut: false, read: true, decided: true }),
+                Some(NeedsFixture { objects, delivered: true, decided: true }),
                 Some(chat_fixture(chats_count, 0, false, false)),
             )
             .0;
@@ -1326,7 +1329,7 @@ fn sections_are_hidden_while_to_begin_shows() {
 
 #[test]
 fn read_need_without_a_title_links_by_task_number() {
-    let root = everyday(false, &QUESTIONS[6..], false, true);
+    let root = everyday(false, &QUESTIONS[6..], true);
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         assert_action(
             &mut view,
@@ -1346,7 +1349,7 @@ fn read_need_without_a_title_links_by_task_number() {
 fn ask_line_reads_back_types_and_sends_on_both_homes() {
     for address in [Address::Home { project: f::PROJECT }, Address::AllHome] {
         for words in [b"".as_slice(), b"What landed?"] {
-            let mut root = everyday(false, &[], false, true);
+            let mut root = everyday(false, &[], true);
             if address == Address::AllHome {
                 drive(
                     &mut root,
@@ -1369,7 +1372,7 @@ fn ask_line_reads_back_types_and_sends_on_both_homes() {
             assert!(parts.last().unwrap().styles.as_slice().contains(&crate::look::ASK_LINE));
         }
     }
-    let root = everyday(true, &[], false, true);
+    let root = everyday(true, &[], true);
     assert!(f::find(f::browser_page_view(&root).tree(), Role::TextField, b"Ask temper").is_none());
 }
 
@@ -1407,7 +1410,7 @@ fn home_skipped_project_draws_the_everyday_intro() {
         forge_rows(true),
         false,
         false,
-        Some(NeedsFixture { objects: &[], cut: false, read: true, decided: true }),
+        Some(NeedsFixture { objects: &[], delivered: true, decided: true }),
         None,
         Some(&[f::PROJECT]),
         true,
@@ -1718,7 +1721,7 @@ fn status_home(parts: w::ProjectStatus, answered: bool, beginning: bool, goals: 
         forge_rows(true),
         !beginning,
         !beginning,
-        Some(NeedsFixture { objects: &[], cut: false, read: true, decided: true }),
+        Some(NeedsFixture { objects: &[], delivered: true, decided: true }),
         None,
         Some(&[]),
         true,
@@ -1802,19 +1805,77 @@ fn the_headline_counts_what_landed() {
     }
 }
 #[test]
-fn the_headline_is_as_now_until_status_is_shown() {
-    for root in
-        [Box::new(everyday(false, &[], false, true)), Box::new(status_home(status_parts(), false, false, false))]
-    {
-        for browser in [false, true] {
-            let view = status_view(&root, browser);
-            main_find(view.tree(), Role::Heading { level: 1 }, b"Nothing needs you.");
-            let text = f::main_text(view.tree());
-            absent(&text, "you last looked");
-            absent(&text, "Landing:");
-        }
+fn the_headline_counts_needs_without_a_status_document() {
+    needs_alone(&everyday(false, &[], true));
+}
+
+fn needs_alone(root: &d::Domain) {
+    for browser in [false, true] {
+        let view = status_view(root, browser);
+        main_find(view.tree(), Role::Heading { level: 1 }, b"Nothing needs you.");
+        let text = f::main_text(view.tree());
+        absent(&text, "you last looked");
+        absent(&text, "Landing:");
+        no_brief_prose(&view);
     }
 }
+#[test]
+fn home_draws_the_first_sitting_before_or_after_the_look_answers() {
+    use f::home::{answer_status_look, deliver_status, home_status_entry};
+    let (mut root, watch, attempt) = home_status_entry();
+    needs_alone(&root);
+    let mut status = status_parts();
+    deliver_status(&mut root, watch, &status);
+    let first = home_drawings(&root);
+    for text in &first {
+        contains(text, "you last looked 9 hours ago");
+        contains(text, "Two pieces of work landed since you last looked. Nothing needs you.");
+        contains(text, "Landing: 3 queued");
+    }
+
+    let (mut answered, second_watch, second_attempt) = home_status_entry();
+    answer_status_look(&mut answered, second_attempt);
+    needs_alone(&answered);
+    deliver_status(&mut answered, second_watch, &status);
+    same_home_drawings(&answered, &first, "answer before the delivery");
+
+    answer_status_look(&mut root, attempt);
+    same_home_drawings(&root, &first, "answer after the delivery");
+    status.previous = Some(STATUS_NOW);
+    status.seen = status.landed;
+    status.seen_main = status.main;
+    deliver_status(&mut root, watch, &status);
+    same_home_drawings(&root, &first, "only the sitting in the document moved");
+
+    status.main += 1;
+    status.queued = 2;
+    status.last_main = Some(STATUS_NOW - STATUS_MINUTE);
+    deliver_status(&mut root, watch, &status);
+    for text in home_drawings(&root) {
+        contains(&text, "Three pieces of work landed since you last looked. Nothing needs you.");
+        contains(&text, "Landing: 2 queued · last landed 1 min ago");
+    }
+
+    // A brief with no main count can only be new by the first sitting's time.
+    status.brief = brief_parts(0, BRIEF_LEDE, STATUS_NOW - STATUS_MINUTE).brief;
+    deliver_status(&mut root, watch, &status);
+    for text in home_drawings(&root) {
+        contains(&text, BRIEF_SENTENCE);
+        contains(&text, BRIEF_LEDE);
+        contains(&text, "Written by the status agent at Sun 23:59");
+    }
+    for (mut root, watch, end) in [
+        (Box::new(root), watch, c::WatchEnd::SubjectEnded),
+        (Box::new(answered), second_watch, c::WatchEnd::NotAllowed),
+    ] {
+        drive(
+            &mut root,
+            d::Event::Client { event: jig_client::Event::Up { up: jig_client::Up::WatchEnded { watch, end } } },
+        );
+        needs_alone(&root);
+    }
+}
+
 #[test]
 fn the_foot_says_what_is_queued() {
     for (queued, last, red, branch, expected) in [
@@ -1945,9 +2006,59 @@ fn home_cards_prefix_the_milestone_and_goal() {
 }
 
 #[test]
+fn project_home_from_lines_use_the_need_parts_and_the_person_requester() {
+    use w::Record;
+    const MILESTONE: u64 = 700;
+    const GOAL: u64 = 701;
+    const REQUESTER: u64 = 702;
+    let mut page = WatchedHome::new(4);
+    let mut part = w::NeedPart {
+        requester: None,
+        milestone: Some(w::ChangeFrom { task: MILESTONE, title: b"Store shape".as_slice().into() }),
+        goal: Some(w::ChangeFrom { task: GOAL, title: b"S7 task logs".as_slice().into() }),
+    };
+    let c::ReadValue::Question(mut question) = f::home::home_need_page(QUESTIONS[0]) else {
+        panic!("question fixture")
+    };
+    question.task.title = f::task::document_words(b"Keep task history");
+    let question = f::home::need_row(QUESTIONS[0], c::ReadValue::Question(question));
+    let mut person = f::needs::person();
+    person.requester = c::Requester::Task(REQUESTER);
+    person.contract = c::TaskContractDocument::Report { words: 4096 };
+    let person_task = person.task.task;
+    let person = f::home::need_row(c::ObjectKey::PersonTask(person_task), c::ReadValue::PersonTask(Box::new(person)));
+    let mut draw = |mut row: c::InboxEntry, part: &w::NeedPart, from: &str, milestone: bool| {
+        row.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: part.encode(&w::CEILINGS).unwrap(),
+        })]));
+        assert!(page.deliver(page.needs, List::from_boxed(Box::new([row])), 1).is_empty());
+        let mut view = f::browser_page_view(&page.root);
+        let line = styled(view.tree(), crate::look::NEED_FROM);
+        contains(&f::nodes_text(subtree(view.tree(), line.id)), from);
+        if milestone {
+            assert_action(
+                &mut view,
+                Role::Link,
+                b"Store shape",
+                d::pages::Act::Go { address: Address::Task { task: MILESTONE } },
+            );
+        } else {
+            absent(&f::nodes_text(subtree(view.tree(), line.id)), "Store shape");
+        }
+    };
+    draw(question, &part, "Store shape › S7 task logs › Keep task history", true);
+    part.requester = Some(w::ChangeFrom { task: REQUESTER, title: b"Review records".as_slice().into() });
+    draw(person.clone(), &part, "Store shape › S7 task logs › Review records", true);
+    part.goal.as_mut().unwrap().task = person_task;
+    draw(person, &part, "Review records", false);
+}
+
+#[test]
 fn parsed_home_card_prints_choices_and_opens_needs_for_words() {
     use d::pages::needs::Act as N;
-    let root = everyday(false, &[PARSED, QUESTIONS[0]], false, true);
+    let root = everyday(false, &[PARSED, QUESTIONS[0]], true);
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         main_find(view.tree(), Role::Paragraph, b"Which license?");
         assert_eq!(styled(view.tree(), crate::look::RECOMMENDED).name.as_deref(), Some(b"MIT".as_slice()));
@@ -1983,7 +2094,7 @@ fn parsed_home_card_prints_choices_and_opens_needs_for_words() {
 #[expect(clippy::disallowed_methods, reason = "test assertions inspect semantic subtrees and public action deliveries")]
 fn home_answered_lines_precede_card_count_falls_and_undo_restores_it() {
     use d::pages::needs::Act as N;
-    let mut root = everyday(false, &[PARSED, QUESTIONS[0]], false, true);
+    let mut root = everyday(false, &[PARSED, QUESTIONS[0]], true);
     needs_act(&mut root, N::Choose { object: PARSED, words: b"MIT".as_slice().into() });
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         main_find(view.tree(), Role::Heading { level: 1 }, b"One thing needs you.");
@@ -2005,7 +2116,7 @@ fn home_answered_lines_precede_card_count_falls_and_undo_restores_it() {
 #[expect(clippy::disallowed_methods, reason = "test assertions inspect semantic subtrees and public action deliveries")]
 fn home_answered_window_expires_and_sets_the_next_change() {
     use d::pages::needs::{ANSWERED_ON_HOME, Act as N};
-    let mut root = everyday(false, &[PARSED, QUESTIONS[0]], false, true);
+    let mut root = everyday(false, &[PARSED, QUESTIONS[0]], true);
     needs_act(&mut root, N::Choose { object: PARSED, words: b"MIT".as_slice().into() });
     let end = skein_lib::Wall::from_nanos(f::NOW.as_nanos().checked_add(ANSWERED_ON_HOME.as_nanos()).unwrap());
     for browser in [false, true] {
@@ -2020,7 +2131,7 @@ fn home_answered_window_expires_and_sets_the_next_change() {
 #[test]
 fn later_home_card_keeps_its_card_and_meta() {
     use d::pages::needs::Act as N;
-    let mut root = everyday(false, &[PARSED, QUESTIONS[0]], false, true);
+    let mut root = everyday(false, &[PARSED, QUESTIONS[0]], true);
     needs_act(&mut root, N::Later { object: PARSED });
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         let mut last = None;
@@ -2038,7 +2149,7 @@ fn later_home_card_keeps_its_card_and_meta() {
 #[test]
 fn phone_cards_keep_recommended_act_and_more() {
     for objects in [&[PARSED][..], &[PARSED, QUESTIONS[0]][..]] {
-        let root = everyday(false, objects, false, true);
+        let root = everyday(false, objects, true);
         let mut view = f::browser_page_view(&root);
         let card = styled(view.tree(), crate::look::NEED_CARD);
         let nodes = subtree(view.tree(), card.id);
@@ -2063,7 +2174,7 @@ fn phone_cards_keep_recommended_act_and_more() {
 #[expect(clippy::disallowed_methods, reason = "test assertions inspect semantic subtrees and public action deliveries")]
 fn home_refusal_reopens_the_card_with_the_engines_words() {
     use d::pages::needs::{Act as N, HOLD};
-    let mut root = everyday(false, &[PARSED], false, true);
+    let mut root = everyday(false, &[PARSED], true);
     needs_act(&mut root, N::Choose { object: PARSED, words: b"MIT".as_slice().into() });
     let env = skein_lib::Env { now: skein_lib::Time::ZERO.saturating_add(HOLD), wall: f::NOW, limits: home_limits() };
     let mut out = Queue::uncapped();
@@ -2117,7 +2228,7 @@ fn home_funds_and_proposal_keep_decisions_confirmation_and_short_lines() {
     for (object, name, kind) in
         [(proposal, b"Accept".as_slice(), c::ActKind::Accept), (funds, b"Release", c::ActKind::Release)]
     {
-        let mut root = everyday(false, &[object], false, true);
+        let mut root = everyday(false, &[object], true);
         for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
             let button = main_find(view.tree(), Role::Button, name);
             let Some(d::Action::Pages(action @ d::pages::Act::Decide { act, .. })) =
@@ -2137,7 +2248,7 @@ fn home_funds_and_proposal_keep_decisions_confirmation_and_short_lines() {
             drive(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::Cancel) });
         }
     }
-    let root = everyday(false, &[PARSED, funds], false, true);
+    let root = everyday(false, &[PARSED, funds], true);
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         main_find(view.tree(), Role::Paragraph, b"31 of 40 used.");
     }
@@ -2178,8 +2289,7 @@ fn home_goals(live: usize, ended: usize, beginning: bool) -> d::Domain {
         !beginning,
         Some(NeedsFixture {
             objects: &[c::ObjectKey::Question { task: 9, message: 1 }],
-            cut: false,
-            read: true,
+            delivered: true,
             decided: true,
         }),
         Some(chat_fixture(1, 0, false, false)),
@@ -2416,61 +2526,18 @@ fn home_delivery(root: &mut d::Domain, limits: &d::Limits, watch: Token, value: 
     )
 }
 
-fn home_needs_reads(out: &Queue<d::Request>) -> List<Token> {
-    let mut tokens = List::uncapped();
+fn no_inbox_reads(out: &Queue<d::Request>) {
     for request in out {
         if let d::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down:
-                        jig_client::Down::Read {
-                            read,
-                            what: jig_client::Readable::Jig(c::Read::Inbox { group, project, after, .. }),
-                        },
+                    down: jig_client::Down::Read { what: jig_client::Readable::Jig(c::Read::Inbox { .. }), .. },
                 },
         } = request
-            && *group == c::InboxReadGroup::Needs
         {
-            assert_eq!(*project, Some(f::PROJECT), "Home reads needs filtered by its project");
-            assert_eq!(*after, None, "a refresh or retry starts at the first page");
-            tokens.push(*read).unwrap();
+            panic!("Home and Work read no needs page");
         }
     }
-    assert!(!tokens.is_empty(), "the turn must ask for needs");
-    tokens
-}
-
-fn end_home_needs_reads(
-    root: &mut d::Domain,
-    limits: &d::Limits,
-    out: &mut Queue<d::Request>,
-    result: jig_client::Readout,
-) {
-    let tokens = home_needs_reads(out);
-    let mut rest = Queue::uncapped();
-    while let Some(request) = out.pop() {
-        if let d::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Read { read, .. } },
-        } = &request
-            && tokens.as_slice().contains(read)
-        {
-            let mut more = f::milestones::event(
-                root,
-                limits,
-                d::Event::Client {
-                    event: jig_client::Event::Up {
-                        up: jig_client::Up::ReadDone { read: *read, result: result.clone() },
-                    },
-                },
-            );
-            while let Some(request) = more.pop() {
-                rest.push(request);
-            }
-        } else {
-            rest.push(request);
-        }
-    }
-    *out = rest;
 }
 
 fn home_drawings(root: &d::Domain) -> [Box<[u8]>; 2] {
@@ -2612,7 +2679,7 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
         rest.push(request);
     }
     let objects: Box<[_]> = (1..=4).map(|message| c::ObjectKey::Question { task: f::INBOX_TASK, message }).collect();
-    let needs = NeedsFixture { objects: &objects, cut: false, read: true, decided: true };
+    let needs = NeedsFixture { objects: &objects, delivered: true, decided: true };
     let mut parts = status_parts();
     parts.main = parts.seen_main.saturating_add(15);
     parts.landed = parts.main;
@@ -2657,20 +2724,9 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
     assert_eq!(root.pages().inbox().unwrap().rows.len(), 4);
     assert_eq!(root.pages().inbox().unwrap().needs().filter(|card| card.page.is_some()).count(), 4);
 
-    for (failure, turn) in [
-        (jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)), "needs answered busy"),
-        (jig_client::Readout::Limit, "needs answered limited"),
-    ] {
-        let mut out = home_delivery(&mut root, &limits, inbox_watch, inbox.clone());
-        same_home_drawings(&root, &first, "inbox delivered, needs pending");
-        end_home_needs_reads(&mut root, &limits, &mut out, failure);
-        settle_home(&mut root, &mut out, Some(&needs), None, Some(&status));
-        same_home_drawings(&root, &first, turn);
-        let mut out = home_delivery(&mut root, &limits, inbox_watch, inbox.clone());
-        let _reads = home_needs_reads(&out);
-        settle_home(&mut root, &mut out, Some(&needs), None, Some(&status));
-        same_home_drawings(&root, &first, "needs answered whole");
-    }
+    let out = home_delivery(&mut root, &limits, inbox_watch, inbox.clone());
+    no_inbox_reads(&out);
+    same_home_drawings(&root, &first, "rail delivery asks nothing of the project needs");
     for (watch, rows, turn) in [
         (goals_watch, goals.as_slice(), "goals' busy parts"),
         (listed, core::slice::from_ref(&milestone), "milestone's busy part"),
@@ -2683,12 +2739,10 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
         }
     }
 
-    // All three refreshes overlap; restore milestone, then goals, then needs, the reverse order.
-    let mut out = home_delivery(&mut root, &limits, inbox_watch, inbox.clone());
-    same_home_drawings(&root, &first, "together: inbox pending");
-    end_home_needs_reads(&mut root, &limits, &mut out, jig_client::Readout::Limit);
-    settle_home(&mut root, &mut out, Some(&needs), None, Some(&status));
-    same_home_drawings(&root, &first, "together: needs limited");
+    // Both part refreshes overlap with the rail delivery.
+    let out = home_delivery(&mut root, &limits, inbox_watch, inbox.clone());
+    no_inbox_reads(&out);
+    same_home_drawings(&root, &first, "together: rail delivered");
     for (watch, rows) in [(goals_watch, goals.as_slice()), (listed, core::slice::from_ref(&milestone))] {
         let mut out = f::milestones::live(&mut root, &limits, watch, &busy_home_parts(rows), false);
         settle_home(&mut root, &mut out, Some(&needs), None, Some(&status));
@@ -2699,27 +2753,9 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
         settle_home(&mut root, &mut out, Some(&needs), None, Some(&status));
         same_home_drawings(&root, &first, "together: parts restored in reverse order");
     }
-    let mut out = home_delivery(&mut root, &limits, inbox_watch, inbox.clone());
-    let _reads = home_needs_reads(&out);
-    settle_home(&mut root, &mut out, Some(&needs), None, Some(&status));
-    same_home_drawings(&root, &first, "together: needs restored last");
-
-    let mut out = home_delivery(&mut root, &limits, inbox_watch, inbox);
-    end_home_needs_reads(
-        &mut root,
-        &limits,
-        &mut out,
-        jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)),
-    );
-    settle_home(&mut root, &mut out, Some(&needs), None, Some(&status));
-    same_home_drawings(&root, &first, "retry: busy needs");
-    let due = d::pages::next_deadline(root.pages()).expect("busy needs schedule a retry");
-    let mut out = Queue::uncapped();
-    d::fire(&mut root, &skein_lib::Env { now: due, wall: f::NOW, limits }, &mut out);
-    let _reads = home_needs_reads(&out);
-    same_home_drawings(&root, &first, "retry deadline: needs pending");
-    settle_home(&mut root, &mut out, Some(&needs), None, Some(&status));
-    same_home_drawings(&root, &first, "retry answered whole");
+    let out = home_delivery(&mut root, &limits, inbox_watch, inbox);
+    no_inbox_reads(&out);
+    same_home_drawings(&root, &first, "together: rail delivered last");
 }
 
 #[test]
@@ -2856,10 +2892,10 @@ fn no_brief_prose(view: &crate::View) {
 }
 
 #[test]
-fn a_brief_above_seen_says_its_words() {
+fn a_brief_above_seen_says_its_words_before_the_look_answers() {
     let mut parts = brief_parts(2, BRIEF_LEDE, STATUS_NOW);
     parts.unpaid = true;
-    let root = status_home(parts, true, false, false);
+    let root = status_home(parts, false, false, false);
     for browser in [false, true] {
         let view = status_view(&root, browser);
         absent(&f::main_text(view.tree()), "No brief: no account pays for your work here.");
@@ -2913,10 +2949,10 @@ fn an_old_brief_with_new_landings_uses_the_computed_words() {
 }
 
 #[test]
-fn unpaid_without_a_new_brief_links_accounts_in_the_lede() {
+fn unpaid_without_a_new_brief_links_accounts_before_the_look_answers() {
     for mut parts in [status_parts(), brief_parts(1, BRIEF_LEDE, STATUS_NOW - 10 * 60 * STATUS_MINUTE)] {
         parts.unpaid = true;
-        let root = status_home(parts, true, false, false);
+        let root = status_home(parts, false, false, false);
         for browser in [false, true] {
             let mut view = status_view(&root, browser);
             main_find(
@@ -2946,13 +2982,9 @@ fn unpaid_without_a_new_brief_links_accounts_in_the_lede() {
 
 #[test]
 fn no_brief_no_lede_no_byline() {
-    for root in [
-        Box::new(status_home(status_parts(), true, false, false)),
-        Box::new(status_home(brief_parts(2, BRIEF_LEDE, STATUS_NOW), false, false, false)),
-    ] {
-        for browser in [false, true] {
-            no_brief_prose(&status_view(&root, browser));
-        }
+    let root = status_home(status_parts(), true, false, false);
+    for browser in [false, true] {
+        no_brief_prose(&status_view(&root, browser));
     }
 }
 
@@ -3457,12 +3489,7 @@ fn spell_intro_without_decisions_uses_the_needs_sentence() {
 #[test]
 fn needs_head_is_still_during_the_spell_with_or_without_decisions() {
     for rows in [0, 1] {
-        for (spell, cut, heading) in [
-            (true, false, "Still needs you · 2"),
-            (true, true, "Still needs you · 2+"),
-            (false, false, "Needs you · 2"),
-            (false, true, "Needs you · 2+"),
-        ] {
+        for (spell, heading) in [(true, "Still needs you · 2"), (false, "Needs you · 2")] {
             let mut away = away_fixture(rows);
             if !spell {
                 away.spell = None;
@@ -3470,7 +3497,7 @@ fn needs_head_is_still_during_the_spell_with_or_without_decisions() {
             let root = away_home_with_needs(
                 away,
                 false,
-                NeedsFixture { objects: &QUESTIONS[..2], cut, read: true, decided: true },
+                NeedsFixture { objects: &QUESTIONS[..2], delivered: true, decided: true },
                 status_parts(),
             );
             for browser in [false, true] {
@@ -3627,13 +3654,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
         }
     }
     assert!(delivered, "findings watch for {address:?}: {opening:?}");
-    settle_home(
-        &mut root,
-        &mut opening,
-        Some(&NeedsFixture { objects, cut: false, read: true, decided: true }),
-        None,
-        None,
-    );
+    settle_home(&mut root, &mut opening, Some(&NeedsFixture { objects, delivered: true, decided: true }), None, None);
     root
 }
 
@@ -3759,7 +3780,8 @@ fn limits_goes_to_settings() {
 #[test]
 fn decided_row_names_its_tasks_milestone() {
     let mut away = away_fixture(1);
-    away.lineage = super::needs::milestone_task(false).lineage_chips;
+    away.rows.get_mut(0).unwrap().facts.as_mut().unwrap().milestone =
+        Some(w::ChangeFrom { task: 700, title: b"Store shape".as_slice().into() });
     let root = default_away(away);
     for browser in [false, true] {
         let view = status_view(&root, browser);
@@ -3838,29 +3860,37 @@ fn a_row_says_title_and_clock() {
     }
 }
 #[test]
-fn an_unread_task_says_task_n() {
+fn a_row_without_facts_shows_task_number_and_no_action() {
     let mut away = away_fixture(1);
-    away.state = d::pages::decided::DecisionTask::Unknown;
+    let row = away.rows.get_mut(0).unwrap();
+    row.facts = None;
+    row.overturned = true;
     let root = default_away(away);
-    contains(&f::main_text(status_view(&root, true).tree()), "Task 99 · Sun 23:05");
+    for browser in [false, true] {
+        let view = status_view(&root, browser);
+        let row = styled(view.tree(), crate::look::DECISION);
+        let nodes = subtree(view.tree(), row.id);
+        contains(&f::nodes_text(nodes), "Task 99 · Sun 23:05");
+        for node in nodes {
+            assert!(!node.styles.as_slice().contains(&crate::look::DECISION_LATE));
+        }
+        assert!(f::find(view.tree(), Role::Button, b"Overturn").is_none());
+    }
 }
-fn assert_decision_end(state: d::pages::decided::DecisionTask, overturned: bool, late: &str) {
+fn assert_decision_end(ended: Option<w::DecidedEnd>, overturned: bool, late: &str) {
     let mut away = away_fixture(1);
-    away.state = state;
-    let mut row = away.rows.get(0).unwrap().clone();
+    let row = away.rows.get_mut(0).unwrap();
+    let landed = match &ended {
+        Some(ended) => ended.done,
+        None => false,
+    };
+    row.facts.as_mut().unwrap().ended = ended;
     row.overturned = overturned;
-    *away.rows.get_mut(0).unwrap() = row;
     let root = default_away(away);
     for browser in [false, true] {
         let view = status_view(&root, browser);
         let node = styled(view.tree(), crate::look::DECISION_LATE);
         assert_eq!(node.name.as_deref(), Some(late.as_bytes()));
-        let landed = match state {
-            d::pages::decided::DecisionTask::Done(_) => true,
-            d::pages::decided::DecisionTask::Ended(_)
-            | d::pages::decided::DecisionTask::Live
-            | d::pages::decided::DecisionTask::Unknown => false,
-        };
         assert_eq!(node.styles.as_slice().contains(&crate::look::DECISION_LANDED), landed);
         if !browser {
             let print = printed(&view);
@@ -3880,7 +3910,7 @@ fn done_says_landed() {
     for (at, late) in
         [(STATUS_NOW, "landed 00:00"), (STATUS_NOW - (24 * 60 + 4 * 60 + 59) * STATUS_MINUTE, "landed Sat 19:01")]
     {
-        assert_decision_end(d::pages::decided::DecisionTask::Done(skein_lib::Wall::from_nanos(at)), false, late);
+        assert_decision_end(Some(w::DecidedEnd { at, done: true }), false, late);
     }
 }
 #[test]
@@ -3888,20 +3918,16 @@ fn ended_says_ended() {
     for (at, late) in
         [(STATUS_NOW, "ended 00:00"), (STATUS_NOW - (24 * 60 + 2 * 60 + 38) * STATUS_MINUTE, "ended Sat 21:22")]
     {
-        assert_decision_end(d::pages::decided::DecisionTask::Ended(skein_lib::Wall::from_nanos(at)), false, late);
+        assert_decision_end(Some(w::DecidedEnd { at, done: false }), false, late);
     }
 }
 #[test]
 fn overturned_says_it_asks_again_and_strikes_took() {
-    assert_decision_end(d::pages::decided::DecisionTask::Live, true, "Overturned: it asks you again");
+    assert_decision_end(None, true, "Overturned: it asks you again");
 }
 #[test]
 fn ended_and_overturned_says_landed_and_strikes_took() {
-    assert_decision_end(
-        d::pages::decided::DecisionTask::Done(skein_lib::Wall::from_nanos(STATUS_NOW)),
-        true,
-        "landed 00:00",
-    );
+    assert_decision_end(Some(w::DecidedEnd { at: STATUS_NOW, done: true }), true, "landed 00:00");
 }
 #[test]
 fn away_needs_head_is_still_only_while_needs_show() {
@@ -3962,13 +3988,21 @@ fn an_overturned_row_offers_none() {
 }
 #[test]
 fn only_live_rows_offer_overturn() {
-    for state in [
-        d::pages::decided::DecisionTask::Unknown,
-        d::pages::decided::DecisionTask::Done(skein_lib::Wall::EPOCH),
-        d::pages::decided::DecisionTask::Ended(skein_lib::Wall::EPOCH),
+    for facts in [
+        None,
+        Some(w::DecidedTask {
+            title: b"welcome-stall".as_slice().into(),
+            milestone: None,
+            ended: Some(w::DecidedEnd { at: STATUS_NOW, done: true }),
+        }),
+        Some(w::DecidedTask {
+            title: b"welcome-stall".as_slice().into(),
+            milestone: None,
+            ended: Some(w::DecidedEnd { at: STATUS_NOW, done: false }),
+        }),
     ] {
         let mut away = away_fixture(1);
-        away.state = state;
+        away.rows.get_mut(0).unwrap().facts = facts;
         let root = default_away(away);
         for browser in [false, true] {
             assert!(f::find(status_view(&root, browser).tree(), Role::Button, b"Overturn").is_none());
@@ -4118,81 +4152,132 @@ pub(super) fn answer_needs(page: &mut f::ReadPage, count: u32, after: Option<c::
         }))),
     );
 }
-pub(super) fn four_needs_page(address: Address) -> f::ReadPage {
-    let mut page = f::ReadPage::new(address);
-    page.refresh_inbox();
-    let updates = needs_section(&page, c::InboxReadGroup::Updates);
-    page.answer(
-        updates,
-        c::ReadResult::Value(c::ReadValue::Inbox(Box::new(c::InboxPage {
-            rows: List::with_capacity(0),
-            after: None,
-            before: None,
-            cut: false,
-            selection: None,
-        }))),
-    );
-    answer_needs(&mut page, 4, None);
-    let reads = page.reads.clone().into_boxed();
-    for (read, what) in reads {
-        if let c::Read::Question { task, message } = what {
-            page.answer(read, c::ReadResult::Value(f::home::home_need_page(c::ObjectKey::Question { task, message })));
+struct WatchedHome {
+    root: d::Domain,
+    limits: d::Limits,
+    needs: Token,
+    rail: Token,
+}
+impl WatchedHome {
+    fn new(window: u32) -> Self {
+        let mut limits = home_limits();
+        limits.client.domain.rows = window;
+        let (mut root, _, _, _, rail, _) = f::home_root(&limits, forge_rows(true), Some(&[f::PROJECT]), false);
+        let mut out = f::milestones::event(
+            &mut root,
+            &limits,
+            d::Event::Went { place: d::Place::Address(Address::Home { project: f::PROJECT }) },
+        );
+        no_inbox_reads(&out);
+        let mut watch = None;
+        for request in &out {
+            if let d::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down:
+                            jig_client::Down::Open {
+                                watch: token,
+                                subject: jig_client::Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }),
+                                ..
+                            },
+                    },
+            } = request
+            {
+                watch = Some(*token);
+            }
+        }
+        settle_home(
+            &mut root,
+            &mut out,
+            Some(&NeedsFixture { objects: &[], delivered: false, decided: true }),
+            None,
+            None,
+        );
+        Self { root, limits, needs: watch.expect("project needs watch"), rail }
+    }
+    fn deliver(&mut self, watch: Token, rows: List<c::InboxEntry>, total: u32) -> Queue<d::Request> {
+        let more = total > rows.len();
+        home_delivery(
+            &mut self.root,
+            &self.limits,
+            watch,
+            c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
+                rows,
+                total,
+                c::Count { value: 0, limited: false },
+                0,
+                more,
+            ))),
+        )
+    }
+}
+
+#[test]
+fn home_draws_the_exact_project_total_past_its_window() {
+    const WINDOW: u32 = 16;
+    const TOTAL: u32 = 40;
+    let mut page = WatchedHome::new(WINDOW);
+    let mut rows = List::with_capacity(WINDOW);
+    for message in 1..=u64::from(WINDOW) {
+        let object = c::ObjectKey::Question { task: f::INBOX_TASK, message };
+        rows.push(f::home::need_row(object, f::home::home_need_page(object))).unwrap();
+    }
+    assert!(page.deliver(page.needs, rows, TOTAL).is_empty());
+    for end in [false, true] {
+        if end {
+            f::milestones::event(
+                &mut page.root,
+                &page.limits,
+                d::Event::Client {
+                    event: jig_client::Event::Up {
+                        up: jig_client::Up::WatchEnded { watch: page.needs, end: c::WatchEnd::NotAllowed },
+                    },
+                },
+            );
+        }
+        for view in [f::page_view(&page.root), f::browser_page_view(&page.root)] {
+            main_find(view.tree(), Role::Heading { level: 1 }, b"40 things need you.");
+            main_find(view.tree(), Role::Heading { level: 2 }, "Needs you · 40".as_bytes());
+            absent(&printed(&view), "40+");
         }
     }
-    assert!(page.root.pages().inbox().unwrap().known());
-    page
 }
-fn four_needs_words(root: &d::Domain) {
-    for view in [f::page_view(root), f::browser_page_view(root)] {
-        main_find(view.tree(), Role::Heading { level: 1 }, b"Four things need you.");
-        main_find(view.tree(), Role::Heading { level: 2 }, "Needs you · 4".as_bytes());
-        contains(&printed(&view), "Four things need you.");
-        contains(&printed(&view), "Needs you · 4");
-        absent(&printed(&view), "4+");
+
+#[test]
+fn home_draws_a_replaced_project_need_past_the_rail_window_without_a_request() {
+    const RAIL_WINDOW: u32 = 2;
+    const OTHER_PROJECT: u32 = f::PROJECT + 1;
+    let mut page = WatchedHome::new(RAIL_WINDOW);
+    let mut rail = List::with_capacity(RAIL_WINDOW);
+    for message in 1..=u64::from(RAIL_WINDOW) {
+        let object = c::ObjectKey::Question { task: f::INBOX_TASK, message };
+        rail.push(temper_fixtures::client_documents::entry(object, OTHER_PROJECT, 1, f::NOW, None)).unwrap();
+    }
+    let _rail = page.deliver(page.rail, rail, RAIL_WINDOW + 1);
+    for (object, shown, absent_ask) in
+        [(QUESTIONS[0], "Which license?", "Which wording?"), (PARSED, "Which wording?", "Which license?")]
+    {
+        let c::ReadValue::Question(mut card) = f::home::home_need_page(object) else { panic!("question fixture") };
+        card.words = f::task::document_words(shown.as_bytes());
+        let row = f::home::need_row(object, c::ReadValue::Question(card));
+        assert!(page.deliver(page.needs, List::from_boxed(Box::new([row])), 1).is_empty());
+        let tree = f::browser_page_view(&page.root);
+        contains(&f::main_text(tree.tree()), shown);
+        absent(&f::main_text(tree.tree()), absent_ask);
     }
 }
+
 #[test]
-fn home_keeps_the_whole_count_and_words_when_needs_refresh_is_busy() {
-    for failure in [
-        jig_client::Readout::Limit,
-        jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)),
-        jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Unreachable)),
-        jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
-    ] {
-        let mut page = four_needs_page(Address::Home { project: f::PROJECT });
-        four_needs_words(&page.root);
-        page.refresh_inbox();
-        four_needs_words(&page.root);
-        let read = needs_section(&page, c::InboxReadGroup::Needs);
-        page.up(jig_client::Up::ReadDone { read, result: failure });
-        page.collect();
-        page.sections(false);
-        four_needs_words(&page.root);
-        page.refresh_inbox();
-        answer_needs(&mut page, 4, None);
-        page.sections(false);
-        four_needs_words(&page.root);
-    }
-}
-#[test]
-fn home_names_the_project_until_the_needs_chain_answers_whole() {
+fn home_names_the_project_until_the_needs_watch_delivers() {
     let mut page = f::ReadPage::new(Address::Home { project: f::PROJECT });
-    page.refresh_inbox();
-    answer_needs(&mut page, 2, Some(c::Cursor::new(b"next".as_slice().into(), 4).unwrap()));
-    let read = needs_section(&page, c::InboxReadGroup::Needs);
-    page.answer(read, c::ReadResult::None(c::ReadNone::Busy));
-    page.sections(false);
-    // Any card reads a stopped chain emitted must not make its partial count known.
-    let reads = page.reads.clone().into_boxed();
-    for (read, what) in reads {
-        if let c::Read::Question { task, message } = what {
-            page.answer(read, c::ReadResult::Value(f::home::home_need_page(c::ObjectKey::Question { task, message })));
+    for refused in [false, true] {
+        if refused {
+            page.up(jig_client::Up::WatchEnded { watch: page.inbox.unwrap(), end: c::WatchEnd::NotAllowed });
         }
-    }
-    for view in [f::page_view(&page.root), f::browser_page_view(&page.root)] {
-        main_find(view.tree(), Role::Heading { level: 1 }, b"Shop");
-        absent(&printed(&view), "things need you.");
-        absent(&printed(&view), "2+");
+        for view in [f::page_view(&page.root), f::browser_page_view(&page.root)] {
+            main_find(view.tree(), Role::Heading { level: 1 }, b"Shop");
+            absent(&printed(&view), "needs you.");
+        }
     }
 }
 
@@ -4258,6 +4343,6 @@ fn home_keeps_what_it_knew_through_a_dropped_link_and_a_lost_read() {
     page.up(jig_client::Up::WatchEnded { watch: page.chats.unwrap(), end: jig_client::contract::WatchEnd::Dropped });
     page.collect();
     page.drop_inbox();
-    assert!(!page.root.pages().inbox().unwrap().delivered(page.root.client()));
+    assert!(page.root.pages().inbox().unwrap().delivered(page.root.client()));
     home_empty(&page.root, true);
 }

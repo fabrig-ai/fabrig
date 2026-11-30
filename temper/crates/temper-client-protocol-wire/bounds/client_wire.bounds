@@ -92,9 +92,11 @@ CoreRefused: ceilings encoded=16777213 decoded=16777209; at_most(3) encoded=7 de
 CountedReview: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 CreateFailed: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CreateStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+DecidedEnd: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 DecidedSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-Decision: ceilings encoded=961 decoded=920; at_most(3) encoded=50 decoded=9
-Decisions: ceilings encoded=126607 decoded=132096; at_most(3) encoded=249 decoded=363
+DecidedTask: ceilings encoded=539 decoded=512; at_most(3) encoded=33 decoded=6
+Decision: ceilings encoded=1501 decoded=1432; at_most(3) encoded=84 decoded=15
+Decisions: ceilings encoded=195727 decoded=204800; at_most(3) encoded=351 decoded=549
 Dependency: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 DependencyView: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 DeploymentAnswer: ceilings encoded=8267 decoded=8192; at_most(3) encoded=78 decoded=3
@@ -356,6 +358,7 @@ NamePast: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 NamedLater: ceilings encoded=271314 decoded=273472; at_most(3) encoded=96 decoded=180
 NamedLlm: ceilings encoded=542634 decoded=546944; at_most(3) encoded=198 decoded=360
 NamedModel: ceilings encoded=4174 decoded=4160; at_most(3) encoded=23 decoded=9
+NeedPart: ceilings encoded=809 decoded=768; at_most(3) encoded=50 decoded=9
 NewForge: ceilings encoded=8728 decoded=8702; at_most(3) encoded=41 decoded=15
 NotDrawn: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Offer: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

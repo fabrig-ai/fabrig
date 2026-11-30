@@ -120,13 +120,14 @@ pub(crate) fn decision(
         DecisionTask::Ended(at) => {
             Some(w.say(Word::HomeDecisionEnded, &[Hole::Name(times.say(w, TimeForm::Clock, at))]))
         }
-        DecisionTask::Live | DecisionTask::Unknown => {
+        DecisionTask::Live => {
             if row.overturned {
                 Some(w.say(Word::HomeDecisionOverturned, &[]))
             } else {
                 None
             }
         }
+        DecisionTask::Unknown => None,
     };
     if w.shell == Shell::Browser {
         b.close();

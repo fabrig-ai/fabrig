@@ -95,8 +95,8 @@ pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
 pub use approvals::{ApprovalWait, ShortApproval};
 pub use away::{
     AWAY_SUBJECT, AskedView, Away, AwaysView, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
-    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, Decided, DecidedCall, DecisionView, DecisionsView,
-    OverturnAnswer, SetAwayAnswer, decided_subject,
+    DECIDED_QUESTION_BYTES, DECIDED_WHY_BYTES, DECISIONS_SHOWN, Decided, DecidedCall, DecidedEnd, DecidedTask,
+    DecisionView, DecisionsView, OverturnAnswer, SetAwayAnswer, decided_subject,
 };
 pub use brief_words::{BriefFate, BriefUnread};
 pub use closer::CloserRow;

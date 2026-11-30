@@ -80,12 +80,13 @@
       link to its `Task` (`temper-ms-from`), " › ", the goal's title, a link
       to its `Task`, and, where the card's task is not that goal, " › " and
       TITLE: "fabrig · Store shape › S7 history in task logs · a question ·
-      16 min". They are its task's document's lineage (`milestones::lineage`,
+      16 min". On Home they are its row's need part's
+      (`../forge/parts.md`, 3, `NeedPart`), with no read. Here they are
+      its task's document's lineage (`milestones::lineage`,
       `milestone.md`, 1): the document the card holds where it is that
-      task's, else that task's read once by number while the card shows, as
-      Decided for you reads its rows' tasks (`home.md`, 1, **Decided for
-      you**); until it is read, and for a proposal, which names no task's
-      title, the line is as without one. Home's cards and the terminal's
+      task's, else that task's read once by number while the card shows;
+      until it is read or its part decoded, and for a proposal, which
+      names no task's title, the line is as without one. Home's cards and the terminal's
       inbox name them the same, the terminal's "PROJECT › Store shape › TN
       TITLE";
     - `h1.flow-q`, the question line: 26px/1.35, 500, -.01em; 19px on a

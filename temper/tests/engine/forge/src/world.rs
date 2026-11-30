@@ -187,6 +187,7 @@ pub struct World {
     observe_entry_saves: bool,
     write_records: Option<Vec<top::Request>>,
     observe_waits: bool,
+    queue_count_project: Option<u32>,
     wait_reports: BTreeMap<u64, waits::KeptReport>,
     wait_outcomes_withheld: bool,
     serial: u64,
@@ -940,6 +941,7 @@ impl World {
             observe_entry_saves: false,
             write_records: None,
             observe_waits: false,
+            queue_count_project: None,
             wait_reports: BTreeMap::new(),
             wait_outcomes_withheld: false,
             serial: 0,
@@ -2297,7 +2299,38 @@ impl World {
         true
     }
 
+    /// Check the status and changes documents at each decision boundary in the seeded queue world.
+    pub fn observe_queue_count(&mut self, project: u32) {
+        self.queue_count_project = Some(project);
+        self.check_queue_count();
+    }
+
+    fn check_queue_count(&self) {
+        let Some(project) = self.queue_count_project else { return };
+        let scope = jig_domain_people::ApplicationScope::Project(project);
+        let limits = top::Limits { changes_rows: 1, ..self.env.limits };
+        let Some(top::Document::Changes(changes)) =
+            self.top.document(top::changes_subject(project), scope, 1, self.env.wall, &limits)
+        else {
+            panic!("changes document")
+        };
+        let Some(top::Document::Status(status)) =
+            self.top.document(top::status_subject(project), scope, 1, self.env.wall, &limits)
+        else {
+            panic!("status document")
+        };
+        let listed = changes.queues.iter().map(|queue| queue.changes.len()).sum::<usize>();
+        let total = u32::try_from(listed).expect("listed changes fit the panel bound") + changes.more;
+        assert_eq!(status.queued, total, "seed {} at decision {} (project {project})", self.seed, self.iteration);
+    }
+
+    fn step_top(&mut self, event: top::Event) {
+        top::step(&mut self.top, &self.env, event, &mut self.top_out);
+        self.check_queue_count();
+    }
+
     fn take_top(&mut self) {
+        self.check_queue_count();
         self.try_take_top().expect("forge world store check");
     }
 
@@ -2319,30 +2352,21 @@ impl World {
                         git: format!("http://127.0.0.1:{port}").into_bytes().into_boxed_slice(),
                         web: None,
                     };
-                    top::step(
-                        &mut self.top,
-                        &self.env,
-                        top::Event::PlaceChosen { request, place: Some(place), git_program: None },
-                        &mut self.top_out,
-                    );
+                    self.step_top(top::Event::PlaceChosen { request, place: Some(place), git_program: None });
                 }
                 top::Request::LandingReady { task } => {
                     self.top.decide_landing(&self.env, task, true, &mut self.top_out);
+                    self.check_queue_count();
                 }
                 top::Request::LoadHistory { load, range, after, most } => self.history_load(load, range, after, most),
                 page @ top::Request::HistoryPage { .. } => {
                     self.seen.push(page).expect("world output room");
                 }
                 top::Request::AdoptAccess { forge, request, .. } => {
-                    top::step(
-                        &mut self.top,
-                        &self.env,
-                        top::Event::AccessAnswered { forge, request, answer: Ok(()) },
-                        &mut self.top_out,
-                    );
+                    self.step_top(top::Event::AccessAnswered { forge, request, answer: Ok(()) });
                 }
                 top::Request::ApplicationPart { request, .. } => {
-                    top::step(&mut self.top, &self.env, top::Event::Adopt { request }, &mut self.top_out);
+                    self.step_top(top::Event::Adopt { request });
                 }
                 top::Request::FollowRun { .. }
                 | top::Request::CancelFollow { .. }
@@ -2366,20 +2390,16 @@ impl World {
                         Ok(adopted) => jig_domain_people::Outcome::Adopted { project: adopted.repository.project },
                         Err(_) => jig_domain_people::Outcome::refused(jig_domain_people::Refusal::Unknown),
                     };
-                    top::step(
-                        &mut self.top,
-                        &self.env,
-                        top::Event::ApplicationAnswered { request: reply_to, outcome },
-                        &mut self.top_out,
-                    );
+                    self.step_top(top::Event::ApplicationAnswered { request: reply_to, outcome });
                     self.seen.push(top::Request::Adopted { reply_to, result }).expect("world output capacity");
                 }
                 top::Request::BriefClient { event } => {
-                    top::step(&mut self.top, &self.env, top::Event::Client(event), &mut self.top_out);
+                    self.step_top(top::Event::Client(event));
                 }
                 top::Request::ProjectionEffect { row, entry, .. } => {
                     let mut kept = Queue::uncapped();
                     top::step(&mut self.top, &self.env, top::Event::KeepProjection { row, entry }, &mut kept);
+                    self.check_queue_count();
                     for _ in 0..kept.len() {
                         let top::Request::Save { record, .. } = kept.pop().expect("projection keep count") else {
                             panic!("admitted projection saves only")

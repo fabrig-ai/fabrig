@@ -68,7 +68,7 @@
       doesn't.
     - *The page's members in the batch* come in its sections' order, the
       same under every filter since the filters share their reads: the
-      goals' watch, their ended read and the needs' read; the milestones'
+      goals' watch, their ended read and the project's needs watch; the milestones'
       watch and ended read; the chats' watch and ended read; the
       changes' watch; then the drafts' watch. The frame's and the
       session's come before or after them.
@@ -85,6 +85,22 @@
       deployment's owner with a playground running, the frame's most; and
       a reload with kept keyed requests, the page within `BUDGET` and the
       kept requests on their own routes beside it.
+    - *While open* (`../../draft/steady-pages.md`, sections 4 and 7): a
+      delivery starts no read but what its own document asks, an ended
+      group's mark moving (`../forge/parts.md`, 6), a card left off
+      (`needs-you-state.md`, 1, *The needs' rows*), or a row the person
+      opens; and what one settling starts goes in one exchange
+      (`../../draft/page-round-trips.md`, section 3). So Work under each
+      filter, and Home (`home.md`, 1, *Its budget*), send no request
+      across a run of deliveries that change nothing they draw, and at
+      most one exchange for a change in a list or a new need. Its tests
+      are focused, beside the budget's, on a small project and one at the
+      client's bounds, on Home, Work, Goals and Changes, each opened whole
+      and then delivered to: equal values of every watch it holds, the
+      rail's `inbox` among them, with no request; a list's row changed and
+      a need added, each drawn after at most one exchange; and a need
+      replaced past the rail's window, drawn from the project's needs
+      watch with none.
   - **Its head,** on each of its filters: the kicker "PROJECT · Work"; the
     level-1 heading, counted from the list's sections (below): "N in
     flight", "N drafts" ("One draft") and "N landed this week", the parts at
@@ -131,7 +147,7 @@
     that nothing the person is reading moves when a later list arrives,
     and no section waits for a list below it or for the frame's reads.
     In flight's lists are the goals' (their live watch and ended read, and
-    the needs' read, which words a goal's wait and state), the
+    the project's needs watch, which words a goal's wait and state), the
     milestones' and the chats' (each a live watch and an ended read) and
     the changes'; Drafts' are the chats' and the drafts'; Landed this
     week's the changes' and the milestones'. A list answered refused,
@@ -363,7 +379,7 @@
     1 under way." in the singular; "No goals yet." with none; "More than N
     goals, M under way." while rows remain unread. The heading and the
     rows draw once the goals' live watch and ended read, the milestones'
-    list and the needs' read have answered, each refused or failed
+    list and the project's needs watch have answered, each refused or failed
     counting as answered with none, so that a row's state, its wait's
     words and its milestone's group are whole when first drawn
     (`../../draft/page-round-trips.md`, section 6); before, the
@@ -401,19 +417,16 @@
   list's, while the page holds them, with no narrower twin beside them
   (`milestone.md`, 1, *`Domain::has_goals`*). Each row's goal part carries its
   report's headline and when it was written (`goal.md`, 1, *A goal's
-  report*; `../forge/parts.md`, 3), with no read per row. The needs are `inbox`'s
-  group for the project, each row's `selection` naming its goals, read
-  once as the page opens and again only as their marks move: `me`'s
-  `needs_total` moving, or the inbox's mark, the rail's standing watch of
-  `inbox` (`needs-you.md`) delivering again, which the engine does only
-  once it has marked the party's inbox changed (jig's
-  `client/domain/contract/watches.md`, 1.2). That watch's first delivery
-  is no move; each after it is, the first once it opens again after a
-  drop among them; and no delivery of the goals' is one. A read of them
-  that answers without its value keeps the `selection` the last one gave,
-  so a goal's "waiting on you" stands through it (`README.md`'s opening);
-  a row's headline is its goal part's as last decoded
-  (`../forge/parts.md`, 5).
+  report*; `../forge/parts.md`, 3), with no read per row. The needs are
+  the project's needs watch's need rows (`needs-you-state.md`, 1, *The
+  project's needs*), each row's `selection` naming its goals: its document
+  as last delivered, with no read, so a need the engine marks reaches the
+  page in that watch's next delivery and no delivery of the rail's or the
+  goals' asks anything. Until it is delivered the selection is not known;
+  a watch refused names none, and one ended keeps the `selection` it last
+  delivered, so a goal's "waiting on you" stands through it
+  (`README.md`'s opening); a row's headline is its goal part's as last
+  decoded (`../forge/parts.md`, 5).
 
   **A row** is one link to the goal's `Task`, public as `goals::row`, since
   Home's area will reuse it: its top line the chip's title (its spec's first
@@ -479,7 +492,7 @@
   and, on a page that reads them, its milestones' goals
   (`milestone.md`, 1); "task N" where none holds it, and two not both held
   say "2 tasks". A dependency is the reader's own need where it is the own
-  task of a row of the needs' read, the first of that row's `selection`
+  task of a need row of the project's needs watch, the first of that row's `selection`
   goals, the rest being its ancestors (jig's `InboxSelection`): a person
   task addressed to the reader, as a goal asks its person. `goals::state`
   decides a wait from the chip alone, `State::Waits(Wait)`, `Wait`

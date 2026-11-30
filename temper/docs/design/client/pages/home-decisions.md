@@ -32,8 +32,8 @@ This document holds decided for you, split from [`home.md`](home.md).
     top rule), a `temper-decision` a row (`.decision`), at most 7, the newest
     kept, oldest first: mono "TITLE · 01:05", TITLE the task's, its `at` by
     `../view.md`, 6's *clock*, and on the unfiltered *Needs you* "PROJECT · TITLE ·
-    01:05"; a row whose task is under a milestone, by its read document's
-    lineage (`milestones::lineage`, `milestone.md`, 1), "Store shape › TITLE
+    01:05"; a row whose task is under a milestone, by its facts'
+    `milestone` (`../forge/records.md`, 6, *Each row's task*), "Store shape › TITLE
     · 01:05", the milestone's name first (`../../draft/milestones.md`, 5.1),
     after PROJECT where PROJECT is said; muted, the question; `temper-decision-took` (500), what it took;
     `temper-decision-allowed` (13.5 px, muted), what allowed it (below).
@@ -47,12 +47,14 @@ This document holds decided for you, split from [`home.md`](home.md).
       so the terminal prints "landed Sat 19:01";
     - overturned: `.late`, "Overturned: it asks you again";
     - the task live: "Overturn" (`.btn.small`);
-    - its read not delivered, or refused: nothing, TITLE reading "Task N".
+    - its facts none: nothing, TITLE reading "Task N".
 
     An overturned row's took is struck through, in `--gf-faint`
-    (`temper-decision-overturned`), ended or not. Each shown row's task is
-    read (`Read::Task`), as the inbox reads its cards, within `reads`, a read
-    kept from one page to the next while its row shows.
+    (`temper-decision-overturned`), ended or not. A row's TITLE, milestone
+    and ending are its own `facts`, the document's (`../forge/records.md`,
+    6, *Each row's task*), so no task is read for a row
+    (`../../draft/steady-pages.md`, section 5); "landed" is an ending
+    `done`, "ended" any other, by its `at`.
   - *What allowed it,* one sentence from the row's reach, the object
     alone: "Allowed: OBJECT." for a reach of class `decide`, and for `ask`
     with `away`, OBJECT the reason's subject as Stop asking names it

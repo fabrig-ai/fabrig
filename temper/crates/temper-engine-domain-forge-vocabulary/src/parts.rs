@@ -17,6 +17,7 @@ pub fn kinds(connector: u16) -> Box<[jig_domain_core_vocabulary::PartKind]> {
     let goal = PartInputs { records: true, ..notes };
     let change = PartInputs { line: false, notes: false, delegates: false, delegate_notes: false, records: true };
     let milestone = PartInputs { line: true, notes: false, delegates: true, delegate_notes: true, records: true };
+    let need = PartInputs { line: true, records: false, ..change };
     Box::new([
         PartKind { owner: wire::FORGE, kind: wire::GOAL_PART, connector, bytes: wire::GOAL_PART_BYTES, inputs: goal },
         PartKind { owner: wire::FORGE, kind: wire::CHAT_PART, connector, bytes: wire::CHAT_PART_BYTES, inputs: notes },
@@ -34,6 +35,7 @@ pub fn kinds(connector: u16) -> Box<[jig_domain_core_vocabulary::PartKind]> {
             bytes: wire::CHANGE_PART_BYTES,
             inputs: change,
         },
+        PartKind { owner: wire::FORGE, kind: wire::NEED_PART, connector, bytes: wire::NEED_PART_BYTES, inputs: need },
     ])
 }
 
@@ -110,6 +112,11 @@ pub fn milestone(
 /// A change row's part (temper/docs/design/client/forge/parts.md, 3).
 pub fn change(attention: Option<w::Attention>) -> Option<Box<[u8]>> {
     w::ChangePart { attention }.encode(&w::CEILINGS).ok()
+}
+
+/// An inbox need row's part (temper/docs/design/client/forge/parts.md, 3).
+pub fn need(record: &w::NeedPart) -> Option<Box<[u8]>> {
+    record.encode(&w::CEILINGS).ok()
 }
 
 /// A task hold's typed category, never its account or words.

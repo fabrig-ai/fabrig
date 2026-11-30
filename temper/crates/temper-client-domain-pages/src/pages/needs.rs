@@ -259,12 +259,57 @@ impl Default for Count {
 pub fn handle() -> Handle {
     Handle { asker: Owner::Pages.asker(), number: u64::MAX.checked_sub(3).expect("reserved needs handle") }
 }
+/// The needs watch shared by Home and Work (temper/docs/design/client/pages/needs-you-state.md, 1).
+#[derive(Debug)]
+pub(super) struct Project {
+    pub(super) number: u32,
+    pub(super) handle: Handle,
+    pub(super) ended: bool,
+    pub(super) parts: Map<contract::InboxCursor, temper_client_protocol_wire::v1::NeedPart>,
+}
+impl Project {
+    pub(super) fn open(number: u32, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) -> Self {
+        let handle = Handle { asker: Owner::Pages.asker(), number: *next };
+        *next = next.checked_add(1).expect("project needs handle fits");
+        let mut parts = List::with_capacity(1);
+        parts
+            .push(temper_client_domain_forge::parts::asks(temper_client_protocol_wire::NEED_PART))
+            .expect("one need part");
+        out.push(Request::Client(jig_client::Event::Watch {
+            handle,
+            subject: jig_client::Watchable::Jig(contract::Subject::Inbox {
+                window: limits.client.domain.rows,
+                project: Some(number),
+                parts,
+            }),
+        }));
+        Self { number, handle, ended: false, parts: Map::with_capacity(limits.client.domain.rows) }
+    }
+    pub(super) fn leave(&self, out: &mut Queue<Request>) {
+        out.push(Request::Client(jig_client::Event::Unwatch { handle: self.handle }));
+    }
+    pub(super) fn latest<'a>(&self, client: &'a Client) -> Option<&'a contract::Inbox> {
+        let Some(Latest::Jig(contract::Delivery::Inbox(inbox))) = client.document(self.handle)?.latest else {
+            return None;
+        };
+        Some(inbox)
+    }
+    pub(super) fn receive(&mut self, inbox: &contract::Inbox) {
+        let mut parts = Map::with_capacity(self.parts.capacity());
+        for row in &inbox.needs {
+            let old = self.parts.remove(&row.cursor);
+            if let Some(part) = temper_client_domain_forge::parts::need(row).or(old) {
+                parts.insert(row.cursor, part).expect("parts bounded by the watch's rows");
+            }
+        }
+        self.parts = parts;
+    }
+}
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "the reply's excess count is drawn beside its card's words")]
 pub struct Session {
     watching: bool,
-    delivered: bool,
-    pub(super) inbox_moves: u64,
+    pub(super) project: Option<Project>,
     answered: List<Answered>,
     later: List<ObjectKey>,
     refused: List<(ObjectKey, Outcome)>,
@@ -278,8 +323,7 @@ impl Default for Session {
     fn default() -> Self {
         Self {
             watching: false,
-            delivered: false,
-            inbox_moves: 0,
+            project: None,
             answered: List::with_capacity(CAPACITY),
             later: List::with_capacity(CAPACITY),
             refused: List::with_capacity(CAPACITY),
@@ -538,13 +582,6 @@ impl Session {
     }
     pub(super) fn told(&mut self, told: &Told) -> bool {
         match told {
-            Told::Changed { handle: got } if *got == handle() && self.watching => {
-                if self.delivered {
-                    self.inbox_moves = self.inbox_moves.checked_add(1).expect("inbox moves fit");
-                }
-                self.delivered = true;
-                true
-            }
             Told::Answered { key, outcome } => {
                 for index in 0..self.answered.len() {
                     if self.answered.get(index).expect("bounded line").key == Some(*key) {

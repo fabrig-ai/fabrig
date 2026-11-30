@@ -21,7 +21,7 @@ fn advance(driver: &mut Driver) {
     }
 }
 
-fn ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+pub(super) fn ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = ask;
@@ -44,7 +44,7 @@ fn ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
     assert!(driver.delivered.iter().any(|d| matches!(d, Delivery::WebReply { to, reply: people::Reply::Outcome(_), .. } if *to == ReplyTo::new(Token::new(u64::from(key))))), "{:?}", driver.delivered);
 }
 
-fn member(driver: &Driver, words: &[u8], spend: u64) -> people::Member {
+pub(super) fn member(driver: &Driver, words: &[u8], spend: u64) -> people::Member {
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         driver.chat_ask(1, words).ops.into_boxed().into_iter().next()
     else {
@@ -72,7 +72,7 @@ fn member(driver: &Driver, words: &[u8], spend: u64) -> people::Member {
     member
 }
 
-fn fixture() -> Driver {
+pub(super) fn settings() -> ([engine::Config; 2], engine::Limits) {
     let (mut configs, mut bounds) = batch_settings(1, 2, 500, false, true, false);
     bounds.tasks.tree_tasks = 6;
     bounds.tasks.project_goals = 4;
@@ -110,6 +110,22 @@ fn fixture() -> Driver {
             people::InitialOwner { project: 2, identity: forge::user_key(1, 7_u64) },
         ]);
     }
+    (configs, bounds)
+}
+
+pub(super) fn gathering(driver: &Driver, words: &[u8]) -> people::Member {
+    let mut gathering = member(driver, words, 100);
+    gathering.executor =
+        people::TaskExecutor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
+    gathering.authority.delegation.tasks = 4;
+    gathering.authority.delegation.depth = 2;
+    gathering.flags.ended_by = people::EndedBy::Requester;
+    gathering.label = 8;
+    gathering
+}
+
+fn fixture() -> Driver {
+    let (configs, bounds) = settings();
     let restart = temper_engine_domain_world::oracle::config::copy(&configs[0]);
     let mut driver = Driver::configured(Store::new(), configs, &bounds);
     // A kept forge row supplies a last landing independently of jig's task records.
@@ -131,13 +147,7 @@ fn fixture() -> Driver {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    let mut gathering = member(&driver, b"Store shape", 100);
-    gathering.executor =
-        people::TaskExecutor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
-    gathering.authority.delegation.tasks = 4;
-    gathering.authority.delegation.depth = 2;
-    gathering.flags.ended_by = people::EndedBy::Requester;
-    gathering.label = 8;
+    let gathering = gathering(&driver, b"Store shape");
     ask(
         &mut driver,
         80,

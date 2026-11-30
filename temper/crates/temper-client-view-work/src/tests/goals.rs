@@ -449,7 +449,8 @@ const CURSOR_BYTES: u32 = 32;
 struct Page {
     root: temper_client_domain::Domain,
     out: Queue<temper_client_domain::Request>,
-    watch: skein_lib::Token,
+    watch: Option<skein_lib::Token>,
+    needs: Option<skein_lib::Token>,
     ended_mark: u64,
     me: skein_lib::Token,
     limits: temper_client_domain::Limits,
@@ -459,7 +460,7 @@ impl Page {
     fn new() -> Self {
         let mut limits = fixtures::domain_limits();
         limits.client.domain.rows = PAGE_ROWS;
-        // Work keeps its four lists alongside the frame and per-goal reads.
+        // Work keeps its lists and the project's needs watch alongside the frame.
         limits.client.domain.handles = 64;
         limits.client.domain.reads = 32;
         limits.client.exchanges = 32;
@@ -476,7 +477,7 @@ impl Page {
         frame.projects.get_mut(EMPTY).unwrap().templates =
             List::from_boxed(Box::new([template(jig_client::shapes::GOAL, b"goal", true)]));
         fixtures::deliver_me(&mut root, me, frame);
-        let mut page = Self { root, out: Queue::uncapped(), watch: me, ended_mark: 0, me, limits };
+        let mut page = Self { root, out: Queue::uncapped(), watch: None, needs: None, ended_mark: 0, me, limits };
         page.event(temper_client_domain::Event::Went {
             place: temper_client_domain::Place::Address(Address::Goals {
                 project: fixtures::PROJECT,
@@ -497,7 +498,25 @@ impl Page {
             } = request
                 && query.tracked == Some(true)
             {
-                page.watch = *watch;
+                assert_eq!(page.watch.replace(*watch), None);
+            }
+            // temper/docs/design/client/pages/needs-you-state.md, 1, The project's needs.
+            if let temper_client_domain::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down:
+                            jig_client::Down::Open {
+                                watch,
+                                subject:
+                                    jig_client::Watchable::Jig(c::Subject::Inbox {
+                                        project: Some(fixtures::PROJECT), ..
+                                    }),
+                                ..
+                            },
+                    },
+            } = request
+            {
+                assert_eq!(page.needs.replace(*watch), None);
             }
         }
         page
@@ -513,28 +532,26 @@ impl Page {
     fn up(&mut self, up: jig_client::Up) {
         self.event(temper_client_domain::Event::Client { event: jig_client::Event::Up { up } });
     }
-    fn read(&mut self, tasks: bool) -> skein_lib::Token {
+    fn ended_read(&mut self) -> skein_lib::Token {
         let mut found = None;
         let mut held = Queue::uncapped();
         while let Some(request) = self.out.pop() {
             if let temper_client_domain::Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Read { read, what: jig_client::Readable::Jig(what) },
+                        down:
+                            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) },
                     },
             } = &request
+                && query.tracked == Some(true)
             {
-                if tasks && let c::Read::Tasks { .. } = what {
-                    found = Some(*read);
-                }
-                if !tasks && let c::Read::Inbox { .. } = what {
-                    found = Some(*read);
-                }
+                assert_eq!(found.replace(*read), None);
+            } else {
+                held.push(request);
             }
-            held.push(request);
         }
         self.out = held;
-        found.expect("page read")
+        found.expect("ended goals read")
     }
     fn answer(&mut self, read: skein_lib::Token, value: c::ReadValue) {
         self.up(jig_client::Up::ReadDone { read, result: jig_client::Readout::Jig(c::ReadResult::Value(value)) });
@@ -545,7 +562,7 @@ impl Page {
     fn live_at(&mut self, lines: &[c::TaskLine], more: bool, ended_mark: u64) {
         self.ended_mark = ended_mark;
         self.up(jig_client::Up::Watched {
-            watch: self.watch,
+            watch: self.watch.expect("goals watch"),
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
                 ended_mark: self.ended_mark,
                 rows: List::from_boxed(lines.into()),
@@ -554,7 +571,7 @@ impl Page {
         });
     }
     fn ended(&mut self, lines: &[c::TaskLine], more: bool) {
-        let read = self.read(true);
+        let read = self.ended_read();
         self.answer(
             read,
             c::ReadValue::Tasks(Box::new(c::TaskPage {
@@ -574,10 +591,31 @@ impl Page {
         );
     }
     fn needs_empty(&mut self) {
-        let read = self.read(false);
-        self.up(jig_client::Up::ReadDone {
-            read,
-            result: jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
+        self.up(jig_client::Up::WatchEnded {
+            watch: self.needs.expect("project needs watch"),
+            end: c::WatchEnd::NotAllowed,
+        });
+    }
+    fn deliver_needs(&mut self, task: u64, goals: &[u64]) {
+        let row = temper_fixtures::client_documents::entry(
+            c::ObjectKey::PersonTask(task),
+            fixtures::PROJECT,
+            1,
+            fixtures::NOW,
+            None,
+        );
+        let selection = c::InboxSelection { cursor: row.cursor, goals: List::from_boxed(goals.into()) };
+        let mut needs = temper_fixtures::client_documents::inbox(
+            List::from_boxed(Box::new([row])),
+            1,
+            c::Count { value: 0, limited: false },
+            0,
+            false,
+        );
+        needs.selection = Some(List::from_boxed(Box::new([selection])));
+        self.up(jig_client::Up::Watched {
+            watch: self.needs.expect("project needs watch"),
+            event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(needs))),
         });
     }
     fn populated() -> Self {
@@ -591,20 +629,7 @@ impl Page {
             ],
             false,
         );
-        let read = page.read(false);
-        page.answer(
-            read,
-            c::ReadValue::Inbox(Box::new(c::InboxPage {
-                rows: List::uncapped(),
-                before: None,
-                after: None,
-                cut: false,
-                selection: Some(List::from_boxed(Box::new([c::InboxSelection {
-                    cursor: c::InboxCursor::Number { number: ONE.into() },
-                    goals: List::from_boxed(Box::new([NEEDS_TASK, FUNDS_TASK])),
-                }]))),
-            })),
-        );
+        page.deliver_needs(NEEDS_TASK, &[NEEDS_TASK, FUNDS_TASK]);
         page
     }
     fn tree(&self, words: &Words) -> (Tree, Bindings) {
@@ -770,12 +795,12 @@ fn style_order(tree: &Tree, wanted: &[Style]) -> Box<[Style]> {
 #[test]
 fn the_headline_counts_every_row_in_every_form() {
     for words in [fixtures::browser_words(), fixtures::words()] {
-        let mut page = Page::new();
         for (live, more, expected) in [
             ([].as_slice(), false, "No goals yet."),
             ([page_line(RUNNING_TASK, State::Running)].as_slice(), false, "1 goal, 1 under way."),
             ([page_line(RUNNING_TASK, State::Running)].as_slice(), true, "More than 1 goal, 1 under way."),
         ] {
+            let mut page = Page::new();
             page.live(live, more);
             page.ended(&[], false);
             page.needs_empty();
@@ -1209,22 +1234,7 @@ fn goals_first_draw_with_their_needs_state_and_milestone_group() {
                 match rank {
                     0 => page.live(core::slice::from_ref(&goal), false),
                     1 => page.ended(&[], false),
-                    2 => {
-                        let read = page.read(false);
-                        page.answer(
-                            read,
-                            c::ReadValue::Inbox(Box::new(c::InboxPage {
-                                rows: List::uncapped(),
-                                before: None,
-                                after: None,
-                                cut: false,
-                                selection: Some(List::from_boxed(Box::new([c::InboxSelection {
-                                    cursor: c::InboxCursor::Number { number: 1 },
-                                    goals: List::from_boxed(Box::new([RUNNING_TASK])),
-                                }]))),
-                            })),
-                        );
-                    }
+                    2 => page.deliver_needs(RUNNING_TASK, &[RUNNING_TASK]),
                     3 => {
                         let mut milestone = line();
                         milestone.chip.task = m;
@@ -1260,18 +1270,21 @@ fn goals_first_draw_with_their_needs_state_and_milestone_group() {
 
 #[test]
 fn refused_or_failed_goal_lists_answer_empty_in_both_shells() {
-    for result in [c::ReadNone::Refused, c::ReadNone::Unreachable] {
+    // A version the owner doesn't serve ends the watch; a dropped watch waits for a reconnect.
+    for (result, end) in
+        [(c::ReadNone::Refused, c::WatchEnd::NotAllowed), (c::ReadNone::Unreachable, c::WatchEnd::NotServed)]
+    {
         let mut page = Page::new();
         let out = fixtures::milestones::offer(&mut page.root, page.me, &page.limits);
         let milestones = fixtures::milestones::watch(&out, Some(fixtures::milestones::LABEL), None, PAGE_ROWS);
-        let ended = page.read(true);
-        let needs = page.read(false);
-        for read in [ended, needs, milestone_ended(&out)] {
+        let ended = page.ended_read();
+        for read in [ended, milestone_ended(&out)] {
             page.up(jig_client::Up::ReadDone { read, result: jig_client::Readout::Jig(c::ReadResult::None(result)) });
         }
-        for watch in [page.watch, milestones] {
+        for watch in [page.watch.expect("goals watch"), milestones] {
             page.up(jig_client::Up::WatchEnded { watch, end: c::WatchEnd::NotAllowed });
         }
+        page.up(jig_client::Up::WatchEnded { watch: page.needs.expect("project needs watch"), end });
         for words in [fixtures::browser_words(), fixtures::words()] {
             let (tree, bindings) = page.tree(&words);
             assert!(row_tasks(&tree, &bindings).is_empty());

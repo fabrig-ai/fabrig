@@ -1841,13 +1841,15 @@ fn assert_rail(view: &crate::View, project: &[u8]) {
 #[expect(clippy::too_many_lines, reason = "one project switch checks its frame and Work's reads in both shells")]
 fn goals_opens_in_its_projects_frame() {
     use temper_client_domain::{Address, Event, GoalsFilter, Place, Request};
-    // Work's drafts, changes and notes, the rail's people and standing roles and the project's ways and classes open without a goal template.
-    const PROJECT_READS: u32 = 6;
+    // Work's drafts, changes and project needs, the rail's people and standing roles,
+    // and the project's ways and classes open without a goal template.
+    // temper/docs/design/client/pages/work.md, 1, Its budget; needs-you-state.md, 1, The project's needs.
+    const PROJECT_READS: u32 = 7;
     for filter in [GoalsFilter::All, GoalsFilter::Needs, GoalsFilter::Live, GoalsFilter::Ended] {
         for words in [fixtures::words(), fixtures::browser_words()] {
             let address = Address::Goals { project: fixtures::SECOND_PROJECT, filter };
             let (mut root, _, page) = fixtures::root_at(address.clone(), &fixtures::domain_limits());
-            assert!(page.is_none(), "goals starts no page watch");
+            assert!(page.is_none(), "goals starts no task detail watch");
             assert_eq!(root.pages().project(), Some(fixtures::SECOND_PROJECT));
             assert_eq!(root.pages().address(), &address);
             let project_name = b"Shop";
@@ -1906,7 +1908,7 @@ fn goals_opens_in_its_projects_frame() {
             assert_eq!(
                 out.len(),
                 PROJECT_READS,
-                "drafts, changes, people, standing roles and the new project's ways and classes: {out:?}"
+                "drafts, changes, needs, people, standing roles and the new project's ways and classes: {out:?}"
             );
             let Some(Request::Unlinked {
                 request:
@@ -1937,6 +1939,27 @@ fn goals_opens_in_its_projects_frame() {
                 panic!("rail’s standing roles")
             };
             assert_eq!((query.project, query.label), (Some(fixtures::PROJECT), Some(3)));
+            let Some(Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down:
+                            jig_client::Down::Open {
+                                subject:
+                                    jig_client::Watchable::Jig(jig_client::contract::Subject::Inbox {
+                                        window,
+                                        project,
+                                        parts,
+                                    }),
+                                ..
+                            },
+                    },
+            }) = out.pop()
+            else {
+                panic!("project needs watch")
+            };
+            assert_eq!(project, Some(fixtures::PROJECT));
+            assert_eq!(window, env.limits.client.domain.rows);
+            assert_eq!(parts.as_slice(), [temper_client_domain::parts::asks(temper_client_protocol_wire::NEED_PART)]);
             let Some(Request::Unlinked {
                 request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { subject, .. } },
             }) = out.pop()

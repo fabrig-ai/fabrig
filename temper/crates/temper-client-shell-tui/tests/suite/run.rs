@@ -1142,6 +1142,21 @@ impl CommittedChat {
             && task.task == LANDING_CHAT
         {
             Some(w::DeliveryValue::Task(Box::new(self.task.clone())))
+        } else if let w::Subject::Inbox(inbox) = subject
+            && inbox.project == Some(self.task.project)
+        {
+            // Work's project needs watch has no rows in this story (work.md, 1).
+            Some(w::DeliveryValue::Inbox(w::Inbox {
+                party: 7,
+                needs: Box::default(),
+                updates: Box::default(),
+                next: None,
+                cached_needs: 0,
+                cached_updates: w::Count { value: 0, limited: false },
+                results_seen: 0,
+                updates_time_complete: true,
+                selection: Some(Box::default()),
+            }))
         } else {
             None
         }

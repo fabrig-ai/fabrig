@@ -20,11 +20,10 @@ const CHAT: u64 = 9;
 const NAME_BYTES: u32 = 64;
 const EMPTY: u32 = 0;
 const ONE: u32 = 1;
-const NEED_GROUPS: u32 = 4;
-const INBOX_CARDS: u32 = 3;
-const INBOX_QUERIES: usize = 2;
-// Two chats handles, entries and two inbox queries.
-const HOME_HANDLES: u32 = 5;
+// The chats' two handles and the project watch.
+const HOME_HANDLES: u32 = 3;
+const WINDOW: u32 = 16;
+const NEEDS_TOTAL: u32 = 40;
 // The ordered repository fixture holds three adoptions on its lower forge.
 const REPOSITORIES: u32 = 3;
 // Home has two independently completed steps (client/pages/README.md).
@@ -57,6 +56,7 @@ struct Fixture {
     closed: Token,
     forges: Token,
     inbox: Token,
+    rail: Option<Token>,
     dismissed: Token,
     status: Token,
     decided: Token,
@@ -98,13 +98,12 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
     let inbox = opened(
         &out,
         &Watchable::Jig(c::Subject::Inbox {
-            window: root.pages().inbox().unwrap().window,
-            project: None,
-            parts: List::with_capacity(0),
+            window: limits.client.domain.rows,
+            project: Some(f::PROJECT),
+            parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(wire::NEED_PART)])),
         }),
     )
-    .or(standing)
-    .unwrap();
+    .expect("project inbox opened");
     let mut live = None;
     let mut closed = None;
     for request in &out {
@@ -124,6 +123,7 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
         closed: closed.unwrap(),
         forges,
         inbox,
+        rail: standing,
         dismissed,
         status,
         decided,
@@ -446,11 +446,12 @@ fn adopted_rows_win_in_either_order_of_rows_and_answers() {
 }
 #[test]
 fn github_uses_the_first_accepted_usable_installations_account() {
+    const INSTALLATIONS: u32 = 4;
     for with_account in [false, true] {
         let mut f = fixture();
         let mut github = row(FORGE);
         github.kind = w::Kind::Github;
-        github.installations = List::with_capacity(NEED_GROUPS);
+        github.installations = List::with_capacity(INSTALLATIONS);
         for (id, stray, suspended, login) in [
             (1, true, false, Some(b"stray".as_slice())),
             (2, false, true, Some(b"suspended".as_slice())),
@@ -523,35 +524,30 @@ fn inbox_reads(out: &Queue<Request>) -> Box<[(Token, c::Read)]> {
     }
     reads.into_boxed()
 }
-fn inbox_page(root: &mut Domain, read: Token, rows: List<c::InboxEntry>, cut: bool) -> Queue<Request> {
-    up(
-        root,
-        Up::ReadDone {
-            read,
-            result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(c::InboxPage {
-                rows,
-                cut,
-                before: None,
-                after: None,
-                selection: None,
-            })))),
-        },
+fn deliver_needs(f: &mut Fixture, rows: List<c::InboxEntry>, total: u32) -> Queue<Request> {
+    let more = total > rows.len();
+    deliver(
+        &mut f.root,
+        f.inbox,
+        c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
+            rows,
+            total,
+            c::Count { value: 0, limited: false },
+            0,
+            more,
+        ))),
     )
 }
-fn need_rows() -> List<c::InboxEntry> {
-    let mut rows = List::with_capacity(NEED_GROUPS);
-    for (object, group) in [
-        (f::acts::QUESTION, c::InboxGroup::Questions),
-        (c::ObjectKey::Proposal(f::acts::PROPOSAL), c::InboxGroup::Proposals),
-        (c::ObjectKey::Escalation(CHAT), c::InboxGroup::Escalations),
-        (c::ObjectKey::PersonTask(CHAT), c::InboxGroup::PersonTasks),
-    ] {
-        rows.push(f::inbox_entry(object, group, f::PROJECT, 0)).unwrap();
-    }
-    rows
+
+fn question_row() -> c::InboxEntry {
+    let c::ReadValue::Question(question) = f::acts::question() else { panic!("question fixture") };
+    let mut row = f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, f::PROJECT, 0);
+    row.card = Some(c::Card::Question(question));
+    row
 }
+
 #[test]
-fn home_reads_its_projects_needs_and_releases_them() {
+fn home_releases_its_project_needs_without_closing_the_rail() {
     for place in [Place::Address(Address::Settings { project: f::PROJECT }), Place::Missing] {
         let mut f = fixture();
         let inbox = f.root.pages().inbox().unwrap();
@@ -560,19 +556,16 @@ fn home_reads_its_projects_needs_and_releases_them() {
         let chats = f.root.pages().chats().unwrap();
         assert_eq!(chats.live.asker, crate::owner::Owner::Pages.asker());
         assert_eq!(chats.closed.number, chats.live.number + 1);
-        assert_eq!(inbox.entries.number, chats.live.number + 3);
-        up(&mut f.root, Up::Watched { watch: f.inbox, event: c::WatchEvent::Opened });
-        let out = f::inbox_entries(&mut f.root, f.inbox, List::with_capacity(EMPTY));
-        let reads = inbox_reads(&out);
-        assert_eq!(reads.len(), INBOX_QUERIES);
-        for ((_, read), group) in reads.iter().zip([c::InboxReadGroup::Needs, c::InboxReadGroup::Updates]) {
-            assert_eq!(*read, c::Read::Inbox { group, project: Some(f::PROJECT), kind: None, goal: None, after: None });
-        }
-        inbox_page(&mut f.root, reads[0].0, need_rows(), false);
+        assert_ne!(inbox.entries, chats.live, "independent watches");
+        let rail = f.rail.expect("party-wide watch");
+        up(&mut f.root, Up::Watched { watch: rail, event: c::WatchEvent::Opened });
+        let mut left_off = question_row();
+        left_off.card = Some(c::Card::LeftOff);
+        deliver_needs(&mut f, List::from_boxed(Box::new([left_off])), ONE);
         let inbox = f.root.pages().inbox().unwrap();
         let chats = f.root.pages().chats().unwrap();
         let mut handles = List::with_capacity(inbox.cards.len().checked_add(HOME_HANDLES).unwrap());
-        for handle in [chats.live, chats.closed, inbox.entries, inbox.queries[0], inbox.queries[1]] {
+        for handle in [chats.live, chats.closed, inbox.entries] {
             handles.push(handle).unwrap();
         }
         for card in &inbox.cards {
@@ -600,15 +593,16 @@ fn home_reads_its_projects_needs_and_releases_them() {
         for handle in &handles {
             assert!(f.root.client().document(*handle).is_none(), "released {handle:?}");
         }
-        let mut closed = false;
+        let mut project_closed = false;
         for request in &out {
             if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch } } } =
                 request
             {
-                closed |= *watch == f.inbox;
+                project_closed |= *watch == f.inbox;
+                assert_ne!(*watch, rail, "rail stays open");
             }
         }
-        assert!(!closed, "the standing count keeps the shared inbox watch open");
+        assert!(project_closed, "leaving Home closes its project watch");
         assert!(f.root.client().document(pages::needs::handle()).is_some());
         go(&mut f.root, f::PROJECT);
         assert_eq!(f.root.pages().home().unwrap().settings, settings, "settings is the session handle");
@@ -616,66 +610,40 @@ fn home_reads_its_projects_needs_and_releases_them() {
     }
 }
 #[test]
-fn needs_are_unknown_until_delivered_then_count_the_needs_alone() {
-    for cut in [false, true] {
-        let mut f = fixture();
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs, Needs::Unknown);
-        let out = f::inbox_entries(&mut f.root, f.inbox, List::with_capacity(EMPTY));
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs, Needs::Unknown, "queries still pending");
-        let reads = inbox_reads(&out);
-        let needs = inbox_page(&mut f.root, reads[0].0, need_rows(), cut);
-        assert_eq!(
-            home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs,
-            Needs::Unknown,
-            "updates and card reads pending"
-        );
-        let mut updates = List::with_capacity(ONE);
-        updates.push(f::inbox_entry(c::ObjectKey::Result(CHAT), c::InboxGroup::Results, f::PROJECT, 0)).unwrap();
-        let updates = inbox_page(&mut f.root, reads[1].0, updates, !cut);
-        let needs = inbox_reads(&needs);
-        let updates = inbox_reads(&updates);
-        let cards = needs.iter().chain(updates.iter());
-        for (read, _) in cards {
-            assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs, Needs::Unknown, "each card must answer");
-            up(&mut f.root, Up::ReadDone { read: *read, result: Readout::Limit });
-        }
-        assert_eq!(
-            home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs,
-            Needs::Count { count: NEED_GROUPS, cut, findings: Counted::default() }
-        );
-        let inbox = f.root.pages().inbox().unwrap();
-        assert_eq!(inbox.cut, [cut, !cut]);
-        for (card, group) in inbox.needs().zip([
-            c::InboxGroup::Questions,
-            c::InboxGroup::Proposals,
-            c::InboxGroup::Escalations,
-            c::InboxGroup::PersonTasks,
-        ]) {
-            assert_eq!(card.group, group);
-        }
-        assert_eq!(inbox.cards.len(), INBOX_CARDS, "the update stays in Inbox");
-        assert_eq!(home::facts(&f.root, OTHER_PROJECT, Wall::EPOCH).needs, Needs::Unknown);
-        let out = f::inbox_entries(&mut f.root, f.inbox, List::with_capacity(EMPTY));
-        assert_eq!(
-            home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs,
-            Needs::Count { count: NEED_GROUPS, cut, findings: Counted::default() },
-            "known needs stand through the refresh"
-        );
-        for (read, _) in inbox_reads(&out) {
-            inbox_page(&mut f.root, read, List::with_capacity(EMPTY), false);
-        }
-        assert_eq!(
-            home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs,
-            Needs::Count { count: 0, cut: false, findings: Counted::default() }
-        );
+fn home_counts_the_project_watch_total_past_its_window_and_keeps_it_when_ended() {
+    let mut limits = f::limits();
+    limits.client.domain.rows = WINDOW;
+    let mut f = fixture_with_limits(f::chats::me(), limits);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs, Needs::Unknown);
+    let mut rows = List::with_capacity(WINDOW);
+    for number in 0..WINDOW {
+        let object = c::ObjectKey::PersonTask(u64::from(number).checked_add(CHAT).unwrap());
+        rows.push(f::inbox_entry(object, c::InboxGroup::PersonTasks, f::PROJECT, 0)).unwrap();
     }
+    let out = deliver_needs(&mut f, rows, NEEDS_TOTAL);
+    assert!(inbox_reads(&out).is_empty(), "the watch's rows need no inbox or card read");
+    let count = Needs::Count { count: NEEDS_TOTAL, cut: false, findings: Counted::default() };
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs, count);
+    assert_eq!(f.root.pages().inbox().unwrap().rows.len(), WINDOW);
+    let out = up(&mut f.root, Up::WatchEnded { watch: f.inbox, end: c::WatchEnd::NotAllowed });
+    assert!(inbox_reads(&out).is_empty());
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs, count);
+    assert_eq!(f.root.pages().inbox().unwrap().rows.len(), WINDOW);
+    assert_eq!(home::facts(&f.root, OTHER_PROJECT, Wall::EPOCH).needs, Needs::Unknown);
 }
+
+#[test]
+fn a_refused_project_watch_does_not_answer_homes_needs() {
+    let mut f = fixture();
+    let out = up(&mut f.root, Up::WatchEnded { watch: f.inbox, end: c::WatchEnd::NotAllowed });
+    assert!(inbox_reads(&out).is_empty());
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs, Needs::Unknown);
+}
+
 #[test]
 fn home_hears_its_chats_and_its_inbox_alike() {
     for chats_first in [false, true] {
         let mut f = fixture();
-        let out = f::inbox_entries(&mut f.root, f.inbox, List::with_capacity(EMPTY));
-        let reads = inbox_reads(&out);
         for chats in [chats_first, !chats_first] {
             let before = pages::shown(f.root.pages());
             if chats {
@@ -692,17 +660,98 @@ fn home_hears_its_chats_and_its_inbox_alike() {
                     },
                 );
             } else {
-                for (read, _) in &reads {
-                    inbox_page(&mut f.root, *read, List::with_capacity(EMPTY), true);
-                }
+                deliver_needs(&mut f, List::with_capacity(EMPTY), EMPTY);
             }
-            assert!(pages::shown(f.root.pages()) > before, "both pages redraw Home");
+            assert!(pages::shown(f.root.pages()) > before, "both watches redraw Home");
         }
         assert_eq!(
             home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs,
-            Needs::Count { count: 0, cut: true, findings: Counted::default() }
+            Needs::Count { count: EMPTY, cut: false, findings: Counted::default() }
         );
     }
+}
+
+#[test]
+fn left_off_cards_are_read_together_and_only_once_while_their_rows_show() {
+    let mut f = fixture();
+    let question = question_row();
+    let mut left_off = question.clone();
+    left_off.card = Some(c::Card::LeftOff);
+    let held = c::ObjectKey::Escalation(CHAT);
+    let mut escalation = f::inbox_entry(held, c::InboxGroup::Escalations, f::PROJECT, 0);
+    escalation.card = Some(c::Card::LeftOff);
+    let rows = List::from_boxed(Box::new([left_off, escalation]));
+    let out = deliver_needs(&mut f, rows.clone(), 2);
+    let reads = inbox_reads(&out);
+    let c::ObjectKey::Question { task, message } = question.card_key() else { panic!("a question row") };
+    assert_eq!(reads.len(), 2, "both fallbacks are issued in one settling");
+    assert_eq!(reads[0].1, c::Read::Question { task, message });
+    assert_eq!(reads[1].1, c::Read::Escalation { task: CHAT });
+    let out = up(
+        &mut f.root,
+        Up::ReadDone { read: reads[0].0, result: Readout::Jig(c::ReadResult::Value(f::acts::question())) },
+    );
+    assert!(inbox_reads(&out).is_empty(), "fallback pages read no source task");
+    let out = deliver_needs(&mut f, rows.clone(), 2);
+    assert!(inbox_reads(&out).is_empty(), "neither answered nor in-flight fallback repeats");
+    assert_eq!(f.root.pages().inbox().unwrap().cards.get(0).unwrap().page, Some(f::acts::question()));
+    deliver_needs(&mut f, List::with_capacity(0), 0);
+    let out = deliver_needs(&mut f, rows, 2);
+    assert_eq!(inbox_reads(&out).len(), 2, "a row appearing anew can be read again");
+}
+
+#[test]
+fn cards_take_their_from_parts_and_keep_the_last_decoded_part_by_cursor() {
+    use w::Record;
+    let mut f = fixture();
+    let mut row = question_row();
+    let part = w::NeedPart {
+        requester: None,
+        milestone: Some(w::ChangeFrom { task: CHAT + 1, title: b"Store shape".as_slice().into() }),
+        goal: Some(w::ChangeFrom { task: CHAT + 2, title: b"S7 history".as_slice().into() }),
+    };
+    row.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: part.encode(&w::CEILINGS).unwrap(),
+    })]));
+    let draw = |f: &mut Fixture, row: c::InboxEntry, expected: Option<&w::NeedPart>| {
+        let out = deliver_needs(f, List::from_boxed(Box::new([row])), ONE);
+        assert!(inbox_reads(&out).is_empty(), "the row supplies both its card and its context");
+        let card = f.root.pages().inbox().unwrap().cards.get(0).unwrap();
+        assert_eq!(card.page, Some(f::acts::question()));
+        assert_eq!(card.from_project.as_ref().unwrap().part.as_ref(), expected);
+        assert!(card.task.is_none());
+    };
+    draw(&mut f, row.clone(), Some(&part));
+    row.parts = List::from_boxed(Box::new([c::RowPart::Unknown]));
+    draw(&mut f, row.clone(), Some(&part));
+    row.cursor = c::InboxCursor::Number { number: 2 };
+    draw(&mut f, row, None);
+}
+
+#[test]
+fn a_cut_watch_card_reads_whole_and_retries_only_on_a_later_delivery() {
+    let mut f = fixture();
+    let c::ReadValue::PersonTask(mut person) = f::acts::person(c::ActKind::Answer) else { panic!("person fixture") };
+    person.task.task = CHAT;
+    person.spec.specification.words.cut = true;
+    let mut row = f::inbox_entry(c::ObjectKey::PersonTask(CHAT), c::InboxGroup::PersonTasks, f::PROJECT, 0);
+    row.card = Some(c::Card::PersonTask(person));
+    let rows = List::from_boxed(Box::new([row]));
+    let expected = c::Read::TaskText { task: CHAT, field: c::TaskTextField::Specification, from: 0 };
+    let out = deliver_needs(&mut f, rows.clone(), ONE);
+    let reads = inbox_reads(&out);
+    assert_eq!(reads.len(), 1);
+    assert_eq!(reads[0].1, expected);
+    let out = deliver_needs(&mut f, rows.clone(), ONE);
+    assert!(inbox_reads(&out).is_empty(), "a whole read in flight stays in flight");
+    let out = up(&mut f.root, Up::ReadDone { read: reads[0].0, result: Readout::Limit });
+    assert!(inbox_reads(&out).is_empty(), "no retry before another delivery");
+    let out = deliver_needs(&mut f, rows, ONE);
+    let reads = inbox_reads(&out);
+    assert_eq!(reads.len(), 1);
+    assert_eq!(reads[0].1, expected);
 }
 
 const ASKING: u32 = 5;
@@ -1176,11 +1225,6 @@ fn enter_skipped() -> Fixture {
 fn a_watch_opens_with_the_page_and_closes_with_it() {
     let mut f = fixture();
     let settings = f.root.pages().home().unwrap().settings;
-    let status = jig_client::Handle {
-        number: f.root.pages().chats().unwrap().live.number - 1,
-        asker: crate::owner::Owner::Pages.asker(),
-    };
-    assert!(f.root.client().document(status).is_some(), "Home owns its project status handle");
     for watch in [f.status, f.settings] {
         up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
     }
@@ -1195,7 +1239,6 @@ fn a_watch_opens_with_the_page_and_closes_with_it() {
         }
     }
     assert_eq!(closes, 1);
-    assert!(f.root.client().document(status).is_none());
     assert!(f.root.client().document(settings).is_some(), "session settings survives Home");
     let out = go(&mut f.root, f::PROJECT);
     assert_ne!(opened(&out, &forge::status::watch(f::PROJECT, &f::limits().forge).unwrap()), Some(f.status));
@@ -1252,11 +1295,15 @@ fn no_look_goes_while_to_begin_shows() {
 fn a_skip_sends_the_look() {
     let mut f = fixture();
     ready(&mut f);
+    let document = crate::tests::fixtures::status::document(3, 1, None);
+    assert_eq!(look_sends(&status_document(&mut f, &document)), 0);
     let (skip_key, out) = skip(&mut f);
     assert_eq!(look_sends(&out), 1);
     assert_eq!(look_key(&f).number, skip_key.number + 1);
     assert_eq!(look_key(&f).asker, crate::owner::Owner::Pages.asker());
-    assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
+    let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+    assert!(!facts.to_begin());
+    assert_eq!(facts.status, home::Status::Shown(Box::new(document)));
     skip_answer(&mut f, skip_key, family_answer(w::Outcome::Dismissed));
     assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Change)), 0);
 }
@@ -1280,6 +1327,9 @@ fn a_second_entry_looks_again() {
     let mut f = enter_skipped();
     let first = look_key(&f);
     assert!(f.root.client().pending(first).is_some());
+    let document = crate::tests::fixtures::status::document(3, 1, None);
+    status_document(&mut f, &document);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).landed_since(), 2);
     event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
     let out = looked(&mut f, first, family_answer(w::Outcome::Looked));
     assert_eq!(look_sends(&out), 0, "an answer after leaving sends nothing");
@@ -1289,6 +1339,8 @@ fn a_second_entry_looks_again() {
     let out = go(&mut f.root, f::PROJECT);
     assert!(opened(&out, &Watchable::Jig(c::Subject::Settings)).is_none(), "settings stays with the session");
     assert_eq!(look_sends(&out), 0, "the new facts must settle");
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
+    let watch = opened(&out, &forge::status::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             match down {
@@ -1313,6 +1365,13 @@ fn a_second_entry_looks_again() {
     assert_eq!(look_sends(&out), 1, "facts={:?}; output={out:?}", home::facts(&f.root, f::PROJECT, Wall::EPOCH));
     assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Default)), 0);
     assert_ne!(look_key(&f), first);
+    assert_eq!(look_sends(&status_document(&mut f, &document)), 0, "a delivery to the old watch changes nothing");
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
+    f.status = watch;
+    let mut next = crate::tests::fixtures::status::document(4, 3, None);
+    next.previous = Some(150);
+    status_document(&mut f, &next);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(next)));
 }
 #[test]
 fn a_refused_watch_leaves_status_unknown() {
@@ -1339,34 +1398,43 @@ fn a_refused_watch_leaves_status_unknown() {
     }
 }
 #[test]
-fn status_waits_for_the_looks_answer() {
+fn status_draws_from_the_first_sitting_in_either_answer_order() {
     for document_first in [true, false] {
         let mut f = enter_skipped();
         let key = look_key(&f);
-        let document = crate::tests::fixtures::status::document(3, 1, Some(3));
-        if document_first {
-            status_document(&mut f, &document);
-        }
+        let mut first = crate::tests::fixtures::status::document(3, 2, None);
+        first.seen_main = 1;
+        let expected = home::Status::Shown(Box::new(first.clone()));
         assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
-        looked(&mut f, jig_client::Key { number: key.number + 1, ..key }, family_answer(w::Outcome::Looked));
-        assert_eq!(
-            home::facts(&f.root, f::PROJECT, Wall::EPOCH).status,
-            home::Status::Unknown,
-            "only the look's answer"
-        );
+        if document_first {
+            status_document(&mut f, &first);
+            assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, expected);
+        }
         looked(&mut f, key, family_answer(w::Outcome::Looked));
         if !document_first {
-            assert_eq!(
-                home::facts(&f.root, f::PROJECT, Wall::EPOCH).status,
-                home::Status::Unknown,
-                "the document must arrive too"
-            );
-            status_document(&mut f, &document);
+            assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
+            status_document(&mut f, &first);
         }
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(document)));
-        let next = crate::tests::fixtures::status::document(4, 1, Some(4));
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, expected);
+
+        let mut next = first.clone();
+        next.previous = Some(150);
+        next.seen = 3;
+        next.seen_main = 3;
         status_document(&mut f, &next);
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(next)));
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, expected);
+
+        next.main = 4;
+        next.last_main = Some(200);
+        next.queued = 1;
+        status_document(&mut f, &next);
+        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert_eq!(facts.landed_since(), 3);
+        assert_eq!(facts.last_landed(), Some(Wall::from_nanos(200)));
+        first.main = 4;
+        first.last_main = Some(200);
+        first.queued = 1;
+        assert_eq!(facts.status, home::Status::Shown(Box::new(first)));
         assert_eq!(home::facts(&f.root, OTHER_PROJECT, Wall::EPOCH).status, home::Status::Unknown);
     }
 }
@@ -1379,8 +1447,10 @@ fn a_refused_look_still_shows_the_document() {
         let key = look_key(&f);
         let document = crate::tests::fixtures::status::document(3, 1, None);
         status_document(&mut f, &document);
+        let before = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert_eq!(before.status, home::Status::Shown(Box::new(document)));
         assert_eq!(look_sends(&looked(&mut f, key, answer)), 0);
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(document)));
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH), before);
     }
 }
 #[test]
@@ -1523,14 +1593,7 @@ fn needs_count_falls_when_answered_and_keeps_later_cards() {
         &[crate::tests::approvals::row(crate::tests::approvals::CHANGE, f::PROJECT, None)],
         ONE,
     );
-    let out = f::inbox_entries(&mut f.root, f.inbox, List::with_capacity(EMPTY));
-    let reads = inbox_reads(&out);
-    let mut rows = List::with_capacity(ONE);
-    rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, f::PROJECT, 0)).unwrap();
-    inbox_page(&mut f.root, reads[0].0, rows, false);
-    let cards = inbox_page(&mut f.root, reads[1].0, List::with_capacity(EMPTY), false);
-    let cards = inbox_reads(&cards);
-    up(&mut f.root, Up::ReadDone { read: cards[0].0, result: Readout::Jig(c::ReadResult::Value(f::acts::question())) });
+    deliver_needs(&mut f, List::from_boxed(Box::new([question_row()])), ONE);
     event(
         &mut f.root,
         Event::Act { action: Action::Pages(Act::Needs(pages::needs::Act::Later { object: f::acts::QUESTION })) },
@@ -1947,21 +2010,7 @@ fn decisions(f: &mut Fixture, values: &[w::Decision]) -> Queue<Request> {
 fn away_form(f: &Fixture, wall: u64) -> Option<pages::decided::Shown> {
     home::facts(&f.root, f::PROJECT, Wall::from_nanos(wall)).decided
 }
-fn task_reads(out: &Queue<Request>) -> Box<[(u64, Token)]> {
-    let mut reads = List::uncapped();
-    for request in out {
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Task { task }) },
-                },
-        } = request
-        {
-            reads.push((*task, *read)).unwrap();
-        }
-    }
-    reads.into_boxed()
-}
+use super::all_home::task_reads;
 fn spell(f: &mut Fixture, off: Option<u64>, until: Option<u64>, landed: u64) {
     let mut rows = List::with_capacity(1);
     rows.push(w::AwayRow {
@@ -2024,7 +2073,8 @@ fn home_watches_decided_while_open() {
                     parts: List::with_capacity(0),
                 }),
             )
-            .unwrap_or(f.inbox);
+            .or(f.rail)
+            .expect("party-wide inbox watch");
             let mut rows = List::with_capacity(1);
             rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, project, 0)).unwrap();
             let out = f::inbox_entries(&mut f.root, watch, rows);
@@ -2049,10 +2099,11 @@ fn home_watches_decided_while_open() {
     ] {
         let mut f = fixture();
         decisions(&mut f, &[decision(1, 100)]);
-        let reads = task_reads(&decisions(&mut f, &[decision(2, 100)]));
+        let delivery = decisions(&mut f, &[decision(2, 100)]);
+        assert!(task_reads(&delivery).is_empty());
         let out = event(&mut f.root, Event::Went { place: Place::Address(address) });
         assert!(opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).is_none());
-        assert!(task_reads(&out).is_empty(), "the shown task read stays");
+        assert!(task_reads(&out).is_empty(), "the shown row needs no read");
         for request in &out {
             if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch } } } =
                 request
@@ -2061,15 +2112,6 @@ fn home_watches_decided_while_open() {
             }
         }
         finish_closes(&mut f, &out);
-        let mut task = f::chat::task();
-        task.chip.task = 2;
-        up(
-            &mut f.root,
-            Up::ReadDone {
-                read: reads[0].1,
-                result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))),
-            },
-        );
         assert_eq!(
             f.root.pages().decided(None, Wall::from_nanos(100)).unwrap().rows[0].state,
             pages::decided::DecisionTask::Live
@@ -2239,7 +2281,7 @@ fn no_form_while_to_begin_shows() {
     assert!(task_reads(&out).is_empty());
     let (_, out) = skip(&mut f);
     assert!(away_form(&f, 100).is_some());
-    assert_eq!(task_reads(&out).len(), 1);
+    assert!(task_reads(&out).is_empty());
 }
 #[test]
 fn spell_does_not_require_a_showing_decision() {
@@ -2328,32 +2370,22 @@ fn landed_is_since_the_rows_count() {
     assert_eq!(spell_landed(&f), None);
 }
 #[test]
-fn a_decision_task_read_keeps_its_milestone_name() {
+fn a_decision_row_uses_its_milestone_fact() {
+    const MILESTONE: u64 = 700;
     let mut f = enter_skipped();
-    let read = task_reads(&decisions(&mut f, &[decision(1, 10)]))[0].1;
-    let mut task = f::chat::task();
-    task.chip.task = 1;
-    let mut milestone = task.chip.clone();
-    milestone.task = 700;
-    milestone.title = c::DocumentText::complete(c::Text::new(b"Store shape".as_slice().into(), 64).unwrap());
-    milestone.details.details.executor =
-        c::Executor::Procedure { connector: jig_client::shapes::RECURRING, code: jig_client::shapes::GATHERING };
-    task.lineage_chips = List::from_boxed(Box::new([milestone]));
-    task.requester = c::Requester::Task(700);
-    up(
-        &mut f.root,
-        Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))) },
-    );
+    let mut value = decision(1, 10);
+    value.facts.as_mut().unwrap().milestone =
+        Some(w::ChangeFrom { task: MILESTONE, title: b"Store shape".as_slice().into() });
+    decisions(&mut f, &[value]);
     assert_eq!(away_form(&f, 100).unwrap().rows[0].milestone.as_deref(), Some(b"Store shape".as_slice()));
-    assert!(task_reads(&decisions(&mut f, &[decision(1, 10)])).is_empty());
 }
 
 #[test]
-fn each_row_reads_its_task() {
+fn showing_or_replacing_decisions_sends_no_task_reads() {
     let mut limits = f::limits();
     limits.client.domain.reads = 32;
     let mut bounded = fixture_with_limits(f::chats::me(), limits);
-    assert_eq!(bounded.root.pages().inbox().unwrap().cards.capacity(), 16);
+    assert_eq!(bounded.root.pages().inbox().unwrap().cards.capacity(), limits.client.domain.rows);
     let mut out = Queue::uncapped();
     let values = nine_decisions();
     crate::step(
@@ -2370,110 +2402,51 @@ fn each_row_reads_its_task() {
         },
         &mut out,
     );
-    assert_eq!(read_numbers(&task_reads(&out)).as_ref(), [3, 4, 5, 6, 7, 8, 9], "only the seven drawn tasks read");
-    let mut f = enter_skipped();
-    let values = [decision(1, 10), decision(2, 20)];
-    let out = decisions(&mut f, &values);
-    let reads = task_reads(&out);
-    assert_eq!(read_numbers(&reads).as_ref(), [1, 2]);
-    for row in &away_form(&f, 100).unwrap().rows {
-        assert_eq!(row.title, None);
-        assert_eq!(row.state, pages::decided::DecisionTask::Unknown);
-    }
-    for (task, read) in reads {
-        let mut document = f::chat::task();
-        document.chip.task = task;
-        document.chip.title =
-            c::DocumentText::complete(c::Text::new(b"A useful task title".as_slice().into(), 64).unwrap());
-        let title = skein_lib::bytes::copy_of(document.chip.title.bytes());
-        up(
-            &mut f.root,
-            Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(document)))) },
-        );
-        let form = away_form(&f, 100).unwrap();
-        let mut found = false;
-        for row in &form.rows {
-            if row.task == task {
-                assert_eq!(row.title.as_deref(), Some(title.as_ref()));
-                assert_eq!(row.state, pages::decided::DecisionTask::Live);
-                found = true;
-            }
-        }
-        assert!(found, "the read task has a row");
-    }
-    assert!(task_reads(&decisions(&mut f, &values)).is_empty(), "same document does not reread");
-    assert_eq!(read_numbers(&task_reads(&decisions(&mut f, &[values[0].clone(), decision(3, 30)]))).as_ref(), [3]);
-    let stale = task_reads(&decisions(&mut f, &[decision(4, 40)]))[0].1;
-    let out = event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
-    finish_closes(&mut f, &out);
-    let out = go(&mut f.root, f::PROJECT);
-    f.decided = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
-    let read = task_reads(&decisions(&mut f, &[decision(4, 40)]))[0].1;
-    assert_ne!(read, stale, "reentry reads again");
-    let mut wrong = f::chat::task();
-    wrong.chip.task = 999;
-    up(
-        &mut f.root,
-        Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(wrong)))) },
+    assert!(task_reads(&out).is_empty(), "bounded Home rows come complete in the document");
+    assert_eq!(
+        decision_numbers(&bounded.root.pages().decided(Some(f::PROJECT), Wall::from_nanos(100)).unwrap().rows).as_ref(),
+        [3, 4, 5, 6, 7, 8, 9]
     );
-    assert_eq!(away_form(&f, 100).unwrap().rows[0].state, pages::decided::DecisionTask::Unknown);
-}
-#[test]
-fn a_read_ended_or_done_says_so() {
-    for (done, retained) in [(false, false), (true, false), (false, true), (true, true)] {
-        let mut f = enter_skipped();
-        let out = decisions(&mut f, &[decision(1, 10)]);
-        let read = task_reads(&out)[0].1;
-        let mut task = f::chat::task();
-        task.chip.task = 1;
-        f::chat::phase(&mut task, c::ChipPhase::Ended);
-        task.chip.details.details.ended_at = Some(Wall::from_nanos(20));
-        task.chip.details.details.ending = Some(if done {
-            c::ChipEnding::Done(c::ResultValue::Words(c::DocumentText::complete(
-                c::Text::new(b"Done".as_slice().into(), 64).unwrap(),
-            )))
-        } else {
-            c::ChipEnding::Failed(c::DocumentText::complete(c::Text::new(b"Stopped".as_slice().into(), 64).unwrap()))
-        });
-        let value = if retained {
-            let result = c::Result {
-                task: task.chip.clone(),
-                ending: c::Ending::Done,
-                value: None,
-                at: Some(Wall::from_nanos(30)),
-                details: None,
-                acts: List::with_capacity(0),
-            };
-            c::ReadValue::Ended(Box::new(c::Ended {
-                key: c::ObjectKey::Task(1),
-                at: Some(Wall::from_nanos(30)),
-                by: None,
-                value: c::EndedValue::Task { document: Box::new(task), result: Box::new(result) },
-            }))
-        } else {
-            c::ReadValue::Task(Box::new(task))
-        };
-        up(&mut f.root, Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(value)) });
-        let at = Wall::from_nanos(if retained { 30 } else { 20 });
-        assert_eq!(
-            away_form(&f, 100).unwrap().rows[0].state,
-            if done { pages::decided::DecisionTask::Done(at) } else { pages::decided::DecisionTask::Ended(at) }
-        );
+    let mut f = enter_skipped();
+    let many = nine_decisions();
+    for rows in [many.as_ref(), &many[1..3], &many[..1]] {
+        let out = decisions(&mut f, rows);
+        assert!(task_reads(&out).is_empty(), "rows come complete in the document");
+        for row in &away_form(&f, 100).unwrap().rows {
+            assert_eq!(row.title.as_deref(), Some(b"A useful task title".as_slice()));
+            assert_eq!(row.state, pages::decided::DecisionTask::Live);
+        }
     }
 }
+
 #[test]
-fn a_limit_leaves_it_unknown() {
-    for page in
-        [Readout::Limit, Readout::NotServed { family: None }, Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown))]
-    {
+fn a_new_decision_document_gives_the_row_its_ending() {
+    use pages::decided::DecisionTask;
+    const ENDED_AT: u64 = 30;
+    for (done, state) in [
+        (false, DecisionTask::Ended(Wall::from_nanos(ENDED_AT))),
+        (true, DecisionTask::Done(Wall::from_nanos(ENDED_AT))),
+    ] {
         let mut f = enter_skipped();
-        let read = task_reads(&decisions(&mut f, &[decision(1, 10)]))[0].1;
-        up(&mut f.root, Up::ReadDone { read, result: page });
-        let form = away_form(&f, 100).unwrap();
-        assert_eq!(form.rows[0].state, pages::decided::DecisionTask::Unknown);
-        assert_eq!(form.rows[0].title, None);
-        assert!(task_reads(&decisions(&mut f, &[decision(1, 10)])).is_empty());
+        let mut row = decision(1, 10);
+        decisions(&mut f, &[row.clone()]);
+        row.facts.as_mut().unwrap().ended = Some(w::DecidedEnd { at: ENDED_AT, done });
+        decisions(&mut f, &[row]);
+        assert_eq!(away_form(&f, 100).unwrap().rows[0].state, state);
     }
+}
+
+#[test]
+fn a_decision_without_facts_has_no_title_or_ending() {
+    let mut f = enter_skipped();
+    let mut row = decision(1, 10);
+    row.facts = None;
+    let out = decisions(&mut f, &[row]);
+    let form = away_form(&f, 100).unwrap();
+    assert_eq!(form.rows[0].state, pages::decided::DecisionTask::Unknown);
+    assert_eq!(form.rows[0].title, None);
+    assert_eq!(form.rows[0].milestone, None);
+    assert!(task_reads(&out).is_empty());
 }
 
 fn finish_closes(f: &mut Fixture, out: &Queue<Request>) {
@@ -2500,14 +2473,6 @@ fn decision_numbers(rows: &[pages::decided::DecisionLine]) -> Box<[u32]> {
     }
     values.into_boxed()
 }
-fn read_numbers(reads: &[(u64, Token)]) -> Box<[u64]> {
-    let mut values = List::uncapped();
-    for (task, _) in reads {
-        values.push(*task).unwrap();
-    }
-    values.into_boxed()
-}
-
 fn overturn_limits() -> crate::Limits {
     let mut limits = f::limits();
     limits.client.domain.text = 512;
@@ -2518,15 +2483,7 @@ fn overturn_fixture() -> Fixture {
     let mut second = decision(2, 0);
     second.question = b"Which retry?".as_slice().into();
     second.took = b"Split it".as_slice().into();
-    let reads = task_reads(&decisions(&mut f, &[decision(1, 0), second]));
-    for (task, read) in reads {
-        let mut document = f::chat::task();
-        document.chip.task = task;
-        up(
-            &mut f.root,
-            Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(document)))) },
-        );
-    }
+    decisions(&mut f, &[decision(1, 0), second]);
     f
 }
 fn overturn_act(f: &mut Fixture, number: u32) -> (jig_client::Key, Queue<Request>) {

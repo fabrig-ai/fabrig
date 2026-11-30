@@ -474,6 +474,7 @@ pub struct Team {
     handle: Option<Handle>,
     document: Option<Box<c::Project>>,
     reading: Reading,
+    members_mark: Option<u64>,
     others: List<Other>,
     standing: standing::Standing,
     sessions: sessions::Reader,
@@ -505,6 +506,7 @@ impl Default for Team {
             handle: None,
             document: None,
             reading: Reading::Idle,
+            members_mark: None,
             others: List::with_capacity(OTHERS),
             standing: standing::Standing::default(),
             sessions: sessions::Reader::default(),
@@ -516,6 +518,14 @@ impl Default for Team {
             follows: None,
         }
     }
+}
+fn member_mark(client: &Client, project: u32) -> Option<u64> {
+    for row in &super::accounts::current_me(client)?.projects {
+        if row.project == project {
+            return Some(row.members);
+        }
+    }
+    None
 }
 impl Team {
     pub(crate) fn role_title(&self, task: u64) -> Option<Box<[u8]>> {
@@ -550,7 +560,18 @@ impl Team {
             self.project = Some(project);
             self.reading = Reading::Refresh;
         }
+        let members_mark = member_mark(client, project);
+        // Home and Work's family hold this document for the rail's people count.
+        // Only the project's membership mark makes that count stale.
+        if super::milestones_project(address).is_some()
+            && self.reading != Reading::Asked
+            && members_mark.is_some()
+            && members_mark != self.members_mark
+        {
+            self.reading = Reading::Refresh;
+        }
         if self.reading == Reading::Refresh {
+            self.members_mark = members_mark;
             if let Some(handle) = self.handle.take() {
                 out.push(Request::Client(jig_client::Event::Unwatch { handle }));
             }
@@ -676,6 +697,15 @@ impl Team {
         }
         *self = Self::default();
     }
+    pub(super) fn me_changed(&mut self, address: &Address, client: &Client) {
+        if super::milestones_project(address).is_none()
+            && self.reading != Reading::Asked
+            && let Some(project) = self.project
+            && member_mark(client, project).is_some()
+        {
+            self.reading = Reading::Refresh;
+        }
+    }
     #[expect(clippy::too_many_lines, reason = "Team correlates its independent people, changes and areas reads")]
     pub(super) fn told(
         &mut self,
@@ -743,15 +773,6 @@ impl Team {
             }
             Told::Ended { handle, .. } if Some(*handle) == self.changes_handle => {
                 self.changes = None;
-                true
-            }
-            Told::Changed { handle } if *handle == super::me_handle() && self.project.is_some() => {
-                if self.reading != Reading::Asked
-                    && let Some(me) = super::accounts::current_me(client)
-                    && super::contains(me, self.project)
-                {
-                    self.reading = Reading::Refresh;
-                }
                 true
             }
             Told::Page { handle, page } if self.handle == Some(*handle) && self.reading == Reading::Asked => {

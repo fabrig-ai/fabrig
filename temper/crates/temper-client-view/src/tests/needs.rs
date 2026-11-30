@@ -151,6 +151,7 @@ fn deliver_decided(root: &mut d::Domain, watch: skein_lib::Token) {
         why: b"It covers the rule.".as_slice().into(),
         overturned: false,
         reach: temper_protocol_reaches::reach_record(&reach),
+        facts: None,
     };
     let document = w::Decisions {
         project: f::PROJECT,

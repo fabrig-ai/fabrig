@@ -2144,34 +2144,24 @@ pub(super) fn walk_root(choices: bool) -> Domain {
     while let Some(request) = out.pop() {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let up = match down {
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
-                Up::Watched {
-                    watch,
-                    event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(c::Inbox {
-                        party: 73,
-                        needs: List::with_capacity(0),
-                        updates: List::with_capacity(0),
-                        next: None,
-                        cached_needs: 0,
-                        cached_updates: c::Count { value: 0, limited: false },
-                        results_seen: 0,
-                        updates_time_complete: true,
-                        selection: None,
-                    }))),
-                }
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { group, .. }) } => {
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Inbox { project, .. }),
+                ..
+            } => {
+                // Home's walks use the project's needs rows. Left-off cards are still read by object
+                // (temper/docs/design/client/pages/needs-you-state.md, 1, The needs' rows).
                 let mut rows = List::with_capacity(2);
-                if group == c::InboxReadGroup::Needs {
+                if project == Some(1) {
                     for (number, object) in
                         [(9, c::InboxObject::Question { message: 1 }), (10, c::InboxObject::Escalation { revision: 1 })]
                     {
                         rows.push(c::InboxEntry {
                             parts: List::with_capacity(0),
-                            card: None,
+                            card: Some(c::Card::LeftOff),
                             reply: None,
                             task: c::TaskLink::Stored { number, status: None },
-                            project: Some(1),
+                            project,
                             object,
                             activity: Some(1),
                             at: Some(f::NOW),
@@ -2183,11 +2173,19 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                         .unwrap();
                     }
                 }
-                Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(
-                        c::InboxPage { rows, cut: false, before: None, after: None, selection: None },
-                    )))),
+                Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(c::Inbox {
+                        party: 73,
+                        cached_needs: rows.len(),
+                        needs: rows,
+                        updates: List::with_capacity(0),
+                        next: None,
+                        cached_updates: c::Count { value: 0, limited: false },
+                        results_seen: 0,
+                        updates_time_complete: true,
+                        selection: None,
+                    }))),
                 }
             }
             jig_client::Down::Open { watch, subject, .. }

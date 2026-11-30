@@ -1,4 +1,4 @@
-//! Task row parts (temper/docs/design/client/forge/parts.md, 3 and 5).
+//! Task and inbox row parts (temper/docs/design/client/forge/parts.md, 3 and 5).
 use alloc::boxed::Box;
 use jig_client::contract::{self as c, RowPart};
 use jig_client_protocol_link as link;
@@ -8,7 +8,7 @@ use skein_lib::{List, Reader, Wall};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{
     self as wire,
-    v1::{Attention, ChangePart, ChatPart, GoalPart, MilestoneTotals},
+    v1::{Attention, ChangePart, ChatPart, GoalPart, MilestoneTotals, NeedPart},
 };
 
 #[must_use]
@@ -17,8 +17,8 @@ pub const fn asks(kind: u32) -> c::PartAsk {
 }
 
 // Each list asks for its one part in the first slot; a row carries the query's order.
-fn value(line: &c::TaskLine) -> Option<&[u8]> {
-    match line.parts.as_slice().first()? {
+fn value(parts: &List<RowPart>) -> Option<&[u8]> {
+    match parts.as_slice().first()? {
         RowPart::Value(family) => {
             if family.family == wire::FORGE && family.version == wire::CLIENT_VERSION {
                 Some(&family.bytes)
@@ -32,21 +32,26 @@ fn value(line: &c::TaskLine) -> Option<&[u8]> {
 
 #[must_use]
 pub fn goal(line: &c::TaskLine) -> Option<GoalPart> {
-    wire::decode_goal_part(value(line)?, &wire::v1::CEILINGS)
+    wire::decode_goal_part(value(&line.parts)?, &wire::v1::CEILINGS)
 }
 
 #[must_use]
 pub fn chat(line: &c::TaskLine) -> Option<ChatPart> {
-    let mut reader = Reader::new(value(line)?);
+    let mut reader = Reader::new(value(&line.parts)?);
     let part = ChatPart::decode(&wire::v1::CEILINGS, &mut reader).ok()?;
     if reader.is_empty() { Some(part) } else { None }
 }
 
 #[must_use]
 pub fn change(line: &c::TaskLine) -> Option<ChangePart> {
-    let mut reader = Reader::new(value(line)?);
+    let mut reader = Reader::new(value(&line.parts)?);
     let part = ChangePart::decode(&wire::v1::CEILINGS, &mut reader).ok()?;
     if reader.is_empty() { Some(part) } else { None }
+}
+
+#[must_use]
+pub fn need(entry: &c::InboxEntry) -> Option<NeedPart> {
+    wire::decode_need_part(value(&entry.parts)?, &wire::v1::CEILINGS)
 }
 
 #[derive(Debug)]
@@ -60,7 +65,7 @@ pub struct MilestoneRow {
 
 #[must_use]
 pub fn milestone(line: &c::TaskLine, limits: &link::Limits) -> Option<MilestoneRow> {
-    let part = wire::decode_milestone_part(value(line)?, &wire::v1::CEILINGS)?;
+    let part = wire::decode_milestone_part(value(&line.parts)?, &wire::v1::CEILINGS)?;
 
     let mut goals = List::with_capacity(part.goals.len());
     let mut more = part.more;

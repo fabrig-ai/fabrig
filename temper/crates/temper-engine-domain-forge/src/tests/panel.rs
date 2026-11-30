@@ -207,19 +207,23 @@ fn queue_entry_and_departure_mark_the_nearest_followers_within_the_subject_bound
     let got = outputs(&mut d, Event::Change { row: expected.clone() });
     expected.history = d.change(51).expect("queued change").history;
     assert_eq!(
-        got.last_chunk::<2>().expect("queue save follows its history"),
+        got.last_chunk::<3>().expect("queue save follows its history"),
         &[
             Request::Save { record: Stored::ChangeHot(Box::new(expected.split().1)), release: None, read_afresh: None },
-            Request::Marked { tasks: Box::new([51, changes_subject(5), status_subject(5), APPROVALS_SUBJECT, 52]) },
+            Request::Marked { tasks: Box::new([51, changes_subject(5), APPROVALS_SUBJECT, 52]) },
+            Request::Marked { tasks: Box::new([status_subject(5)]) },
         ]
     );
     // Refusing an outstanding delegate holds the queued change, taking it out.
     outputs(&mut d, Event::Delegated { task: 51, child: 90, kind: change::Delegate::Produce, close_at: None });
     let got = outputs(&mut d, Event::DelegateRefused { task: 51, child: 90 });
-    let Some([Request::Save { .. }, Request::Marked { tasks }]) = got.last_chunk::<2>() else {
+    let Some([Request::Save { .. }, Request::Marked { tasks }, Request::Marked { tasks: status }]) =
+        got.last_chunk::<3>()
+    else {
         panic!("save and mark: {got:?}")
     };
-    assert_eq!(tasks.as_ref(), &[51, changes_subject(5), status_subject(5), APPROVALS_SUBJECT, 52]);
+    assert_eq!(tasks.as_ref(), &[51, changes_subject(5), APPROVALS_SUBJECT, 52]);
+    assert_eq!(status.as_ref(), &[status_subject(5)]);
 }
 #[test]
 fn gates_are_judged_at_the_head_with_failed_and_pending_verdicts_taking_precedence() {
@@ -346,6 +350,7 @@ fn priority_moves_mark_the_nearest_followers_and_stop_at_the_mark_bound() {
     for task in 1..=u64::from(CHANGES) {
         step(&mut d, &environment, Event::Restore { record: Stored::Change(Box::new(queued(task, 0, 95))) }, &mut out);
     }
+    status::rebuild_queues(&mut d, &limits, &mut Queue::uncapped());
     d.priority(&environment, u64::from(CHANGES), -10, &mut out);
     let Some(Request::Save { record: Stored::ChangeHot(row), .. }) = out.pop() else { panic!("priority saved") };
     assert_eq!(row.priority, -10_i32);
@@ -353,9 +358,8 @@ fn priority_moves_mark_the_nearest_followers_and_stop_at_the_mark_bound() {
     let mut expected = skein_lib::List::with_capacity(MARKED);
     expected.push(u64::from(CHANGES)).expect("own task");
     expected.push(changes_subject(5)).expect("project changes");
-    expected.push(status_subject(5)).expect("project status");
     expected.push(APPROVALS_SUBJECT).expect("approvals");
-    for task in 1..u64::from(MARKED - 3) {
+    for task in 1..u64::from(MARKED - 2) {
         expected.push(task).expect("nearest followers");
     }
     assert_eq!(tasks, expected.into_boxed());

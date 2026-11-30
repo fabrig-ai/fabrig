@@ -72,6 +72,7 @@ struct Fixture {
     root: Domain,
     out: Queue<Request>,
     goals: Token,
+    needs: Token,
     chats: Token,
     changes: Token,
     drafts: Token,
@@ -105,6 +106,7 @@ impl Fixture {
             root,
             out: Queue::uncapped(),
             goals: Token::new(0),
+            needs: Token::new(0),
             chats: Token::new(0),
             changes: Token::new(0),
             drafts: Token::new(0),
@@ -137,11 +139,13 @@ impl Fixture {
                             fixture.drafts = *watch;
                         }
                     }
+                    Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }) => fixture.needs = *watch,
                     Watchable::Jig(_) => {}
                 }
             }
         }
         assert_ne!(fixture.goals, fixture.chats);
+        assert_ne!(fixture.needs, Token::new(0), "project needs watch");
         fixture
     }
     fn event(&mut self, event: Event) {
@@ -184,6 +188,18 @@ impl Fixture {
         }
         reads.into_boxed()
     }
+    fn empty_needs(&mut self) {
+        self.up(Up::Watched {
+            watch: self.needs,
+            event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
+                List::with_capacity(0),
+                0,
+                c::Count { value: 0, limited: false },
+                0,
+                false,
+            )))),
+        });
+    }
     fn populate(&mut self, full: bool) {
         self.populate_named(full, None);
     }
@@ -216,12 +232,11 @@ impl Fixture {
                         ended: c::EndedGroup::None,
                     })),
                 );
-            } else if let c::Read::Inbox { .. } = what {
-                self.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)) });
-            } else if let c::Read::Notes { .. } = what {
-                panic!("Work rows read no notes");
+            } else if let c::Read::Notes { .. } | c::Read::Inbox { .. } = what {
+                panic!("Work rows read no notes or inbox pages");
             }
         }
+        self.empty_needs();
         let goal_title = title.unwrap_or(b"membership-handoff");
         let mut queued = List::with_capacity(3);
         if full {
@@ -1439,6 +1454,9 @@ fn answer_rank(page: &Fixture, reads: &[(Token, c::Read)], up: &Up) -> u8 {
         if *watch == page.goals {
             return 2;
         }
+        if *watch == page.needs {
+            return 3;
+        }
         if Some(*watch) == page.milestones {
             return 4;
         }
@@ -1447,9 +1465,6 @@ fn answer_rank(page: &Fixture, reads: &[(Token, c::Read)], up: &Up) -> u8 {
         for (token, what) in reads {
             if token != read {
                 continue;
-            }
-            if let c::Read::Inbox { .. } = what {
-                return 3;
             }
             if let c::Read::Tasks { query, .. } = what {
                 return match query.label {

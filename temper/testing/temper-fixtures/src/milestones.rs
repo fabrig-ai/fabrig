@@ -26,11 +26,13 @@ pub fn part(
     c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: writer.finish() })
 }
 
-/// The fixture's goal vocabulary: active, waiting and ended, with report, failure or cancellation.
 pub fn line_bytes(line: &c::TaskLine) -> Box<[u8]> {
-    let mut row = records::task_line_record();
-    row.parts = List::with_capacity(0);
-    row.chip = chip(line);
+    line_record(line).encode(&j::CEILINGS).expect("bounded fixture")
+}
+
+/// The fixture's goal vocabulary: active, waiting and ended, with report, failure or cancellation.
+pub fn line_record(line: &c::TaskLine) -> j::TaskLine {
+    let mut row = records::task_line_record_with_chip(chip(line));
     row.project = line.project;
     row.requester = requester(line.requester);
     row.tracked = line.tracked;
@@ -40,13 +42,7 @@ pub fn line_bytes(line: &c::TaskLine) -> Box<[u8]> {
     row.ended_at = line.ended_at.map(Wall::as_nanos);
     row.delegates_done = line.delegates_done;
     row.delegates_total = line.delegates_total;
-    let row = row;
-    let mut writer = Writer::new(
-        usize::try_from(row.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
-            .expect("fixture size"),
-    );
-    row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("fixture encoding");
-    writer.finish()
+    row
 }
 
 fn requester(from: c::Requester) -> j::Requester {

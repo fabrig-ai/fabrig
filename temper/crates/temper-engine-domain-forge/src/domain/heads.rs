@@ -1,5 +1,6 @@
 //! Recording branch heads at their bound (temper/docs/design/domain/forge/keeping-up.md, 1).
 use super::{BranchHead, Domain, Env, Key, Limits, List, Name, Queue, Request};
+use alloc::boxed::Box;
 use skein_forge::api::{Repository, Write};
 
 #[cfg(test)]
@@ -82,6 +83,7 @@ pub(crate) fn free(d: &mut Domain, _env: &Env<Limits>, out: &mut Queue<Request>)
     }
     for name in names.into_boxed() {
         d.heads.remove(&name);
+        mark_base(d, &name, out);
         super::writes::remove(d, &name, out);
         super::emit(out, Request::Erase { key: Key::BranchHead(name) });
     }
@@ -120,6 +122,7 @@ pub(crate) fn record(
                 crate::settling::head_seen(d, task, Some(commit), out);
             }
             if changed {
+                mark_base(d, &name, out);
                 crate::change_history::pushed(d, env.wall, &name, commit, out);
             }
             true
@@ -140,6 +143,21 @@ pub(crate) fn record(
 }
 
 /// A change's own branch takes precedence over the task performing the step.
+/// A base move expires its `.goal/` judgement and owner's sign-off facts.
+fn mark_base(d: &Domain, name: &Name, out: &mut Queue<Request>) {
+    for (task, _) in &d.temper_dir_passes {
+        if let Some(row) = d.change(*task)
+            && row.repository.forge == name.forge
+            && row.repository.repository == name.repository
+            && crate::items::branch_matches(name, &row.base)
+            && let Some(tasks) = crate::views::changes_mark(d, row.repository)
+        {
+            super::emit(out, Request::Marked { tasks: Box::new(tasks) });
+            break;
+        }
+    }
+}
+
 pub(super) fn concerning(d: &Domain, name: &Name, otherwise: Option<u64>) -> Option<u64> {
     for (_, row) in &d.changes {
         if !row.frozen()

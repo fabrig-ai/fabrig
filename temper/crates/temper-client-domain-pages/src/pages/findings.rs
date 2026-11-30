@@ -652,6 +652,7 @@ impl needs::Session {
             read.push(*need).expect("read needs fit");
         }
         let mut findings = counted(&self.findings, read.as_slice());
+        let mut row_count = 0_u32;
         for row in &inbox.rows {
             if self.answered_here(row.card_key())
                 || match inbox.filter.kind {
@@ -665,7 +666,7 @@ impl needs::Session {
             {
                 continue;
             }
-            count = count.checked_add(1).expect("open needs fit");
+            row_count = row_count.checked_add(1).expect("open needs fit");
             let mut drawn = false;
             for need in &read {
                 if let Need::Existing(needs::Need::Card(card)) = need {
@@ -676,6 +677,14 @@ impl needs::Session {
                 findings.only = false;
             }
         }
+        if let Some(total) = inbox.project_total() {
+            let outside_window = total.saturating_sub(inbox.rows.len());
+            if outside_window > 0 {
+                findings.only = false;
+            }
+            row_count = row_count.checked_add(outside_window).expect("project needs fit");
+        }
+        count = count.checked_add(row_count).expect("open needs fit");
         super::home::Needs::Count {
             count,
             cut: inbox.cut[0] || approvals.more() > 0 || self.findings.cut_for(inbox.filter),

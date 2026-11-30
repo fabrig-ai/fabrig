@@ -152,25 +152,33 @@ fn parents(tree: &Tree, depth: u32) -> List<Option<u32>> {
     result
 }
 
-fn old_match(
-    old: &Tree,
-    parent: u32,
-    node: &Node,
-    parents: &List<Option<u32>>,
-    used: &List<Option<u32>>,
-) -> Option<u32> {
-    for index in parent.checked_add(1)?..parent.checked_add(old.get(parent)?.size)? {
-        if parents.get(index)? != &Some(parent) {
-            continue;
+fn old_match(old: &Tree, parent: u32, node: &Node, first: &mut u32, used: &List<Option<u32>>) -> Option<u32> {
+    let end = parent.checked_add(old.get(parent)?.size)?;
+    let start = *first;
+    let mut index = start;
+    for _ in start..end {
+        if index == end {
+            break;
         }
         let candidate = old.get(index)?;
-        let same = match node.key {
-            Some(key) => candidate.key == Some(key),
-            None => candidate.key.is_none() && candidate.role == node.role,
-        };
-        if used.get(index)?.is_none() && same {
-            return Some(index);
+        let next = index.checked_add(candidate.size)?;
+        if used.get(index)?.is_some() {
+            if index == *first {
+                *first = next;
+            }
+        } else {
+            let same = match node.key {
+                Some(key) => candidate.key == Some(key),
+                None => candidate.key.is_none() && candidate.role == node.role,
+            };
+            if same {
+                if index == *first {
+                    *first = next;
+                }
+                return Some(index);
+            }
         }
+        index = next;
     }
     None
 }
@@ -206,8 +214,12 @@ fn match_nodes(old: &Tree, new: &mut Tree, limits: &Limits, next_id: &mut u32) -
     let old_parents = parents(old, limits.depth);
     let new_parents = parents(new, limits.depth);
     let mut old_to_new = List::with_capacity(old.len());
-    for _index in 0..old.len() {
+    // Keep each parent's first unmatched child. A skipped unmatched child
+    // still takes precedence on the next lookup, regardless of new order.
+    let mut first = List::with_capacity(old.len());
+    for index in 0..old.len() {
         old_to_new.push(None).expect("one match per old node");
+        first.push(index.checked_add(1).expect("child index fits u32")).expect("one cursor per old node");
     }
     let mut new_to_old = List::with_capacity(new.len());
     for _index in 0..new.len() {
@@ -219,9 +231,13 @@ fn match_nodes(old: &Tree, new: &mut Tree, limits: &Limits, next_id: &mut u32) -
         } else {
             let parent = new_parents.get(index).copied().flatten().expect("nonroot has a parent");
             match new_to_old.get(parent).copied().flatten() {
-                Some(parent) => {
-                    old_match(old, parent, new.get(index).expect("new node exists"), &old_parents, &old_to_new)
-                }
+                Some(parent) => old_match(
+                    old,
+                    parent,
+                    new.get(index).expect("new node exists"),
+                    first.get_mut(parent).expect("cursor for old parent"),
+                    &old_to_new,
+                ),
                 None => None,
             }
         };
@@ -334,11 +350,12 @@ fn moves(new: &Tree, matches: &Matches, out: &mut Queue<Patch>) {
         children.clear();
         let mut last_old = None;
         let mut reordered = false;
-        for child in parent.checked_add(1).expect("child index fits u32")
-            ..parent.checked_add(new.get(parent).expect("parent exists").size).expect("parent extent fits u32")
-        {
-            if matches.new_parents.get(child).copied().flatten() != Some(parent) {
-                continue;
+        let start = parent.checked_add(1).expect("child index fits u32");
+        let end = parent.checked_add(new.get(parent).expect("parent exists").size).expect("parent extent fits u32");
+        let mut child = start;
+        for _ in start..end {
+            if child == end {
+                break;
             }
             if let Some(old) = matches.new_to_old.get(child).copied().flatten() {
                 if let Some(last) = last_old
@@ -349,25 +366,18 @@ fn moves(new: &Tree, matches: &Matches, out: &mut Queue<Patch>) {
                 last_old = Some(old);
                 children.push(child).expect("matched children fit tree capacity");
             }
+            child = child.checked_add(new.get(child).expect("child exists").size).expect("sibling index fits u32");
         }
         if !reordered {
             continue;
         }
         let parent = new.get(parent).expect("parent exists").id;
+        let mut before = None;
         for index in (0..children.len()).rev() {
             let child = *children.get(index).expect("matched child exists");
             let node = new.get(child).expect("matched node exists").id;
-            let mut before = None;
-            for sibling in child.checked_add(1).expect("sibling index fits u32")..new.len() {
-                if matches.new_parents.get(sibling).copied().flatten()
-                    == matches.new_parents.get(child).copied().flatten()
-                    && matches.new_to_old.get(sibling).copied().flatten().is_some()
-                {
-                    before = Some(new.get(sibling).expect("later matched sibling exists").id);
-                    break;
-                }
-            }
             out.push(Patch::Move { node, parent, before });
+            before = Some(node);
         }
     }
 }

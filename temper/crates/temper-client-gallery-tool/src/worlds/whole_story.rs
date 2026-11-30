@@ -83,6 +83,27 @@ fn entries(name: &str) -> List<c::InboxEntry> {
     }
     rows
 }
+fn inbox(name: &str, project: Option<u32>) -> c::Inbox {
+    let source = entries(name);
+    let mut rows = List::with_capacity(source.len());
+    for mut row in source.into_boxed() {
+        if let Some(project) = project {
+            if !row.shows_in(project) {
+                continue;
+            }
+            row.card = Some(match row.object {
+                c::InboxObject::Question { .. } => c::Card::Question(Box::new(question(name))),
+                c::InboxObject::Escalation { .. } => c::Card::Escalation(Box::new(funds(name))),
+                _ => unreachable!("whole-story need"),
+            });
+        }
+        rows.push(row).expect("whole-story inbox rows");
+    }
+    let total = rows.len();
+    let mut inbox = documents::inbox(rows, total, c::Count { value: 0, limited: false }, 0, false);
+    inbox.selection = project.map(|_| List::with_capacity(0));
+    inbox
+}
 fn status(name: &str, project: u32) -> w::ProjectStatus {
     let (landed, age, sentence, lede) = if across(name) {
         match project {
@@ -263,7 +284,7 @@ fn decision(task: u64) -> (u32, &'static str, u64, &'static str, &'static str, &
     }
 }
 fn decision_row(task: u64, wall: Wall) -> w::Decision {
-    let (_, _, age, question, took, why) = decision(task);
+    let (_, title, age, question, took, why) = decision(task);
     w::Decision {
         number: u32::try_from(task).expect("decision number"),
         task,
@@ -281,6 +302,7 @@ fn decision_row(task: u64, wall: Wall) -> w::Decision {
             matched: 0,
             away: false,
         },
+        facts: Some(w::DecidedTask { title: title.as_bytes().into(), milestone: None, ended: None }),
     }
 }
 pub(crate) fn needs_decisions(project: u32) -> Box<[u8]> {
@@ -331,6 +353,7 @@ fn decisions(name: &str, project: u32) -> Box<[u8]> {
                     matched: 0,
                     away: false,
                 },
+                facts: Some(w::DecidedTask { title: b"coupons goal".as_slice().into(), milestone: None, ended: None }),
             }
         } else {
             decision_row(101, now(name))
@@ -492,13 +515,7 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
                         rows: List::with_capacity(0),
                         more: false,
                     })),
-                    c::Subject::Inbox { .. } => c::Delivery::Inbox(Box::new(documents::inbox(
-                        entries(name),
-                        me.needs_total,
-                        c::Count { value: 0, limited: false },
-                        0,
-                        false,
-                    ))),
+                    c::Subject::Inbox { project, .. } => c::Delivery::Inbox(Box::new(inbox(name, project))),
                     _ => continue,
                 };
                 step(

@@ -3,7 +3,7 @@
 //! temper/docs/design/domain/forge/change/gates.md, 3, and temper/docs/design/domain/forge/effects.md, 2).
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::application::{Restored, RestoredEdit};
-use skein_lib::{Env, List, Map, Queue};
+use skein_lib::{Env, List, Map, Queue, Set};
 
 use crate::settings::{self, Edit, SettingKey, SettingRow, SettingSlot, TemplateGoal, Value};
 use crate::{Domain, ForgeCharters, Key, Limits, Request, Stored};
@@ -107,6 +107,8 @@ impl Domain {
                 );
             }
         }
+        let cursor = out.len();
+        let mut projects = Set::with_capacity(self.repositories.capacity());
         let mut wake = List::with_capacity(self.changes.capacity());
         for (task, row) in &self.changes {
             if row.terminal() {
@@ -127,11 +129,18 @@ impl Domain {
             }
             if held_for_project(&before, repository.project) != rules || by_path {
                 wake.push(*task).expect("one wake per live change");
+                if crate::domain::in_queue(&row.change.state) || crate::landing::ready_state(&row.change.state) {
+                    projects.insert(repository.project).expect("one project per repository");
+                }
             }
         }
         for task in &wake {
             self.wait_change(env, *task, Some(env.wall));
         }
+        for project in &projects {
+            out.push(Request::Marked { tasks: Box::new([crate::changes_subject(*project), crate::APPROVALS_SUBJECT]) });
+        }
+        crate::status::recount_marked(self, &env.limits, cursor, out);
     }
 
     fn keep_setting(&mut self, revision: u64, proposal: Option<u64>, item: &settings::Asked, out: &mut Queue<Request>) {

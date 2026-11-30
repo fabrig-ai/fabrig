@@ -43,6 +43,22 @@
   - *Needs you* and *Chats* are left out while To begin shows, even with
     a need or a chat started from another page (the look request
     `to-begin-two-steps`). Once the card goes, they read as on any Home.
+  - *Its budget* (`../../draft/steady-pages.md`, section 5): a cold open
+    of Home, a reload among them, To begin showing or gone, is drawn whole
+    in Work's budget, `temper_client_domain::pages::work::BUDGET`, as
+    `work.md`, 1, *Its budget* counts it, whatever the project's size: the
+    stream, then one batch carrying every read and watch the frame and
+    the page open, the project's needs watch, `status`, `decided` and
+    `away` among them, and the goals', milestones' and chats' lists from
+    which Goals or Chats is chosen, no narrower twin beside them
+    (`milestone.md`, 1, *`Domain::has_goals`*). The look, sent beside the
+    batch, is outside the count as kept requests are. A card a delivery
+    leaves off its row is read in one more exchange, however many it
+    leaves off (`needs-you-state.md`, 1, *The needs' rows*). Open, it
+    holds to Work's rule for an open page (`work.md`, 1, *Its budget*,
+    *While open*). Its test is Work's, in the same suite, on a small
+    project and one at the client's bounds, under each state the intro
+    has, the look answered before and after `status`'s first delivery.
 
   **To begin,** on a project's Home while a step is left and the person
   has not skipped it on that project, a project the welcome made or any
@@ -201,7 +217,14 @@
   that no client is given). The page watches the subject `status` (`../forge/records.md`)
   while open and sends `Looked` once on entering it, not while To begin
   shows; once To begin goes, by a skip or a last step, that entry's look
-  is sent. Until the look is answered and `status` is delivered, or with
+  is sent. The look is the person's act, on its own route beside the
+  page's batch, and moves nothing on the page
+  (`../../draft/steady-pages.md`, section 5): the intro draws from
+  `status`'s first delivery, never waiting for the look's answer, and the
+  sitting it counts from, that delivery's `previous`, `seen` and
+  `seen_main`, is kept for the entry, whatever later deliveries say of
+  them, the look answered before or after it; later deliveries bring the
+  rest, a landing, a brief, `queued`. Until `status` is delivered, or with
   its watch refused or ended, the intro has its kicker's day and time and
   its headline by the needs alone, and the foot is not drawn:
   - *The intro,* one function's composition, so a later part of it
@@ -265,8 +288,9 @@
       "here" of one project.
   - *Needs you,* the first region after the intro, a region named "Needs you", drawn while an open card
     waits (1, *A page's parts*): what needs the person in this
-    project, the groups of `Inbox` but its updates, read as `Inbox` reads
-    them filtered by the project, with the project's changes waiting on a
+    project, the need rows of the project's needs watch, each with its
+    card and its from line's part (`needs-you-state.md`, 1, *The needs'
+    rows* and *The project's needs*), with the project's changes waiting on a
     review on the forge (`needs-you.md`, 1, *An approval*). With none
     open the region is left out, the headline above having said "Nothing
     needs you." (`../../draft/surfaces.md`, 14: no part is drawn empty). Its

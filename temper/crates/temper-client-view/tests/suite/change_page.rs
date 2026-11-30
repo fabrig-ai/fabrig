@@ -254,30 +254,43 @@ mod tests {
         w::Step::Landed(w::Landed { merge: [0xab; 32] })
     }
 
-    fn show(parts: w::ChangePanel) -> (Domain, Token) {
-        let (mut root, _, _, requests) = opened(document());
+    fn open_panel() -> (Domain, Token) {
+        let (root, _, _, requests) = opened(document());
         let watch = requests.iter().find_map(change_open).expect("forge panel watch");
-        let panel = parts;
+        (root, watch)
+    }
+    fn deliver_panel(root: &mut Domain, watch: Token, panel: &w::ChangePanel) {
         drop(up(
-            &mut root,
+            root,
             jig_client::Up::FamilyDelivered {
                 watch,
                 record: jig_client::Family {
                     family: FORGE,
                     version: wire::CLIENT_VERSION,
-                    bytes: wire::change_panel(&panel),
+                    bytes: wire::change_panel(panel),
                 },
                 digest: [0; 32],
             },
         ));
+    }
+    fn show(parts: w::ChangePanel) -> (Domain, Token) {
+        let (mut root, watch) = open_panel();
+        deliver_panel(&mut root, watch, &parts);
         (root, watch)
     }
-    fn view(root: &Domain) -> temper_client_view::View {
+    fn new_view() -> temper_client_view::View {
         let words = temper_client_view::words::Words::english(FORGE, 64, temper_client_view::words::Shell::Browser)
             .expect("English");
         let limits = temper_client_view::Limits::of(&domain_limits(), &words).expect("view envelope");
-        let mut view = temper_client_view::View::new(&limits, &domain_limits(), words, FORGE);
-        temper_client_view::build(&mut view, root, Wall::EPOCH, &mut Queue::with_capacity(limits.tree.patches));
+        temper_client_view::View::new(&limits, &domain_limits(), words, FORGE)
+    }
+    fn draw(view: &mut temper_client_view::View, root: &Domain) {
+        let mut patches = Queue::with_capacity(view.limits().tree.patches);
+        temper_client_view::build(view, root, Wall::EPOCH, &mut patches);
+    }
+    fn view(root: &Domain) -> temper_client_view::View {
+        let mut view = new_view();
+        draw(&mut view, root);
         view
     }
     fn text(nodes: &[skein_ui::Node]) -> String {
@@ -319,6 +332,8 @@ mod tests {
     // the line is "Nth in the queue for LANDING" with the same ordinal.
     #[test]
     fn queue_ordinals_are_rendered_in_the_steps_and_the_line() {
+        let (mut root, watch) = open_panel();
+        let mut view = new_view();
         for (number, suffix) in [
             (1, "st"),
             (2, "nd"),
@@ -336,14 +351,15 @@ mod tests {
             (113, "th"),
             (u32::MAX, "th"),
         ] {
-            let (root, _) = show(panel_parts(queued(number, &[])));
-            let view = view(&root);
+            deliver_panel(&mut root, watch, &panel_parts(queued(number, &[])));
+            draw(&mut view, &root);
             let page = text(view.tree().nodes());
             assert!(page.contains(&format!("Queued · {number}{suffix}")), "bar ordinal {number}: {page}");
             assert!(page.contains(&format!("{number}{suffix} in the queue for main")), "line ordinal {number}: {page}");
         }
-        let (root, _) = show(panel_parts(w::Step::First));
-        let page = text(view(&root).tree().nodes());
+        deliver_panel(&mut root, watch, &panel_parts(w::Step::First));
+        draw(&mut view, &root);
+        let page = text(view.tree().nodes());
         assert!(page.contains("Queued · 1st"), "first bar: {page}");
     }
 
@@ -369,13 +385,16 @@ mod tests {
     // of M", each supplied number unchanged, including exhausted and over-limit values.
     #[test]
     fn bounds_show_zero_below_at_past_and_the_largest_wire_numbers() {
+        let (mut root, watch) = open_panel();
+        let mut view = new_view();
         for (used_count, limit) in [(0, 0), (0, 3), (2, 3), (3, 3), (4, 3), (u32::MAX, u32::MAX), (u32::MAX, 0)] {
             let mut parts = panel_parts(w::Step::Gating);
             parts.repairs = used(used_count, limit);
             parts.resolutions = used(limit, used_count);
             parts.updates = used(used_count, 1);
-            let (root, _) = show(parts);
-            let page = text(view(&root).tree().nodes());
+            deliver_panel(&mut root, watch, &parts);
+            draw(&mut view, &root);
+            let page = text(view.tree().nodes());
             let expected = format!(
                 "Repairs {used_count} of {limit} · resolutions {limit} of {used_count} · updates {used_count} of 1"
             );

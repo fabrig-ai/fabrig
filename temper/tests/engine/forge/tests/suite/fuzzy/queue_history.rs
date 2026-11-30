@@ -140,6 +140,7 @@ fn register(world: &mut World, task: u64) {
 fn run(seed: u64) -> (Vec<Vec<Event>>, Skipped) {
     let mut rng = Rng::new(seed);
     let mut world = World::queue_steps(seed);
+    world.observe_queue_count(5);
     world.adopt();
     let count = 2 + rng.below(3);
     let mut draws = Draws::new(count);

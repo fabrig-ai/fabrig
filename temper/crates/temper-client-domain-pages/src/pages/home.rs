@@ -15,14 +15,28 @@ use temper_client_protocol_wire::{source, v1 as w};
 pub struct Home {
     pub settings: Handle,
     project: u32,
-    status: Option<Handle>,
+    status: StatusWatch,
     document: Option<Box<w::ProjectStatus>>,
+    sitting: Option<Sitting>,
     pub(super) look: Look,
     pub add: Option<AddSheet>,
     skip: Option<Key>,
     skipped: bool,
     skip_refused: bool,
     copies: List<Key>,
+}
+#[derive(Debug, PartialEq, Eq)]
+enum StatusWatch {
+    Waiting,
+    Watching(Handle),
+    Ended,
+}
+/// The first status delivery's sitting, held for the Home entry.
+#[derive(Debug)]
+struct Sitting {
+    previous: Option<u64>,
+    seen: u64,
+    seen_main: u64,
 }
 #[derive(Debug)]
 pub(super) enum Look {
@@ -31,29 +45,36 @@ pub(super) enum Look {
     Answered,
 }
 impl Home {
-    pub(super) fn new(project: u32, number: u64, limits: forge::Limits, out: &mut Queue<Request>) -> Self {
-        let mut home = Self {
+    pub(super) fn new(project: u32) -> Self {
+        Self {
             add: None,
             settings: forge::ways::handle(),
             project,
-            status: None,
+            status: StatusWatch::Waiting,
             document: None,
+            sitting: None,
             look: Look::NotSent,
             skip: None,
             skipped: false,
             skip_refused: false,
             copies: List::uncapped(),
-        };
-        if let Some(subject) = forge::status::watch(project, &limits) {
-            let handle =
-                Handle { asker: Owner::Pages.asker(), number: number.checked_add(1).expect("page handles fit") };
-            home.status = Some(handle);
-            out.push(Request::Client(jig_client::Event::Watch { handle, subject }));
         }
-        home
+    }
+    pub(super) fn watch_status(&mut self, next: &mut u64, limits: forge::Limits, out: &mut Queue<Request>) {
+        if self.status != StatusWatch::Waiting {
+            return;
+        }
+        self.status = if let Some(subject) = forge::status::watch(self.project, &limits) {
+            let handle = Handle { asker: Owner::Pages.asker(), number: *next };
+            *next = next.checked_add(1).expect("page handles fit");
+            out.push(Request::Client(jig_client::Event::Watch { handle, subject }));
+            StatusWatch::Watching(handle)
+        } else {
+            StatusWatch::Ended
+        };
     }
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
-        if let Some(handle) = self.status {
+        if let StatusWatch::Watching(handle) = self.status {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
     }
@@ -113,7 +134,7 @@ impl Home {
             | Told::Page { .. } => {}
         }
         match told {
-            Told::Changed { handle } if Some(*handle) == self.status => {
+            Told::Changed { handle } if self.status == StatusWatch::Watching(*handle) => {
                 self.document = match client.document(*handle) {
                     Some(document) if document.state == jig_client::State::Ended => None,
                     Some(document) => match document.latest {
@@ -125,10 +146,17 @@ impl Home {
                     },
                     None => None,
                 };
+                if let Some(document) = &self.document {
+                    self.sitting.get_or_insert(Sitting {
+                        previous: document.previous,
+                        seen: document.seen,
+                        seen_main: document.seen_main,
+                    });
+                }
                 true
             }
-            Told::Ended { handle, .. } if Some(*handle) == self.status => {
-                self.status = None;
+            Told::Ended { handle, .. } if self.status == StatusWatch::Watching(*handle) => {
+                self.status = StatusWatch::Ended;
                 self.document = None;
                 out.push(Request::Client(jig_client::Event::Unwatch { handle: *handle }));
                 true
@@ -168,7 +196,16 @@ impl Home {
             Look::NotSent | Look::Answered => false,
         }
     }
-    pub(super) fn shown_status(&self) -> Status {
+    fn shown_status(&self) -> Status {
+        let (Some(document), Some(sitting)) = (&self.document, &self.sitting) else { return Status::Unknown };
+        let mut shown = document.clone();
+        shown.previous = sitting.previous;
+        shown.seen = sitting.seen;
+        shown.seen_main = sitting.seen_main;
+        Status::Shown(shown)
+    }
+    /// Home on All projects counts the current document once the look is answered.
+    pub(super) fn shown_after_look(&self) -> Status {
         match self.look {
             Look::Answered => match &self.document {
                 Some(document) => Status::Shown(document.clone()),
@@ -359,7 +396,7 @@ pub struct Facts {
     pub decided: Option<super::decided::Shown>,
     pub spell: Option<Spell>,
 }
-/// Status stays unknown until this entry's look is answered and its document delivered.
+/// The status document the page can draw, if any.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Status {
     Unknown,
@@ -551,13 +588,21 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         }
         Some(_) | None => Needs::Unknown,
     };
-    let status = match home {
-        Some(home) => home.shown_status(),
-        None => Status::Unknown,
+    let mut facts = Facts {
+        configured,
+        repository,
+        needs,
+        delivered,
+        skip,
+        skip_refused,
+        status: Status::Unknown,
+        decided: None,
+        spell: None,
     };
-    let mut facts =
-        Facts { configured, repository, needs, delivered, skip, skip_refused, status, decided: None, spell: None };
-    if !facts.to_begin() && home.is_some() {
+    if !facts.to_begin()
+        && let Some(home) = home
+    {
+        facts.status = home.shown_status();
         facts.decided = root.pages().decided(Some(project), wall);
         if let Some(row) = root.forge().away(project) {
             let end = row.ended(wall);
@@ -566,12 +611,9 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
                 None => true,
             };
             if recent {
-                let landed = match home {
-                    Some(home) => match &home.document {
-                        Some(status) => Some(status.main.saturating_sub(row.main)),
-                        None => None,
-                    },
-                    None => None,
+                let landed = match &facts.status {
+                    Status::Shown(status) => Some(status.main.saturating_sub(row.main)),
+                    Status::Unknown => None,
                 };
                 facts.spell = Some(Spell { since: row.since, end, landed });
             }
@@ -840,12 +882,12 @@ pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         | crate::Address::Tell { .. }
         | crate::Address::Adopt { .. } => return,
     };
-    let facts = facts(&*root, project, env.wall);
     let Some(home) = root.pages().home.as_ref() else { return };
     match home.look {
         Look::NotSent => {}
         Look::Out(_) | Look::Answered => return,
     }
+    let facts = facts(&*root, project, env.wall);
     if !facts.delivered || !root.forge().settled() || facts.to_begin() {
         return;
     }

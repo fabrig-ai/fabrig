@@ -175,11 +175,28 @@ fn a_failed_goal_probe_waits_and_a_joint_pass_needs_both_checks_again_at_a_new_b
 fn a_restored_ready_goal_member_must_pass_before_joining() {
     let mut d = fixture(policy::State::Ready { head: HEAD, ready_since: env().wall }, Way::Turn, b"main");
     held(&mut d, DotGoal::Goal);
+    status::rebuild_queues(&mut d, &LIMITS, &mut Queue::uncapped());
     assert!(d.waiting_changes(REPO, b"main").is_empty());
+    assert_eq!(queued(&d), 0, "unchecked goal members are out of the queue");
     gather(&mut d, BASE, Status::Passed);
     no_method(&mut d, BASE);
     plan(&mut d, HEAD, false);
     assert!(d.waiting_changes(REPO, b"main").is_empty());
     plan(&mut d, BASE, false);
     assert_eq!(d.waiting_changes(REPO, b"main").len(), 1);
+    assert_eq!(queued(&d), 1, "the checked goal member now counts");
+}
+
+fn queued(d: &Domain) -> u32 {
+    let scope = jig_domain_people::ApplicationScope::Project(5);
+    let Some(Document::Status(status)) = d.document(status_subject(5), scope, 1, env().wall, &LIMITS) else {
+        panic!("status")
+    };
+    let changes = d.changes_view(5, env().wall, &LIMITS).unwrap();
+    let mut count = changes.more;
+    for queue in &changes.queues {
+        count = count.checked_add(u32::try_from(queue.changes.len()).unwrap()).unwrap();
+    }
+    assert_eq!(status.queued, count);
+    status.queued
 }

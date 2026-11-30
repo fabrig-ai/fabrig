@@ -7395,6 +7395,7 @@ dependencies = [
  "smith-domain-tools",
  "smith-protocol-channel",
  "smith-transcript",
+ "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-tools",
  "temper-config-shell",
