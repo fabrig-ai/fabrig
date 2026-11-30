@@ -717,12 +717,13 @@ impl World {
         self
     }
 
-    /// Keep the project's roles distinct from its policy template before bootstrap.
+    /// Bootstrap with the given project copy, before the running release brings delegation.
     #[must_use]
     pub fn with_project_policy(mut self, policy: jig_domain_core::ConfiguredPolicy) -> Self {
         assert_eq!(self.env.now, Time::ZERO);
         self.restart_config.core.seed_projects[0].policy = policy;
         let mut bootstrap = crate::oracle::config::copy(&self.restart_config);
+        bootstrap.core.defaults.brought = Box::new([]);
         bootstrap.core.kinds = Box::new([]);
         self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
@@ -1288,6 +1289,7 @@ impl World {
                 const TREE_FORGE_BYTES: u32 = TREE_ISSUE_BYTES + 1024;
                 const RESULT_INBOX_BYTES: u32 = 4096;
                 // Keep policy 1, the run limits, charters and templates exactly as supplied.
+                config.core.defaults.brought.clone_from(&defaults.brought);
                 config.core.defaults.rules = defaults.rules.clone();
                 config.core.defaults.charters.clone_from(&defaults.charters);
                 config.core.defaults.templates.clone_from(&defaults.templates);

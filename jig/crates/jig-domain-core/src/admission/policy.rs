@@ -17,6 +17,16 @@ fn role_exists(policy: &authority::Policy, number: u32) -> bool {
     false
 }
 
+pub(crate) fn role_models_fit(policy: &authority::Policy, rules: &authority::Rules) -> bool {
+    for role in &policy.roles {
+        let models = role.authority.models;
+        if !models.at_most(policy.ceiling.models) || !models.at_most(rules.ceiling.models) {
+            return false;
+        }
+    }
+    true
+}
+
 fn map_valid(policy: &authority::Policy, mappings: &[people::PermissionRole]) -> bool {
     for (index, mapping) in mappings.iter().enumerate() {
         if mapping.role > 3 && !role_exists(policy, mapping.role) {
