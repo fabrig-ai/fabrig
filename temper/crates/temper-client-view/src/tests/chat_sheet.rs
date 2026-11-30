@@ -133,7 +133,13 @@ impl Case {
                     } else {
                         None
                     };
-                    let answer = w::SettingAnswer { files: List::with_capacity(0), revision: None, value };
+                    let answer = w::SettingAnswer {
+                        areas_from: None,
+                        combine_from: None,
+                        files: List::with_capacity(0),
+                        revision: None,
+                        value,
+                    };
                     Up::ReadDone {
                         read,
                         result: jig_client::Readout::Family {

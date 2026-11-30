@@ -68,7 +68,8 @@ fn who(holder: &w::Holder) -> Who {
         w::Holder::Party(_) | w::Holder::Role(_) => Who::Person,
     }
 }
-pub(super) fn absent(words: &Words, owner: &w::AreaOwner, project: &[u8]) -> Box<[u8]> {
+pub(super) fn absent(words: &Words, owner: Option<&w::AreaOwner>, project: &[u8]) -> Box<[u8]> {
+    let Some(owner) = owner else { return words.say(Word::TeamAreaNoOwner, &[]) };
     match owner {
         w::AreaOwner::Task(task) => words.say(Word::TeamOwnerEnded, &[Hole::Number(task.number)]),
         w::AreaOwner::Party(party) => {
@@ -149,8 +150,8 @@ pub(super) fn draw(
                 } else {
                     chip(b, &name, who(holder));
                 }
-            } else if let Some(owner) = &row.owner {
-                paragraph(b, &absent(words, owner, project_name), look::HOW_EMPTY);
+            } else {
+                paragraph(b, &absent(words, row.owner.as_ref(), project_name), look::HOW_EMPTY);
             }
             b.close();
             now(b, words, facts, row);
@@ -159,6 +160,17 @@ pub(super) fn draw(
         }
         b.close();
         b.close();
+    }
+    if let Some(areas) = &facts.areas
+        && let Some(source) = &areas.source
+    {
+        let commit = &source.commit;
+        let short = commit.get(..12).unwrap_or(commit);
+        paragraph(
+            b,
+            &words.say(Word::TeamAreasFrom, &[Hole::Name(skein_lib::bytes::copy_of(short))]),
+            look::SETTINGS_EMPTY,
+        );
     }
     if parts.who_routes {
         routes(b, words, project, facts, bindings);

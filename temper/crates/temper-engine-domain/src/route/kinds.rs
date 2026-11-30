@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Up, settings as application};
 use jig_domain_core::settings::application::{Follows, SizedEdit};
 use skein_lib::{Decimal, Env, List, Queue};
-use temper_engine_domain_forge::settings;
+use temper_engine_domain_forge::{self as forge, settings};
 
 use crate::{Decision, Domain, Limits, Work};
 use temper_engine_domain_translate::forge_people;
@@ -32,7 +32,9 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                     worker_figures(domain, env, decision, u32::try_from(revision).expect("settings revision is u32"));
                 }
             }
-            super::findings::settings_saved(domain, env, decision, holders.as_slice());
+            for (&project, before) in &holders {
+                super::findings::owners_changed(domain, env, decision, project, before.as_slice(), &mut out);
+            }
             for item in &asked {
                 if item.kind == 14 || item.kind == 15 {
                     temper_engine_domain_forge::findings::mark_findings(item.scope, &mut out);
@@ -132,8 +134,10 @@ fn restore(
                 // Restoring a pending proposal is not accepting it.
                 None => project_refusal(domain, &asked, false).or(owner_refusal_words(
                     domain.core(),
+                    &domain.forge,
                     &settings::Bounds { roles: owner_roles, ..*bounds },
                     &asked,
+                    false,
                 )),
             };
             if let Some(why) = why {
@@ -199,8 +203,13 @@ fn judge(
             match way_refusal(domain, Some(owner), &asked)
                 .or(approval_refusal(domain, &asked))
                 .or(project_refusal(domain, &asked, true))
-                .or(owner_refusal_words(domain.core(), &settings::Bounds { roles: owner_roles, ..*bounds }, &asked))
-            {
+                .or(owner_refusal_words(
+                    domain.core(),
+                    &domain.forge,
+                    &settings::Bounds { roles: owner_roles, ..*bounds },
+                    &asked,
+                    true,
+                )) {
                 Some(why) => application::Judged::Refuse { why },
                 None => judgement(answer),
             }
@@ -475,28 +484,7 @@ pub(super) fn read(
                 }
                 crate::ForgeRead::LimitHolds { after } => limit_holds(domain, env, sign_in, scope, after),
                 crate::ForgeRead::ProgramEnvironment => crate::ForgeReadAnswer::ProgramEnvironment,
-                crate::ForgeRead::Setting { kind, scope, number } => {
-                    let inventory = jig_domain_core::documents::settings_inventory(domain.engine.core());
-                    let mut revision = None;
-                    for line in &inventory.settings {
-                        if line.setting == (jig_domain_core::settings::Setting::Application { kind, scope, number }) {
-                            revision = line.last;
-                            break;
-                        }
-                    }
-                    crate::ForgeReadAnswer::Setting {
-                        value: match domain.forge.setting(kind, scope, number) {
-                            Some(value) => Some(Box::new(value.clone())),
-                            None => None,
-                        },
-                        revision,
-                        files: if scope != 0 && (kind == 4 || kind == 5) {
-                            temper_engine_domain_translate::project_ways::repository_files(&domain.forge, scope)
-                        } else {
-                            Box::default()
-                        },
-                    }
-                }
+                crate::ForgeRead::Setting { kind, scope, number } => current_setting(domain, kind, scope, number),
                 crate::ForgeRead::RevisionSetting { .. } => unreachable!("revision reads load their metadata"),
                 crate::ForgeRead::ProposalItems { key } => {
                     let items = domain.forge.proposal_settings(key);
@@ -510,6 +498,50 @@ pub(super) fn read(
         }
     };
     super::emit(decision, &env.limits, delivery);
+}
+
+fn current_setting(domain: &Domain, kind: u32, scope: u32, number: u32) -> crate::ForgeReadAnswer {
+    let inventory = jig_domain_core::documents::settings_inventory(domain.engine.core());
+    let mut revision = None;
+    for line in &inventory.settings {
+        if line.setting == (jig_domain_core::settings::Setting::Application { kind, scope, number }) {
+            revision = line.last;
+            break;
+        }
+    }
+    crate::ForgeReadAnswer::Setting {
+        value: match domain.forge.setting(kind, scope, number) {
+            Some(value) => Some(Box::new(value.clone())),
+            None => None,
+        },
+        revision,
+        files: if scope != 0 && (kind == 4 || kind == 5) {
+            temper_engine_domain_translate::project_ways::repository_files(&domain.forge, scope)
+        } else {
+            Box::default()
+        },
+        areas_from: if kind == 14 && scope != 0 && number == 1 { held_areas(&domain.forge, scope) } else { None },
+        combine_from: if kind == 4 && scope != 0 && number == 1 {
+            temper_engine_domain_translate::project_ways::held_combine(&domain.forge, scope)
+        } else {
+            None
+        },
+    }
+}
+
+fn held_areas(forge: &forge::Domain, project: u32) -> Option<Box<crate::HeldAreas>> {
+    let areas = forge.project_areas(project);
+    let source = areas.source?;
+    let home = forge.repository(source.home).expect("the project's home supplied the areas");
+    let mut names = List::with_capacity(u32::try_from(areas.areas.len()).expect("judged area count"));
+    for area in areas.areas {
+        names.push(area.name).expect("one name per area");
+    }
+    Some(Box::new(crate::HeldAreas {
+        home: temper_engine_domain_translate::project_ways::repository_file_name(home),
+        revision: source.revision,
+        names: names.into_boxed(),
+    }))
 }
 
 pub(super) fn read_party(domain: &Domain, env: &Env<Limits>, sign_in: u64) -> Option<u64> {
@@ -712,9 +744,13 @@ pub(super) fn revision_answer(
                 jig_domain_core::reads::settings::oldest(domain.engine.core(), &super::environment_core(env).limits),
             ),
             jig_domain_core::reads::RevisionAnswer::Unknown
-            | jig_domain_core::reads::RevisionAnswer::Forgotten { .. } => {
-                crate::ForgeReadAnswer::Setting { value: None, revision: None, files: Box::default() }
-            }
+            | jig_domain_core::reads::RevisionAnswer::Forgotten { .. } => crate::ForgeReadAnswer::Setting {
+                value: None,
+                revision: None,
+                files: Box::default(),
+                areas_from: None,
+                combine_from: None,
+            },
         },
         _ => {
             super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer });
@@ -732,7 +768,13 @@ fn revision_value(
     oldest: u32,
 ) -> crate::ForgeReadAnswer {
     if record.head.number != revision || revision < oldest {
-        return crate::ForgeReadAnswer::Setting { value: None, revision: None, files: Box::default() };
+        return crate::ForgeReadAnswer::Setting {
+            value: None,
+            revision: None,
+            files: Box::default(),
+            areas_from: None,
+            combine_from: None,
+        };
     }
     let mut value = None;
     for item in &record.applications {
@@ -745,7 +787,13 @@ fn revision_value(
             break;
         }
     }
-    crate::ForgeReadAnswer::Setting { value, revision: Some(record.head.number), files: Box::default() }
+    crate::ForgeReadAnswer::Setting {
+        value,
+        revision: Some(record.head.number),
+        files: Box::default(),
+        areas_from: None,
+        combine_from: None,
+    }
 }
 
 fn history_begin(

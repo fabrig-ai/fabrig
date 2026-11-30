@@ -1,7 +1,8 @@
 //! Sharing a landing, in recipes and work texts (temper/docs/design/protocol/way-file.md, 4.5 and 7.1).
+use crate::Share;
+use crate::way_landing::combine_method;
 use crate::way_names::Place;
 use crate::way_toml::File;
-use crate::{Combine, Share};
 use skein_toml::Value;
 
 pub(crate) enum Source {
@@ -37,14 +38,7 @@ pub(crate) fn read_share(file: &mut File, raw: Value, source: Source) -> Option<
         limit = Some(u16::try_from(count).expect("the reader bounded the count"));
     }
     let combine = match file.value(table, b"combine") {
-        Some(value) => match file.string(value) {
-            Some(b"merge") => Some(Combine::Merge),
-            Some(b"squash") => Some(Combine::Squash),
-            Some(_) | None => {
-                file.bad(value, b"combine", b"`merge` or `squash`");
-                None
-            }
-        },
+        Some(value) => combine_method(file, value, b"combine"),
         None => None,
     };
     Some(Share { alone, with, at_most: limit, combine })

@@ -101,8 +101,8 @@ fn give(
 ) {
     match set {
         Ok(Some(set)) => {
-            let out =
-                super::step_engine(domain, env, jig_domain_core::Event::Application(application::In::Charters(set)));
+            let input = application::In::Charters { set, followers: Box::new([b"triager".as_slice().into()]) };
+            let out = super::step_engine(domain, env, jig_domain_core::Event::Application(input));
             crate::route::route_engine_requests(domain, env, decision, out);
         }
         Ok(None) => {}

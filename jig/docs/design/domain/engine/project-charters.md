@@ -12,6 +12,10 @@ run's instructions from them. A charter's settings are `settings.md`;
 an overlay, `overlays.md`; a run's preparation, `executors.md`, 1; a
 part and its reasons, `../tasks/messages.md`, 6. What temper puts
 through it is temper's `temper/docs/design/domain/agent/project-charters.md`.
+Revised 2026-11-30 from temper's
+`temper/docs/design/draft/temper-dir-settings.md`, 4.4 (its execution
+file's S2): a set names the charters whose live standing tasks follow
+it (4, *Following*).
 
 ## 1. In one page
 
@@ -25,7 +29,8 @@ through it is temper's `temper/docs/design/domain/agent/project-charters.md`.
   whose name the project's newest set holds, is made the project's
   charter of that name, its charter the one that charter's settings
   name. Every task records its project's newest set. A creation may ask
-  for the deployment's words instead.
+  for the deployment's words instead. A live standing task whose name
+  the set's followers hold moves to each newer set as it is taken.
 - **A run's words** (5): the bound charter's fields, as any task's; its
   instructions and parts the project's, then the deployment's overlay's.
 - **Bounds** (6): a set within jig's charter bounds at its entrance; the
@@ -56,6 +61,11 @@ through it is temper's `temper/docs/design/domain/agent/project-charters.md`.
     application composed from several of its files for that recipe.
     Only a recipe names one; it counts toward the set's charters.
   - A set may hold no charter: its project then binds nothing (4).
+  - **its followers,** at most 8 names (`settings.md`, 1, *Names*), none
+    twice: the charters whose live standing tasks follow the project's
+    newest set (4, *Following*). They ride with the set into the core,
+    are acted on in the decision that takes it, and are never stored: a
+    set's followers are whatever its giver names each time.
 - **The project's newest** is the set it was last given. A set whose
   revision isn't above the newest's is refused as stale, and one for a
   project that isn't live as unknown; neither changes anything.
@@ -127,9 +137,33 @@ through it is temper's `temper/docs/design/domain/agent/project-charters.md`.
   temper's floor review (temper's
   `temper/docs/design/domain/agent/project-charters.md`, 5).
 - **Kept for the task's life:** its scope and its `charters` never
-  change. A move to the newest settings (`settings.md`, 4) moves its
-  settings revision alone: its fields and its overlay's text are then
-  M's at the newest, its project's words still its set's.
+  change, but by following (below). A move to the newest settings
+  (`settings.md`, 4) moves its settings revision alone: its fields and
+  its overlay's text are then M's at the newest, its project's words
+  still its set's.
+- **Following:** in the decision that takes a project's set (2), each
+  live standing task (`../tasks/standing.md`) of that project that
+  records its project's set, not a work's, and whose binding name is
+  among the set's followers, moves to the new set:
+  - **its binding name:** its scope's name where it is bound, else the
+    name its charter M has at the newest settings; a charter with no
+    name follows nothing;
+  - **its move:** its `charters` becomes the new set's revision, and its
+    scope that name where the new set holds a charter of it, else none,
+    unbound; its charter M, its settings revision and everything else
+    of it stay as they were, so only its words move (5). The set it
+    recorded is released as any holder's end releases it (3);
+  - **its session:** an open session ends at Rules, as at a move to the
+    newest settings (`../tasks/standing.md`, 5), so the next wake starts
+    fresh with the new words and none resumes on the old; a run in
+    flight keeps the words it was prepared with;
+  - **past a bound:** where the new set's charter of that name, composed
+    with M's overlay (5), would pass a bound a binding judges (6), the
+    task stays on the set it recorded, as a creation past it is refused,
+    until a set that fits; nothing else is judged, since M stays.
+
+  A set refused moves no task. A task of another charter, or one made
+  in a work, keeps its set for its life.
 
 ## 5. A run's words
 
@@ -153,7 +187,8 @@ through it is temper's `temper/docs/design/domain/agent/project-charters.md`.
 - **A set at its entrance:** at most `tasks.charters` charters; each
   charter's words, its instructions and parts counted as a charter's
   are, within `core.run_bytes`, its parts within `tasks.charter_parts`,
-  each part's reasons not empty. A set past one is refused whole,
+  each part's reasons not empty; its followers at most 8 names, each a
+  name, none twice. A set past one is refused whole,
   naming the charter and the bound, and the project's newest stays.
 - **A composed charter at each binding:** the charter section 5 composes counts
   as any charter does (`settings.md`, 8): its stored policy and parts
@@ -206,6 +241,8 @@ through it is temper's `temper/docs/design/domain/agent/project-charters.md`.
   recording none, unbound, and run as before.
 - **Hosts and workers** see nothing new: a bound run's instructions and
   parts are text, as any charter's.
+- **Followers** are no stored value: a moved task's `charters` and scope
+  are the fields its record holds already, so following moves no layout.
 
 ## 10. Testing
 
@@ -220,6 +257,13 @@ Focused, in the core's and the tasks child's tests; fuzzy where it says.
   deployment's words unbound; a `settings` not offered and a composed
   charter past a bound refused, naming the project's charter; a move to
   the newest settings keeping the project's words.
+- **Following:** a live standing task named among a set's followers
+  moved to it, bound and unbound, from a set naming it to one that
+  doesn't and back, its old set dropped once unheld, its session ended,
+  its charter and settings revision kept; one whose composition would
+  pass a bound kept on its set; a standing task not named, a
+  non-standing task and a work's task kept on their sets; a refused set
+  moving none; followers past their bound refusing the set.
 - **Words:** a bound run's instructions and parts with M's overlay and
   with M set whole, its parts selected by reason, a task's own
   instructions winning.

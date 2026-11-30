@@ -63,7 +63,7 @@ fn document(rng: &mut Rng) -> (w::Findings, Model) {
             .push(w::AreaRow {
                 name: name.clone(),
                 words: b"Work in this area".as_slice().into(),
-                owner: owner(rng.below(4), number),
+                owner: Some(owner(rng.below(4), number)),
                 holder: held.as_ref().map(holder),
             })
             .expect("up to sixteen areas");
@@ -94,6 +94,7 @@ fn document(rng: &mut Rng) -> (w::Findings, Model) {
         triager,
         holder: holder(&held),
         cut: rng.chance(500),
+        areas_from: None,
     };
     (document, model)
 }

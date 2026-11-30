@@ -59,7 +59,7 @@ fn document() -> w::Findings {
     let area = w::AreaRow {
         name: b"tests".as_slice().into(),
         words: b"Tests and their fixtures".as_slice().into(),
-        owner,
+        owner: Some(owner),
         holder: Some(held(40)),
     };
     w::Findings {
@@ -69,6 +69,7 @@ fn document() -> w::Findings {
         triager: None,
         holder: held(41),
         cut: true,
+        areas_from: None,
     }
 }
 fn deliver(root: &mut f::Harness, state: Option<w::FindingState>, mine: bool) {
@@ -857,7 +858,7 @@ fn deliver_document(root: &mut f::Harness, subject: &client::Watchable, document
 fn finding_list_prints_named_charter_owners_in_text_and_json() {
     let mut doc = document();
     let owner = w::AreaOwner::CharterNamed(w::AreaCharterNamed { name: b"triager".as_slice().into() });
-    doc.areas.get_mut(0).unwrap().owner = owner.clone();
+    doc.areas.get_mut(0).unwrap().owner = Some(owner.clone());
     doc.triager = Some(owner);
     let subject = filtered(doc.project, w::FindingsFilter::Triage(w::FindingsTriage { state: None, mine: false }));
     for json in [false, true] {
@@ -873,6 +874,34 @@ fn finding_list_prints_named_charter_owners_in_text_and_json() {
         } else {
             assert!(f::has(&printed, b"tests owner charter triager, held by task 40"));
             assert!(f::has(&printed, b"triager owner charter triager, held by task 41"));
+        }
+    }
+}
+
+#[test]
+fn finding_list_prints_the_home_revision_and_unowned_area() {
+    let mut doc = document();
+    let area = doc.areas.get_mut(0).unwrap();
+    area.owner = None;
+    area.holder = None;
+    doc.areas_from =
+        Some(w::FileRevision { number: 7, commit: b"abcdabcdabcd1111111111111111111111111111".as_slice().into() });
+    let subject = filtered(doc.project, w::FindingsFilter::Triage(w::FindingsTriage { state: None, mine: false }));
+    for json in [false, true] {
+        let mut root = root();
+        let call = root.submit_call(f::call(&["finding", "list", "--project", "shop"]), json);
+        deliver_document(&mut root, &subject, &doc);
+        let printed = root.answer(call).unwrap();
+        assert_eq!(printed.status, 0);
+        if json {
+            f::unique_keys(&printed.stdout).unwrap();
+            assert!(f::has(&printed, br#""owner":null"#));
+            assert!(f::has(
+                &printed,
+                br#""areas_from":{"number":7,"commit":"abcdabcdabcd1111111111111111111111111111"}"#
+            ));
+        } else {
+            assert!(f::has(&printed, b"areas from .temper/areas.toml at abcdabcdabcd\ntests no owner: "));
         }
     }
 }

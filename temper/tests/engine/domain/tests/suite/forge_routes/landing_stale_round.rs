@@ -1,22 +1,51 @@
 //! Preparation crossing a stale-round boundary (temper/docs/design/domain/landing-prepare.md, 1.1–1.2, and temper/docs/design/domain/landing.md, 15).
 use super::*;
 
+use temper_protocol_worker_wire::v1::{self, Record as WorkerRecord};
+
+const REPREPARE_TICKS: u32 = 600; // The root fixture's horizon for one prepare assignment.
+const FINISH_TICKS: u32 = 2 * REPREPARE_TICKS;
+const WAYS_FILE: &[u8] = b".temper/ways.toml";
+const NEW_WAYS: &[u8] = b"offer = ['small']\n[defaults]\ncombine = { main = 'squash' }\n";
+const SMALL_WAY: &[u8] = b"headline = 'Small'\nstart = 'start'\n[tasks.start]\nexecutor = 'person'\n";
+
+fn prepare_request(job: &host::JobAssignment) -> serde_json::Value {
+    let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("prepare spec");
+    serde_json::from_slice(&spec.request).expect("prepare request")
+}
+
 #[test]
-fn a_prepare_completed_on_a_stale_base_reprepares_and_lands() {
+fn a_stale_round_reprepares_using_the_new_home_combine() {
     let (mut world, change) = produced_turn_change(None);
     world.manual_prepare_jobs();
-    for _ in 0..600 {
-        world.tick();
-        if !world.jobs.is_empty() {
+    let landing = super::restarts::await_prepare(&mut world);
+    let first = prepare_request(&world.jobs[0]);
+    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b".temper/ways/small.toml", SMALL_WAY, 2)
+        .expect("publish the offered way");
+    let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", WAYS_FILE, NEW_WAYS, 2)
+        .expect("main moves while prepare runs");
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
+        hint: api::Hint {
+            repository: forge_world::REPO,
+            change: api::Change::Branch(b"main".as_slice().into()),
+            key: None,
+        },
+    })));
+    let commit = translate::commit(base);
+    for _ in 0..REPREPARE_TICKS {
+        if world.root.project_temper_revision(1).is_some_and(|row| row.commit == Some(commit)) {
             break;
         }
+        world.tick();
     }
-    assert_eq!(world.jobs.len(), 1);
-    let landing = world.jobs[0].workspace.as_ref().expect("prepare workspace").workstream;
-    let base = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"outside", b"new base", 2)
-        .expect("main moves while prepare runs");
+    assert_eq!(world.root.project_temper_revision(1).and_then(|row| row.commit), Some(commit));
+    super::restarts::answer_prepare(&mut world);
+    let second_landing = super::restarts::await_prepare(&mut world);
+    let second = prepare_request(&world.jobs[0]);
+    assert_eq!(second_landing, landing);
+    assert_eq!((first["combine"].as_str(), second["combine"].as_str()), (Some("merge"), Some("squash")));
     world.automatic_prepare_jobs();
-    for _ in 0..1200 {
+    for _ in 0..FINISH_TICKS {
         world.tick();
         if ended(&world, landing) && ended(&world, change) {
             break;

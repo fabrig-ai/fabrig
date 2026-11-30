@@ -56,12 +56,13 @@ pub(crate) enum Format {
     Charter,
     Hooks,
     Ci,
+    Areas,
 }
 
 impl Format {
     pub(crate) fn bound(self) -> u32 {
         match self {
-            Self::Offers | Self::Way | Self::Charter | Self::Ci => FILE_BYTES,
+            Self::Offers | Self::Way | Self::Charter | Self::Ci | Self::Areas => FILE_BYTES,
             Self::Hooks => u32::try_from(hooks::CONFIG_BYTES).expect("hook config limit fits a request"),
         }
     }
@@ -300,8 +301,10 @@ impl Reading {
     /// The bytes of a complete method file, if read.
     #[must_use]
     pub fn method_file(&self, path: &[u8]) -> Option<&[u8]> {
-        if let Some(Kept::File { kind: Format::Offers | Format::Way | Format::Charter, held: Held::Bytes(body) }) =
-            self.entries.get(path)
+        if let Some(Kept::File {
+            kind: Format::Offers | Format::Way | Format::Charter | Format::Areas,
+            held: Held::Bytes(body),
+        }) = self.entries.get(path)
         {
             Some(body)
         } else {
@@ -331,7 +334,10 @@ impl Reading {
         let mut kept = List::with_capacity(FILES);
         for (path, entry) in &self.entries {
             match entry {
-                Kept::File { kind: Format::Offers | Format::Way | Format::Charter, held: Held::Bytes(body) } => {
+                Kept::File {
+                    kind: Format::Offers | Format::Way | Format::Charter | Format::Areas,
+                    held: Held::Bytes(body),
+                } => {
                     let file = MethodFile { path: path.clone(), bytes: body.clone() };
                     kept.push(file).expect("the reading takes at most FILES files");
                 }
@@ -459,6 +465,7 @@ fn classify(parent: &[u8], entry: &Entry) -> Option<Kept> {
             }),
             b"ways.toml" => Some(regular(entry.kind, Format::Offers)),
             b"ci.toml" => Some(regular(entry.kind, Format::Ci)),
+            b"areas.toml" => Some(regular(entry.kind, Format::Areas)),
             _ => None,
         };
     }

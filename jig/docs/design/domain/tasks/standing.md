@@ -189,9 +189,10 @@ Judged where they happen, not at a wake:
   its own pending, and no talk open (5.6). Its timers and subscriptions
   do not count: they are standing interests, not work it started.
 - **Rules:** its instructions change: a move to a newer revision of the
-  settings (`../engine/settings.md`, 4), or an amendment giving or
-  changing its own instructions (`changes.md`). A live run goes on, to its
-  end, under the instructions it started with.
+  settings (`../engine/settings.md`, 4), a move to its project's newer
+  set of charters (`../engine/project-charters.md`, 4, *Following*), or
+  an amendment giving or changing its own instructions (`changes.md`). A
+  live run goes on, to its end, under the instructions it started with.
 - **Talk:** a person opens a talk (5.6), so that the talk begins a
   session of its own. A live run goes on, to its end, as at Rules.
 - **Left:** the talk's person leaves it (5.6). A live run goes on, to its

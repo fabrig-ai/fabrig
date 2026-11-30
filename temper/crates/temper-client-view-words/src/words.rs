@@ -854,6 +854,8 @@ pub enum Word {
     GiveToast,
     TeamAreas,
     TeamNoAreas,
+    TeamAreaNoOwner,
+    TeamAreasFrom,
     TeamArea,
     TeamCovers,
     TeamTheirNow,
@@ -2428,7 +2430,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3003;
+const PHRASES: u32 = 3005;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2458,10 +2460,10 @@ const PHRASES: u32 = 3003;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-const SEGMENTS: u32 = 5616;
+const SEGMENTS: u32 = 5620;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69821;
-const ALL: [Word; 2248] = [
+const ENGLISH_BYTES: u32 = 69913;
+const ALL: [Word; 2250] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3257,6 +3259,8 @@ const ALL: [Word; 2248] = [
     Word::GiveToast,
     Word::TeamAreas,
     Word::TeamNoAreas,
+    Word::TeamAreaNoOwner,
+    Word::TeamAreasFrom,
     Word::TeamArea,
     Word::TeamCovers,
     Word::TeamTheirNow,
@@ -5436,6 +5440,8 @@ impl Word {
             Self::GiveToast => 9227,
             Self::TeamAreas => 5210,
             Self::TeamNoAreas => 5211,
+            Self::TeamAreaNoOwner => 5238,
+            Self::TeamAreasFrom => 5239,
             Self::TeamArea => 5212,
             Self::TeamCovers => 5213,
             Self::TeamTheirNow => 5214,
@@ -9590,6 +9596,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GiveToast => (&[b"Given back, as revision ", b"."], &[Number]),
         Word::TeamAreas => (&[b"Areas"], &[]),
         Word::TeamNoAreas => (&[b"No areas yet: the project's owners take every finding and red."], &[]),
+        Word::TeamAreaNoOwner => (&[b"No owner: the triager's"], &[]),
+        Word::TeamAreasFrom => (&[b"These areas come from .temper/areas.toml at ", b": a landing changes them."], &[Name]),
         Word::TeamArea => (&[b"Area"], &[]),
         Word::TeamCovers => (&[b"What it covers"], &[]),
         Word::TeamTheirNow => (&[b"Their Now"], &[]),
