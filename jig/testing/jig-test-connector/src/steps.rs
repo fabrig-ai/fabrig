@@ -40,7 +40,7 @@ pub(crate) fn translate(
         }
         connector::StepDecision::Cancel { task, grace } => {
             return core::ProcedureStep {
-                cancels: Box::new([core::StepCancel {
+                ops: Box::new([tasks::Op::Cancel {
                     task,
                     reason: b"procedure cancelled delegate".as_slice().into(),
                     grace: Some(grace),
@@ -50,9 +50,8 @@ pub(crate) fn translate(
         }
         connector::StepDecision::Message { task, words } => {
             return core::ProcedureStep {
-                messages: Box::new([core::StepMessage {
-                    notice: None,
-                    target: task,
+                ops: Box::new([tasks::Op::Message {
+                    task,
                     kind: tasks::MessageKind::Words,
                     words: Decimal::of(words).as_bytes().into(),
                 }]),
@@ -63,7 +62,11 @@ pub(crate) fn translate(
             let mut authority = context.authority.clone();
             authority.budget.spend = authority.budget.spend.saturating_add(spend);
             return core::ProcedureStep {
-                proposals: Box::new([tasks::ProposalAction::Widen { task, authority }]),
+                ops: Box::new([tasks::Op::Propose {
+                    proposed: tasks::Proposed::Task(tasks::ProposalAction::Widen { task, authority }),
+                    reason: Box::new([]),
+                    as_holder: false,
+                }]),
                 ..core::ProcedureStep::new(core::StepEnd::Wait)
             };
         }
@@ -105,27 +108,38 @@ pub(crate) fn translate(
                     })
                     .expect("one delegate per program kind");
             }
-            return core::ProcedureStep { batch: batch.into_boxed(), ..core::ProcedureStep::new(core::StepEnd::Wait) };
+            if batch.is_empty() {
+                return core::ProcedureStep::new(core::StepEnd::Wait);
+            }
+            return core::ProcedureStep {
+                ops: Box::new([tasks::Op::Create { batch: tasks::Batch::Tasks(batch.into_boxed()) }]),
+                ..core::ProcedureStep::new(core::StepEnd::Wait)
+            };
         }
         connector::StepDecision::Effect(_) => unreachable!("effects start through their own port"),
     };
     core::ProcedureStep::new(end)
 }
 
-pub(crate) fn refused(why: core::StepRefusal) -> connector::StepRefusal {
-    match why {
-        core::StepRefusal::Moved { now: tasks::party::Moved::Spec { revision }, .. } => {
-            connector::StepRefusal::Moved { revision }
+pub(crate) fn refused(why: tasks::Refused) -> connector::StepRejected {
+    match why.why {
+        tasks::Why::Moved { now: tasks::party::Moved::Spec { revision }, .. } => {
+            connector::StepRejected::Moved { revision }
         }
-        core::StepRefusal::Refused(problem) if problem.why == tasks::Refusal::Kept => connector::StepRefusal::Kept {
+        tasks::Why::Problem(problem) if problem.why == tasks::Refusal::Kept => connector::StepRejected::Kept {
             pending: match problem.blocked_by {
                 Some(pending) => pending,
                 None => Box::new([]),
             },
         },
-        core::StepRefusal::Moved { .. } | core::StepRefusal::Refused(_) | core::StepRefusal::Denied { .. } => {
-            connector::StepRefusal::Refused
-        }
+        tasks::Why::Moved { .. }
+        | tasks::Why::Problem(_)
+        | tasks::Why::Denied { .. }
+        | tasks::Why::Refusal(_)
+        | tasks::Why::Note(_)
+        | tasks::Why::HoldOwner { .. }
+        | tasks::Why::Again { .. }
+        | tasks::Why::Unavailable => connector::StepRejected::Refused,
     }
 }
 
@@ -156,20 +170,23 @@ fn amendment(task: u64, revision: u64, words: u64, priority: Option<u32>) -> cor
         tracked = Some(tasks::Tracking::Tracked { priority });
     }
     core::ProcedureStep {
-        amendments: Box::new([core::StepAmendment {
+        ops: Box::new([tasks::Op::Amend {
             task,
             revision,
-            amendment: tasks::Amendment {
-                spec: if priority.is_some() { None } else { Some(specification(text.finish())) },
-                tracked,
-                addressed: None,
-                instructions: None,
-                release: None,
-                wake: None,
-                dependencies: None,
-                authority: None,
-                llm: None,
-                reason: Box::new([]),
+            change: tasks::Amending::Tasks {
+                amendment: Box::new(tasks::Amendment {
+                    spec: if priority.is_some() { None } else { Some(specification(text.finish())) },
+                    tracked,
+                    addressed: None,
+                    instructions: None,
+                    release: None,
+                    wake: None,
+                    dependencies: None,
+                    authority: None,
+                    llm: None,
+                    reason: Box::new([]),
+                }),
+                keep_parameters: false,
             },
         }]),
         ..core::ProcedureStep::new(core::StepEnd::Wait)
@@ -209,31 +226,33 @@ fn job(context: &StepContext, kind: u32, spec: Box<[u8]>, deadline: skein_lib::D
     authority.budget.spend = 0;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     core::ProcedureStep {
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: tasks::Deadline::Named,
-            label: 0,
-            flags: tasks::Flags::PLAIN,
-            tracked: None,
-            budget: core::Budget::Named,
-            executor: tasks::Executor::Job { kind },
-            spec: tasks::Spec {
-                words: Box::new([]),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-                asks: false,
-                job: Some(Box::new(tasks::JobSpec { bytes: spec, deadline })),
-            },
-            // The fixture's declared kind 7 takes a 32-byte result.
-            contract: tasks::Contract::Job { bytes: 32 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
+        ops: Box::new([tasks::Op::Create {
+            batch: tasks::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: tasks::Deadline::Named,
+                label: 0,
+                flags: tasks::Flags::PLAIN,
+                tracked: None,
+                budget: core::Budget::Named,
+                executor: tasks::Executor::Job { kind },
+                spec: tasks::Spec {
+                    words: Box::new([]),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                    asks: false,
+                    job: Some(Box::new(tasks::JobSpec { bytes: spec, deadline })),
+                },
+                // The fixture's declared kind 7 takes a 32-byte result.
+                contract: tasks::Contract::Job { bytes: 32 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
         }]),
         ..core::ProcedureStep::new(core::StepEnd::Wait)
     }

@@ -542,13 +542,13 @@ fn refusal_words(why: Option<tasks::Refusal>) -> &'static [u8] {
 pub(crate) fn start_landing_step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {
     if domain.forge.landing_held() {
         if let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(context.task) {
-            domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep {
-                task: context.task,
+            domain.work.push(super::super::procedure_step(
                 connector,
-                code,
+                context.task,
                 step,
-                decision: ProcedureStep::new(StepEnd::Wait),
-            }));
+                code,
+                ProcedureStep::new(StepEnd::Wait),
+            ));
         }
         return;
     }
@@ -672,7 +672,7 @@ pub(super) fn landing_decision(
         }
         landing::Decision::Prepare { .. } => {
             let decision = match prepare_delegate(domain, env, task, head_trailers) {
-                Ok(delegate) => ProcedureStep { batch: Box::new([delegate]), ..waiting },
+                Ok(delegate) => ProcedureStep { ops: Box::new([super::create(delegate)]), ..waiting },
                 Err(reason) => {
                     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
                     append(&mut words, b"prepare job: ");
@@ -705,7 +705,7 @@ pub(super) fn landing_decision(
         | landing::Decision::Merge { .. }
         | landing::Decision::Stale => (waiting, true),
     };
-    domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+    domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
     if let landing::Decision::Finish | landing::Decision::Cancel | landing::Decision::End(_) = choice {
         wake_train_ready(domain, env, task);
     } else if wake {

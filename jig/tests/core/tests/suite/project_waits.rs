@@ -242,7 +242,12 @@ fn a_procedures_report_and_delegate_each_appear_once_at_that_procedure() {
             task: procedure,
             step,
             code: u32::from(code),
-            decision: core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+            decision: core::ProcedureStep {
+                ops: Box::new([jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
+                }]),
+                ..core::ProcedureStep::new(core::StepEnd::Wait)
+            },
         }),
     ));
     let [child] = live_row(&world, procedure).delegates.as_ref() else { panic!("one live delegate") };

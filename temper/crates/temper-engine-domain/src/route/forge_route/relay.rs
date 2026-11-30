@@ -7,7 +7,8 @@ use super::{
     Box, Domain, Env, Limits, List, ProcedureStep, StepEnd, append, forge_change as change, holds, takes_no_messages,
     tasks,
 };
-use jig_domain_core::{StepAmendment, StepMessage};
+use jig_domain_contract::ops::{Amending, Op, Why};
+use jig_domain_core::StepNotice;
 
 /// A proposed step's relay is saved only after jig admits the whole step.
 #[derive(Hash, Debug)]
@@ -42,7 +43,6 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
         && questions.waiting.is_empty()
         && questions.replies.is_empty()
         && questions.amended.len() <= change::AMENDMENTS_KEPT
-        && decision.messages.len() <= skein_lib::usize_of(env.limits.tasks.batch)
     {
         return decision;
     }
@@ -50,10 +50,7 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
         Some(row) => row.delegate,
         None => None,
     };
-    let mut messages = List::with_capacity(env.limits.tasks.batch);
-    for message in core::mem::replace(&mut decision.messages, Box::new([])) {
-        messages.push(message).expect("decision messages fit the step batch");
-    }
+    let mut messages = List::with_capacity(super::message_room(&decision, env.limits.tasks.batch));
     let producer = live_producer(domain, delegate);
     let Inbox { asked, answer, amended, words, replies } = take(row, offered, questions, delegate, producer, env);
     let sent = send_replies(&replies, &mut messages, env.limits.tasks.message_bytes);
@@ -124,9 +121,8 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
         match act {
             change::RelayAct::Answer { asker, number, words } => {
                 messages
-                    .push(StepMessage {
-                        notice: None,
-                        target: *asker,
+                    .push(Op::Message {
+                        task: *asker,
                         kind: tasks::MessageKind::Answer { question: *number },
                         words: fit(
                             words,
@@ -153,12 +149,7 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
                 append(&mut words, skein_lib::Decimal::of(*asker).as_bytes());
                 append(&mut words, b".");
                 messages
-                    .push(StepMessage {
-                        notice: None,
-                        target,
-                        kind: tasks::MessageKind::Words,
-                        words: words.into_boxed(),
-                    })
+                    .push(Op::Message { task: target, kind: tasks::MessageKind::Words, words: words.into_boxed() })
                     .expect("relay reserves ordinary room for delivery and its notice together");
             }
             change::RelayAct::Ask { asker, number, reasons } => {
@@ -168,9 +159,8 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
                 let question =
                     find_question(&relayed.questions.open, *asker, *number).expect("an asked question stays open");
                 messages
-                    .push(StepMessage {
-                        notice: None,
-                        target,
+                    .push(Op::Message {
+                        task: target,
                         kind: tasks::MessageKind::Question,
                         words: question_words(&question.words, reasons, env.limits.tasks.message_bytes),
                     })
@@ -181,9 +171,8 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
                     unreachable!("only a task's change relays questions")
                 };
                 messages
-                    .push(StepMessage {
-                        notice: None,
-                        target,
+                    .push(Op::Message {
+                        task: target,
                         kind: tasks::MessageKind::Words,
                         words: left_words(*asker, *number, line, *answered, env.limits.tasks.message_bytes),
                     })
@@ -197,9 +186,16 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
                     holds::questions_account(Some(&relayed.questions), env.limits.forge.change_policy.questions),
                 );
                 decision.end = held.end;
-                decision.batch = Box::new([]);
+                let mut ops = List::from_boxed(core::mem::replace(&mut decision.ops, Box::new([])));
+                for at in 0..ops.len() {
+                    if let Some(Op::Create { .. }) = ops.get(at) {
+                        drop(ops.swap_remove(at));
+                        break;
+                    }
+                }
+                decision.ops = ops.into_boxed();
                 // A hold has no relay messages; keep its requester account first.
-                for message in held.messages {
+                for message in held.ops {
                     if messages.room() > 0 {
                         messages.push(message).expect("hold account room checked");
                     }
@@ -214,10 +210,9 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
         decision.end = StepEnd::Wait;
     }
     if let Some(notice) = notice {
-        messages.raise(messages.capacity().saturating_add(1));
-        messages.push(notice).expect("the question's notice is counted apart from ordinary messages");
+        decision.notices = Box::new([notice]);
     }
-    decision.messages = messages.into_boxed();
+    super::append_ops(&mut decision, messages.into_boxed());
     if relayed.questions != *questions || relayed.more || !passed.acts.is_empty() {
         let passing = Passing { words: passed, replies };
         if let Some(pending) = domain.forge_delegating.get_mut(&(task, step)) {
@@ -251,7 +246,7 @@ fn answer_notice(question: u64) -> List<u8> {
     words
 }
 
-fn held_notice(target: u64, question: u64, blocked: change::Blocked) -> StepMessage {
+fn held_notice(target: u64, question: u64, blocked: change::Blocked) -> StepNotice {
     let mut words = answer_notice(question);
     match blocked.dependency {
         Some(task) => {
@@ -264,7 +259,7 @@ fn held_notice(target: u64, question: u64, blocked: change::Blocked) -> StepMess
     append(&mut words, b"; held since ");
     append(&mut words, &blocked.since.utc_second());
     append(&mut words, b".");
-    StepMessage { notice: Some(question), target, kind: tasks::MessageKind::Words, words: words.into_boxed() }
+    StepNotice { question, target, words: words.into_boxed() }
 }
 
 pub(in crate::route) fn live_producer(domain: &Domain, delegate: Option<(u64, change::Delegate)>) -> Option<u64> {
@@ -332,29 +327,28 @@ fn amend_delegate(
     };
     let mut spec = record.spec.clone();
     spec.words = words;
-    let mut amendments = List::uncapped();
-    for amendment in core::mem::replace(&mut decision.amendments, Box::new([])) {
-        amendments.push(amendment).expect("existing step amendments");
-    }
-    amendments
-        .push(StepAmendment {
+    super::append_ops(
+        decision,
+        Box::new([Op::Amend {
             task: child,
             revision: record.revisions.spec,
-            amendment: tasks::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                release: None,
-                spec: Some(spec),
-                wake: None,
-                dependencies: None,
-                authority: None,
-                llm: None,
-                reason,
+            change: Amending::Tasks {
+                amendment: Box::new(tasks::Amendment {
+                    tracked: None,
+                    addressed: None,
+                    instructions: None,
+                    release: None,
+                    spec: Some(spec),
+                    wake: None,
+                    dependencies: None,
+                    authority: None,
+                    llm: None,
+                    reason,
+                }),
+                keep_parameters: false,
             },
-        })
-        .expect("one live delegate amendment");
-    decision.amendments = amendments.into_boxed();
+        }]),
+    );
 }
 
 /// A refused Ask stays taken; commit its failed-effect hold without retrying the full inbox.
@@ -364,9 +358,9 @@ pub(crate) fn refused(
     task: u64,
     step: u64,
     pending: ChangeStep,
-    why: &jig_domain_core::StepRefusal,
+    why: &Why,
 ) -> bool {
-    let jig_domain_core::StepRefusal::Refused(problem) = why else { return false };
+    let Why::Problem(problem) = why else { return false };
     let Some(mut relayed) = pending.relayed else { return false };
     let passing = match &pending.passing {
         Some(passed) => !passed.words.acts.is_empty(),
@@ -408,7 +402,7 @@ pub(crate) fn refused(
     relayed.acts = Box::new([]);
     relayed.more = false;
     let mut decision = holds::decision_as(domain, env, task, tasks::Hold::EffectFailed, words.clone());
-    decision.messages = match notice {
+    decision.notices = match notice {
         Some(notice) => Box::new([notice]),
         None => Box::new([]),
     };
@@ -419,13 +413,13 @@ pub(crate) fn refused(
             ChangeStep { delegate: None, relayed: Some(relayed), refusal: Some(words), released: false, passing: None },
         )
         .expect("the refused step's slot is free");
-    domain.work.push(super::Work::Core(jig_domain_core::Event::ProcedureStep {
+    domain.work.push(super::super::procedure_step(
+        domain.config.forge_connector,
         task,
         step,
-        connector: domain.config.forge_connector,
-        code: super::CHANGE_CODE,
+        super::CHANGE_CODE,
         decision,
-    }));
+    ));
     if domain.facts.try_push(crate::Fact::StepRefused { task, step, problem: problem.clone() }).is_err() {
         domain.facts_lost = domain.facts_lost.saturating_add(1);
     }
@@ -438,7 +432,7 @@ fn keep_refused_answer(
     task: u64,
     relayed: &change::Relayed,
     open: &mut [change::Open],
-) -> Option<StepMessage> {
+) -> Option<StepNotice> {
     let first = open.first_mut()?;
     if first.stands != change::Stands::Asked {
         return None;
@@ -578,7 +572,7 @@ fn take<'a>(
     Inbox { replies: replies.into_boxed(), asked, answer, amended, words }
 }
 
-fn send_replies(replies: &[change::Reply], messages: &mut List<StepMessage>, bound: u32) -> usize {
+fn send_replies(replies: &[change::Reply], messages: &mut List<Op>, bound: u32) -> usize {
     let mut sent = 0_usize;
     for reply in replies {
         if messages.room() == 0 {
@@ -589,7 +583,7 @@ fn send_replies(replies: &[change::Reply], messages: &mut List<StepMessage>, bou
             None => tasks::MessageKind::Words,
         };
         let words = fit(&reply.words, usize::try_from(bound).expect("message bound"), "…".as_bytes());
-        messages.push(StepMessage { notice: None, target: reply.target, kind, words }).expect("reply room checked");
+        messages.push(Op::Message { task: reply.target, kind, words }).expect("reply room checked");
         sent = sent.saturating_add(1);
     }
     sent

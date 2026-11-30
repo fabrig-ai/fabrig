@@ -603,7 +603,7 @@ fn a_kept_procedures_waiting_effect_is_refused_naming_its_pending_dependency() {
     let outputs = describe_effect(&mut core, &env, origin, description());
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        core::Request::Ask { connector: 1, ask: core::Ask::Connector(jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: number, why: core::StepRefusal::Refused(why), .. })) }
+        core::Request::Ask { connector: 1, ask: core::Ask::Connector(jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: number, why: jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(why) }, .. })) }
             if *number == task && *why == problem
     )));
     assert!(outputs.iter().any(|request| matches!(
@@ -649,7 +649,7 @@ fn a_configured_kept_start_starts_its_procedure_and_refuses_its_waiting_effect()
     let outputs = describe_effect(&mut core, &env, origin, description());
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        core::Request::Ask { connector: 1, ask: core::Ask::Connector(jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: number, why: core::StepRefusal::Refused(why), .. })) }
+        core::Request::Ask { connector: 1, ask: core::Ask::Connector(jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: number, why: jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(why) }, .. })) }
             if *number == task && *why == problem
     )));
     assert!(outputs.iter().any(|request| matches!(

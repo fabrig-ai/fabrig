@@ -637,6 +637,21 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
             Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
             Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
+            Actor::Procedure { task, step } => {
+                let out = effect::procedure::refused(
+                    core,
+                    task,
+                    step,
+                    jig_domain_contract::ops::Why::Refusal(people::Refusal::NotOffered),
+                );
+                let carried = match carrying {
+                    Some(crate::Carrying::Key(value)) => Some(value),
+                    Some(crate::Carrying::Application { carried, .. }) => carried,
+                    Some(crate::Carrying::Settings(_) | crate::Carrying::Proposed(_) | crate::Carrying::Model(_))
+                    | None => None,
+                };
+                application_routes::first(application_routes::number(carried), out)
+            }
         },
         Event::ApplicationPart { request, ops } => application_routes::part(core, env, work, request, *ops),
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
@@ -720,19 +735,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::Waits { connector, task, waits } => crate::runs::waits::report(core, env, connector, task, waits),
         Event::Marked { connector, subjects } => view::routes::marked(core, connector, subjects),
         Event::ProjectionSettled { goal, connector } => children::route_projection_settled(core, goal, connector),
-        Event::ProcedureStep { task, step, code, decision, connector } => {
-            if core.settling {
-                return stopping::empty();
-            }
-            run::delegation::procedure_step(
-                core,
-                env,
-                work,
-                effect::procedure::ProcedureCall { task, step, connector },
-                code,
-                decision,
-            )
-        }
     }
 }
 

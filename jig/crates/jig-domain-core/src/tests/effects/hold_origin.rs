@@ -2,6 +2,7 @@
 
 use crate::tests::*;
 use jig_domain_contract as contract;
+use jig_domain_contract::ops::{Batch, Op, Refused, Why};
 
 #[test]
 fn held_connector_parts_keep_exact_origin_and_refuse_shortened_retained_keys() {
@@ -398,7 +399,10 @@ fn a_refused_procedure_batch_sends_its_findings_to_its_connector() {
             task: 1,
             step: step_number,
             code: 1,
-            decision: ProcedureStep { batch: Box::new([delegate]), ..ProcedureStep::new(StepEnd::Wait) },
+            decision: ProcedureStep {
+                ops: Box::new([Op::Create { batch: Batch::Tasks(Box::new([delegate])) }]),
+                ..ProcedureStep::new(StepEnd::Wait)
+            },
         }),
     );
     let mut refused = false;
@@ -408,7 +412,7 @@ fn a_refused_procedure_batch_sends_its_findings_to_its_connector() {
             ask:
                 Ask::Connector(contract::Ask::Procedures(contract::procedures::Ask::StepRefused {
                     task: 1,
-                    why: StepRefusal::Denied { findings, .. },
+                    why: Refused { at: None, why: Why::Denied { findings, .. } },
                     ..
                 })),
         } = request

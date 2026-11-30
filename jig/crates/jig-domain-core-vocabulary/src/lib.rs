@@ -59,7 +59,7 @@ pub use crate::{
     runs::{
         brief_text::{BriefPart, BriefTextLimits},
         conversation::{DeliveryOutcome, Settled, SettledAnswer, SettledCall},
-        delegation::{Delegate, Dependency, ProcedureStep, StepAmendment, StepCancel, StepEnd, StepMessage},
+        delegation::{Delegate, Dependency, ProcedureStep, StepEnd, StepNotice},
         host_rule::HostRule,
         live::LiveAsk,
         state::{
@@ -81,7 +81,7 @@ pub use crate::{
     translate::{authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority},
     vocabulary::{
         Ask, Assignment, Carried, Carrying, CoreBriefBudgets, Event, Held, HoldingsRefusal, Limits, Now,
-        PublicIndexLimits, Request, RetentionLimits, StepRefusal, Timer, ToolKind, WatchRefusal, Write,
+        PublicIndexLimits, Request, RetentionLimits, Timer, ToolKind, WatchRefusal, Write,
     },
     waits::{
         AtBound, Bound, Figures, Nearest, ReportRefusal, Reported, ReportedBound, Thing, Unbounded, Wait, WaitKind,

@@ -3,12 +3,12 @@
 use crate as forge;
 use crate::routing::{append, takes_no_messages};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::StepMessage;
+use jig_domain_contract::ops::Op;
 use jig_domain_tasks as tasks;
 use skein_lib::List;
 use temper_engine_domain_forge_change as change;
 
-pub fn word_message(act: &change::WordAct, requester: tasks::Party, route: change::Route, bound: u32) -> StepMessage {
+pub fn word_message(act: &change::WordAct, requester: tasks::Party, route: change::Route, bound: u32) -> Op {
     let mut words = List::uncapped();
     let target = match act {
         change::WordAct::Pass { producer, from, words: sent } => {
@@ -33,9 +33,8 @@ pub fn word_message(act: &change::WordAct, requester: tasks::Party, route: chang
             *requester
         }
         change::WordAct::Fallback { requester: target } => {
-            return StepMessage {
-                notice: None,
-                target: *target,
+            return Op::Message {
+                task: *target,
                 kind: tasks::MessageKind::Words,
                 words: takes_no_messages(requester, route, bound),
             };
@@ -45,9 +44,8 @@ pub fn word_message(act: &change::WordAct, requester: tasks::Party, route: chang
             *requester
         }
     };
-    StepMessage {
-        notice: None,
-        target,
+    Op::Message {
+        task: target,
         kind: tasks::MessageKind::Words,
         words: forge::text::fit(words.as_slice(), usize::try_from(bound).expect("message bound"), "…".as_bytes()),
     }

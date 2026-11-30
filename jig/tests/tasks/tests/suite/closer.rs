@@ -99,7 +99,10 @@ fn a_delegates_closer_must_be_named_by_its_own_delegation() {
     );
     assert_eq!(
         world.domain.core_mut().procedure_batch_admit(&limits, key.task, &[member], skein_lib::Wall::EPOCH),
-        Err(jig_domain_core::StepRefusal::Denied { answer: jig_domain_authority::Answer::Refuse, findings }),
+        Err(jig_domain_contract::ops::Refused {
+            at: None,
+            why: jig_domain_contract::ops::Why::Denied { answer: jig_domain_authority::Answer::Refuse, findings }
+        }),
     );
 }
 

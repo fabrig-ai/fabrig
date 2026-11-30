@@ -163,9 +163,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
         }
         Event::Fleet(event) => Ok(Event::Fleet(event)),
-        Event::Stopping | Event::ProcedureStep { .. } | Event::StartRecurring { .. } | Event::Period { .. } => {
-            Err(empty())
-        }
+        Event::Stopping | Event::StartRecurring { .. } | Event::Period { .. } => Err(empty()),
         event @ (Event::Settling
         | Event::Act { .. }
         | Event::Waits { .. }

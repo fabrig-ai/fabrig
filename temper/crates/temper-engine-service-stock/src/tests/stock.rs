@@ -1601,13 +1601,20 @@ fn a_stock_landing_can_start_its_prepare_job() {
     step(
         &mut jig,
         &env,
-        In::Core(Event::ProcedureStep {
-            task,
-            step: number,
-            connector: 1,
-            code: 3,
-            decision: ProcedureStep { batch: Box::new([delegate]), ..ProcedureStep::new(StepEnd::Wait) },
-        }),
+        In::Connector(
+            jig_domain_contract::Connector(1),
+            jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Step {
+                task,
+                step: number,
+                code: 3,
+                decision: ProcedureStep {
+                    ops: Box::new([jig_domain_contract::ops::Op::Create {
+                        batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
+                    }]),
+                    ..ProcedureStep::new(StepEnd::Wait)
+                },
+            }),
+        ),
         &mut out,
     );
     let mut refused = None;

@@ -1,16 +1,15 @@
 //! Procedure steps, decisions and delegates (jig/docs/design/domain/connectors.md, 2).
 
 use crate::ops::{
-    Amend, Amendment, Authority, Cancel, Contract, Deadline, Executor, Flags, Grant, Hold, HoldSource, LlmChoice,
-    Message, MessageKind, New, Proposal, ProposalAction, Spec, TaskResult, WakePolicy,
+    Amend, Authority, Cancel, Contract, Deadline, Executor, Flags, Grant, Hold, HoldSource, LlmChoice, Message, New,
+    Op, Proposal, Refused, Spec, TaskResult, WakePolicy,
 };
 use alloc::boxed::Box;
 
 mod waits;
 pub use waits::{ReportRefusal, Reported, ReportedBound};
 
-use crate::effects::{Answer, Finding};
-use crate::ops::{Problem, RunContext, party::Moved};
+use crate::ops::RunContext;
 use skein_lib::List;
 
 /// A dependency named by a delegate before the core assigns batch task IDs.
@@ -55,53 +54,26 @@ pub struct Delegate {
 pub struct ProcedureStep {
     /// Replace this procedure task's specification words, within the specification byte bound.
     pub words: Option<Box<[u8]>>,
-    pub batch: Box<[Delegate]>,
-    pub amendments: Box<[StepAmendment]>,
-    pub cancels: Box<[StepCancel]>,
-    pub messages: Box<[StepMessage]>,
-    pub proposals: Box<[ProposalAction]>,
     /// Dependencies of the procedure's task its work started from; an amendment may never
     /// remove them (jig/docs/design/domain/connectors-procedures.md, 1.1).
     pub started_from: Box<[u64]>,
+    pub ops: Box<[Op]>,
+    pub notices: Box<[StepNotice]>,
     pub end: StepEnd,
 }
 
 impl ProcedureStep {
     #[must_use]
     pub fn new(end: StepEnd) -> Self {
-        Self {
-            words: None,
-            batch: Box::new([]),
-            amendments: Box::new([]),
-            cancels: Box::new([]),
-            messages: Box::new([]),
-            proposals: Box::new([]),
-            started_from: Box::new([]),
-            end,
-        }
+        Self { words: None, started_from: Box::new([]), ops: Box::new([]), notices: Box::new([]), end }
     }
 }
 
+/// Words to the sender of an answer this step takes, spending the question's kept room.
 #[derive(PartialEq, Eq, Hash, Debug)]
-pub struct StepAmendment {
-    pub task: u64,
-    pub revision: u64,
-    pub amendment: Amendment,
-}
-
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub struct StepCancel {
-    pub task: u64,
-    pub reason: Box<[u8]>,
-    pub grace: Option<skein_lib::Duration>,
-}
-
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub struct StepMessage {
-    /// A question whose answer this step takes, to spend its kept notice room.
-    pub notice: Option<u64>,
+pub struct StepNotice {
+    pub question: u64,
     pub target: u64,
-    pub kind: MessageKind,
     pub words: Box<[u8]>,
 }
 
@@ -166,14 +138,6 @@ pub enum Budget {
     AsAllowed { cap: Option<u64> },
 }
 
-/// Why an entire connector-owned procedure step was refused.
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub enum StepRefusal {
-    Moved { task: u64, now: Moved },
-    Refused(Problem),
-    Denied { answer: Answer, findings: Box<[Finding]> },
-}
-
 /// What the engine asks of a procedure connector.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
@@ -182,7 +146,7 @@ pub enum Ask {
     /// Notification: the step committed with these spec revisions; no answer.
     StepMade { task: u64, step: u64, first: Option<u64>, revisions: Box<[(u64, u64)]> },
     /// Notification: no part of the step committed; no answer.
-    StepRefused { task: u64, step: u64, why: StepRefusal },
+    StepRefused { task: u64, step: u64, why: Refused },
     /// Notification: the waits report was refused independently of the step; no answer.
     WaitsRefused { task: u64, why: ReportRefusal },
 }

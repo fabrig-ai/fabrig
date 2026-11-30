@@ -1,8 +1,11 @@
 //! Whole procedure-step admission and the connector's same-decision outcome.
 use crate::vocabulary::connector_ask;
-use crate::{Core, Limits, ProcedureStep, Request, StepRefusal};
+use crate::{Core, Limits, ProcedureStep, Request};
 use alloc::boxed::Box;
-use jig_domain_contract as contract;
+use jig_domain_contract::{
+    self as contract,
+    ops::{Amending, Op, Proposed, Refused, Why},
+};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue};
 
@@ -12,18 +15,22 @@ pub(crate) struct ProcedureCall {
     pub(crate) connector: u16,
 }
 
-pub(crate) fn problem(task: u64, why: tasks::Refusal) -> StepRefusal {
-    StepRefusal::Refused(tasks::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None })
+pub(crate) fn problem(task: u64, why: tasks::Refusal) -> Why {
+    Why::Problem(tasks::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None })
 }
 
-pub(crate) fn refused(core: &Core, task: u64, step: u64, why: StepRefusal) -> Queue<Request> {
+pub(crate) fn refused(core: &Core, task: u64, step: u64, why: Why) -> Queue<Request> {
     let mut out = Queue::uncapped();
     if let Some(row) = core.tasks.task(task)
         && let tasks::Executor::Procedure { connector, .. } = row.executor
     {
         out.push(connector_ask(
             connector,
-            contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task, step, why }),
+            contract::Ask::Procedures(contract::procedures::Ask::StepRefused {
+                task,
+                step,
+                why: Refused { at: None, why },
+            }),
         ));
     }
     out
@@ -35,42 +42,40 @@ pub(crate) fn parts(
     env: &Env<Limits>,
     task: u64,
     step: &ProcedureStep,
-) -> Result<tasks::ProcedureDecision, StepRefusal> {
-    let amendments = amendments(core, env, task, &step.amendments)?;
+) -> Result<tasks::ProcedureDecision, Why> {
+    let amendments = amendments(core, env, task, &step.ops)?;
     let mut messages = List::with_capacity(env.limits.tasks.batch.saturating_add(env.limits.tasks.inbox_messages));
     let mut ordinary = 0_u32;
     let Some(row) = core.tasks.task(task) else { return Err(problem(task, tasks::Refusal::Unknown)) };
-    for part in &step.messages {
-        if part.notice.is_none() {
-            if row.requester != tasks::Party::Task(part.target)
-                && !row.delegates.contains(&part.target)
-                && !row.references.contains(&part.target)
-            {
-                return Err(problem(part.target, tasks::Refusal::Reference));
-            }
-            ordinary = ordinary.saturating_add(1);
-            if ordinary > env.limits.tasks.batch {
-                return Err(problem(task, tasks::Refusal::Batch));
-            }
+    for op in &step.ops {
+        let Op::Message { task: target, kind, words } = op else { continue };
+        if row.requester != tasks::Party::Task(*target)
+            && !row.delegates.contains(target)
+            && !row.references.contains(target)
+        {
+            return Err(problem(*target, tasks::Refusal::Reference));
+        }
+        ordinary = ordinary.saturating_add(1);
+        if ordinary > env.limits.tasks.batch {
+            return Err(problem(task, tasks::Refusal::Batch));
         }
         let Some(number) = crate::fresh(&mut core.counters, crate::Family::Message) else {
             return Err(problem(task, tasks::Refusal::Busy));
         };
+        let word = procedure_word(task, number, env.wall, kind.clone(), words.clone());
+        messages
+            .push(tasks::ProcedureMessage::ordinary(tasks::Message { task: *target, word }))
+            .expect("ordinary messages are bounded by the batch limit");
+    }
+    for notice in &step.notices {
+        let Some(number) = crate::fresh(&mut core.counters, crate::Family::Message) else {
+            return Err(problem(task, tasks::Refusal::Busy));
+        };
+        let word = procedure_word(task, number, env.wall, tasks::MessageKind::Words, notice.words.clone());
         if messages
             .push(tasks::ProcedureMessage {
-                notice: part.notice,
-                message: tasks::Message {
-                    task: part.target,
-                    word: tasks::Word {
-                        number,
-                        from: tasks::Party::Task(task),
-                        kind: part.kind.clone(),
-                        words: part.words.clone(),
-                        at: env.wall,
-                        hits: 1,
-                        eligible: true,
-                    },
-                },
+                notice: Some(notice.question),
+                message: tasks::Message { task: notice.target, word },
             })
             .is_err()
         {
@@ -81,12 +86,22 @@ pub(crate) fn parts(
         words: step.words.clone(),
         batch: Box::new([]),
         amendments,
-        cancels: cancels(core, env, &step.cancels)?,
+        cancels: cancels(core, env, &step.ops)?,
         messages: messages.into_boxed(),
-        proposals: proposals(core, env, task, &step.proposals)?,
+        proposals: proposals(core, env, task, &step.ops)?,
         started_from: step.started_from.clone(),
         end: step.end.clone(),
     })
+}
+
+fn procedure_word(
+    task: u64,
+    number: u64,
+    at: skein_lib::Wall,
+    kind: tasks::MessageKind,
+    words: Box<[u8]>,
+) -> tasks::Word {
+    tasks::Word { number, from: tasks::Party::Task(task), kind, words, at, hits: 1, eligible: true }
 }
 
 pub(crate) fn apply(
@@ -103,7 +118,7 @@ pub(crate) fn apply(
         Ok(bindings) => bindings,
         Err(problem) => {
             drop(core.land(token));
-            return refused(core, task, step, StepRefusal::Refused(problem));
+            return refused(core, task, step, Why::Problem(problem));
         }
     };
     let mut revised = List::with_capacity(env.limits.tasks.batch.checked_mul(2).expect("step revision room"));
@@ -173,7 +188,7 @@ pub(crate) fn apply(
     out
 }
 
-fn take_refusal(child: &mut Queue<tasks::Request>) -> Option<StepRefusal> {
+fn take_refusal(child: &mut Queue<tasks::Request>) -> Option<Why> {
     // Accepted steps need no second queue of task writes.
     for request in child.iter() {
         if let tasks::Request::ProcedureRefused { .. } = request {
@@ -183,12 +198,12 @@ fn take_refusal(child: &mut Queue<tasks::Request>) -> Option<StepRefusal> {
     None
 }
 
-fn drain_refusal(child: &mut Queue<tasks::Request>) -> Option<StepRefusal> {
+fn drain_refusal(child: &mut Queue<tasks::Request>) -> Option<Why> {
     let mut refusal = None;
     for _ in 0..child.len() {
         let request = child.pop().expect("task output count");
         if let tasks::Request::ProcedureRefused { problem, .. } = request {
-            refusal = Some(StepRefusal::Refused(problem));
+            refusal = Some(Why::Problem(problem));
         } else {
             child.push(request);
         }
@@ -221,7 +236,7 @@ fn defer_immediate(out: &mut Queue<Request>) -> Queue<Request> {
 }
 
 pub(crate) fn append_problem(core: &Core, task: u64, step: u64, problem: tasks::Problem, out: &mut Queue<Request>) {
-    let mut requests = refused(core, task, step, StepRefusal::Refused(problem));
+    let mut requests = refused(core, task, step, Why::Problem(problem));
     for _ in 0..requests.len() {
         if let Some(Request::Ask { connector, ask }) = requests.pop() {
             out.push(Request::Ask { connector, ask });
@@ -230,18 +245,17 @@ pub(crate) fn append_problem(core: &Core, task: u64, step: u64, problem: tasks::
 }
 
 #[expect(clippy::result_large_err, reason = "step refusals retain exact owner diagnostics")]
-fn proposals(
-    core: &mut Core,
-    env: &Env<Limits>,
-    task: u64,
-    actions: &[tasks::ProposalAction],
-) -> Result<Box<[tasks::Proposal]>, StepRefusal> {
+fn proposals(core: &mut Core, env: &Env<Limits>, task: u64, ops: &[Op]) -> Result<Box<[tasks::Proposal]>, Why> {
     let Some(context) = core.tasks.delegation(task) else { return Err(problem(task, tasks::Refusal::Unknown)) };
-    if actions.len() > 1 {
-        return Err(problem(task, tasks::Refusal::Busy));
+    let mut proposed = None;
+    for op in ops {
+        let Op::Propose { proposed: Proposed::Task(action), reason, .. } = op else { continue };
+        if proposed.replace((action, reason)).is_some() {
+            return Err(problem(task, tasks::Refusal::Busy));
+        }
     }
     let mut proposals = List::with_capacity(1);
-    for action in actions {
+    if let Some((action, reason)) = proposed {
         let mut action = action.clone();
         core.keep_proposal_models(task, &mut action);
         match &action {
@@ -279,7 +293,7 @@ fn proposals(
                 proposer: task,
                 project: context.project,
                 action,
-                reason: Box::new([]),
+                reason: reason.clone(),
                 as_holder: false,
                 state: tasks::ProposalState::Pending { holder, since: env.wall },
             })
@@ -289,64 +303,51 @@ fn proposals(
 }
 
 #[expect(clippy::result_large_err, reason = "step refusals retain exact owner diagnostics")]
-fn cancels(
-    core: &mut Core,
-    env: &Env<Limits>,
-    parts: &[crate::StepCancel],
-) -> Result<Box<[tasks::Cancel]>, StepRefusal> {
+fn cancels(core: &mut Core, env: &Env<Limits>, ops: &[Op]) -> Result<Box<[tasks::Cancel]>, Why> {
     let mut cancels = List::with_capacity(env.limits.tasks.batch);
-    for part in parts {
-        let message = if part.grace.is_some() {
+    for op in ops {
+        let Op::Cancel { task, reason, grace } = op else { continue };
+        let message = if grace.is_some() {
             let Some(message) = crate::fresh(&mut core.counters, crate::Family::Message) else {
-                return Err(problem(part.task, tasks::Refusal::Busy));
+                return Err(problem(*task, tasks::Refusal::Busy));
             };
             Some(message)
         } else {
             None
         };
-        if cancels
-            .push(tasks::Cancel { task: part.task, reason: part.reason.clone(), grace: part.grace, message })
-            .is_err()
-        {
-            return Err(problem(part.task, tasks::Refusal::Batch));
+        if cancels.push(tasks::Cancel { task: *task, reason: reason.clone(), grace: *grace, message }).is_err() {
+            return Err(problem(*task, tasks::Refusal::Batch));
         }
     }
     Ok(cancels.into_boxed())
 }
 
 #[expect(clippy::result_large_err, reason = "step refusals retain exact owner diagnostics")]
-fn amendments(
-    core: &mut Core,
-    env: &Env<Limits>,
-    task: u64,
-    parts: &[crate::StepAmendment],
-) -> Result<Box<[tasks::Amend]>, StepRefusal> {
+fn amendments(core: &mut Core, env: &Env<Limits>, task: u64, ops: &[Op]) -> Result<Box<[tasks::Amend]>, Why> {
     let mut amendments = List::with_capacity(env.limits.tasks.batch);
-    for part in parts {
-        let mut amendment = part.amendment.clone();
-        core.keep_models(part.task, &mut amendment);
-        let stop_run =
-            match core.task_amend_admit(task, part.task, &amendment, env.limits.tasks.depth, &env.limits.tasks) {
-                Ok(stop_run) => stop_run,
-                Err(crate::TaskAmendDenied::Refused { task, why }) => return Err(problem(task, why)),
-                Err(crate::TaskAmendDenied::Denied(answer)) => {
-                    return Err(StepRefusal::Denied { answer, findings: Box::new([]) });
-                }
-            };
-        if let Err(jig_domain_people::Refusal::Moved { now }) =
-            core.party_amend_revision(part.task, part.revision, &amendment)
+    for op in ops {
+        let Op::Amend { task: target, revision, change: Amending::Tasks { amendment, .. } } = op else { continue };
+        let mut amendment = amendment.clone();
+        core.keep_models(*target, &mut amendment);
+        let stop_run = match core.task_amend_admit(task, *target, &amendment, env.limits.tasks.depth, &env.limits.tasks)
         {
-            return Err(StepRefusal::Moved { task: part.task, now });
+            Ok(stop_run) => stop_run,
+            Err(crate::TaskAmendDenied::Refused { task, why }) => return Err(problem(task, why)),
+            Err(crate::TaskAmendDenied::Denied(answer)) => {
+                return Err(Why::Denied { answer, findings: Box::new([]) });
+            }
+        };
+        if let Err(jig_domain_people::Refusal::Moved { now }) =
+            core.party_amend_revision(*target, *revision, &amendment)
+        {
+            return Err(Why::Moved { task: *target, now });
         }
         let Some(message) = crate::fresh(&mut core.counters, crate::Family::Message) else {
             return Err(problem(task, tasks::Refusal::Busy));
         };
-        let current = core.tasks.task(part.task).expect("amend admission found target");
+        let current = core.tasks.task(*target).expect("amend admission found target");
         let funder = crate::routing::amendment_funder(core, &current.authority, &amendment, tasks::Funder::Task(task));
-        if amendments
-            .push(tasks::Amend { funder, task: part.task, message, stop_run, amendment: Box::new(amendment) })
-            .is_err()
-        {
+        if amendments.push(tasks::Amend { funder, task: *target, message, stop_run, amendment }).is_err() {
             return Err(problem(task, tasks::Refusal::Batch));
         }
     }
