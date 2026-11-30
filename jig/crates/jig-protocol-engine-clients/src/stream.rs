@@ -11,6 +11,7 @@ pub(crate) struct Watch {
     pub version: u32,
     pub rows: u32,
     pub parts: skein_lib::List<crate::translate::parts::Slot>,
+    pub digest: crate::digest::State,
     pub opening: Option<Token>,
     pub closing: Option<Token>,
     pub unwatch: bool,
@@ -151,9 +152,14 @@ impl Stream {
         let taken = ::core::mem::replace(&mut self.taken, Taken::None);
         match taken {
             Taken::Delivery(watcher) => {
-                if let Some(watch) = self.watches.get_mut(&watcher) {
-                    watch.delivery_pending = false;
+                let Some(watch) = self.watches.get_mut(&watcher) else {
+                    return Taken::None;
+                };
+                if !watch.delivery_pending {
+                    return Taken::None;
                 }
+                watch.delivery_pending = false;
+                watch.digest.sent();
             }
             Taken::Text(watcher) => {
                 if let Some(watch) = self.watches.get_mut(&watcher) {

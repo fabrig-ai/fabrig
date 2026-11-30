@@ -213,7 +213,9 @@ pub fn root_with_side(task: c::Task, done: u32, total: u32, note: Option<c::Note
             },
             Request::Unlinked {
                 request:
-                    UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) } },
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. },
+                    },
             } => Some(Up::Watched {
                 watch,
                 event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(documents::inbox(
@@ -226,7 +228,9 @@ pub fn root_with_side(task: c::Task, done: u32, total: u32, note: Option<c::Note
             }),
             Request::Unlinked {
                 request:
-                    UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tree { .. }) } },
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tree { .. }), .. },
+                    },
             } => Some(Up::Watched {
                 watch,
                 event: c::WatchEvent::Delivered(c::Delivery::Tree(Box::new(c::Tree {
@@ -238,7 +242,8 @@ pub fn root_with_side(task: c::Task, done: u32, total: u32, note: Option<c::Note
                 }))),
             }),
             Request::Unlinked {
-                request: UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Family { record, .. } } },
+                request:
+                    UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. } },
             } => match wire::decode_watching(&record.bytes, &w::CEILINGS) {
                 Some(watching) if matches!(&watching.watch, w::Watch::Findings(subject) if matches!(subject.filter, w::FindingsFilter::Goal(_))) => {
                     side.reds.as_ref().map(|document| Up::FamilyDelivered {
@@ -248,6 +253,7 @@ pub fn root_with_side(task: c::Task, done: u32, total: u32, note: Option<c::Note
                             version: wire::CLIENT_VERSION,
                             bytes: wire::findings(document),
                         },
+                        digest: [0; 32],
                     })
                 }
                 _ => None,

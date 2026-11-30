@@ -891,6 +891,7 @@ fn untooled_root(named_worker: bool) -> d::Domain {
                                 jig_client::Down::Open {
                                     watch,
                                     subject: jig_client::Watchable::Jig(c::Subject::Deployment),
+                                    ..
                                 },
                         },
                 } = request

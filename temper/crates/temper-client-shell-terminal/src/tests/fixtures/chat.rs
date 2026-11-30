@@ -141,7 +141,8 @@ fn first_run_words(
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                        down:
+                            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                     },
             } if temper_client_protocol_wire::decode_watching(&record.bytes, &wire_limits())
                 .expect("forge watch")
@@ -155,12 +156,14 @@ fn first_run_words(
                         version: temper_client_protocol_wire::CLIENT_VERSION,
                         bytes: demo_forges(),
                     },
+                    digest: [0; 32],
                 })
             }
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } },
+                        down:
+                            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                     },
             } if owner_settings
                 && matches!(
@@ -177,12 +180,13 @@ fn first_run_words(
                         version: temper_client_protocol_wire::CLIENT_VERSION,
                         bytes: settings_ways(),
                     },
+                    digest: [0; 32],
                 })
             }
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) },
+                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. },
                     },
             } => {
                 let delivery = match subject {

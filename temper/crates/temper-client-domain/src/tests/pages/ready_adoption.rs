@@ -262,6 +262,7 @@ fn ready_copies(addresses: &[&[u8]], home: Option<u32>) -> (Domain, skein_lib::T
                 version: wire::CLIENT_VERSION,
                 bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
             },
+            digest: [0; 32],
         },
     );
     (root, me)

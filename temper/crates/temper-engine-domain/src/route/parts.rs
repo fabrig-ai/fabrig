@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Connector, Up, parts};
 use jig_domain_core::{PartFailure, engine::store::Answer};
 use skein_lib::{Id, List, Token};
-use temper_engine_domain_views::parts::{self as view, Flight, Next};
+use temper_engine_domain_views::parts::{self as view, Flight, Full, Next};
 
 pub(super) use view::note_projects;
 
@@ -16,7 +16,7 @@ pub(super) fn ask(
     connector: u16,
     ask: core::PartsAsk,
 ) {
-    let can_load = !domain.archive_reads.is_full() && domain.loads.has_room();
+    let full = pools_full(domain);
     let next = view::ask(
         &mut domain.parts,
         domain.engine.core(),
@@ -25,9 +25,20 @@ pub(super) fn ask(
         domain.config.forge_connector,
         connector,
         ask,
-        can_load,
+        full,
     );
     route(domain, env, decision, None, next);
+}
+
+fn pools_full(domain: &Domain) -> Full {
+    Full { archive: domain.archive_reads.is_full(), loads: !domain.loads.has_room() }
+}
+
+pub(crate) fn reclaimed(domain: &mut Domain) {
+    let full = pools_full(domain);
+    if domain.parts.reclaimed(full) {
+        super::forge_up(domain, Up::Parts(parts::Up::Freed));
+    }
 }
 
 fn hold(domain: &mut Domain, waiter: Option<Token>, flight: Box<Flight>) -> Token {

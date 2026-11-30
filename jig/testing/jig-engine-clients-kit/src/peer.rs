@@ -679,7 +679,7 @@ impl Peer {
         subject.write(&jig_client_protocol_wire::CEILINGS, &mut record).expect("subject");
         let subject =
             w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: record.finish() };
-        let open = w::Open { stream, watch: self.next_watch, subject };
+        let open = w::Open { stream, watch: self.next_watch, subject, holds: None };
         self.next_watch += 1;
         let mut body = Writer::new(skein_lib::length::usize_of(
             open.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),

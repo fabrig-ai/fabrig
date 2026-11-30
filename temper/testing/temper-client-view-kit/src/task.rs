@@ -286,7 +286,7 @@ pub fn agent_root_for(
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) },
+                        down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. },
                     },
             } => {
                 let value = match subject {

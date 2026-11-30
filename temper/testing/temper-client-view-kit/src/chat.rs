@@ -250,6 +250,7 @@ pub fn proposal_in_layout(
                         jig_client::Down::Open {
                             watch,
                             subject: jig_client::Watchable::Jig(c::Subject::Task { task: OTHER_DELEGATE }),
+                            ..
                         },
                 },
         } = &request

@@ -94,6 +94,7 @@ pub struct Net {
     next: u64,
     listener: Token,
     rng: Rng,
+    fragments: Option<usize>,
     now: Time,
     slow: Option<(ClientId, Time)>,
     cut_answer: Option<usize>,
@@ -110,6 +111,7 @@ impl Net {
             next: 100,
             listener: Token::new(0),
             rng: Rng::new(seed),
+            fragments: None,
             now: Time::ZERO,
             slow: None,
             cut_answer: None,
@@ -134,6 +136,13 @@ impl Net {
                         || (!socket.closed && socket.engine.eof && !socket.engine.ended))
             })
     }
+    /// No live stream has bytes waiting to cross to its client.
+    pub(crate) fn streams_drained(&self) -> bool {
+        self.sockets
+            .values()
+            .filter(|socket| !socket.broken && stream(socket))
+            .all(|socket| socket.engine.received.len() == socket.response.len())
+    }
     pub fn clock(&mut self, now: Time) {
         self.now = now;
         if self.offline.is_some_and(|until| until <= now) {
@@ -143,6 +152,18 @@ impl Net {
             self.slow = None;
         }
     }
+    pub(crate) fn fragments_up_to(&mut self, most: usize) {
+        self.fragments = Some(most);
+    }
+
+    fn endpoint(&mut self) -> Wire {
+        let wire = Wire::new(self.rng.next_u64());
+        match self.fragments {
+            Some(most) => wire.fragments_up_to(most),
+            None => wire,
+        }
+    }
+
     pub fn offline(&mut self, until: Time) {
         self.offline = Some(until);
     }
@@ -198,14 +219,16 @@ impl Net {
             let socket = Token::new(self.next);
             self.next += 1;
             self.names.insert((client, conn), socket);
+            let shell = self.endpoint();
+            let engine = self.endpoint();
             self.sockets.insert(
                 socket,
                 Socket {
                     client,
                     conn,
                     owner: None,
-                    shell: Wire::new(self.rng.next_u64()),
-                    engine: Wire::new(self.rng.next_u64()),
+                    shell,
+                    engine,
                     sent_shell: 0,
                     sent_engine: 0,
                     request: Vec::new(),

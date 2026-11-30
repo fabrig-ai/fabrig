@@ -24,7 +24,7 @@ impl Frame {
         assert_eq!(*subject, w::Subject::Run(w::SubjectRun { task: run.task, turn: None, offset: 0 }));
         let value = w::DeliveryValue::RunState(run.clone());
         let document = w::Owned { owner: w::Owner::Jig, version: w::VERSION, record: encode!(value) };
-        let event = w::StreamEvent::Delivery(w::Delivery { watch, document });
+        let event = w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] });
         self.sockets.get_mut(&self.stream.expect("stream")).expect("stream socket").reply.extend(sse(&event));
     }
 }

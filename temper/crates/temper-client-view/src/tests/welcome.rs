@@ -1815,7 +1815,7 @@ fn ready_with_pending_playground() -> (d::Domain, skein_lib::Token, skein_lib::T
     let mut playground = None;
     for request in &out {
         if let d::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         } = request
         {
             assert_ne!(*subject, jig_client::Watchable::Jig(c::Subject::Me));
@@ -1846,6 +1846,7 @@ fn ready_with_pending_playground() -> (d::Domain, skein_lib::Token, skein_lib::T
                                         dismissed: skein_lib::List::with_capacity(0),
                                     }),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
@@ -1864,6 +1865,7 @@ fn ready_with_pending_playground() -> (d::Domain, skein_lib::Token, skein_lib::T
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::forges(&doc),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },

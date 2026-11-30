@@ -41,6 +41,7 @@ fn members_read_in_order_refresh_keep_refusals_and_release() {
         let mut me = root.pages().me(root.client()).unwrap().clone();
         let first = c::MeProject {
             project: 9,
+            members: 0,
             name: c::DocumentText::complete(c::Text::new(b"First".as_slice().into(), 64).unwrap()),
             role: c::HeldRole::Owner,
             pool: None,

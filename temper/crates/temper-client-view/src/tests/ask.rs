@@ -123,7 +123,7 @@ fn loading_fixture(configured: bool) -> Ways {
         .iter()
         .find_map(|r| {
             if let d::Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = r
                 && *subject == wanted
             {
@@ -179,6 +179,7 @@ fn show(f: &mut Ways, panel: &w::WaysPanel) {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::ways_panel(panel),
             },
+            digest: [0; 32],
         },
     );
 }

@@ -107,6 +107,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             watch::open(domain, &env.limits, watcher, party, subject, (window, follow), out);
         }
         Event::Changed { subjects } => watch::changed(domain, &env.limits, &subjects, out),
+        Event::WatchChanged { watcher } => watch::changed_one(domain, watcher, out),
         Event::Made { watcher, outcome } => watch::made(domain, watcher, outcome, out),
         Event::Delivered { watcher } => watch::delivered(domain, watcher, out),
         Event::StreamDelivered { watcher } => crate::text::delivered(domain, watcher, out),

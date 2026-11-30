@@ -146,6 +146,7 @@ fn team_follows_watch_delivers_clears_and_closes_on_leave() {
                     version: wire::CLIENT_VERSION,
                     bytes: wire::follows_panel(&panel(&[row(Owner::Person(YOU), 0)])),
                 },
+                digest: [0; 32],
             },
         },
     );

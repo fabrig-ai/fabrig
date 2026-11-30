@@ -68,6 +68,7 @@ mod tests {
         projects
             .push(MeProject {
                 left_out: 0,
+                members: 0,
                 defaults: List::with_capacity(0),
                 public: None,
                 project: 1,
@@ -178,7 +179,7 @@ mod tests {
         let mut tree_watch = None;
         let me_watch = Token::new(0);
         for request in &requests {
-            if let jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) } = request {
+            if let jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. } = request {
                 match subject {
                     c::Subject::Task { task: TASK } => task_watch = Some(*watch),
                     c::Subject::Tree { .. } => tree_watch = Some(*watch),
@@ -373,9 +374,9 @@ mod tests {
         let run = requests
             .iter()
             .find_map(|request| match request {
-                jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Run { .. }) } => {
-                    Some(*watch)
-                }
+                jig_client::Down::Open {
+                    watch, subject: jig_client::Watchable::Jig(c::Subject::Run { .. }), ..
+                } => Some(*watch),
                 _ => None,
             })
             .expect("live run watch");

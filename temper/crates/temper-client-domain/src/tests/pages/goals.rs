@@ -118,7 +118,7 @@ impl Harness {
             if let crate::Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Tasks { .. }) },
+                        down: Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. },
                     },
             } = &request
             {
@@ -756,7 +756,9 @@ fn fact_requests(down: &[Down], project: u32) -> (Token, Token) {
     let mut read = None;
     for request in down {
         match request {
-            Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Tasks { query: got, window: 1 }) } => {
+            Down::Open {
+                watch: token, subject: Watchable::Jig(c::Subject::Tasks { query: got, window: 1 }), ..
+            } => {
                 assert_eq!(*got, query);
                 assert!(watch.replace(*token).is_none(), "one fact watch");
             }
@@ -790,7 +792,7 @@ fn list_requests(down: &[Down]) -> (Token, Token) {
     let mut read = None;
     for request in down {
         match request {
-            Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Tasks { query: got, window }) }
+            Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Tasks { query: got, window }), .. }
                 if *got == query =>
             {
                 assert_eq!(*window, WINDOW, "only the list window, never a narrower twin");
@@ -849,7 +851,7 @@ fn pages_with_goals_ask_the_list_before_the_fact() {
 
 fn inbox_watch(down: &[Down]) -> Token {
     for request in down {
-        if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) } = request {
+        if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. } = request {
             return *watch;
         }
     }
@@ -979,7 +981,8 @@ fn leaving_home_leaves_its_goals() {
         let live = h.root.pages().goals().unwrap().live;
         let mut goal_watch = None;
         for request in h.take() {
-            if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { window: WINDOW, .. }) } = request {
+            if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { window: WINDOW, .. }), .. } = request
+            {
                 goal_watch = Some(watch);
             }
         }

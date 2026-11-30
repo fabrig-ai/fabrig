@@ -10,7 +10,7 @@
 | `task{n}` | the task's document | a party who may see it |
 | `tree{root}` | a task's live subtree, within a window | likewise |
 | `chips` | a bounded set of tasks the client names, as chips | likewise, each |
-| `inbox` | the party's own, across projects, within a window | the party |
+| `inbox` | the party's own, across projects or in the one it names, within a window, each row with its card and its parts (`cards.md`) | the party; naming a project, with a role in it |
 | `tasks{query}` | the live task lines a query selects (`reads.md`, 1.1), in its order, within the watch's window, saying whether there are more | a party with a role in the project it names; a query naming no project, only the party, for tasks whose requester they are |
 | `run{n}` | a task's live run: its attempt, its provisional text and current call (1.3) | a party who may see the task |
 | `deployment` | hosts, accounts, capacity | a party with a deployment role |
@@ -25,7 +25,9 @@ note) are read (`reads.md`, section 1), and read again when a watch that names t
 says they moved. A turn is a read and not a subject: a committed turn
 does not change, so it is read once (`reads.md`, section 1).
 
-Account source/uses and fleet changes invalidate accounts watches; membership
+A change to a project's members or their roles marks `me` for every party
+with a role in the project before or after the change. Account source/uses
+and fleet changes invalidate accounts watches; membership
 changes invalidate them too, including another member joining a sole-holder
 project. The catalogue is immutable startup configuration and arrives on every
 new `me` watch, including after restart.
@@ -42,8 +44,27 @@ new `me` watch, including after restart.
   coalesced, never queued.
 - **Nothing is missed:** the next delivery has every change. A slow
   client sees fewer deliveries, a fast one more; neither holds the engine
-  up, and what the engine keeps per watch is a mark and a window, never a
-  backlog.
+  up, and what the engine keeps per watch is a mark, a window and digests,
+  never a backlog.
+- **Equal is not sent:** the engine keeps the digest of the document the
+  watch's client last took, over everything the client draws from: the
+  layout, the subject and its window, each row's identity and fields, its
+  parts, and the document's marks, an ended group's among them. A delivery
+  made equal to it is not sent, and counts as taken at once, so a mark made
+  while it was being made makes the next, as for one sent. Each delivery
+  sent carries its digest. A row's part refused busy is compared as the
+  part the client holds for that row (`parts.md`, 3): per row and part
+  kind the engine keeps a digest, never the part, and drops it as the row
+  leaves the window. What marks a watch is unchanged: the engine still
+  makes the document to compare it. A run's text, read from an offset, keeps
+  its own rules (1.3).
+- **Reopened naming what it holds:** a watch opened again names the digest
+  of the document the client holds for that subject and window. It is
+  admitted afresh, as any opening, its visibility checked; its first
+  delivery is answered unchanged where the document made now, every part
+  made, has that digest, and is the document whole otherwise, as a first
+  delivery. A restart keeps no digest: the client's names it, and the
+  document made after the restart is compared with it.
 - **The first delivery** is the subject's document when the watch is
   admitted. For a task or tree whose root has ended, the core loads its
   retained task facts through the bounded durable read path, checks the

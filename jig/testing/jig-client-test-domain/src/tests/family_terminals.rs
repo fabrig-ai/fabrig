@@ -305,7 +305,7 @@ fn page_composition_admits_bounded_jig_references_without_reading_connector_docu
     let proposal = ProposalKey { proposer: Proposer::Party(7), number: 5 };
     let mut proposals = skein_lib::List::with_capacity(2);
     proposals.push(proposal).unwrap();
-    let composition = family::PageComposition { task: 9, second: Some(10), proposals };
+    let composition = family::PageComposition { lead: ObjectKey::Task(9), second: Some(10), proposals };
     let rows = drive(&mut side, 0, first::Event::Compose { address, composition: composition.clone() });
     let first::Request::Named { objects, sections } = &rows[0] else { panic!("composition names jig references") };
     assert_eq!(objects.as_slice(), &[ObjectKey::Task(9), ObjectKey::Proposal(proposal)]);
@@ -323,7 +323,7 @@ fn page_composition_admits_bounded_jig_references_without_reading_connector_docu
         first::Event::Compose {
             address,
             composition: family::PageComposition {
-                task: 11,
+                lead: ObjectKey::Task(11),
                 second: None,
                 proposals: skein_lib::List::with_capacity(3),
             },

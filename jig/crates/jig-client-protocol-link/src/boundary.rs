@@ -76,6 +76,7 @@ pub enum Event {
     Open {
         watch: Token,
         subject: Watchable,
+        holds: Option<[u8; 32]>,
     },
     Continue {
         watch: Token,
@@ -149,6 +150,7 @@ pub enum Request {
     FamilyDelivery {
         watch: Token,
         record: Family,
+        digest: [u8; 32],
     },
     Ended {
         watch: Token,
@@ -393,7 +395,7 @@ impl core::fmt::Debug for Event {
             }
             Self::Done { exchange } => f.debug_struct("Done").field("exchange", exchange).finish(),
             Self::Lost { exchange } => f.debug_struct("Lost").field("exchange", exchange).finish(),
-            Self::Open { watch, subject } => {
+            Self::Open { watch, subject, .. } => {
                 f.debug_struct("Open").field("watch", watch).field("subject", subject).finish()
             }
             Self::Continue { watch, subject } => {

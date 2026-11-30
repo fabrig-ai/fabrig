@@ -256,7 +256,7 @@ impl Harness {
                         None
                     }
                 }
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }) }
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
                     if query.parent == Some(TASK) =>
                 {
                     let rows: Vec<_> =
@@ -270,7 +270,7 @@ impl Harness {
                         }))),
                     })
                 }
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) } => Some(Up::Watched {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. } => Some(Up::Watched {
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(f::documents::inbox(
                         List::uncapped(),

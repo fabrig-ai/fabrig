@@ -146,7 +146,7 @@ fn project_domain(second: Option<c::PartyKind>) -> Domain {
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) },
+                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. },
                 },
         } = request
         {
@@ -295,7 +295,7 @@ fn a_live_standing_role_alone_puts_team_in_the_rail() {
             Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window }) },
+                        down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, window }), .. },
                     },
             } if query.label == Some(3) && *window == crate::pages::team::ROLES => {
                 assert_eq!(query.project, Some(OTHER));

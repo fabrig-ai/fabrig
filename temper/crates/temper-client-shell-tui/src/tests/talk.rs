@@ -374,7 +374,7 @@ fn telling_on_a_roles_talk_files_in_its_area() {
         version: wire::CLIENT_VERSION,
         record: wire::findings(&document),
     };
-    let event = w::StreamEvent::Delivery(w::Delivery { watch: watched, document });
+    let event = w::StreamEvent::Delivery(w::Delivery { watch: watched, document, digest: [0; 32] });
     let duties = host.report(Report::Heard(jig_client::Event::Streamed {
         message: jig_client::Streamed::Record(stream_bytes(&event)),
     }));

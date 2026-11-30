@@ -214,6 +214,10 @@ fn a_forgotten_chats_result_leaves_the_updates_index() {
     let mut world = crate::read_support::forgettable_world(781);
     let task = world.assigned.as_ref().expect("chat").task;
     world.turn(1, 1, None, b"reply");
+    let inbox = project_inbox(&mut world);
+    let reply = inbox.updates.get(0).expect("chat reply");
+    assert!(reply.reply.is_some());
+    assert_eq!(reply.card, None);
     request(
         &mut world,
         71,
@@ -229,6 +233,10 @@ fn a_forgotten_chats_result_leaves_the_updates_index() {
         },
         1,
     );
+    let inbox = project_inbox(&mut world);
+    let result = inbox.updates.get(0).expect("retained result row");
+    assert!(matches!(result.object, documents::InboxObject::Result { .. }));
+    assert_eq!(result.card, None, "the result's read loads the ended row");
     let key = world.store.rows.keys().find(|key| matches!(key, root::Key::Core(core::Key::Tasks(tasks::Key::Update { task: number, object: tasks::UpdateObject::Result, .. })) if number.value() == task)).expect("result index").clone();
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(ended))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))]
@@ -449,6 +457,12 @@ fn an_escalation_at_the_last_holder_keeps_its_overdue_bound_and_can_be_decided()
     world.fire_due(now.saturating_add(Duration::from_nanos(pass_up.as_nanos() - wall.as_nanos())), pass_up);
     let rows = inbox_needs(&mut world, 984, reads::Group::Escalations);
     let [entry] = rows.as_slice() else { panic!("one escalation at policy: {rows:?}") };
+    let watched = inbox_card(&mut world, task, entry.object);
+    ask(&mut world, 988, reads::Read::Escalation { task });
+    let reads::Answer::Document(card) = latest(&world) else { panic!("live escalation") };
+    let documents::Document::Escalation(card) = card.as_ref() else { panic!("escalation document") };
+    assert_eq!(watched, Some(documents::Card::Escalation(Box::new(card.clone()))));
+    assert!(card.task.hold.is_some());
     let due = Wall::from_nanos(pass_up.as_nanos() + stall.as_nanos());
     assert_eq!(entry.at, Some(pass_up));
     assert_eq!(entry.bound, Some(core::Bound::At { at: due, then: core::AtBound::Overdue }));
@@ -890,6 +904,20 @@ fn stored_cut_question(words: &[u8], bound: u32, expected: &[u8]) {
     let (mut world, task) = question_world_with_text_bound(799, None, Some(bound));
     let sender = chat_task(&world);
     let message = message(&mut world, sender, task, 1, tasks::MessageKind::Question, words);
+    let Some(documents::Card::Question(card)) =
+        inbox_card(&mut world, task, documents::InboxObject::Question { message })
+    else {
+        panic!("live question card")
+    };
+    assert_eq!(card.words.bytes.as_ref(), expected);
+    assert!(card.words.cut);
+    ask(&mut world, 902, reads::Read::Activity { task: sender, before: None });
+    let reads::Answer::Page(activity) = latest(&world) else { panic!("asking task activity") };
+    assert!(activity.rows.iter().any(|row| match row {
+        reads::PageRow::Activity { line, .. } => matches!(&line.line,
+            tasks::Line::Words { kind: tasks::MessageKind::Question, words: kept, .. } if kept.as_ref() == words),
+        _ => false,
+    }));
     request(
         &mut world,
         91,
@@ -975,7 +1003,11 @@ fn an_inbox_reads_and_watches_the_questions_current_party_wait() {
 
     let sign_in = world.sign_in.expect("person signed in");
     world.watches = Some(jig_core_world::watches::Parties::new(SEED, world.store.applied, true, sign_in));
-    jig_core_world::watches::open(&mut world, 4, documents::Watched::Inbox);
+    jig_core_world::watches::open(
+        &mut world,
+        4,
+        documents::Watched::Inbox { project: None, parts: skein_lib::List::with_capacity(0) },
+    );
     let documents::Document::Inbox(inbox) = jig_core_world::watches::latest(&world, 4) else { panic!("inbox watch") };
     let object = documents::InboxObject::Question { message };
     let watched: Vec<_> = inbox.needs.as_slice().iter().filter(|row| row.object == object).cloned().collect();
@@ -983,7 +1015,49 @@ fn an_inbox_reads_and_watches_the_questions_current_party_wait() {
     for row in &watched {
         assert_inbox_wait(row, &final_wait);
     }
-    assert_eq!(inbox_needs(&mut world, 982, reads::Group::Questions), watched);
+    let mut lines = watched;
+    for (at, row) in lines.iter_mut().enumerate() {
+        let documents::Cursor::Inbox { task, .. } = row.cursor else { panic!("question cursor") };
+        ask(&mut world, 982 + u64::try_from(at).expect("two questions"), reads::Read::Question { task, message });
+        let reads::Answer::Document(card) = latest(&world) else { panic!("live question") };
+        let documents::Document::Question(card) = card.as_ref() else { panic!("question document") };
+        assert_eq!(row.card.take(), Some(documents::Card::Question(Box::new(card.clone()))));
+    }
+    assert_eq!(inbox_needs(&mut world, 984, reads::Group::Questions), lines);
+}
+
+fn project_inbox(world: &mut jig_core_world::world::World) -> documents::Inbox {
+    let env = world.env();
+    let documents::Document::Inbox(inbox) = documents::make(
+        world.domain.core_mut(),
+        &env.limits.core,
+        1,
+        &documents::Subject::Inbox { party: 1, project: Some(1), parts: skein_lib::List::with_capacity(0) },
+        &documents::Window { rows: env.limits.core.documents.rows, after: None },
+        env.wall,
+    )
+    .expect("visible inbox") else {
+        panic!("inbox document")
+    };
+    inbox
+}
+
+fn inbox_card(
+    world: &mut jig_core_world::world::World,
+    task: u64,
+    object: documents::InboxObject,
+) -> Option<documents::Card> {
+    let inbox = project_inbox(world);
+    inbox
+        .needs
+        .iter()
+        .chain(inbox.updates.iter())
+        .find(|row| {
+            row.object == object && matches!(row.cursor, documents::Cursor::Inbox { task: shown, .. } if shown == task)
+        })
+        .expect("matching row")
+        .card
+        .clone()
 }
 
 fn assert_inbox_wait(row: &documents::InboxEntry, wait: &core::Wait) {

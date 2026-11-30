@@ -1,6 +1,6 @@
 //! Archive and joined-query continuations (temper/docs/design/client/forge/parts.md, 4).
 use super::{
-    Box, Core, CoreRange, Ended, Flight, Limits, List, MadePart, Map, Memory, MilestoneTotals, Next, NoteLoad,
+    Box, Core, CoreRange, Ended, Flight, Full, Limits, List, MadePart, Map, Memory, MilestoneTotals, Next, NoteLoad,
     PartFailure, Phase, Range, TaskLine, core, d, drive, forge, notes, push, tasks,
 };
 use ::core::cmp::Reverse;
@@ -17,8 +17,9 @@ pub fn failed(
     why: PartFailure,
 ) -> Next {
     flight.phase = Phase::Making;
+    flight.refused.loads |= why == PartFailure::Busy;
     push(&mut flight, MadePart::Failed(why));
-    drive(memory, core, forge, limits, forge_connector, true, flight)
+    drive(memory, core, forge, limits, forge_connector, Full::NONE, flight)
 }
 
 #[expect(clippy::too_many_arguments, reason = "an ordinary page supplies its rows, cursor and cut status")]
@@ -35,16 +36,20 @@ pub fn loaded(
     cut: Option<loads::Cut>,
 ) -> Next {
     let phase = ::core::mem::replace(&mut flight.phase, Phase::Making);
-    let result =
-        if cut.is_some() { Err(PartFailure::Unreadable) } else { ordinary(memory, note_limits, phase, rows, next) };
+    let result = if cut.is_some() { unread() } else { ordinary(memory, note_limits, phase, rows, next) };
     match result {
         Ok(Some((phase, range))) => {
             flight.phase = phase;
-            Next::Load { flight, range }
+            return Next::Load { flight, range };
         }
-        Ok(None) => drive(memory, core, forge, limits, forge_connector, true, flight),
-        Err(why) => failed(memory, core, forge, limits, forge_connector, flight, why),
+        Ok(None) => {}
+        Err(part) => push(&mut flight, part),
     }
+    drive(memory, core, forge, limits, forge_connector, Full::NONE, flight)
+}
+
+fn unread() -> Result<Option<(Phase, Range)>, MadePart> {
+    Err(MadePart::Failed(PartFailure::Unreadable))
 }
 
 #[expect(clippy::manual_map, reason = "step code matches the optional conclusion without closures")]
@@ -54,19 +59,19 @@ fn ordinary(
     phase: Phase,
     rows: Box<[Record]>,
     next: Option<Key>,
-) -> Result<Option<(Phase, Range)>, PartFailure> {
+) -> Result<Option<(Phase, Range)>, MadePart> {
     match phase {
         Phase::Index(mut read) => {
             let mut last = read.after;
             for row in rows {
                 let Record::Core(core::Record::Notes(notes::Record::Line(line))) = row else {
-                    return Err(PartFailure::Unreadable);
+                    return unread();
                 };
                 if line.scope != (notes::Scope::Goal { project: read.project, goal: read.task })
                     || Some(line.name) <= last
                     || !notes::valid_line(&line, note_limits)
                 {
-                    return Err(PartFailure::Unreadable);
+                    return unread();
                 }
                 last = Some(line.name);
                 if read.kept.document.is_none() && !line.description.starts_with(b"work:") {
@@ -77,7 +82,7 @@ fn ordinary(
                 }
             }
             if next.is_some() && last == read.after {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             read.after = last;
             read.next = next.is_some();
@@ -85,16 +90,16 @@ fn ordinary(
         }
         Phase::Note(mut read, name) => {
             if next.is_some() || rows.len() != 1 {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             let Some(Record::Core(core::Record::Notes(notes::Record::Entry(entry)))) = rows.into_iter().next() else {
-                return Err(PartFailure::Unreadable);
+                return unread();
             };
             if entry.name != name
                 || entry.scope != (notes::Scope::Goal { project: read.project, goal: read.task })
                 || !notes::valid_entry(&entry, note_limits)
             {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             if let Some(headline) = entry.description.strip_prefix(b"report: ") {
                 let key = (entry.changed, entry.name);
@@ -109,14 +114,20 @@ fn ordinary(
             Ok(notes_next(memory, read))
         }
         Phase::Milestone { project, task } => {
+            if next.is_none() && rows.is_empty() {
+                return Err(MadePart::Nothing);
+            }
             if next.is_some() || rows.len() != 1 {
-                return Err(PartFailure::Unreadable);
+                return unread();
             }
             let Some(Record::Core(core::Record::Tasks(tasks::Stored::Ended(row)))) = rows.into_iter().next() else {
-                return Err(PartFailure::Unreadable);
+                return unread();
             };
-            if row.project != project || row.number != task || !tasks::gathering::executor(row.executor) {
-                return Err(PartFailure::Unreadable);
+            if row.project != project || row.number != task {
+                return unread();
+            }
+            if !tasks::gathering::executor(row.executor) {
+                return Err(MadePart::Nothing);
             }
             let totals = MilestoneTotals {
                 task,
@@ -142,7 +153,7 @@ fn ordinary(
             });
             Ok(None)
         }
-        Phase::Making | Phase::Delegates { .. } => Err(PartFailure::Unreadable),
+        Phase::Making | Phase::Delegates { .. } => unread(),
     }
 }
 fn notes_next(memory: &mut Memory, mut read: NoteLoad) -> Option<(Phase, Range)> {
@@ -230,13 +241,14 @@ pub fn joined(
                 Err(PartFailure::Unreadable)
             }
         }
-        engine_store::Answer::Failed(engine_store::Failure::Busy) => Err(PartFailure::Busy),
+        // A joined-store terminal is a failed load, not a refusal by either
+        // admission pool that this connector can track for Freed.
         engine_store::Answer::Rows(_) | engine_store::Answer::Cut { .. } | engine_store::Answer::Failed(_) => {
             Err(PartFailure::Unreadable)
         }
     };
     match result {
-        Ok(()) => drive(memory, core, forge, limits, forge_connector, true, flight),
+        Ok(()) => drive(memory, core, forge, limits, forge_connector, Full::NONE, flight),
         Err(why) => failed(memory, core, forge, limits, forge_connector, flight, why),
     }
 }

@@ -289,7 +289,8 @@ fn opening(out: &Queue<d::Request>, subject: jig_client::Watchable) -> Token {
     out.iter()
         .find_map(|r| {
             if let d::Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject: found } },
+                request:
+                    jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject: found, .. } },
             } = r
             {
                 (*found == subject).then_some(*watch)
@@ -358,6 +359,7 @@ pub(crate) fn fed(kind: d::WayKind) -> (d::Domain, Token, Token) {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::forges(&forges_doc),
             },
+            digest: [0; 32],
         },
     );
     let mut doc = f::accounts::card_document(
@@ -392,6 +394,7 @@ pub(crate) fn rows(root: &mut d::Domain, watch: Token, rows: &[v::TrialRow]) -> 
         jig_client::Up::FamilyDelivered {
             watch,
             record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: writer.finish() },
+            digest: [0; 32],
         },
     )
 }

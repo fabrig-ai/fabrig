@@ -176,6 +176,10 @@ pub(crate) fn check_settings(limits: &crate::Limits, problems: &mut Problems) {
     let core = &limits.core;
     let wire = &limits.clients.wire;
     let path = Path::root().member(b"limits");
+    let inbox = wire.owned_record.min(wire.inbox_needs).min(wire.inbox_updates).min(wire.inbox_selection_some);
+    if core.documents.inbox_bytes > u64::from(inbox) {
+        problems.push(path.member(b"core.documents.inbox_bytes"), crate::What::Bound);
+    }
     // settings-v1 bounds a proposal to 128 item heads; its review shares the document envelope.
     if wire.proposal_action_settings_items < 128 || wire.retained_action_settings_items < 128 {
         problems.push(path.member(b"clients.wire.proposal_heads"), crate::What::Bound);

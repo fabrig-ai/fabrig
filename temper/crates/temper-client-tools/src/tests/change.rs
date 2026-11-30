@@ -73,6 +73,7 @@ fn deliver_panel(root: &mut f::Harness, panel: w::ChangePanel) {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::change_panel(&panel),
             },
+            digest: [0; 32],
         },
     });
 }

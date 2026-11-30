@@ -109,7 +109,7 @@ impl Story {
                     if let Duty::Wire(request) = Temper::duty(request) {
                         if let Request::Unlinked {
                             request:
-                                jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+                                jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
                         } = &request
                             && Some(subject)
                                 == temper_client_domain::forge::decided::watch(PROJECT, &self.env.limits.forge).as_ref()
@@ -139,7 +139,7 @@ impl Story {
                     probe.answers.push(answer.clone());
                 }
                 if let Some(Event::Client {
-                    event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } },
+                    event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, .. } },
                 }) = event.root()
                     && Some(*watch) == probe.decided_watch
                 {

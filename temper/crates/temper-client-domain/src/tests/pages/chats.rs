@@ -777,7 +777,7 @@ fn open_chat_rows(
         if let crate::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(Subject::Tasks { .. }) },
+                    down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(Subject::Tasks { .. }), .. },
                 },
         } = request
         {
@@ -791,7 +791,7 @@ fn open_chat_rows(
         {
             read = Some(token);
         } else if let crate::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         } = request
             && Some(subject) == crate::forge::dismissed::watch(&limits.forge)
         {
@@ -1508,6 +1508,7 @@ fn goal_chips_cover_only_the_newest_rows_across_both_lists() {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::dismissals(&w::Dismissals { dismissed }),
             },
+            digest: [0; 32],
         },
     ] {
         crate::step(&mut root, &fixtures::env(&limits), crate::Event::Client { event: Event::Up { up } }, &mut out);

@@ -40,6 +40,7 @@ pub fn frame(party: u64) -> Me {
         },
         projects: list([MeProject {
             left_out: 0,
+            members: 0,
             defaults: skein_lib::List::with_capacity(0),
             public: None,
             models: skein_lib::List::with_capacity(0),
@@ -1075,7 +1076,7 @@ fn incident_world_with_second(seed: u64, second: Option<u64>) -> World<Test, Scr
     }
     world.front().compositions.insert(
         jig_client_test_domain::first::Address { project: 1, item: 1 },
-        f::PageComposition { task: 9, second, proposals: list([]) },
+        f::PageComposition { lead: ObjectKey::Task(9), second, proposals: list([]) },
     );
     let mut family = world.front().engine.application().clone();
     let item = f::Subject { scope: f::Scope::Project(1), kind: f::Kind::Item(1) };
@@ -1184,6 +1185,8 @@ pub(crate) fn inbox_entry(
         ObjectKey::Note { .. } => unreachable!("notes have no inbox row"),
     };
     let row = InboxEntry {
+        parts: skein_lib::List::with_capacity(0),
+        card: None,
         projects: skein_lib::List::with_capacity(0),
         reply,
         task: TaskLink::Stored { number: task, status: None },

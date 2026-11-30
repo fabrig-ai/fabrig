@@ -21,6 +21,7 @@ pub(crate) fn project_role_fields(value: &w::MeProject, limits: &Limits) -> Resu
         project: value.project,
         name: crate::translate::facts::document_text(&value.name, limits)?,
         role: crate::translate::answers::held_role(&value.role),
+        members: value.members,
         pool: opt1,
         templates: super::me::templates(&value.templates, limits)?,
         creating: match &value.creating {

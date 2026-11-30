@@ -26,7 +26,28 @@ pub struct Memory {
     epoch: u64,
     entries: Map<u64, Entry>,
     attention: attention::Marks,
+    refused: Full,
 }
+
+/// The admission pools with no room for a part load.
+#[derive(Clone, Copy, Hash, Debug)]
+pub struct Full {
+    pub archive: bool,
+    pub loads: bool,
+}
+impl Full {
+    const NONE: Self = Self { archive: false, loads: false };
+
+    const fn any(self) -> bool {
+        self.archive || self.loads
+    }
+
+    fn include(&mut self, other: Self) {
+        self.archive |= other.archive;
+        self.loads |= other.loads;
+    }
+}
+
 #[derive(Hash, Debug)]
 struct Entry {
     project: u32,
@@ -52,8 +73,25 @@ impl Memory {
     #[must_use]
     #[expect(clippy::new_without_default, reason = "step code uses an explicit constructor for the kept parts")]
     pub fn new() -> Self {
-        Self { tick: 0, epoch: 0, entries: Map::with_capacity(KEPT), attention: attention::Marks::new() }
+        Self {
+            tick: 0,
+            epoch: 0,
+            entries: Map::with_capacity(KEPT),
+            attention: attention::Marks::new(),
+            refused: Full::NONE,
+        }
     }
+
+    /// Report room once all pools that refused a completed parts answer have room.
+    #[must_use]
+    pub fn reclaimed(&mut self, full: Full) -> bool {
+        if !self.refused.any() || (self.refused.archive && full.archive) || (self.refused.loads && full.loads) {
+            return false;
+        }
+        self.refused = Full::NONE;
+        true
+    }
+
     fn entry(&mut self, project: u32, task: u64) -> &mut Entry {
         self.tick = self.tick.checked_add(1).expect("part use counter");
         if !self.entries.contains_key(&task) {
@@ -81,6 +119,7 @@ pub struct Flight {
     connector: u16,
     ask: core::PartsAsk,
     made: List<MadePart>,
+    refused: Full,
     row: u32,
     kind: u32,
     phase: Phase,
@@ -129,10 +168,11 @@ pub fn ask(
     forge_connector: u16,
     connector: u16,
     ask: core::PartsAsk,
-    can_load: bool,
+    full: Full,
 ) -> Next {
-    let flight = Flight { connector, ask, made: List::uncapped(), row: 0, kind: 0, phase: Phase::Making };
-    drive(memory, core, forge, limits, forge_connector, can_load, Box::new(flight))
+    let flight =
+        Flight { connector, ask, made: List::uncapped(), refused: Full::NONE, row: 0, kind: 0, phase: Phase::Making };
+    drive(memory, core, forge, limits, forge_connector, full, Box::new(flight))
 }
 
 fn push(flight: &mut Flight, part: MadePart) {
@@ -149,7 +189,7 @@ fn drive(
     forge: &forge::Domain,
     limits: &Limits,
     forge_connector: u16,
-    can_load: bool,
+    full: Full,
     mut flight: Box<Flight>,
 ) -> Next {
     let kinds = flight.ask.kinds.len();
@@ -169,18 +209,23 @@ fn drive(
             };
             match made {
                 Making::Made(part) => push(&mut flight, part),
-                Making::Load(phase, range) if can_load => {
+                Making::Load(phase, range) if !full.any() => {
                     flight.phase = phase;
                     return Next::Load { flight, range };
                 }
-                Making::Joined(phase, range) if can_load => {
+                Making::Joined(phase, range) if !full.any() => {
                     flight.phase = phase;
                     return Next::Joined { flight, range };
                 }
-                Making::Load(..) | Making::Joined(..) => push(&mut flight, MadePart::Failed(PartFailure::Busy)),
+                Making::Load(..) | Making::Joined(..) => {
+                    flight.refused.include(full);
+                    push(&mut flight, MadePart::Failed(PartFailure::Busy));
+                }
             }
         }
     }
+    // Do not advertise room before all Busy answers from the flight are queued.
+    memory.refused.include(flight.refused);
     Next::Lines { connector: flight.connector, token: flight.ask.token, parts: flight.made }
 }
 
@@ -189,6 +234,9 @@ fn encoded(value: Option<Box<[u8]>>) -> Making {
         Some(bytes) => MadePart::Made(bytes),
         None => MadePart::Failed(PartFailure::TooLarge),
     })
+}
+fn nothing() -> Making {
+    Making::Made(MadePart::Nothing)
 }
 fn unreadable() -> Making {
     Making::Made(MadePart::Failed(PartFailure::Unreadable))

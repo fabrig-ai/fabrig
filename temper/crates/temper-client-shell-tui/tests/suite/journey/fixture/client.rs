@@ -68,7 +68,7 @@ pub(crate) fn me_bytes(_duties: &Duties) -> Box<[u8]> {
     value.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("Me fits");
     let document =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: writer.finish() };
-    let delivery = w::StreamEvent::Delivery(w::Delivery { watch, document });
+    let delivery = w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] });
     stream_bytes(&delivery)
 }
 
@@ -80,7 +80,7 @@ pub(crate) fn delivery_report(watch: u64, value: &w::DeliveryValue) -> Report {
     value.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("delivery fits");
     let document =
         w::Owned { owner: w::Owner::Jig, version: jig_client_protocol_wire::VERSION, record: writer.finish() };
-    let event = w::StreamEvent::Delivery(w::Delivery { watch, document });
+    let event = w::StreamEvent::Delivery(w::Delivery { watch, document, digest: [0; 32] });
     Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(stream_bytes(&event)) })
 }
 

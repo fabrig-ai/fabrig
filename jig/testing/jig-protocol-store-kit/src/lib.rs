@@ -776,6 +776,8 @@ pub const CORE_LIMITS: core::Limits = core::Limits {
         roles: 2,
         segments: 2,
         rows: 32,
+        card_bytes: 65_536,
+        inbox_bytes: 1_048_576,
         text_bytes: 256,
         chips: 32,
         lines: 32,

@@ -602,6 +602,7 @@ fn told_devices(root: &mut Domain, watch: Token, out: &mut Queue<Request>) {
                         version: wire::CLIENT_VERSION,
                         bytes: wire::devices(&document),
                     },
+                    digest: [0; 32],
                 },
             },
         },
@@ -802,7 +803,7 @@ fn world_in_layout(
         let Some(request) = out.pop() else { break };
         if let Some(down) = crate::driver::down(request) {
             match down {
-                jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject) } => {
+                jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(subject), .. } => {
                     let document = match subject {
                         c::Subject::Accounts => {
                             accounts_watch = Some(watch);
@@ -850,7 +851,7 @@ fn world_in_layout(
                             }
                             Some(c::Delivery::Tasks(Box::new(tasks)))
                         }
-                        c::Subject::Inbox { window } => Some(c::Delivery::Inbox(Box::new(inbox_window(w, window)))),
+                        c::Subject::Inbox { window, .. } => Some(c::Delivery::Inbox(Box::new(inbox_window(w, window)))),
                         c::Subject::Task { task: number } => {
                             let mut task = if view.is_some() {
                                 views::task()
@@ -1104,7 +1105,7 @@ fn world_in_layout(
                         | v1::Read::Copy(_) => {}
                     }
                 }
-                jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } }
+                jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
                     if record.family == FORGE =>
                 {
                     use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -1144,6 +1145,7 @@ fn world_in_layout(
                                                 version: wire::CLIENT_VERSION,
                                                 bytes,
                                             },
+                                            digest: [0; 32],
                                         },
                                     },
                                 },
@@ -1173,6 +1175,7 @@ fn world_in_layout(
                                                 version: wire::CLIENT_VERSION,
                                                 bytes,
                                             },
+                                            digest: [0; 32],
                                         },
                                     },
                                 },
@@ -1206,6 +1209,7 @@ fn world_in_layout(
                                                 version: wire::CLIENT_VERSION,
                                                 bytes,
                                             },
+                                            digest: [0; 32],
                                         },
                                     },
                                 },
@@ -1240,6 +1244,7 @@ fn world_in_layout(
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::change_panel(&panel),
                                 },
+                                digest: [0; 32],
                             },
                         ] {
                             step(&mut root, Event::Client { event: jig_client::Event::Up { up } }, &mut out);
@@ -1297,7 +1302,9 @@ fn forges_watched(root: &mut Domain, world: World, watch: Token, out: &mut Queue
     let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: forges(world) };
     step(
         root,
-        Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } } },
+        Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, digest: [0; 32] } },
+        },
         out,
     );
 }
@@ -1326,7 +1333,9 @@ fn to_begin_forges_watched(root: &mut Domain, world: World, watch: Token, out: &
     let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::forges(&parts) };
     step(
         root,
-        Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } } },
+        Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, digest: [0; 32] } },
+        },
         out,
     );
 }
@@ -1362,7 +1371,9 @@ fn repositories_making_watched(root: &mut Domain, watch: Token, out: &mut Queue<
     };
     step(
         root,
-        Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } } },
+        Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, digest: [0; 32] } },
+        },
         out,
     );
 }
@@ -1386,7 +1397,9 @@ fn copies_watched(root: &mut Domain, watch: Token, out: &mut Queue<Request>) {
     };
     step(
         root,
-        Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record } } },
+        Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record, digest: [0; 32] } },
+        },
         out,
     );
 }
@@ -2476,6 +2489,8 @@ fn goal_inbox(
         let at = Some(offset(w, -18));
         let cursor = c::InboxCursor::Inbox { task: 3, object, at };
         rows.push(c::InboxEntry {
+            parts: List::with_capacity(0),
+            card: None,
             projects: List::with_capacity(0),
             reply: None,
             task: c::TaskLink::Live(document(w, 3).chip),
@@ -2506,6 +2521,8 @@ fn goal_inbox(
             };
             let cursor = c::InboxCursor::Inbox { task: f.number, object, at: Some(offset(w, f.at)) };
             rows.push(c::InboxEntry {
+                parts: List::with_capacity(0),
+                card: None,
                 projects: List::with_capacity(0),
                 reply: None,
                 task: c::TaskLink::Live(goal_line(w, f).chip),
@@ -2864,6 +2881,8 @@ impl GoalPage {
                     let cursor = c::InboxCursor::Inbox { task, object, at: Some(goal_wall(w, -40)) };
                     let chip = if task == self.facts.number { self.document(w).chip } else { self.delegate(w, 1).chip };
                     rows.push(c::InboxEntry {
+                        parts: List::with_capacity(0),
+                        card: None,
                         projects: List::with_capacity(0),
                         reply: None,
                         task: c::TaskLink::Live(chip),
@@ -4263,6 +4282,7 @@ fn base_frame(person: &str, project: &str) -> c::Me {
     projects
         .push(c::MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             project: PROJECT,
@@ -4447,6 +4467,8 @@ fn inbox_window(w: World, window: u32) -> c::Inbox {
         let cursor = c::InboxCursor::Inbox { task, object, at: row.at };
         let reply = if row.group() == c::InboxGroup::Replies { Some(Box::new(reply_line(w, task))) } else { None };
         let entry = c::InboxEntry {
+            parts: List::with_capacity(0),
+            card: None,
             projects: List::with_capacity(0),
             reply,
             task: c::TaskLink::Live(chip(w, task)),
@@ -4997,10 +5019,10 @@ pub(super) fn changes_world(name: &str) -> Domain {
         let Some(request) = out.pop() else { break };
         let Some(down) = crate::driver::down(request) else { continue };
         match down {
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Accounts) } => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Accounts), .. } => {
                 deliver(&mut root, watch, c::Delivery::Accounts(Box::new(accounts(Reference, Then::Shown))), &mut out);
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } } => {
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 let watching = wire::decode_watching(&record.bytes, &v::CEILINGS).expect("gallery watch");
                 if let v::Watch::Changes(_) = &watching.watch {
                     for up in [
@@ -5012,6 +5034,7 @@ pub(super) fn changes_world(name: &str) -> Domain {
                                 version: wire::CLIENT_VERSION,
                                 bytes: wire::changes_panel(&panel),
                             },
+                            digest: [0; 32],
                         },
                     ] {
                         step(&mut root, Event::Client { event: jig_client::Event::Up { up } }, &mut out);
@@ -5020,7 +5043,7 @@ pub(super) fn changes_world(name: &str) -> Domain {
                     forges_watched(&mut root, Reference, watch, &mut out);
                 }
             }
-            Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings) } => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings), .. } => {
                 deliver(
                     &mut root,
                     watch,
@@ -5774,6 +5797,7 @@ pub(super) fn rail_away_toggle(root: &mut Domain, watch: Token, on: bool) {
                         version: wire::CLIENT_VERSION,
                         bytes: away_record(on),
                     },
+                    digest: [0; 32],
                 },
             },
         },
@@ -5949,6 +5973,7 @@ pub(super) fn home_away_deliveries(root: &mut Domain, watch: Token, name: &str, 
                         version: temper_client_protocol_wire::CLIENT_VERSION,
                         bytes: home_away_decisions(name, project),
                     },
+                    digest: [0; 32],
                 },
             },
         },

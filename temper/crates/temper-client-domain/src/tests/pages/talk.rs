@@ -36,7 +36,7 @@ fn open(address: Address) -> (Domain, Token, Queue<Request>) {
 }
 fn find_watch(out: &Queue<Request>, subject: c::Subject) -> Token {
     for request in out {
-        if let Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { watch, subject: found } } } =
+        if let Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { watch, subject: found, .. } } } =
             request
             && found == &Watchable::Jig(subject.clone())
         {

@@ -210,3 +210,36 @@ pub(crate) fn setting_policy_to_domain(
 ) -> Result<c::SettingPolicy, w::Problem> {
     super::settings::restore_setting_policy(&value, limits)
 }
+
+pub(crate) fn row_part_to_domain(record: w::RowPart) -> Result<c::RowPart, w::Problem> {
+    Ok(match record {
+        w::RowPart::Value(value) => {
+            let w::Owner::Family(owner) = value.owner else {
+                return Err(super::piece_problem(skein_codec::Reason::Tag));
+            };
+            c::RowPart::Value(jig_client_domain::Family {
+                family: owner.number,
+                version: value.version,
+                bytes: value.record,
+            })
+        }
+        w::RowPart::NotServed(why) => {
+            c::RowPart::NotServed(c::NotServed { owner: crate::generated::client::owner_to_domain(why.owner) })
+        }
+        w::RowPart::Unknown => c::RowPart::Unknown,
+        w::RowPart::Nothing => c::RowPart::Nothing,
+        w::RowPart::Failed(why) => c::RowPart::Failed(crate::generated::client::part_failure_to_domain(why.why)),
+    })
+}
+
+pub(crate) fn card_to_domain(record: w::Card, limits: &Limits) -> Result<c::Card, w::Problem> {
+    use super::pages;
+    Ok(match record {
+        w::Card::Question(value) => c::Card::Question(Box::new(pages::question_fields(&value, limits)?)),
+        w::Card::Proposal(value) => c::Card::Proposal(Box::new(pages::proposal_fields(&value, limits)?)),
+        w::Card::Escalation(value) => c::Card::Escalation(Box::new(pages::escalation_from_record(*value, limits)?)),
+        w::Card::PersonTask(value) => c::Card::PersonTask(Box::new(pages::person_task_fields(&value, limits)?)),
+        w::Card::Result(value) => c::Card::Result(Box::new(super::documents::result_fields(&value, limits)?)),
+        w::Card::LeftOff => c::Card::LeftOff,
+    })
+}

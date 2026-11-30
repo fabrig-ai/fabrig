@@ -273,20 +273,7 @@ impl Wire {
                 }
                 Some(Kind::Other) | None => vec![],
             },
-            Event::Streamed { message: Streamed::Record(bytes) } => {
-                match w::StreamEvent::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("stream bytes") {
-                    w::StreamEvent::Delivery(value) if matches!(&value.document.owner, w::Owner::Jig) => {
-                        translate::watches::delivery(value.document.record.as_ref(), &limits)
-                            .map_or_else(|_| vec![], |value| vec![Received::Delivery(value)])
-                    }
-                    w::StreamEvent::Opened(value) => translate::watches::delivery(value.me.record.as_ref(), &limits)
-                        .map_or_else(|_| vec![], |value| vec![Received::Delivery(value)]),
-                    w::StreamEvent::Hello(_)
-                    | w::StreamEvent::Delivery(_)
-                    | w::StreamEvent::Text(_)
-                    | w::StreamEvent::Ended(_) => vec![],
-                }
-            }
+            Event::Streamed { message: Streamed::Record(bytes) } => stream_record(bytes, &limits),
             Event::Done { exchange } | Event::Lost { exchange } => {
                 self.batches.remove(exchange);
                 self.exchanges.remove(exchange);
@@ -316,6 +303,19 @@ impl Wire {
             | Event::Up { .. } => vec![],
         }
     }
+}
+
+fn stream_record(bytes: &[u8], limits: &jig_client_protocol_link::Limits) -> Vec<Received> {
+    let record = match w::StreamEvent::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("stream bytes") {
+        w::StreamEvent::Delivery(value) if matches!(&value.document.owner, w::Owner::Jig) => value.document.record,
+        w::StreamEvent::Opened(value) => value.me.record,
+        w::StreamEvent::Hello(_)
+        | w::StreamEvent::Delivery(_)
+        | w::StreamEvent::Text(_)
+        | w::StreamEvent::Ended(_)
+        | w::StreamEvent::Unchanged(_) => return vec![],
+    };
+    translate::watches::delivery(&record, limits).map_or_else(|_| vec![], |value| vec![Received::Delivery(value)])
 }
 
 #[cfg(test)]
