@@ -138,7 +138,31 @@ Every request has one answer, of one of these kinds:
   table of retained answers that is full (`../../../domain/people/acts.md`,
   1): *answers full*, with how many it holds and when its oldest
   answer expires, so a client says so and when it will have room, never
-  only that the request was not sent;
+  only that the request was not sent. A busy says why when another fixed
+  table is full too (`temper/docs/design/draft/bounded-waits.md`, 7):
+  *table full*, naming the table and its figure, the room it has, which
+  a client says as `PHRASE are full, at most N`, never only busy. On
+  jig's client wire it is the keyed answer's variant `table_full:
+  TableFull`, after `answers_full`, `record TableFull { table: FullTable
+  figure: u32 }`, of one closed set of tables, each with its phrase and
+  the figure it carries:
+
+  | `FullTable` | Phrase | Figure |
+  |---|---|---|
+  | `sign_in_exchanges` | this sign-in's requests in flight | `clients.exchanges_per_client` (`../../../protocol/client/README.md`, 10) |
+  | `exchanges` | the engine's requests in flight | `clients.exchanges` |
+  | `carried` | the engine's carried values in flight | its carried values' room, twice `clients.exchanges` |
+  | `mints` | the sign-ins being made | `clients.mints` |
+  | `pending_keys` | the requests being decided | `people.pending` (`../../../domain/people/acts.md`, 1) |
+  | `creation_flights` | the tasks being made | `people.pending` |
+  | `waiters` | the requests waiting on one key | `people.waiters` |
+  | `key_sources` | the key sources | the accounts driver's `accounts` (`../../../protocol/llm.md`, 5.1) |
+  | `key_adoptions` | the keys waiting to be adopted | the accounts driver's `accounts` |
+
+  A bare busy stays for pressure no fixed table names. The client wire's
+  layout change converts nothing: a client of another layout is refused
+  at its hello and reloads (`../../../protocol/client/versions.md`, 1),
+  so the variant needs no converter either way;
 - **no answer** (the exchange lost: its deadline passed, or the
   transport failed before an answer): the outcome is unknown, so the
   request is sent again under its key after the same backoff; its key

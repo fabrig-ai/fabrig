@@ -419,11 +419,19 @@
     u32, how many more can past those. Each is an `ApprovalPerson`:
     `person`, u64, the deployment's person number, and `name`, at most 64
     bytes, empty where none is known;
-  - `size`, option, last, `ApprovalSize`: the pull request's size at the
+  - `size`, option, `ApprovalSize`: the pull request's size at the
     head its reviews were read at, as the forge counts it
     (`../../domain/forge/change/questions.md`, 2): `files`, `additions`
     and `deletions`, u32 each, a count past 4294967295 kept at it; and
     `cut`, bool, whether one was; none where the forge gave none;
+  - `bound`, option u64 with the default none, last: the instant the
+    change's `sign-off` wait goes overdue, its record's bound as jig's
+    core lists it, its readiness floored plus `waits.sign_off_ms`
+    (`../../domain/forge/waits.md`, 4); none where the change reports no
+    sign-off wait. It is the row's bound, *overdue* (jig's
+    `client/domain/contract/documents.md`, 1, *an inbox*), so a client
+    marks the card overdue past it as it marks an inbox need (`README.md`,
+    4.1);
 
   then `more`, the rows past the bound. Times are nanoseconds since the
   epoch. Every client of the party's watches it once, for the session (`../pages/needs-you.md`, 1, *What the client

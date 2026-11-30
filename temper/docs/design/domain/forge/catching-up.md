@@ -138,7 +138,7 @@ A decision that judges a forge fact after a restart is made on one of:
   of a repository before that repository's reads are in, and is woken
   as they come in (section 2). Where the table says **the forge's**
   fresh reads, the fact spans the forge, and the procedure waits for
-  `fresh_reads_in`. A change's and a landing's wait on them is reported
+  `fresh_reads_in`. A change's, a landing's and a tier's run's wait on them is reported
   and bounded as `waits.md`, 2 has it;
 - **its entries:** a procedure whose restored state names entries of
   its own waits for each one's first look, its outcome or its find's

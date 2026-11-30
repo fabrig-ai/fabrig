@@ -253,7 +253,9 @@ skein-io socket
   - the playground's start makes its fake forge on a place it chooses
     (../setup/place.md, 2; ../setup/playground.md).
 
-  A forge past `forge.forges` (`README.md`, section 6) is refused busy. The record is
+  A forge past `forge.forges` (`README.md`, section 6) is refused `full`,
+  naming the kept forges and that figure, never busy
+  (`../../client/forge/records-requests.md`, 1, `ForgeRefusal`). The record is
   then handed to the routing, as a restored one is (1): its forge
   added to the component with no access, its git identity to the
   identities' table, and an owned or fake one to the setup host, until
