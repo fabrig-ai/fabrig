@@ -556,6 +556,7 @@ impl World {
             | Request::ResolveUncertain { .. }
             | Request::WordsRecorded { .. }
             | Request::Sent { .. }
+            | Request::Deferred { .. }
             | Request::RecurringDue { .. }
             | Request::Relay { .. }
             | Request::EscalationsInspected { .. }
@@ -693,6 +694,7 @@ impl World {
             | Event::RoutedEscalation { .. }
             | Event::DecideEscalation { .. }
             | Event::Message { .. }
+            | Event::Defer { .. }
             | Event::PersonQuestion { .. }
             | Event::PersonQuestionAnswer { .. }
             | Event::PassQuestion { .. }
@@ -735,6 +737,11 @@ impl World {
             | Event::QuestionOwedNotice { message, .. }
             | Event::NothingAwaitedNotice { message, .. } => {
                 self.message = self.message.max(*message);
+            }
+            Event::Defer { subscription, .. } => {
+                if let Some(number) = subscription {
+                    self.message = self.message.max(*number);
+                }
             }
             Event::Message { operation: tasks::Message { word, .. }, .. }
             | Event::PersonQuestion { word, .. }
@@ -1000,6 +1007,7 @@ impl World {
                 | Request::ResolveUncertain { .. }
                 | Request::WordsRecorded { .. }
                 | Request::Sent { .. }
+                | Request::Deferred { .. }
                 | Request::Relay { .. }
                 | Request::MetDue { .. }
                 | Request::QuestionOwedDue { .. }
@@ -1136,6 +1144,7 @@ impl World {
                 Request::Lifted { reply_to, released } => self.reply(reply_to, Reply::Lifted { released }),
                 Request::PersonProposed { reply_to, .. }
                 | Request::Sent { reply_to, .. }
+                | Request::Deferred { reply_to, .. }
                 | Request::Done { reply_to }
                 | Request::ProposalDecided { reply_to, .. }
                 | Request::EscalationDecided { reply_to, .. } => self.reply(reply_to, Reply::Done),

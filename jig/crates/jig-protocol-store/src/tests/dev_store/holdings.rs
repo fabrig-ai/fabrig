@@ -114,7 +114,7 @@ fn rows(marked: bool) -> [Record; 6] {
     sent.part = core::CallPart::Sent { message: QUESTION, deferred: marked };
     let Record::Core(core::CoreRecord::Call(mut refused)) = fixtures::call(COVER, 2) else { panic!("refused") };
     let mut problem = tasks::Problem::new(Some(ASKER), tasks::Refusal::State);
-    problem.deferral = marked.then_some(tasks::DeferralRefusal::AtBound { bound: Wall::from_nanos(25) });
+    problem.deferral = marked.then_some(tasks::DeferralRefusal::AtBound { question: 19, bound: Wall::from_nanos(25) });
     refused.part = core::CallPart::MessageRefused(problem);
     [
         fixtures::cold_task(&holder),

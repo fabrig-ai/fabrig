@@ -922,6 +922,7 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                     | Op::Delegate { .. }
                     | Op::Conclude { .. }
                     | Op::Message { .. }
+                    | Op::Defer { .. }
                     | Op::Talk { .. }
                     | Op::Leave { .. }
                     | Op::Introduce { .. }

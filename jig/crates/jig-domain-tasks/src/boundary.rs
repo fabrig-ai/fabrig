@@ -794,6 +794,21 @@ pub enum Event {
         right: u64,
     },
     /// Admit authenticated person words to a live chat and wake or relay after their commit.
+    /// A run defers a question at its current holding without sending a word.
+    Defer {
+        reply_to: ReplyTo,
+        project: u32,
+        task: u64,
+        attempt: u32,
+        asker: u64,
+        question: u64,
+        until: crate::DeferUntil,
+        words: Box<[u8]>,
+        at: Wall,
+        bound: Option<Wall>,
+        subscription: Option<u64>,
+        reads_project: bool,
+    },
     Message {
         reply_to: ReplyTo,
         project: u32,
@@ -1403,6 +1418,11 @@ pub enum Request {
         reply_to: ReplyTo,
         task: u64,
         word: Word,
+    },
+    /// A question's holding and its condition committed without a delivery.
+    Deferred {
+        reply_to: ReplyTo,
+        question: u64,
     },
     /// Resolve an unrecoverable outbox entry with the release in one decision.
     ResolveUncertain {

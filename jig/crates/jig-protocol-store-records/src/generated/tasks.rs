@@ -5829,37 +5829,81 @@ pub fn refusal_to_domain(record: crate::tasks_v13::Refusal) -> jig_domain_tasks:
 #[must_use]
 pub fn deferral_refusal_to_record(value: &jig_domain_tasks::DeferralRefusal) -> crate::tasks_v13::DeferralRefusal {
     match value {
-        jig_domain_tasks::DeferralRefusal::NotOpen => crate::tasks_v13::DeferralRefusal::NotOpen,
-        jig_domain_tasks::DeferralRefusal::NotHeld => crate::tasks_v13::DeferralRefusal::NotHeld,
-        jig_domain_tasks::DeferralRefusal::NoBound => crate::tasks_v13::DeferralRefusal::NoBound,
-        jig_domain_tasks::DeferralRefusal::Words => crate::tasks_v13::DeferralRefusal::Words,
-        jig_domain_tasks::DeferralRefusal::Answer => crate::tasks_v13::DeferralRefusal::Answer,
-        jig_domain_tasks::DeferralRefusal::Task => crate::tasks_v13::DeferralRefusal::Task,
-        jig_domain_tasks::DeferralRefusal::AtPast => crate::tasks_v13::DeferralRefusal::AtPast,
-        jig_domain_tasks::DeferralRefusal::AtBound { bound: field_000000 } => crate::tasks_v13::DeferralRefusal::AtBound(crate::tasks_v13::DeferralAtBound {
-            bound: skein_codec::convert::wall_to_record(field_000000)
+        jig_domain_tasks::DeferralRefusal::NotOpen { question: field_000000 } => crate::tasks_v13::DeferralRefusal::NotOpen(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
         }),
-        jig_domain_tasks::DeferralRefusal::Circle => crate::tasks_v13::DeferralRefusal::Circle,
+        jig_domain_tasks::DeferralRefusal::NotHeld { question: field_000000 } => crate::tasks_v13::DeferralRefusal::NotHeld(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
+        }),
+        jig_domain_tasks::DeferralRefusal::NoBound { question: field_000000 } => crate::tasks_v13::DeferralRefusal::NoBound(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
+        }),
+        jig_domain_tasks::DeferralRefusal::Words => crate::tasks_v13::DeferralRefusal::Words,
+        jig_domain_tasks::DeferralRefusal::Answer { question: field_000000 } => crate::tasks_v13::DeferralRefusal::Answer(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
+        }),
+        jig_domain_tasks::DeferralRefusal::Task { task: field_000000 } => crate::tasks_v13::DeferralRefusal::Task(crate::tasks_v13::DeferralTask {
+            task: *field_000000
+        }),
+        jig_domain_tasks::DeferralRefusal::AtPast => crate::tasks_v13::DeferralRefusal::AtPast,
+        jig_domain_tasks::DeferralRefusal::AtBound { question: field_000000, bound: field_000001 } => crate::tasks_v13::DeferralRefusal::AtBound(crate::tasks_v13::DeferralAtBound {
+            question: *field_000000,
+            bound: skein_codec::convert::wall_to_record(field_000001)
+        }),
+        jig_domain_tasks::DeferralRefusal::Circle { question: field_000000 } => crate::tasks_v13::DeferralRefusal::Circle(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
+        }),
     }
 }
 
 #[must_use]
 pub fn deferral_refusal_to_domain(record: crate::tasks_v13::DeferralRefusal) -> jig_domain_tasks::DeferralRefusal {
     match record {
-        crate::tasks_v13::DeferralRefusal::NotOpen => jig_domain_tasks::DeferralRefusal::NotOpen,
-        crate::tasks_v13::DeferralRefusal::NotHeld => jig_domain_tasks::DeferralRefusal::NotHeld,
-        crate::tasks_v13::DeferralRefusal::NoBound => jig_domain_tasks::DeferralRefusal::NoBound,
-        crate::tasks_v13::DeferralRefusal::Words => jig_domain_tasks::DeferralRefusal::Words,
-        crate::tasks_v13::DeferralRefusal::Answer => jig_domain_tasks::DeferralRefusal::Answer,
-        crate::tasks_v13::DeferralRefusal::Task => jig_domain_tasks::DeferralRefusal::Task,
-        crate::tasks_v13::DeferralRefusal::AtPast => jig_domain_tasks::DeferralRefusal::AtPast,
-        crate::tasks_v13::DeferralRefusal::AtBound(held) => {
-            let crate::tasks_v13::DeferralAtBound { bound: field_000000 } = held;
-            jig_domain_tasks::DeferralRefusal::AtBound {
-                bound: skein_codec::convert::wall_to_domain(field_000000)
+        crate::tasks_v13::DeferralRefusal::NotOpen(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::NotOpen {
+                question: field_000000
             }
         },
-        crate::tasks_v13::DeferralRefusal::Circle => jig_domain_tasks::DeferralRefusal::Circle,
+        crate::tasks_v13::DeferralRefusal::NotHeld(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::NotHeld {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::NoBound(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::NoBound {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::Words => jig_domain_tasks::DeferralRefusal::Words,
+        crate::tasks_v13::DeferralRefusal::Answer(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::Answer {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::Task(held) => {
+            let crate::tasks_v13::DeferralTask { task: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::Task {
+                task: field_000000
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::AtPast => jig_domain_tasks::DeferralRefusal::AtPast,
+        crate::tasks_v13::DeferralRefusal::AtBound(held) => {
+            let crate::tasks_v13::DeferralAtBound { question: field_000000, bound: field_000001 } = held;
+            jig_domain_tasks::DeferralRefusal::AtBound {
+                question: field_000000,
+                bound: skein_codec::convert::wall_to_domain(field_000001)
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::Circle(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::Circle {
+                question: field_000000
+            }
+        },
     }
 }
 

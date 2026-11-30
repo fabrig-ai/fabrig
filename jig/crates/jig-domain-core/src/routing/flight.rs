@@ -279,6 +279,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::SubscribeTopic { reply_to, .. }
         | tasks::Event::Unsubscribe { reply_to, .. }
         | tasks::Event::Introduce { reply_to, .. }
+        | tasks::Event::Defer { reply_to, .. }
         | tasks::Event::Message { reply_to, .. }
         | tasks::Event::PersonQuestion { reply_to, .. }
         | tasks::Event::AnswerOfferedQuestion { reply_to, .. }

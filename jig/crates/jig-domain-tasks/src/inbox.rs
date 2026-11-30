@@ -163,6 +163,28 @@ pub(crate) fn room_staged(
     count: u32,
     bytes: usize,
 ) -> bool {
+    room_after_disarming(domain, staged, limits, task, count, bytes, None)
+}
+
+pub(crate) fn room_replacing_subscription(
+    domain: &Domain,
+    limits: &Limits,
+    task: u64,
+    bytes: usize,
+    replacing: Option<u64>,
+) -> bool {
+    room_after_disarming(domain, &crate::compound::Staged::new(0), limits, task, 1, bytes, replacing)
+}
+
+fn room_after_disarming(
+    domain: &Domain,
+    staged: &crate::compound::Staged,
+    limits: &Limits,
+    task: u64,
+    count: u32,
+    bytes: usize,
+    replacing: Option<u64>,
+) -> bool {
     let Some(record) = staged.record(domain, task) else {
         return false;
     };
@@ -179,7 +201,7 @@ pub(crate) fn room_staged(
     }
     let Some(reserved) = delegates.checked_add(stall_credits) else { return false };
     let Some(reserved) = reserved.checked_add(record.questions.len()) else { return false };
-    let Some(waiting) = waiting_room(record.inbox, &record.unrecorded, bytes) else { return false };
+    let Some(waiting) = waiting_room(record.inbox, &record.unrecorded, bytes, replacing) else { return false };
     let owed_credit = record.spec.asks && !record.asked_requester && !waiting.reminder;
     let Some(reserved) = reserved.checked_add(usize::from(owed_credit)) else { return false };
     let Some(received) = received_credits(record.requester, &record.question_lines, &record.questions)
@@ -189,14 +211,16 @@ pub(crate) fn room_staged(
     };
     let Some(reserved) = reserved.checked_add(received) else { return false };
     let Some(reserved) = reserved.checked_add(usize::from(record.proposal.is_some())) else { return false };
-    let Some((subscription_count, subscription_bytes)) = crate::subscriptions::credit(&record, limits) else {
+    let Some((subscription_count, subscription_bytes)) =
+        crate::subscriptions::credit_replacing(&record, limits, replacing)
+    else {
         return false;
     };
     let Some(total_count) = record.inbox.len().checked_add(record.unrecorded.len()) else { return false };
     let Some(total_count) = total_count.checked_add(reserved) else {
         return false;
     };
-    let total_count = total_count.saturating_sub(waiting.extra_count);
+    let total_count = total_count.saturating_sub(waiting.extra_count).saturating_sub(waiting.disarmed);
     let Some(total_count) = total_count.checked_add(subscription_count) else { return false };
     let Some(total_count) = total_count.checked_add(skein_lib::length::usize_of(count)) else {
         return false;
@@ -231,13 +255,18 @@ struct WaitingRoom {
     extra_count: usize,
     extra_bytes: usize,
     reminder: bool,
+    disarmed: usize,
 }
 
-fn waiting_room(inbox: &[Word], unrecorded: &[Word], bytes: usize) -> Option<WaitingRoom> {
-    let mut used = WaitingRoom { bytes, extra_count: 0, extra_bytes: 0, reminder: false };
+fn waiting_room(inbox: &[Word], unrecorded: &[Word], bytes: usize, replacing: Option<u64>) -> Option<WaitingRoom> {
+    let mut used = WaitingRoom { bytes, extra_count: 0, extra_bytes: 0, reminder: false, disarmed: 0 };
     // Amendment, grace and Met each have a separately priced slot. A notice
     // that the task may go on cannot consume a sender's room (domain/tasks/messages.md, 2).
     for word in inbox {
+        if replacing.is_some() && crate::subscriptions::hint_of(&word.kind) == replacing {
+            used.disarmed = used.disarmed.checked_add(1)?;
+            continue;
+        }
         used.bytes = used.bytes.checked_add(crate::word_payload_bytes(word)?)?;
         match crate::message_family(&word.kind) {
             MessageFamily::Separate(_) => {

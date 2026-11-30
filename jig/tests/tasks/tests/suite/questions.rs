@@ -3,6 +3,8 @@ use jig_domain_tasks::{self as tasks, Cancel, *};
 use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, task};
 use skein_lib::{Queue, ReplyTo, Token, Wall};
 
+mod deferrals;
+
 const REQUESTER: u64 = 1;
 const ASKER: u64 = 2;
 const QUESTION: u64 = 1;
@@ -162,9 +164,8 @@ fn a_question_through_a_person_task_keeps_nothing() {
     assert!(matches!(world.record(ASKER).phase, Phase::Closing(_)));
 }
 
-fn moved() -> World {
-    let mut world = parked();
-    response(&mut world, |reply_to| Event::Move {
+fn move_asker(world: &mut World) {
+    response(world, |reply_to| Event::Move {
         operation: tasks::Move { task: ASKER, reason: Box::new([]) },
         reply_to,
         person: PERSON,
@@ -173,12 +174,19 @@ fn moved() -> World {
         period_budget: 10_000,
     });
     world.restart();
+}
+
+fn moved() -> World {
+    let mut world = parked();
+    move_asker(&mut world);
     world
 }
 
 #[test]
 fn a_moved_asker_carries_its_open_question_to_its_new_requester() {
-    let mut world = moved();
+    let mut world = parked();
+    deferrals::defer_pair(&mut world);
+    move_asker(&mut world);
     let row = world.record(ASKER);
     assert_eq!(row.requester, PERSON_PARTY);
     assert_eq!(row.phase, Phase::Active(Active::Idle));
@@ -187,6 +195,9 @@ fn a_moved_asker_carries_its_open_question_to_its_new_requester() {
     assert_eq!(credit.answerer, PERSON_PARTY);
     assert_eq!(credit.asked, PERSON_PARTY);
     assert_eq!(row.question_lines[0].line, credit.line);
+    assert_eq!(row.question_lines[0].holding, None);
+    assert_eq!(credit.offer, None);
+    assert!(world.record(REQUESTER).subscriptions.is_empty());
     assert!(matches!(&world.records[&Key::Activity { task: ASKER, position: credit.line }],
         Stored::Activity(ActivityLine { line: Line::Words { message: QUESTION, words, .. }, .. })
             if words.as_ref() == b"proceed?"));

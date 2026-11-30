@@ -62,6 +62,14 @@ pub(crate) fn sent(
     }
 }
 
+pub(crate) fn deferred(core: &mut Core, reply_to: ReplyTo, question: u64, out: &mut Queue<Request>) {
+    if let Some(Flight::Call { request, route: crate::RoutedCall::Message(key), .. }) =
+        core.land_task(reply_to.into_token())
+    {
+        call_decision(core, out, ReplyTo::new(request), key, CallPart::Sent { message: question, deferred: true });
+    }
+}
+
 pub(crate) fn stop(task: u64, attempt: u64, out: &mut Queue<Request>) {
     out.push(Request::Held(Box::new(Held::StopRun { task, attempt })));
 }

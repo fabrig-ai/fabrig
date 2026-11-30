@@ -85,8 +85,10 @@ DecisionMessage: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 DeferAt: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 DeferTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 DeferUntil: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-DeferralAtBound: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-DeferralRefusal: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+DeferralAtBound: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
+DeferralQuestion: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+DeferralRefusal: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
+DeferralTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Delegation: ceilings encoded=332 decoded=512; at_most(3) encoded=27 decoded=24
 Done: ceilings encoded=1572877 decoded=1572864; at_most(3) encoded=27 decoded=6
 Edge: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
@@ -341,7 +343,7 @@ TaskHistory: ceilings encoded=1128249 decoded=1138912; at_most(3) encoded=742 de
 TaskInterest: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 TaskInterests: ceilings encoded=212882313 decoded=212916272; at_most(3) encoded=897 decoded=1293
 TaskOutcome: ceilings encoded=2162818 decoded=2162688; at_most(3) encoded=170 decoded=33
-TaskProblem: ceilings encoded=65895 decoded=65792; at_most(3) encoded=130 decoded=27
+TaskProblem: ceilings encoded=65903 decoded=65792; at_most(3) encoded=138 decoded=27
 TaskRecord: ceilings encoded=421180838 decoded=421362352; at_most(3) encoded=3652 decoded=3960
 TaskResult: ceilings encoded=1572877 decoded=1572864; at_most(3) encoded=27 decoded=6
 TaskRun: ceilings encoded=68739239 decoded=68741952; at_most(3) encoded=975 decoded=1239

@@ -1,6 +1,6 @@
 //! The actor, scope and operations of one decision (jig/docs/design/domain/operations.md, 1–3).
 
-use super::{Amendment, CallKey, MessageKind, ProposalAction, SubscriptionKind, notes, party};
+use super::{Amendment, CallKey, DeferUntil, MessageKind, ProposalAction, SubscriptionKind, notes, party};
 use crate::{Connector, lifecycle::Adoption, procedures::Delegate, requests::ApplicationScope};
 use alloc::boxed::Box;
 use jig_domain_link::PauseMode;
@@ -52,6 +52,13 @@ pub enum Op {
     },
     Conclude {
         task: u64,
+    },
+    /// Defer a held question without sending its asker a word.
+    Defer {
+        task: u64,
+        question: u64,
+        until: DeferUntil,
+        words: Box<[u8]>,
     },
     Message {
         task: u64,

@@ -592,6 +592,7 @@ fn tag_tasks(
         tasks::Request::ResolveUncertain { task: _, entry, again } => {
             terminals::resolve_uncertain(core, entry, again, out);
         }
+        tasks::Request::Deferred { reply_to, question } => terminals::deferred(core, reply_to, question, out),
         tasks::Request::Sent { reply_to, task, word, .. } => terminals::sent(core, env, reply_to, task, word, out),
         tasks::Request::RecurringDue { task, period, members } => {
             lifecycle::recurring_due(core, env, task, period, members, pending);

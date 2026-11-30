@@ -166,15 +166,15 @@ pub enum Refusal {
 /// The check that refused a question deferral (jig/docs/design/domain/tasks/deferrals.md, 3).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum DeferralRefusal {
-    NotOpen,
-    NotHeld,
-    NoBound,
+    NotOpen { question: u64 },
+    NotHeld { question: u64 },
+    NoBound { question: u64 },
     Words,
-    Answer,
-    Task,
+    Answer { question: u64 },
+    Task { task: u64 },
     AtPast,
-    AtBound { bound: Wall },
-    Circle,
+    AtBound { question: u64, bound: Wall },
+    Circle { question: u64 },
 }
 
 /// `Refusal` location and reason returned to the root; batch-wide failures may have no single task

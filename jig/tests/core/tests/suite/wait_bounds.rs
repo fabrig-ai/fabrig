@@ -898,3 +898,94 @@ fn the_first_task_hears_who_answered_after_the_pass() {
         }
     );
 }
+
+fn defer_call(tree: &mut QuestionTree, run: (u64, u64), until: tasks::DeferUntil, completion: u32) -> core::CallPart {
+    let key = core::CallKey { task: run.0, attempt: run.1, completion, position: 0 };
+    tree.world.send(tree.world.run_act(
+        key,
+        ReplyTo::new(Token::new(19_900 + u64::from(completion))),
+        ops::Op::Defer {
+            task: tree.asker,
+            question: tree.question,
+            until,
+            words: b"waiting on the result".as_slice().into(),
+        },
+        None,
+    ));
+    let (_, answered, part) = tree.world.answers.last().expect("defer call answered");
+    assert_eq!(*answered, key);
+    part.clone()
+}
+
+#[test]
+fn a_deferrals_at_time_is_checked_against_the_askers_deadline_capped_wait() {
+    let cap = plus(T, HOUR);
+    let mut tree = question_tree(17246, Some(cap));
+    let first = tree.first;
+    assert_eq!(question_wait(&tree).bound, core::Bound::At { at: cap, then: core::AtBound::PassUp });
+    let refused = defer_call(&mut tree, first, tasks::DeferUntil::At { at: cap }, 2);
+    let core::CallPart::MessageRefused(problem) = refused else { panic!("expected bound refusal: {refused:?}") };
+    assert_eq!(problem.deferral, Some(tasks::DeferralRefusal::AtBound { question: tree.question, bound: cap }));
+    let at = before(cap);
+    assert_eq!(
+        defer_call(&mut tree, first, tasks::DeferUntil::At { at }, 3),
+        core::CallPart::Sent { message: tree.question, deferred: true }
+    );
+    let row = live_row(&tree.world, first.0);
+    let deferral = row.question_lines[0].holding.as_ref().unwrap().deferral.as_ref().unwrap();
+    assert_eq!(deferral.attempt, u32::try_from(first.1).unwrap());
+    assert_eq!(deferral.since, T);
+    let [timer] = &*row.subscriptions else { panic!("one deferral timer") };
+    assert!(timer.number > tree.question);
+    assert_eq!(deferral.condition, Some(timer.number));
+    assert_eq!(timer.kind, tasks::SubscriptionKind::Timer { at, period: None });
+    assert_eq!(question_wait(&tree).bound, core::Bound::At { at: cap, then: core::AtBound::PassUp });
+}
+
+#[test]
+fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_reference() {
+    let mut tree = question_tree(17247, None);
+    let first = tree.first;
+    let covering = tree.covering;
+    let watched = tasks::DeferUntil::Task { task: covering.0 };
+    assert_eq!(
+        defer_call(&mut tree, first, watched, 2),
+        core::CallPart::Sent { message: tree.question, deferred: true }
+    );
+    let row = live_row(&tree.world, first.0);
+    let old = row.question_lines[0].holding.as_ref().unwrap().deferral.clone().unwrap();
+    let old_number = old.condition.unwrap();
+    assert_eq!(
+        row.subscriptions.as_ref(),
+        &[tasks::Subscription {
+            number: old_number,
+            kind: tasks::SubscriptionKind::Task { target: covering.0, held: false, result: true },
+        }]
+    );
+
+    let bound = plus(T, QUESTION_SPAN);
+    fire_at(&mut tree.world, before(bound));
+    at_task(&tree, first.0, T);
+    fire_at(&mut tree.world, bound);
+    at_task(&tree, covering.0, bound);
+    assert!(live_row(&tree.world, first.0).subscriptions.is_empty());
+    let offer = || live_row(&tree.world, tree.asker).questions[0].offer.as_ref().unwrap();
+    assert_eq!(offer().context, Some(tasks::QuestionDeferral { condition: None, met: None, ..old }));
+    assert_eq!(offer().holding, None);
+
+    let key = core::CallKey { task: covering.0, attempt: covering.1, completion: 2, position: 0 };
+    assert!(
+        tree.world.domain.core().authorize_tool(key, core::ToolKind::Message { target: tree.asker }).is_some(),
+        "the holder cannot send ordinary words to the asker"
+    );
+    let at = plus(bound, HOUR);
+    assert_eq!(
+        defer_call(&mut tree, covering, tasks::DeferUntil::At { at }, 2),
+        core::CallPart::Sent { message: tree.question, deferred: true }
+    );
+    let [timer] = &*live_row(&tree.world, covering.0).subscriptions else { panic!("one fresh timer") };
+    assert!(timer.number > old_number);
+    let held = live_row(&tree.world, tree.asker).questions[0].offer.as_ref().unwrap().holding.as_ref().unwrap();
+    assert_eq!(held.deferral.as_ref().unwrap().condition, Some(timer.number));
+    assert_eq!(held.deferral.as_ref().unwrap().since, bound);
+}

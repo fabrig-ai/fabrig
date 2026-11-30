@@ -386,6 +386,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Unsubscribe { .. }
         | tasks::Event::Notice { .. }
         | tasks::Event::Introduce { .. }
+        | tasks::Event::Defer { .. }
         | tasks::Event::Message { .. }
         | tasks::Event::PersonQuestion { .. }
         | tasks::Event::PersonQuestionAnswer { .. }

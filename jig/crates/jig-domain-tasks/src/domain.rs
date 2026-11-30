@@ -944,6 +944,35 @@ pub fn step_with_charters(
             );
             domain.unpin_reports(owner);
         }
+        Event::Defer {
+            reply_to,
+            project,
+            task,
+            attempt,
+            asker,
+            question,
+            until,
+            words,
+            at,
+            bound,
+            subscription,
+            reads_project,
+        } => {
+            let act = crate::deferrals::Act {
+                project,
+                task,
+                attempt,
+                asker,
+                question,
+                until,
+                words,
+                at,
+                bound,
+                subscription,
+                reads_project,
+            };
+            crate::deferrals::defer(domain, env, reply_to, act, out);
+        }
         Event::Message { reply_to, project, operation } => {
             crate::inbox::message(domain, env, reply_to, project, operation, false, out);
         }

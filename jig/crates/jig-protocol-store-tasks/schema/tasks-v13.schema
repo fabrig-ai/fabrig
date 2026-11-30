@@ -535,8 +535,10 @@ record TalkOpen { party: u64 }
 record RefusalConcluded { at: u64 }
 record RefusalQuestionAnswered { question: u64 by: QuestionAnswerer }
 enum Refusal { goals, grace, unproposable, person_revision: RefusalPersonRevision, resource_unavailable, not_ready, unknown, busy, duplicate, empty, batch, live, project, tree, depth, delegates, reference, subscription, dependencies, circle: RefusalCircle, executor, spec, contract, authority_shape, inputs, state, attempt, live_delegates, restore, read, turn, funding, hold_kind, hold_taken, holds, llm: RefusalLlm, account: RefusalAccount, dependency_ended: RefusalDependencyEnded, kept, placed: RefusalPlaced, hold_owner: RefusalHoldOwner, hold_revision: RefusalHoldRevision, kept_question: AnswerMessage, person_answers: AnswerMessage, not_standing, talk_open: TalkOpen, no_talk, concluded: RefusalConcluded, unreported, question_answered: RefusalQuestionAnswered }
-record DeferralAtBound { bound: u64 }
-enum DeferralRefusal { not_open, not_held, no_bound, words, answer, task, at_past, at_bound: DeferralAtBound, circle }
+record DeferralQuestion { question: u64 }
+record DeferralTask { task: u64 }
+record DeferralAtBound { question: u64 bound: u64 }
+enum DeferralRefusal { not_open: DeferralQuestion, not_held: DeferralQuestion, no_bound: DeferralQuestion, words, answer: DeferralQuestion, task: DeferralTask, at_past, at_bound: DeferralAtBound, circle: DeferralQuestion }
 versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none }
 record ResultFollowupsDelegates { value: bytes 67108864 pieces Creation }
 record ResultFollowupsProposal { value: Proposal }

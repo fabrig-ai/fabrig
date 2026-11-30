@@ -675,6 +675,48 @@ fn decide_act(
                 },
             })));
         }
+        Op::Defer { task: asker, question, until, words } => {
+            let Some(row) = core.tasks.task(key.task) else { unreachable!("authorized live task") };
+            let project = row.project;
+            let attempt = u32::try_from(key.attempt).ok();
+            let subscription = match until {
+                tasks::DeferUntil::Answer { .. } => None,
+                tasks::DeferUntil::Task { .. } | tasks::DeferUntil::At { .. } => {
+                    crate::fresh(&mut core.counters, crate::Family::Message)
+                }
+            };
+            let needs_subscription = match until {
+                tasks::DeferUntil::Answer { .. } => false,
+                tasks::DeferUntil::Task { .. } | tasks::DeferUntil::At { .. } => true,
+            };
+            if let Some(attempt) = attempt
+                && (!needs_subscription || subscription.is_some())
+            {
+                let token = core.fly_call(token, RoutedCall::Message(key));
+                work.push(Work::Event(Event::Tasks(tasks::Event::Defer {
+                    reply_to: ReplyTo::new(token),
+                    project,
+                    task: key.task,
+                    attempt,
+                    asker,
+                    question,
+                    until,
+                    words,
+                    at: env.wall,
+                    bound: core.deferral_bound(asker, question),
+                    subscription,
+                    reads_project: false,
+                })));
+            } else {
+                call_decision(
+                    core,
+                    &mut out,
+                    ReplyTo::new(token),
+                    key,
+                    CallPart::MessageRefused(tasks::Problem::new(Some(key.task), tasks::Refusal::Busy)),
+                );
+            }
+        }
         Op::Introduce { left, right } => {
             let token = core.fly_call(token, RoutedCall::Introduce(key));
             work.push(Work::Event(Event::Tasks(tasks::Event::Introduce {
@@ -1003,6 +1045,7 @@ fn op_tool_kind(op: &Op) -> ToolKind {
             ToolKind::AnswerQuestion { target: *target, question: *question }
         }
         Op::Message { task, .. } => ToolKind::Message { target: *task },
+        Op::Defer { task, question, .. } => ToolKind::DeferQuestion { target: *task, question: *question },
         Op::Introduce { left, .. } => ToolKind::Message { target: *left },
         Op::Subscribe { .. } | Op::Unsubscribe { .. } => ToolKind::Subscribe,
         Op::Cancel { .. } | Op::Amend { .. } | Op::Release { .. } | Op::Measure { .. } => ToolKind::Control,

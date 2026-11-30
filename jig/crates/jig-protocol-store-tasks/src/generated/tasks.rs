@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x23, 0x8a, 0x5e, 0xf6, 0xaa, 0x09, 0x93, 0xdf, 0x14, 0x9c, 0x7d, 0xee, 0x53, 0xab, 0xae, 0xa9, 0xd1, 0x4f, 0xac,
-    0x86, 0x3a, 0xf4, 0xc3, 0xd7, 0xc8, 0x6e, 0x77, 0x97, 0xe1, 0xb0, 0xb6, 0x7b,
+    0xc5, 0x5a, 0x2f, 0x79, 0xf2, 0x76, 0x05, 0x06, 0x51, 0xea, 0x39, 0xca, 0x7a, 0xf0, 0x8c, 0x88, 0x28, 0x11, 0x01,
+    0x63, 0x8a, 0x84, 0x48, 0x8a, 0x65, 0xec, 0x30, 0xfc, 0xf0, 0x3f, 0xac, 0xe4,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2094,6 +2094,11 @@ pub mod paths {
     pub const REFUSAL_QUESTION_ANSWERED_BY: Path = Path::new("RefusalQuestionAnswered.by");
     pub const REFUSAL_QUESTION_ANSWERED_TAIL: Path = Path::new("RefusalQuestionAnswered (tail)");
     pub const REFUSAL_TAG: Path = Path::new("Refusal (tag)");
+    pub const DEFERRAL_QUESTION_QUESTION: Path = Path::new("DeferralQuestion.question");
+    pub const DEFERRAL_QUESTION_TAIL: Path = Path::new("DeferralQuestion (tail)");
+    pub const DEFERRAL_TASK_TASK: Path = Path::new("DeferralTask.task");
+    pub const DEFERRAL_TASK_TAIL: Path = Path::new("DeferralTask (tail)");
+    pub const DEFERRAL_AT_BOUND_QUESTION: Path = Path::new("DeferralAtBound.question");
     pub const DEFERRAL_AT_BOUND_BOUND: Path = Path::new("DeferralAtBound.bound");
     pub const DEFERRAL_AT_BOUND_TAIL: Path = Path::new("DeferralAtBound (tail)");
     pub const DEFERRAL_REFUSAL_TAG: Path = Path::new("DeferralRefusal (tag)");
@@ -24493,14 +24498,14 @@ impl Record for Refusal {
     }
 }
 
-// Type: DeferralAtBound.
+// Type: DeferralQuestion.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct DeferralAtBound {
-    pub bound: u64,
+pub struct DeferralQuestion {
+    pub question: u64,
 }
 
-// Record: DeferralAtBound.
-impl DeferralAtBound {
+// Record: DeferralQuestion.
+impl DeferralQuestion {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
@@ -24508,6 +24513,108 @@ impl DeferralAtBound {
 
     /// The record's encoded bound with every limit it reaches set to zero.
     pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for DeferralQuestion {
+    type Limits = Limits;
+    const TAIL: Path = paths::DEFERRAL_QUESTION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferralQuestion")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferralQuestion")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.question, limits, out, paths::DEFERRAL_QUESTION_QUESTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            question: field::read(field::U64, limits, reader, paths::DEFERRAL_QUESTION_QUESTION)?,
+        })
+    }
+}
+
+// Type: DeferralTask.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DeferralTask {
+    pub task: u64,
+}
+
+// Record: DeferralTask.
+impl DeferralTask {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for DeferralTask {
+    type Limits = Limits;
+    const TAIL: Path = paths::DEFERRAL_TASK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferralTask")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DeferralTask")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::DEFERRAL_TASK_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::DEFERRAL_TASK_TASK)?,
+        })
+    }
+}
+
+// Type: DeferralAtBound.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DeferralAtBound {
+    pub question: u64,
+    pub bound: u64,
+}
+
+// Record: DeferralAtBound.
+impl DeferralAtBound {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
 }
 
 impl Record for DeferralAtBound {
@@ -24532,12 +24639,14 @@ impl Record for DeferralAtBound {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.question, limits, out, paths::DEFERRAL_AT_BOUND_QUESTION)?;
         field::write(field::U64, &self.bound, limits, out, paths::DEFERRAL_AT_BOUND_BOUND)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            question: field::read(field::U64, limits, reader, paths::DEFERRAL_AT_BOUND_QUESTION)?,
             bound: field::read(field::U64, limits, reader, paths::DEFERRAL_AT_BOUND_BOUND)?,
         })
     }
@@ -24546,34 +24655,34 @@ impl Record for DeferralAtBound {
 // Type: DeferralRefusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum DeferralRefusal {
-    NotOpen,
-    NotHeld,
-    NoBound,
+    NotOpen(DeferralQuestion),
+    NotHeld(DeferralQuestion),
+    NoBound(DeferralQuestion),
     Words,
-    Answer,
-    Task,
+    Answer(DeferralQuestion),
+    Task(DeferralTask),
     AtPast,
     AtBound(DeferralAtBound),
-    Circle,
+    Circle(DeferralQuestion),
 }
 
 // Record: DeferralRefusal.
 impl DeferralRefusal {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("DeferralQuestion"),
+        skein_codec::bounds::Node::Named("DeferralQuestion"),
+        skein_codec::bounds::Node::Named("DeferralQuestion"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("DeferralQuestion"),
+        skein_codec::bounds::Node::Named("DeferralTask"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("DeferralAtBound"),
-        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("DeferralQuestion"),
         skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 17;
 }
 
 impl Record for DeferralRefusal {
@@ -24599,30 +24708,30 @@ impl Record for DeferralRefusal {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         match self {
-            Self::NotOpen => field::put(out, &[0], paths::DEFERRAL_REFUSAL_TAG),
-            Self::NotHeld => field::put(out, &[1], paths::DEFERRAL_REFUSAL_TAG),
-            Self::NoBound => field::put(out, &[2], paths::DEFERRAL_REFUSAL_TAG),
+            Self::NotOpen(value) => { field::put(out, &[0], paths::DEFERRAL_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::NotHeld(value) => { field::put(out, &[1], paths::DEFERRAL_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::NoBound(value) => { field::put(out, &[2], paths::DEFERRAL_REFUSAL_TAG)?; value.write(limits, out) },
             Self::Words => field::put(out, &[3], paths::DEFERRAL_REFUSAL_TAG),
-            Self::Answer => field::put(out, &[4], paths::DEFERRAL_REFUSAL_TAG),
-            Self::Task => field::put(out, &[5], paths::DEFERRAL_REFUSAL_TAG),
+            Self::Answer(value) => { field::put(out, &[4], paths::DEFERRAL_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Task(value) => { field::put(out, &[5], paths::DEFERRAL_REFUSAL_TAG)?; value.write(limits, out) },
             Self::AtPast => field::put(out, &[6], paths::DEFERRAL_REFUSAL_TAG),
             Self::AtBound(value) => { field::put(out, &[7], paths::DEFERRAL_REFUSAL_TAG)?; value.write(limits, out) },
-            Self::Circle => field::put(out, &[8], paths::DEFERRAL_REFUSAL_TAG),
+            Self::Circle(value) => { field::put(out, &[8], paths::DEFERRAL_REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         let tag = reader.u8().ok_or(Problem { path: paths::DEFERRAL_REFUSAL_TAG, reason: skein_codec::Reason::Short })?;
         match tag {
-            0 => Ok(Self::NotOpen),
-            1 => Ok(Self::NotHeld),
-            2 => Ok(Self::NoBound),
+            0 => Ok(Self::NotOpen(DeferralQuestion::read(limits, reader)?)),
+            1 => Ok(Self::NotHeld(DeferralQuestion::read(limits, reader)?)),
+            2 => Ok(Self::NoBound(DeferralQuestion::read(limits, reader)?)),
             3 => Ok(Self::Words),
-            4 => Ok(Self::Answer),
-            5 => Ok(Self::Task),
+            4 => Ok(Self::Answer(DeferralQuestion::read(limits, reader)?)),
+            5 => Ok(Self::Task(DeferralTask::read(limits, reader)?)),
             6 => Ok(Self::AtPast),
             7 => Ok(Self::AtBound(DeferralAtBound::read(limits, reader)?)),
-            8 => Ok(Self::Circle),
+            8 => Ok(Self::Circle(DeferralQuestion::read(limits, reader)?)),
             9..=u8::MAX => Err(Problem { path: paths::DEFERRAL_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
@@ -24658,7 +24767,7 @@ impl TaskProblem {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 103;
+    pub const ENCODED_AT_ZERO: u64 = 111;
 }
 
 impl Record for TaskProblem {
@@ -25520,7 +25629,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "DeferTask", nodes: DeferTask::SHAPE },
     skein_codec::bounds::Declaration { name: "DeferUntil", nodes: DeferUntil::SHAPE },
     skein_codec::bounds::Declaration { name: "DeferralAtBound", nodes: DeferralAtBound::SHAPE },
+    skein_codec::bounds::Declaration { name: "DeferralQuestion", nodes: DeferralQuestion::SHAPE },
     skein_codec::bounds::Declaration { name: "DeferralRefusal", nodes: DeferralRefusal::SHAPE },
+    skein_codec::bounds::Declaration { name: "DeferralTask", nodes: DeferralTask::SHAPE },
     skein_codec::bounds::Declaration { name: "Delegation", nodes: Delegation::SHAPE },
     skein_codec::bounds::Declaration { name: "Done", nodes: Done::SHAPE },
     skein_codec::bounds::Declaration { name: "Edge", nodes: Edge::SHAPE },

@@ -80,6 +80,7 @@ pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64) {
     };
     let outgoing = ending.questions.clone();
     for credit in outgoing {
+        crate::deferrals::leave(domain, &env.limits, ended, &credit);
         match credit.asked {
             Party::Task(asked) => {
                 crate::questions::forget_received(domain, env, asked, credit.number);
@@ -102,7 +103,7 @@ pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64) {
             }
             let mut owed = false;
             for credit in &row.questions {
-                if credit.asked == Party::Task(ended) {
+                if credit.asked == Party::Task(ended) || credit.ticket(*number).current_task() == Some(ended) {
                     owed = true;
                 }
             }
@@ -115,6 +116,12 @@ pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64) {
         crate::notice_room::end_asker(domain, &env.limits, target, ended);
     }
     for number in peers.into_boxed() {
+        let old = record(domain, number).expect("live peer").questions.clone();
+        for credit in &old {
+            if credit.asked == Party::Task(ended) || credit.ticket(number).current_task() == Some(ended) {
+                crate::deferrals::leave(domain, &env.limits, number, credit);
+            }
+        }
         let row = task_mut(domain, number).expect("live peer");
         let mut ended_questions = List::with_capacity(env.limits.inbox_messages);
         let mut credits = List::with_capacity(env.limits.inbox_messages);

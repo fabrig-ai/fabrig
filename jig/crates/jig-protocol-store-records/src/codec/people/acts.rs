@@ -56,6 +56,7 @@ pub(super) fn encode(act: &domain::DeploymentIntent, limits: &wire::Limits) -> R
         | Op::TakePerson { .. }
         | Op::HandBackPerson { .. }
         | Op::AnswerPerson { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

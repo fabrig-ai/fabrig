@@ -424,6 +424,8 @@ record TalkOpen
 record RefusalConcluded { at via s::wall }
 record RefusalQuestionAnswered
 enum Refusal = d::Refusal
+record DeferralQuestion
+record DeferralTask
 record DeferralAtBound
 enum DeferralRefusal = d::DeferralRefusal { at_bound { bound via s::wall } }
 record TaskProblem = d::Problem { blocked_by slice }

@@ -52,6 +52,17 @@ impl QuestionCredit {
 }
 
 impl QuestionTicket {
+    pub(crate) fn current_task(self) -> Option<u64> {
+        match self.holder {
+            Some(EscalationHolder::Task(task)) => Some(task),
+            Some(EscalationHolder::Person(_) | EscalationHolder::Role { .. }) => None,
+            None => match self.first {
+                QuestionAnswerer::Task(task) => Some(task),
+                QuestionAnswerer::Person(_) => None,
+            },
+        }
+    }
+
     pub(crate) fn task_may_answer(self, task: u64) -> bool {
         self.first == QuestionAnswerer::Task(task) || self.holder == Some(EscalationHolder::Task(task))
     }
@@ -239,6 +250,17 @@ impl Domain {
         self.late_task_answer(asker, task, question).is_some()
     }
 
+    /// A deferral gets this question's reference only at its current holder.
+    #[must_use]
+    pub fn question_defer_reference(&self, asker: u64, task: u64, question: u64) -> bool {
+        if let Some(row) = record(self, asker)
+            && let Some(ticket) = credit(row, question)
+        {
+            return ticket.current_task() == Some(task);
+        }
+        self.late_task_answer(asker, task, question).is_some()
+    }
+
     pub(crate) fn late_task_answer(&self, asker: u64, task: u64, question: u64) -> Option<Refusal> {
         if let Some(ticket) = self.settled_question(asker, question)
             && ticket.task_may_answer(task)
@@ -320,21 +342,26 @@ pub(crate) fn pass(
     offer: QuestionOffer,
     out: &mut Queue<Request>,
 ) {
-    let Some(row) = task_mut(domain, asker) else { return };
-    for credit in &mut row.record.questions {
-        if credit.number != question {
-            continue;
-        }
-        let word = offered_word(asker, question, &offer);
-        let holder = offer.holder;
-        credit.offer = Some(offer);
-        publish(domain, env, asker, out);
-        if let EscalationHolder::Task(task) = holder
-            && let Some(word) = word
-        {
-            crate::wake::after_message(domain, env, task, None, word, out);
-        }
-        return;
+    let Some(credit) = crate::deferrals::credit(domain, asker, question).cloned() else { return };
+    let mut offer = offer;
+    let previous = crate::deferrals::leave(domain, &env.limits, asker, &credit);
+    offer.context = match credit.offer {
+        Some(old) => match old.holder {
+            EscalationHolder::Task(_) => previous,
+            EscalationHolder::Person(_) | EscalationHolder::Role { .. } => old.context,
+        },
+        None => previous,
+    };
+    offer.holding = None;
+    let word = offered_word(asker, question, &offer);
+    let holder = offer.holder;
+    crate::deferrals::credit_mut(domain, asker, question).expect("passed question keeps its credit").offer =
+        Some(offer);
+    publish(domain, env, asker, out);
+    if let EscalationHolder::Task(task) = holder
+        && let Some(word) = word
+    {
+        crate::wake::after_message(domain, env, task, None, word, out);
     }
 }
 
@@ -553,6 +580,7 @@ pub(crate) fn settle(
     word: &Word,
     out: &mut Queue<Request>,
 ) {
+    crate::deferrals::leave(domain, &env.limits, heard.task, credit);
     let ticket = credit.ticket(heard.task);
     let Some(row) = task_mut(domain, ticket.asked) else { return };
     let notice = if answer.notice
@@ -598,6 +626,7 @@ pub(crate) fn cancel(
     let Some(credit) = selected else {
         return refused(to, Some(task), Refusal::Reference, out);
     };
+    crate::deferrals::leave(domain, &env.limits, task, &credit);
     forget_credit(domain, env, task, question);
     match credit.asked {
         Party::Task(asked) => {
@@ -723,7 +752,11 @@ pub(crate) fn moved(domain: &mut Domain, env: &Env<Limits>, number: u64, person:
         }
     }
     let credits = record(domain, number).expect("moving asker live").questions.clone();
+    for credit in &credits {
+        crate::deferrals::leave(domain, &env.limits, number, credit);
+    }
     for credit in &mut task_mut(domain, number).expect("moving asker live").record.questions {
+        credit.offer = None;
         credit.answerer = Party::Person(person);
         credit.asked = Party::Person(person);
     }

@@ -148,13 +148,36 @@ fn delegates(value: json::Node<'_>, limits: &Limits) -> Result<Box<[core::Delega
 }
 
 fn message(value: json::Node<'_>) -> Result<Op, Problem> {
-    let kind = match value.required(b"form")?.text()?.as_ref() {
+    let form = value.required(b"form")?.text()?;
+    let until = value.field(b"until")?;
+    if form.as_ref() == b"defer" {
+        let until = until.ok_or(Problem { field: b"until", why: Why::Missing })?;
+        return Ok(Op::Defer {
+            task: value.required(b"target")?.number()?,
+            question: value.required(b"question")?.number()?,
+            until: defer_until(until)?,
+            words: value.required(b"words")?.text()?,
+        });
+    }
+    if until.is_some() {
+        return Err(Problem { field: b"until", why: Why::Malformed });
+    }
+    let kind = match form.as_ref() {
         b"words" => tasks::MessageKind::Words,
         b"question" => tasks::MessageKind::Question,
         b"answer" => tasks::MessageKind::Answer { question: value.required(b"question")?.number()? },
         _ => return Err(Problem { field: b"form", why: Why::Range }),
     };
     Ok(Op::Message { task: value.required(b"target")?.number()?, kind, words: value.required(b"words")?.text()? })
+}
+
+fn defer_until(value: json::Node<'_>) -> Result<tasks::DeferUntil, Problem> {
+    match value.only_field()? {
+        b"answer" => Ok(tasks::DeferUntil::Answer { question: value.required(b"answer")?.number()? }),
+        b"task" => Ok(tasks::DeferUntil::Task { task: value.required(b"task")?.number()? }),
+        b"at" => Ok(tasks::DeferUntil::At { at: Wall::from_nanos(value.required(b"at")?.number()?) }),
+        _ => Err(Problem { field: b"until", why: Why::Malformed }),
+    }
 }
 
 fn propose(value: json::Node<'_>, limits: &Limits) -> Result<Op, Problem> {

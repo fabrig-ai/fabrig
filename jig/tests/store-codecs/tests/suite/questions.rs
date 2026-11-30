@@ -37,7 +37,7 @@ fn holding_entry_kinds_round_trip_the_question_number() {
 fn a_deferral_refusal_round_trips_its_bound_alongside_the_refusal() {
     const TASK: u64 = 21;
     let mut problem = tasks::Problem::new(Some(TASK), tasks::Refusal::State);
-    problem.deferral = Some(tasks::DeferralRefusal::AtBound { bound: skein_lib::Wall::from_nanos(22) });
+    problem.deferral = Some(tasks::DeferralRefusal::AtBound { question: 19, bound: skein_lib::Wall::from_nanos(22) });
     let bytes = codec::tasks::carried::problem(&problem, &wire::CEILINGS).expect("deferral refusal");
     assert_eq!(codec::tasks::carried::read_problem(&bytes, &wire::CEILINGS), Ok(problem));
 }
