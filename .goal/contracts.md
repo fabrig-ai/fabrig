@@ -61,10 +61,10 @@ impl Core {
 
 - A list near its bound takes what fits, in `brought`'s order, and is named in `left` with the rest. Nothing is dropped to make room.
 - A list is in `left` only where its own bound, or its setting's check, stopped it, never where what it fits under lacks the executor. For example, a delegate whose creator lacks job 6 is not named; its creator is.
-- For `LeftBy::Check`, the entry is the setting's `Ceiling`, with every executor the setting was to gain.
+- For `LeftBy::Check`, the entry is the setting's `Ceiling`, with every executor the setting was to gain across its ceiling and roles, deduplicated, in `brought`'s order. No `Role` entry is made for that setting.
 - A project's policy can be in both `gained` and `left`: it gained in its ceiling and in some roles, and one role was left at its bound.
 - `executors` holds the executors gained anywhere. An executor that only appears in what was left is not in it.
-- `Lacking` orders by its arms, then by its setting, role or task. If `Setting` has no `Ord`, order `left` the same way by hand and drop the derive.
+- `Lacking` orders by its arms in declaration order (every `Ceiling`, then every `Role`, then every `Task`), then by its setting as `Setting` orders, its role or its task number. If `Setting` has no `Ord`, order `left` the same way by hand and drop the derive.
 
 ## 2. The finding names its executor
 
