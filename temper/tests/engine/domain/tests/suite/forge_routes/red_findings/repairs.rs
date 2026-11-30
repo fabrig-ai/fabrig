@@ -4,8 +4,9 @@ use forge_top::{self as forge, settings as s};
 use skein_lib::Wall;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
 
-fn finding(number: u32) -> forge::Finding {
+pub(super) fn finding(number: u32) -> forge::Finding {
     forge::Finding {
+        escalation: None,
         project: 1,
         number,
         kind: forge::FindingKind::Red,
@@ -62,7 +63,15 @@ fn landing() -> s::ProjectLanding {
 fn world() -> (World, engine::Assignment) {
     world_with(true, false, 4)
 }
-fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, engine::Assignment) {
+pub(super) fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, engine::Assignment) {
+    configured(closer_kind, prior, seeded_findings, false)
+}
+
+pub(super) fn with_questions() -> (World, engine::Assignment) {
+    configured(true, true, 5, true)
+}
+
+fn configured(closer_kind: bool, prior: bool, seeded_findings: u32, questions: bool) -> (World, engine::Assignment) {
     let mut world = World::configured_limits(
         true,
         true,
@@ -72,6 +81,7 @@ fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, e
         None,
         StoryLimits {
             kinds: true,
+            person_executor: questions,
             goal_closer: true,
             delegation_depth: Some(5),
             tier: Some(tier_runs::Tier {
@@ -81,9 +91,10 @@ fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, e
             tasks: Some(12),
             slots: Some(3),
             spec_bytes: Some(8192),
+            result_bytes: questions.then_some(4096),
             message_bytes: Some(1024),
-            message_result_bytes: Some(512),
-            message_inbox_bytes: Some(8192),
+            message_result_bytes: Some(if questions { 4096 } else { 512 }),
+            message_inbox_bytes: Some(if questions { 24576 } else { 8192 }),
             inbox_messages: Some(16),
             inbox_recipients: Some(37),
             call_records: Some(5),
@@ -91,36 +102,7 @@ fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, e
             ..StoryLimits::default()
         },
     );
-    let mut landing = landing();
-    if prior {
-        landing.repairs.as_mut().expect("repair story fixture").goal.llm = None;
-    }
-    let setting = s::SettingRow {
-        key: s::SettingKey { kind: 4, scope: 1, number: 1, slot: s::SettingSlot::Change },
-        edit: s::Edit::Set(s::SizedValue {
-            size: s::landing_record(&landing)
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("repair story fixture"),
-            value: s::Value::Landing(landing),
-        }),
-    };
-    let mut rows = vec![Record::Forge { row: Box::new(forge::Stored::Setting(setting)) }];
-    rows.extend((1..=seeded_findings).map(|number| {
-        let mut row = finding(number);
-        if prior && number == 1 {
-            row.repair = Some(forge::FindingRepair {
-                goal: 999,
-                made: true,
-                attempts: 1,
-                cancelled: false,
-                failing: Box::new([b"test 1".as_slice().into()]),
-                until: None,
-                judging: None,
-            });
-        }
-        Record::Forge { row: Box::new(forge::Stored::Finding(row)) }
-    }));
-    world.store.seed(rows.into(), Box::new([]));
+    seed_findings(&mut world, prior, seeded_findings, questions);
     world.adopt();
     let mut hello = protocol::hello_slots(Token::new(7), 3, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: worker, .. }, .. }) =
@@ -165,8 +147,48 @@ fn world_with(closer_kind: bool, prior: bool, seeded_findings: u32) -> (World, e
     save(&mut world, 15, &s::Value::ProjectTriager(s::ProjectTriager { owner: s::AreaOwner::Charter(1) }), 30);
     (world, triager)
 }
-fn save(world: &mut World, kind: u32, value: &s::Value, key: u8) {
-    let items = Box::new([kinds::item(kind, 1, 1, value)]);
+fn seed_findings(world: &mut World, prior: bool, seeded_findings: u32, questions: bool) {
+    let mut landing = landing();
+    let repairs = landing.repairs.as_mut().expect("repair story fixture");
+    if prior {
+        repairs.goal.llm = None;
+    }
+    if questions {
+        repairs.goals = 1;
+    }
+    let setting = s::SettingRow {
+        key: s::SettingKey { kind: 4, scope: 1, number: 1, slot: s::SettingSlot::Change },
+        edit: s::Edit::Set(s::SizedValue {
+            size: s::landing_record(&landing)
+                .measure(&temper_client_protocol_wire::v1::CEILINGS)
+                .expect("repair story fixture"),
+            value: s::Value::Landing(landing),
+        }),
+    };
+    let mut rows = vec![Record::Forge { row: Box::new(forge::Stored::Setting(setting)) }];
+    rows.extend((1..=seeded_findings).map(|number| {
+        let mut row = finding(number);
+        if prior && number == 1 || questions && number == 4 {
+            row.repair = Some(forge::FindingRepair {
+                answered: false,
+                goal: 999,
+                made: true,
+                attempts: if number == 4 { 2 } else { 1 },
+                cancelled: number == 4,
+                failing: Box::new([format!("test {number}").into_bytes().into()]),
+                until: None,
+                judging: None,
+            });
+        }
+        Record::Forge { row: Box::new(forge::Stored::Finding(row)) }
+    }));
+    world.store.seed(rows.into(), Box::new([]));
+}
+pub(super) fn save(world: &mut World, kind: u32, value: &s::Value, key: u8) {
+    save_in(world, 1, kind, value, key);
+}
+pub(super) fn save_in(world: &mut World, project: u32, kind: u32, value: &s::Value, key: u8) {
+    let items = Box::new([kinds::item(kind, project, 1, value)]);
     let against = kinds::revision(&world.store.rows);
     world.send(engine::Event::Party({
         let kinds = kinds::decoded(items.as_ref());
@@ -197,7 +219,7 @@ fn save(world: &mut World, kind: u32, value: &s::Value, key: u8) {
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), against + 1, "kind {kind}: {:?}", world.web_replies.last());
 }
-fn call(run: &engine::Assignment, input: &str) -> engine::Call {
+pub(super) fn call(run: &engine::Assignment, input: &str) -> engine::Call {
     let input = smith_domain_run::HostInput::attested(input.as_bytes().into()).expect("repair story fixture");
     let temper_engine_smith::Decoded::Call(call) = temper_engine_smith::call(
         smith_domain_run::CallName { activation: run.attempt, completion: 1, position: 1 },
@@ -215,7 +237,7 @@ fn made(answer: &engine::CallAnswer) -> u64 {
     let Ok(forge::FindingDone::Repaired(goal)) = reply.result else { panic!("repair refused: {:?}", reply.result) };
     goal
 }
-fn row(world: &World, number: u32) -> &forge::Finding {
+pub(super) fn row(world: &World, number: u32) -> &forge::Finding {
     findings(world).into_iter().find(|row| row.number == number).expect("repair story fixture")
 }
 fn settle(world: &mut World) {
@@ -362,6 +384,7 @@ fn an_owner_repairs_as_the_triagers_delegate_and_keeps_prior_failing_ids_until_j
             project,
             number: 1,
             act: forge::Triage::Repair(forge::RepairAct {
+                answered: None,
                 more: Box::new([]),
                 words: b"A person approved this retry.".as_slice().into(),
             }),

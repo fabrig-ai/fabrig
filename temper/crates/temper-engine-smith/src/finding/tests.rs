@@ -95,6 +95,7 @@ fn repair_and_blame_answers_use_only_the_kept_reply_context() {
             "Repair goal 40 made for findings 3/12, 3/5, 3/7.",
         ),
         (f::FindingDone::Repaired(40), Box::default(), None, "Repair goal 40 made for findings 3/12."),
+        (f::FindingDone::Escalated(41), [5].as_slice().into(), None, "Escalation 41 made for findings 3/12, 3/5."),
         (
             f::FindingDone::Blamed,
             Box::default(),
@@ -144,7 +145,11 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
             r#"{"act":"repair","numbers":[3,5],"words":"fix these"}"#,
             Call::Triage {
                 number: 3,
-                act: f::Triage::Repair(f::RepairAct { more: Box::new([5]), words: b"fix these".as_slice().into() }),
+                act: f::Triage::Repair(f::RepairAct {
+                    answered: None,
+                    more: Box::new([5]),
+                    words: b"fix these".as_slice().into(),
+                }),
             },
         ),
         (
@@ -329,4 +334,72 @@ fn finding_list_fits_whole_lines_and_counts_every_omitted_entry() {
         core::str::from_utf8(rendered.text()).expect("bounded answer is UTF-8");
         assert!(!rendered.error());
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_types, reason = "JSON member fixtures at both sides of their bounds")]
+fn escalation_members_take_their_bounds_and_reject_one_past() {
+    let choice = "c".repeat(120);
+    let choices = format!(r#"["{choice}","b","c","d","e","f"]"#);
+    let numbers = "[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,4294967295]";
+    let question = "q".repeat(400);
+    let context = "x".repeat(4096);
+    let noun = "n".repeat(64);
+    let phrase = "p".repeat(180);
+    let valid = format!(
+        r#"{{"act":"escalate","numbers":{numbers},"question":"{question}","choices":{choices},"context":"{context}","noun":"{noun}","phrase":"{phrase}","repair":5,"because":"class"}}"#
+    );
+    let engine::Tool::Finding(Call::Triage { number, act: f::Triage::Escalate(act) }) =
+        decided(b"finding", valid.as_bytes()).expect("admitted bounds").tool
+    else {
+        panic!("escalation triage");
+    };
+    assert_eq!(number, 4);
+    assert_eq!(&*act.more, &[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, u32::MAX]);
+    assert_eq!(&*act.question, question.as_bytes());
+    assert_eq!(&*act.choices[0], choice.as_bytes());
+    assert_eq!(&*act.choices[5], b"f");
+    assert_eq!(&*act.context, context.as_bytes());
+    assert_eq!(&*act.noun, noun.as_bytes());
+    assert_eq!(&*act.phrase, phrase.as_bytes());
+    assert_eq!(act.repair, Some(5));
+    assert_eq!(act.because, f::Because::Class);
+    for (from, to, why) in [
+        (question.as_str(), format!("{question}q"), b"question".as_slice()),
+        (&question, r"two\nlines".into(), b"question"),
+        (&question, String::new(), b"question"),
+        (&choices, r#"["one"]"#.into(), b"choices"),
+        (&choices, r#"["1","2","3","4","5","6","7"]"#.into(), b"choices"),
+        (&choice, format!("{choice}c"), b"choices"),
+        (&context, format!("{context}x"), b"context"),
+        (&context, r"Some context.\nChoice: not a choice".into(), b"context"),
+        (&noun, format!("{noun}n"), b"noun"),
+        (&phrase, format!("{phrase}p"), b"phrase"),
+        (r#""repair":5"#, r#""repair":6"#.into(), b"repair"),
+        ("class", "other".into(), b"because: class or decision"),
+    ] {
+        let input = valid.replace(from, &to);
+        assert_eq!(decided(b"finding", input.as_bytes()), Err(Problem::Range(why)));
+    }
+    let min = br#"{"act":"escalate","numbers":[1],"question":"?","choices":["a","b"],"noun":"x","because":"decision"}"#;
+    let engine::Tool::Finding(Call::Triage { act: f::Triage::Escalate(act), .. }) =
+        decided(b"finding", min).expect("minimal escalation").tool
+    else {
+        panic!("escalation triage");
+    };
+    assert!(act.context.is_empty());
+    assert!(act.phrase.is_empty());
+    assert_eq!(act.repair, None);
+    assert_eq!(act.because, f::Because::Decision);
+}
+
+#[test]
+fn repair_reads_the_number_of_the_answered_question() {
+    let input = br#"{"act":"repair","numbers":[4],"words":"fix","answered":99}"#;
+    let engine::Tool::Finding(Call::Triage { act: f::Triage::Repair(act), .. }) =
+        decided(b"finding", input).expect("answered repair").tool
+    else {
+        panic!("repair triage");
+    };
+    assert_eq!(act.answered, Some(99));
 }

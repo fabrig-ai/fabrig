@@ -363,3 +363,17 @@ fn first_line_never_names_findings_or_group() {
         assert_eq!(parsed.group, None);
     }
 }
+
+#[test]
+fn a_findings_escalation_parses_as_a_group_with_its_recommended_repair() {
+    use crate::forge::findings::Id;
+    let parsed = parse("Two tests broke in temper. Repair them?\n\nBoth fail since S7 landed.\n\nChoice: A repair goal (recommended)\nChoice: Backlog them\nFindings: 2/4 2/5\nGroup: reds · in temper".as_bytes(), false);
+    assert_eq!(&*parsed.question, b"Two tests broke in temper. Repair them?");
+    assert_eq!(&*parsed.context, b"Both fail since S7 landed.");
+    assert_eq!(&*parsed.findings, &[Id { project: 2, number: 4 }, Id { project: 2, number: 5 }]);
+    assert_eq!(&*parsed.choices, &[choice(b"A repair goal", true), choice(b"Backlog them", false)]);
+    assert_eq!(
+        parsed.group,
+        Some(crate::question::Group { noun: b"reds".as_slice().into(), phrase: b"in temper".as_slice().into() })
+    );
+}

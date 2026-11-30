@@ -128,7 +128,7 @@ record BlamedGoal = f::BlamedGoal
 record BlamedLanding = f::BlamedLanding { goals slice }
 record FindingBlame by hand
 record FindingDetail = f::FindingAnswer
-record FindingRepair = f::RepairAct to domain { more slice }
+record FindingRepair by hand
 record FindingBlameAct by hand
 record Triaged by hand
 enum Triage = f::Triage to domain { route tuple, drop tuple, repair tuple, blame tuple }

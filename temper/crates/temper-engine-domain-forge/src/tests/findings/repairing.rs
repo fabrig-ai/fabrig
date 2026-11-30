@@ -28,10 +28,10 @@ fn fixture(rows: &[Finding]) -> Domain {
     d
 }
 fn act(more: &[u32]) -> RepairAct {
-    RepairAct { more: more.into(), words: b"Fix these together.".as_slice().into() }
+    RepairAct { answered: None, more: more.into(), words: b"Fix these together.".as_slice().into() }
 }
 fn refusal(d: &Domain, more: &[u32]) -> Box<[u8]> {
-    d.prepare_repair_findings(1, 1, &act(more)).expect_err("repair refused").words(1, 1, b"")
+    d.prepare_repair_findings(1, 1, &act(more), Filer::Task(7), &[]).expect_err("repair refused").words(1, 1, b"")
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn repairs_settings_refuse_first_and_admission_returns_unchanged_oldest_findings
     let mut older = row(2);
     older.at = Wall::EPOCH;
     let d = fixture(&[row(1), older.clone()]);
-    let writes = d.prepare_repair_findings(1, 1, &act(&[2])).expect("repair fixture");
+    let writes = d.prepare_repair_findings(1, 1, &act(&[2]), Filer::Task(7), &[]).expect("repair fixture");
     assert_eq!(writes.iter().map(|write| &write.row).collect::<Vec<_>>(), [&older, &row(1)]);
     assert_eq!(d.finding(1, 1), Some(&row(1)), "preparation writes nothing");
     let mut d = domain();
@@ -89,6 +89,7 @@ fn repair_refusals_check_kind_state_repository_attempts_then_distinct_live_goal_
     other.signature.as_mut().expect("repair fixture").repository.repository += 1;
     cases.push((first.clone(), other.clone(), "findings 1/1 and 1/2 are in two repositories"));
     let repair = FindingRepair {
+        answered: false,
         goal: 30,
         made: true,
         attempts: 2,
@@ -129,6 +130,7 @@ fn repair_refusals_check_kind_state_repository_attempts_then_distinct_live_goal_
         assert_eq!((d.finding(1, 1), d.finding(1, 2)), (Some(&first), Some(&second)), "refusal writes nothing");
     }
     let live = |goal| FindingRepair {
+        answered: false,
         goal,
         made: true,
         attempts: 1,
@@ -144,14 +146,17 @@ fn repair_refusals_check_kind_state_repository_attempts_then_distinct_live_goal_
         Finding { repair: Some(live(30)), ..row(4) },
     ]);
     assert!(
-        d.prepare_repair_findings(1, 1, &act(&[2])).is_ok(),
+        d.prepare_repair_findings(1, 1, &act(&[2]), Filer::Task(7), &[]).is_ok(),
         "two findings naming one goal count once, even past the kept deadline"
     );
     let mut rows =
         vec![first, second, Finding { repair: Some(live(30)), ..row(3) }, Finding { repair: Some(live(40)), ..row(4) }];
     assert_eq!(refusal(&fixture(&rows), &[2]).as_ref(), b"project 1 has its 2 repair goals live: goal 30, goal 40");
     rows[3].repair.as_mut().expect("repair fixture").until = None;
-    assert!(fixture(&rows).prepare_repair_findings(1, 1, &act(&[2])).is_ok(), "no deadline no cap");
+    assert!(
+        fixture(&rows).prepare_repair_findings(1, 1, &act(&[2]), Filer::Task(7), &[]).is_ok(),
+        "no deadline no cap"
+    );
 }
 
 #[test]
@@ -163,6 +168,7 @@ fn repair_words_keep_the_act_attempt_evidence_and_whole_findings_with_character_
     let first = row(1);
     let mut second = row(2);
     second.repair = Some(FindingRepair {
+        answered: false,
         goal: 30,
         made: true,
         attempts: 1,
@@ -232,4 +238,34 @@ fn repair_words_keep_the_act_attempt_evidence_and_whole_findings_with_character_
 fn repair_words_refuse_a_spec_that_cannot_keep_the_header_and_omissions_whole() {
     let writes = [FindingWrite { row: row(1), erase: None }];
     assert!(crate::findings::repair_words(b"org/repo", &writes, &act(&[]).words, 2, 64).is_none());
+}
+
+#[test]
+fn an_answered_escalation_only_authorizes_its_makers_members() {
+    let mut d = fixture(&[row(1), row(2)]);
+    let maker = Filer::Task(7);
+    let task = 81;
+    let choice = b"A repair goal";
+    let mut out = Queue::uncapped();
+    d.commit_escalation(
+        &LIMITS,
+        Escalation {
+            task,
+            project: 1,
+            by: maker,
+            findings: Box::new([1]),
+            repair: Some(choice.as_slice().into()),
+            answered: false,
+        },
+        &mut out,
+    );
+    let act = RepairAct { answered: Some(task), ..act(&[]) };
+    let first = FindingRefusal::Words(b"escalation 81 authorizes no repair of finding 1/1".as_slice().into());
+    let second = FindingRefusal::Words(b"escalation 81 authorizes no repair of finding 1/2".as_slice().into());
+    assert_eq!(d.prepare_repair_findings(1, 1, &act, maker, &[]).expect_err("question open"), first);
+    d.end_escalation(&LIMITS, task, Some(choice), &mut out);
+    assert_eq!(d.prepare_repair_findings(1, 1, &act, Filer::Task(8), &[]).expect_err("another maker"), first);
+    assert_eq!(d.prepare_repair_findings(1, 2, &act, maker, &[]).expect_err("not a member"), second);
+    let writes = d.prepare_repair_findings(1, 1, &act, maker, &[]).expect("makers answered question");
+    assert_eq!(writes.first().expect("one finding").row.number, 1);
 }

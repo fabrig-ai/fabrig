@@ -27,16 +27,22 @@ pub(super) fn repair(
             return Err(words(&[b"no triager stands in project ", Decimal::of(u64::from(project)).as_bytes()]));
         }
     };
-    permission(domain, project, number, by)?;
-    for &number in &act.more {
-        permission(domain, project, number, by)?;
+    if act.more.len() > 15 {
+        return Err(words(&[b"findings"]));
     }
-    let mut writes = domain.forge.prepare_repair_findings(project, number, act)?;
+    let mut exempt = List::with_capacity(16);
+    for &number in core::slice::from_ref(&number).iter().chain(&act.more) {
+        permission(domain, project, number, by)?;
+        if !super::holds(domain, project, number, by)? {
+            exempt.push(number).expect("bounded repair findings");
+        }
+    }
+    let mut writes = domain.forge.prepare_repair_findings(project, number, act, by, exempt.as_slice())?;
     let deadline_ms = repairs.deadline_ms;
     let (goal, made) = prepare_goal(domain, env, decision, triager, repairs, &writes, &act.words)?;
-    stamp_repair(&mut writes, goal, env.wall, deadline_ms);
+    stamp_repair(&mut writes, goal, env.wall, deadline_ms, act.answered.is_some());
     crate::route::forge_procedure(domain, made);
-    domain.work.push(Work::RepairFindings { goal, writes });
+    domain.work.push(Work::RepairFindings { goal, writes, answered: act.answered });
     Ok(goal)
 }
 

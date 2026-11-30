@@ -697,6 +697,7 @@ record FindingSignature by hand
 record VerdictFiling = d::VerdictFiling
 record TierRow by hand
 record Finding by hand
+record Escalation = d::Escalation { findings slice }
 record Device by hand
 record WrittenPush
 record WrittenCreate

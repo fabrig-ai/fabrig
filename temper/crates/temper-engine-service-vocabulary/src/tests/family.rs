@@ -4514,6 +4514,7 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
             project: 2,
             number: 3,
             act: forge::Triage::Repair(forge::RepairAct {
+                answered: None,
                 more: Box::new([5, u32::MAX]),
                 words: b"repair together".as_slice().into()
             }),

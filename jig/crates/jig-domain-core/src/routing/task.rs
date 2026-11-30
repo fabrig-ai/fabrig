@@ -400,6 +400,13 @@ fn route_batch(
         out.push(tasks::Request::Refused { reply_to, problem });
         return tag_task_outputs(core, env, out);
     }
+    if let tasks::Event::MakeApplicationDelegate { task, batch, reply_to, .. } = &mut event
+        && let Err(why) = core.check_application_person(*task, batch)
+    {
+        let reply_to = super::flight::take_reply(reply_to);
+        out.push(tasks::Request::Refused { reply_to, problem: tasks::Problem::new(Some(*task), why) });
+        return tag_task_outputs(core, env, out);
+    }
     let Some(event) = defer_creation(core, env, event, &bindings, &mut out, deadline) else {
         return tag_task_outputs(core, env, out);
     };

@@ -173,6 +173,7 @@ Entry: ceilings encoded=11541424 decoded=11541557; at_most(3) encoded=228 decode
 EntryRow: ceilings encoded=11541425 decoded=11541557; at_most(3) encoded=229 decoded=123
 Error: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
 ErrorValue: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
+Escalation: ceilings encoded=215 decoded=184; at_most(3) encoded=46 decoded=15
 Excess: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 Execution: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ExecutionClock: ceilings encoded=85 decoded=0; at_most(3) encoded=85 decoded=0
@@ -182,7 +183,7 @@ Failures: ceilings encoded=1052677 decoded=1064960; at_most(3) encoded=26 decode
 File: ceilings encoded=3145742 decoded=3145728; at_most(3) encoded=23 decoded=9
 FileAnswer: ceilings encoded=2097193 decoded=2097152; at_most(3) encoded=47 decoded=6
 Filer: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-Finding: ceilings encoded=507143 decoded=745032; at_most(3) encoded=599 decoded=690
+Finding: ceilings encoded=507153 decoded=745032; at_most(3) encoded=609 decoded=690
 FindingAreas: ceilings encoded=580 decoded=768; at_most(3) encoded=25 decoded=57
 FindingBlame: ceilings encoded=435419 decoded=671944; at_most(3) encoded=364 decoded=555
 FindingCleared: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
@@ -192,7 +193,7 @@ FindingHolder: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FindingKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FindingRefusal: ceilings encoded=1029 decoded=1024; at_most(3) encoded=26 decoded=57
 FindingRefused: ceilings encoded=1029 decoded=1024; at_most(3) encoded=26 decoded=57
-FindingRepair: ceilings encoded=33082 decoded=33792; at_most(3) encoded=79 decoded=57
+FindingRepair: ceilings encoded=33083 decoded=33792; at_most(3) encoded=80 decoded=57
 FindingReply: ceilings encoded=1172 decoded=1116; at_most(3) encoded=92 decoded=72
 FindingResult: ceilings encoded=1030 decoded=1024; at_most(3) encoded=27 decoded=57
 FindingSignature: ceilings encoded=33619 decoded=34368; at_most(3) encoded=46 decoded=63

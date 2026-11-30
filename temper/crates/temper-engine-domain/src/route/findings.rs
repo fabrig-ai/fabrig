@@ -7,6 +7,7 @@ pub(crate) use forge::findings::{cut_words, news_words, ownership_words};
 use forge::{Filer, FindingRefusal, Holder, settings::AreaOwner};
 use jig_domain_contract::{Connector, Up, procedures, topics};
 use skein_lib::{List, Map, Queue};
+pub(super) mod escalating;
 mod repairing;
 
 pub(crate) fn goal_ended(
@@ -151,6 +152,16 @@ fn permitted(domain: &Domain, project: u32, number: u32, by: Filer) -> Result<()
     if allowed { Ok(()) } else { Err(FindingRefusal::NotYours(held)) }
 }
 
+/// The holder itself, without a project owner's override of another holder's act.
+fn holds(domain: &Domain, project: u32, number: u32, by: Filer) -> Result<bool, FindingRefusal> {
+    let row = domain.forge.finding(project, number).ok_or(FindingRefusal::NoFinding)?;
+    let held = holder(domain, project, row.area.as_deref());
+    Ok(match by {
+        Filer::Task(task) => held == Holder::Task(task),
+        Filer::Party(party) => mine(domain, project, party, held),
+    })
+}
+
 /// Trusted root filing entry, also used after a party's membership admission.
 /// The caller names the filer; automatic filings need no agent run or public request.
 pub fn file_finding(
@@ -219,11 +230,21 @@ pub fn triage_finding(
                 Err(why) => forge::TriageFindingAnswer::Refused(why),
             };
         }
+        forge::Triage::Escalate(act) => {
+            return match escalating::escalate(domain, env, by, call.project, call.number, act) {
+                Ok(task) => forge::TriageFindingAnswer::Escalated(task),
+                Err(why) => forge::TriageFindingAnswer::Refused(why),
+            };
+        }
         forge::Triage::Route(_) | forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) => {}
     }
     let blame = match &call.act {
         forge::Triage::Blame(_) => true,
-        forge::Triage::Route(_) | forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Repair(_) => false,
+        forge::Triage::Route(_)
+        | forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Repair(_)
+        | forge::Triage::Escalate(_) => false,
     };
     let result = prepare_triage(domain, by, call);
     let result = if blame {
@@ -245,6 +266,10 @@ fn prepare_triage(
     call: forge::TriageFinding,
 ) -> Result<forge::FindingWrite, FindingRefusal> {
     permitted(domain, call.project, call.number, by)?;
+    if holds(domain, call.project, call.number, by)? {
+        let row = domain.forge.finding(call.project, call.number).expect("admitted finding");
+        domain.forge.check_open_escalation(row)?;
+    }
     match &call.act {
         forge::Triage::Route(goal) => {
             let Some(row) = domain.engine.core().tasks.task(*goal) else { return Err(FindingRefusal::NoGoal) };
@@ -252,7 +277,11 @@ fn prepare_triage(
                 return Err(FindingRefusal::NoGoal);
             }
         }
-        forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Repair(_) | forge::Triage::Blame(_) => {}
+        forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Repair(_)
+        | forge::Triage::Blame(_)
+        | forge::Triage::Escalate(_) => {}
     }
     domain.forge.prepare_triage_finding(by, call)
 }
@@ -331,18 +360,20 @@ pub(super) fn settings_holders(domain: &Domain, items: &[forge::settings::Asked]
 }
 
 pub(super) fn settings_saved(
-    domain: &Domain,
+    domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     before: &[(u32, u32, Holder)],
 ) {
     let mut groups = Map::<(u32, u64), List<u32>>::uncapped();
+    let mut out = Queue::uncapped();
     for &(project, number, old) in before {
         let Some(row) = domain.forge.finding(project, number) else { continue };
         let new = holder(domain, project, row.area.as_deref());
         if new == old {
             continue;
         }
+        domain.forge.leave_escalation(&env.limits.forge, project, number, &mut out);
         match new {
             Holder::Task(task) => {
                 let key = (project, task);
@@ -354,6 +385,7 @@ pub(super) fn settings_saved(
             Holder::Party(_) | Holder::Role(_) => {}
         }
     }
+    forge_route::outputs(domain, env, decision, &mut out);
     for (&(project, task), numbers) in &groups {
         super::emit(
             decision,

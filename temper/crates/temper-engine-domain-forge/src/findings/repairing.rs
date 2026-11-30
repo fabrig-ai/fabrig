@@ -1,5 +1,5 @@
 //! Repair admission owns the forge's checks, without making a task (domain/red-repairs.md, 4.2).
-use super::{Domain, FindingRefusal, FindingState, FindingWrite, RepairAct};
+use super::{Domain, Filer, FindingRefusal, FindingState, FindingWrite, RepairAct};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Map};
 
@@ -14,6 +14,8 @@ impl Domain {
         project: u32,
         number: u32,
         act: &RepairAct,
+        by: Filer,
+        owner_override: &[u32],
     ) -> Result<Box<[FindingWrite]>, FindingRefusal> {
         let repairs = match self.project_repairs(project) {
             Ok(repairs) => repairs,
@@ -76,7 +78,8 @@ impl Domain {
             }
         }
         for row in &rows {
-            if let Some(repair) = &row.repair
+            if act.answered.is_none()
+                && let Some(repair) = &row.repair
                 && (repair.attempts >= repairs.attempts || repair.cancelled)
             {
                 return Err(FindingRefusal::Words(crate::tiers::joined(&[
@@ -86,21 +89,65 @@ impl Domain {
                 ])));
             }
         }
+        for row in &rows {
+            if (act.answered.is_none() || row.escalation != act.answered) && !owner_override.contains(&row.number) {
+                self.check_open_escalation(row)?;
+            }
+        }
+        if let Some(task) = act.answered {
+            for row in &rows {
+                let allowed = match self.escalation(task) {
+                    Some(held) => {
+                        held.project == project
+                            && held.by == by
+                            && held.answered
+                            && held.findings.contains(&row.number)
+                            && row.escalation == Some(task)
+                    }
+                    None => false,
+                };
+                if !allowed {
+                    return Err(FindingRefusal::Words(crate::tiers::joined(&[
+                        b"escalation ",
+                        Decimal::of(task).as_bytes(),
+                        b" authorizes no repair of ",
+                        &address(project, row.number),
+                    ])));
+                }
+            }
+        } else {
+            self.check_cap(project, repairs.goals)?;
+        }
+        let mut ordered = Map::with_capacity(16);
+        for mut row in rows.into_boxed() {
+            row.escalation = None;
+            ordered.insert((row.at, row.number), FindingWrite { row, erase: None }).expect("sixteen findings");
+        }
+        let mut writes = List::with_capacity(16);
+        for _ in 0..ordered.len() {
+            let key = *ordered.first().expect("ordered finding count").0;
+            let write = ordered.remove(&key).expect("first finding held");
+            writes.push(write).expect("sixteen findings");
+        }
+        Ok(writes.into_boxed())
+    }
+    fn check_cap(&self, project: u32, goals: u8) -> Result<(), FindingRefusal> {
         let mut live = Map::uncapped();
         for (_, row) in self.findings(project) {
             if let Some(repair) = &row.repair
                 && repair.until.is_some()
+                && !repair.answered
             {
                 live.insert(repair.goal, ()).expect("distinct live goals");
             }
         }
-        if live.len() >= u32::from(repairs.goals) {
+        if live.len() >= u32::from(goals) {
             let mut words = List::uncapped();
             for part in [
                 b"project ".as_slice(),
                 Decimal::of(u64::from(project)).as_bytes(),
                 b" has its ",
-                Decimal::of(u64::from(repairs.goals)).as_bytes(),
+                Decimal::of(u64::from(goals)).as_bytes(),
                 b" repair goals live: ",
             ] {
                 append(&mut words, part);
@@ -114,17 +161,7 @@ impl Domain {
             }
             return Err(FindingRefusal::Words(words.into_boxed()));
         }
-        let mut ordered = Map::with_capacity(16);
-        for row in rows.into_boxed() {
-            ordered.insert((row.at, row.number), FindingWrite { row, erase: None }).expect("sixteen findings");
-        }
-        let mut writes = List::with_capacity(16);
-        for _ in 0..ordered.len() {
-            let key = *ordered.first().expect("ordered finding count").0;
-            let write = ordered.remove(&key).expect("first finding held");
-            writes.push(write).expect("sixteen findings");
-        }
-        Ok(writes.into_boxed())
+        Ok(())
     }
 }
 fn address(project: u32, number: u32) -> Box<[u8]> {

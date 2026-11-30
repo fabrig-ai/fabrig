@@ -283,6 +283,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             at: Wall::EPOCH,
         }),
         RecordKind::Finding => Stored::Finding(Finding {
+            escalation: None,
             project: 1,
             number: u32::try_from(n).expect("fixture number"),
             kind: FindingKind::Qa,

@@ -22,6 +22,11 @@ pub(crate) fn finding_blame_act_to_domain(value: w::FindingBlameAct) -> forge::B
     forge::BlameAct { landing, why }
 }
 
+pub(crate) fn finding_repair_to_domain(value: w::FindingRepair) -> forge::RepairAct {
+    let w::FindingRepair { more, words } = value;
+    forge::RepairAct { more: more.into_boxed(), words, answered: None }
+}
+
 fn refused(value: &forge::FindingRefusal) -> Option<w::Outcome> {
     let reason = maps::finding_refusal_to_record(value).ok()?;
     Some(w::Outcome::FindingRefused(w::FindingRefused { reason }))
@@ -44,6 +49,7 @@ pub(super) fn triage_answer(value: forge::TriageFindingAnswer) -> Option<w::Outc
         forge::TriageFindingAnswer::Triaged => Some(w::Outcome::Triaged(w::Triaged { goal: None })),
         forge::TriageFindingAnswer::Repaired(goal) => Some(w::Outcome::Triaged(w::Triaged { goal: Some(goal) })),
         forge::TriageFindingAnswer::Refused(value) => refused(&value),
+        forge::TriageFindingAnswer::Escalated(_) => None,
     }
 }
 

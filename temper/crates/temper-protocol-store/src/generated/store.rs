@@ -12498,6 +12498,61 @@ pub fn verdict_filing_to_domain(record: crate::v25::VerdictFiling) -> Result<tem
     })
 }
 
+pub fn escalation_to_record(value: &temper_engine_domain_forge_vocabulary::Escalation) -> Result<crate::v25::Escalation, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::Escalation { task: field_000000, project: field_000001, by: field_000002, findings: field_000003, repair: field_000004, answered: field_000005 } = value;
+    Ok(crate::v25::Escalation {
+        task: *field_000000,
+        project: *field_000001,
+        by: filer_to_record(field_000002),
+        findings: {
+            let source = field_000003;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::ESCALATION_FINDINGS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        repair: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        answered: *field_000005
+    })
+}
+
+#[must_use]
+pub fn escalation_to_domain(record: crate::v25::Escalation) -> temper_engine_domain_forge_vocabulary::Escalation {
+    let crate::v25::Escalation { task: field_000000, project: field_000001, by: field_000002, findings: field_000003, repair: field_000004, answered: field_000005 } = record;
+    temper_engine_domain_forge_vocabulary::Escalation {
+        task: field_000000,
+        project: field_000001,
+        by: filer_to_domain(field_000002),
+        findings: {
+            let source = field_000003;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        repair: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        answered: field_000005
+    }
+}
+
 #[must_use]
 pub fn written_operation_to_record(value: &temper_engine_domain_forge_vocabulary::writes::Operation) -> crate::v25::WrittenOperation {
     match value {

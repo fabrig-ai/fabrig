@@ -1390,6 +1390,7 @@ pub fn finding() -> top::Finding {
         landings.push(landing.clone()).expect("bounded blamed landings");
     }
     top::Finding {
+        escalation: None,
         project: u32::MAX,
         number: u32::MAX,
         kind: top::FindingKind::Feedback,
@@ -1418,6 +1419,7 @@ pub fn finding() -> top::Finding {
             moved: Some(top::BlameMove { by: top::Filer::Party(u64::MAX), why: Box::new([b'w'; 200]) }),
         }),
         repair: Some(top::FindingRepair {
+            answered: false,
             goal: u64::MAX,
             made: true,
             attempts: u8::MAX,

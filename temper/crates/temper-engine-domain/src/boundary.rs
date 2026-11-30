@@ -64,7 +64,9 @@ pub(crate) enum Work {
     RepairFindings {
         goal: u64,
         writes: Box<[forge::FindingWrite]>,
+        answered: Option<u64>,
     },
+    EscalateFindings(forge::Escalation),
     Forge(forge::Event),
     LandingAdmission {
         row: forge::LandingRow,
