@@ -73,7 +73,10 @@ fn frame_joins_all_four_exact_need_counts_without_truncating_them_to_document_li
         while out.pop().is_some() {}
     }
     let value = frame(&core, &limits);
-    assert_eq!(value.need_counts, people::Needs { questions: 1, proposals: 1, escalations: 1, person_tasks: 1 });
+    assert_eq!(
+        value.need_counts,
+        people::Needs { questions: 1, proposals: 1, escalations: 1, person_tasks: 1, words: 0 }
+    );
     assert_eq!(value.needs, 4);
     assert_eq!(value.projects.len(), 1);
 }

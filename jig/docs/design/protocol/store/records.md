@@ -232,6 +232,13 @@ follow from the limits that bound each kind (4).
   within the inbox's messages and bytes. The watermark adds one `u64`
   to the record; each decoded `InboxItem` includes the variant's
   discriminant, eight more inline bytes per slot on a 64-bit target.
+- **A passed word keeps its mark.** The tasks family's `Word` keeps
+  `passed`, an option of `Passed { task, requester }`: the number of
+  the task the message was addressed to, and whether it is held for its
+  holding task's requesting person rather than read by that task
+  (`../../domain/tasks/messages.md`, 5). It is an added `droppable`
+  member with default none: a store an earlier build wrote holds no
+  mark, and a build before it drops one, the word kept.
 - **Kept answers beside them.** The answers a task keeps unrecorded
   (`../../domain/tasks/messages.md`, 2) are stored in
   `TaskInterests.unrecorded_answers`, a list of whole `Word`s, oldest

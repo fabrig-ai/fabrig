@@ -113,6 +113,7 @@ fn document(client: &Borrowed<'_>, number: u64) -> Option<Box<Task>> {
             | Body::Chip(_)
             | Body::Proposal(_)
             | Body::Escalation(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)

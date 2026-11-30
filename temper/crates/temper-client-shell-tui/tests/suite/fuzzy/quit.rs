@@ -252,7 +252,7 @@ fn me() -> w::Me {
     let mut me = records::frame_record();
     me.projects = piece(&project);
     me.retention = Duration::from_secs(1000);
-    me.needs = w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 };
+    me.needs = w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 };
     me.needs_total = 0;
     me.updates = w::Count { value: 0, limited: false };
     me

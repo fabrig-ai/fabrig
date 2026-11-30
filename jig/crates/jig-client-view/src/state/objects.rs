@@ -50,6 +50,7 @@ pub enum Body {
     Escalation(Box<jig_client::contract::Escalation>),
     /// A question.
     Question(Box<Question>),
+    Words(Box<jig_client::contract::Words>),
     /// Pending owner person work.
     PersonTask(Box<jig_client::contract::PersonTask>),
     /// A result.
@@ -261,7 +262,7 @@ impl Objects {
             Body::Escalation(value) => object.project = Some(value.task.project),
             Body::Proposal(proposal) => object.project = Some(proposal.project),
             Body::PersonTask(task) => object.project = task.project(),
-            Body::Chip(_) | Body::Question(_) | Body::Result(_) => {}
+            Body::Chip(_) | Body::Words(_) | Body::Question(_) | Body::Result(_) => {}
             Body::Note { project, .. } => object.project = Some(*project),
         }
         match body {
@@ -272,6 +273,7 @@ impl Objects {
                     Body::Chip(_)
                     | Body::Proposal(_)
                     | Body::Escalation(_)
+                    | Body::Words(_)
                     | Body::Question(_)
                     | Body::PersonTask(_)
                     | Body::Result(_)
@@ -283,6 +285,7 @@ impl Objects {
             | Body::Task(_)
             | Body::Proposal(_)
             | Body::Escalation(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)
@@ -455,6 +458,7 @@ pub fn stops_waiting(key: ObjectKey, outcome: &Outcome) -> bool {
         | crate::state::outcome::Route::Other => match key {
             ObjectKey::Proposal(_)
             | ObjectKey::Escalation(_)
+            | ObjectKey::Words { .. }
             | ObjectKey::Question { .. }
             | ObjectKey::PersonTask(_) => true,
             ObjectKey::Task(_) | ObjectKey::Result(_) | ObjectKey::Note { .. } => false,
@@ -583,6 +587,7 @@ pub(crate) fn document_read(key: ObjectKey) -> jig_client::contract::Read {
         ObjectKey::Task(task) => Read::Task { task },
         ObjectKey::Proposal(proposal) => Read::Proposal { proposal },
         ObjectKey::Escalation(task) => Read::Escalation { task },
+        ObjectKey::Words { task, message } => Read::Words { task, message },
         ObjectKey::Question { task, message } => Read::Question { task, message },
         ObjectKey::PersonTask(task) => Read::PersonTask { task },
         ObjectKey::Result(task) => Read::Result { task },
@@ -628,6 +633,7 @@ fn read_key(what: &jig_client::contract::Read) -> Option<ObjectKey> {
         Read::Task { task } => Some(ObjectKey::Task(*task)),
         Read::Proposal { proposal } => Some(ObjectKey::Proposal(*proposal)),
         Read::Escalation { task } => Some(ObjectKey::Escalation(*task)),
+        Read::Words { task, message } => Some(ObjectKey::Words { task: *task, message: *message }),
         Read::Question { task, message } => Some(ObjectKey::Question { task: *task, message: *message }),
         Read::PersonTask { task } => Some(ObjectKey::PersonTask(*task)),
         Read::Result { task } => Some(ObjectKey::Result(*task)),
@@ -777,6 +783,7 @@ pub(crate) fn read_card(
             | Body::Chip(_)
             | Body::Ended(_)
             | Body::Escalation(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)
@@ -848,6 +855,7 @@ pub(crate) fn ended_read(result: &jig_client::contract::ReadResult) -> Option<&j
             | ReadValue::Task(_)
             | ReadValue::Proposal(_)
             | ReadValue::Escalation(_)
+            | ReadValue::Words(_)
             | ReadValue::Question(_)
             | ReadValue::PersonTask(_)
             | ReadValue::Result(_)
@@ -882,6 +890,7 @@ fn read_body(key: ObjectKey, value: jig_client::contract::ReadValue) -> Option<B
         ReadValue::Task(task) => Some(Body::Task(task)),
         ReadValue::Proposal(proposal) => Some(Body::Proposal(proposal)),
         ReadValue::Escalation(value) => Some(Body::Escalation(value)),
+        ReadValue::Words(words) => Some(Body::Words(words)),
         ReadValue::Question(question) => Some(Body::Question(question)),
         ReadValue::PersonTask(task) => Some(Body::PersonTask(task)),
         ReadValue::Result(result) => Some(Body::Result(result)),
@@ -907,6 +916,7 @@ fn read_body(key: ObjectKey, value: jig_client::contract::ReadValue) -> Option<B
                 ObjectKey::Task(_)
                 | ObjectKey::Proposal(_)
                 | ObjectKey::Escalation(_)
+                | ObjectKey::Words { .. }
                 | ObjectKey::Question { .. }
                 | ObjectKey::PersonTask(_)
                 | ObjectKey::Result(_) => return None,
@@ -929,6 +939,7 @@ impl Body {
             | Self::Task(_)
             | Self::Proposal(_)
             | Self::Escalation(_)
+            | Self::Words(_)
             | Self::Question(_)
             | Self::PersonTask(_)
             | Self::Result(_)
@@ -942,6 +953,7 @@ impl Body {
             | Self::Task(_)
             | Self::Proposal(_)
             | Self::Escalation(_)
+            | Self::Words(_)
             | Self::Question(_)
             | Self::PersonTask(_)
             | Self::Result(_)
@@ -960,6 +972,7 @@ impl Body {
             Self::Proposal(proposal) => ObjectKey::Proposal(proposal.key),
 
             Self::Escalation(value) => ObjectKey::Escalation(value.task.chip.task),
+            Self::Words(words) => ObjectKey::Words { task: words.task, message: words.message },
             Self::Question(question) => ObjectKey::Question { task: question.task.task, message: question.message },
 
             Self::PersonTask(task) => ObjectKey::PersonTask(task.task.task),
@@ -988,6 +1001,7 @@ impl Body {
             Self::Escalation(_) => None,
             Self::Chip(_)
             | Self::Proposal(_)
+            | Self::Words(_)
             | Self::Question(_)
             | Self::PersonTask(_)
             | Self::Result(_)
@@ -1015,6 +1029,7 @@ impl Body {
             | Self::Proposal(_)
             | Self::PersonTask(_)
             | Self::Escalation(_)
+            | Self::Words(_)
             | Self::Note { .. } => None,
         }
     }
@@ -1075,6 +1090,7 @@ pub(crate) fn apply_contexts(domain: &mut crate::Ui, rows: List<Context>) {
                     | Body::Chip(_)
                     | Body::Task(_)
                     | Body::Proposal(_)
+                    | Body::Words(_)
                     | Body::Question(_)
                     | Body::Result(_)
                     | Body::Note { .. },

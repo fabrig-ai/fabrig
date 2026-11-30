@@ -25,6 +25,7 @@ fn selected(value: &c::ReadValue) -> &c::Proposal {
         | c::ReadValue::Turn(_)
         | c::ReadValue::Task(_)
         | c::ReadValue::Escalation(_)
+        | c::ReadValue::Words(_)
         | c::ReadValue::Question(_)
         | c::ReadValue::PersonTask(_)
         | c::ReadValue::Result(_)

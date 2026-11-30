@@ -58,6 +58,7 @@ pub(super) fn encode_verdict_choice(
 pub(super) fn encode_waited_for(value: jig_client::contract::WaitedFor, out: &mut Encoder, _budget: &mut super::Cut) {
     let value = &value;
     match value {
+        jig_client::contract::WaitedFor::Words => out.string(b"words"),
         jig_client::contract::WaitedFor::Question => out.string(b"question"),
         jig_client::contract::WaitedFor::Proposal => out.string(b"proposal"),
         jig_client::contract::WaitedFor::Escalation => out.string(b"escalation"),

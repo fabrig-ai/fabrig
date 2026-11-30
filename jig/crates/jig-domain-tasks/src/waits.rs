@@ -1112,6 +1112,7 @@ fn circle_cut(why: &Refusal) -> bool {
         Refusal::Account { .. }
         | Refusal::Grace
         | Refusal::Goals
+        | Refusal::Unread { .. }
         | Refusal::Unproposable
         | Refusal::PersonRevision { .. }
         | Refusal::ResourceUnavailable

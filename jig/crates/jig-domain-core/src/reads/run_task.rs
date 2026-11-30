@@ -355,6 +355,7 @@ mod tests {
             asked: tasks::Party::Task(1),
             line: 2,
             offer: None,
+            passed: None,
         };
         limits.tasks.inbox_messages = 2;
         row.questions = Box::new([credit.clone(), credit]);
@@ -412,6 +413,7 @@ mod tests {
             asked: tasks::Party::Task(1),
             line: 106,
             offer: None,
+            passed: None,
         }]);
         for phase in [
             tasks::Phase::Waiting,
@@ -547,6 +549,7 @@ mod tests {
             asked: tasks::Party::Task(1),
             line: 106,
             offer: None,
+            passed: None,
         };
         row.questions = Box::new([credit.clone(), tasks::QuestionCredit { number: 104, ..credit.clone() }]);
         let read =

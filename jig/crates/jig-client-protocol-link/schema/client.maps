@@ -256,6 +256,7 @@ enum Tracking = c::Tracking both ways
 record Amendment by hand
 record SeenResults
 record SeenConversation
+record SeenWords
 enum SeenThrough = c::SeenThrough both ways
 enum NoteScope by hand
 record PolicyEditRole by hand
@@ -364,6 +365,7 @@ record ReadTask
 record ReadProposal
 record ReadEscalation
 record ReadQuestion
+record ReadWords
 record ReadPersonTask
 record ReadResult
 record ReadEnded
@@ -452,6 +454,7 @@ record ObjectKeyTask stands for value
 record ObjectKeyProposal stands for value
 record ObjectKeyEscalation stands for value
 record ObjectKeyQuestion
+record ObjectKeyWords
 record ObjectKeyPersonTask stands for value
 record ObjectKeyResult stands for value
 record ObjectKeyNote
@@ -581,6 +584,7 @@ record NotePage by hand
 record EndedDelegate = c::EndedDelegate { at via s::wall }
 record EndedPage by hand
 record InboxObjectQuestion
+record InboxObjectWords
 record InboxObjectProposal
 record InboxObjectEscalation
 record InboxObjectTurn
@@ -643,6 +647,7 @@ record FundingOffer = c::FundingOffer
 record Proposal by hand
 record Escalation by hand
 record Question by hand
+record Words by hand
 # Check the result before its task link.
 record ShownResult by hand
 record PersonTask by hand

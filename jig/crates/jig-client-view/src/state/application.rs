@@ -59,6 +59,7 @@ pub(crate) fn show(
             }
             ObjectKey::Proposal(_)
             | ObjectKey::Escalation(_)
+            | ObjectKey::Words { .. }
             | ObjectKey::Question { .. }
             | ObjectKey::PersonTask(_)
             | ObjectKey::Result(_)
@@ -190,6 +191,7 @@ pub(crate) fn read_result(
                 ReadValue::Ended(document) => put(domain, env, key, Body::Ended(document), out, lent, true),
                 ReadValue::Proposal(document) => put(domain, env, key, Body::Proposal(document), out, lent, true),
                 ReadValue::Escalation(document) => put(domain, env, key, Body::Escalation(document), out, lent, true),
+                ReadValue::Words(document) => put(domain, env, key, Body::Words(document), out, lent, true),
                 ReadValue::Question(document) => put(domain, env, key, Body::Question(document), out, lent, true),
                 ReadValue::PersonTask(document) => put(domain, env, key, Body::PersonTask(document), out, lent, true),
                 ReadValue::Result(document) => put(domain, env, key, Body::Result(document), out, lent, true),
@@ -222,6 +224,7 @@ fn key(what: &Read) -> Option<ObjectKey> {
         Read::Task { task } => Some(ObjectKey::Task(*task)),
         Read::Proposal { proposal } => Some(ObjectKey::Proposal(*proposal)),
         Read::Escalation { task } => Some(ObjectKey::Escalation(*task)),
+        Read::Words { task, message } => Some(ObjectKey::Words { task: *task, message: *message }),
         Read::Question { task, message } => Some(ObjectKey::Question { task: *task, message: *message }),
         Read::PersonTask { task } => Some(ObjectKey::PersonTask(*task)),
         Read::Result { task } => Some(ObjectKey::Result(*task)),
@@ -271,7 +274,7 @@ pub(crate) fn put(
             let contract::ChipPhaseFacts { details, .. } = chip.details.as_ref();
             Some(details.project)
         }
-        Body::Ended(_) | Body::Question(_) | Body::Result(_) => object_project(domain, key, lent),
+        Body::Ended(_) | Body::Words(_) | Body::Question(_) | Body::Result(_) => object_project(domain, key, lent),
     };
     if (!retain && domain.objects.find(key).is_some()) || (retain && domain.objects.put(key, body)) {
         for part in parts.values.into_boxed() {
@@ -348,7 +351,7 @@ fn parts(body: &Body, limit: u32) -> Parts {
                 | None => {}
             }
         }
-        Body::Ended(_) | Body::Note { .. } => {}
+        Body::Ended(_) | Body::Words(_) | Body::Note { .. } => {}
     }
     parts
 }

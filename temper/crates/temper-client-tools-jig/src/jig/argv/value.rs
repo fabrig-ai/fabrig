@@ -167,6 +167,7 @@ pub fn decode(table: &[&Tool], kind: Kind, bounds: Bound, word: &[u8]) -> Option
         Kind::Turn => Value::Turn(turn(word)?),
         Kind::Cursor => Value::Cursor(hex(word)?),
         Kind::Group => Value::Group(match word {
+            b"words" => InboxGroup::Words,
             b"questions" => InboxGroup::Questions,
             b"proposals" => InboxGroup::Proposals,
             b"escalations" => InboxGroup::Escalations,
@@ -336,6 +337,7 @@ pub(crate) fn encode(table: &[&Tool], kind: Kind, value: &Value) -> Result<Box<[
         }
         Value::Cursor(bytes) => hexadecimal(bytes)?,
         Value::Group(group) => Box::from(match group {
+            InboxGroup::Words => b"words".as_slice(),
             InboxGroup::Questions => b"questions".as_slice(),
             InboxGroup::Proposals => b"proposals",
             InboxGroup::Escalations => b"escalations",

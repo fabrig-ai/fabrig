@@ -92,6 +92,7 @@ fn deadlines(first: TimerOwner) -> Harness {
                     at: h.env.wall,
                     hits: 1,
                     eligible: false,
+                    passed: None,
                 }]);
             }
             TimerOwner::Proposal => {
@@ -441,6 +442,7 @@ fn paced_news(h: &mut Harness, number: u64) -> Vec<Request> {
             at: h.env.wall,
             hits: 1,
             eligible: false,
+            passed: None,
         },
     })
 }

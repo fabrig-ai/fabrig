@@ -94,6 +94,7 @@ impl Inbox {
 
 fn card_value(card: Option<&contract::Card>) -> Option<ReadValue> {
     Some(match card? {
+        contract::Card::Words(value) => ReadValue::Words(value.clone()),
         contract::Card::Question(value) => ReadValue::Question(value.clone()),
         contract::Card::Proposal(value) => ReadValue::Proposal(value.clone()),
         contract::Card::Escalation(value) => ReadValue::Escalation(value.clone()),

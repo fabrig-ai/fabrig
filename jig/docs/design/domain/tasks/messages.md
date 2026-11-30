@@ -5,12 +5,12 @@
 | Message | From | Woken by default |
 |---|---|---|
 | a result: done, failed or cancelled | a delegate | the last of its delegates; any failure |
-| a question, expecting an answer | a delegate | yes |
+| a question, expecting an answer | a delegate; passed up to it (5) | yes |
 | an answer | its requester | yes |
 | a decision on its own proposal | the holder that decided | yes |
 | an amendment; a cancel's grace, asking it to finish (`changes.md`) | its requester, a task above it, or a party | yes |
 | a cancel | the same; the deployment, closing a conversation (../people/acts.md, 3) | always |
-| words | a party; a task holding a reference to it | a party's, yes; a task's, by policy |
+| words | a party; a task holding a reference to it; passed up to it (5) | a party's, yes; a task's, by policy |
 | news: a connector's event, classified | its subscriptions (4) | by policy |
 | a notice: a task it watches done or held, or no longer read by its tree's requester (4); a proposal passing through; a hold it waits for | its subscriptions; the core | by policy |
 | a notice: nothing left to await (`lifecycle.md`, 2) | the core | yes |
@@ -43,7 +43,8 @@ again when a run leaves one undecided only as 6 says.
     waiting, since news is a hint to read afresh; notices likewise; a new
     amendment with one still waiting; timers;
   - *refused at the sender's entrance:* words and questions, past the
-    bound: a party is told the inbox is full, an agent's tool call
+    bound of the inbox that admits them, their reader's where they pass
+    up (5): a party is told the inbox is full, an agent's tool call
     answers so.
 - **Questions outlive their reads.** The asked task keeps each question
   it heard and its first answer in its question positions
@@ -382,7 +383,7 @@ task holds fewer than it could, and no figure moves. The price is that
 a task that fills the room with its own subscriptions is refused an
 application's topic as any other, its route saying so.
 
-## 5. Who may message whom
+## 5. Who may message whom, and who reads it
 
 - **Along delegation:** a requester and its delegates, both ways.
 - **By reference:** a task may message any task it holds a reference to:
@@ -425,10 +426,101 @@ application's topic as any other, its route saying so.
   (../people/README.md, section 7), which its charter's authority allows, an
   entry of that party's inbox, whose answer reaches the conversation
   as that delegate's result.
-- **A gathering's questions:** a question a delegate asks its
-  requester that is a gathering goes to the gathering's requester,
-  where that is a person: an entry of their inbox, whose answer reaches
-  the delegate as its requester's answer (`gatherings.md`, section 4).
+- **Who reads, by its executor.** Whether a task can ever read words or
+  a question sent to it is its executor's to say, never its way's, its
+  template's or its name's. The other kinds it hears (1) answer its own
+  acts, change it, or are news it subscribed to, and stay its own.
+  - *An agent task* reads every kind a run of it can be offered (6): a
+    question, which is in front of every run (2), and words, unless
+    each of its runs is offered only its charter's parts and no part
+    names `words`.
+  - *A procedure* reads what its connector declares it takes, per
+    procedure (`../connectors-procedures.md`, 1.1): words, questions,
+    both or neither. One its connector declares nothing of takes both,
+    as every procedure's step is handed its task's inbox. The core
+    declares its own two, the recurring procedure and the gathering,
+    which no step reads (`README.md`, section 5), to take neither.
+  - *A job* reads neither: it asks nothing (`../model.md`, 3.2).
+  - *A person task* reads both, through its person's inbox: what it
+    holds is an entry of its taker's inbox while one holds it, else of
+    its addressee's, a person's or each holder's of a role
+    (`../people/README.md`, sections 5 and 7).
+- **A message for a task that can never read it passes up** its
+  requester chain, in the decision that admits it, at its sender's
+  entrance. Words or a question a task sends to one that reads none of
+  its kind goes to its **reader**: the first task above the one it was
+  addressed to that reads that kind, or, past the chain's last task,
+  the person who requested that task, who reads both through their
+  inbox. The tasks it passes hear nothing of it. It is admitted at its
+  reader as any arrival of its kind would be (*Room*, below), and:
+  - *it keeps its sender and its words,* marked passed, naming the task
+    it was addressed to;
+  - *at a task,* it waits in that task's inbox, and is read and wakes
+    it as any message of its kind from a task it holds no reference to
+    would; its runs see the mark. A question there is asked of that
+    task, which answers it in the answer form, its answer reaching the
+    asker as from the task it asked;
+  - *at a person,* it is held at the chain's last task, the one they
+    requested, and is an entry of their inbox (`../people/README.md`,
+    section 5): a question as one asked of them, answered there, its
+    answer reaching the asker as from the task it asked; words as words
+    for them, until they mark them read (`../people/acts.md`, 1). Words
+    held for a person are theirs: they wake nothing, no run or step of
+    the task holding them is offered them, and no fence takes them;
+  - *its sender hears where it went:* a run's call is answered with its
+    reader, a task's number or a person's, and the task it was
+    addressed to; a procedure's step is told so with what the step made
+    (`../connectors-procedures.md`, 1.3). A message its addressee reads
+    is answered as before.
+- **Nothing above reads it: refused.** Where the chain reaches the
+  deployment, a task with no requester above it, or the message's
+  sender itself, it has no reader: it is refused at its sender's
+  entrance, `Unread`, naming the task it was addressed to and saying
+  that nothing above that task reads its kind, and nothing of it is
+  committed. A procedure's step is refused whole, as for any message it
+  fails.
+- **Room.** Its reader admits it within its own bounds, as any arrival
+  of its kind (2): words past the inbox's messages or bytes, and a
+  question past its unanswered questions or with no room in its asker's
+  inbox for the answer, are refused at the sender's entrance as that
+  inbox full, naming it, and a reader with a full inbox is not passed
+  over. A person's inbox has no room of its own, since what waits for
+  them is derived from tasks: what is held for them counts in the inbox
+  of the task holding it.
+- **Found once.** The reader is found in the admitting decision, from
+  the tree as it stands then; an admitted message stays where it was
+  admitted, whatever moves after.
+- **Already stranded.** Words that a task that reads none held before
+  this rule stay in its inbox as they were, and nothing shows them:
+  only a message this rule passes carries the mark. Words a person task
+  holds are its person's, read through their inbox, from the first build
+  that shows them.
+- **Kept in the store** with the word: its mark, an added `droppable`
+  member read as none, naming the task it was addressed to and whether
+  it is held for its holding task's requesting person
+  (`../../protocol/store/records.md`, 1). A build before it drops the
+  mark: a passed word then reads as its sender's to the task holding
+  it.
+- **A party's words are not passed.** A party's `Message` reaches only
+  a task its act offers, an agent's; to any other it is refused at
+  admission as not offered (`../people/acts.md`, 1), and nothing of it
+  waits anywhere. The party chose the task from what they see, so the
+  refusal tells them at once.
+- **The chain entries walk.** Proposals and escalations pass up the
+  same chain, to the nearest task above that decides them, then the
+  requesting person, then the project's role (`proposals.md`, 3). They
+  stop elsewhere, since deciding is not reading: a conversation and a
+  kept task read but decide nothing, and a task whose authority doesn't
+  cover a decision still reads. Nor do they end with nobody: a decision
+  is someone's to make, so it waits for the project's role, while words
+  and a question ask no decision, and their sender, told that nothing
+  reads them, may act otherwise.
+- **Why:** on 2026-11-29 a goal on dev.fabrig.ai sent its requester, a
+  milestone, words saying that its landing waited on an answer. They
+  were admitted to the milestone's inbox, which nothing reads, and the
+  goal was told they were sent. Only a question to a gathering had a
+  way out, by a rule of its own; the user asked for one rule, knowing
+  no way, template or kind (2026-11-30).
 
 ## 6. Why a run runs, and what it is offered
 
@@ -554,3 +646,15 @@ those parts are for.
 - **The set,** as the store keeps it, is bits: bit 0 for `first`, then
   bits 1 to 13 for the kinds that choose parts, in the order above; no
   other bit is set (`../../protocol/store/records.md`).
+
+## 7. Open questions
+
+- **A procedure its connector declares nothing of** takes words and
+  questions (5), as every procedure's step was handed its task's inbox,
+  and some relay what they hear (temper's change procedure,
+  `temper/docs/design/domain/forge/change/questions.md`, 1). One whose
+  steps read neither, such as one reading its delegates' results alone,
+  keeps what is sent to it until its connector declares so. Whether an
+  undeclared procedure should take neither instead is undecided: it
+  would pass such messages up with no declaration, and change every
+  procedure that reads them until it declares.

@@ -52,7 +52,16 @@ fn reasons_classify_every_kind_and_its_offering() {
         (M::FinishRequested { revision: 1 }, Party::Task(SOURCE), R::EMPTY, true, true),
     ] {
         assert_eq!(R::of(&kind), bit, "{kind:?}: reason");
-        let word = Word { number: MESSAGE, from, kind, words: Box::new([]), at: Wall::EPOCH, hits: 1, eligible: false };
+        let word = Word {
+            number: MESSAGE,
+            from,
+            kind,
+            words: Box::new([]),
+            at: Wall::EPOCH,
+            hits: 1,
+            eligible: false,
+            passed: None,
+        };
         assert_eq!(offered(&word, R::EMPTY), empty, "{:?} from {from:?}: empty offering", word.kind);
         assert_eq!(offered(&word, bit), own, "{:?} from {from:?}: own offering", word.kind);
     }

@@ -103,6 +103,7 @@ fn working_set(domain: &mut Ui, env: &Env<crate::Config>, out: &mut Queue<Reques
             }
             jig_client::contract::ObjectKey::Proposal(_)
             | jig_client::contract::ObjectKey::Escalation(_)
+            | jig_client::contract::ObjectKey::Words { .. }
             | jig_client::contract::ObjectKey::Question { .. }
             | jig_client::contract::ObjectKey::PersonTask(_)
             | jig_client::contract::ObjectKey::Note { .. } => {}

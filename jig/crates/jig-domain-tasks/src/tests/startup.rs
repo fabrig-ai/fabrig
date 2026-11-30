@@ -73,6 +73,7 @@ fn delegate_with_person_word(kind: crate::MessageKind) -> Harness {
         at: source.env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     }]);
     source
 }

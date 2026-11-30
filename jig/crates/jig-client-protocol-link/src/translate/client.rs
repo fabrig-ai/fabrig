@@ -249,9 +249,21 @@ pub(crate) fn row_part_to_domain(record: w::RowPart) -> Result<c::RowPart, w::Pr
     })
 }
 
+pub(crate) fn words_to_domain(record: w::Words, limits: &Limits) -> Result<c::Words, w::Problem> {
+    Ok(c::Words {
+        task: record.task,
+        message: record.message,
+        addressed: record.addressed,
+        from: facts::requester(&record.from),
+        at: skein_lib::Wall::from_nanos(record.at),
+        words: document_text_to_domain(record.words, limits)?,
+    })
+}
+
 pub(crate) fn card_to_domain(record: w::Card, limits: &Limits) -> Result<c::Card, w::Problem> {
     use super::pages;
     Ok(match record {
+        w::Card::Words(value) => c::Card::Words(Box::new(words_to_domain(*value, limits)?)),
         w::Card::Question(value) => c::Card::Question(Box::new(pages::question_fields(&value, limits)?)),
         w::Card::Proposal(value) => c::Card::Proposal(Box::new(pages::proposal_fields(&value, limits)?)),
         w::Card::Escalation(value) => c::Card::Escalation(Box::new(pages::escalation_from_record(*value, limits)?)),

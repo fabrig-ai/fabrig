@@ -120,6 +120,7 @@ impl Card {
             | ObjectKey::Escalation(task)
             | ObjectKey::PersonTask(task)
             | ObjectKey::Result(task)
+            | ObjectKey::Words { task, .. }
             | ObjectKey::Question { task, .. } => Some(task),
         }
     }
@@ -797,7 +798,11 @@ impl Inbox {
     #[expect(clippy::disallowed_methods, reason = "Home's contract exposes a filtered iterator over the inbox's cards")]
     pub fn needs(&self) -> impl Iterator<Item = &Card> {
         self.cards.iter().filter(|card| match card.group {
-            InboxGroup::Proposals | InboxGroup::Questions | InboxGroup::Escalations | InboxGroup::PersonTasks => true,
+            InboxGroup::Words
+            | InboxGroup::Proposals
+            | InboxGroup::Questions
+            | InboxGroup::Escalations
+            | InboxGroup::PersonTasks => true,
             InboxGroup::Results | InboxGroup::Replies => false,
         })
     }
@@ -826,6 +831,7 @@ fn object_read(object: ObjectKey) -> Option<Read> {
         ObjectKey::Task(task) => Read::Task { task },
         ObjectKey::Proposal(proposal) => Read::Proposal { proposal },
         ObjectKey::Escalation(task) => Read::Escalation { task },
+        ObjectKey::Words { task, message } => Read::Words { task, message },
         ObjectKey::Question { task, message } => Read::Question { task, message },
         ObjectKey::PersonTask(task) => Read::PersonTask { task },
         ObjectKey::Result(task) => Read::Result { task },

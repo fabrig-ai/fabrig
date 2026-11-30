@@ -98,6 +98,7 @@ fn decided(value: &w::Ended, out: &mut Text) -> Result<(), w::Problem> {
         w::ObjectKey::Proposal(value) => &value.value,
         w::ObjectKey::Task(_)
         | w::ObjectKey::Escalation(_)
+        | w::ObjectKey::Words(_)
         | w::ObjectKey::Question(_)
         | w::ObjectKey::PersonTask(_)
         | w::ObjectKey::Result(_)

@@ -240,6 +240,7 @@ impl SeenFence {
         }));
         for record in records {
             match seen {
+                people::Seen::Words { .. } => {}
                 people::Seen::Results { .. } => {
                     if let core::Record::People(people::Stored::ReadResults { party, through }) = record
                         && *party == person
@@ -267,6 +268,7 @@ impl SeenFence {
         // write nothing. Ended marks always save max(old, wanted), even if
         // forgetting erases that position in the same commit.
         let position = match seen {
+            people::Seen::Words { .. } => None,
             people::Seen::Results { through } => (through > current).then_some(seen),
             people::Seen::Conversation { task, through } => (ended || through > current)
                 .then_some(people::Seen::Conversation { task, through: current.max(through) }),
@@ -667,6 +669,7 @@ impl Observer {
                 let Some(position) = fence.position else { continue };
                 for write in &pending.writes {
                     let moves_position = match position {
+                        people::Seen::Words { .. } => false,
                         people::Seen::Results { through } => matches!(write,
                             Write::Save(core::Record::People(people::Stored::ReadResults { party, through: written }))
                                 if party == person && *written == through

@@ -1627,7 +1627,8 @@ fn reference_person_escalation(world: &mut PersonWorld, goal: &engine::Assignmen
         r#"{{"target":{change},"form":"question","words":"Choose 1: keep the design, or 2: widen it. Recommend 1."}}"#
     );
     let call = person_tool(&producer, 71, b"message", input.as_bytes());
-    let engine::CallAnswer::Sent { message, deferred: false } = world.scripted_call(&producer, 71, call.tool) else {
+    let engine::CallAnswer::Sent { message, deferred: false, .. } = world.scripted_call(&producer, 71, call.tool)
+    else {
         panic!("producer asks")
     };
     person_park(world, &producer);
