@@ -512,9 +512,8 @@ fn the_patch_queue_is_reserved_once_at_start() {
 
 #[test]
 fn a_flow_or_path_draws_on_temper_page_and_keeps_its_fallback() {
+    use skein_ui_fixtures::{HOW_HELLO_WORKS, HOW_HELLO_WORKS_640_SVG};
     use temper_client_view::paths::{self, Mark, Stop};
-    const CASE: &[u8] = include_bytes!("../../../../skein/docs/design/draft/diagrams/how-hello-works.md");
-    const SVG: &str = include_str!("../../../../skein/docs/design/draft/diagrams/how-hello-works.640.svg");
     const FALLBACK: &str = "Design draft, you write it; then Goal, you start it; then Checked changes, CI and a review; then main, the merge queue.";
     let stops = [
         Stop { mark: Mark::Person, words: b"you ask", needed: false, over: b"" },
@@ -535,7 +534,7 @@ fn a_flow_or_path_draws_on_temper_page_and_keeps_its_fallback() {
         builder.open(Role::Page);
         builder.open(Role::Main);
         if flow {
-            skein_ui::markdown::read(CASE, 1, &mut builder);
+            skein_ui::markdown::read(HOW_HELLO_WORKS, 1, &mut builder);
         } else {
             paths::path(&mut builder, b"The way a change goes", &stops, None).expect("bounded path");
         }
@@ -559,7 +558,10 @@ fn a_flow_or_path_draws_on_temper_page_and_keeps_its_fallback() {
             assert_eq!(html.contains("data-drawn="), !flow || width == 640);
             if flow {
                 if width == 640 {
-                    assert!(html.contains(SVG.strip_suffix('\n').expect("case's final newline")), "{html}");
+                    assert!(
+                        html.contains(HOW_HELLO_WORKS_640_SVG.strip_suffix('\n').expect("case's final newline")),
+                        "{html}"
+                    );
                 }
                 assert!(html.contains(FALLBACK), "flow fallback at width {width}: {html}");
             } else {

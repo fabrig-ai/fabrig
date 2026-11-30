@@ -9,9 +9,8 @@ jig/tests/codec-families.rs 16
 skein-browser-world 1
 skein-fake-peers 5
 skein-tls-kit 9
-skein-ui 5
-skein-ui-text 4
-skein-ui-web 9
+skein-ui-bundle 1
+skein-ui-example-view-codec 1
 smith-agent-document 3
 smith-bench 45
 smith-bench-fixtures 10
@@ -28,7 +27,6 @@ temper-client-bundle 1
 temper-client-gallery-tool 1
 temper-client-journeys-tool 3
 temper-client-shell-tui 1
-temper-client-shell-web 2
 temper-client-tools 7
 temper-client-walk-lines 1
 temper-client-walk-tool 1

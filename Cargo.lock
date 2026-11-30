@@ -4335,6 +4335,7 @@ name = "skein-ui"
 version = "0.0.0"
 dependencies = [
  "skein-lib",
+ "skein-ui-fixtures",
 ]
 
 [[package]]
@@ -4401,6 +4402,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "skein-ui-fixtures"
+version = "0.0.0"
+
+[[package]]
 name = "skein-ui-screen"
 version = "0.0.0"
 dependencies = [
@@ -4447,6 +4452,7 @@ dependencies = [
  "skein-io",
  "skein-lib",
  "skein-ui",
+ "skein-ui-fixtures",
 ]
 
 [[package]]
@@ -4468,6 +4474,7 @@ dependencies = [
  "js-sys",
  "skein-lib",
  "skein-ui",
+ "skein-ui-fixtures",
  "wasm-bindgen",
  "web-sys",
 ]
@@ -6440,6 +6447,7 @@ dependencies = [
  "skein-lib",
  "skein-scratch",
  "skein-ui",
+ "skein-ui-fixtures",
  "skein-ui-web",
  "skein-world",
  "temper-client-domain",

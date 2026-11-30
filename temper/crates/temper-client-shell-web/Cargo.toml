@@ -44,6 +44,7 @@ disallowed_macros = "deny"
 disallowed_methods = "deny"
 
 [dev-dependencies]
+skein-ui-fixtures.workspace = true
 skein-scratch.workspace = true
 skein-world.workspace = true
 jig-client-protocol-link.workspace = true
