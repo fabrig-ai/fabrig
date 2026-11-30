@@ -417,35 +417,32 @@ pub fn retarget_pull(
 /// # Errors
 /// Refuses a tree or object store past the fixture's limits.
 pub fn root_commit(domain: &mut Domain, config: &Config, files: Box<[File]>) -> Result<u64, Error> {
-    let tree = git::tree(&config.limits, files)?;
-    domain.store(Object {
-        time: domain.wall.as_secs(),
-        parent: None,
-        merge_parent: None,
-        tree,
-        message: Box::new([]),
-        author: None,
-        committer: None,
-    })
+    commit_tree(domain, config, None, None, files, b"")
 }
 
 /// Git's commit-tree stores even an unchanged tree, without moving a branch.
+/// No parent makes a root; a merge needs a first parent.
 pub fn commit_tree(
     domain: &mut Domain,
     config: &Config,
-    parent: u64,
+    parent: Option<u64>,
     merging: Option<u64>,
     files: Box<[File]>,
     message: &[u8],
 ) -> Result<u64, Error> {
-    if !domain.commits.contains_key(&parent) || !domain.commits.contains_key(&merging.unwrap_or(parent)) {
+    if parent.is_none() && merging.is_some() {
         return Err(Error::Missing(What::Commit));
+    }
+    for commit in parent.into_iter().chain(merging) {
+        if !domain.commits.contains_key(&commit) {
+            return Err(Error::Missing(What::Commit));
+        }
     }
     let tree = git::tree(&config.limits, files)?;
     fits(message, message_limit(&config.limits)?)?;
     domain.store(Object {
         time: domain.wall.as_secs(),
-        parent: Some(parent),
+        parent,
         merge_parent: merging,
         tree,
         message: copy_of(message),

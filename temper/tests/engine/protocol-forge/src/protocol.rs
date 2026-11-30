@@ -440,7 +440,7 @@ impl Protocol {
         forge::commit_tree(
             &mut self.joint.domain,
             &self.joint.fake_env.limits,
-            parent,
+            Some(parent),
             None,
             files.into_boxed_slice(),
             b"delivery",

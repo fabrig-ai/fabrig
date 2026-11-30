@@ -24,7 +24,7 @@ python3 -I -B tools/citations/test_citations.py
 - Both read committed trees through `git archive`: commit before checking.
 - **What is read:** every tree's `docs/`, the Markdown under `temper/crates/temper-docs/` (temper's
   help pages and reference example, which that crate compiles in and exports:
-  `temper/docs/design/draft/own-files.md`, 3.2) and `temper/crates/temper-qa-tool/setups/`
+  `temper/docs/design/draft/archive/own-files.md`, 3.2) and `temper/crates/temper-qa-tool/setups/`
   (`temper/docs/design/testing/qa/kinds.md`, 7), the root `DESIGN.md`, Markdown under `tools/`,
   every `AGENTS.md` and `CLAUDE.md`, and the comments of `.rs .py .sh .toml .js` files.
   Paths may lead up any number of directories (`../../a.md`);

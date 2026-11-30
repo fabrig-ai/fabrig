@@ -13,7 +13,7 @@ const SECOND: u64 = 2;
 fn tree() -> Box<[api::File]> {
     Box::new([api::File { path: boxed(b"\xff\0path"), content: boxed(b"\xfe\0content") }])
 }
-fn calls() -> [Call; 14] {
+fn calls() -> [Call; 15] {
     [
         Call::Clone { repository: boxed(b"org/repo") },
         Call::Fetch { repository: boxed(b"org/repo"), want: api::Want::Default },
@@ -26,8 +26,9 @@ fn calls() -> [Call; 14] {
         Call::Objects { commits: Box::new([FIRST, SECOND]) },
         Call::Commit { parent: FIRST, tree: tree(), message: boxed(b"\xffmessage") },
         Call::Merge { parent: FIRST, merge_parent: SECOND, tree: tree(), message: boxed(b"\xffmessage") },
-        Call::CommitTree { parent: FIRST, merging: Some(SECOND), tree: tree(), message: boxed(b"\xffmessage") },
-        Call::CommitTree { parent: FIRST, merging: None, tree: tree(), message: boxed(b"\xffmessage") },
+        Call::CommitTree { parent: Some(FIRST), merging: Some(SECOND), tree: tree(), message: boxed(b"\xffmessage") },
+        Call::CommitTree { parent: Some(FIRST), merging: None, tree: tree(), message: boxed(b"\xffmessage") },
+        Call::CommitTree { parent: None, merging: None, tree: tree(), message: boxed(b"\xffmessage") },
         Call::Ancestor { ancestor: FIRST, commit: SECOND },
     ]
 }
@@ -271,7 +272,12 @@ fn maximal_tree() -> (Call, Answer) {
     let tree = files.into_boxed();
     let message = repeated(domain.title_bytes.saturating_add(domain.body_bytes).saturating_add(2), 0xff);
     (
-        Call::CommitTree { parent: u64::MAX, merging: Some(u64::MAX), tree: tree.clone(), message: message.clone() },
+        Call::CommitTree {
+            parent: Some(u64::MAX),
+            merging: Some(u64::MAX),
+            tree: tree.clone(),
+            message: message.clone(),
+        },
         Answer::Objects {
             objects: Box::new([git::Object {
                 commit: u64::MAX,
@@ -364,7 +370,7 @@ fn git_branch_moves_share_the_domain() {
     let mut h = fixtures::Harness::new(fixtures::config());
     let rows = [
         (
-            Call::CommitTree { parent: FIRST, merging: None, tree: tree(), message: boxed(b"\xffmessage") },
+            Call::CommitTree { parent: Some(FIRST), merging: None, tree: tree(), message: boxed(b"\xffmessage") },
             Answer::Stored(Some(SECOND)),
         ),
         (
@@ -398,7 +404,7 @@ fn git_branch_moves_share_the_domain() {
 fn git_push_with_lease_checks_the_head_before_uploading_a_rewind() {
     let mut h = fixtures::Harness::new(fixtures::config());
     for message in [b"old".as_slice(), b"replacement"] {
-        ask(&mut h, &Call::CommitTree { parent: FIRST, merging: None, tree: tree(), message: boxed(message) });
+        ask(&mut h, &Call::CommitTree { parent: Some(FIRST), merging: None, tree: tree(), message: boxed(message) });
     }
     let Answer::Stored(Some(replacement)) = answer(&h, Name::CommitTree) else { panic!("stored replacement") };
     ask(&mut h, &Call::PushNew { repository: boxed(b"org/repo"), branch: boxed(b"work"), commit: SECOND });
@@ -426,7 +432,7 @@ fn git_push_with_lease_checks_the_head_before_uploading_a_rewind() {
 fn git_push_new_uploads_and_reports_the_atomic_existing_head() {
     let mut h = fixtures::Harness::new(fixtures::config());
     assert!(Name::PushNew.repository() && Name::PushNew.writes());
-    let commit = Call::CommitTree { parent: FIRST, merging: None, tree: tree(), message: boxed(b"candidate") };
+    let commit = Call::CommitTree { parent: Some(FIRST), merging: None, tree: tree(), message: boxed(b"candidate") };
     ask(&mut h, &commit);
     let Answer::Stored(Some(candidate)) = answer(&h, commit.name()) else { panic!("stored candidate") };
     let call = Call::PushNew { repository: boxed(b"org/repo"), branch: boxed(b"landing"), commit: candidate };
@@ -437,7 +443,7 @@ fn git_push_new_uploads_and_reports_the_atomic_existing_head() {
     assert_eq!(answer(&h, Name::PushNew), Answer::PushNew { existing: None });
     ask(&mut h, &call);
     assert_eq!(answer(&h, Name::PushNew), Answer::PushNew { existing: Some(candidate) });
-    let other = Call::CommitTree { parent: candidate, merging: None, tree: tree(), message: boxed(b"another") };
+    let other = Call::CommitTree { parent: Some(candidate), merging: None, tree: tree(), message: boxed(b"another") };
     ask(&mut h, &other);
     let Answer::Stored(Some(other)) = answer(&h, other.name()) else { panic!("stored other") };
     let call = Call::PushNew { repository: boxed(b"org/repo"), branch: boxed(b"landing"), commit: other };
@@ -460,7 +466,7 @@ fn route_calls() -> [Call; 10] {
         Call::Objects { commits: Box::new([1]) },
         Call::Commit { parent: 1, tree: tree(), message: boxed(b"changed") },
         Call::Merge { parent: 1, merge_parent: 1, tree: Box::new([]), message: boxed(b"merge") },
-        Call::CommitTree { parent: 1, merging: None, tree: Box::new([]), message: boxed(b"commit-tree") },
+        Call::CommitTree { parent: Some(1), merging: None, tree: Box::new([]), message: boxed(b"commit-tree") },
         Call::Ancestor { ancestor: 1, commit: 1 },
     ]
 }
@@ -753,13 +759,13 @@ fn git_store_missing_and_oversize_table() {
         (Call::Objects { commits: Box::new([99]) }, 404),
         (Call::Commit { parent: 99, tree: tree(), message: boxed(b"") }, 404),
         (Call::Merge { parent: 1, merge_parent: 99, tree: Box::new([]), message: boxed(b"") }, 404),
-        (Call::CommitTree { parent: 99, merging: None, tree: Box::new([]), message: boxed(b"") }, 404),
+        (Call::CommitTree { parent: Some(99), merging: None, tree: Box::new([]), message: boxed(b"") }, 404),
         (Call::Ancestor { ancestor: 99, commit: 1 }, 404),
         (Call::Ancestor { ancestor: 1, commit: 99 }, 404),
         (Call::Commit { parent: 1, tree: large.clone(), message: boxed(b"") }, 413),
         (Call::Merge { parent: 1, merge_parent: 1, tree: longpath, message: boxed(b"") }, 413),
-        (Call::CommitTree { parent: 1, merging: None, tree: large, message: boxed(b"") }, 413),
-        (Call::CommitTree { parent: 1, merging: None, tree: tree(), message: repeated(1091, 0xff) }, 413),
+        (Call::CommitTree { parent: Some(1), merging: None, tree: large, message: boxed(b"") }, 413),
+        (Call::CommitTree { parent: Some(1), merging: None, tree: tree(), message: repeated(1091, 0xff) }, 413),
     ];
     for (call, status) in rows {
         let mut h = fixtures::Harness::new(fixtures::config());
@@ -783,7 +789,7 @@ fn git_store_unchanged_merge_and_full_table() {
             Answer::Stored(Some(2)),
         ),
         (
-            Call::CommitTree { parent: 1, merging: None, tree: Box::new([]), message: boxed(b"same") },
+            Call::CommitTree { parent: Some(1), merging: None, tree: Box::new([]), message: boxed(b"same") },
             Answer::Stored(Some(3)),
         ),
     ] {
@@ -791,12 +797,12 @@ fn git_store_unchanged_merge_and_full_table() {
         assert_eq!(answer(&h, call.name()), want);
     }
     for _ in 3..h.fake_env.limits.limits.commits {
-        domain::commit_tree(&mut h.domain, &h.fake_env.limits, 1, None, Box::new([]), b"").expect("fill store");
+        domain::commit_tree(&mut h.domain, &h.fake_env.limits, Some(1), None, Box::new([]), b"").expect("fill store");
     }
     for call in [
         Call::Commit { parent: 1, tree: tree(), message: boxed(b"") },
         Call::Merge { parent: 1, merge_parent: 1, tree: Box::new([]), message: boxed(b"") },
-        Call::CommitTree { parent: 1, merging: None, tree: Box::new([]), message: boxed(b"") },
+        Call::CommitTree { parent: Some(1), merging: None, tree: Box::new([]), message: boxed(b"") },
     ] {
         ask(&mut h, &call);
         assert_eq!(h.status(), 507);
@@ -806,7 +812,8 @@ fn git_store_unchanged_merge_and_full_table() {
 fn history(h: &mut fixtures::Harness) {
     use skein_fake_forge_domain as domain;
     for (parent, merge) in [(1, None), (1, None), (2, Some(3)), (4, None), (5, Some(3))] {
-        domain::commit_tree(&mut h.domain, &h.fake_env.limits, parent, merge, Box::new([]), b"").expect("history");
+        domain::commit_tree(&mut h.domain, &h.fake_env.limits, Some(parent), merge, Box::new([]), b"")
+            .expect("history");
     }
 }
 fn ids(answer: Answer) -> (Box<[u64]>, Box<[u64]>) {
@@ -1089,6 +1096,37 @@ fn git_ancestor_reads_both_parents_and_answers_false() {
 }
 
 #[test]
+fn git_commit_tree_without_a_parent_stores_a_root() {
+    let mut h = fixtures::Harness::new(fixtures::config());
+    let path = b"/.fake/git/commit-tree";
+    ask_raw(&mut h, b"POST", path, br#"{"tree":[],"message":"","merging":1}"#, None);
+    assert_eq!(h.status(), 422, "a merge needs a first parent");
+    ask_raw(
+        &mut h,
+        b"POST",
+        path,
+        br#"{"tree":[{"path":"cGxhbi5tZA==","content":"bm90ZQo="}],"message":"c2F2ZQo="}"#,
+        None,
+    );
+    assert_eq!(h.status(), 200, "a root needs no parent");
+    assert_eq!(answer(&h, Name::CommitTree), Answer::Stored(Some(SECOND)));
+    ask(&mut h, &Call::Objects { commits: Box::new([SECOND]) });
+    assert_eq!(
+        answer(&h, Name::Objects),
+        Answer::Objects {
+            objects: Box::new([git::Object {
+                commit: SECOND,
+                parent: None,
+                merge_parent: None,
+                tree: Box::new([api::File { path: boxed(b"plan.md"), content: boxed(b"note\n") }]),
+                message: boxed(b"save\n"),
+            }]),
+            graph: Box::new([]),
+        }
+    );
+}
+
+#[test]
 fn forgejo_fake_git_round_trips_a_leased_documents_ref() {
     use skein_forge::forgejo::{
         client,
@@ -1105,7 +1143,7 @@ fn forgejo_fake_git_round_trips_a_leased_documents_ref() {
         ask(
             &mut h,
             &Call::CommitTree {
-                parent,
+                parent: Some(parent),
                 merging: None,
                 tree: Box::new([api::File { path: boxed(b"plan.md"), content: boxed(b"plan bytes") }]),
                 message: boxed(b"document save\n"),

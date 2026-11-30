@@ -941,9 +941,15 @@ fn seed_taskless_turn(world: &mut World, changes: &[forge_top::ChangeRow; 2], ti
         let files = forge_world::landings::stack_files(&world.fake, parent, head, world.fake_env.limits.limits.commits);
         let combine = if index == 0 { landing::Combine::Merge } else { landing::Combine::Squash };
         let merge_parent = (combine == landing::Combine::Merge).then_some(head);
-        *prefix =
-            fake::commit_tree(&mut world.fake, &world.fake_env.limits, parent, merge_parent, files, b"Prepared prefix")
-                .expect("prepared prefix");
+        *prefix = fake::commit_tree(
+            &mut world.fake,
+            &world.fake_env.limits,
+            Some(parent),
+            merge_parent,
+            files,
+            b"Prepared prefix",
+        )
+        .expect("prepared prefix");
         parent = *prefix;
         member.base = Some(translate::commit(base));
         member.head = Some(translate::commit(head));

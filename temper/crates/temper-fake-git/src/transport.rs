@@ -92,11 +92,20 @@ impl Typed {
         self.user.is_some()
     }
     pub fn commit_tree(&mut self, parent: u64, merging: Option<u64>, tree: Tree, message: &[u8]) -> u64 {
+        self.store_tree(Some(parent), merging, tree, message).expect("scenario commit room")
+    }
+    fn store_tree(
+        &mut self,
+        parent: Option<u64>,
+        merging: Option<u64>,
+        tree: Tree,
+        message: &[u8],
+    ) -> Result<u64, api::Error> {
         let mut forge = self.forge.borrow_mut();
         let config = forge.config.clone();
         let files =
             tree.into_iter().map(|(path, content)| api::File { path: path.into(), content: content.into() }).collect();
-        domain::commit_tree(&mut forge.domain, &config, parent, merging, files, message).expect("scenario commit room")
+        domain::commit_tree(&mut forge.domain, &config, parent, merging, files, message)
     }
     fn call(&mut self, remote: &[u8], operation: api::Git) -> Result<api::Answer, Fault> {
         self.call_raw(remote, operation).map_err(fault)
@@ -326,14 +335,7 @@ impl crate::counts::Remote for Typed {
     }
 
     fn commit_documents(&mut self, parent: Option<u64>, tree: Tree, title: &[u8]) -> Option<u64> {
-        if let Some(parent) = parent {
-            return Some(self.commit_tree(parent, None, tree, title));
-        }
-        let files =
-            tree.into_iter().map(|(path, content)| api::File { path: path.into(), content: content.into() }).collect();
-        let mut forge = self.forge.borrow_mut();
-        let config = forge.config.clone();
-        domain::root_commit(&mut forge.domain, &config, files).ok()
+        self.store_tree(parent, None, tree, title).ok()
     }
 
     fn fetch_counts(&mut self, remote: &[u8]) -> Result<Option<u64>, Fault> {

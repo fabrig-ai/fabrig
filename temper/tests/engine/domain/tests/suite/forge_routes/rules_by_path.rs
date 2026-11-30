@@ -100,7 +100,7 @@ fn publish(world: &mut World, producer: &engine::Assignment, path: Option<&[u8]>
     let head = if let Some(path) = path {
         world.worker_commit(base, path, b"added")
     } else {
-        fake::commit_tree(&mut world.fake, &world.fake_env.limits, base, None, Box::new([]), b"Empty change")
+        fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(base), None, Box::new([]), b"Empty change")
             .expect("empty commit on the empty main tree")
     };
     world.run_push(producer, &branch, head, 2);

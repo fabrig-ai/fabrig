@@ -63,7 +63,7 @@ fn a_resolution_with_slow_files_starts_with_deadline_notices() {
             content: b"branch change".as_slice().into(),
         })
         .collect();
-    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, 1, None, files, b"Many files")
+    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(1), None, files, b"Many files")
         .expect("twelve changed files");
     assert!(matches!(
         world.external(2, raw::Op::Git(raw::Git::Push { branch: branch.clone(), commit: head, expected: Some(1) })),
