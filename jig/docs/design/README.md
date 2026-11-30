@@ -162,10 +162,13 @@ application root    routing between its children, translation; its store, channe
   the compiler lists what the application must decide.
 - **What the core never knows:** any connector's types, the application's
   records, and any wire format.
-- **An escape hatch.** The core's children are public crates. An
-  application may compose them without the core. If it does, it takes on
-  the invariants the core keeps, and the conformance world (`rails.md`, 1.6) still
-  applies to it.
+- **The core's children are its own.** An application composes the
+  engine, never its children: no application, protocol layer or
+  connector steps a child, holds one or names its crate, and the
+  children's values reach them through the core's vocabulary
+  (`domain/engine/README.md`, 3). So the invariants the core keeps hold
+  for every application, and the conformance world (`rails.md`, 1.6)
+  checks them through the engine's ports.
 
 ## 5. The core
 

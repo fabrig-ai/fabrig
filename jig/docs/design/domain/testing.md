@@ -119,21 +119,28 @@ it, through the root or past it where a story races the root, and ask
 its timers by the engine's functions, under the admission the driver
 keeps (`engine/vocabulary.md`, 2.1). They give the engine only its
 ports' inputs, the start's from the store's open; what they read of the
-core's state they read through `Engine::core` (`engine/vocabulary.md`,
-2.3). Outside `jig-domain-core`'s own tests, none calls the core's
-entrances.
+core's state they read through the tests' access below, since the
+engine has no read of its own (`engine/vocabulary.md`, 2.3). Outside
+`jig-domain-core`'s own tests, none calls the core's entrances.
 
 **The tests' access.** Behind `jig-domain-core`'s test-only gate, its
 cargo feature `test-access`, the module `jig_domain_core::test_access`
-gives kits and worlds the core exclusively. `core_mut(engine: &mut
-Engine) -> &mut Core` sets up a child's state that no port can give.
+gives kits and worlds the core. `core(engine: &Engine) -> &Core` reads
+a child's state or the core's own, as a world's check does.
+`core_mut(engine: &mut Engine) -> &mut Core` sets up a child's state
+that no port can give.
 `step_core(engine, env, event, out)`, the core's own step of one of its
 events with its outputs appended to `out` as the engine's `Request`,
 drives what only the core's own step routes (the fleet's host commands,
 a list's or a usage's read). The core's own `Event` is public under the
 gate alone. No production crate enables the feature: `jig-boundary`'s
 check refuses a manifest outside the test kits and worlds that does,
-and no root's non-test source reaches the module. Setting these up by
+and no root's non-test source reaches the module. Beside it,
+`jig-boundary` refuses a production manifest anywhere in the workspace
+that lists a core child's crate among its normal dependencies, but the
+core's, its vocabulary's, the contract's and the children's own
+(`engine/README.md`, 3); development dependencies, test kits and
+worlds are outside it. Setting these up by
 the ports and seeded stored records instead is a later pass
 (`engine/vocabulary.md`, 3; `engine/vocabulary.status.md`).
 
