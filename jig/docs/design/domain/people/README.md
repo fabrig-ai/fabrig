@@ -525,9 +525,11 @@ entry naming the task or proposal it is and its project:
   it has not ended when the grace ends (../tasks/changes.md). Any client
   may compose the same request itself; the engine knows no close.
 - **Closed by the deployment,** where no client is there: a connector
-  granted it makes the deployment's `Close` (`acts.md`, 3), the same close with
-  every delegate cancelled, none moved, since no party says which to
-  keep. The core composes it from the conversation's live delegates in
+  granted it makes the deployment's `Close` (`acts.md`, 3), the same close
+  with each delegate its person funds moved to them, since that is work
+  they started beneath the conversation and fund (`../tasks/recipes.md`,
+  3), and every other delegate cancelled, since no party says which of
+  those to keep. The core composes it from the conversation's live delegates in
   the decision that admits it, and the application gives the grace,
   its template's: the engine still reads no template.
 - **Closed with its project:** a project's deletion (`acts.md`, 2) closes each

@@ -67,7 +67,8 @@ Each recipe:
 
 - **The application's alone:** a creation carries recipes only where the
   application makes it: a party's root through the application's part
-  (`../root.md`), a delegate the application expands from its own
+  (`../root.md`), a party's `Delegate` through that part starting a work
+  beneath a task (below), a delegate the application expands from its own
   tool call, or the batch of a proposal the application makes from its
   own tool call, kept with the proposal and made at its acceptance
   (`proposals.md`, 5). A client's request and jig's own `delegate` and
@@ -79,6 +80,21 @@ Each recipe:
   creation.
 - **The root names its recipe,** one of its recipes, and is made from it
   (4). It is the work's root; a task is in at most one work.
+- **A work started beneath a task:** a party's `Delegate` carrying
+  recipes, one task, makes that task the root of a work of its own,
+  beneath the task it names, whether that task is in a work or not. It
+  records its own work, never its parent's; it is admitted along no
+  edge of the parent's work and counts in none of its `at_most`, as a
+  root is admitted along none; and the tasks it starts are its own
+  work's. It is the named task's delegate, requested by it, and funded
+  by the party from their pool (`../authority-checks.md`, 1.4;
+  `../people/acts.md`, 1), so it is the party's work placed beneath the
+  task, whose results and questions reach that task. A batch carrying
+  recipes beneath a task holds that one task alone; any other shape, and
+  recipes on a run's delegation, a client's request or a procedure's
+  step, are refused as the root's recipes' faults are (2). temper's
+  person accepting an offer for a delegate exit of their chat is one
+  (temper's `temper/docs/design/domain/copies/offers.md`, 3).
 - **Kept on the root's record** from the decision that makes it, in one
   step with its admission, and held while any task of the work lives:
   dropped in the decision that ends the work's last task.
@@ -99,7 +115,9 @@ Each recipe:
 ## 4. Admitted along an edge
 
 - **A creation beneath a task of a work** names a recipe of that work,
-  or none. Outside a work, a creation naming a recipe is refused.
+  or none, or carries recipes of its own as a work started beneath the
+  task (3), which no edge of the parent's admits or bounds. Outside a
+  work, a creation naming a recipe is refused.
 - **Naming one:** it is admitted only where its creator's recipe reaches
   it: for a task's own creation, its parent's recipe names it in
   `delegates`; for a party adding to a gathering, the gathering's
@@ -223,6 +241,14 @@ says.
   ended children; along no edge; not made from its recipe; a leaf with
   none; a procedure's child with none; each path of 4, a batch refused
   whole.
+- **A work started beneath a task:** a party's `Delegate` carrying
+  recipes beneath a task of another work, and beneath one of none, each
+  making a work of its own, its root the party's delegate funded from
+  their pool, its tasks starting along its own edges; the parent's
+  `at_most` not counting it; a task that may start nothing still having
+  one made beneath it; refused carrying recipes from a client's request,
+  a run's delegation and a procedure's step, and with two tasks in the
+  batch.
 - **Moved:** a move taken; one refused for a live task's missing recipe,
   one stale, and one invalid (an edge to a recipe it lacks; more than 8
   recipes).

@@ -16,7 +16,9 @@ section 4), and its requester ends it with `Conclude` (section 3).
 - **Made by a party, who ends it.** A party's `Create` makes it, as a
   root, with `ended_by: Requester` (`lifecycle-endings.md`, section 2), or
   with a closer (section 3), and a report for its contract
-  (`gatherings.md`, section 2).
+  (`gatherings.md`, section 2); or a party's `Delegate` carrying recipes
+  makes it beneath a task, a work started there (`recipes.md`, 3),
+  requested by that task and funded by the party.
 - **Filled by parties.** A party who may act on it makes its delegates
   with `Delegate`, funded from its budget, within its delegation and its
   deadline, as if it had made them itself (`README.md`, section 4;
@@ -46,8 +48,11 @@ section 4), and its requester ends it with `Conclude` (section 3).
   4), whoever makes it, each refused as a task its executor cannot take
   is:
   - *its requester a party:* a party's `Create`, or an accepted proposal
-    whose tasks are its accepter's. A task's batch, and a `Delegate`,
-    whose tasks a task requests, make none;
+    whose tasks are its accepter's; *or a task,* where the gathering is
+    a work started beneath it (`recipes.md`, 3), a party's `Delegate`
+    carrying recipes, which the party funds. A run's delegation, any
+    other task's batch, and a `Delegate` carrying none, whose tasks a
+    task requests and funds, make none;
   - *`ended_by: Requester`,* since nothing else would end it, *or
     `Closer { connector, code }`* (`lifecycle-endings.md`, 3), its
     requester's word still the one that ends it and its closer the
@@ -83,8 +88,9 @@ section 4), and its requester ends it with `Conclude` (section 3).
 ## 3. Concluding
 
 - **`Conclude`** names a gathering: its requester's word that no delegate
-  joins it any more (`../people/acts.md`, 1). It needs the task in the
-  party's tree, or maintainer; a live gathering. An ended one is refused
+  joins it any more (`../people/acts.md`, 1), or, where its requester is
+  a task, the word of a party in whose tree it is. It needs the task in
+  the party's tree, or maintainer; a live gathering. An ended one is refused
   *ended*; a task that is not a gathering *not well formed* (`EndedBy`).
 - **Kept for good:** the task's record keeps
   `concluded: Option<Concluded>`, `Concluded { by: u64, at: Wall }`: the
@@ -165,7 +171,11 @@ section 4), and its requester ends it with `Conclude` (section 3).
   answer, in the answer form, and the gathering's inbox holds neither.
   The gathering's own answer to it is refused, as a conversation's is.
   Where the gathering's requester is the deployment, the question waits
-  in its inbox, which no run reads.
+  in its inbox, which no run reads. Where it is a task, the question
+  goes to that task as a question its own delegate asks it does: where
+  that task is a conversation, it waits with the conversation for the
+  conversation's person, who answers it (`../people/README.md`, section
+  5), as the conversation's own delegates' questions do.
 - **It spends nothing of its own.** It has no run; what it spends is its
   delegates' (`../authority-budgets.md`, section 1).
 
@@ -202,12 +212,17 @@ still checked as an agent's, and a named charter's template ended by
 `Requester` with no conversation refused. The core world (`jig/tests/core`) has a party's
 `Create`, `Delegate` and `Conclude` through to its end, and the client
 protocol world (`jig/tests/client-protocol`) the requests and its
-document on the wire.
+document on the wire. A gathering started beneath a conversation: made
+by a party's `Delegate` carrying recipes, funded from their pool, its
+delegates made beneath it and concluded by that party; its delegate's
+question waiting with the conversation for its person, answered by
+them and refused to the conversation; one made by a `Delegate`
+carrying no recipes, or by a run's delegation, refused.
 
 ## 7. Later
 
 - **A task line's `concluded`,** for lists that show it without the
   document: an application's need first.
-- **A gathering made by a task,** gatherings within gatherings, a
-  `Conclude` in a compound request, and proposing a `Delegate`: none
-  until wanted.
+- **A gathering made by a task's own run,** gatherings within
+  gatherings, a `Conclude` in a compound request, and proposing a
+  `Delegate`: none until wanted.

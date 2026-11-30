@@ -138,6 +138,19 @@ pool has left.
   the task has left, capped by their role's spend. Beyond either, it is
   refused, naming what it lacked, and makes no claim of a proposal:
   proposing one is later (tasks/gatherings.md, section 7).
+- **A work started beneath a task** (tasks/recipes.md, section 3), a
+  party's `Delegate` whose batch carries recipes, which the
+  application's part alone gives, is 1.1's once, with the party as its
+  creator, as their `Create` is: each task fits under their role's
+  authority, its delegation's kinds naming its executor; its budget is
+  reserved from their pool, the party its funder, and a budget given
+  `AsAllowed` resolves against their pool, capped by their role's
+  spend. The task it is made beneath gives only its place: it is that
+  task's delegate, counted in its tree's depth and tasks as any
+  delegate is, and that task's authority and what it has left are not
+  read. So a task whose authority allows no task beneath it, temper's
+  chat (`temper/docs/design/domain/copies/README.md`, 4), still starts
+  nothing of its own while its person starts work beneath it.
 - **A party's root has someone to escalate to.** A party becomes a
   root's requester, by a batch, a move or an acceptance, only while its
   escalations have a holder (people/acts.md, 1); otherwise the request is
