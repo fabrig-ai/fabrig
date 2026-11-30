@@ -640,9 +640,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         crate::routes::route_engine(&mut domain, &mut decision, out, &mut work);
     }
     assert!(domain.engine.core().tasks.task(goal).is_some(), "the goal is live before Stop");
-    let mut engine_out = Queue::uncapped();
-    engine::step(&mut domain.engine, &core_env, In::Application(application::In::Stopping), &mut engine_out);
-    crate::routes::route_engine(&mut domain, &mut decision, engine_out, &mut work);
+    crate::routes::step_engine(&mut domain, &env, &mut decision, In::Application(application::In::Stopping), &mut work);
     for _ in 0..env.limits.routes {
         let Some(next) = work.pop() else { break };
         let Work::CoreForTest(event) = next else { panic!("only the goal's core continuation") };
