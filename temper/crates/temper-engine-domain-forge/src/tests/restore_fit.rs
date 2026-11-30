@@ -120,6 +120,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         RecordKind::Hold => Stored::Hold(Hold {
             beside: None,
             caught_up: None,
+            dot_goal: DotGoal::Unrecorded,
             design_writers: Box::new([]),
             name: name(number),
             task: n,
@@ -193,6 +194,9 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         }),
         RecordKind::PersonBrief => {
             Stored::PersonBrief(PersonBrief { party: n, project: 0, brief: None, running: None, unpaid: None })
+        }
+        RecordKind::GoalPlan => {
+            Stored::GoalPlan(GoalPlan { goal: n, repository: REPO, commit: [1; 32], state: GoalPlanState::Reading })
         }
         RecordKind::DotTemperRevision => Stored::DotTemperRevision(DotTemperRevision {
             project: u32::try_from(n).unwrap(),

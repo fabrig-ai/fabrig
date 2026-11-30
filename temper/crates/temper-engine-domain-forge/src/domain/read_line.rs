@@ -9,6 +9,7 @@ pub(crate) enum Waiter {
     Document(Token),
     Lost(Token),
     Landing(Token),
+    Closer(Token),
 }
 impl Waiter {
     fn owner(self) -> Token {
@@ -17,7 +18,8 @@ impl Waiter {
             | Self::Brief(owner)
             | Self::Document(owner)
             | Self::Lost(owner)
-            | Self::Landing(owner) => owner,
+            | Self::Landing(owner)
+            | Self::Closer(owner) => owner,
         }
     }
 }
@@ -48,6 +50,7 @@ fn capacity(limits: &Limits) -> u32 {
         .saturating_mul(2)
         .saturating_add(limits.brief_sections.saturating_mul(2))
         .saturating_add(limits.landings)
+        .saturating_add(limits.tasks)
 }
 
 impl Line {
@@ -166,6 +169,7 @@ pub(crate) fn serve(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
                 crate::landing::ask_again(d, env, owner, out);
             }
         }
+        Waiter::Closer(owner) => crate::closer::ask_plan_read(d, env, owner, out),
         Waiter::Brief(owner) => {
             if let Some(event) = crate::brief::ask(d, owner) {
                 super::child(d, env, event, out);

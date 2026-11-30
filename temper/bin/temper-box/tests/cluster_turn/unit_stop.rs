@@ -8,7 +8,7 @@ use skein_lib::Duration;
 const CUE: &[u8] = b"## Task\n\n@coding NOTICE";
 const REPLY: &str = "The held answer settled.";
 const SAVED: &str = "Saved work\nSettled turn\n";
-// temper/docs/help/server.md, 5: the unit's timeout is the printed bound plus 34 s.
+// temper/crates/temper-docs/help/server.md, 5: the unit's timeout is the printed bound plus 34 s.
 const UNIT_MARGIN: Duration = Duration::from_secs(34);
 const BEFORE_GATE: &str = "Saved work\n";
 

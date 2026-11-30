@@ -45,8 +45,8 @@ pub enum BriefSource {
     Request { item: BriefItem, head: BriefCommit, reviewed: BriefCommit },
     /// A pull request against its base at a pinned head.
     Pull { item: BriefItem, head: BriefCommit },
-    /// Why a task reads its project's adopted home without pushing.
-    Home { repository: skein_forge::api::Repository, design: bool },
+    /// A goal's design delivery and plan, or why a task can only read its project's adopted home.
+    Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal },
 }
 
 /// The connector's bounded section, or a failed gather.
@@ -878,6 +878,15 @@ pub const fn reason(error: skein_forge::api::Error) -> AdoptionRefusal {
         | skein_forge::api::Error::InvalidAnswer => AdoptionRefusal::InvalidAnswer,
     }
 }
+/// Whose `.goal/` the branch holds (temper/docs/design/domain/forge/goal-plan.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum DotGoal {
+    #[default]
+    Unrecorded,
+    Goal,
+    Project,
+}
+
 /// Exclusive write hold and its current writer.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Hold {
@@ -888,6 +897,7 @@ pub struct Hold {
     pub design_writers: Box<[DesignWriter]>,
     /// A design head recorded beside another write, and that write waiting on ancestry.
     pub beside: Option<HeadBeside>,
+    pub dot_goal: DotGoal,
     /// Last outside change requiring a person to release this hold.
     pub drift: Option<Drift>,
     /// The base commit read at making, or most recently tried by a catch-up by way.
@@ -1146,7 +1156,11 @@ pub struct ChangeRow {
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
-    pub source: Option<ChangeSource>,
+    pub opened_source: Option<ChangeSource>,
+    pub source: Option<Box<[u8]>>,
+    pub source_head: Option<skein_forge::api::Commit>,
+    pub prepared_base: Option<skein_forge::api::Commit>,
+    pub goal_base_released: bool,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub kept: Option<skein_forge::api::Commit>,
     pub copy_update: Option<Box<crate::CopyUpdate>>,
@@ -1196,7 +1210,8 @@ pub struct ChangeRow {
     pub delegate_flake: bool,
     /// A no-test terminal awaiting the branch read after its end.
     pub delegate_no_test: bool,
-    /// The branch head when this delegate was asked.
+    /// The branch head when asked; for a head job, the source represented by
+    /// the still-accepted head while it is replaced.
     pub delegate_head: Option<skein_forge::api::Commit>,
     /// A successful CI or landing repair's account, awaiting classification at a fresh head.
     pub delegate_words: Option<crate::ResultText>,
@@ -1269,7 +1284,8 @@ pub struct CiRecheck {
 /// A change's cold store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
-    pub source: Option<ChangeSource>,
+    pub opened_source: Option<ChangeSource>,
+    pub source: Option<Box<[u8]>>,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub task: u64,
     pub repository: skein_forge::api::Repository,
@@ -1295,7 +1311,11 @@ pub struct ChangeCold {
 }
 /// A change's hot store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "the hot part keeps independent release, cohort and delegate facts")]
 pub struct ChangeHot {
+    pub source_head: Option<skein_forge::api::Commit>,
+    pub prepared_base: Option<skein_forge::api::Commit>,
+    pub goal_base_released: bool,
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
@@ -1350,6 +1370,12 @@ pub struct ChangeHot {
     pub history: Option<crate::history::ChangeHistory>,
 }
 impl ChangeRow {
+    /// Repairs, resolutions and merge jobs write to the goal's branch for a prepared landing.
+    #[must_use]
+    pub fn writing_branch(&self) -> &[u8] {
+        self.source.as_deref().unwrap_or(&self.branch)
+    }
+
     /// Place every field in its store part.
     #[must_use]
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly into its cold or hot store part")]
@@ -1358,7 +1384,11 @@ impl ChangeRow {
             settling,
             behind_wait,
             room,
+            opened_source,
             source,
+            source_head,
+            prepared_base,
+            goal_base_released,
             way_policy,
             kept,
             copy_update,
@@ -1426,6 +1456,7 @@ impl ChangeRow {
         } = self;
         (
             ChangeCold {
+                opened_source,
                 source,
                 way_policy,
                 task,
@@ -1451,6 +1482,9 @@ impl ChangeRow {
                 report,
             },
             ChangeHot {
+                source_head,
+                prepared_base,
+                goal_base_released,
                 settling,
                 behind_wait,
                 room,
@@ -1505,6 +1539,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly from its cold or hot store part")]
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
+            opened_source,
             source,
             way_policy,
             task: cold_task,
@@ -1530,6 +1565,9 @@ impl ChangeRow {
             report,
         } = cold;
         let ChangeHot {
+            source_head,
+            prepared_base,
+            goal_base_released,
             settling,
             behind_wait,
             room,
@@ -1582,7 +1620,11 @@ impl ChangeRow {
             settling,
             behind_wait,
             room,
+            opened_source,
             source,
+            source_head,
+            prepared_base,
+            goal_base_released,
             way_policy,
             kept,
             copy_update,
@@ -2012,12 +2054,21 @@ pub struct BehindWait {
     pub evidence: ReadBehind,
 }
 
-/// The `.temper/` check's evidence for a change at the observed head and base.
+/// The landing check's evidence at the observed head and base.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum TemperDirEvidence {
     Uncovered,
     Pending,
-    Passed { tree: skein_forge::api::Commit },
+    Passed {
+        tree: skein_forge::api::Commit,
+    },
+    /// A member or queue head passed the `.goal/` part and, if covered, the `.temper/` part.
+    GoalPassed {
+        head: skein_forge::api::Commit,
+        base: skein_forge::api::Commit,
+        tree: skein_forge::api::Commit,
+        temper: bool,
+    },
 }
 
 /// Coherent provider facts used by the root to check a change effect before
@@ -2099,6 +2150,32 @@ pub struct DotTemperRefusal {
     pub observed: u64,
     pub words: Box<[u8]>,
 }
+
+/// The snapshot of a goal's plan (temper/docs/design/domain/forge/goal-plan.md, 7).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GoalPlan {
+    pub goal: u64,
+    pub repository: skein_forge::api::Repository,
+    pub commit: skein_forge::api::Commit,
+    pub state: GoalPlanState,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum GoalPlanState {
+    Reading,
+    Kept { files: Box<[GoalPlanFile]>, left: u64 },
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GoalPlanFile {
+    pub name: Box<[u8]>,
+    pub bytes: Box<[u8]>,
+}
+
+pub const GOAL_PLAN_FILES: u32 = 32;
+pub const GOAL_PLAN_NAME_BYTES: u32 = 128;
+pub const GOAL_PLAN_FILE_BYTES: u32 = 65_536;
+pub const GOAL_PLAN_TOTAL_BYTES: u32 = 262_144;
 
 /// The connector's durable records, wrapped by the root store.
 #[expect(clippy::large_enum_variant, reason = "the durable change row keeps role choices and merge-job state inline")]
@@ -2199,6 +2276,7 @@ pub enum Stored {
     },
     ProjectFacts(crate::ProjectFacts),
     DotTemperRevision(DotTemperRevision),
+    GoalPlan(GoalPlan),
     PersonBrief(crate::PersonBrief),
     Looked(crate::Looked),
     Away(crate::Away),
@@ -2315,6 +2393,7 @@ pub enum Key {
     DotTemperRevision { project: u32 },
     // Store family 54 follows DotTemperRevision in the startup walk.
     Copy(u64),
+    GoalPlan { goal: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
@@ -3216,6 +3295,13 @@ pub fn is_root_read(owner: Token) -> bool {
 }
 
 /// The connector's output to the root, including child API calls.
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(
+        clippy::large_enum_variant,
+        reason = "change decisions and stored records travel inline; only wasm32 exceeds the size gap"
+    )
+)]
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
     /// An answer or fact for the engine's connector port.

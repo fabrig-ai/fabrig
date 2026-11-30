@@ -167,12 +167,19 @@ fn items() -> [Box<[ways::Item]>; STOCK_WAYS] {
 }
 
 fn set_roles(driver: &mut Driver, key: u8, holdings: Box<[people::Holding]>) {
-    driver.send(Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(key))),
+                sign_in: driver.session(),
+                key: [key; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles { holdings },
+        )),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::SetRoles { project: PROJECT, holdings },
+        kinds: Box::new([]),
     }));
     driver.settle();
 }
@@ -481,26 +488,47 @@ fn read_view(driver: &mut Driver, sign_in: u64, address: &str) -> Result<ways::V
 }
 
 fn view_agent(driver: &mut Driver) -> engine::Assignment {
-    driver.send(Event::Party(PartyInput::Key {
-        reply_to: ReplyTo::new(Token::new(39)),
-        sign_in: driver.session(),
-        key: [39; 16],
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Deployment,
-            change: people::AccountChange::AddKey { provider: 1, join: None, digest: [39; 32] },
-        }),
-        carried: jig_domain_core::Carried { number: 1_u64 << 63, digest: [39; 32] },
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(39)),
+                sign_in: driver.session(),
+                key: [39; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Deployment,
+                change: people::AccountChange::AddKey { provider: 1, join: None, digest: [39; 32] },
+            },
+        )),
+        carrying: Some(jig_domain_core::Carrying::Key(jig_domain_core::Carried {
+            number: 1_u64 << 63,
+            digest: [39; 32],
+        })),
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     driver.settle();
     driver.hello(CHANNEL);
     driver.period();
     driver.settle();
-    driver.send(Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(40)),
-        sign_in: driver.session(),
-        key: [40; 16],
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(PROJECT, b"Explain the ways");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(40)),
+                    sign_in: driver.session(),
+                    key: [40; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        ask: driver.chat_ask(PROJECT, b"Explain the ways"),
+        kinds: Box::new([]),
     }));
     driver.settle();
     driver.last_assignment()
@@ -624,7 +652,7 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
         ("rule 2/1".to_owned(), member, false, Picture::Rule { kind: 2, number: 1, who: "a landing rule · holds a merge until it is met".into(), name: "the project's rule 1".into(), facts: vec![("Covers".into(), "every branch".into()), ("Approvals".into(), "an owner approves".into())] }),
     ] {
         if accept {
-            driver.send(Event::Party(PartyInput::Ask { reply_to: ReplyTo::new(Token::new(50)), sign_in: owner, key: [50; 16], models: Box::new([]), ask: people::Ask::DecideProposal { project: people::DEPLOYMENT, proposer: people::Proposer::Task(task), proposal, decision: people::ProposalDecision::Accept, running: Some(people::Running::Stays) } }));
+            driver.send(Event::Party(PartyInput::Act { act: Box::new(jig_domain_contract::ops::Act::one(jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(50)), sign_in: owner, key: [50; 16] }, jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT), jig_domain_contract::ops::Op::DecideProposal { proposer: people::Proposer::Task(task), proposal, decision: people::ProposalDecision::Accept, running: Some(people::Running::Stays) })), carrying: None, models: Box::new([]), kinds: Box::new([]) }));
             driver.settle();
         }
         assert_eq!(drawn(read_view(&mut driver, session, &address).expect("authorized view")), expected, "{address}");
@@ -941,12 +969,23 @@ fn ways_current_is_the_first_equal_path_and_see_ways_marks_yours() {
         assert_eq!(document.ways[0].path.same(&document.ways[1].path), equal_paths);
         driver.hello(Token::new(7));
         driver.settle();
-        driver.send(Event::Party(PartyInput::Ask {
+        driver.send(Event::Party(PartyInput::Act {
+            act: Box::new({
+                let intent = driver.chat_ask(PROJECT, b"How do we work?");
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(1001)),
+                        sign_in: driver.session(),
+                        key: [31; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(1001)),
-            sign_in: driver.session(),
-            key: [31; 16],
-            ask: driver.chat_ask(PROJECT, b"How do we work?"),
+            kinds: Box::new([]),
         }));
         driver.settle();
         let text = see_ways(&mut driver, 1);
@@ -1070,7 +1109,11 @@ fn a_ways_watch_marks_a_live_triager_only_after_its_commit() {
     assert_eq!(roles.len(), 1);
     assert!(!roles[0].running);
     ack(&mut driver);
-    let people::Ask::Create { project, mut batch } = driver.chat_ask(PROJECT, b"Route findings") else {
+    let intent = driver.chat_ask(PROJECT, b"Route findings");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("create fixture")
     };
     batch[0].executor = people::TaskExecutor::Agent { charter: 14 };
@@ -1081,12 +1124,19 @@ fn a_ways_watch_marks_a_live_triager_only_after_its_commit() {
         listed: true,
         retention: people::Retention::Kept,
     };
-    driver.send(Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(99)),
-        sign_in: session,
-        key: [99; 16],
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(99)),
+                sign_in: session,
+                key: [99; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     let before = documents(&driver).len();
     for _ in 0..HELD_PASSES {

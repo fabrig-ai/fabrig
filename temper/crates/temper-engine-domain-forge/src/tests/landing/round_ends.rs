@@ -1281,6 +1281,7 @@ fn another_tasks_branch_holds_cleanup_without_a_deletion() {
             task: OTHER_HOLDER,
             writer: None,
             caught_up: None,
+            dot_goal: DotGoal::Unrecorded,
             design_writers: Box::new([]),
             beside: None,
             drift: None,

@@ -21,6 +21,7 @@ pub(crate) fn take(d: &mut Domain, limits: &Limits, goal: u64) {
         writer: None,
         beside: None,
         caught_up: None,
+        dot_goal: DotGoal::Unrecorded,
         design_writers: Box::new([]),
         drift: None,
     };
@@ -129,6 +130,7 @@ fn only_a_task_holding_a_goal_branch_can_record_or_end() {
                 writer: None,
                 beside: None,
                 caught_up: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,
             }),

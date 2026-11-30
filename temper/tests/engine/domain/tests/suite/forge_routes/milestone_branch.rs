@@ -45,7 +45,7 @@ lands = 'whole'
 into = 'base'
 gates = []
 catch_up = 'after-each-landing'
-landing = { ci = true, up_to_date = false, approvals = [{ role = 'owner', people = 1, freshness = 'clean' }] }
+landing = { ci = true, up_to_date = true, approvals = [{ role = 'owner', people = 1, freshness = 'exact' }] }
 [tasks.goal]
 executor = { agent = 'goal' }
 contract = 'report'
@@ -122,7 +122,14 @@ fn closer(world: &mut World, task: u64) -> u64 {
 
 fn conclude(world: &mut World, milestone: u64) -> u64 {
     assert!(matches!(
-        ask(world, 108, people::Ask::Conclude { project: 1, task: milestone }),
+        ask(
+            world,
+            108,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Conclude { task: milestone }
+            )
+        ),
         people::Outcome::Concluded { .. }
     ));
     closer(world, milestone)
@@ -219,6 +226,9 @@ fn a_branch_holding_milestone_lands_its_goals_whole_and_reports() {
     let floor = ways::floor_words(&world);
     let review = ways::reviewer(&mut world, landing, at, &floor);
     ways::approve(&mut world, &review);
+    // The owner admits the change to the queue; the exact approval must be renewed after an update.
+    await_owner(&mut world, landing);
+    approval_identity::post_approval(&mut world, landing, OWNER);
     until(&mut world, "milestone branch updated with main's newer tip", |world| {
         world.fake.branch(REPO, branch.as_bytes()).is_some_and(|tip| tip != head)
     });
@@ -316,7 +326,14 @@ fn a_milestones_landing_question_reaches_its_maker_and_the_answer_reaches_the_re
     ask(
         &mut world,
         111,
-        people::Ask::AnswerQuestion { project: 1, task: milestone, question: up, words: ANSWER.into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: milestone,
+                kind: jig_domain_contract::ops::MessageKind::Answer { question: up },
+                words: ANSWER.into(),
+            },
+        ),
     );
     let resumed = |world: &World| {
         world
@@ -389,7 +406,14 @@ fn a_failed_milestone_closer_holds_it_until_the_maker_releases_it_to_land() {
     assert!(explanation.bytes.starts_with(format!("Closer {first} failed.").as_bytes()));
     assert_eq!(holder.closer, None);
     let revision = holder.revisions.hold;
-    ask(&mut world, 112, people::Ask::Release { project: 1, task: milestone, revision, again: None });
+    ask(
+        &mut world,
+        112,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: milestone, revision, again: None },
+        ),
+    );
     let second = closer(&mut world, milestone);
     assert_ne!(first, second);
     let at = world.assigned.len();

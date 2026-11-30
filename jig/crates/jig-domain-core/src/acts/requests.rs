@@ -4,6 +4,7 @@ use crate::{
     acts::{Act, Admission, admit, standing},
     documents,
 };
+use jig_domain_contract::ops::{Batch, MessageKind, NotePlace, Op, Proposed};
 use jig_domain_people as people;
 
 #[expect(
@@ -16,48 +17,47 @@ pub(crate) fn request(
     person: u64,
     project: u32,
     role: Option<people::Role>,
-    ask: &people::Ask,
+    op: &Op,
     decision: skein_lib::Wall,
 ) -> Result<(), people::Refusal> {
-    if let people::Ask::Release { task, again, .. } = ask
+    if let Op::Release { task, again, .. } = op
         && let Some(row) = core.tasks.task(*task)
         && row.project == project
     {
         crate::settings::revisions::release_run(row, *again)?;
     }
-    let (act, subject) = match ask {
+    let (act, subject) = match op {
         // An account request's check is its holder's, which people made (domain/authority-checks.md, 1.4).
-        people::Ask::Restore { .. }
-        | people::Ask::Lift { .. }
-        | people::Ask::Measure { .. }
-        | people::Ask::Propose { action: people::Action::Settings { .. }, .. }
-        | people::Ask::ChangeSettings { .. }
-        | people::Ask::PauseWorker { .. }
-        | people::Ask::MoveToNewest { .. }
-        | people::Ask::MakeProject { .. }
-        | people::Ask::ReissueService { .. }
-        | people::Ask::Application { .. }
-        | people::Ask::Compound { .. }
-        | people::Ask::Withdraw { .. }
-        | people::Ask::AccountSignIn { .. }
-        | people::Ask::AccountSignOut { .. }
-        | people::Ask::AccountChange { .. }
-        | people::Ask::Conclude { .. } => return Ok(()),
-        people::Ask::Create { .. }
-        | people::Ask::Delegate { .. }
-        | people::Ask::Propose { action: people::Action::Batch(_) | people::Action::Amend { .. }, .. } => {
+        Op::Restore { .. }
+        | Op::Lift { .. }
+        | Op::Measure { .. }
+        | Op::Propose { proposed: Proposed::Settings { .. }, .. }
+        | Op::ChangeSettings { .. }
+        | Op::PauseWorker { .. }
+        | Op::MoveToNewest { .. }
+        | Op::MakeProject { .. }
+        | Op::ReissueService { .. }
+        | Op::Application { .. }
+        | Op::Withdraw { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::Conclude { .. } => return Ok(()),
+        Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Propose { proposed: Proposed::Batch(Batch::People(_)) | Proposed::Amend { .. }, .. } => {
             return standing::role(core, project, role, Act::Amend);
         }
-        people::Ask::Talk { task, .. } => (Act::Talk, documents::Subject::Task { task: *task }),
-        people::Ask::Leave { task, .. } => (Act::Leave, documents::Subject::Task { task: *task }),
-        people::Ask::Say { task, .. } => (Act::Message, documents::Subject::Task { task: *task }),
-        people::Ask::AnswerQuestion { task, question, .. } => {
+        Op::Talk { task, .. } => (Act::Talk, documents::Subject::Task { task: *task }),
+        Op::Leave { task, .. } => (Act::Leave, documents::Subject::Task { task: *task }),
+        Op::Message { task, kind: MessageKind::Words, .. } => (Act::Message, documents::Subject::Task { task: *task }),
+        Op::Message { task, kind: MessageKind::Answer { question }, .. } => {
             (Act::Answer, documents::Subject::Question { task: *task, message: *question })
         }
-        people::Ask::TakePerson { task, .. } => (Act::Take, documents::Subject::PersonTask { task: *task }),
-        people::Ask::HandBackPerson { task, .. } => (Act::HandBack, documents::Subject::PersonTask { task: *task }),
-        people::Ask::AnswerPerson { task, .. } => (Act::Answer, documents::Subject::PersonTask { task: *task }),
-        people::Ask::DecideProposal { proposer, proposal, decision, running, .. } => {
+        Op::TakePerson { task, .. } => (Act::Take, documents::Subject::PersonTask { task: *task }),
+        Op::HandBackPerson { task, .. } => (Act::HandBack, documents::Subject::PersonTask { task: *task }),
+        Op::AnswerPerson { task, .. } => (Act::Answer, documents::Subject::PersonTask { task: *task }),
+        Op::DecideProposal { proposer, proposal, decision, running, .. } => {
             let settings = match proposer {
                 people::Proposer::Party(person) => match core.tasks.person_proposal(*person, *proposal) {
                     Some(row) => Some(row.action.is_settings()),
@@ -90,7 +90,7 @@ pub(crate) fn request(
             };
             (act, documents::Subject::Proposal { proposer: *proposer, number: *proposal })
         }
-        people::Ask::DecideEscalation { task, decision, .. } => {
+        Op::DecideEscalation { task, decision, .. } => {
             let act = match decision {
                 people::EscalationDecision::Release => Act::Release,
                 people::EscalationDecision::Reject { .. } => Act::LeaveHeld,
@@ -98,24 +98,25 @@ pub(crate) fn request(
             };
             (act, documents::Subject::Escalation { task: *task })
         }
-        people::Ask::Release { task, .. } => (Act::Release, documents::Subject::Task { task: *task }),
+        Op::Release { task, .. } => (Act::Release, documents::Subject::Task { task: *task }),
         // Full draft judges are called by their request routes. Constructing
         // receiving-bound facts here would make a document's display limits
         // decide otherwise valid engine requests.
-        people::Ask::Amend { task, .. } => {
+        Op::Amend { task, .. } => {
             standing::role(core, project, role, Act::Amend)?;
             super::bounds::amend_preflight(core, limits, person, *task, role)?;
             let row = core.tasks.task(*task).expect("amend preflight found the task");
             return super::objects::mutable(row);
         }
-        people::Ask::Stop { task, .. } => (Act::Stop, documents::Subject::Task { task: *task }),
-        people::Ask::Cancel { task, .. } => (Act::Cancel, documents::Subject::Task { task: *task }),
-        people::Ask::Move { task, .. } => (Act::Move, documents::Subject::Task { task: *task }),
-        people::Ask::MarkSeen { seen } => match seen {
+        Op::Stop { task, .. } => (Act::Stop, documents::Subject::Task { task: *task }),
+        Op::Cancel { task, .. } => (Act::Cancel, documents::Subject::Task { task: *task }),
+        Op::Move { task, .. } => (Act::Move, documents::Subject::Task { task: *task }),
+        Op::Seen { seen } => match seen {
             people::Seen::Results { .. } => (Act::Seen, documents::Subject::Inbox { party: person }),
             people::Seen::Conversation { task, .. } => (Act::Seen, documents::Subject::Task { task: *task }),
         },
-        people::Ask::EditNote { scope, change, .. } => {
+        Op::EditNote { place, change, .. } => {
+            let NotePlace::People(scope) = place.as_ref() else { return Err(people::Refusal::NotOffered) };
             return super::note(
                 core,
                 person,
@@ -127,21 +128,34 @@ pub(crate) fn request(
                 },
             );
         }
-        people::Ask::Adopt { .. } => (Act::Adopt, documents::Subject::Project { project }),
-        people::Ask::RemoveProject { .. } | people::Ask::SetVisibility { .. } => {
+        Op::Adopt { .. } => (Act::Adopt, documents::Subject::Project { project }),
+        Op::RemoveProject { .. } | Op::SetVisibility { .. } => {
             return Err(people::Refusal::NotOffered);
         }
-        people::Ask::Rename { .. } => (Act::Rename, documents::Subject::Project { project }),
-        people::Ask::ChangePolicy { .. } => (Act::ChangePolicy, documents::Subject::Project { project }),
-        people::Ask::SetRoles { .. } => (Act::SetRoles, documents::Subject::Project { project }),
-        people::Ask::MakeService { .. } => (Act::MakeService, documents::Subject::Project { project }),
-        people::Ask::SetPool { .. } => (Act::SetPool, documents::Subject::Project { project }),
+        Op::Rename { .. } => (Act::Rename, documents::Subject::Project { project }),
+        Op::ChangePolicy { .. } => (Act::ChangePolicy, documents::Subject::Project { project }),
+        Op::SetRoles { .. } => (Act::SetRoles, documents::Subject::Project { project }),
+        Op::MakeService { .. } => (Act::MakeService, documents::Subject::Project { project }),
+        Op::SetPool { .. } => (Act::SetPool, documents::Subject::Project { project }),
+        Op::Propose {
+            proposed: Proposed::Batch(Batch::Tasks(_)) | Proposed::Goal { .. } | Proposed::Task(_), ..
+        }
+        | Op::Message { .. }
+        | Op::Introduce { .. }
+        | Op::MarkRead { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. } => return Err(people::Refusal::NotOffered),
     };
-    match ask {
+    match op {
         // The person-task entrance compares the named revision before phase
         // eligibility, and preserves the ended-task lookup.
-        people::Ask::AnswerPerson { .. } => return Ok(()),
-        people::Ask::DecideProposal { proposer, proposal, .. } => {
+        Op::AnswerPerson { .. } => return Ok(()),
+        Op::DecideProposal { proposer, proposal, .. } => {
             let present = match proposer {
                 people::Proposer::Party(number) => core.tasks.person_proposal(*number, *proposal).is_some(),
                 people::Proposer::Task(number) => core.tasks.proposal(*number, *proposal).is_some(),
@@ -150,7 +164,7 @@ pub(crate) fn request(
                 return Ok(());
             }
         }
-        people::Ask::DecideEscalation { task, revision, .. } => {
+        Op::DecideEscalation { task, revision, .. } => {
             let Some(context) = core.tasks.escalation(*task) else {
                 return Ok(());
             };
@@ -162,45 +176,52 @@ pub(crate) fn request(
                 | jig_domain_tasks::Escalation::Rejected { .. } => return Ok(()),
             }
         }
-        people::Ask::Restore { .. }
-        | people::Ask::Compound { .. }
-        | people::Ask::Application { .. }
-        | people::Ask::Talk { .. }
-        | people::Ask::Leave { .. }
-        | people::Ask::Say { .. }
-        | people::Ask::AnswerQuestion { .. }
-        | people::Ask::TakePerson { .. }
-        | people::Ask::HandBackPerson { .. }
-        | people::Ask::Lift { .. }
-        | people::Ask::Measure { .. }
-        | people::Ask::Release { .. }
-        | people::Ask::Amend { .. }
-        | people::Ask::Stop { .. }
-        | people::Ask::Conclude { .. }
-        | people::Ask::Cancel { .. }
-        | people::Ask::Move { .. }
-        | people::Ask::Create { .. }
-        | people::Ask::Delegate { .. }
-        | people::Ask::Propose { .. }
-        | people::Ask::Withdraw { .. }
-        | people::Ask::MarkSeen { .. }
-        | people::Ask::EditNote { .. }
-        | people::Ask::Adopt { .. }
-        | people::Ask::RemoveProject { .. }
-        | people::Ask::SetVisibility { .. }
-        | people::Ask::Rename { .. }
-        | people::Ask::MakeProject { .. }
-        | people::Ask::ReissueService { .. }
-        | people::Ask::ChangeSettings { .. }
-        | people::Ask::PauseWorker { .. }
-        | people::Ask::MoveToNewest { .. }
-        | people::Ask::ChangePolicy { .. }
-        | people::Ask::SetRoles { .. }
-        | people::Ask::MakeService { .. }
-        | people::Ask::SetPool { .. }
-        | people::Ask::AccountSignIn { .. }
-        | people::Ask::AccountSignOut { .. }
-        | people::Ask::AccountChange { .. } => {}
+        Op::Restore { .. }
+        | Op::Application { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Message { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::Lift { .. }
+        | Op::Measure { .. }
+        | Op::Release { .. }
+        | Op::Amend { .. }
+        | Op::Stop { .. }
+        | Op::Conclude { .. }
+        | Op::Cancel { .. }
+        | Op::Move { .. }
+        | Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::Seen { .. }
+        | Op::EditNote { .. }
+        | Op::Adopt { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::Rename { .. }
+        | Op::MakeProject { .. }
+        | Op::ReissueService { .. }
+        | Op::ChangeSettings { .. }
+        | Op::PauseWorker { .. }
+        | Op::MoveToNewest { .. }
+        | Op::ChangePolicy { .. }
+        | Op::SetRoles { .. }
+        | Op::MakeService { .. }
+        | Op::SetPool { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::Introduce { .. }
+        | Op::MarkRead { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. } => {}
     }
     match &subject {
         documents::Subject::PersonTask { task } => {

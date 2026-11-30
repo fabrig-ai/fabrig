@@ -196,7 +196,14 @@ fn start_goal(
     if !branch {
         member.symbols = Box::new([]);
     }
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch: Box::new([member]) });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
+    );
     world.until(Until::Ready);
     let branch = if template == 4 && branch {
         format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice()
@@ -527,7 +534,7 @@ fn next_close(world: &mut World, closer: u64) -> (u64, host::JobAssignment) {
     (task, job)
 }
 
-fn finish_outdated(world: &mut World, task: u64, job: &host::JobAssignment) -> change::CloseAt {
+pub(super) fn finish_outdated(world: &mut World, task: u64, job: &host::JobAssignment) -> change::CloseAt {
     let at = row(world, task).close_at.expect("close read both tips");
     let head = forge_top::commit_text(&at.branch);
     let head = core::str::from_utf8(&head).expect("head in hex");
@@ -541,7 +548,13 @@ fn finish_outdated(world: &mut World, task: u64, job: &host::JobAssignment) -> c
     at
 }
 
-fn next_catch_up(world: &mut World, goal: u64, closer: u64, branch: &[u8], main: u64) -> (u64, host::JobAssignment) {
+pub(super) fn next_catch_up(
+    world: &mut World,
+    goal: u64,
+    closer: u64,
+    branch: &[u8],
+    main: u64,
+) -> (u64, host::JobAssignment) {
     for _ in 0..STEPS {
         if !world.jobs.is_empty() || ended(world, goal).is_some() {
             break;
@@ -660,17 +673,30 @@ fn a_catch_up_that_ends_without_landing_holds_the_closer_naming_both() {
         outdated_close_world(engine::LANDING_ATTEMPTS);
     let (catch_up, merge) = next_catch_up(&mut world, goal, closer, &branch, main);
     world.sign_in();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: catch_up,
+                    reason: b"Stop the catch-up".as_slice().into(),
+                    grace: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(95)),
+                    sign_in: world.signed_in.expect("person"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(95)),
-        sign_in: world.signed_in.expect("person"),
-        key: [95; 16],
-        ask: people::Ask::Cancel {
-            project: 1,
-            task: catch_up,
-            reason: b"Stop the catch-up".as_slice().into(),
-            grace: None,
-        },
+        kinds: Box::new([]),
     }));
     let event = world.protocol.answer_job(
         CHANNEL,
@@ -1029,7 +1055,7 @@ fn answer_parked(world: &mut World, run: &engine::Assignment, spent: u64) {
     world.send(event);
 }
 
-fn awakened(world: &mut World, goal: u64) -> engine::Assignment {
+pub(super) fn awakened(world: &mut World, goal: u64) -> engine::Assignment {
     let run = next_goal_run(world, goal);
     assert!(live_task(world, goal).reasons.contains(tasks::Reasons::ESCALATION));
     run
@@ -1519,6 +1545,10 @@ fn finish_replacement_close(
     let head = world.fake.branch(b"org/repo", branch).expect("goal branch");
     status(world, head, raw::Check::Passed);
     wait_ended(world, closer);
+    acknowledge_goal_close(world, goal);
+}
+
+pub(super) fn acknowledge_goal_close(world: &mut World, goal: u64) {
     // A coordinator run still live at the report acknowledges its cancellation.
     for _ in 0..STEPS {
         if ended(world, goal).is_some() {
@@ -1838,6 +1868,10 @@ fn a_cancelled_landing_held_for_repairs_holds_below_the_attempt_bound() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_short_closer_names_its_lack_and_release_uses_the_goals_new_authority() {
     let minimum = stock_defaults().rules.minimum_run_spend;
     for spend_short in [true, false] {
@@ -1870,28 +1904,43 @@ fn a_short_closer_names_its_lack_and_release_uses_the_goals_new_authority() {
             Some(temper_engine_domain_forge_closer::Step::Close)
         );
         let revision = live_task(&world, goal.task).revisions.spec;
-        world.send(engine::Event::Party(engine::PartyInput::Ask {
+        world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Amend {
+                        task: goal.task,
+                        revision,
+                        change: jig_domain_contract::ops::Amending::People {
+                            amendment: Box::new(people::Amendment {
+                                tracked: None,
+                                addressed: None,
+                                instructions: None,
+                                spec: None,
+                                wake: None,
+                                dependencies: None,
+                                authority: Some(full),
+                                llm: None,
+                                reason: b"Fund the next closing step".as_slice().into(),
+                            }),
+                            release: None,
+                        },
+                    },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(97)),
+                        sign_in: world.signed_in.expect("owner"),
+                        key: [97; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(97)),
-            sign_in: world.signed_in.expect("owner"),
-            key: [97; 16],
-            ask: people::Ask::Amend {
-                project: 1,
-                task: goal.task,
-                revision,
-                release: None,
-                amendment: people::Amendment {
-                    tracked: None,
-                    addressed: None,
-                    instructions: None,
-                    spec: None,
-                    wake: None,
-                    dependencies: None,
-                    authority: Some(full),
-                    llm: None,
-                    reason: b"Fund the next closing step".as_slice().into(),
-                },
-            },
+            kinds: Box::new([]),
         }));
         world.until(Until::Ready);
         // The goal widens its delegate's terms as well as replenishing its funds.

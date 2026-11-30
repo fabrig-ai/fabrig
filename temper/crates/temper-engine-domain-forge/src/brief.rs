@@ -1,9 +1,10 @@
 //! Forge-owned brief sections, gathered from current provider facts
 //! (jig's domain/connectors.md, section 9). Sections stop at their cutoff
 //! (temper/docs/design/domain/forge/change/repairs.md, A forge section is sized by its cutoff).
+//! Design writers' Home sections follow temper/docs/design/domain/forge/goal-plan.md, 2.
 use crate::brief_words::{self, bounds, busy, moved, moved_transient, room, unnamed};
 use crate::domain::read_line::{self, Waiter};
-use crate::{BriefCommit, BriefItem, BriefRead, BriefSource, Domain, Request};
+use crate::{BriefCommit, BriefItem, BriefRead, BriefSource, Domain, DotGoal, Request};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Token};
 use temper_engine_domain_forge_change as change;
@@ -912,6 +913,29 @@ fn comparison_words(fetch: &mut BriefFetch, files: Box<[Box<[u8]>]>, ahead: u64,
     }
 }
 
+fn design_home(dot_goal: DotGoal, bytes: u32) -> BriefRead {
+    const DELIVERY: &[u8] = b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.";
+    let plan: &[u8] = match dot_goal {
+        DotGoal::Goal => {
+            b"\nThe goal's plan is .goal/ on the goal branch: Markdown files at its top level, \
+                           delivered as design, left out of what lands and kept on the goal's record."
+        }
+        DotGoal::Project => {
+            b"\nThis goal holds no plan of its own: its base held .goal/ \
+                              as the goal began, so .goal/ is the project's, ordinary content."
+        }
+        DotGoal::Unrecorded => b"",
+    };
+    assert!(
+        DELIVERY.len().saturating_add(plan.len()) <= skein_lib::usize_of(HOME_SECTION_BYTES),
+        "design Home text fits its section bound"
+    );
+    let mut words = BriefWords::with_capacity(bytes.min(HOME_SECTION_BYTES), false);
+    append(&mut words, DELIVERY);
+    append(&mut words, plan);
+    brief_part(&words, 1, bytes)
+}
+
 /// Start gathering a connector-owned section while its parent holds only
 /// the section token and its budget.
 #[expect(clippy::too_many_arguments, reason = "one connector gather names its owner, source and bounded read")]
@@ -947,12 +971,8 @@ pub(crate) fn gather(
             }
             None
         }
-        BriefSource::Home { repository, design } => Some(match domain.repository(repository) {
-            Some(_) if parts > 0 && design => {
-                let mut words = BriefWords::with_capacity(bytes.min(HOME_SECTION_BYTES), false);
-                append(&mut words, b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.");
-                brief_part(&words, 1, bytes)
-            }
+        BriefSource::Home { repository, design, dot_goal } => Some(match domain.repository(repository) {
+            Some(_) if parts > 0 && design => design_home(dot_goal, bytes),
             Some(home) if parts > 0 => home_access_reason(&home.owner, &home.name, bytes),
             Some(_) => BriefRead::Failed(bounds()),
             None => BriefRead::Failed(unnamed()),
@@ -1296,7 +1316,7 @@ pub(crate) fn retry(domain: &mut Domain, out: &mut Queue<Request>) {
     let event = match waiter {
         Waiter::Brief(owner) => ask(domain, owner),
         Waiter::Document(owner) => crate::brief_document::ask(domain, owner),
-        Waiter::Making(_) | Waiter::Lost(_) | Waiter::Landing(_) => return,
+        Waiter::Making(_) | Waiter::Lost(_) | Waiter::Landing(_) | Waiter::Closer(_) => return,
     };
     domain.read_line.leave(waiter);
     if let Some(event) = event {

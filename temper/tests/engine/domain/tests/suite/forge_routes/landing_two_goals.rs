@@ -69,14 +69,25 @@ fn goal(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
     run
 }
 
-fn person(world: &mut World, key: u8, ask: people::Ask) {
+fn person(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
     tiers::sign_in(world);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
 }
@@ -85,23 +96,27 @@ fn wait_on(world: &mut World, task: u64, latch: u64) {
     person(
         world,
         u8::try_from(100 + task).expect("small task"),
-        people::Ask::Amend {
-            project: 1,
-            task,
-            revision: live_task(world, task).revisions.spec,
-            release: None,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: None,
-                wake: None,
-                dependencies: Some(Box::new([latch])),
-                authority: None,
-                llm: None,
-                reason: b"Ready together".as_slice().into(),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: live_task(world, task).revisions.spec,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: None,
+                        wake: None,
+                        dependencies: Some(Box::new([latch])),
+                        authority: None,
+                        llm: None,
+                        reason: b"Ready together".as_slice().into(),
+                    }),
+                    release: None,
+                },
             },
-        },
+        ),
     );
     assert_eq!(live_task(world, task).waiting_on.as_ref(), [latch]);
 }
@@ -167,12 +182,14 @@ fn release(world: &mut World, latch: u64, revision: u64) {
     person(
         world,
         120,
-        people::Ask::AnswerPerson {
-            project: 1,
-            task: latch,
-            revision,
-            result: people::PersonResult::Report { words: b"Ready together".as_slice().into() },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task: latch,
+                revision,
+                result: people::PersonResult::Report { words: b"Ready together".as_slice().into() },
+            },
+        ),
     );
 }
 

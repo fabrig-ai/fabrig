@@ -215,7 +215,7 @@ one another, and a unit takes its timeouts from the engine's.
   of its own.
 - **A unit's stop timeout** is the stop bound plus at least 30 s,
   rounded up to a whole minute: 660 s at the stock, the stop bound plus
-  58 s (`temper/docs/help/server.md`, 3). A deployment that raises
+  58 s (`temper/crates/temper-docs/help/server.md`, 3). A deployment that raises
   either limit raises its unit's timeout by the same rule.
 - **No start timeout:** a unit sets none, since the engine's start lasts
   as long as its store's open and its steps take, and a step past the

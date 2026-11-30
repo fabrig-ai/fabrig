@@ -133,6 +133,7 @@ pub fn branch_reason(held: Option<Cause>) -> Option<&'static [u8]> {
             | Cause::Failed
             | Cause::RedStands
             | Cause::CloseRefused
+            | Cause::GoalBase
             | Cause::Authority(_)
             | Cause::Questions,
         )

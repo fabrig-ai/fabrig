@@ -103,13 +103,23 @@ fn parties_run_ahead_of_held_completions_but_every_answer_waits() {
     let answers = world.people_answers.len();
     world.store.fault(Fault::Hold { commits: 1 });
     for request in [70, 71] {
-        world.send(root::Event::Core(core::Event::People(jig_domain_people::Event::Ask {
+        world.send(root::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(request))),
+                    sign_in: world.sign_in.expect("signed in"),
+                    key: [request; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: Box::from([request]),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(request))),
-            sign_in: world.sign_in.expect("signed in"),
-            key: [request; 16],
-            ask: jig_domain_people::Ask::Say { project: 1, task, words: Box::from([request]) },
-        })));
+        }));
     }
     assert!(world.store.held.len() >= 2);
     assert_eq!(world.people_answers.len(), answers);
@@ -226,7 +236,14 @@ fn a_seen_conversation_is_read_back_through_the_store_after_restart() {
     finish_chat(&mut world, 3, b"done");
     world.restart(127, false);
     let seen = jig_domain_people::Seen::Conversation { task, through: 1 };
-    crate::read_support::request(&mut world, 62, jig_domain_people::Ask::MarkSeen { seen });
+    crate::read_support::request(
+        &mut world,
+        62,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::MarkedSeen { seen }))
@@ -267,12 +284,14 @@ fn release_escalation(world: &mut World, key: u8, task: u64, revision: u64) {
     crate::read_support::request(
         world,
         key,
-        jig_domain_people::Ask::DecideEscalation {
-            project: 1,
-            task,
-            revision,
-            decision: jig_domain_people::EscalationDecision::Release,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task,
+                revision,
+                decision: jig_domain_people::EscalationDecision::Release,
+            },
+        ),
     );
 }
 

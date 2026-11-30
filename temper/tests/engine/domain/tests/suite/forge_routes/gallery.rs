@@ -172,12 +172,25 @@ fn apply_settings(world: &mut World, text: &[u8]) {
     let items =
         jig_protocol_engine_clients::translate::settings::items(change.items.as_ref().into(), &[], &limits.settings)
             .expect("gallery settings reach the core");
-    let event = jig_domain_core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(192)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [192; 16],
-        digest: [192; 32],
-        change: Box::new(settings::Change { against, items, running: settings::Running::Stays }),
+    let event = {
+        let change = Box::new(settings::Change { against, items, running: settings::Running::Stays });
+        jig_domain_core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(192)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [192; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [192; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     };
     let before = world.web_replies.len();
     world.send(engine::Event::Party(

@@ -236,6 +236,7 @@ fn a_failed_resolutions_release_takes_the_clients_drift_baseline() {
                 writer: None,
                 beside: None,
                 caught_up: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 drift: None,
             }),

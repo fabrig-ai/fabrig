@@ -137,6 +137,7 @@ fn name_piece_words_read_their_full_fixtures() {
     let row = forge::Stored::Hold(forge::Hold {
         beside: None,
         caught_up: None,
+        dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         name: name.clone(),
         task: 1,

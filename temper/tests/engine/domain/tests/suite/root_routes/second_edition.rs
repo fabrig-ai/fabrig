@@ -102,13 +102,24 @@ fn the_director_p_and_both_implementers_start_assigned_without_holds_or_findings
     );
 }
 
-fn person_ask(driver: &mut Driver, key: u8, ask: people::Ask) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+fn person_ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
 }
@@ -128,7 +139,10 @@ fn the_persons_stop_requires_its_owners_acceptance_and_resumes_the_subtrees_tran
     person_ask(
         &mut driver,
         80,
-        people::Ask::Stop { project: 1, task: cast.p.task, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: cast.p.task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     assert!(replied(&driver, &people::Outcome::Stopped { task: cast.p.task }));
     let hold = live(&driver, cast.p.task).placed.expect("person's subtree hold");
@@ -196,13 +210,15 @@ fn the_persons_stop_requires_its_owners_acceptance_and_resumes_the_subtrees_tran
     person_ask(
         &mut driver,
         81,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Task(cast.director.task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(cast.director.task),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     assert!(driver.delivered.iter().any(|item| matches!(item,
         Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::ProposalDecided {

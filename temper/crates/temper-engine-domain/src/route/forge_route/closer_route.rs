@@ -109,8 +109,8 @@ pub(crate) fn start_closer_step(
         }
         None => None,
     };
-    let base_holds = match domain.forge.closer_checked(task, procedure_step) {
-        Some(Ok(contains)) => Some(contains),
+    let landing_check = match domain.forge.closer_checked(task, procedure_step) {
+        Some(Ok(landing)) => Some(landing.clone()),
         Some(Err(_)) => {
             submit(domain, env, row, ProcedureStep::new(StepEnd::Wait), None);
             return;
@@ -125,7 +125,7 @@ pub(crate) fn start_closer_step(
         let Some(observation) = goal_report::observed(domain, env, task, at) else { return };
         observation
     };
-    let facts = facts(domain, &row, branch.as_deref(), base_holds, observation);
+    let facts = facts(domain, &row, branch.as_deref(), landing_check, observation);
     let stepped = c::step(&row.closer, &facts);
     let mut replacement = None;
     let (decision, wait) = match stepped.decision {
@@ -203,7 +203,7 @@ pub(crate) fn start_closer_step(
                 return;
             }
             let branch = branch.expect("only a held goal branch makes a step");
-            let draft = delegate(domain, env, &row, &repository, &branch, &goal_words, kind, &facts.landed);
+            let draft = delegate(domain, env, &row, &repository, &branch, &goal_words, kind, &facts);
             let mut next = stepped.closer;
             if supersedes.is_some() {
                 // Keep the old attempt until cancellation and replacement are admitted together.
@@ -263,7 +263,20 @@ pub(crate) fn start_closer_step(
         }
         c::Decision::Report => {
             row.closer = stepped.closer;
+            let keep = match facts.landing {
+                Some(c::LandingCheck::OnlyPlan { head }) if branch.is_some() => Some(head),
+                Some(
+                    c::LandingCheck::OnlyPlan { .. }
+                    | c::LandingCheck::Contained
+                    | c::LandingCheck::HeldBranch
+                    | c::LandingCheck::Prepared { .. },
+                )
+                | None => None,
+            };
             let mut report = report(domain, &row, &goal_words, branch.as_deref());
+            if keep.is_some() {
+                report.landing = c::Landing::OnlyPlan;
+            }
             prepare_selections(domain, &mut row, &report);
             if c::selection_read(&row.closer).is_some() {
                 domain.work.push(Work::Forge(forge::Event::Closer { row }));
@@ -273,6 +286,10 @@ pub(crate) fn start_closer_step(
                 return;
             }
             report.selections = settled_selections(&row.closer);
+            // The closing row and the plan's Reading row are saved in this decision.
+            if let Some(head) = keep {
+                forge::goal_plan::keep(&mut domain.forge, goal, repository.provider, head);
+            }
             row.done = true;
             (ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words: c::words(&report, bound) })), None)
         }
@@ -324,7 +341,7 @@ fn facts(
     domain: &Domain,
     row: &forge::CloserRow,
     branch: Option<&[u8]>,
-    base_holds: Option<bool>,
+    landing: Option<c::LandingCheck>,
     report: c::ReportRead,
 ) -> c::Facts {
     let subject = subject(domain, row.goal);
@@ -362,7 +379,7 @@ fn facts(
         },
         pending,
         landed: landed.into_boxed(),
-        base_holds,
+        landing,
         child: running,
         close_ended: ended_count(domain, row, c::Step::Close),
         land_ended: ended_count(domain, row, c::Step::Land),
@@ -516,6 +533,7 @@ fn child(domain: &Domain, task: u64, step: c::Step) -> c::Child {
             Some(forge::Ending::NoChange) if step == c::Step::Close && catch_up::finding(row).is_some() => {
                 c::Child::Outdated
             }
+            Some(forge::Ending::NoChange) if step == c::Step::Land => c::Child::Ended { branch: false },
             Some(forge::Ending::Landed | forge::Ending::NoChange) => c::Child::Done,
             Some(forge::Ending::Cancelled | forge::Ending::Failed { .. }) => {
                 c::Child::Ended { branch: branch_reason(row.change.ended_held).is_some() }
@@ -670,6 +688,31 @@ fn landing_words(words: &[u8]) -> Box<[u8]> {
     result.into_boxed()
 }
 
+fn prepared_words(goal: u64, words: Box<[u8]>, files: &[Box<[u8]>], others: u32) -> Box<[u8]> {
+    if files.is_empty() {
+        return words;
+    }
+    let mut result = List::uncapped();
+    append(&mut result, &words);
+    append(&mut result, b"\n\nGoal ");
+    append(&mut result, &super::decimal(goal));
+    append(&mut result, b"'s plan stays on its record in temper and lands nothing: ");
+    for (index, file) in files.iter().enumerate() {
+        if index != 0 {
+            append(&mut result, b", ");
+        }
+        append(&mut result, b".goal/");
+        append(&mut result, file);
+    }
+    if others != 0 {
+        append(&mut result, b", and ");
+        append(&mut result, &super::decimal(u64::from(others)));
+        append(&mut result, b" more");
+    }
+    append(&mut result, b".");
+    result.into_boxed()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Short {
     Spend { left: u64, minimum: u64 },
@@ -798,7 +841,7 @@ fn delegate(
     branch: &[u8],
     goal_words: &[u8],
     step: c::Step,
-    landed: &[u64],
+    facts: &c::Facts,
 ) -> Result<super::super::Delegate, Short> {
     let context = domain.engine.core().tasks.delegation(row.task).ok_or(Short::Terms)?;
     let goal = domain.engine.core().tasks.delegation(row.goal).ok_or(Short::Terms)?;
@@ -837,10 +880,18 @@ fn delegate(
                 c::Subject::Milestone(_) => c::first_line(goal_words).into(),
                 c::Subject::Goal(_) => landing_words(goal_words),
             };
+            let (words, head) = match &facts.landing {
+                Some(c::LandingCheck::Prepared { files, others }) => {
+                    (prepared_words(row.goal, words, files, *others), super::ChangeHead::Prepared(branch.into()))
+                }
+                Some(c::LandingCheck::HeldBranch) => (words, super::ChangeHead::Held(branch.into())),
+                Some(c::LandingCheck::Contained | c::LandingCheck::OnlyPlan { .. }) | None => {
+                    unreachable!("the land step has a fresh decision to land")
+                }
+            };
             let change = questions_up(words);
-            let branch = super::HandedBranch { name: branch.into(), change_text: landing.text };
             let draft =
-                super::chat_change(domain, env, &origin, &change, repository, landing.base, Some(branch), spend);
+                super::build_change(domain, env, &origin, &change, repository, landing.base, head, landing.text, spend);
             (c::Step::Land, draft)
         }
         c::Step::CatchUp => {
@@ -871,7 +922,7 @@ fn delegate(
         for parameter in delegate.spec.parameters {
             expanded.push(parameter).expect("uncapped parameter list");
         }
-        let request = match catch_up::reclose_request(domain, row, landed) {
+        let request = match catch_up::reclose_request(domain, row, &facts.landed) {
             Some(request) => request.into(),
             None => close_request(domain, row, branch),
         };

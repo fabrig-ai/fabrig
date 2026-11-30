@@ -29,6 +29,7 @@ fn held_goal() -> Domain {
             record: Stored::Hold(Hold {
                 beside: None,
                 caught_up: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name(G),
                 task: GOAL,

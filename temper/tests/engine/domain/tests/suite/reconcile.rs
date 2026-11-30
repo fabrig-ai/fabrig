@@ -147,6 +147,7 @@ pub(super) fn unmade_landing(changes: &[forge::ChangeRow]) -> Vec<forge::Stored>
             task: UNMADE,
             writer: None,
             caught_up: None,
+            dot_goal: forge::DotGoal::Unrecorded,
             design_writers: Box::new([]),
             beside: None,
             drift: None,

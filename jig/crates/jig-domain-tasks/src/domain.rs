@@ -24,13 +24,19 @@ pub(crate) struct Task {
     // A stall still to route after the one requester notice has run.
     pub person_stall_clock: bool,
     pub grace_alarm: Option<Alarm>,
-    pub procedure_offered: Option<u64>,
+    pub procedure_offered: Option<ProcedureOffer>,
     // Connector facts changed after the current step context was offered.
     pub procedure_woken: bool,
     // The park a timer interrupted, until an attempt hears news or takes a step.
     pub quiet_wake: Option<crate::NewsWait>,
     pub observed_hold: Option<crate::Hold>,
     pub observed_phase: Option<Phase>,
+}
+
+#[derive(Clone, Copy, Hash, Debug)]
+pub(crate) struct ProcedureOffer {
+    read: Option<u64>,
+    hold: u64,
 }
 
 impl Task {
@@ -563,9 +569,21 @@ impl Domain {
         }
     }
 
+    /// Whether the due step has been handed off, even if its inbox prefix was empty.
+    #[must_use]
+    pub fn procedure_pending(&self, task: u64) -> bool {
+        let Some(offer) = self.procedure_offer(task) else { return false };
+        let Some(row) = record(self, task) else { return false };
+        self.procedure_due(task).is_some() && offer.hold == row.revisions.hold
+    }
+
     /// Inbox prefix offered to the current procedure step; rebuilt from unread rows on restart.
     #[must_use]
     pub fn procedure_offered(&self, task: u64) -> Option<u64> {
+        self.procedure_offer(task)?.read
+    }
+
+    fn procedure_offer(&self, task: u64) -> Option<ProcedureOffer> {
         self.tasks.get(*self.names.get(&task)?).expect("indexed task").procedure_offered
     }
 
@@ -1296,10 +1314,11 @@ impl Domain {
     pub fn offer_procedure(&mut self, context: &crate::RunContext) {
         assert!(self.procedure_due(context.task).is_some(), "only a due procedure can be offered");
         let task = task_mut(self, context.task).expect("offered procedure is live");
-        task.procedure_offered = match context.inbox.last() {
+        let read = match context.inbox.last() {
             Some(word) => Some(word.number),
             None => None,
         };
+        task.procedure_offered = Some(ProcedureOffer { read, hold: task.record.revisions.hold });
         task.procedure_woken = false;
     }
 

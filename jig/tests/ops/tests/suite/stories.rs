@@ -113,19 +113,29 @@ pub(super) fn assert_alert(world: &jig_conformance::Harness<jig_ops_world::confo
 
 fn result_world() -> jig_conformance::Harness<jig_ops_world::conformance::Ops> {
     use jig_domain_core as core;
-    use jig_domain_people as people;
+
     use jig_ops_domain as root;
     use jig_ops_world::conformance::{Config, Ops, Story};
     use skein_lib::{ReplyTo, Token};
     let mut world = jig_conformance::Harness::<Ops>::new(Config::new(176, Story::Alert), 176);
     world.drain().expect("cold root");
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = jig_ops_world::conformance::chat(b"a result reading story");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(177)),
+                    sign_in: world.peers.sign_in.expect("signed in"),
+                    key: [177; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(177)),
-        sign_in: world.peers.sign_in.expect("signed in"),
-        key: [177; 16],
-        ask: jig_ops_world::conformance::chat(b"a result reading story"),
-    })));
+    }));
     for _ in 0..128 {
         world.iterate().expect("scripted chat starts");
         if world.peers.has_active_agent() {

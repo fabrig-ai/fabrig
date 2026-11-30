@@ -1,7 +1,7 @@
 //! The small engine figures used by typed worlds.
 
-// The stock ceiling holds twelve charters, four procedures, four jobs and three roles.
-const STOCK_EXECUTORS: u64 = 23;
+// Room for the stock ceiling: twelve charters, four procedures, five jobs and three roles.
+const STOCK_EXECUTORS: u64 = 24;
 
 #[must_use]
 pub fn over(base: &jig_protocol_config::Limits) -> jig_protocol_config::Limits {

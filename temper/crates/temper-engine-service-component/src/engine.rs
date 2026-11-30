@@ -277,15 +277,15 @@ impl Engine {
         let overlong = skein_lib::length::len_u64(name.len()) > name_bytes;
         let up = jig_domain_host::LinkUp::Call { run, attempt, contract, call: name, tool, writes, input, deadline };
         let mut call = if overlong {
-            crate::tools::decode_configured(up, &[], &[], &[], name_bytes, answer_bytes)
+            crate::tools::decode_configured(up, &[], &[], &[], &self.env.limits, None)
         } else {
             crate::tools::decode_configured(
                 up,
                 self.domain.models(),
                 &self.domain.catalogue(),
                 &self.domain.repository_identities(run.raw()),
-                name_bytes,
-                answer_bytes,
+                &self.env.limits,
+                self.domain.attempt_reply_bound(run, attempt),
             )
         };
         crate::limit_settings::admission::arrival(self.limits_in_force.as_deref(), &mut call, answer_bytes);

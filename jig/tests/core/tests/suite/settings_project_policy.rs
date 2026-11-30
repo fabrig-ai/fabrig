@@ -87,7 +87,10 @@ fn a_deployment_only_owner_is_refused_a_project_policy_item() {
     let items = items(&world, PROJECT);
     assert!(matches!(
         change(&mut world, deployment_owner, 1, 1, items),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { .. }))
+        people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Role { .. })
+        }))
     ));
     assert_eq!(settings_rows(&world), settings);
     assert_eq!(project_rows(&world), stored);
@@ -147,7 +150,10 @@ fn a_proposal_naming_a_project_policy_waits_for_an_owner_of_both() {
     for reviewer in [project_owner, deployment_owner] {
         assert!(matches!(
             accept(&mut world, reviewer, 1, member, proposal),
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { .. }))
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Role { .. })
+            }))
         ));
         assert_eq!(proposal_document(&mut world, owner, member, proposal), document);
         assert!(world.store.rows.contains_key(&proposal_set_key(member, proposal)));
@@ -173,9 +179,9 @@ fn a_proposal_no_party_owns_both_of_is_refused_at_its_entrance() {
     let items = items(&world, PROJECT);
     assert!(matches!(
         propose(&mut world, signed, 1, 1, items),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority {
-            proposable: Some(people::Accepter::Nobody),
-            ..
+        people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Authority { proposable: Some(people::Accepter::Nobody), .. })
         }))
     ));
     assert_eq!(settings_rows(&world), settings);
@@ -198,7 +204,15 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
     limits.core.people.act_grants = 1;
     let (mut world, owner) = setup_with(config, &limits);
     assert_eq!(
-        ask(&mut world, owner, 1, people::Ask::MakeProject { name: "Second project".into(), policy: 1 }),
+        ask(
+            &mut world,
+            owner,
+            1,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "Second project".into(), policy: 1, maker: None }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::ProjectMade { project: SECOND })
     );
     let (member, signed) = party(&mut world, b"member", Some((PROJECT, people::Role::Member)));
@@ -208,13 +222,13 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
     let kept = proposed(&propose(&mut world, owner, 2, 1, kept_items));
     let review = proposal_document(&mut world, owner, OWNER, kept);
     let closing = world.commits.len();
-    world.send(root::Event::Core(core::Event::Act {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        connector: 1,
-        key: [3; 16],
-        act: Box::new(people::Act::RemoveProject { project: SECOND, grace: None }),
-        carried: None,
-    }));
+    world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
+        1,
+        [3; 16],
+        ReplyTo::new(Token::new(SEED)),
+        jig_domain_contract::requests::ApplicationScope::Project(SECOND),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    )));
     let decision = &world.commits[closing];
     assert!(decision.iter().any(|write| matches!(
         write,

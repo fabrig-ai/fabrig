@@ -18,7 +18,6 @@ mod goals;
 pub use goals::{goal_authority, repair_goal_spec, repair_goal_template, stamp_repair};
 mod parameters;
 pub use parameters::*;
-pub mod change_hold;
 pub mod change_llm;
 pub mod document;
 pub mod landing_result;

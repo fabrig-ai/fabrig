@@ -107,46 +107,62 @@ fn send(core: &mut Core, limits: &Limits, event: Event) -> Box<[Request]> {
 }
 fn change(core: &mut Core, limits: &Limits, items: Box<[s::Item]>) -> Box<[Request]> {
     let against = core.current.newest();
-    send(
-        core,
-        limits,
-        Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(91)),
-            sign_in: SIGN_IN,
-            key: [1; 16],
-            digest: [1; 32],
-            change: Box::new(s::Change { against, items, running: s::Running::Stays }),
-        },
-    )
+    send(core, limits, {
+        let change = Box::new(s::Change { against, items, running: s::Running::Stays });
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: SIGN_IN, key: [1; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [1; 32],
+                    projects: crate::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(Carrying::Settings(change)),
+            models: Box::new([]),
+        }
+    })
 }
 fn propose(core: &mut Core, limits: &Limits, items: Box<[s::Item]>) -> Box<[Request]> {
     propose_as(core, limits, SIGN_IN, items)
 }
 fn propose_as(core: &mut Core, limits: &Limits, sign_in: u64, items: Box<[s::Item]>) -> Box<[Request]> {
     let against = core.current.newest();
-    send(
-        core,
-        limits,
-        Event::ProposeSettings {
-            reply_to: ReplyTo::new(Token::new(92)),
-            sign_in,
-            key: [2; 16],
-            digest: [2; 32],
-            change: Box::new(s::Proposed { against, reason: b"review".as_slice().into(), items }),
-        },
-    )
+    send(core, limits, {
+        let change = Box::new(s::Proposed { against, reason: b"review".as_slice().into(), items });
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(92)), sign_in, key: [2; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::Propose {
+                    proposed: ops::Proposed::Settings { against: change.against, digest: [2; 32] },
+                    reason: change.reason.clone(),
+                    as_holder: false,
+                },
+            )),
+            carrying: Some(Carrying::Proposed(change)),
+            models: Box::new([]),
+        }
+    })
 }
-fn ask(core: &mut Core, limits: &Limits, sign_in: u64, key: u8, ask: people::Ask) -> Box<[Request]> {
+fn ask(core: &mut Core, limits: &Limits, sign_in: u64, key: u8, ask: jig_domain_people::PartyIntent) -> Box<[Request]> {
     send(
         core,
         limits,
-        Event::People(people::Event::Ask {
-            reply_to: ReplyTo::new(Token::new(93)),
-            sign_in,
-            key: [key; 16],
+        Event::Act {
+            act: Box::new({
+                let intent = ask;
+                ops::Act {
+                    by: ops::Actor::Party { reply: ReplyTo::new(Token::new(93)), sign_in, key: [key; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::default(),
-            ask,
-        }),
+        },
     )
 }
 fn outcome(output: &[Request]) -> people::Outcome {
@@ -163,17 +179,19 @@ fn proposal(output: &[Request]) -> u64 {
     let people::Outcome::Proposed { proposal, .. } = outcome(output) else { panic!("proposal: {output:?}") };
     proposal
 }
-fn decision(number: u64) -> people::Ask {
-    people::Ask::DecideProposal {
-        project: people::DEPLOYMENT,
-        proposer: Proposer::Party(OWNER),
-        proposal: number,
-        decision: people::ProposalDecision::Accept,
-        running: Some(people::Running::Stays),
-    }
+fn decision(number: u64) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+        ops::Op::DecideProposal {
+            proposer: Proposer::Party(OWNER),
+            proposal: number,
+            decision: people::ProposalDecision::Accept,
+            running: Some(people::Running::Stays),
+        },
+    )
 }
 fn malformed(setting: s::Setting, fault: s::Fault) -> people::Outcome {
-    people::Outcome::Refused(people::Refusal::NotWellFormed {
+    people::Outcome::refused(people::Refusal::NotWellFormed {
         at: 0,
         why: people::Malformed::Settings { setting, fault, detail: None },
     })
@@ -260,7 +278,7 @@ fn a_deployment_only_owner_is_refused_a_project_policy_item() {
     let (mut core, limits) = project_core(OTHER, &[OWNER]);
     let value = replacement(&core);
     let output = change(&mut core, &limits, Box::new([item(value)]));
-    assert_eq!(outcome(&output), people::Outcome::Refused(people::Refusal::Role { held: None }));
+    assert_eq!(outcome(&output), people::Outcome::refused(people::Refusal::Role { held: None }));
     assert_eq!(core.current.newest(), 1);
 }
 
@@ -277,7 +295,7 @@ fn a_project_policy_removed_reset_or_twice_is_refused_its_shape() {
     let output = change(&mut core, &limits, Box::new([item.clone(), item.clone()]));
     assert_eq!(
         outcome(&output),
-        people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 1,
             why: people::Malformed::Settings { setting: item.setting, fault: s::Fault::Shape, detail: None },
         })
@@ -301,7 +319,7 @@ fn the_same_project_policy_alone_is_empty() {
     let output = change(&mut core, &limits, Box::new([item(value)]));
     assert_eq!(
         outcome(&output),
-        people::Outcome::Refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged })
+        people::Outcome::refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged })
     );
     assert_eq!(core.current.newest(), 1);
 }
@@ -313,7 +331,7 @@ fn a_proposal_of_a_project_policy_no_party_owns_both_of_is_refused_at_entrance()
     let output = propose(&mut core, &limits, Box::new([item(value)]));
     assert_eq!(
         outcome(&output),
-        people::Outcome::Refused(people::Refusal::Authority {
+        people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::Approver,
             proposable: Some(people::Accepter::Nobody)
         })
@@ -327,7 +345,7 @@ fn a_proposal_of_a_project_policy_is_accepted_only_by_an_owner_of_both() {
     let value = replacement(&core);
     let number = proposal(&propose(&mut core, &limits, Box::new([item(value.clone())])));
     let refused = ask(&mut core, &limits, OTHER_SIGN_IN, 3, decision(number));
-    assert_eq!(outcome(&refused), people::Outcome::Refused(people::Refusal::Role { held: None }));
+    assert_eq!(outcome(&refused), people::Outcome::refused(people::Refusal::Role { held: None }));
     assert_eq!(core.settings_proposals.len(), 1);
     let accepted = ask(&mut core, &limits, SIGN_IN, 4, decision(number));
     let people::Outcome::ProposalDecided { proposer, proposal, .. } = outcome(&accepted) else {
@@ -344,7 +362,16 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
     let (mut core, limits) = fixture();
     let value = replacement(&core);
     let number = proposal(&propose(&mut core, &limits, Box::new([item(value)])));
-    let output = ask(&mut core, &limits, SIGN_IN, 3, people::Ask::RemoveProject { project: PROJECT, grace: None });
+    let output = ask(
+        &mut core,
+        &limits,
+        SIGN_IN,
+        3,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            ops::Op::RemoveProject { grace: None },
+        ),
+    );
     assert_eq!(outcome(&output), people::Outcome::ProjectRemoved { project: PROJECT });
     assert!(core.settings_proposals.is_empty());
     assert!(core.tasks.person_proposal(OWNER, number).is_none());
@@ -386,7 +413,10 @@ fn a_deletion_withdraws_its_policy_proposals_within_the_withdrawal_allowance() {
 
     // Subtract the same deletion without pending sets, counting every added write.
     let (mut baseline, _) = project_core_with_limits(OWNER, &[OWNER, OTHER], &limits);
-    let deletion = people::Ask::RemoveProject { project: PROJECT, grace: None };
+    let deletion = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        ops::Op::RemoveProject { grace: None },
+    );
     let ordinary = ask(&mut baseline, &limits, SIGN_IN, 3, deletion.clone());
     let output = ask(&mut core, &limits, SIGN_IN, 3, deletion);
     let withdrawal_writes = writes(&output) - writes(&ordinary);
@@ -442,7 +472,7 @@ fn a_review_shows_the_project_policy_now_and_as_it_would_be() {
 fn project_zero_and_unknown_projects_keep_their_distinct_refusals() {
     for (project, expected) in [
         (people::DEPLOYMENT, malformed(s::Setting::ProjectPolicy { project: people::DEPLOYMENT }, s::Fault::Shape)),
-        (PROJECT + 1, people::Outcome::Refused(people::Refusal::Unknown)),
+        (PROJECT + 1, people::Outcome::refused(people::Refusal::Unknown)),
     ] {
         let (mut core, limits) = fixture();
         let mut item = item(replacement(&core));
@@ -505,7 +535,7 @@ fn a_whole_policy_pool_raise_past_open_room_is_refused_atomically() {
     );
     assert_eq!(
         outcome(&output),
-        people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 1,
             why: people::Malformed::Settings {
                 setting: s::Setting::ProjectPolicy { project: PROJECT },

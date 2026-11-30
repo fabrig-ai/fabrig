@@ -16,9 +16,22 @@ fn chat_world_in(mut world: World, adopt: bool, words: &[u8]) -> (World, engine:
         world.sign_in();
     }
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("create") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     batch[0].words = words.into();
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     (world, chat)
 }
 
@@ -80,7 +93,13 @@ fn plan_world_with_limits(control: bool, limits: &StoryLimits) -> (World, engine
     let mut world = World::configured_limits(true, true, false, PLAN_STEPS, Gate::default(), None, limits.clone());
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("create") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(PLAN_CAP) };
     let family = jig_domain_core::ToolFamilies::JIG.control.0;
     if control {
@@ -88,7 +107,14 @@ fn plan_world_with_limits(control: bool, limits: &StoryLimits) -> (World, engine
     } else {
         batch[0].authority.tools &= !family;
     }
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     (world, chat)
 }
 
@@ -386,11 +412,22 @@ fn an_after_naming_another_projects_task_refuses_by_name() {
         next: None,
     }));
     world.until(Until::Ready);
-    let people::Ask::Create { project, mut batch } = world.chat(OTHER_PROJECT, b"Work in the other project") else {
+    let intent = world.chat(OTHER_PROJECT, b"Work in the other project");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("creation fixture")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(PLAN_CAP) };
-    let other = assigned_chat(&mut world, 94, people::Ask::Create { project, batch });
+    let other = assigned_chat(
+        &mut world,
+        94,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     assert_ne!(live(&world, other.task).project, live(&world, chat.task).project);
 
     let input = format!(r#"{{"words":"Small fix","after":[{}]}}"#, other.task);
@@ -633,11 +670,24 @@ fn configured_chat(cap: u64, kinds: Box<[people::Executor]>, tasks: u32) -> (Wor
     let mut world = World::configured(true, true);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("create") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(cap) };
     batch[0].authority.delegation.kinds = kinds;
     batch[0].authority.delegation.tasks = tasks;
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     (world, chat)
 }
 
@@ -680,9 +730,22 @@ fn change_with_one_level_left_is_refused_as_the_depth_limit() {
     let mut world = World::configured(true, true);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("create") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     batch[0].authority.delegation.depth = 1;
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     assert!(
         matches!(change(&mut world, &chat, 93, None, b"Small fix"), engine::CallAnswer::DelegationRefused(problem) if problem.why == tasks::Refusal::Depth)
     );
@@ -692,11 +755,22 @@ fn change_with_one_level_left_is_refused_as_the_depth_limit() {
 #[test]
 fn a_goal_under_the_run_cap_funds_a_change_while_its_agent_runs() {
     let mut world = goal_branch::adopted_world();
-    let people::Ask::Create { project, mut batch } = goal_branch::goal_request(&world, true) else {
+    let intent = goal_branch::goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("goal request")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(40) };
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     assert_eq!(live(&world, goal.task).numbers.budget, 40);
     let answer = change(&mut world, &goal, 93, None, b"Small fix");
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change admitted: {answer:?}") };

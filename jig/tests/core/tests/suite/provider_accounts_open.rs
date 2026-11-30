@@ -9,7 +9,14 @@ const SEED: u64 = 76_001;
 const PROVIDER: u32 = 1;
 
 fn service(world: &mut World, key: u8, name: &[u8]) -> u64 {
-    ask(world, key, people::Ask::MakeService { project: PROJECT, name: name.into(), role: people::Role::Owner });
+    ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::MakeService { name: name.into(), role: people::Role::Owner },
+        ),
+    );
     let Some(people::Reply::Outcome(people::Outcome::ServiceMade { person })) = world.people_answers.last() else {
         panic!("service made: {:?}", world.people_answers.last());
     };
@@ -20,10 +27,13 @@ fn give_use(world: &mut World, key: u8, account: u32, party: u64) {
     ask(
         world,
         key,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::SetUses { account, uses: Some(Box::new([people::Use::Party(party)])) },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::SetUses { account, uses: Some(Box::new([people::Use::Party(party)])) },
+            },
+        ),
     );
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::AccountChanged)));
 }
@@ -50,7 +60,14 @@ fn a_new_party_gets_account_uses() {
     limits.core.accounts.accounts = 2;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed: SEED, configuration: Some(config), limits, ..Setup::default() });
-    ask(&mut world, 40, people::Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER });
+    ask(
+        &mut world,
+        40,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: PROVIDER },
+        ),
+    );
     let Some(people::Reply::Outcome(people::Outcome::AccountSignInStarted { source, .. })) =
         world.people_answers.last()
     else {

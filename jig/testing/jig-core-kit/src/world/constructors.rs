@@ -15,9 +15,15 @@ pub(super) fn limits() -> root::Limits {
     limits
 }
 
-fn initial_request(configuration: &root::Config, creating: &jig_test_profile::fixtures::Creating) -> people::Ask {
+fn initial_request(
+    configuration: &root::Config,
+    creating: &jig_test_profile::fixtures::Creating,
+) -> jig_domain_people::PartyIntent {
     if configuration.core.seed_projects.is_empty() {
-        people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } }
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+        )
     } else {
         jig_test_profile::fixtures::create_chat(creating, 1, 0, b"make an effect".as_slice().into())
     }

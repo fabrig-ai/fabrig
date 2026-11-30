@@ -52,6 +52,7 @@ mod tiers;
 mod train_drills;
 mod trains;
 mod update_lost;
+mod waits;
 mod workflow_flights;
 mod writer;
 

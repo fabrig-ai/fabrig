@@ -1,6 +1,7 @@
 //! File-operation cuts over the simulated disk (domain/testing.md, 9).
 use crate::fault_support::{chat, commit_saving};
 use jig_core_world::world::{Cut, Setup, World};
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -34,11 +35,12 @@ fn person_decision(world: &mut World) {
         b"resolve the caller's question",
     );
     member.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: skein_lib::ReplyTo::new(skein_lib::Token::new(9801)),
-        key: world.call_key(1),
-        batch: Box::new([member]),
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        skein_lib::ReplyTo::new(skein_lib::Token::new(9801)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+        None,
+    ));
 }
 
 fn person_task(row: &root::Record) -> bool {

@@ -145,15 +145,30 @@ fn each_requester_hears_each_delegates_ending_once() {
     driver.sign_in();
     driver.settle();
     let mut request = driver.chat_ask(1, b"Report both endings");
-    let jig_domain_people::Ask::Create { batch, .. } = &mut request else { panic!("chat batch") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        request.ops.get_mut(0)
+    else {
+        panic!("chat batch")
+    };
     batch[0].budget = jig_domain_people::Budget::AsAllowed { cap: Some(50) };
     batch[0].contract = jig_domain_people::Contract::Report { words: 128 };
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = request;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(91)),
+                    sign_in: driver.session(),
+                    key: [91; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(91)),
-        sign_in: driver.session(),
-        key: [91; 16],
-        ask: request,
+        kinds: Box::new([]),
     }));
     driver.settle();
     let director = driver.last_assignment();

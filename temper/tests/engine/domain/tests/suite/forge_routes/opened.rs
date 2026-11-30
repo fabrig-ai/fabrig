@@ -11,7 +11,13 @@ fn open(world: &mut World, connector: u16, spend: u64) -> (u64, u64) {
     world.external(2, raw::Op::Git(raw::Git::Create { branch: SOURCE.into(), commit: 1 }));
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", SOURCE, b"file", b"fixed", 2)
         .expect("person pushed source");
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Opened from docs/x") else { panic!("batch") };
+    let intent = world.chat(1, b"Opened from docs/x");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("batch")
+    };
     let member = &mut batch[0];
     member.executor = people::TaskExecutor::Procedure { connector, code: 2 };
     member.contract = people::Contract::Change { connector, kind: 1, words: world.env.limits.tasks.result_bytes };
@@ -35,12 +41,26 @@ fn open(world: &mut World, connector: u16, spend: u64) -> (u64, u64) {
     };
     member.budget = people::Budget::Named;
     member.authority.spend = spend;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();
@@ -240,7 +260,7 @@ fn trouble_world(red: bool) -> World {
 
 fn bounded_delegate(world: &World, task: u64, run: &engine::Assignment, head: u64) {
     let row = change_row(world, task);
-    assert_eq!(row.source, Some(forge_top::ChangeSource { branch: SOURCE.into(), at: None, finish: None }));
+    assert_eq!(row.opened_source, Some(forge_top::ChangeSource { branch: SOURCE.into(), at: None, finish: None }));
     assert_eq!(row.kept, Some(translate::commit(head)));
     assert_eq!((row.producing_charter, row.review_charter), (2, 4));
     assert_eq!(run.charter, row.producing_charter);

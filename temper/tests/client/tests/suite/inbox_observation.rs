@@ -8,6 +8,10 @@ const ATTEMPT: Token = Token::new(1);
 const REQUEST: [u8; 16] = [3; 16];
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks the inbox across the party act and its durable answer"
+)]
 fn an_owner_withdraws_their_amendment_of_another_partys_task_from_its_card() {
     use jig_client_kit::harness::Until;
     use jig_domain_people as p;
@@ -26,7 +30,11 @@ fn an_owner_withdraws_their_amendment_of_another_partys_task_from_its_card() {
     );
     let front = world.front();
     let revision = front.engine.task(task).unwrap().revisions.spec;
-    let p::Ask::Create { batch, .. } = front.engine.chat_ask(PROJECT, b"work") else { panic!("create fixture") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        front.engine.chat_ask(PROJECT, b"work").ops.into_boxed().into_iter().next()
+    else {
+        panic!("create fixture")
+    };
     let mut authority = batch[0].authority.clone();
     authority.spend = 600;
     let amendment = p::Amendment {
@@ -48,20 +56,39 @@ fn an_owner_withdraws_their_amendment_of_another_partys_task_from_its_card() {
     let refused = account_acts::party_ask(
         front,
         82,
-        p::Ask::Amend { project: PROJECT, task, revision, amendment: amendment.clone(), release: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(amendment.clone()),
+                    release: None,
+                },
+            },
+        ),
     );
     assert!(
-        matches!(refused, p::Outcome::Refused(p::Refusal::Authority { proposable: Some(p::Accepter::Role(0)), .. })),
+        matches!(
+            refused,
+            p::Outcome::Refused(p::Refused {
+                at: None,
+                why: p::Why::Refusal(p::Refusal::Authority { proposable: Some(p::Accepter::Role(0)), .. })
+            })
+        ),
         "{refused:?}"
     );
     let proposed = account_acts::party_ask(
         front,
         83,
-        p::Ask::Propose {
-            project: PROJECT,
-            action: p::Action::Amend { task, revision, amendment: Box::new(amendment) },
-            reason: b"Widen the task".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"Widen the task".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Amend { task, revision, amendment: Box::new(amendment) },
+            },
+        ),
     );
     let p::Outcome::Proposed { proposal, to: 0 } = proposed else { panic!("amendment proposed: {proposed:?}") };
     world.person(
@@ -153,12 +180,15 @@ fn amendment_front() -> (temper_client_world::front::Joint, u64) {
             }
         })
         .expect("other owner signed in");
-    front.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+    front.engine.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(801)), sign_in, key: [81; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Move { task, reason: b"Take this task".as_slice().into() },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(801)),
-        sign_in,
-        key: [81; 16],
-        ask: p::Ask::Move { project: PROJECT, task, reason: b"Take this task".as_slice().into() },
+        kinds: Box::new([]),
     }));
     front.engine.settle();
     assert_eq!(front.engine.task(task).expect("moved task").requester, jig_domain_tasks::Party::Person(other));

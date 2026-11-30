@@ -27,7 +27,7 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
   without the demo is measured from its own endpoints and must declare
   every carrier at least as large as that measurement.
   `docs/examples/owned/agent.json` takes init's figures but its
-  endpoints and programs, with its own T in `docs/examples/owned.json`.
+  endpoints and programs, with its own T in `temper/crates/temper-service-core/owned.json`.
   Init keeps the demo, its window `gpt-6-luna`'s, so the host part is
   that window's (`stock.md`; `../setup/init.md`, 6).
 - **The store's ceiling:** jig's `standard` page holds a turn's frame of
@@ -83,7 +83,7 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
   The start checks those bounds, without comparing memory with a sum
   or naming a deficit. A pipe the engine cannot adopt is refused
   naming what it lacks, never a bare `fd N refused`.
-  `docs/examples/owned.json`'s declarations are the user's budget for
+  `temper/crates/temper-service-core/owned.json`'s declarations are the user's budget for
   the owned deployment and do not move with a box's.
 - **The budgets** follow the model's C (`stock.md`), so a larger output gives
   larger spends with no setting changed: output 32,000 gives C 1,081.
@@ -94,7 +94,7 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
   (`reference.md`), the draft's fallback of about 64 KB. skein's rule between them
   is (payload + 260) × 6 ≤ output × 8. `output` isn't sent to the providers
   it uses, so it changes no model's behaviour.
-  `docs/examples/reference/room.json` holds this pair. Smith refuses
+  `temper/crates/temper-docs/reference/room.json` holds this pair. Smith refuses
   131,072 and 98,500 at `turn-in-transcript`: `session.said_text`,
   1,245,440 bytes, passes `transcript.said_text`'s 1,048,576-byte ceiling.
   The fallback's T is 18,431,842 bytes, within smith's 33,554,432-byte

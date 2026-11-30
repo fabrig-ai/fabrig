@@ -8,6 +8,8 @@ use smith_domain_run as run;
 use temper_engine_domain as engine;
 use temper_engine_smith::{Decoded, ForgeReadBounds, Problem};
 
+mod jig;
+
 /// Decode one worker call using the configured model and repository names.
 #[must_use]
 pub fn decode_configured(
@@ -15,18 +17,19 @@ pub fn decode_configured(
     models: &[engine::Model],
     catalogue: &[core::settings::CatalogueModel],
     repositories: &[engine::RepositoryIdentity],
-    name_bytes: u64,
-    answer_bytes: u32,
+    limits: &engine::Limits,
+    reply_bound: Option<u32>,
 ) -> engine::IncomingCall {
     let host::LinkUp::Call { run, attempt, contract, call: name, tool, writes, input, deadline } = up else {
         unreachable!("only calls reach the tools decoder")
     };
-    let decoded = if skein_lib::length::len_u64(name.len()) > name_bytes {
+    let answer_bytes = limits.call_answer_bytes;
+    let decoded = if skein_lib::length::len_u64(name.len()) > limits.fleet.call_name_bytes {
         // The engine answers this from the envelope; do not read the name or input.
         engine::CallInput::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) })
     } else {
         match decode(attempt, contract, (&name, &tool, input), models, catalogue, repositories) {
-            Ok(Decoded::Call(body)) => engine::CallInput::Tool(body),
+            Ok(Decoded::Call(body)) => typed(body, limits, reply_bound),
             Ok(Decoded::Answered(answer)) => {
                 let (body, error) = answer.into_parts();
                 engine::CallInput::Answered(bounded_answer(&tool, answer_bytes, body, error))
@@ -38,6 +41,19 @@ pub fn decode_configured(
         }
     };
     engine::IncomingCall { run, attempt, name, tool, writes, deadline, decoded }
+}
+
+/// Translate a versioned tool already decoded to its typed input (also the
+/// domain world's protocol stand's entrance).
+#[must_use]
+pub fn typed(body: engine::Call, limits: &engine::Limits, reply_bound: Option<u32>) -> engine::CallInput {
+    let task_room = if let engine::Tool::ReadTask { .. } = &body.tool {
+        temper_engine_domain_limits::task_read_room(limits, reply_bound)
+    } else {
+        0
+    };
+    let body = temper_engine_domain_translate::checked_call(body, &limits.tasks, &limits.notes);
+    jig::call(body, task_room)
 }
 
 fn decode(

@@ -3,6 +3,7 @@ use jig_core_world::{
     fixtures::{ask, ask_as, delegate, finish_chat, goal, live_row, member, second_party},
     world::{Setup, World},
 };
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -90,15 +91,12 @@ fn a_coordinator_watching_its_asker_is_woken() {
     park(&mut world, first, None);
     assert_eq!(live_row(&world, coordinator).phase, tasks::Phase::Active(tasks::Active::Idle));
     let child_run = running(&world, child);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(981)),
-        key: core::CallKey { task: child, attempt: child_run.1, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: coordinator,
-            kind: tasks::MessageKind::Question,
-            words: QUESTION.into(),
-        },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: child, attempt: child_run.1, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(981)),
+        ops::Op::Message { task: coordinator, kind: tasks::MessageKind::Question, words: QUESTION.into() },
+        None,
+    ));
     assert!(!live_row(&world, child).questions.is_empty(), "child question admitted: {:?}", world.answers);
     let question = live_row(&world, child).questions.first().expect("child asked its requester").number;
     park(&mut world, child_run, None);
@@ -147,20 +145,30 @@ fn retained_goal() -> (World, u64, u64, u64) {
     member.label = jig_client_test_records::GOAL;
     member.tracked = Some(1);
     member.flags.listed = true;
-    ask_as(&mut world, maker, 81, people::Ask::Create { project: PROJECT, batch: Box::new([member]) });
+    ask_as(
+        &mut world,
+        maker,
+        81,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
+    );
     let task = made(&world);
     let tasks::Party::Person(person) = live_row(&world, task).requester else { panic!("party's goal") };
     ask_as(
         &mut world,
         owner,
         82,
-        people::Ask::SetRoles {
-            project: PROJECT,
-            holdings: Box::new([
-                people::Holding { person: 1, role: people::Role::Owner },
-                people::Holding { person, role: people::Role::Member },
-            ]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: 1, role: people::Role::Owner },
+                    people::Holding { person, role: people::Role::Member },
+                ]),
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -199,7 +207,17 @@ fn a_party_extends_its_goals_deadline() {
         &mut world,
         maker,
         83,
-        people::Ask::Amend { project: PROJECT, task, revision, amendment, release: Some(hold) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(amendment),
+                    release: Some(hold),
+                },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -223,7 +241,19 @@ fn an_owners_widening_is_never_proposed_to_itself() {
     let deadline = Wall::from_nanos(10_000_000_000);
     let amendment = deadline_change(&world, task, deadline);
     let revision = live_row(&world, task).revisions.spec;
-    ask_as(&mut world, owner, 83, people::Ask::Amend { project: PROJECT, task, revision, amendment, release: None });
+    ask_as(
+        &mut world,
+        owner,
+        83,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::Amended { task, released: false })),
@@ -236,11 +266,14 @@ fn an_owners_widening_is_never_proposed_to_itself() {
         &mut world,
         maker,
         84,
-        people::Ask::Propose {
-            project: PROJECT,
-            action: people::Action::Amend { task, revision, amendment: Box::new(amendment) },
-            reason: b"please extend".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"please extend".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Amend { task, revision, amendment: Box::new(amendment) },
+            },
+        ),
     );
     let Some(people::Reply::Outcome(people::Outcome::Proposed { proposal, to: 0 })) =
         world.people_answers.last().cloned()
@@ -252,13 +285,15 @@ fn an_owners_widening_is_never_proposed_to_itself() {
         &mut world,
         owner,
         85,
-        people::Ask::DecideProposal {
-            project: PROJECT,
-            proposer: people::Proposer::Party(person),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(person),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     assert!(
         matches!(

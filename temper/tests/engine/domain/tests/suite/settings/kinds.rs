@@ -35,7 +35,7 @@ fn a_rule_out_of_bounds_is_refused_naming_what_fails() {
     driver.send(kinds::change(driver.session(), 1, 20, items));
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
-        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { setting, why, at: 1 })), .. }
+        Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Judged { setting, why, at: 1 }) })), .. }
         if *setting == people::Setting::Application { kind: 1, scope: 0, number: 2 }
             && why.as_ref() == settings::Refusal::Gates.words().as_ref()
     )), "forge refusal: {:?}", driver.delivered);
@@ -73,13 +73,24 @@ fn kept(
     })
 }
 
-fn ask(driver: &mut temper_engine_domain_world::direct::Driver, key: u8, ask: people::Ask) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(driver: &mut temper_engine_domain_world::direct::Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.pump();
 }
@@ -143,13 +154,15 @@ fn a_proposal_of_rules_is_kept_then_accepted() {
     ask(
         &mut driver,
         22,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Party(1),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(1),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        ),
     );
     assert_eq!(kinds::revision(&driver.store.rows), 2, "{:?}", driver.delivered);
     assert_eq!(kept(&driver, 1, 0, 2, settings::SettingSlot::Change), Some(&proposed));
@@ -157,7 +170,14 @@ fn a_proposal_of_rules_is_kept_then_accepted() {
 
     let (withdrawn, key) = propose(&mut driver, 23);
     assert!(kept(&driver, 1, 0, 2, settings::SettingSlot::Proposal(key)).is_some());
-    ask(&mut driver, 24, people::Ask::Withdraw { project: people::DEPLOYMENT, proposal: withdrawn });
+    ask(
+        &mut driver,
+        24,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::Withdraw { proposal: withdrawn },
+        ),
+    );
     assert_eq!(kept(&driver, 1, 0, 2, settings::SettingSlot::Proposal(key)), None);
     assert_eq!(kept(&driver, 1, 0, 2, settings::SettingSlot::Change), Some(&proposed));
     assert_eq!(kinds::revision(&driver.store.rows), 2);
@@ -192,9 +212,23 @@ fn a_deleted_project_loses_its_rules() {
     assert!(kept(&driver, 2, 1, 1, settings::SettingSlot::Change).is_some());
     let chat = driver.chat_ask(1, b"work under the project rules");
     ask(&mut driver, 27, chat);
-    ask(&mut driver, 28, people::Ask::Cancel { project: 1, task: 1, reason: Box::new([]), grace: None });
+    ask(
+        &mut driver,
+        28,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task: 1, reason: Box::new([]), grace: None },
+        ),
+    );
     driver.pump();
-    ask(&mut driver, 26, people::Ask::RemoveProject { project: 1, grace: None });
+    ask(
+        &mut driver,
+        26,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        ),
+    );
     driver.hello(Token::new(7));
     driver.fire_at(Duration::from_secs(5));
     driver.settle();
@@ -395,13 +429,16 @@ fn the_forges_charter_change_reaches_the_next_change() {
     assert!(
         world.web_replies.iter().any(|reply| matches!(
             reply,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
-                at: 0,
-                why: people::Malformed::Settings {
-                    setting: people::Setting::Application { kind: 3, scope: 0, number: 1 },
-                    fault: people::SettingFault::Reference,
-                    detail: None
-                },
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::NotWellFormed {
+                    at: 0,
+                    why: people::Malformed::Settings {
+                        setting: people::Setting::Application { kind: 3, scope: 0, number: 1 },
+                        fault: people::SettingFault::Reference,
+                        detail: None
+                    },
+                })
             }))
         )),
         "the core refuses the unoffered charter, naming kind 3: {:?}",
@@ -457,17 +494,23 @@ fn forge_kept(
     &row.edit
 }
 
-fn decide_restore(proposal: u64) -> people::Ask {
-    people::Ask::DecideProposal {
-        project: people::DEPLOYMENT,
-        proposer: people::Proposer::Party(1),
-        proposal,
-        decision: people::ProposalDecision::Accept,
-        running: Some(people::Running::Stays),
-    }
+fn decide_restore(proposal: u64) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+        jig_domain_contract::ops::Op::DecideProposal {
+            proposer: people::Proposer::Party(1),
+            proposal,
+            decision: people::ProposalDecision::Accept,
+            running: Some(people::Running::Stays),
+        },
+    )
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_landing_rule_and_the_forges_charter_changed_then_restored() {
     use temper_engine_domain_forge_change::State;
     use temper_engine_domain_world::forge_routes::{Gate, StoryLimits, Until, World};
@@ -537,12 +580,23 @@ fn a_landing_rule_and_the_forges_charter_changed_then_restored() {
     let key = proposal_key(&world.store.rows, proposal);
     assert_eq!(forge_kept(&world, 1, 2, settings::SettingSlot::Proposal(key)), &rule);
     assert_eq!(forge_kept(&world, 3, 1, settings::SettingSlot::Proposal(key)), &charter);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = decide_restore(proposal);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(43)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [43; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(43)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [43; 16],
-        ask: decide_restore(proposal),
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), earlier_revision + 2, "{:?}", world.web_replies);
@@ -577,7 +631,14 @@ fn a_restore_leaves_out_a_deleted_projects_rule() {
             kinds::item(2, 1, 1, &settings::Value::Rule(rule())),
         ]),
     );
-    ask(&mut driver, 45, people::Ask::RemoveProject { project: 1, grace: None });
+    ask(
+        &mut driver,
+        45,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        ),
+    );
     driver.fire_at(Duration::from_secs(5));
     driver.pump();
     driver.send(kinds::restore(driver.session(), 1, 46));
@@ -661,13 +722,15 @@ fn project_member(driver: &mut temper_engine_domain_world::direct::Driver) -> u6
     ask(
         driver,
         61,
-        people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([
-                people::Holding { person: 1, role: people::Role::Owner },
-                people::Holding { person: member, role: people::Role::Member },
-            ]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: 1, role: people::Role::Owner },
+                    people::Holding { person: member, role: people::Role::Member },
+                ]),
+            },
+        ),
     );
     assert!(driver.delivered.iter().any(|delivery| matches!(
         delivery,
@@ -713,7 +776,7 @@ fn a_projects_ways_are_changed_by_its_owner_and_read_by_its_member() {
     ));
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
-        Delivery::WebReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: Some(people::Role::Member) })) }
+        Delivery::WebReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Role { held: Some(people::Role::Member) }) })) }
             if *to == ReplyTo::new(Token::new(64))
     )), "{:?}", driver.delivered);
     assert_eq!(kinds::revision(&driver.store.rows), against);
@@ -732,13 +795,15 @@ fn a_proposal_of_a_projects_ways_is_kept_then_accepted() {
     ask(
         &mut driver,
         66,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Party(1),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(1),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        ),
     );
     assert_eq!(kinds::revision(&driver.store.rows), 2, "{:?}", driver.delivered);
     assert_eq!(kept(&driver, 7, 1, 1, settings::SettingSlot::Change), Some(&proposed));

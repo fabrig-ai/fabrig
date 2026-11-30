@@ -112,13 +112,24 @@ fn sign_in(world: &mut World, user: u64) -> (u64, u64) {
     (person, sign_in)
 }
 
-fn ask(world: &mut World, sign_in: u64, token: u8, ask: people::Ask) -> people::Reply {
-    world.root_events.push_back(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(world: &mut World, sign_in: u64, token: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {
+    world.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(token))),
+                    sign_in,
+                    key: [token; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::default(),
-        reply_to: ReplyTo::new(Token::new(u64::from(token))),
-        sign_in,
-        key: [token; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     reply(world, u64::from(token))
 }
@@ -145,14 +156,16 @@ fn proposed_goal() -> (World, u64) {
         &mut world,
         owner_session,
         34,
-        people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([
-                people::Holding { person: owner, role: people::Role::Owner },
-                people::Holding { person: maintainer, role: people::Role::Maintainer },
-                people::Holding { person: member, role: people::Role::Member },
-            ]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: owner, role: people::Role::Owner },
+                    people::Holding { person: maintainer, role: people::Role::Maintainer },
+                    people::Holding { person: member, role: people::Role::Member },
+                ]),
+            },
+        ),
     );
     assert!(matches!(roles, people::Reply::Outcome(_)), "{roles:?}");
     let proposal = jig_test_profile::fixtures::propose_goal(finite_goal(
@@ -175,13 +188,15 @@ fn proposed_goal() -> (World, u64) {
         &mut world,
         maintainer_session,
         36,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Party(member),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(member),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     assert!(matches!(decided, people::Reply::Outcome(_)), "{decided:?}");
     let key = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::DecidedProposal(proposal)));
@@ -201,14 +216,18 @@ fn proposed_goal() -> (World, u64) {
 }
 
 /// A finite reporting goal that plans one batch and wakes on its last result.
-pub(super) fn finite_goal(words: &[u8], executors: &[people::Executor]) -> people::Ask {
+pub(super) fn finite_goal(words: &[u8], executors: &[people::Executor]) -> jig_domain_people::PartyIntent {
     let mut ask = temper_engine_domain_world::walking::goal(
         1,
         words,
         people::TaskExecutor::Agent { charter: 1 },
         jig_test_profile::fixtures::Goal { budget: 150, priority: 7, deadline: None },
     );
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("goal creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("goal creation")
+    };
     batch[0].authority.tools = 3;
     batch[0].authority.delegation = people::Delegation { kinds: executors.into(), tasks: 3, depth: 1 };
     batch[0].contract = people::Contract::Report { words: 128 };

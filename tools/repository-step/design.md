@@ -44,7 +44,11 @@ The step's `reads` family holds the line of `temper/docs/design/draft/own-files.
 
 ## 5. Where it runs, and what it costs
 
-- **One-process runs it** with the focused profile, beside the suite's test programs, wherever the run's selection holds fabrig-boundary and its layers hold the repository's checks: a run of the whole workspace, or one naming fabrig-boundary. The fuzzy profile selects none of its tests. `.config/gate/always.txt`'s `fabrig-boundary` line puts fabrig-boundary in every gate's and every close's selection that holds a code input (`.config/gate/README.md`, item 4; `tools/pre-pr/design.md`, 1). The ordinary delivery check builds nothing, and doesn't run it.
+- **One-process runs it** with the focused profile, beside the suite's test programs, wherever the run's selection holds fabrig-boundary and its layers hold the repository's checks: a run of the whole workspace, or one naming fabrig-boundary. The fuzzy profile selects none of its tests. The ordinary delivery check builds nothing, and doesn't run it.
+- **A selection of its own,** whatever packages a check selects, since no package depends on it:
+  - **The close** adds the step's program alone to every selection holding a code input that belongs to a package, or an input every package builds with: fabrig-boundary with its `repository` target, less the three tests of section 2's history, adding no dependents (`tools/pre-pr/design.md`, 1 and 3). fabrig-boundary's other test programs, its rules' fixture tests, run where the change selects fabrig-boundary as any package is selected.
+  - **The gate** adds `-p fabrig-boundary` to every selection (`.config/gate/README.md`, item 4).
+  - **No list adds other packages:** a package reads only its own files and what the packages it depends on export, so the packages a change reaches are the ones it can break, and the step is the one check that reads the whole repository (`temper/docs/design/draft/own-files.md`, 2 and 6). A read across packages that remains is the guard's to count and bring down (section 4), never a list's to select.
 - **It runs whole:** every test of it runs wherever it runs, but for a caller's filter naming tests, such as the gate's rerun of failed ones. A failure fails the run's verdict, as any test's does.
 - **Its wall is today's.** One-process spreads its tests over lanes by their kept times, as it spreads any long binary (`tools/tiers/design.md`, 11.4), so the step takes about as long as its longest share.
 - **Charged to no layer:** its binary is placed in none (`tools/tiers/layers.md`, 4; `tools/tiers/budgets.md`, 3). Its processes sum into no layer's, tree's, suite's or ledger's figure, nor into main's published counts. Its tests are held to no reference and run alone at no gate. The summary gives its CPU, instructions and wall on a line of its own (`tools/tiers/budgets.md`, 4), so that its cost stays in sight.
@@ -53,5 +57,4 @@ The step's `reads` family holds the line of `temper/docs/design/draft/own-files.
 
 - A rule that has no fixture test (configuration, the journey walk, the profiles, the lints, the merge list) gets one, so that the step's run is not its only test.
 - `#[path]` modules that leave their package (`temper/docs/design/draft/own-files.md`, 3.4) could join the guard's count.
-- Once `.config/gate/always.txt` goes (`temper/docs/design/draft/own-files.execution.md`, O6), the step needs a selection of its own, so that it still runs in every gate and close whatever packages they select.
 - The step's test program depends on temper-client-journeys-tool, so building fabrig-boundary's tests builds the tool too. The tool's recipe reader in a smaller crate would lighten that build.

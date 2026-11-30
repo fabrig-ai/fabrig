@@ -47,11 +47,8 @@ fn defaults(model: &engine::Model, words: u32) -> settings::Defaults {
 fn reference_items(model: &engine::Model, words: u32) -> Box<[settings::Item]> {
     use jig_client::contract as c;
     let limits = temper_client_tools::limits::tools();
-    let decoded = temper_client_tools::jig::settings_file::decode(
-        include_bytes!("../../../../../../docs/examples/reference/settings.json"),
-        &limits,
-    )
-    .expect("shipped reference settings");
+    let decoded = temper_client_tools::jig::settings_file::decode(temper_docs::reference::SETTINGS.as_bytes(), &limits)
+        .expect("shipped reference settings");
     let mut items = skein_lib::List::with_capacity(2); // Charter 5's overlay and template 4.
     for item in decoded.into_boxed() {
         if item.setting == c::Setting::Charter(c::SettingNumber { number: CHARTER })
@@ -113,12 +110,25 @@ fn reference_items(model: &engine::Model, words: u32) -> Box<[settings::Item]> {
 }
 
 fn apply(world: &mut World, items: Box<[settings::Item]>) {
-    let event = jig_domain_core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(u64::from(SETTINGS_REQUEST))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [SETTINGS_REQUEST; 16],
-        digest: [SETTINGS_REQUEST; 32],
-        change: Box::new(settings::Change { against: 1, items, running: settings::Running::Stays }),
+    let event = {
+        let change = Box::new(settings::Change { against: 1, items, running: settings::Running::Stays });
+        jig_domain_core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(SETTINGS_REQUEST))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [SETTINGS_REQUEST; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [SETTINGS_REQUEST; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     };
     world.send(engine::Event::Party(
         temper_engine_service_vocabulary::clients::translation::to_root(event).expect("settings route"),
@@ -134,8 +144,12 @@ fn apply(world: &mut World, items: Box<[settings::Item]>) {
     );
 }
 
-fn request(world: &World, template: &jig_domain_core::Template) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Cut the reference goal") else {
+fn request(world: &World, template: &jig_domain_core::Template) -> jig_domain_people::PartyIntent {
+    let intent = world.chat(1, b"Cut the reference goal");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("goal batch")
     };
     let people::TemplateExecutor::Charter(charter) = template.executor else { panic!("goal charter") };
@@ -185,7 +199,10 @@ fn request(world: &World, template: &jig_domain_core::Template) -> people::Ask {
         .iter()
         .map(|symbol| people::Symbol { connector: symbol.connector, symbol: symbol.symbol })
         .collect();
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
 #[path = "stock_per_wake.rs"]

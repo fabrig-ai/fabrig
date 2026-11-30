@@ -106,17 +106,12 @@ fn fixture_with_proposal(full: bool, proposal: bool) -> (Domain, Env<Limits>, Ca
         .call_renders
         .insert(
             RIGHT,
-            host_route::Flight {
-                task: key.task,
-                attempt: key.attempt,
-                key: Some(key),
-                note_decoding: false,
-                render: host_route::FlightRender::Plain,
-                name: b"call".as_slice().into(),
-                tool: b"effect_forge".as_slice().into(),
-                job: None,
-                page: None,
-            },
+            host_route::Flight::new(
+                key,
+                b"call".as_slice().into(),
+                b"effect_forge".as_slice().into(),
+                host_route::FlightRender::Plain,
+            ),
         )
         .unwrap();
     if full {

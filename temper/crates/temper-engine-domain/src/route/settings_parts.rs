@@ -1,5 +1,5 @@
 //! Settings parts held for one asking run (temper/docs/design/domain/agent/ask-temper.md, 2).
-use crate::{CallAnswer, CallKey, Domain, KindValue, PartsAnswer, Tool, Work};
+use crate::{CallAnswer, CallKey, Domain, KindValue, PartsAnswer, Tool};
 use alloc::boxed::Box;
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_tasks as tasks;
@@ -155,9 +155,6 @@ fn propose(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: Tool, asking: b
         return;
     }
     domain.kinds = kinds;
-    domain.work.push(Work::Core(core::Event::NamedAction {
-        to,
-        key,
-        action: core::NamedAction::ProposeSettings { against, items, reason },
-    }));
+    let (op, carrying) = core::settings::Proposed { against, items, reason }.into_act_parts();
+    super::run_act(domain, to, key, op, Some(carrying));
 }

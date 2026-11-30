@@ -1,4 +1,5 @@
 //! Comparisons of delivered numerical/list facts, without authority rules.
+use jig_domain_contract::ops::{Amending, Batch, Op, Proposed};
 use jig_domain_core::{
     acts::{Admission, Beyond, Bounds},
     documents::{AuthorityLine, GrantLine, PatternEnd, Task},
@@ -113,11 +114,11 @@ fn missing_gathering_closer(member: &people::Member) -> Option<Admission> {
     }))
 }
 
-pub(super) fn predict(value: &Admission, ask: &people::Ask, before: Option<&Task>) -> Option<Admission> {
+pub(super) fn predict(value: &Admission, op: &Op, before: Option<&Task>) -> Option<Admission> {
     let Admission::Bounded { within, beyond: outcome } = value else {
         return Some(value.clone());
     };
-    match (within, ask) {
+    match (within, op) {
         (
             Bounds::Create {
                 authority: _,
@@ -129,7 +130,7 @@ pub(super) fn predict(value: &Admission, ask: &people::Ask, before: Option<&Task
                 maximum_budget,
                 maximum_deadline,
             },
-            people::Ask::Create { batch, .. },
+            Op::Create { batch: Batch::People(batch) },
         ) => {
             let [member] = batch.as_ref() else { return None };
             let executor = &member.executor;
@@ -171,7 +172,7 @@ pub(super) fn predict(value: &Admission, ask: &people::Ask, before: Option<&Task
         }
         (
             Bounds::Create { maximum_budget, maximum_deadline, .. },
-            people::Ask::Propose { action: people::Action::Batch(batch), .. },
+            Op::Propose { proposed: Proposed::Batch(Batch::People(batch)), .. },
         ) => {
             let [member] = batch.as_ref() else { return None };
             if member.tracked.is_none()
@@ -185,7 +186,7 @@ pub(super) fn predict(value: &Admission, ask: &people::Ask, before: Option<&Task
         }
         (
             Bounds::Amend { budget_left, grants, implications, authority, ceiling },
-            people::Ask::Amend { amendment, revision, .. },
+            Op::Amend { change: Amending::People { amendment, .. }, revision, .. },
         ) => {
             let old = before?;
             if old.spec_revision != *revision || amendment.llm.is_some() {

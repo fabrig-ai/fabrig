@@ -186,7 +186,8 @@ Render compares the concrete declarations of all the target's tasks:
 
 ### 6.2 Golden repositories
 
-- **hearth's own:** `tests/render/<name>/`, each a repository's files and the expected printed spec of each target (`expected/<target>`), or the expected errors. The fake git serves a directory; one test in the real tier builds a real repository from it and renders through real git.
+- **hearth's own:** `testing/hearth-test-fixtures/goldens/<name>/`, each a repository's files and the expected printed spec of each target (`expected/<target>`), or the expected errors. The fake git serves a directory; one test in the real tier builds a real repository from it and renders through real git.
+- **Read through the fixtures kit:** render's world, the builder's worlds and the decoder corpora of the configuration and template worlds (6.4) all read the goldens, and `hearth-test-fixtures` is the one test crate all of them depend on, `hearth-test-render` among them, so the goldens are its own files and every reader finds them through its `golden` module, never by a path into another package (hearth/docs/design/testing/README.md, 2.9). `resolution`'s repository is the test repository, `hearth-test-repository`'s own, and it holds expectations alone.
 - **The repositories:** `fleet` (a miniature of the fleet: x1-prod, east-prod, west-prod, carbon-prod, carbon-lab, chat-prod), `merge` (presence, defaults, removal, maps, lists), `templates` (each statement, filter and whitespace rule), `exports` (the VPN, the mail pair, two environments), `cluster` (stoa's members), `errors` (one case per kind of `errors.md`, 2 a repository causes; `tool` and `resolution` are builder-world cases with a fake failing, 6.6), `resolution` (a target whose resolution the store holds, printed with its `keys` line).
 - **The printed spec** is the client's stable text form:
 

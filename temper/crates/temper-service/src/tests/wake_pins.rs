@@ -10,6 +10,9 @@ use jig_domain_core::{Charter, CharterPart};
 use jig_domain_tasks::Reasons;
 use skein_lib::Writer;
 use temper_charter_set::{Set, goal_agent, implementer};
+use temper_engine_domain::room::HostPart;
+
+pub(super) const WAKES: [Reasons; 3] = [Reasons::FIRST, Reasons::QUESTION, Reasons::QUESTION.union(Reasons::RESULT)];
 
 const OVERLAY: Set<'static> = Set {
     common: Some(include_str!("fixtures/wake_overlay/common.md")),
@@ -29,26 +32,26 @@ struct Case {
     wakes: [(u64, u64, u64); 3],
 }
 
-// From the five-file stock, before moving the Status paragraph.
+// Measured from the neutral stock design words and the unchanged fixture overlay.
 const PINS: [Case; 4] = [
     Case {
         charter: 5,
         overlay: false,
-        room: 313_009,
+        room: 313_656,
         wakes: [
-            (3_986_125_627_215_283_144, 46_215, 44_981),
-            (11_887_380_670_001_651_786, 34_403, 33_169),
-            (14_362_533_416_734_165_073, 37_066, 35_832),
+            (8_477_136_481_409_088_377, 45_568, 44_334),
+            (9_263_474_874_782_587_585, 35_192, 33_958),
+            (15_270_845_843_390_407_542, 37_769, 36_535),
         ],
     },
     Case {
         charter: 5,
         overlay: true,
-        room: 312_599,
+        room: 313_246,
         wakes: [
-            (2_464_413_717_050_845_429, 46_580, 45_346),
-            (455_444_910_648_753_004, 34_709, 33_475),
-            (9_608_735_005_527_681_013, 37_417, 36_183),
+            (8_329_530_522_870_287_076, 45_933, 44_699),
+            (17_266_028_534_624_610_189, 35_498, 34_264),
+            (17_298_705_607_046_929_618, 38_120, 36_886),
         ],
     },
     Case { charter: 2, overlay: false, room: 343_288, wakes: [(10_487_615_259_973_974_260, 15_731, 15_379); 3] },
@@ -58,24 +61,18 @@ const PINS: [Case; 4] = [
 #[test]
 fn stock_wakes_keep_their_paragraphs_and_room() {
     let engine = super::super::stock::initial_engine();
-    let host = temper_engine_smith::room::host_part(
-        Some(&super::agent().run_limits),
-        65_536,
-        &crate::settings::charter_endpoints(engine),
-        &engine.limits.core.brief_core_budgets,
-    );
-    let question = Reasons::named(b"question").expect("question wake");
-    let result = Reasons::named(b"result").expect("result wake");
+    let host = host_part();
     let observed = PINS.each_ref().map(|pin| {
         let default = engine.charters.iter().find(|charter| charter.number == pin.charter).expect("stock charter");
         let with_overlay;
         let charter = if pin.overlay {
-            with_overlay = overlaid(default, &overlay(pin.charter));
+            with_overlay = overlaid(default, &overlay(&OVERLAY, pin.charter));
             &with_overlay
         } else {
+            assert_eq!(host.check(default), Ok(()), "stock charter {} must fit", pin.charter);
             default
         };
-        let wakes = [Reasons::FIRST, question, question.union(result)].map(|wake| {
+        let wakes = WAKES.map(|wake| {
             let cost = host.on_wake(charter, wake);
             (paragraph_digest(charter, wake), cost.owned, cost.encoded)
         });
@@ -92,10 +89,20 @@ fn stock_wakes_keep_their_paragraphs_and_room() {
     assert!(fits, "wakes first, question, question + result; (digest, owned, encoded):\n{observed:#?}");
 }
 
-fn overlay(number: u32) -> Overlay {
+pub(super) fn host_part() -> HostPart {
+    let engine = super::super::stock::initial_engine();
+    temper_engine_smith::room::host_part(
+        Some(&super::agent().run_limits),
+        65_536,
+        &crate::settings::charter_endpoints(engine),
+        &engine.limits.core.brief_core_budgets,
+    )
+}
+
+pub(super) fn overlay(set: &Set<'_>, number: u32) -> Overlay {
     let mut overlay = Overlay::empty();
     if number == 5 {
-        let goal = goal_agent(&OVERLAY, |name| Reasons::named(name.as_bytes())).expect("overlay's goal files");
+        let goal = goal_agent(set, |name| Reasons::named(name.as_bytes())).expect("overlay's goal files");
         overlay.instructions = goal.instructions;
         overlay.parts = goal
             .parts
@@ -110,12 +117,12 @@ fn overlay(number: u32) -> Overlay {
             .collect();
     } else {
         assert_eq!(number, 2);
-        overlay.instructions = implementer(&OVERLAY);
+        overlay.instructions = implementer(set);
     }
     overlay
 }
 
-fn paragraph_digest(charter: &Charter, wake: Reasons) -> u64 {
+pub(super) fn wake_text(charter: &Charter, wake: Reasons) -> Box<[u8]> {
     // jig's run_instructions with no task amendment and not a standing session.
     let parts = charter.parts.iter().filter(|part| !charter.policy.resume && part.on.meets(wake));
     let length = parts.clone().fold(charter.policy.instructions.len(), |length, part| {
@@ -127,7 +134,11 @@ fn paragraph_digest(charter: &Charter, wake: Reasons) -> u64 {
         text.put(b"\n\n").expect("separator counted");
         text.put(&part.instructions).expect("part counted");
     }
-    let text = text.finish();
+    text.finish()
+}
+
+fn paragraph_digest(charter: &Charter, wake: Reasons) -> u64 {
+    let text = wake_text(charter, wake);
     let mut paragraphs: Box<[_]> = core::str::from_utf8(&text).expect("charter Markdown").split("\n\n").collect();
     paragraphs.sort_unstable();
     // FNV-1a over the sorted paragraphs, including their delimiters.

@@ -276,13 +276,15 @@ fn accepted_proposal(world: &mut World) {
         world,
         world.sign_in.expect("signed in"),
         ACCEPT,
-        jig_domain_people::Ask::DecideProposal {
-            project: 1,
-            proposer: jig_domain_people::Proposer::Task(REQUESTER),
-            proposal: ACCEPTED_PROPOSAL,
-            decision: jig_domain_people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: jig_domain_people::Proposer::Task(REQUESTER),
+                proposal: ACCEPTED_PROPOSAL,
+                decision: jig_domain_people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     let Some(jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::ProposalDecided {
         choice: jig_domain_people::ProposalChoice::Accepted,

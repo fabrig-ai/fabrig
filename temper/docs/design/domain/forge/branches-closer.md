@@ -68,7 +68,10 @@ comes and lands its branch, and the report carries what the run said
      the project's kind 4 says `wait: landed`, at landed, so that the
      goal ends as its branch lands into its base
      (`../after-landing.md`, section 6). A goal with no goal branch, or whose base
-     already holds its tip, skips it.
+     already holds its tip, skips it. A goal whose branch holds its own
+     `.goal/` lands it by a prepared landing, whose words then name the
+     plan, and skips the step where its only diff from its base is its
+     plan (`goal-plan.md`, 6).
   3. **Report:** the closer's result, below, and its end: done, which
      ends the goal (jig's `domain/tasks/lifecycle-endings.md`, 3).
 - **What its goal's report leaves holds it first.** A goal's own
@@ -402,7 +405,9 @@ comes and lands its branch, and the report carries what the run said
   step is made and before the closer reports: the goal branch's tip, or
   the merge a squash landing recorded for it, against the base's tip,
   by the ancestry range (`keeping-up.md`, 3, every containment reader), so a goal
-  branch far ahead of and behind its base still lands. Contained, the
+  branch far ahead of and behind its base still lands. A landed prepared
+  landing whose source head is the goal branch's tip stands for that tip
+  (`goal-plan.md`, 6). Contained, the
   land step is skipped; not contained, it is made. Unknown, the closer
   makes no step and reads again after a wait: `forge.client.backoff`
   first, doubled after each unknown in a row, capped at
@@ -485,8 +490,9 @@ The goal's finish:
   first line of its result's words), and the task numbers of the
   repairs and the resolutions its change made, each list left out where
   empty; `The landing: none, its base already held the goal's branch.`,
-  `The landing: none, no goal branch.`, or `The landing: none, PULL
-  ended WHY.` otherwise.
+  `The landing: none, the goal's branch held only its plan.`
+  (`goal-plan.md`, 6), `The landing: none, no goal branch.`, or `The
+  landing: none, PULL ended WHY.` otherwise.
 - **Each pull into the base's CI selection:** for each pull request of
   the goal's tree that landed into the base, the repository's default
   branch (the landing, each repair into the base its goal made, and for

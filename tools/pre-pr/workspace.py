@@ -22,7 +22,7 @@ def workspace_filter(packages):
     return ['-E', f'default() & not (package(=fabrig-boundary) & ({landed}))']
 
 
-def package_plan(root, paths, packages, layers, also=()):
+def package_plan(root, paths, packages, layers):
     dirs = {Path(package['manifest_path']).parent: name for name, package in packages.items()}
     affected = defaultdict(set)
     for path in paths:
@@ -47,9 +47,11 @@ def package_plan(root, paths, packages, layers, also=()):
     for name, package in packages.items():
         if any(dep.get('path') and Path(dep['path']) in changed for dep in package['dependencies']):
             selected[name] = None
-    # The gate's always-run packages: every test, without widening to their dependents.
-    for name in also:
-        selected[name] = None
+    # Add the repository step after selecting direct dependents. Keep a whole-package selection.
+    if affected and 'fabrig-boundary' in packages:
+        wanted = selected.setdefault('fabrig-boundary', set())
+        if wanted is not None:
+            wanted.add(('--test', 'repository'))
 
     # Group only identical Cargo target selections. A --test flag applies to every -p.
     groups = defaultdict(list)

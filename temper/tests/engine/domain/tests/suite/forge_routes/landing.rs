@@ -62,17 +62,31 @@ fn a_parked_producers_existing_change_waits_for_its_resumed_terminal_to_commit()
     world.until(Until::Ready);
     assert_eq!(live_task(&world, producer.task).phase, tasks::Phase::Active(tasks::Active::Idle));
     assert_eq!(world.merges, 0);
-    let ask = people::Ask::Say {
-        project: 1,
-        task: producer.task,
-        words: b"Finish the existing change without another edit".as_slice().into(),
-    };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Message {
+            task: producer.task,
+            words: b"Finish the existing change without another edit".as_slice().into(),
+            kind: jig_domain_contract::ops::MessageKind::Words,
+        },
+    );
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("person"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("person"),
-        key: [95; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     for _ in 0..200 {
         world.tick();
@@ -210,12 +224,26 @@ pub(crate) fn produced_with_hold(limits: &StoryLimits, held: bool) -> (World, u6
 pub(crate) const LIVE_ROOM: u32 = 6;
 
 fn cancel_filler(world: &mut World, task: u64, key: u8, reason: &[u8]) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel { task, reason: reason.into(), grace: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner"),
-        key: [key; 16],
-        ask: people::Ask::Cancel { project: 1, task, reason: reason.into(), grace: None },
+        kinds: Box::new([]),
     }));
 }
 
@@ -233,7 +261,11 @@ pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
         if live == usize::try_from(tasks).expect("fixture task bound") {
             break;
         }
-        let people::Ask::Create { project, mut batch } = world.chat(1, b"Keep a place until forming") else {
+        let intent = world.chat(1, b"Keep a place until forming");
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
             panic!("person task template")
         };
         let filler = &mut batch[0];
@@ -242,12 +274,26 @@ pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
         filler.budget = people::Budget::Named;
         filler.authority.spend = 32;
         filler.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-        world.send(engine::Event::Party(engine::PartyInput::Ask {
+        world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(project),
+                    jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: world.signed_in.expect("owner"),
+                        key: [key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: world.signed_in.expect("owner"),
-            key: [key; 16],
-            ask: people::Ask::Create { project, batch },
+            kinds: Box::new([]),
         }));
         world.oracle_settle();
         let task = world.store.header().tasks;
@@ -763,9 +809,22 @@ fn turn_chat_with_library_gate(library_gate_latency: Option<Duration>) -> (World
     world.adopt();
     adopt_library(&mut world);
     world.send(hello_prepare(3));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { unreachable!() };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        unreachable!()
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     (world, chat)
 }
 

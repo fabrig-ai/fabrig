@@ -133,6 +133,25 @@ class Replay(unittest.TestCase):
         self.assertEqual(self.read(TWO), '# Two\n\nBranch edit.\n')
         self.assertEqual(self.read(DOC), retained)
 
+    def test_branch_edit_follows_help_directory_into_temper_docs(self):
+        old, new = 'temper/docs/help', 'temper/crates/temper-docs/help'
+        original = '# Help\n\nOriginal text.\n'
+        edited = '# Help\n\nBranch edit.\n'
+        self.write(f'{old}/a.md', original)
+        self.start()
+        self.git('rm', f'{old}/a.md')
+        self.write(f'{new}/a.md', original)
+        self.write(f'{MAPS}/move-help.map', f'{old}/ -> {new}/\n')
+        base = self.commit('Move help pages')
+        self.git('checkout', '--quiet', 'branch')
+        self.write(f'{old}/a.md', edited)
+        head = self.commit('Edit help page')
+
+        trees, _ = self.invoke(head, base)
+        self.merge_trees(trees, head, base)
+        self.assertFalse((self.repository / old).exists())
+        self.assertEqual(self.read(f'{new}/a.md'), edited)
+
     def test_main_edit_follows_branch_split(self):
         self.start()
         self.write(DOC, TEXT.replace('Original text.', 'Main edit.'))

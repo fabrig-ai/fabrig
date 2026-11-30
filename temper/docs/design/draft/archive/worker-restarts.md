@@ -18,7 +18,7 @@ Between 11-15 and 11-19, every stop of a dev.fabrig.ai worker cut every run on i
 ## 2. The stop is the product's
 
 - **Today:**
-  - temper's help gives a worker's unit `KillMode=control-group` (`temper/docs/help/server.md`, section 5). On a stop, systemd signals every process in the unit's cgroup.
+  - temper's help gives a worker's unit `KillMode=control-group` (`temper/crates/temper-docs/help/server.md`, section 5). On a stop, systemd signals every process in the unit's cgroup.
   - The worker spawns its agents, their programs, shell calls and check programs in process groups of their own, inside its cgroup (`skein/crates/skein-shell/src/linux/process.rs`).
   - The worker drains on its first SIGTERM (`temper/crates/temper-worker-service/src/worker_alone.rs`). A live agent cancels on its own (`smith/crates/smith-agent-service/src/service/teardown.rs`, `shutdown`, and its routing), and a test pins that. Check programs die at once.
   - So a stop ends every run within seconds. The 3-minute drain never binds, and neither does the unit's 360 s.
@@ -29,7 +29,7 @@ Between 11-15 and 11-19, every stop of a dev.fabrig.ai worker cut every run on i
   - **A shipped unit signals the worker alone:** `KillMode=mixed`, with `TimeoutStopSec` taken from the worker's printed stop bound. A stray signal then reaches only the worker, which drains.
   - **An agent with a live host leaves its stop to the host.** A termination signal while its channel is open is a request to the host, not a cancel. It cancels on its own only once the channel is gone.
   - **One test with real processes** stops a worker as its unit does and checks that the turn in flight settles.
-  - Revise `temper/docs/design/domain/worker/README.md`, 2, `jig/docs/design/domain/hosts/hub.md`, 7, `smith/docs/design/domain/host.md` (a signal with a live host), `temper/docs/help/server.md` and the ctl verbs' design, with their status files.
+  - Revise `temper/docs/design/domain/worker/README.md`, 2, `jig/docs/design/domain/hosts/hub.md`, 7, `smith/docs/design/domain/host.md` (a signal with a live host), `temper/crates/temper-docs/help/server.md` and the ctl verbs' design, with their status files.
 
 ## 3. A run settles at its LLM answer, not at its whole turn
 

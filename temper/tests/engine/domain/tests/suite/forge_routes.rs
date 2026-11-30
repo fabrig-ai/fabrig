@@ -22,12 +22,19 @@ use temper_engine_forge_world::{self as forge_world, translate};
 const CANCEL_TICKS: u32 = 1000; // The forge world's bound for cancellation and hold release.
 
 fn cancel_task(world: &mut World, task: u64) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(951)),
+                sign_in: world.signed_in.expect("owner signed in"),
+                key: [96; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: b"stop the landing".as_slice().into(), grace: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(951)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [96; 16],
-        ask: people::Ask::Cancel { project: 1, task, reason: b"stop the landing".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     if let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned() {
         // The scripted worker drains its cancelled run and returns its racing result.
@@ -52,6 +59,7 @@ pub(super) mod approval_identity;
 mod gallery;
 mod rules_by_path;
 mod temper_dir;
+mod temper_dir_goal;
 mod ways;
 #[path = "forge_routes/work.rs"]
 mod work;
@@ -197,6 +205,9 @@ mod goal_questions;
 mod goal_delivery;
 #[path = "forge_routes/goal_landing.rs"]
 pub(super) mod goal_landing;
+mod goal_plan_close;
+#[path = "forge_routes/prepared_landing.rs"]
+mod prepared_landing;
 
 #[path = "forge_routes/goal_landing_held.rs"]
 mod goal_landing_held;
@@ -653,7 +664,10 @@ fn check_gate_landing(no_ci: bool, owner_gate: bool, stopped: bool) {
         review_person(
             &mut world,
             180,
-            people::Ask::Stop { project: 1, task: change, reason: Box::from(b"Parking the task".as_slice()) },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Stop { task: change, reason: Box::from(b"Parking the task".as_slice()) },
+            ),
         );
         world.advance_ticks(100);
         let event =
@@ -661,7 +675,14 @@ fn check_gate_landing(no_ci: bool, owner_gate: bool, stopped: bool) {
         world.send(event);
         world.advance_ticks(100);
         let revision = live_task(&world, change).revisions.hold;
-        review_person(&mut world, 181, people::Ask::Release { project: 1, task: change, revision, again: None });
+        review_person(
+            &mut world,
+            181,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: change, revision, again: None },
+            ),
+        );
         for _ in 0..200 {
             world.tick();
             if world.assigned.iter().any(|run| run.task == gate.task && run.attempt > gate.attempt) {
@@ -751,13 +772,24 @@ fn check_gate_landing(no_ci: bool, owner_gate: bool, stopped: bool) {
     world.close();
 }
 
-fn review_person(world: &mut World, key: u8, ask: people::Ask) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn review_person(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
 }
 
@@ -1120,6 +1152,10 @@ fn a_required_section_past_its_deadline_counts_as_infrastructure_without_an_atte
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn an_amendment_while_gathering_discards_the_old_brief_without_claiming() {
     let (mut world, chat, producer) = failed_ci_with_delayed_brief();
     let mut repair = None;
@@ -1162,34 +1198,41 @@ fn an_amendment_while_gathering_discards_the_old_brief_without_claiming() {
     });
     let boundary = world.assigned.len();
     let prior_attempts: Vec<_> = world.assigned.iter().map(|assignment| assignment.attempt).collect();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
-        models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(790)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [79; 16],
-        ask: people::Ask::Amend {
-            project: 1,
-            task: repair,
-            // The person names the specification revision they amend.
-            revision: spec_revision(&world, repair),
-            release: None,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: Some(people::Spec {
-                    asks: false,
-                    words: b"revised repair".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                }),
-                wake: None,
-                dependencies: None,
-                authority: None,
-                llm: None,
-                reason: b"new failure detail".as_slice().into(),
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(790)),
+                sign_in: world.signed_in.expect("owner signed in"),
+                key: [79; 16],
             },
-        },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: repair, // The person names the specification revision they amend.
+                revision: spec_revision(&world, repair),
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: Some(people::Spec {
+                            asks: false,
+                            words: b"revised repair".as_slice().into(),
+                            parameters: Box::new([]),
+                            inputs: Box::new([]),
+                        }),
+                        wake: None,
+                        dependencies: None,
+                        authority: None,
+                        llm: None,
+                        reason: b"new failure detail".as_slice().into(),
+                    }),
+                    release: None,
+                },
+            },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     for _ in 0..40 {
         world.tick();
@@ -2263,21 +2306,41 @@ fn a_broken_landing_branch_gets_one_deployment_repair_before_waiting_changes_lan
     world.close();
 }
 
-fn adoption_chat(world: &World) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = world.chat(1, &[b'x'; 128]) else { unreachable!() };
+fn adoption_chat(world: &World) -> jig_domain_people::PartyIntent {
+    let intent = world.chat(1, &[b'x'; 128]);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        unreachable!()
+    };
     // Three standing chats share the owner's 500-unit allotment; each run reserves at most 60.
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
-pub(super) fn assigned_chat(world: &mut World, key: u8, ask: people::Ask) -> engine::Assignment {
+pub(super) fn assigned_chat(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> engine::Assignment {
     let before = world.assigned.len();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     for _ in 0..200 {
         world.tick();
@@ -2367,7 +2430,11 @@ fn a_chat_made_before_its_home_was_adopted_reads_the_home_and_says_why() {
     let mut chats = Vec::new();
     for key in [94, 95] {
         let mut ask = adoption_chat(&world);
-        let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat creation") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.get_mut(0)
+        else {
+            panic!("chat creation")
+        };
         batch[0].flags.ended_by = people::EndedBy::Requester;
         let assignment = assigned_chat(&mut world, key, ask);
         assert!(live_task(&world, assignment.task).holdings.is_empty(), "no home exists to hold");
@@ -2395,7 +2462,14 @@ fn a_chat_made_before_its_home_was_adopted_reads_the_home_and_says_why() {
         let assignment = assigned_chat(
             &mut world,
             key,
-            people::Ask::Say { project: 1, task: chat.task, words: Box::from(&b"Continue"[..]) },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: chat.task,
+                    words: Box::from(&b"Continue"[..]),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
         );
         assert_eq!(assignment.task, chat.task);
         assert!(assignment.attempt > chat.attempt);
@@ -2439,6 +2513,10 @@ fn a_chat_made_before_its_home_was_adopted_reads_the_home_and_says_why() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn an_asking_or_readless_charter_gets_no_workspace_and_every_family_keeps_the_home_and_context() {
     use jig_domain_core::settings as s;
 
@@ -2455,20 +2533,33 @@ fn an_asking_or_readless_charter_gets_no_workspace_and_every_family_keeps_the_ho
         charter.policy.inspect = inspect;
         charter.policy.modify = modify;
         charter.policy.shell = shell;
-        world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(300)),
-            sign_in: world.signed_in.expect("deployment owner"),
-            key: [30; 16],
-            digest: [30; 32],
-            kinds: Box::new([]),
-            change: Box::new(s::Change {
+        world.send(engine::Event::Party({
+            let change = Box::new(s::Change {
                 against: temper_engine_domain_world::kinds::revision(&world.store.rows),
                 items: Box::new([s::Item {
                     setting: s::Setting::Charter(1),
                     edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),
                 }]),
                 running: s::Running::Stays,
-            }),
+            });
+            engine::PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(300)),
+                        sign_in: world.signed_in.expect("deployment owner"),
+                        key: [30; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [30; 32],
+                        projects: jig_domain_core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(jig_domain_core::Carrying::Settings(change)),
+                models: Box::new([]),
+                kinds: Box::new([]),
+            }
         }));
         world.until(Until::Ready);
         fake::repository(
@@ -2544,6 +2635,10 @@ fn an_asking_or_readless_charter_gets_no_workspace_and_every_family_keeps_the_ho
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_saved_repository_tag_becomes_a_concrete_checkout_in_the_next_attempt() {
     let mut world = World::configured(true, false);
     world.adopt();
@@ -2605,12 +2700,23 @@ fn a_saved_repository_tag_becomes_a_concrete_checkout_in_the_next_attempt() {
         world.adopted
     );
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = world.chat(1, &b"Work in two repositories"[..]);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(99)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [99; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(99)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [99; 16],
-        ask: world.chat(1, &b"Work in two repositories"[..]),
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let first = world.assigned[0].clone();
@@ -2624,12 +2730,23 @@ fn a_saved_repository_tag_becomes_a_concrete_checkout_in_the_next_attempt() {
     );
     world.send(event);
     world.advance_ticks(30);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(100)),
+                sign_in: world.signed_in.expect("owner session"),
+                key: [100; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: first.task,
+                words: Box::from(&b"Continue"[..]),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(100)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [100; 16],
-        ask: people::Ask::Say { project: 1, task: first.task, words: Box::from(&b"Continue"[..]) },
+        kinds: Box::new([]),
     }));
     for _ in 0..150 {
         world.tick();
@@ -2650,16 +2767,27 @@ fn a_goal_ending_while_its_issue_is_opening_eventually_closes_that_issue() {
     let mut world = World::configured(true, false);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = walking::goal_from(
+                world.chat(1, b"Finish the goal"),
+                people::TaskExecutor::Agent { charter: 1 },
+                jig_test_profile::fixtures::Goal { budget: 50, priority: 3, deadline: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(94)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [94; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(94)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [94; 16],
-        ask: walking::goal_from(
-            world.chat(1, b"Finish the goal"),
-            people::TaskExecutor::Agent { charter: 1 },
-            jig_test_profile::fixtures::Goal { budget: 50, priority: 3, deadline: None },
-        ),
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let goal = world.assigned[0].clone();
@@ -2764,12 +2892,25 @@ fn stock_subscription_goal() -> (World, engine::Assignment) {
     hello.bounds.message_bytes = limits.tasks.message_bytes.max(limits.tasks.result_bytes);
     hello.bounds.inbox = limits.tasks.run_inbox;
     world.send(event);
-    let people::Ask::Create { project, mut batch } = goal_branch::goal_request(&world, true) else { panic!("goal") };
+    let intent = goal_branch::goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal")
+    };
     batch[0].authority.tools = 1967;
     batch[0].budget = people::Budget::AsAllowed { cap: None };
     batch[0].tracked = Some(1);
     batch[0].symbols[0].connector = 1;
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     (world, goal)
 }
@@ -3061,9 +3202,22 @@ fn subscription_goal_bound(bound: &str) -> (World, engine::Assignment, Box<[u8]>
     world = world.with_forge_client(client);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = goal_branch::goal_request(&world, true) else { panic!("goal") };
+    let intent = goal_branch::goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal")
+    };
     batch[0].authority.tools = 1967;
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     assert_eq!(live_task(&world, goal.task).authority.tools.0, 1967);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into();
     world.until(Until::Ready);
@@ -3103,12 +3257,23 @@ fn a_goal_subscription_receives_the_connectors_landing_news() {
     let mut world = World::new();
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = world.chat(1, &b"watch the landing"[..]);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask: world.chat(1, &b"watch the landing"[..]),
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let assignment = world.assigned[0].clone();
@@ -3155,12 +3320,23 @@ fn a_goal_subscription_receives_the_connectors_landing_news() {
 
 fn subscribe_chat(world: &mut World, topic: forge_top::Topic, key: u8) -> u64 {
     world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = world.chat(1, &b"watch the forge"[..]);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [key; 16],
-        ask: world.chat(1, &b"watch the forge"[..]),
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let assignment = world.assigned[0].clone();
@@ -3352,12 +3528,23 @@ fn an_authorized_forge_read_returns_a_bounded_typed_answer() {
     let mut world = World::configured(true, false);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = world.chat(1, &b"read forge"[..]);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask: world.chat(1, &b"read forge"[..]),
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let assignment = world.assigned[0].clone();
@@ -3441,16 +3628,31 @@ fn a_tester_without_tools_cannot_write_a_forge_status() {
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
     let mut ask = world.chat(1, b"Report one adversarial test");
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("tester creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("tester creation")
+    };
     batch[0].authority.tools = 0;
     batch[0].authority.grants = Box::new([]);
     batch[0].authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let tester = world.assigned[0].clone();
@@ -3489,12 +3691,23 @@ fn a_named_forge_effect_is_committed_before_its_write_and_made_once() {
     let mut world = World::configured(true, false);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = world.chat(1, &b"create an issue"[..]);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask: world.chat(1, &b"create an issue"[..]),
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let assignment = world.assigned[0].clone();
@@ -3570,12 +3783,23 @@ fn an_explicit_forge_effect_proposal_is_retained_until_its_holder_accepts() {
     let mut world = World::configured(true, false);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = world.chat(1, &b"propose an issue"[..]);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask: world.chat(1, &b"propose an issue"[..]),
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let assignment = world.assigned[0].clone();
@@ -3610,35 +3834,47 @@ fn an_explicit_forge_effect_proposal_is_retained_until_its_holder_accepts() {
     };
     assert!(world.store.rows.values().any(|record| matches!(record, Record::Forge { row, .. } if matches!(row.as_ref(), forge_top::Stored::ProposedEffect(effect) if effect.number == proposal))));
     assert_eq!(issue_count(&mut world), 0);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(94)),
+                sign_in: world.signed_in.expect("owner session"),
+                key: [94; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(assignment.task),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(94)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [94; 16],
-        ask: people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Task(assignment.task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     assert!(!world.store.rows.values().any(|record| matches!(record, Record::Forge { row, .. } if matches!(row.as_ref(), forge_top::Stored::ProposedEffect(effect) if effect.number == proposal))));
     world.advance_ticks(30);
     assert_eq!(issue_count(&mut world), 1);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(95)),
+                sign_in: world.signed_in.expect("owner session"),
+                key: [94; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(assignment.task),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(95)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [94; 16],
-        ask: people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Task(assignment.task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     world.advance_ticks(30);
@@ -3678,17 +3914,30 @@ fn pending_issue_effect() -> (World, engine::Assignment) {
 fn pending_issue_effect_in(mut world: World, budget: Option<u64>) -> (World, engine::Assignment) {
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"create an issue") else { panic!("chat template") };
+    let intent = world.chat(1, b"create an issue");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat template")
+    };
     if let Some(spend) = budget {
         batch[0].authority.spend = spend;
         batch[0].budget = people::Budget::Named;
     }
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(92)),
+                sign_in: world.signed_in.expect("owner session"),
+                key: [92; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let assignment = world.assigned[0].clone();
@@ -3780,21 +4029,32 @@ fn a_stop_with_a_committed_forge_effect_only_commits_the_restart_word_and_makes_
 fn goal_branch_survives_cut(cut: u8) {
     let mut world = goal_branch::adopted_world();
     let request = goal_branch::goal_request(&world, true);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = request;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [92; 16],
-        ask: request,
+        kinds: Box::new([]),
     }));
     let mut making = None;
     for _ in 0..1000 {
-        // Handle the tip answer outside tick: tick also commits its first
-        // decision, which would skip the before-entry cut.
+        // Deliver the tip and the pinned .goal answer outside tick: tick also
+        // commits the making's first decision, skipping the before-entry cut.
         if let Some(index) = world.events.iter().position(|event| {
             matches!(event,
                 engine::Event::Forge(event) if matches!(event.as_ref(), forge_top::Event::Client(
-                    skein_forge_client::Event::Answered { result: Ok(skein_forge::api::Answer::Commit(_)), .. }
+                    skein_forge_client::Event::Answered { .. }
                 ))
             )
         }) {
@@ -4137,12 +4397,19 @@ fn a_delegated_goal_is_woken_by_a_landing_over_its_planned_path() {
 #[test]
 fn an_overlapping_landing_waits_in_a_held_goals_inbox_until_release() {
     let (mut world, goal, producer) = planned_goal();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(801)),
+                sign_in: world.signed_in.expect("person"),
+                key: [81; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: goal.task, reason: Box::from(b"Parking the task".as_slice()) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(801)),
-        sign_in: world.signed_in.expect("person"),
-        key: [81; 16],
-        ask: people::Ask::Stop { project: 1, task: goal.task, reason: Box::from(b"Parking the task".as_slice()) },
+        kinds: Box::new([]),
     }));
     world.advance_ticks(30);
     let terminal = world.protocol.answer(
@@ -4169,12 +4436,19 @@ fn an_overlapping_landing_waits_in_a_held_goals_inbox_until_release() {
     assert_eq!(news.len(), 1, "one overlapping landing waits in the held inbox");
     let number = news[0].number;
     assert!(!world.assigned[assigned..].iter().any(|run| run.task == goal.task), "no run while held");
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(802)),
+                sign_in: world.signed_in.expect("person"),
+                key: [82; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: goal.task, revision, again: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(802)),
-        sign_in: world.signed_in.expect("person"),
-        key: [82; 16],
-        ask: people::Ask::Release { project: 1, task: goal.task, revision, again: None },
+        kinds: Box::new([]),
     }));
     world.advance_ticks(100);
     // The ancestor acknowledges the hold/release notice and returns its slot.
@@ -4297,19 +4571,32 @@ fn settling_places_no_run_and_answers_a_call_busy() {
     for _ in 0..10 {
         world.tick_without_resume();
     }
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"waiting for the slot") else {
+    let intent = world.chat(1, b"waiting for the slot");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("chat template")
     };
     batch[0].authority.spend = 100;
     batch[0].budget = people::Budget::Named;
     batch[0].authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     let member = batch[0].clone();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(992)),
+                sign_in: world.signed_in.expect("owner session"),
+                key: [99; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([member.clone(), member])),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(992)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [99; 16],
-        ask: people::Ask::Create { project, batch: Box::new([member.clone(), member]) },
+        kinds: Box::new([]),
     }));
     // Both claims choose the still-free slot before the owner resumes placement.
     world.send(engine::Event::Resume);

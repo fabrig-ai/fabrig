@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 #[test]
 #[expect(clippy::disallowed_macros, reason = "the step test locates the pages through CARGO_MANIFEST_DIR")]
 fn the_table_is_the_directory() {
-    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/help");
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("help");
     let mut names = Vec::new();
     for (directory, reference) in [(directory.clone(), false), (directory.join("reference"), true)] {
         let entries = match fs::read_dir(&directory) {
@@ -260,7 +260,7 @@ fn configure_help_says_how_authority_widens_and_holds_no_recipe_of_the_reference
         "saved whole current `project-policy` settings item",
         "Existing tasks do not gain widened authority automatically",
         "amend or allot their authority explicitly",
-        "`temper/docs/examples/reference/README.md`",
+        "`temper/crates/temper-docs/reference/README.md`",
     ] {
         assert!(text.contains(instruction), "configure help must explain: {instruction}");
     }
@@ -271,7 +271,7 @@ fn configure_help_says_how_authority_widens_and_holds_no_recipe_of_the_reference
 
 #[test]
 fn the_reference_readme_grants_its_tools_and_note_scopes() {
-    let text = include_str!("../../../../docs/examples/reference/README.md");
+    let text = reference::README;
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     for instruction in [
         "Installing charters alone grants no task authority",

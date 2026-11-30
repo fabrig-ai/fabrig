@@ -218,14 +218,11 @@ testing/hearth-fake-machine         the fake machine (section 3)
 testing/hearth-fake-<tool>          a tool's fake: its domain and its face (section 4)
 testing/hearth-fake-engine          the engine's fake [M4] (4.6)
 testing/hearth-client-fake-<tool>   a fake of a tool only the client runs: incus [M3b]
-testing/recordings/<tool>/<version> recordings of real runs (4.5)
-testing/hearth-recordings           the recordings' reader (4.5)
-testing/repos                       the test IaC repositories, cue tasks included (8.2)
-testing/mirror                      the local mirror's pin, its extras, its fetch script (6.2)
-testing/hearth-test-mirror          the local mirror as the tiers read it, and its proxy (6.2)
-testing/hearth-test-fixtures        what more than one test crate reads: the goldens as corpora, a hex literal, the hostile mutations
+testing/hearth-recordings           the recordings of real runs, under recordings/<tool>/<version>, and their reader (4.5)
+testing/hearth-test-mirror          the local mirror's pin, its kept universe, its extras and its fetch script, under mirror/; the mirror as the tiers read it, and its proxy (6.2)
+testing/hearth-test-fixtures        what more than one test crate reads: the render goldens and their corpora, a hex literal, the hostile mutations
 testing/hearth-test-render          the render goldens' readers, the generated repositories, the scripted parent
-testing/hearth-test-repository      a scratch repository of the test IaC and a run of the built binary
+testing/hearth-test-repository      the test IaC repository, a scratch repository of it and a run of the built binary
 testing/hearth-test-git             git's expected answers and their replay
 tests/<name>                        hearth-<name>-world: one subject's domain and machine worlds (2.4)
 tests/system                        hearth-system-world: the system worlds (2.3)
@@ -237,6 +234,8 @@ tests/real/tests/*.rs               real builds (section 6)
 tests/real/tests/boot.rs            the boot test (6.6)
 tests/vm/tests/*.rs                 the VM tier (section 7)
 ```
+
+A file that more than one test crate reads lives in the kit that serves it, and the others read it through that kit's API, never by a path into its directory: the render goldens are `hearth-test-fixtures`' own, under `goldens/`, the test IaC repository `hearth-test-repository`'s, under `repository/` (hearth/docs/design/domain/render/README.md, 6.2), the mirror's pin and kept universe `hearth-test-mirror`'s, under `mirror/` (`real-builds.md`, 2), and the recordings of real runs `hearth-recordings`', under `recordings/` (`tool-fakes.md`, 5). A kit's own run-time read names its directory from the tree's root (`skein_scratch::paths::tree`), since `CARGO_MANIFEST_DIR` is its caller's when another package's test runs it. The repository step's guard counts the reads it can see that leave a package (`tools/repository-step/design.md`, 4).
 
 The world harness is skein's `skein-world`, and the counting allocator
 `skein-heap` (`skein/docs/design/testing/service-tiers.md`, section 1).

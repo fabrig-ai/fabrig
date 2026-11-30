@@ -53,7 +53,7 @@ impl Domain {
     pub fn inspection_answer_reservation(&self, index: u32) -> Option<(&RequestKey, u32)> {
         let (key, id) = self.flights.iter().nth(usize_of(index))?;
         let count = match self.pending.get(*id)? {
-            requests::Pending::Party(party) => requests::answer_places(&party.ask),
+            requests::Pending::Party(party) => requests::answer_places(&party.intent),
             requests::Pending::MoveOut { .. } => 1,
             requests::Pending::Act(_) => 0,
         };

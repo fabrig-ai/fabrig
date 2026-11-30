@@ -1,12 +1,13 @@
 # Inputs under docs/ (any format) or elsewhere that tests compile in or read; every non-Markdown input under docs/ must be listed, since the queue takes the rest as docs.
-*/docs/design/cli/*-env.md
-*/docs/design/cli/*-args.md
+*/crates/*/reference/*-args.md
+*/crates/*/reference/*-env.md
+*/testing/*/reference/*-env.md
 temper/docs/design/testing/qa/setups.md
-temper/docs/help/**
+temper/crates/temper-docs/help/**
 temper/docs/design/draft/reference-code-production.md
 temper/docs/design/draft/ways-gallery.md
 temper/docs/design/protocol/setup/owned.md
-temper/docs/examples/reference/README.md
+temper/crates/temper-docs/reference/README.md
 temper/docs/examples/formats/charters/1/*.md
 temper/docs/examples/formats/settings/1/*.json
 temper/docs/examples/formats/**
@@ -17,7 +18,6 @@ smith/docs/design/**
 smith/crates/smith-agent-shell/README.md
 smith/benchmarks/README.md
 smith/benchmarks/tasks/**
-smith/benchmarks/tests/fixtures/**
 smith/benchmarks/tests/recorded/**
 skein/crates/skein-ui/src/tests/markdown/**
 skein/docs/design/forge/github.md
@@ -25,4 +25,5 @@ skein/docs/design/draft/diagrams/**
 temper/docs/design/client/web/journeys/**
 temper/docs/design/client/tui/journeys/**
 temper/docs/charters/stock/**
+temper/docs/charters/fabrig/**
 temper/docs/development/qa/setups/**

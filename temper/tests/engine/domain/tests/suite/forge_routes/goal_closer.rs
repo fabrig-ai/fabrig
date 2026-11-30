@@ -158,6 +158,11 @@ fn goal_world_with_updates(
         world.tick_interval = Duration::from_millis(10);
     }
     world.adopt();
+    // The far-diverged containment story uses the project-plan path,
+    // which still needs no comparison even when ancestry is paginated.
+    if commits.is_some() {
+        super::goal_landing::project_plan(&mut world);
+    }
     let mut event = protocol::hello_slots(CHANNEL, 4, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -170,14 +175,27 @@ fn goal_world_with_updates(
         deadline: Duration::from_secs(86_400),
     }]);
     world.send(event);
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal request") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal request")
+    };
     batch[0].words = b"TITLE\n\nBuild PATH.\nDraft: PATH".as_slice().into();
     batch[0].contract = people::Contract::Report { words: 4096 };
     batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
     if !branch {
         batch[0].symbols = Box::new([]);
     }
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     let branch = if branch {
         format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice()
@@ -187,7 +205,7 @@ fn goal_world_with_updates(
     (world, goal, branch)
 }
 
-fn make_closer(world: &mut World, goal: &engine::Assignment, call: u64) -> u64 {
+pub(super) fn make_closer(world: &mut World, goal: &engine::Assignment, call: u64) -> u64 {
     let mut delegate = temper_engine_domain_world::fixtures::report_delegate(
         b"Close your requester: nothing more will come.",
         Box::new([]),
@@ -233,7 +251,7 @@ pub(super) fn result_words(world: &World, task: u64) -> &[u8] {
     };
     words
 }
-fn add_change(
+pub(super) fn add_change(
     world: &mut World,
     goal: &engine::Assignment,
     branch: &[u8],
@@ -929,7 +947,7 @@ pub(super) fn assert_hold_words(world: &World, task: u64, expected: &str) {
     assert_eq!(core::str::from_utf8(words).expect("hold UTF-8"), expected);
 }
 
-fn next_landing(world: &mut World, closer: u64, count: usize) -> u64 {
+pub(super) fn next_landing(world: &mut World, closer: u64, count: usize) -> u64 {
     for _ in 0..STEPS {
         if closer_row(world, closer).expect("closer").landing_changes.len() == count {
             break;

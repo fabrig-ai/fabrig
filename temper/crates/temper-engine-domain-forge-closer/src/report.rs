@@ -63,6 +63,7 @@ pub enum Why {
 pub enum Landing {
     Landed { pull: u64, base: Box<[u8]>, commit: Box<[u8]>, repairs: Box<[u64]>, resolutions: Box<[u64]> },
     Held,
+    OnlyPlan,
     NoBranch,
     Ended { pull: Option<u64>, task: u64, why: Why },
 }
@@ -250,6 +251,7 @@ fn landing(output: &mut Output, landing: &Landing, milestone: bool) {
         }
         Landing::Held if milestone => output.put(b"none, its base already held the milestone's branch"),
         Landing::Held => output.put(b"none, its base already held the goal's branch"),
+        Landing::OnlyPlan => output.put(b"none, the goal's branch held only its plan"),
         Landing::NoBranch => output.put(b"none, no goal branch"),
         Landing::Ended { pull, task, why } => {
             output.put(b"none, ");

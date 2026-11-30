@@ -2,6 +2,7 @@ use jig_core_world::fixtures::live_row;
 use jig_core_world::world::Setup;
 use jig_core_world::world::{World, fixture};
 use jig_domain_authority as authority;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -120,11 +121,12 @@ fn unsubscribing_a_topic_ends_it_at_the_connector() {
     let mut world = topic_world(186, true);
     subscribe(&mut world, 1);
     let subscription = live_row(&world, world.call_key(1).task).subscriptions[0].number;
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(802)),
-        key: world.call_key(2),
-        action: core::NamedAction::Unsubscribe { subscription },
-    }));
+    world.send(world.run_act(
+        world.call_key(2),
+        ReplyTo::new(Token::new(802)),
+        ops::Op::Unsubscribe { subscription },
+        None,
+    ));
     assert!(matches!(world.answers.last(), Some((_, _, core::CallPart::Unsubscribed))));
     assert!(!world.store.rows.contains_key(&root::Key::Connector {
         number: 1,

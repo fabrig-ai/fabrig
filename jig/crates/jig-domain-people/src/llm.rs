@@ -1,45 +1,14 @@
 //! A task's LLM choice as a party names it, mirroring the tasks child's (domain/tasks/README.md, 3):
 //! models and efforts by index in configuration's order. The root checks the choice when it
 //! makes or amends the task; this child only keeps it with the request.
-pub use jig_domain_contract::ops::party::{AccountMoveWhy, AccountWhy, LlmWhy, SignInRedirectWhy};
-
-use alloc::boxed::Box;
 use core::mem::size_of;
+pub use jig_domain_contract::ops::party::{
+    AccountMoveWhy, AccountWhy, LlmChoice, LlmLater, LlmWhy, ModelEffort, SignInRedirectWhy,
+};
 use skein_lib::length::len_u64;
 
 /// The most sub-agent models one choice names, the tasks child's `MODELS`.
 pub const MODELS: u32 = 64;
-
-/// One configured model with its effort and speed.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct ModelEffort {
-    /// The configured model, in configuration's order.
-    pub model: u8,
-    /// One of the efforts the model declares, in its order; `None` is its LLM provider's default.
-    pub effort: Option<u8>,
-    /// A speed the model declares, `standard`, or `None` for the charter's resolution.
-    pub speed: Option<skein_lib::Name<32>>,
-}
-
-/// What an agent task's runs' LLMs are: its main model and those its sub-agents may use.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct LlmChoice {
-    /// Creator preference, separate from the task's last successfully claimed account.
-    pub account: Option<u32>,
-    pub main: ModelEffort,
-    /// At most `MODELS`.
-    pub subagents: Box<[ModelEffort]>,
-    pub later: Option<LlmLater>,
-}
-
-/// The choice every run whose reasons hold no `first` takes
-/// (jig/docs/design/domain/tasks/README.md, 3).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct LlmLater {
-    pub main: ModelEffort,
-    /// Each named once, at most `MODELS`.
-    pub subagents: Box<[ModelEffort]>,
-}
 
 /// Checked deep-byte size of an optional choice: both choices' sub-agents.
 #[must_use]

@@ -146,7 +146,14 @@ fn one_landing_milestone_lands_its_branch_whole() {
 
     let at = world.assigned.len();
     assert!(matches!(
-        milestones::ask(&mut world, CONCLUDE, people::Ask::Conclude { project: PROJECT, task: milestone }),
+        milestones::ask(
+            &mut world,
+            CONCLUDE,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Conclude { task: milestone }
+            )
+        ),
         people::Outcome::Concluded { .. }
     ));
     let closer = wait_for_closer(&mut world, milestone);

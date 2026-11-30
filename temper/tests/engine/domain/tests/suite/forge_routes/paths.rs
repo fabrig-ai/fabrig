@@ -40,12 +40,26 @@ fn sign_in_reader(world: &mut World) {
         people::Holding { person: OWNER, role: people::Role::Owner },
         people::Holding { person: *person, role: people::Role::Observer },
     ]);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetRoles { holdings: holdings.clone() },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(SET_READERS),
+                    sign_in: owner,
+                    key: SET_READERS_KEY,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(SET_READERS),
-        sign_in: owner,
-        key: SET_READERS_KEY,
-        ask: people::Ask::SetRoles { project: 1, holdings: holdings.clone() },
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     assert_eq!(

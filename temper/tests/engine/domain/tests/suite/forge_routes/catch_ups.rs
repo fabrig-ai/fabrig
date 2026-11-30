@@ -304,17 +304,23 @@ fn a_live_catch_up_coalesces_landings_and_a_cancelled_tip_is_not_retried() {
     land_catch_up(&mut world, first, &branch, head, first_tip);
     let next = await_catch_up(&mut world, goal.task, 1, MAIN, third_tip);
     let job = next_job(&mut world, next);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(154)),
+                sign_in: world.signed_in.expect("owner signed in"),
+                key: [154; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: next,
+                reason: b"Stop this catch-up".as_slice().into(),
+                grace: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(154)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [154; 16],
-        ask: people::Ask::Cancel {
-            project: 1,
-            task: next,
-            reason: b"Stop this catch-up".as_slice().into(),
-            grace: None,
-        },
+        kinds: Box::new([]),
     }));
     finish_job(&mut world, &job, b"{\"left\":[]}");
     wait_ended(&mut world, next);

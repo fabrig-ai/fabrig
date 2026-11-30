@@ -50,7 +50,14 @@ fn the_newest_ruling_reaches_the_resolution() {
     ));
     amend(&mut world, task, 95, NEW);
     let revision = task_row(&world, task).expect("held change").revisions.hold;
-    person(&mut world, 96, people::Ask::Release { project: 1, task, revision, again: None });
+    person(
+        &mut world,
+        96,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        ),
+    );
     for _ in 0..SETTLE_TICKS {
         if world.assigned.len() > 3 {
             break;

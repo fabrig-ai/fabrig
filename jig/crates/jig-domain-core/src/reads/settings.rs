@@ -4,8 +4,8 @@ use crate::engine::store as engine_store;
 use crate::{
     Core, CoreRecord, Limits, Record, Request,
     reads::{
-        Answer, Range, RevisionAnswer, RevisionEdit, RevisionItemHead, RevisionRow, RevisionsPage, Row, Scope,
-        SettingDocument, Why, terminal,
+        Answer, Range, Read, RevisionAnswer, RevisionEdit, RevisionItemHead, RevisionRow, RevisionsPage, Row,
+        RunReadKind, Scope, SettingDocument, Why, run_answer, terminal,
     },
     settings::{self, binding::BindingFault},
 };
@@ -93,25 +93,21 @@ fn proposal_scope(core: &Core, caller: u64, proposer: people::Proposer) -> bool 
 }
 
 fn proposal_answer(to: ReplyTo, key: crate::CallKey, value: Answer) -> Queue<Request> {
-    let answer = match value {
-        Answer::Document(document) => {
-            let crate::documents::Document::Proposal(value) = *document else { unreachable!("proposal document") };
-            ProposalRead::Waiting(*value)
-        }
-        Answer::Ended(value) => ProposalRead::Decided(*value),
+    let value = match value {
+        Answer::Document(_) | Answer::Ended(_) => value,
         Answer::None(Why::Busy) => return refused(to, key, crate::CallPart::Unavailable),
-        Answer::None(_) => ProposalRead::Unknown,
+        Answer::None(_) => Answer::None(Why::Unknown),
         Answer::Setting(_)
         | Answer::Revision(_)
         | Answer::Revisions(_)
         | Answer::TaskText(_)
+        | Answer::RelatedTaskText(_)
+        | Answer::Recalled { .. }
         | Answer::Tasks(_)
         | Answer::Waits(_)
         | Answer::Page(_) => unreachable!("proposal read answer"),
     };
-    let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(crate::Now::ProposalRead { to, key, answer: Box::new(answer) })));
-    out
+    run_answer(to, key, RunReadKind::Proposal, value)
 }
 
 pub(super) fn proposal_loaded(
@@ -166,29 +162,50 @@ struct Recipient {
     party: u64,
 }
 
-pub(crate) fn run(
-    core: &mut Core,
-    env: &Env<Limits>,
-    to: ReplyTo,
-    key: crate::CallKey,
-    read: SettingsRead,
-) -> Queue<Request> {
+pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::CallKey, read: Read) -> Queue<Request> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Settings) {
         return refused(to, key, part);
     }
     let recipient = Recipient { destination: super::Destination::Settings { to, key }, sign_in: 0, party: 0 };
     match read {
-        SettingsRead::Inventory => answer(
+        Read::Settings => answer(
             recipient.destination,
             Answer::Document(Box::new(crate::documents::Document::Settings(Box::new(
                 crate::documents::settings_inventory(core),
             )))),
         ),
-        SettingsRead::Setting { setting, revision } => {
+        Read::Setting { setting, revision, proposal: None, project: None } => {
+            let revision = if revision == 0 { core.current.newest() } else { revision };
             answer(recipient.destination, setting_value(core, setting, revision))
         }
-        SettingsRead::Revision { number } => revision_read(core, env, recipient, number),
-        SettingsRead::Revisions { before } => revisions_read(core, env, recipient, before),
+        Read::Revision { number } => revision_read(core, env, recipient, number),
+        Read::Revisions { before } => revisions_read(core, env, recipient, before),
+        Read::Setting { .. }
+        | Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
+        | Read::Tasks { .. }
+        | Read::Waits { .. }
+        | Read::Application { .. }
+        | Read::Frame
+        | Read::TaskText { .. }
+        | Read::Task { .. }
+        | Read::Proposal { .. }
+        | Read::Escalation { .. }
+        | Read::Question { .. }
+        | Read::PersonTask { .. }
+        | Read::Result { .. }
+        | Read::Reply { .. }
+        | Read::Turn { .. }
+        | Read::EndedDelegates { .. }
+        | Read::History { .. }
+        | Read::Activity { .. }
+        | Read::ActivityBeside { .. }
+        | Read::Inbox { .. }
+        | Read::Project { .. }
+        | Read::Notes { .. }
+        | Read::ScopedNotes { .. }
+        | Read::Spend { .. }
+        | Read::Deployment => unreachable!("run settings read"),
     }
 }
 
@@ -216,22 +233,18 @@ pub(super) fn answer(destination: super::Destination, value: Answer) -> Queue<Re
         return terminal(reply, value);
     };
     let value = match value {
-        Answer::Document(document) => {
-            let crate::documents::Document::Settings(value) = *document else { unreachable!("settings inventory") };
-            SettingsAnswer::Inventory(*value)
-        }
-        Answer::Setting(value) => SettingsAnswer::Setting(*value),
-        Answer::Revision(value) => SettingsAnswer::Revision(*value),
-        Answer::Revisions(value) => SettingsAnswer::Revisions(*value),
+        Answer::Document(_) | Answer::Setting(_) | Answer::Revision(_) | Answer::Revisions(_) => value,
         Answer::None(Why::Busy) => return refused(to, key, crate::CallPart::Unavailable),
-        Answer::None(_) => SettingsAnswer::Unknown,
-        Answer::TaskText(_) | Answer::Tasks(_) | Answer::Waits(_) | Answer::Ended(_) | Answer::Page(_) => {
-            unreachable!("settings reads answer settings documents")
-        }
+        Answer::None(_) => Answer::None(Why::Unknown),
+        Answer::TaskText(_)
+        | Answer::RelatedTaskText(_)
+        | Answer::Recalled { .. }
+        | Answer::Tasks(_)
+        | Answer::Waits(_)
+        | Answer::Ended(_)
+        | Answer::Page(_) => unreachable!("settings reads answer settings documents"),
     };
-    let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(crate::Now::SettingsAnswer { to, key, answer: Box::new(value) })));
-    out
+    run_answer(to, key, RunReadKind::Settings, value)
 }
 
 pub(super) fn run_loaded(
@@ -1324,6 +1337,8 @@ mod tests {
                 other @ (Answer::Setting(_)
                 | Answer::Revision(_)
                 | Answer::Revisions(_)
+                | Answer::RelatedTaskText(_)
+                | Answer::Recalled { .. }
                 | Answer::TaskText(_)
                 | Answer::Tasks(_)
                 | Answer::Waits(_)
@@ -1397,8 +1412,7 @@ mod tests {
     #[test]
     fn ordinary_revision_reads_still_require_a_deployment_role() {
         let (mut core, env) = metadata_core(Some(people::Role::Member));
-        let out =
-            crate::reads::start(&mut core, &env, REPLY, SIGN_IN, crate::reads::Read::Revision { number: REVISION });
+        let out = super::super::start_party(&mut core, &env, REPLY, SIGN_IN, Read::Revision { number: REVISION });
         assert_eq!(read_answer(out), Answer::None(Why::Unknown));
     }
 

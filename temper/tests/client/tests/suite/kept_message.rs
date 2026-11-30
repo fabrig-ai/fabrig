@@ -31,16 +31,23 @@ impl Story {
         // One whole message occupies the inbox's byte allowance. No worker
         // consumes it until clear(), while independent reads remain possible.
         let bytes = front.engine.env.limits.tasks.inbox_bytes;
-        front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Ask {
+        front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(1010)),
+                    sign_in: front.engine.session(),
+                    key: [41; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: vec![b'x'; usize::try_from(bytes).expect("inbox bytes")].into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(1010)),
-            sign_in: front.engine.session(),
-            key: [41; 16],
-            ask: jig_domain_people::Ask::Say {
-                project: 1,
-                task,
-                words: vec![b'x'; usize::try_from(bytes).expect("inbox bytes")].into(),
-            },
+            kinds: Box::new([]),
         }));
         front.engine.settle();
         assert_eq!(front.engine.task(task).expect("chat").inbox.len(), 1, "full inbox");

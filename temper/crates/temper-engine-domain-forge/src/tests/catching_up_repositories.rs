@@ -132,6 +132,7 @@ fn hold(repository: api::Repository, task: u64) -> Hold {
         task,
         writer: None,
         caught_up: None,
+        dot_goal: DotGoal::Unrecorded,
         design_writers: Box::new([]),
         beside: None,
         drift: None,

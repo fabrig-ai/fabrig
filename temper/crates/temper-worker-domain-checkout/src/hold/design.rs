@@ -270,15 +270,15 @@ pub(super) fn pushed(
         Step::Paths => match done {
             Done::ParentUnreachable { .. } => unreachable!("a path query has no snapshot"),
             Done::Results { .. } => unreachable!("results terminal for a path query"),
-            Done::Paths { files } => {
+            Done::Paths { files, goal_plan } => {
                 for path in files {
-                    if !path.ends_with(b".md") {
+                    if goal_plan.is_some() || !path.ends_with(b".md") {
                         return super::complete_push(
                             holding,
                             id,
                             push,
                             repository,
-                            Landing::DesignCode { path },
+                            Landing::DesignCode { path, goal_plan },
                             asked,
                             env,
                             out,

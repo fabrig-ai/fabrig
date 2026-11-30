@@ -326,7 +326,7 @@ fn configure_example_preserves_stock_landing_gate() {
 
 fn tester_stock() -> jig_domain_core::settings::Defaults {
     let owned: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../../../../docs/examples/owned.json")).expect("owned configuration");
+        serde_json::from_slice(temper_service_core::startup::OWNED.as_bytes()).expect("owned configuration");
     let bytes = serde_json::to_vec(&owned["engine"]).expect("engine JSON");
     let document = jig_protocol_config::document(
         &bytes,
@@ -844,8 +844,8 @@ fn help_prints_the_page_and_index_before_init_with_no_environment_or_configurati
 #[test]
 fn help_prints_a_whole_page_and_names_an_unknown_one() {
     assert_eq!(
-        help::answer(&configured(&["help", "ctl"])).expect("ctl page").as_bytes(),
-        include_bytes!("../../../../docs/help/ctl.md")
+        help::answer(&configured(&["help", "ctl"])).expect("ctl page"),
+        temper_docs::find(b"ctl").expect("ctl page").text
     );
     assert_eq!(
         help::answer(&configured(&["help", "nope"])),
@@ -1063,8 +1063,8 @@ fn tier_help_explains_the_baseline_before_any_landing() {
 #[test]
 fn help_prints_the_landing_page() {
     assert_eq!(
-        help::answer(&configured(&["help", "landing"])).expect("landing page").as_bytes(),
-        include_bytes!("../../../../docs/help/landing.md")
+        help::answer(&configured(&["help", "landing"])).expect("landing page"),
+        temper_docs::find(b"landing").expect("landing page").text
     );
 }
 

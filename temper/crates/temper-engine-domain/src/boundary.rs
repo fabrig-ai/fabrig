@@ -20,8 +20,8 @@ pub use temper_engine_domain_boundary::{
 };
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,
-    EscalationChoice, FindingCall, FindingToolAnswer, FollowCall, FollowToolAnswer, KindValue, MessageForm,
-    ProposalChoice, ProposedAction, RedCall, RedToolAnswer, RememberAction, RoleWork, Tool, asking, no_workspace,
+    EscalationDecision, FindingCall, FindingToolAnswer, FollowCall, FollowToolAnswer, KindValue, MessageForm,
+    ProposalDecision, ProposedAction, RedCall, RedToolAnswer, RememberAction, RoleWork, Tool, asking, no_workspace,
 };
 use temper_engine_domain_forge as forge;
 
@@ -33,6 +33,7 @@ pub(crate) enum Work {
     WorkerAsk { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
     EngineResume(jig_domain_core::engine::Resume),
     Engine(jig_domain_core::engine::In),
+    JigCall { channel: Token, call: Box<jig_domain_core::engine::host::Call>, from: u32 },
     Decoded { to: ReplyTo, body: Call },
     ForgeRead { reply: ReplyTo, sign_in: u64, scope: people::ApplicationScope, query: ForgeRead },
     Core(jig_domain_core::Event),

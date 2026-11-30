@@ -92,3 +92,14 @@ fn a_changes_task_share_leaves_room_for_the_attempts() {
         assert_eq!(change_tasks(given, room, bound, ended), expected);
     }
 }
+
+#[test]
+fn prepared_words_name_the_listed_plan_and_count_omissions() {
+    let files = [b"a.md".as_slice().into(), b"z.md".as_slice().into()];
+    let title = || Box::from(b"Title".as_slice());
+    assert_eq!(
+        prepared_words(GOAL, title(), &files, 2).as_ref(),
+        b"Title\n\nGoal 8's plan stays on its record in temper and lands nothing: .goal/a.md, .goal/z.md, and 2 more."
+    );
+    assert_eq!(prepared_words(GOAL, title(), &[], 2).as_ref(), b"Title");
+}

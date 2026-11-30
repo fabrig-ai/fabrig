@@ -68,7 +68,16 @@ fn hold(d: &mut Domain, writer: Option<Writer>) {
     d.holds
         .insert(
             name.clone(),
-            Hold { name, task: 7, writer, drift: None, beside: None, caught_up: None, design_writers: Box::new([]) },
+            Hold {
+                name,
+                task: 7,
+                writer,
+                drift: None,
+                beside: None,
+                caught_up: None,
+                dot_goal: crate::DotGoal::Unrecorded,
+                design_writers: Box::new([]),
+            },
         )
         .unwrap();
 }
@@ -315,6 +324,7 @@ fn a_sweep_frees_even_held_heads_of_ended_forges_and_unadopted_repositories() {
                         drift: None,
                         beside: None,
                         caught_up: None,
+                        dot_goal: crate::DotGoal::Unrecorded,
                         design_writers: Box::new([]),
                     },
                 )

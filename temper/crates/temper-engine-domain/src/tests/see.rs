@@ -320,15 +320,18 @@ fn chat(requester: jig_domain_tasks::Party) -> (crate::Domain, skein_lib::Env<cr
 }
 
 fn take_read(domain: &mut crate::Domain, key: crate::CallKey) -> Read {
-    let Some(crate::Work::Core(jig_domain_core::Event::NamedAction { to, key: actual, action })) = domain.work.pop()
+    let Some(crate::Work::Core(jig_domain_core::Event::Read {
+        reader:
+            jig_domain_core::reads::Reader::Run { to, key: actual, standing: jig_domain_core::reads::Standing::Requester },
+        read,
+    })) = domain.work.pop()
     else {
-        panic!("the flight asks one named person read");
+        panic!("the flight asks one read as the requester");
     };
     assert_eq!(to, skein_lib::ReplyTo::new(Token::new(90)));
     assert_eq!(actual, key);
-    let jig_domain_core::NamedAction::PersonRead(read) = action else { panic!("read as the person") };
     assert!(domain.work.is_empty());
-    *read
+    read
 }
 
 fn person_now(
@@ -339,7 +342,8 @@ fn person_now(
     answer: Answer,
 ) {
     let mut out = skein_lib::Queue::uncapped();
-    out.push(jig_domain_core::Request::Now(Box::new(jig_domain_core::Now::PersonAnswer {
+    out.push(jig_domain_core::Request::Now(Box::new(jig_domain_core::Now::Read {
+        kind: jig_domain_core::reads::RunReadKind::Requester,
         to: skein_lib::ReplyTo::new(Token::new(90)),
         key,
         answer: Box::new(answer),

@@ -14,6 +14,7 @@ skein-http.workspace = true
 skein-ui.workspace = true
 
 [dev-dependencies]
+skein-codec-memory.workspace = true
 skein-heap.workspace = true
 skein-ui-text.workspace = true
 skein-fake-person.workspace = true

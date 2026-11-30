@@ -75,7 +75,8 @@ repository on that branch, in landed, red, cleared or uncleared state, whose
 landed head equals the branch's last known tip. With no known tip or no
 matching landed change it keeps the branch; a subsequent unlanded move keeps
 it too. This uses the retained change and branch records, with no new
-ancestry read (2026-11-04).
+ancestry read (2026-11-04). A landed prepared landing whose source is the
+branch matches by its source head instead (`goal-plan.md`, 4).
 
 A task's saved work is named by the set its task's record keeps of the
 repositories a next attempt would resume from (`../worker/checkouts.md`). As
@@ -129,7 +130,9 @@ own, never a change's:
   making waiting for that branch's as a change into a branch does. Its
   base's tip is read and the making waits as below either way, and the
   commit it is made at is the base's tip it starts caught up to
-  (`updates.md`, 1). A new branch hold past `forge.holds` is refused,
+  (`updates.md`, 1). Before it writes, the making reads whether that
+  commit holds `.goal`, and the hold keeps whose `.goal/` it is
+  (`goal-plan.md`, 2). A new branch hold past `forge.holds` is refused,
   naming the limit and
   the configured and required counts. A making that fails for good holds
   the goal, its words naming the branch and what the forge answered.
@@ -304,7 +307,10 @@ fast-forward never forced. Its repository's other writes are as before.
   head, checked again, never "branch moved".
 - **Its brief says so**: one line, that `deliver` pushes the
   checkout's Markdown straight to the goal branch, merging its moved tip
-  first, and that code goes through `change`.
+  first, and that code goes through `change`; and a second naming the
+  goal's plan, or saying the goal holds none, where g's hold records
+  whose `.goal/` is (`goal-plan.md`, 2). A delivery
+  under `.goal/` meets that directory's bounds (`goal-plan.md`, 3).
 - **The goal's own runs alone.** A designer the goal makes besides
   itself stays a change (`../../draft/goal-as-designer.md`, section 2): its
   producer delivers its change's branch, and its design reaches g by

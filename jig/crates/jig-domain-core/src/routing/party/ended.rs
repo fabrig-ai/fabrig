@@ -6,6 +6,7 @@ use crate::{
     routing::{Work, party::dispatch::Party},
 };
 use jig_domain_authority as authority;
+use jig_domain_contract::ops::Op;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue};
@@ -56,7 +57,7 @@ pub(crate) fn route_ended_escalation(
                         Some(tasks::EscalationHolder::Task(_) | tasks::EscalationHolder::Person(_)) | None => false,
                     });
             if !private {
-                people::Outcome::Refused(people::Refusal::Unknown)
+                people::Outcome::refused(people::Refusal::Unknown)
             } else if bounded {
                 let choice = match row.decision {
                     people::EscalationDecision::Release => people::EscalationChoice::Released,
@@ -65,10 +66,10 @@ pub(crate) fn route_ended_escalation(
                 };
                 people::Outcome::EscalationDecided { task, revision, by: row.by, at: row.at, choice }
             } else {
-                people::Outcome::Refused(people::Refusal::Unknown)
+                people::Outcome::refused(people::Refusal::Unknown)
             }
         } else {
-            people::Outcome::Refused(people::Refusal::Unknown)
+            people::Outcome::refused(people::Refusal::Unknown)
         }
     } else if match core.tasks.task(task) {
         Some(row) => {
@@ -84,9 +85,9 @@ pub(crate) fn route_ended_escalation(
         }
         None => false,
     } {
-        people::Outcome::Refused(people::Refusal::NotWaiting)
+        people::Outcome::refused(people::Refusal::NotWaiting)
     } else {
-        people::Outcome::Refused(people::Refusal::Unknown)
+        people::Outcome::refused(people::Refusal::Unknown)
     };
     work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
     Queue::uncapped()
@@ -127,8 +128,9 @@ pub(crate) fn route_ended_proposal(
                     Some(kind) => core.proposal_policy_standing(person, project, kind),
                     None => core.people.role(person, 0).is_some(),
                 };
-            let running_valid = match core.people.pending_ask(core.people_request(request).expect("party route")) {
-                Some(people::Ask::DecideProposal { decision, running, .. }) => {
+            let running_valid = match core.people.pending_operation(core.people_request(request).expect("party route"))
+            {
+                Some(Op::DecideProposal { decision, running, .. }) => {
                     let accepting = match decision {
                         people::ProposalDecision::Accept => true,
                         people::ProposalDecision::Reject { .. } | people::ProposalDecision::Pass => false,
@@ -138,7 +140,7 @@ pub(crate) fn route_ended_proposal(
                 Some(_) | None => true,
             };
             if allowed && !running_valid {
-                people::Outcome::Refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Running })
+                people::Outcome::refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Running })
             } else if allowed {
                 people::Outcome::ProposalDecided {
                     proposer,
@@ -149,13 +151,13 @@ pub(crate) fn route_ended_proposal(
                     repeated: true,
                 }
             } else {
-                people::Outcome::Refused(people::Refusal::Unknown)
+                people::Outcome::refused(people::Refusal::Unknown)
             }
         } else {
-            people::Outcome::Refused(people::Refusal::Unknown)
+            people::Outcome::refused(people::Refusal::Unknown)
         }
     } else {
-        people::Outcome::Refused(people::Refusal::Unknown)
+        people::Outcome::refused(people::Refusal::Unknown)
     };
     work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
     Queue::uncapped()

@@ -30,6 +30,7 @@ skein-lib.workspace = true
 skein-json.workspace = true
 
 [dev-dependencies]
+temper-service-core.workspace = true
 temper-config-shell.workspace = true
 temper-limits-fixtures.workspace = true
 temper-agent-fixtures.workspace = true

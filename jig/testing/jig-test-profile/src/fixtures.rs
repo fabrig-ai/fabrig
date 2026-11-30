@@ -131,14 +131,22 @@ pub fn unchanged(reason: &[u8]) -> tasks::Amendment {
 
 /// An explicit batch proposal for a goal request.
 #[must_use]
-pub fn propose_goal(ask: jig_domain_people::Ask) -> jig_domain_people::Ask {
-    use jig_domain_people as people;
-    let people::Ask::Create { project, batch } = ask else { panic!("creation fixture") };
-    people::Ask::Propose {
-        project,
-        reason: Box::from(b"please fund this goal".as_slice()),
-        action: people::Action::Batch(batch),
-    }
+pub fn propose_goal(ask: jig_domain_people::PartyIntent) -> jig_domain_people::PartyIntent {
+    let intent = ask;
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("creation fixture")
+    };
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Propose {
+            reason: Box::from(b"please fund this goal".as_slice()),
+            as_holder: false,
+            proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
+        },
+    )
 }
 
 /// One requested root, shared by direct creation and explicit proposal stories.
@@ -201,7 +209,7 @@ pub struct Goal {
 }
 
 #[must_use]
-pub fn create_chat(creating: &Creating, project: u32, role: u32, words: Box<[u8]>) -> people::Ask {
+pub fn create_chat(creating: &Creating, project: u32, role: u32, words: Box<[u8]>) -> jig_domain_people::PartyIntent {
     let role =
         creating.roles.get(&(project, role)).or_else(|| creating.roles.get(&(project, 0))).expect("fixture role");
     let mut member = people_member(&[], 0);
@@ -228,7 +236,10 @@ pub fn create_chat(creating: &Creating, project: u32, role: u32, words: Box<[u8]
         answers: true,
         timers: true,
     });
-    people::Ask::Create { project, batch: Box::new([member]) }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    )
 }
 
 /// Explicit durable key accounts used by the lower domain world; zero is a real account row.
@@ -382,8 +393,13 @@ pub use jig_test_domain::initial_settings_current;
 
 /// The initial authenticated conversation request, shared by read stories.
 #[must_use]
-pub fn forgettable_conversation() -> people::Ask {
-    people::Ask::Create { project: 1, batch: Box::new([conversation_member(true)]) }
+pub fn forgettable_conversation() -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Create {
+            batch: jig_domain_contract::ops::Batch::People(Box::new([conversation_member(true)])),
+        },
+    )
 }
 
 /// One explicitly flagged conversation under the world's agent charter.

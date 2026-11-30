@@ -4,6 +4,7 @@ pub(crate) mod parts;
 use super::pieces::{decode_spec_parameters, encode_spec_parameters, shared_sum, split};
 use super::policy::{authority_to_domain, authority_to_record};
 use super::{Box, List, Reader, count, domain, problem, wire};
+use jig_domain_contract::ops::{Batch, Proposed};
 use wire::Record;
 pub(crate) fn member_to_record(member: &domain::Member, limits: &wire::Limits) -> Result<wire::Member, wire::Problem> {
     // Application parts are synchronous and never become stored party asks.
@@ -175,42 +176,39 @@ fn joined(items: List<Box<[u8]>>, bound: u32) -> Result<Box<[u8]>, wire::Problem
 }
 
 // Action's batch is a tuple containing a boxed slice, not a named record.
-pub(crate) fn action_to_record(value: &domain::Action, limits: &wire::Limits) -> Result<wire::Action, wire::Problem> {
+pub(crate) fn action_to_record(value: &Proposed, limits: &wire::Limits) -> Result<wire::Action, wire::Problem> {
     Ok(match value {
-        domain::Action::Batch(batch) => {
+        Proposed::Batch(Batch::People(batch)) => {
             let mut members = List::with_capacity(count(batch.len())?);
             for member in batch {
                 members.push(member_to_record(member, limits)?).expect("member count");
             }
             wire::Action::Batch(wire::ActionBatch { members })
         }
-        domain::Action::Amend { task, revision, amendment } => wire::Action::Amend(Box::new(wire::ActionAmend {
+        Proposed::Amend { task, revision, amendment } => wire::Action::Amend(Box::new(wire::ActionAmend {
             task: *task,
             revision: *revision,
             amendment: super::amendment_to_record(amendment, limits)?,
         })),
-        domain::Action::Settings { against, digest } => {
+        Proposed::Settings { against, digest } => {
             wire::Action::Settings(wire::ActionSettings { against: *against, digest: *digest })
         }
+        Proposed::Batch(Batch::Tasks(_)) | Proposed::Goal { .. } | Proposed::Task(_) => return Err(problem()),
     })
 }
-pub(crate) fn action_to_domain(value: wire::Action, limits: &wire::Limits) -> Result<domain::Action, wire::Problem> {
+pub(crate) fn action_to_domain(value: wire::Action, limits: &wire::Limits) -> Result<Proposed, wire::Problem> {
     Ok(match value {
         wire::Action::Batch(value) => {
             let mut members = List::with_capacity(value.members.len());
             for member in value.members.into_boxed() {
                 members.push(member_to_domain(member, limits)?).expect("member count");
             }
-            domain::Action::Batch(members.into_boxed())
+            Proposed::Batch(Batch::People(members.into_boxed()))
         }
         wire::Action::Amend(value) => {
             let wire::ActionAmend { task, revision, amendment } = *value;
-            domain::Action::Amend {
-                task,
-                revision,
-                amendment: Box::new(super::amendment_to_domain(amendment, limits)?),
-            }
+            Proposed::Amend { task, revision, amendment: Box::new(super::amendment_to_domain(amendment, limits)?) }
         }
-        wire::Action::Settings(value) => domain::Action::Settings { against: value.against, digest: value.digest },
+        wire::Action::Settings(value) => Proposed::Settings { against: value.against, digest: value.digest },
     })
 }

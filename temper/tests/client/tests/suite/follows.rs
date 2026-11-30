@@ -25,12 +25,19 @@ fn call(world: &mut Clients, agent: ClientId, words: &[&[u8]]) -> String {
 #[expect(clippy::too_many_lines, reason = "one story checks ctl and both project pages across a landing")]
 fn an_accepted_follow_queues_a_landing_and_ctl_reads_its_lag() {
     let mut front = ways::follows(fixtures::SEED, &fixtures::domain_limits());
-    front.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+    front.engine.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(81)),
+                sign_in: front.engine.session(),
+                key: [81; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Source".into(), policy: 1, maker: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(81)),
-        sign_in: front.engine.session(),
-        key: [81; 16],
-        ask: people::Ask::MakeProject { name: "Source".into(), policy: 1 },
+        kinds: Box::new([]),
     }));
     front.engine.settle();
     assert!(front.engine.delivered.iter().any(|delivery| matches!(

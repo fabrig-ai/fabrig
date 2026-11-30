@@ -100,7 +100,10 @@ fn retained_malformed_create_keeps_and_replays_the_original_refusal() {
     let mut world = World::new(Setup { seed: SEED, ..Setup::default() });
     let mut member = jig_test_profile::fixtures::people_member(b"malformed", 1);
     member.executor = people::TaskExecutor::Procedure { connector: 0, code: 0 };
-    let ask = people::Ask::Create { project: 1, batch: Box::new([member]) };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    );
     let key = people::RequestKey { person: 1, key: [91; 16] };
     let sign_in = world.sign_in.expect("owner sign-in");
     fixtures::ask_as(&mut world, sign_in, 91, ask.clone());
@@ -122,11 +125,20 @@ fn retained_malformed_create_keeps_and_replays_the_original_refusal() {
     people::step(
         &mut h.core.people,
         &h.env.with(h.env.limits.people),
-        people::Event::Ask {
-            reply_to: ReplyTo::new(Token::new(900)),
-            sign_in: world.sign_in.expect("owner sign-in"),
-            key: key.key,
-            ask,
+        people::Event::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(900)),
+                        sign_in: world.sign_in.expect("owner sign-in"),
+                        key: key.key,
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
             models: Box::new([]),
         },
         &mut out,

@@ -166,7 +166,7 @@ pub(super) fn project_creation(value: &mut temper_playground::documents::Configu
     value.jig_over("authority.projects", PROJECTS);
     value.temper_over("forge.judge_projects", PROJECTS);
     value.jig_over("tasks.funders", FUNDERS);
-    // Two resource ids and seven adoption options, as adopt_repository_ask builds them.
+    // Two resource ids and seven adoption options, as adopt_repository_part builds them.
     // The options own host, owner, repository, branch prefix, landing, and two flags.
     let fixed = core::mem::size_of::<u16>()
         + core::mem::size_of::<u32>()

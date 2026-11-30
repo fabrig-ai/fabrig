@@ -52,9 +52,21 @@ fn signed_in(core: &mut Core, env: &Env<Limits>) {
     );
     assert_eq!(core.people.person(SIGN_IN, env.now, env.wall), Some(1));
 }
-fn ask(key: u8, ask: people::Ask) -> Event {
+fn ask(key: u8, ask: jig_domain_people::PartyIntent) -> Event {
     let reply_to = ReplyTo::new(Token::new(u64::from(key)));
-    Event::People(people::Event::Ask { models: Box::new([]), reply_to, sign_in: SIGN_IN, key: [key; 16], ask })
+    Event::Act {
+        act: Box::new({
+            let intent = ask;
+            ops::Act {
+                by: ops::Actor::Party { reply: reply_to, sign_in: SIGN_IN, key: [key; 16] },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
+        models: Box::new([]),
+    }
 }
 /// The one ask, if any, the core makes of the accounts' component for one event, and the party's
 /// outcome, if one is answered.
@@ -83,7 +95,10 @@ fn stepped(core: &mut Core, env: &Env<Limits>, event: Event) -> (Option<accounts
 #[test]
 fn a_party_s_account_sign_in_is_answered_at_its_visit_and_sign_out_at_its_end() {
     let (mut core, env) = signing_core();
-    let sign_in = people::Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: 3 };
+    let sign_in = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: 3 },
+    );
     let (started, answered) = stepped(&mut core, &env, ask(5, sign_in));
     let Some(accounts::Request::Signing(accounts::Signing::SignIn { source, provider: 3 })) = started else {
         panic!("the component starts the provider's sign-in: {started:?}");
@@ -112,7 +127,10 @@ fn a_party_s_account_sign_in_is_answered_at_its_visit_and_sign_out_at_its_end() 
     assert_eq!(ended.source, source);
     let accounts::End::Made { account, declined: false } = ended.end else { panic!("made: {ended:?}") };
     assert_eq!(core.accounts.account(account).expect("made").holder(), PARTY);
-    let sign_out = people::Ask::AccountSignOut { holder: people::AccountHolder::Own, source };
+    let sign_out = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        ops::Op::AccountSignOut { holder: people::AccountHolder::Own, source },
+    );
     assert_eq!(
         stepped(&mut core, &env, ask(6, sign_out)),
         (Some(accounts::Request::Signing(accounts::Signing::SignOut { source })), None),
@@ -131,19 +149,28 @@ fn a_value_is_in_no_committed_row() {
     const VALUE: &[u8] = b"raw-llm-key-value-never-committed";
     let (mut core, env) = signing_core();
     // This fixture's provider now offers both sign-in and LLM keys.
-    let ask = people::Ask::AccountChange {
-        holder: people::AccountHolder::Own,
-        change: people::AccountChange::AddKey { provider: 3, join: None, digest: [7; 32] },
-    };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        ops::Op::AccountChange {
+            holder: people::AccountHolder::Own,
+            change: people::AccountChange::AddKey { provider: 3, join: None, digest: [7; 32] },
+        },
+    );
     let mut out = step(
         &mut core,
         &env,
-        Event::Key {
-            reply_to: ReplyTo::new(Token::new(90)),
-            sign_in: SIGN_IN,
-            key: [90; 16],
-            ask: Box::new(ask.clone()),
-            carried: Carried { number: 1_u64 << 63_u32, digest: [7; 32] },
+        Event::Act {
+            act: Box::new({
+                let intent = ask.clone();
+                ops::Act {
+                    by: ops::Actor::Party { reply: ReplyTo::new(Token::new(90)), sign_in: SIGN_IN, key: [90; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: Some(Carrying::Key(Carried { number: 1_u64 << 63_u32, digest: [7; 32] })),
+            models: Box::new([]),
         },
     );
     let mut source = None;
@@ -163,12 +190,18 @@ fn a_value_is_in_no_committed_row() {
     let mut duplicate = step(
         &mut core,
         &env,
-        Event::Key {
-            reply_to: ReplyTo::new(Token::new(91)),
-            sign_in: SIGN_IN,
-            key: [90; 16],
-            ask: Box::new(ask.clone()),
-            carried: Carried { number: (1_u64 << 63_u32) + 1, digest: [7; 32] },
+        Event::Act {
+            act: Box::new({
+                let intent = ask.clone();
+                ops::Act {
+                    by: ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: SIGN_IN, key: [90; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: Some(Carrying::Key(Carried { number: (1_u64 << 63_u32) + 1, digest: [7; 32] })),
+            models: Box::new([]),
         },
     );
     let mut unused = 0_u32;
@@ -195,14 +228,14 @@ fn a_value_is_in_no_committed_row() {
     while let Some(request) = out.pop() {
         if let Request::Write(Write::Save(record)) = request {
             match record {
-                Record::People(people::Stored::Answer { key, ask: retained, outcome, .. }) => {
+                Record::People(people::Stored::Answer { key, intent: retained, outcome, .. }) => {
                     saved += 1;
-                    assert_eq!(*retained, ask);
+                    assert_eq!(*retained, ask.clone());
                     assert_eq!(outcome, people::Outcome::AccountKeyKept { source });
                     // The answer row's byte fields are the request key and the LLM key's
                     // digest. The raw value never crosses the core's input boundary.
-                    let people::Ask::AccountChange { change: people::AccountChange::AddKey { digest, .. }, .. } =
-                        *retained
+                    let Some(ops::Op::AccountChange { change: people::AccountChange::AddKey { digest, .. }, .. }) =
+                        retained.single()
                     else {
                         panic!("the retained LLM key ask")
                     };
@@ -282,7 +315,13 @@ fn program_sign_out_routes_the_offline_member_result() {
         stepped(
             &mut core,
             &env,
-            ask(77, people::Ask::AccountSignOut { holder: people::AccountHolder::Own, source: 21 })
+            ask(
+                77,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    ops::Op::AccountSignOut { holder: people::AccountHolder::Own, source: 21 }
+                )
+            )
         ),
         (
             None,
@@ -380,12 +419,19 @@ fn another_holders_reserved_program_name_reaches_the_party() {
         }),
     ));
     drop(step(&mut core, &env, Event::Account(accounts::Event::Want)));
-    let declaration = people::Ask::AccountChange {
-        holder: people::AccountHolder::Own,
-        change: people::AccountChange::DeclareProgram { provider: 3, join: None, name: b"claude-6".as_slice().into() },
-    };
+    let declaration = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        ops::Op::AccountChange {
+            holder: people::AccountHolder::Own,
+            change: people::AccountChange::DeclareProgram {
+                provider: 3,
+                join: None,
+                name: b"claude-6".as_slice().into(),
+            },
+        },
+    );
     assert_eq!(
         stepped(&mut core, &env, ask(7, declaration)),
-        (None, Some(people::Outcome::Refused(people::Refusal::NameTaken)))
+        (None, Some(people::Outcome::refused(people::Refusal::NameTaken)))
     );
 }

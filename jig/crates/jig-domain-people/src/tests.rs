@@ -5,6 +5,7 @@
     reason = "step tests are ordinary Rust (testing-strategy.md, section 4)"
 )]
 mod arrivals;
+mod contract;
 mod fixtures;
 mod names;
 mod projects;
@@ -44,9 +45,13 @@ fn application_parts_use_party_admission_and_preserve_the_original_key() {
     let mut test = Test::new(LIMITS);
     test.signin(1, 10, identity(0, 1));
     test.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Observer }]) });
-    let ask = Ask::Application { scope: ApplicationScope::Project(1), connector: 7, digest: [8; 32] };
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Application { connector: 7, digest: [8; 32] },
+    );
     let request = route(&test.request(10, 1, ask.clone()));
-    let observer_part = Ask::SetPool { project: 1, person: 1, budget: 20 };
+    let observer_part =
+        PartyIntent::one(ApplicationScope::Project(1), jig_domain_contract::ops::Op::SetPool { person: 1, budget: 20 });
     assert_eq!(
         application_part(&mut test.d, &test.env, request, observer_part.clone()),
         Ok(Request::Route {
@@ -55,20 +60,31 @@ fn application_parts_use_party_admission_and_preserve_the_original_key() {
             person: 1,
             project: 1,
             role: Some(Role::Observer),
-            ask: Box::new(observer_part)
+            intent: Box::new(observer_part)
         })
     );
     application_part_done(&mut test.d, request);
     assert_eq!(
-        application_part(&mut test.d, &test.env, request, Ask::SetPool { project: 2, person: 1, budget: 20 }),
-        Err(Outcome::Refused(Refusal::Unknown))
+        application_part(
+            &mut test.d,
+            &test.env,
+            request,
+            PartyIntent::one(
+                ApplicationScope::Project(2),
+                jig_domain_contract::ops::Op::SetPool { person: 1, budget: 20 }
+            )
+        ),
+        Err(Outcome::refused(Refusal::Unknown))
     );
     assert_eq!(
         application_part(&mut test.d, &test.env, request, ask.clone()),
-        Err(Outcome::Refused(Refusal::NotOffered))
+        Err(Outcome::refused(Refusal::NotOffered))
     );
     test.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) });
-    let part = Ask::SetRoles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) };
+    let part = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([Holding { person: 1, role: Role::Owner }]) },
+    );
     assert_eq!(
         application_part(&mut test.d, &test.env, request, part.clone()),
         Ok(Request::Route {
@@ -77,7 +93,7 @@ fn application_parts_use_party_admission_and_preserve_the_original_key() {
             person: 1,
             project: 1,
             role: Some(Role::Owner),
-            ask: Box::new(part)
+            intent: Box::new(part)
         })
     );
     let to = test.to();
@@ -97,7 +113,7 @@ fn application_parts_use_party_admission_and_preserve_the_original_key() {
         Stored::Answer {
             models: Box::new([]),
             key: RequestKey { person: 1, key: [1; 16] },
-            ask: Box::new(ask.clone()),
+            intent: Box::new(ask.clone()),
             outcome: outcome.clone(),
             at: Wall::EPOCH
         }
@@ -110,7 +126,10 @@ fn application_parts_refuse_explicit_model_selectors_before_routing() {
     let mut test = Test::new(LIMITS);
     test.signin(1, 10, identity(0, 1));
     test.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) });
-    let application = Ask::Application { scope: ApplicationScope::Project(1), connector: 7, digest: [8; 32] };
+    let application = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Application { connector: 7, digest: [8; 32] },
+    );
     let request = route(&test.request(10, 1, application));
     for models in [Models::Named(1), Models::NONE, Models::ALL] {
         let mut member = fixtures::member(b"part");
@@ -119,31 +138,60 @@ fn application_parts_refuse_explicit_model_selectors_before_routing() {
         amendment.authority = Some(member.authority.clone());
         let mut operations = List::with_capacity(1);
         operations
-            .push(Operation::Amend { task: 1, revision: 1, amendment: Box::new(amendment.clone()), release: None })
+            .push(jig_domain_contract::ops::Op::Amend {
+                task: 1,
+                revision: 1,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(amendment.clone()),
+                    release: None,
+                },
+            })
             .unwrap();
         for ask in [
-            Ask::Create { project: 1, batch: Box::new([member.clone()]) },
-            Ask::Amend { project: 1, task: 1, revision: 1, amendment: amendment.clone(), release: None },
-            Ask::Propose {
-                project: 1,
-                action: Action::Batch(Box::new([member.clone()])),
-                reason: b"part".as_slice().into(),
-            },
-            Ask::Compound { project: 1, operations },
-            Ask::ChangePolicy {
-                project: 1,
-                change: PolicyChange::Role(PolicyRole {
-                    number: 4,
-                    authority: member.authority,
-                    period_spend: 1,
-                    requests: 0,
-                    decides: 0,
-                }),
-            },
+            PartyIntent::one(
+                ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([member.clone()])),
+                },
+            ),
+            PartyIntent::one(
+                ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Amend {
+                    task: 1,
+                    revision: 1,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(amendment.clone()),
+                        release: None,
+                    },
+                },
+            ),
+            PartyIntent::one(
+                ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Propose {
+                    reason: b"part".as_slice().into(),
+                    as_holder: false,
+                    proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(
+                        Box::new([member.clone()]),
+                    )),
+                },
+            ),
+            PartyIntent { scope: ApplicationScope::Project(1), ops: operations, compound: true },
+            PartyIntent::one(
+                ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::ChangePolicy {
+                    change: PolicyChange::Role(PolicyRole {
+                        number: 4,
+                        authority: member.authority,
+                        period_spend: 1,
+                        requests: 0,
+                        decides: 0,
+                    }),
+                },
+            ),
         ] {
             assert_eq!(
                 application_part(&mut test.d, &test.env, request, ask),
-                Err(Outcome::Refused(Refusal::Authority { lacking: Lack::Models, proposable: None }))
+                Err(Outcome::refused(Refusal::Authority { lacking: Lack::Models, proposable: None }))
             );
         }
     }
@@ -165,10 +213,11 @@ fn a_full_answer_table_still_routes_seen() {
     let seen = Seen::Results { through: 1 };
     for outcome in [
         Outcome::MarkedSeen { seen },
-        Outcome::Refused(Refusal::Role { held: None }),
-        Outcome::Refused(Refusal::Unknown),
+        Outcome::refused(Refusal::Role { held: None }),
+        Outcome::refused(Refusal::Unknown),
     ] {
-        let rows = test.request(10, 3, Ask::MarkSeen { seen });
+        let rows =
+            test.request(10, 3, PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }));
         let request = route(&rows);
         let completed = test.send(Event::Decided { request, outcome: outcome.clone() });
         assert_eq!(reply(&completed), Reply::Outcome(outcome));
@@ -179,7 +228,14 @@ fn a_full_answer_table_still_routes_seen() {
             Reply::Again(Again::Full { held: 1, room_at: Wall::from_nanos(120_000_000_000) })
         );
         assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Outcome(ordinary.clone()));
-        assert_eq!(reply(&test.request(10, 1, Ask::MarkSeen { seen })), Reply::Refused(Refusal::KeyConflict));
+        assert_eq!(
+            reply(&test.request(
+                10,
+                1,
+                PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen })
+            )),
+            Reply::Refused(Refusal::KeyConflict)
+        );
     }
     // Only the original ordinary key has an answer expiry alarm.
     test.env.now = Time::from_nanos(Duration::from_secs(120).as_nanos());
@@ -199,7 +255,7 @@ fn seen_and_ordinary_flights_use_independent_room_in_both_completion_orders() {
             let mut test = Test::new(Limits { requests: 1, ..LIMITS });
             test.member();
             let seen = Seen::Results { through: 1 };
-            let mark = Ask::MarkSeen { seen };
+            let mark = PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen });
             let (seen_request, ordinary_request) = if seen_first {
                 let seen_request = route(&test.request(10, 1, mark.clone()));
                 (seen_request, route(&test.request(10, 2, ask(1))))
@@ -218,7 +274,7 @@ fn seen_and_ordinary_flights_use_independent_room_in_both_completion_orders() {
             assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Refused(Refusal::KeyConflict));
             assert_eq!(reply(&test.request(10, 4, mark)), Reply::Again(Again::Busy));
             assert_eq!(test.d.capacity_refusals().get(0).unwrap().cause, CapacityCause::Pending { limit: 2 });
-            let decided = Event::Decided { request: ordinary_request, outcome: Outcome::Refused(Refusal::Unknown) };
+            let decided = Event::Decided { request: ordinary_request, outcome: Outcome::refused(Refusal::Unknown) };
             if !finish_seen_first {
                 assert!(test.send(decided).iter().any(is_answer));
             }
@@ -245,12 +301,16 @@ fn seen_and_ordinary_flights_use_independent_room_in_both_completion_orders() {
             };
             if finish_seen_first {
                 let completed = test
-                    .send(Event::Decided { request: ordinary_request, outcome: Outcome::Refused(Refusal::Unknown) });
+                    .send(Event::Decided { request: ordinary_request, outcome: Outcome::refused(Refusal::Unknown) });
                 assert!(completed.iter().any(is_answer));
             }
-            assert_eq!(reply(&test.request(10, 2, ask(1))), Reply::Outcome(Outcome::Refused(Refusal::Unknown)));
-            let request = route(&test.request(10, 1, Ask::MarkSeen { seen }));
-            test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Unknown) });
+            assert_eq!(reply(&test.request(10, 2, ask(1))), Reply::Outcome(Outcome::refused(Refusal::Unknown)));
+            let request = route(&test.request(
+                10,
+                1,
+                PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }),
+            ));
+            test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Unknown) });
         }
     }
 }
@@ -260,12 +320,16 @@ fn a_completed_seen_key_accepts_a_different_ordinary_ask() {
     let mut test = Test::new(Limits { requests: 1, ..LIMITS });
     test.member();
     let seen = Seen::Results { through: 1 };
-    let request = route(&test.request(10, 1, Ask::MarkSeen { seen }));
+    let request = route(&test.request(
+        10,
+        1,
+        PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }),
+    ));
     test.send(Event::Decided { request, outcome: Outcome::MarkedSeen { seen } });
     let request = route(&test.request(10, 1, ask(1)));
-    let completed = test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Unknown) });
+    let completed = test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Unknown) });
     assert!(completed.iter().any(is_answer));
-    assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Outcome(Outcome::Refused(Refusal::Unknown)));
+    assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Outcome(Outcome::refused(Refusal::Unknown)));
     assert_eq!(
         reply(&test.request(10, 2, ask(1))),
         Reply::Again(Again::Full { held: 1, room_at: Wall::from_nanos(120_000_000_000) })
@@ -276,14 +340,14 @@ fn a_completed_seen_key_accepts_a_different_ordinary_ask() {
 fn kept_seen_answers_are_skipped_and_erased_at_start() {
     let limits = Limits { requests: 1, ..LIMITS };
     let seen = Seen::Conversation { task: 99, through: 3 };
-    for outcome in [Outcome::MarkedSeen { seen }, Outcome::Refused(Refusal::Role { held: None })] {
+    for outcome in [Outcome::MarkedSeen { seen }, Outcome::refused(Refusal::Role { held: None })] {
         let mut test = Test::new(limits);
         test.d = Domain::new(&limits, Box::new([]), 2, Box::new([]));
         test.d.start_restore(test.env.wall);
         let key = RequestKey { person: 1, key: [1; 16] };
         let record = Stored::Answer {
             key,
-            ask: Box::new(Ask::MarkSeen { seen }),
+            intent: Box::new(PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen })),
             models: Box::new([]),
             outcome: outcome.clone(),
             at: Wall::EPOCH,
@@ -307,12 +371,16 @@ fn kept_seen_answers_are_skipped_and_erased_at_start() {
         assert!(test.d.start_complete(&test.env));
         assert!(test.d.ready());
         // The freed key checks current authority, and a retained request can use the only place.
-        let request = route(&test.request(10, 1, Ask::MarkSeen { seen }));
-        let completed = test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Unknown) });
-        assert_eq!(reply(&completed), Reply::Outcome(Outcome::Refused(Refusal::Unknown)));
+        let request = route(&test.request(
+            10,
+            1,
+            PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }),
+        ));
+        let completed = test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Unknown) });
+        assert_eq!(reply(&completed), Reply::Outcome(Outcome::refused(Refusal::Unknown)));
         assert!(!completed.iter().any(is_answer));
         let request = route(&test.request(10, 1, ask(1)));
-        let completed = test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: None }) });
+        let completed = test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: None }) });
         assert!(completed.iter().any(is_answer), "ordinary answers use the freed place");
     }
 }
@@ -333,7 +401,11 @@ fn only_keyed_mark_seen_moves_results_and_restores_the_position() {
     assert_eq!(test.d.counts(&LIMITS, 1), Some(Counts { needs: 0, unread: 2, more_unread: true }));
     assert_eq!(test.d.results_seen(1), Some(0));
     let seen = Seen::Results { through: 3 };
-    let request = route(&test.request(10, 1, Ask::MarkSeen { seen }));
+    let request = route(&test.request(
+        10,
+        1,
+        PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }),
+    ));
     let outputs = test.send(Event::Decided { request, outcome: Outcome::MarkedSeen { seen } });
     assert_eq!(test.d.results_seen(1), Some(3));
     assert_eq!(
@@ -342,12 +414,20 @@ fn only_keyed_mark_seen_moves_results_and_restores_the_position() {
     );
     assert!(outputs.contains(&Request::Save { record: Stored::ReadResults { party: 1, through: 3 } }));
     assert!(!outputs.iter().any(is_answer));
-    let request = route(&test.request(10, 1, Ask::MarkSeen { seen }));
+    let request = route(&test.request(
+        10,
+        1,
+        PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }),
+    ));
     let repeated = test.send(Event::Decided { request, outcome: Outcome::MarkedSeen { seen } });
     assert_eq!(repeated.len(), 1, "an unchanged position emits only its reply");
     assert_eq!(reply(&repeated), Reply::Outcome(Outcome::MarkedSeen { seen }));
     let backwards = Seen::Results { through: 1 };
-    let request = route(&test.request(10, 1, Ask::MarkSeen { seen: backwards }));
+    let request = route(&test.request(
+        10,
+        1,
+        PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen: backwards }),
+    ));
     let repeated = test.send(Event::Decided { request, outcome: Outcome::MarkedSeen { seen: backwards } });
     assert_eq!(repeated.len(), 1, "a smaller mark under the freed key writes nothing");
     assert_eq!(reply(&repeated), Reply::Outcome(Outcome::MarkedSeen { seen: backwards }));
@@ -454,14 +534,16 @@ fn an_owner_routes_a_connector_resource_adoption_once_by_its_key() {
     let mut test = Test::new(LIMITS);
     test.signin(1, 10, identity(0, 1));
     test.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) });
-    let ask = Ask::Adopt {
-        project: 1,
-        adoption: Adoption {
-            resource: ResourceName { connector: 7, path: Box::new([b"resource".as_slice().into()]) },
-            role: ResourceRole::Context,
-            options: Box::new([b"read".as_slice().into()]),
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Adopt {
+            adoption: Adoption {
+                resource: ResourceName { connector: 7, path: Box::new([b"resource".as_slice().into()]) },
+                role: ResourceRole::Context,
+                options: Box::new([b"read".as_slice().into()]),
+            },
         },
-    };
+    );
     let request = route(&test.request(10, 1, ask.clone()));
     assert_eq!(
         reply(&test.send(Event::Decided { request, outcome: Outcome::Adopted { project: 1 } })),
@@ -476,7 +558,10 @@ fn owner_makes_a_service_which_can_request_work() {
     test.signin(1, 10, identity(0, 1));
     test.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) });
 
-    let ask = Ask::MakeService { project: 1, name: b"builder".as_slice().into(), role: Role::Member };
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::MakeService { name: b"builder".as_slice().into(), role: Role::Member },
+    );
     let request = route(&test.request(10, 1, ask.clone()));
     let made = test.send(Event::MakeService { request, person: 2 });
     let mut person_saved = false;
@@ -531,11 +616,16 @@ fn owner_makes_a_service_which_can_request_work() {
     assert!(service_routed);
 }
 
-fn ask(project: u32) -> Ask {
+fn ask(project: u32) -> PartyIntent {
     create_request(project, Box::new([1]))
 }
-fn create_request(project: u32, words: Box<[u8]>) -> Ask {
-    Ask::Create { project, batch: Box::new([fixtures::member(&words)]) }
+fn create_request(project: u32, words: Box<[u8]>) -> PartyIntent {
+    PartyIntent::one(
+        ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create {
+            batch: jig_domain_contract::ops::Batch::People(Box::new([fixtures::member(&words)])),
+        },
+    )
 }
 
 struct Test {
@@ -609,9 +699,20 @@ impl Test {
         })
     }
 
-    fn request_bounded(&mut self, sign_in: u64, key: u8, ask: Ask) -> List<Request> {
+    fn request_bounded(&mut self, sign_in: u64, key: u8, ask: PartyIntent) -> List<Request> {
         let reply_to = self.to();
-        self.send_bounded(Event::Ask { models: Box::new([]), reply_to, sign_in, key: [key; 16], ask })
+        self.send_bounded(Event::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key: [key; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            models: Box::new([]),
+        })
     }
 
     fn signin(&mut self, person: u64, sign_in: u64, identity: Identity) -> Vec<Request> {
@@ -619,9 +720,20 @@ impl Test {
         self.send(Event::SignedIn { until: None, held: None, reply_to, person, sign_in, identity, kind: Kind::Person })
     }
 
-    fn request(&mut self, sign_in: u64, key: u8, ask: Ask) -> Vec<Request> {
+    fn request(&mut self, sign_in: u64, key: u8, ask: PartyIntent) -> Vec<Request> {
         let reply_to = self.to();
-        self.send(Event::Ask { models: Box::new([]), reply_to, sign_in, key: [key; 16], ask })
+        self.send(Event::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key: [key; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            models: Box::new([]),
+        })
     }
 
     fn member(&mut self) {
@@ -735,12 +847,12 @@ fn all_roles_route_to_the_core_and_its_refusals_are_saved() {
         }));
         if role == Role::Observer {
             let refused =
-                test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: Some(role) }) });
-            assert_eq!(reply(&refused), Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(role) })));
+                test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: Some(role) }) });
+            assert_eq!(reply(&refused), Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(role) })));
             assert!(refused.iter().any(is_answer));
             assert_eq!(
                 reply(&test.request(10, 1, ask(1))),
-                Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(role) }))
+                Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(role) }))
             );
         }
     }
@@ -748,8 +860,8 @@ fn all_roles_route_to_the_core_and_its_refusals_are_saved() {
     test.member();
     test.send(Event::Roles { project: 2, holdings: Box::new([]) });
     let request = route(&test.request(10, 1, ask(2)));
-    let out = test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: None }) });
-    assert_eq!(reply(&out), Reply::Outcome(Outcome::Refused(Refusal::Role { held: None })));
+    let out = test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: None }) });
+    assert_eq!(reply(&out), Reply::Outcome(Outcome::refused(Refusal::Role { held: None })));
 }
 
 #[test]
@@ -772,7 +884,7 @@ fn policy_role_receives_shared_waiting_and_replays_its_key_after_restart() {
     live.send(Event::Waiting { source: NeedSource::Task(7), entries: Box::new([entry]) });
     assert_eq!(live.d.cached_waiting(&LIMITS, 1).as_deref(), Some(&[entry][..]));
     assert_eq!(live.d.cached_waiting(&LIMITS, 2).as_deref(), Some(&[entry][..]));
-    let ask = Ask::TakePerson { project: 1, task: 7 };
+    let ask = PartyIntent::one(ApplicationScope::Project(1), jig_domain_contract::ops::Op::TakePerson { task: 7 });
     let request = route(&live.request(10, 1, ask.clone()));
     let answered = live.send(Event::Decided { request, outcome: Outcome::PersonTaken { task: 7 } });
     let saved = saved_answer(&answered);
@@ -796,30 +908,32 @@ fn policy_role_receives_shared_waiting_and_replays_its_key_after_restart() {
 
 #[test]
 fn a_note_edit_routes_its_membership_and_retains_the_core_refusal() {
-    let ask = Ask::EditNote {
-        project: 1,
-        name: 9,
-        scope: Box::new(NoteScope::Project),
-        change: Box::new(NoteChange::Delete { recalled: 1 }),
-    };
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::EditNote {
+            name: 9,
+            change: Box::new(NoteChange::Delete { recalled: 1 }),
+            place: Box::new(jig_domain_contract::ops::NotePlace::People(NoteScope::Project)),
+        },
+    );
     let mut member = Test::new(LIMITS);
     member.member();
     let request = route(&member.request(10, 14, ask.clone()));
-    let refused = member.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::NotOffered) });
+    let refused = member.send(Event::Decided { request, outcome: Outcome::refused(Refusal::NotOffered) });
     assert!(refused.iter().any(is_answer));
-    assert_eq!(reply(&member.request(10, 14, ask.clone())), Reply::Outcome(Outcome::Refused(Refusal::NotOffered)));
+    assert_eq!(reply(&member.request(10, 14, ask.clone())), Reply::Outcome(Outcome::refused(Refusal::NotOffered)));
 
     let mut observer = Test::new(LIMITS);
     observer.member();
     observer.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Observer }]) });
     let request = route(&observer.request(10, 14, ask.clone()));
     let refused = observer
-        .send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }) });
-    assert_eq!(reply(&refused), Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) })));
+        .send(Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: Some(Role::Observer) }) });
+    assert_eq!(reply(&refused), Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) })));
     assert!(refused.iter().any(is_answer));
     assert_eq!(
         reply(&observer.request(10, 14, ask)),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) }))
     );
 }
 
@@ -915,7 +1029,7 @@ fn expired_completed_key_is_erased_in_sweep_and_frees_its_slot() {
     let record = Stored::Answer {
         models: Box::new([]),
         key,
-        ask: Box::new(ask(1)),
+        intent: Box::new(ask(1)),
         outcome: Outcome::Created { first: 90, last: 90, given: None },
         at: Wall::EPOCH,
     };
@@ -965,7 +1079,7 @@ fn every_admission_point_refuses_without_partial_state() {
     });
     assert_eq!(
         roles,
-        [Request::RolesRefused { project: 1, outcome: Outcome::Refused(Refusal::Limit { which: LimitKind::Roles }) }]
+        [Request::RolesRefused { project: 1, outcome: Outcome::refused(Refusal::Limit { which: LimitKind::Roles }) }]
     );
 }
 
@@ -1041,7 +1155,10 @@ fn role_success_restores_before_identities_and_replays_after_roster_changes() {
     live.signin_bounded(1, 10, identity(0, 1));
     live.signin_bounded(2, 20, identity(0, 2));
     live.send_bounded(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) });
-    let ask = Ask::SetRoles { project: 1, holdings: Box::new([Holding { person: 2, role: Role::Member }]) };
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([Holding { person: 2, role: Role::Member }]) },
+    );
     let request = route(live.request_bounded(10, 7, ask.clone()).as_slice());
     let reply_token = live.to().into_token();
     assert_eq!(
@@ -1089,11 +1206,11 @@ fn role_success_restores_before_identities_and_replays_after_roster_changes() {
         reply(
             cold.send_bounded(Event::Decided {
                 request,
-                outcome: Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }),
+                outcome: Outcome::refused(Refusal::Role { held: Some(Role::Observer) }),
             })
             .as_slice()
         ),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) }))
     );
 }
 
@@ -1109,10 +1226,12 @@ fn restored_role_success_checks_earlier_people_and_project_after_all_rows_arrive
                 record: Stored::Answer {
                     models: Box::new([]),
                     key,
-                    ask: Box::new(Ask::SetRoles {
-                        project,
-                        holdings: Box::new([Holding { person, role: Role::Member }])
-                    }),
+                    intent: Box::new(PartyIntent::one(
+                        ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::SetRoles {
+                            holdings: Box::new([Holding { person, role: Role::Member }])
+                        }
+                    )),
                     outcome: Outcome::RolesSet { project },
                     at: Wall::EPOCH,
                 }
@@ -1160,7 +1279,8 @@ fn refused_role_requests_restore_invalid_rosters_and_unknown_targets_for_replay(
         let mut live = Test::new(LIMITS);
         live.signin_bounded(1, 10, identity(0, 1));
         live.send_bounded(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role }]) });
-        let ask = Ask::SetRoles { project, holdings };
+        let ask =
+            PartyIntent::one(ApplicationScope::Project(project), jig_domain_contract::ops::Op::SetRoles { holdings });
         let mut rows = live.request_bounded(10, 7, ask.clone());
         if project == 2 {
             assert_eq!(rows.len(), 1);
@@ -1169,9 +1289,9 @@ fn refused_role_requests_restore_invalid_rosters_and_unknown_targets_for_replay(
             rows.push(Request::Save {
                 record: Stored::Answer {
                     key: RequestKey { person: 1, key: [7; 16] },
-                    ask: Box::new(ask.clone()),
+                    intent: Box::new(ask.clone()),
                     models: Box::new([]),
-                    outcome: Outcome::Refused(refusal.clone()),
+                    outcome: Outcome::refused(refusal.clone()),
                     at: Wall::EPOCH,
                 },
             })
@@ -1185,12 +1305,12 @@ fn refused_role_requests_restore_invalid_rosters_and_unknown_targets_for_replay(
                     [Request::RolesApplied {
                         reply_to: ReplyTo::new(reply_token),
                         request,
-                        result: Err(Outcome::Refused(refusal.clone()))
+                        result: Err(Outcome::refused(refusal.clone()))
                     }]
                 );
             }
-            rows = live.send_bounded(Event::Decided { request, outcome: Outcome::Refused(refusal.clone()) });
-            assert_eq!(reply(rows.as_slice()), Reply::Outcome(Outcome::Refused(refusal.clone())));
+            rows = live.send_bounded(Event::Decided { request, outcome: Outcome::refused(refusal.clone()) });
+            assert_eq!(reply(rows.as_slice()), Reply::Outcome(Outcome::refused(refusal.clone())));
         }
         let mut cold = Test::new(LIMITS);
         cold.d = Domain::new(&LIMITS, Box::new([]), 2, Box::new([]));
@@ -1203,7 +1323,7 @@ fn refused_role_requests_restore_invalid_rosters_and_unknown_targets_for_replay(
         cold.signin_bounded(2, 20, identity(0, 1));
         let replayed = cold.request_bounded(20, 7, ask);
         assert_eq!(replayed.len(), 1);
-        assert_eq!(reply(replayed.as_slice()), Reply::Outcome(Outcome::Refused(refusal.clone())));
+        assert_eq!(reply(replayed.as_slice()), Reply::Outcome(Outcome::refused(refusal.clone())));
     }
 }
 
@@ -1236,10 +1356,10 @@ fn initial_owners_bootstrap_all_projects_atomically_and_never_regrant() {
         reply(
             &test.send(Event::Decided {
                 request,
-                outcome: Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }),
+                outcome: Outcome::refused(Refusal::Role { held: Some(Role::Observer) }),
             })
         ),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) }))
     );
 }
 
@@ -1382,7 +1502,7 @@ fn pending_capacity_refuses_before_routing_and_the_key_can_retry() {
     assert_eq!(test.d.capacity_refusals().get(0).expect("pending pressure").cause, CapacityCause::Pending { limit: 1 });
     test.send(Event::Decided {
         request: first,
-        outcome: Outcome::Refused(Refusal::Authority { proposable: None, lacking: Lack::Shape }),
+        outcome: Outcome::refused(Refusal::Authority { proposable: None, lacking: Lack::Shape }),
     });
     route(&test.request(10, 2, ask(1)));
 }
@@ -1432,7 +1552,7 @@ fn identity_limits_clock_overflow_and_duplicate_holdings_leave_no_records() {
     });
     assert_eq!(
         rows,
-        [Request::RolesRefused { project: 1, outcome: Outcome::Refused(Refusal::Limit { which: LimitKind::Roles }) }]
+        [Request::RolesRefused { project: 1, outcome: Outcome::refused(Refusal::Limit { which: LimitKind::Roles }) }]
     );
     route(&test.request(10, 1, ask(1)));
 }
@@ -1448,7 +1568,7 @@ fn calls_before_restore_and_after_failed_restore_are_answered_not_ready() {
         record: Stored::Answer {
             models: Box::new([]),
             key: RequestKey { person: 99, key: [1; 16] },
-            ask: Box::new(create_request(1, Box::new([0; 9]))),
+            intent: Box::new(create_request(1, Box::new([0; 9]))),
             outcome: Outcome::Created { first: 90, last: 90, given: None },
             at: Wall::EPOCH,
         },
@@ -1480,10 +1600,14 @@ fn authenticated_escalation_decisions_route_without_membership_and_io_pressure_i
     let mut test = Test::new(LIMITS);
     test.signin(1, 10, identity(0, 1));
     test.send(Event::Roles { project: 1, holdings: Box::new([]) });
-    let ask = Ask::DecideEscalation { project: 1, task: 9, revision: 2, decision: EscalationDecision::Pass };
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::DecideEscalation { task: 9, revision: 2, decision: EscalationDecision::Pass },
+    );
     let routed = test.request(10, 2, ask.clone());
     assert!(routed.iter().any(|row| match row {
-        Request::Route { person, role, ask: routed, .. } => *person == 1 && role.is_none() && **routed == ask,
+        Request::Route { person, role, intent: routed, .. } =>
+            *person == 1 && role.is_none() && **routed == ask.clone(),
         Request::Reply { .. }
         | Request::Save { .. }
         | Request::Erase { .. }
@@ -1517,7 +1641,14 @@ fn authenticated_escalation_decisions_route_without_membership_and_io_pressure_i
         reply(&test.request(
             10,
             2,
-            Ask::DecideEscalation { project: 1, task: 9, revision: 2, decision: EscalationDecision::Release }
+            PartyIntent::one(
+                ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::DecideEscalation {
+                    task: 9,
+                    revision: 2,
+                    decision: EscalationDecision::Release
+                }
+            )
         )),
         Reply::Refused(Refusal::KeyConflict)
     );
@@ -1526,7 +1657,14 @@ fn authenticated_escalation_decisions_route_without_membership_and_io_pressure_i
         reply(&test.request(
             10,
             3,
-            Ask::DecideEscalation { project: 1, task: 9, revision: 2, decision: EscalationDecision::Pass }
+            PartyIntent::one(
+                ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::DecideEscalation {
+                    task: 9,
+                    revision: 2,
+                    decision: EscalationDecision::Pass
+                }
+            )
         )),
         Reply::SignedOut
     );
@@ -1536,9 +1674,29 @@ fn authenticated_escalation_decisions_route_without_membership_and_io_pressure_i
 #[expect(clippy::wildcard_enum_match_arm, reason = "the test scripts only three revision-bearing asks")]
 fn a_decisions_revision_is_part_of_its_keyed_payload_and_moved_facts_replay() {
     let asks = [
-        Ask::Release { project: 1, task: 7, revision: 1, again: None },
-        Ask::AnswerPerson { project: 1, task: 7, revision: 1, result: PersonResult::Report { words: Box::new([1]) } },
-        Ask::Amend { release: None, project: 1, task: 7, revision: 1, amendment: fixtures::unchanged(b"") },
+        PartyIntent::one(
+            ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: 7, revision: 1, again: None },
+        ),
+        PartyIntent::one(
+            ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task: 7,
+                revision: 1,
+                result: PersonResult::Report { words: Box::new([1]) },
+            },
+        ),
+        PartyIntent::one(
+            ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: 7,
+                revision: 1,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(fixtures::unchanged(b"")),
+                    release: None,
+                },
+            },
+        ),
     ];
     let facts = [
         Moved::Hold { revision: 2, reason: HoldReason::Budget },
@@ -1549,18 +1707,17 @@ fn a_decisions_revision_is_part_of_its_keyed_payload_and_moved_facts_replay() {
         let mut test = Test::new(LIMITS);
         test.member();
         let request = route(&test.request(10, 14, ask.clone()));
-        let outcome = Outcome::Refused(Refusal::Moved { now });
+        let outcome = Outcome::refused(Refusal::Moved { now });
         let outputs = test.send(Event::Decided { request, outcome: outcome.clone() });
         assert_eq!(reply(&outputs), Reply::Outcome(outcome.clone()));
         assert_eq!(reply(&test.request(10, 14, ask.clone())), Reply::Outcome(outcome.clone()));
-        let changed = match ask {
-            Ask::Release { project, task, .. } => Ask::Release { project, task, revision: 2, again: None },
-            Ask::AnswerPerson { project, task, result, .. } => Ask::AnswerPerson { project, task, revision: 2, result },
-            Ask::Amend { project, task, amendment, .. } => {
-                Ask::Amend { project, task, revision: 2, amendment, release: None }
-            }
-            _ => panic!("only revision-bearing asks scripted"),
-        };
+        let mut changed = ask;
+        match changed.ops.get_mut(0).expect("revision-bearing operation") {
+            jig_domain_contract::ops::Op::Release { revision, .. }
+            | jig_domain_contract::ops::Op::AnswerPerson { revision, .. }
+            | jig_domain_contract::ops::Op::Amend { revision, .. } => *revision = 2,
+            _ => panic!("only revision-bearing acts scripted"),
+        }
         assert_eq!(reply(&test.request(10, 14, changed)), Reply::Refused(Refusal::KeyConflict));
     }
 }
@@ -1598,7 +1755,7 @@ fn every_final_refusal_keeps_its_facts_under_the_key_when_roles_and_time_change(
         let mut test = Test::new(LIMITS);
         test.member();
         let request = route(&test.request(10, 1, ask(1)));
-        let outcome = Outcome::Refused(refusal.clone());
+        let outcome = Outcome::refused(refusal.clone());
         let decided = test.send(Event::Decided { request, outcome: outcome.clone() });
         assert_eq!(reply(&decided), Reply::Outcome(outcome.clone()));
         assert!(decided.iter().any(is_answer));
@@ -1610,8 +1767,11 @@ fn every_final_refusal_keeps_its_facts_under_the_key_when_roles_and_time_change(
     }
 }
 
-fn application(digest: u8) -> Ask {
-    Ask::Application { scope: ApplicationScope::Project(1), connector: 2, digest: [digest; 32] }
+fn application(digest: u8) -> PartyIntent {
+    PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Application { connector: 2, digest: [digest; 32] },
+    )
 }
 
 #[test]
@@ -1689,7 +1849,7 @@ fn application_admission_shares_capacity_and_retention_and_requires_a_live_sign_
     no_role.send(Event::Roles { project: 1, holdings: Box::new([]) });
     assert_eq!(
         reply(&no_role.request(10, 1, application(1))),
-        Reply::Outcome(Outcome::Refused(Refusal::Role { held: None }))
+        Reply::Outcome(Outcome::refused(Refusal::Role { held: None }))
     );
 }
 
@@ -1697,7 +1857,14 @@ fn application_admission_shares_capacity_and_retention_and_requires_a_live_sign_
 fn a_said_answer_keeps_the_release_fact_and_request_choice() {
     let mut test = Test::new(LIMITS);
     test.member();
-    let ask = Ask::Say { project: 1, task: 7, words: Box::new([1]) };
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Message {
+            task: 7,
+            words: Box::new([1]),
+            kind: jig_domain_contract::ops::MessageKind::Words,
+        },
+    );
     let request = route(&test.request(10, 1, ask.clone()));
     let outcome = Outcome::Said { task: 7, message: 8 };
     let out = test.send(Event::Decided { request, outcome: outcome.clone() });
@@ -1747,7 +1914,11 @@ fn a_role_need_leaves_every_holders_count_when_one_acts() {
     }
     assert_eq!(test.d.needs(1), Some(3));
     assert_eq!(test.d.needs(2), Some(3));
-    let request = route(&test.request(10, 1, Ask::TakePerson { project: 1, task: 1 }));
+    let request = route(&test.request(
+        10,
+        1,
+        PartyIntent::one(ApplicationScope::Project(1), jig_domain_contract::ops::Op::TakePerson { task: 1 }),
+    ));
     test.send(Event::Decided { request, outcome: Outcome::PersonTaken { task: 1 } });
     test.send(Event::Waiting { source: NeedSource::Task(1), entries: Box::new([]) });
     assert_eq!(test.d.needs(1), Some(2));
@@ -1759,13 +1930,30 @@ fn an_amendment_answer_keeps_the_release_fact_and_named_hold_in_its_key() {
     let mut test = Test::new(LIMITS);
     test.member();
     let change = fixtures::unchanged(b"");
-    let ask = Ask::Amend { project: 1, task: 7, revision: 1, amendment: change.clone(), release: Some(2) };
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Amend {
+            task: 7,
+            revision: 1,
+            change: jig_domain_contract::ops::Amending::People {
+                amendment: Box::new(change.clone()),
+                release: Some(2),
+            },
+        },
+    );
     let request = route(&test.request(10, 1, ask.clone()));
     let outcome = Outcome::Amended { task: 7, released: true };
     let out = test.send(Event::Decided { request, outcome: outcome.clone() });
     assert_eq!(reply(&out), Reply::Outcome(outcome.clone()));
     assert_eq!(reply(&test.request(10, 1, ask)), Reply::Outcome(outcome.clone()));
-    let changed = Ask::Amend { project: 1, task: 7, revision: 1, amendment: change, release: Some(3) };
+    let changed = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Amend {
+            task: 7,
+            revision: 1,
+            change: jig_domain_contract::ops::Amending::People { amendment: Box::new(change), release: Some(3) },
+        },
+    );
     assert_eq!(reply(&test.request(10, 1, changed)), Reply::Refused(Refusal::KeyConflict));
 }
 
@@ -1799,7 +1987,7 @@ fn capacity_facts_keep_actual_times_replay_and_diagnostics_independent() {
     assert_eq!(test.d.pop_fact(), None);
     assert_eq!(test.d.capacity_refusals(), entrance);
     test.env.wall = Wall::from_nanos(9);
-    let refusal = Outcome::Refused(Refusal::Limit { which: LimitKind::LiveTasks });
+    let refusal = Outcome::refused(Refusal::Limit { which: LimitKind::LiveTasks });
     let completed = test.send(Event::Decided { request, outcome: refusal.clone() });
     assert_eq!(reply(&completed), Reply::Outcome(refusal.clone()));
     let permanent = test.d.capacity_refusals();
@@ -1838,8 +2026,8 @@ fn zero_room_history_counts_omissions_without_changing_busy_or_key_admission() {
     assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Again(Again::Busy));
     assert_eq!(test.d.capacity_refusals_lost(), 2);
     assert!(!valid(&Limits { requests: u32::MAX, room_refusals: 1, ..LIMITS }));
-    assert_eq!(capacity::permanent(&Outcome::Refused(Refusal::Limit { which: LimitKind::Words })), None);
-    assert_eq!(capacity::permanent(&Outcome::Refused(Refusal::Role { held: Some(Role::Observer) })), None);
+    assert_eq!(capacity::permanent(&Outcome::refused(Refusal::Limit { which: LimitKind::Words })), None);
+    assert_eq!(capacity::permanent(&Outcome::refused(Refusal::Role { held: Some(Role::Observer) })), None);
     assert_eq!(
         capacity::permanent(&Outcome::Again(Again::Busy)),
         None,
@@ -1853,7 +2041,14 @@ fn read_position_room_pressure_keeps_scoped_identity_without_a_project() {
     test.member();
     let seen = Seen::Conversation { task: 91, through: 8 };
     test.env.wall = Wall::from_nanos(17);
-    assert_eq!(reply(&test.request(10, 3, Ask::MarkSeen { seen })), Reply::Again(Again::Busy));
+    assert_eq!(
+        reply(&test.request(
+            10,
+            3,
+            PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen })
+        )),
+        Reply::Again(Again::Busy)
+    );
     let facts = test.d.capacity_refusals();
     assert_eq!(facts.len(), 1);
     assert_eq!(
@@ -1918,13 +2113,15 @@ fn a_proposal_makers_kind_is_kept_in_its_key_and_restored_answer() {
     for proposer in [Proposer::Task(7), Proposer::Party(7)] {
         let mut test = Test::new(LIMITS);
         test.member();
-        let ask = Ask::DecideProposal {
-            project: 1,
-            proposer,
-            proposal: 8,
-            decision: ProposalDecision::Accept,
-            running: None,
-        };
+        let ask = PartyIntent::one(
+            ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer,
+                proposal: 8,
+                decision: ProposalDecision::Accept,
+                running: None,
+            },
+        );
         let request = route(&test.request(10, 1, ask.clone()));
         let outcome = Outcome::ProposalDecided {
             proposer,
@@ -1941,13 +2138,15 @@ fn a_proposal_makers_kind_is_kept_in_its_key_and_restored_answer() {
             Proposer::Task(number) => Proposer::Party(number),
             Proposer::Party(number) => Proposer::Task(number),
         };
-        let other_ask = Ask::DecideProposal {
-            project: 1,
-            proposer: other,
-            proposal: 8,
-            decision: ProposalDecision::Accept,
-            running: None,
-        };
+        let other_ask = PartyIntent::one(
+            ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: other,
+                proposal: 8,
+                decision: ProposalDecision::Accept,
+                running: None,
+            },
+        );
         assert_eq!(reply(&test.request(10, 1, other_ask.clone())), Reply::Refused(Refusal::KeyConflict));
         test.d = Domain::new(&LIMITS, Box::new([]), 2, Box::new([]));
         test.d.start_restore(test.env.wall);
@@ -1979,7 +2178,10 @@ mod moving_chat;
 fn a_stored_account_sign_in_answer_keeps_its_address() {
     let mut test = Test::new(LIMITS);
     test.member();
-    let ask = Ask::AccountSignIn { holder: AccountHolder::Own, provider: 3 };
+    let ask = PartyIntent::one(
+        ApplicationScope::Own,
+        jig_domain_contract::ops::Op::AccountSignIn { holder: AccountHolder::Own, provider: 3 },
+    );
     let request = route(&test.request(10, 7, ask.clone()));
     let outcome = Outcome::AccountSignInStarted {
         source: 8,
@@ -2010,12 +2212,26 @@ fn original_named_selectors_survive_answer_restore_and_key_conflicts() {
     test.member();
     let mut member = fixtures::member(b"work");
     member.authority.models = Some(Models::Named(1));
-    let ask = Ask::Create { project: 1, batch: Box::new([member]) };
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    );
     let names: Box<[Box<[u8]>]> = Box::new([Box::from(b"removed".as_slice())]);
     let reply_to = test.to();
-    let routed = test.send(Event::Ask { reply_to, sign_in: 10, key: [1; 16], ask: ask.clone(), models: names.clone() });
+    let routed = test.send(Event::Act {
+        act: Box::new({
+            let intent = ask.clone();
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 10, key: [1; 16] },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        models: names.clone(),
+    });
     let request = route(&routed);
-    let outcome = Outcome::Refused(Refusal::Unknown);
+    let outcome = Outcome::refused(Refusal::Unknown);
     let completed = test.send(Event::Decided { request, outcome: outcome.clone() });
     let record = saved_answer(&completed);
     let mut cold = Test::new(LIMITS);
@@ -2026,15 +2242,31 @@ fn original_named_selectors_survive_answer_restore_and_key_conflicts() {
     cold.complete();
     cold.signin(1, 10, identity(0, 1));
     let reply_to = cold.to();
-    let replay = cold.send(Event::Ask { reply_to, sign_in: 10, key: [1; 16], ask: ask.clone(), models: names });
+    let replay = cold.send(Event::Act {
+        act: Box::new({
+            let intent = ask.clone();
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 10, key: [1; 16] },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        models: names,
+    });
     assert_eq!(reply(&replay), Reply::Outcome(outcome));
     assert_eq!(replay.len(), 1, "only the old answer, no route or save");
     let reply_to = cold.to();
-    let conflict = cold.send(Event::Ask {
-        reply_to,
-        sign_in: 10,
-        key: [1; 16],
-        ask,
+    let conflict = cold.send(Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 10, key: [1; 16] },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
         models: Box::new([Box::from(b"other".as_slice())]),
     });
     assert_eq!(reply(&conflict), Reply::Refused(Refusal::KeyConflict));
@@ -2044,15 +2276,18 @@ fn original_named_selectors_survive_answer_restore_and_key_conflicts() {
 fn original_name_context_checks_count_bytes_order_and_references() {
     let mut member = fixtures::member(b"work");
     member.authority.models = Some(Models::Named(1));
-    let ask = Ask::Create { project: 1, batch: Box::new([member]) };
-    assert!(valid_model_context(&ask, &[Box::from([b'x'; 4096].as_slice())]));
+    let ask = PartyIntent::one(
+        ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    );
+    assert!(valid_model_context(&ask.clone(), &[Box::from([b'x'; 4096].as_slice())]));
     for names in [
         Box::<[Box<[u8]>]>::from([]),
         Box::from([Box::from(b"".as_slice())]),
         Box::from([Box::from([b'x'; 4097].as_slice())]),
         Box::from([Box::from(b"same".as_slice()), Box::from(b"same".as_slice())]),
     ] {
-        assert!(!valid_model_context(&ask, &names));
+        assert!(!valid_model_context(&ask.clone(), &names));
     }
     let sixty_four: Vec<Box<[u8]>> = (0_u8..64).map(|at| Box::<[u8]>::from([at])).collect();
     assert!(valid_model_names(&sixty_four));
@@ -2065,10 +2300,13 @@ fn original_name_context_checks_count_bytes_order_and_references() {
 fn a_restored_kept_llm_key_answer_replays_source_zero() {
     let mut test = Test::new(LIMITS);
     test.member();
-    let ask = Ask::AccountChange {
-        holder: AccountHolder::Own,
-        change: AccountChange::AddKey { provider: 3, join: None, digest: [7; 32] },
-    };
+    let ask = PartyIntent::one(
+        ApplicationScope::Own,
+        jig_domain_contract::ops::Op::AccountChange {
+            holder: AccountHolder::Own,
+            change: AccountChange::AddKey { provider: 3, join: None, digest: [7; 32] },
+        },
+    );
     let request = route(&test.request(10, 7, ask.clone()));
     let outcome = Outcome::AccountKeyKept { source: 0 };
     let rows = test.send(Event::Decided { request, outcome: outcome.clone() });
@@ -2092,10 +2330,13 @@ fn a_restored_kept_llm_key_answer_replays_source_zero() {
 fn a_restored_program_declaration_replays_its_name() {
     let mut test = Test::new(LIMITS);
     test.member();
-    let ask = Ask::AccountChange {
-        holder: AccountHolder::Own,
-        change: AccountChange::DeclareProgram { provider: 3, join: None, name: b"personal".as_slice().into() },
-    };
+    let ask = PartyIntent::one(
+        ApplicationScope::Own,
+        jig_domain_contract::ops::Op::AccountChange {
+            holder: AccountHolder::Own,
+            change: AccountChange::DeclareProgram { provider: 3, join: None, name: b"personal".as_slice().into() },
+        },
+    );
     let request = route(&test.request(10, 7, ask.clone()));
     let outcome = Outcome::AccountProgramDeclared { source: 0, name: b"personal".as_slice().into() };
     let rows = test.send(Event::Decided { request, outcome: outcome.clone() });
@@ -2116,7 +2357,10 @@ fn a_restored_program_declaration_replays_its_name() {
 fn a_restored_program_sign_out_replays_its_original_host_name() {
     let mut test = Test::new(LIMITS);
     test.member();
-    let ask = Ask::AccountSignOut { holder: AccountHolder::Own, source: 1 };
+    let ask = PartyIntent::one(
+        ApplicationScope::Own,
+        jig_domain_contract::ops::Op::AccountSignOut { holder: AccountHolder::Own, source: 1 },
+    );
     let request = route(&test.request(10, 7, ask.clone()));
     let outcome = Outcome::AccountSignedOut {
         confirmed: false,
@@ -2589,7 +2833,7 @@ fn full_answers() -> Test {
     for (key, at) in [(1, 11), (2, 17)] {
         test.env.wall = Wall::from_nanos(at);
         let request = route(&test.request(10, key, ask(1)));
-        test.send(Event::Decided { request, outcome: Outcome::Refused(Refusal::Unknown) });
+        test.send(Event::Decided { request, outcome: Outcome::refused(Refusal::Unknown) });
     }
     test
 }
@@ -2671,7 +2915,14 @@ fn a_deleting_projects_seen_chat_can_end_before_it_is_forgotten() {
         seen: None,
         replies: Box::new([]),
     });
-    let request = route(&test.request(10, 1, Ask::MarkSeen { seen: Seen::Conversation { task: 9, through: 1 } }));
+    let request = route(&test.request(
+        10,
+        1,
+        PartyIntent::one(
+            ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: Seen::Conversation { task: 9, through: 1 } },
+        ),
+    ));
     test.send(Event::ConversationSeen { request, project: 1, last_reply: 2 });
     test.send(Event::Deleting { project: 1, step: Some(DeletionStep::Tasks), grace: None });
     test.send(Event::CloseProject { project: 1 });
@@ -2727,11 +2978,16 @@ fn an_owners_remove_project_ask_routes_before_the_deletion_is_kept() {
     let mut test = Test::new(LIMITS);
     test.signin(1, 10, identity(0, 1));
     test.send(Event::Roles { project: 1, holdings: Box::new([Holding { person: 1, role: Role::Owner }]) });
-    let outputs = test.request(10, 1, Ask::RemoveProject { project: 1, grace: None });
-    let [Request::Route { person: 1, project: 1, role: Some(Role::Owner), ask, .. }] = outputs.as_slice() else {
+    let outputs = test.request(
+        10,
+        1,
+        PartyIntent::one(ApplicationScope::Project(1), jig_domain_contract::ops::Op::RemoveProject { grace: None }),
+    );
+    let [Request::Route { person: 1, project: 1, role: Some(Role::Owner), intent, .. }] = outputs.as_slice() else {
         unreachable!("the owner routes one project deletion to its parent");
     };
-    assert_eq!(**ask, Ask::RemoveProject { project: 1, grace: None });
+    assert_eq!(intent.scope, ApplicationScope::Project(1));
+    assert_eq!(intent.single(), Some(&jig_domain_contract::ops::Op::RemoveProject { grace: None }));
     assert!(test.d.deletions().is_empty());
 }
 
@@ -2740,11 +2996,11 @@ fn deployment_act_status_preserves_retry_and_actionable_refusals() {
     for (outcome, status) in [
         (Outcome::Compound { project: 1, operations: 1, first_message: 0 }, ActStatus::Closed),
         (Outcome::Again(Again::Busy), ActStatus::Again),
-        (Outcome::Refused(Refusal::NotOffered), ActStatus::NotOffered),
-        (Outcome::Refused(Refusal::Role { held: None }), ActStatus::NoOwner),
-        (Outcome::Refused(Refusal::Ended { how: Ending::Done }), ActStatus::Ended),
+        (Outcome::refused(Refusal::NotOffered), ActStatus::NotOffered),
+        (Outcome::refused(Refusal::Role { held: None }), ActStatus::NoOwner),
+        (Outcome::refused(Refusal::Ended { how: Ending::Done }), ActStatus::Ended),
         (Outcome::SignedOut, ActStatus::Refused),
-        (Outcome::Refused(Refusal::NameTaken), ActStatus::Refused),
+        (Outcome::refused(Refusal::NameTaken), ActStatus::Refused),
     ] {
         assert_eq!(outcome.act_status(), status);
     }
@@ -2757,13 +3013,8 @@ pub(crate) fn outcome_classes() -> Vec<(Outcome, OutcomeFamily, ActStatus, Optio
     Vec::from([
         (Outcome::Restored { proposal: 9, to: 4, left_out: Box::new([]) }, F::Settled, Refused, None),
         (Outcome::Compound { project: 7, operations: 2, first_message: 9 }, F::Compound, Closed, None),
-        (Outcome::CompoundRefused { at: 2, why: limit.clone() }, F::CompoundRefused, Refused, Some(limit.clone())),
-        (
-            Outcome::CompoundRefused { at: 2, why: Refusal::NotOffered },
-            F::CompoundRefused,
-            Refused,
-            Some(Refusal::NotOffered),
-        ),
+        (Outcome::refused_at(Some(2), limit.clone()), F::Refused, Refused, Some(limit.clone())),
+        (Outcome::refused_at(Some(2), Refusal::NotOffered), F::Refused, Refused, Some(Refusal::NotOffered)),
         (Outcome::Applied { connector: 2, token: Token::new(9) }, F::Settled, Refused, None),
         (Outcome::Again(Again::Busy), F::Again(Again::Busy), Retry, None),
         (Outcome::Again(Again::NotReady), F::Again(Again::NotReady), Retry, None),
@@ -2778,17 +3029,17 @@ pub(crate) fn outcome_classes() -> Vec<(Outcome, OutcomeFamily, ActStatus, Optio
         (Outcome::ServiceReissued { party: 9 }, F::ServiceReissued, Refused, None),
         (Outcome::RolesSet { project: 7 }, F::RolesSet(7), Refused, None),
         (Outcome::ProjectMade { project: 7 }, F::ProjectMade(7), Refused, None),
-        (Outcome::Refused(limit.clone()), F::Refused, Refused, Some(limit)),
-        (Outcome::Refused(Refusal::NotOffered), F::Refused, NotOffered, Some(Refusal::NotOffered)),
-        (Outcome::Refused(Refusal::Role { held: None }), F::Refused, NoOwner, Some(Refusal::Role { held: None })),
+        (Outcome::refused(limit.clone()), F::Refused, Refused, Some(limit)),
+        (Outcome::refused(Refusal::NotOffered), F::Refused, NotOffered, Some(Refusal::NotOffered)),
+        (Outcome::refused(Refusal::Role { held: None }), F::Refused, NoOwner, Some(Refusal::Role { held: None })),
         (
-            Outcome::Refused(Refusal::Role { held: Some(Role::Owner) }),
+            Outcome::refused(Refusal::Role { held: Some(Role::Owner) }),
             F::Refused,
             Refused,
             Some(Refusal::Role { held: Some(Role::Owner) }),
         ),
         (
-            Outcome::Refused(Refusal::Ended { how: Ending::Done }),
+            Outcome::refused(Refusal::Ended { how: Ending::Done }),
             F::Refused,
             Ended,
             Some(Refusal::Ended { how: Ending::Done }),
@@ -2796,47 +3047,103 @@ pub(crate) fn outcome_classes() -> Vec<(Outcome, OutcomeFamily, ActStatus, Optio
     ])
 }
 
-pub(crate) fn ask_classes() -> Vec<(Ask, AskFamily)> {
-    use AskFamily as F;
+pub(crate) fn ask_classes() -> Vec<(PartyIntent, ApplicationScope, bool)> {
+    use ApplicationScope::{Deployment, Own, Project};
     Vec::from([
-        (Ask::Restore { revision: 9, reason: Box::new([]) }, F::Restore),
-        (Ask::RemoveProject { project: 7, grace: None }, F::Project(7)),
-        (Ask::ChangeSettings { against: 9, digest: [8; 32], projects: Box::new([]) }, F::Deployment),
-        (Ask::MoveToNewest { revision: 9 }, F::Deployment),
-        (Ask::MarkSeen { seen: Seen::Results { through: 9 } }, F::Seen),
-        (Ask::MarkSeen { seen: Seen::Conversation { task: 8, through: 9 } }, F::Seen),
         (
-            Ask::Application { scope: ApplicationScope::Own, connector: 2, digest: [8; 32] },
-            F::Application(ApplicationScope::Own),
+            PartyIntent::one(Deployment, jig_domain_contract::ops::Op::Restore { revision: 9, reason: Box::new([]) }),
+            Deployment,
+            true,
+        ),
+        (PartyIntent::one(Project(7), jig_domain_contract::ops::Op::RemoveProject { grace: None }), Project(7), true),
+        (
+            PartyIntent::one(
+                Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings { against: 9, digest: [8; 32], projects: Box::new([]) },
+            ),
+            Deployment,
+            true,
+        ),
+        (PartyIntent::one(Deployment, jig_domain_contract::ops::Op::MoveToNewest { revision: 9 }), Deployment, true),
+        (PartyIntent::one(Own, jig_domain_contract::ops::Op::Seen { seen: Seen::Results { through: 9 } }), Own, false),
+        (
+            PartyIntent::one(
+                Own,
+                jig_domain_contract::ops::Op::Seen { seen: Seen::Conversation { task: 8, through: 9 } },
+            ),
+            Own,
+            false,
+        ),
+        (PartyIntent::one(Own, jig_domain_contract::ops::Op::Application { connector: 2, digest: [8; 32] }), Own, true),
+        (
+            PartyIntent::one(Project(7), jig_domain_contract::ops::Op::Application { connector: 2, digest: [8; 32] }),
+            Project(7),
+            true,
         ),
         (
-            Ask::Application { scope: ApplicationScope::Project(7), connector: 2, digest: [8; 32] },
-            F::Application(ApplicationScope::Project(7)),
+            PartyIntent::one(Deployment, jig_domain_contract::ops::Op::Application { connector: 2, digest: [8; 32] }),
+            Deployment,
+            true,
         ),
         (
-            Ask::Application { scope: ApplicationScope::Deployment, connector: 2, digest: [8; 32] },
-            F::Application(ApplicationScope::Deployment),
+            PartyIntent::one(Own, jig_domain_contract::ops::Op::Lift { hold: 9, revision: 8, with_tasks: true }),
+            Own,
+            true,
         ),
-        (Ask::Lift { hold: 9, revision: 8, with_tasks: true }, F::Lift),
         (
-            Ask::SetRoles {
-                project: 7,
-                holdings: Box::new([
-                    Holding { person: 9, role: Role::Owner },
-                    Holding { person: 8, role: Role::Member },
-                ]),
-            },
-            F::Project(7),
+            PartyIntent::one(
+                Project(7),
+                jig_domain_contract::ops::Op::SetRoles {
+                    holdings: Box::new([
+                        Holding { person: 9, role: Role::Owner },
+                        Holding { person: 8, role: Role::Member },
+                    ]),
+                },
+            ),
+            Project(7),
+            true,
         ),
-        (Ask::MakeProject { name: "project".into(), policy: 9 }, F::Deployment),
-        (Ask::ReissueService { party: 9 }, F::ReissueService),
-        (Ask::AccountSignIn { holder: AccountHolder::Own, provider: 9 }, F::Account),
-        (Ask::AccountSignOut { holder: AccountHolder::Deployment, source: 9 }, F::Account),
-        (Ask::AccountChange { holder: AccountHolder::Own, change: AccountChange::MoveOut { account: 9 } }, F::Account),
+        (
+            PartyIntent::one(
+                Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "project".into(), policy: 9, maker: None },
+            ),
+            Deployment,
+            true,
+        ),
+        (PartyIntent::one(Deployment, jig_domain_contract::ops::Op::ReissueService { party: 9 }), Deployment, false),
+        (
+            PartyIntent::one(
+                Own,
+                jig_domain_contract::ops::Op::AccountSignIn { holder: AccountHolder::Own, provider: 9 },
+            ),
+            Own,
+            true,
+        ),
+        (
+            PartyIntent::one(
+                Own,
+                jig_domain_contract::ops::Op::AccountSignOut { holder: AccountHolder::Deployment, source: 9 },
+            ),
+            Own,
+            true,
+        ),
+        (
+            PartyIntent::one(
+                Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: AccountHolder::Own,
+                    change: AccountChange::MoveOut { account: 9 },
+                },
+            ),
+            Own,
+            true,
+        ),
     ])
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table checks each operation scope and answer reservation")]
 fn model_selectors_fold_all_carriers_and_distinguish_omitted_all_and_empty() {
     for selector in [
         None,
@@ -2852,38 +3159,92 @@ fn model_selectors_fold_all_carriers_and_distinguish_omitted_all_and_empty() {
         amendment.authority = Some(member.authority.clone());
         let mut operations = List::with_capacity(7);
         for operation in [
-            Operation::Cancel { task: 9, reason: Box::new([]), grace: None },
-            Operation::Move { task: 9, reason: Box::new([]) },
-            Operation::Release { task: 9, revision: 8, again: None },
-            Operation::Message { task: 9, words: Box::new([]) },
-            Operation::Stop { task: 9, reason: Box::from(b"Paused".as_slice()) },
-            Operation::Amend { task: 9, revision: 8, amendment: Box::new(amendment.clone()), release: None },
-            Operation::Amend { task: 8, revision: 7, amendment: Box::new(fixtures::unchanged(b"work")), release: None },
+            jig_domain_contract::ops::Op::Cancel { task: 9, reason: Box::new([]), grace: None },
+            jig_domain_contract::ops::Op::Move { task: 9, reason: Box::new([]) },
+            jig_domain_contract::ops::Op::Release { task: 9, revision: 8, again: None },
+            jig_domain_contract::ops::Op::Message {
+                task: 9,
+                words: Box::new([]),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+            jig_domain_contract::ops::Op::Stop { task: 9, reason: Box::from(b"Paused".as_slice()) },
+            jig_domain_contract::ops::Op::Amend {
+                task: 9,
+                revision: 8,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(amendment.clone()),
+                    release: None,
+                },
+            },
+            jig_domain_contract::ops::Op::Amend {
+                task: 8,
+                revision: 7,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(fixtures::unchanged(b"work")),
+                    release: None,
+                },
+            },
         ] {
             operations.push(operation).unwrap();
         }
         for ask in [
-            Ask::Create { project: 7, batch: Box::new([fixtures::member(b"none"), member.clone()]) },
-            Ask::Amend { project: 7, task: 9, revision: 8, amendment: amendment.clone(), release: None },
-            Ask::Propose { project: 7, action: Action::Batch(Box::new([member.clone()])), reason: Box::new([]) },
-            Ask::Propose {
-                project: 7,
-                action: Action::Amend { task: 9, revision: 8, amendment: Box::new(amendment) },
-                reason: Box::new([]),
-            },
-            Ask::Compound { project: 7, operations },
-            Ask::ChangePolicy {
-                project: 7,
-                change: PolicyChange::Role(PolicyRole {
-                    number: 4,
-                    authority: member.authority,
-                    period_spend: 9,
-                    requests: 0,
-                    decides: 0,
-                }),
-            },
+            PartyIntent::one(
+                ApplicationScope::Project(7),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([
+                        fixtures::member(b"none"),
+                        member.clone(),
+                    ])),
+                },
+            ),
+            PartyIntent::one(
+                ApplicationScope::Project(7),
+                jig_domain_contract::ops::Op::Amend {
+                    task: 9,
+                    revision: 8,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(amendment.clone()),
+                        release: None,
+                    },
+                },
+            ),
+            PartyIntent::one(
+                ApplicationScope::Project(7),
+                jig_domain_contract::ops::Op::Propose {
+                    reason: Box::new([]),
+                    as_holder: false,
+                    proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(
+                        Box::new([member.clone()]),
+                    )),
+                },
+            ),
+            PartyIntent::one(
+                ApplicationScope::Project(7),
+                jig_domain_contract::ops::Op::Propose {
+                    reason: Box::new([]),
+                    as_holder: false,
+                    proposed: jig_domain_contract::ops::Proposed::Amend {
+                        task: 9,
+                        revision: 8,
+                        amendment: Box::new(amendment),
+                    },
+                },
+            ),
+            PartyIntent { scope: ApplicationScope::Project(7), ops: operations, compound: true },
+            PartyIntent::one(
+                ApplicationScope::Project(7),
+                jig_domain_contract::ops::Op::ChangePolicy {
+                    change: PolicyChange::Role(PolicyRole {
+                        number: 4,
+                        authority: member.authority,
+                        period_spend: 9,
+                        requests: 0,
+                        decides: 0,
+                    }),
+                },
+            ),
         ] {
-            assert_eq!(models::has_model_selector(&ask), selector.is_some(), "{ask:?}");
+            assert_eq!(models::has_model_selector(&ask.clone()), selector.is_some(), "{ask:?}");
             for count in [0, 1, 2, 64] {
                 let names: Vec<Box<[u8]>> = (0..count).map(|at| Box::from([at])).collect();
                 let expected = match selector {
@@ -2892,7 +3253,7 @@ fn model_selectors_fold_all_carriers_and_distinguish_omitted_all_and_empty() {
                     Some(Models::Named(u64::MAX)) => count == 64,
                     None | Some(Models::All | Models::Named(_)) => count == 0,
                 };
-                assert_eq!(valid_model_context(&ask, &names), expected, "{ask:?} {count}");
+                assert_eq!(valid_model_context(&ask.clone(), &names), expected, "{ask:?} {count}");
             }
         }
     }
@@ -2903,13 +3264,20 @@ fn model_selectors_fold_all_carriers_and_distinguish_omitted_all_and_empty() {
         authority.models = Some(Models::Named(bit));
         amendment.authority = Some(authority);
         operations
-            .push(Operation::Amend { task: 9, revision: 8, amendment: Box::new(amendment), release: None })
+            .push(jig_domain_contract::ops::Op::Amend {
+                task: 9,
+                revision: 8,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            })
             .unwrap();
     }
-    assert!(valid_model_context(&Ask::Compound { project: 7, operations }, &[Box::from(*b"a"), Box::from(*b"b")]));
-    for (ask, _) in ask_classes() {
-        assert!(!models::has_model_selector(&ask), "{ask:?}");
-        assert!(valid_model_context(&ask, &[]), "{ask:?}");
+    assert!(valid_model_context(
+        &PartyIntent { scope: ApplicationScope::Project(7), ops: operations, compound: true },
+        &[Box::from(*b"a"), Box::from(*b"b")]
+    ));
+    for (ask, _, _) in ask_classes() {
+        assert!(!models::has_model_selector(&ask.clone()), "{ask:?}");
+        assert!(valid_model_context(&ask.clone(), &[]), "{ask:?}");
     }
     for change in [
         PolicyChange::RoleSpend { role: 4, period_spend: 9 },
@@ -2919,12 +3287,18 @@ fn model_selectors_fold_all_carriers_and_distinguish_omitted_all_and_empty() {
         PolicyChange::Permissions { mappings: Box::new([]) },
         PolicyChange::Templates { overrides: Box::new([]) },
     ] {
-        let ask = Ask::ChangePolicy { project: 7, change };
-        assert!(!models::has_model_selector(&ask));
-        assert!(valid_model_context(&ask, &[]));
+        let ask = PartyIntent::one(ApplicationScope::Project(7), jig_domain_contract::ops::Op::ChangePolicy { change });
+        assert!(!models::has_model_selector(&ask.clone()));
+        assert!(valid_model_context(&ask.clone(), &[]));
     }
-    let ask =
-        Ask::Propose { project: 0, action: Action::Settings { against: 9, digest: [8; 32] }, reason: Box::new([]) };
-    assert!(!models::has_model_selector(&ask));
-    assert!(valid_model_context(&ask, &[]));
+    let ask = PartyIntent::one(
+        ApplicationScope::Deployment,
+        jig_domain_contract::ops::Op::Propose {
+            reason: Box::new([]),
+            as_holder: false,
+            proposed: jig_domain_contract::ops::Proposed::Settings { against: 9, digest: [8; 32] },
+        },
+    );
+    assert!(!models::has_model_selector(&ask.clone()));
+    assert!(valid_model_context(&ask.clone(), &[]));
 }

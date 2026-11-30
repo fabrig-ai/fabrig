@@ -592,7 +592,8 @@ fn making(d: &mut Domain, task: u64) {
     let branch = format!("temper/{task}/g{task}");
     outputs(d, Event::Hold { entry: 30, task, resource: goal_branch::name(branch.as_bytes()), from: None });
     fixtures::answer_next(d, Err(Error::Missing));
-    let waited = fixtures::answer_next(d, Ok(Answer::Commit(fixtures::BASE)));
+    fixtures::answer_next(d, Ok(Answer::Commit(fixtures::BASE)));
+    let waited = fixtures::answer_next(d, Err(Error::Missing));
     assert_eq!(entries(&waited).len(), 0);
 }
 

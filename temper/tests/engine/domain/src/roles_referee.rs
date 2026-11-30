@@ -25,7 +25,7 @@ pub struct Replacement {
 struct Obligation {
     person: u64,
     key: [u8; 16],
-    ask: people::Ask,
+    ask: jig_domain_people::PartyIntent,
     reply: people::Reply,
     replacement: Option<Replacement>,
 }
@@ -57,7 +57,7 @@ impl Referee {
         to: Token,
         person: u64,
         key: [u8; 16],
-        ask: people::Ask,
+        ask: jig_domain_people::PartyIntent,
         reply: people::Reply,
         replacement: Option<Replacement>,
     ) {
@@ -162,12 +162,12 @@ impl Referee {
             .filter_map(|write| match write {
                 Write::Save(Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
                     key,
-                    ask,
+                    intent,
                     outcome,
                     ..
                 }))) => {
-                    if let people::Ask::SetRoles { .. } = ask.as_ref() {
-                        Some((*key, ask.as_ref(), outcome.clone()))
+                    if let Some(jig_domain_contract::ops::Op::SetRoles { .. }) = intent.single() {
+                        Some((*key, intent.as_ref(), outcome.clone()))
                     } else {
                         None
                     }
@@ -213,11 +213,11 @@ impl Referee {
                 | Write::CopySettingsRevision(_) => None,
             })
             .collect();
-        let expected = answers.iter().find_map(|(key, ask, outcome)| {
+        let expected = answers.iter().find_map(|(key, intent, outcome)| {
             self.asks.values().find(|obligation| {
                 obligation.person == key.person
                     && obligation.key == key.key
-                    && obligation.ask == **ask
+                    && obligation.ask.clone() == **intent
                     && obligation.reply == people::Reply::Outcome(outcome.clone())
             })
         });
@@ -226,10 +226,10 @@ impl Referee {
         }
         let replacement = expected.and_then(|obligation| obligation.replacement.as_ref());
         if let Some(replacement) = replacement {
-            let Some(Obligation { ask: people::Ask::SetRoles { project, .. }, .. }) = expected else {
+            let Some((project, _)) = expected.and_then(|obligation| obligation.ask.roster()) else {
                 return Err("role success has no outside request");
             };
-            if role_rows.len() != 1 || role_rows[0].0 != *project {
+            if role_rows.len() != 1 || role_rows[0].0 != project {
                 return Err("keyed role success lacks its roles row");
             }
             if role_rows[0].1.as_ref() != replacement.holdings.as_ref() {
@@ -445,7 +445,7 @@ impl Referee {
                 }
             }
             people::Reply::Outcome(outcome) => {
-                if !matches!(rows.get(&answer_key), Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { ask, outcome: saved, .. }))) if ask.as_ref() == &obligation.ask && *saved == outcome)
+                if !matches!(rows.get(&answer_key), Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome: saved, .. }))) if intent.as_ref() == &obligation.ask.clone() && *saved == outcome)
                 {
                     return Err("role terminal before exact durable keyed answer");
                 }

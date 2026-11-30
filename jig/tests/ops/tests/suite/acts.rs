@@ -31,23 +31,42 @@ fn provisioning_with(config: &Config) -> Harness<Ops> {
         world.systems.infrastructure(infra::SystemRequest::Pool { pool: infra::Pool(b"staging".as_slice().into()) });
     world.send(root::Event::Infrastructure(infra::Event::System(pool)));
     world.drain().expect("the staging pool reports its available slots");
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
-        models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(600)),
-        sign_in: world.peers.sign_in.expect("developer signed in"),
-        key: [91; 16],
-        ask: {
-            let people::Ask::Create { project, mut batch } = chat(b"@environment_close") else {
-                panic!("chat creation fixture");
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = {
+                let intent = chat(b"@environment_close");
+                let project = intent.project();
+                let Some(jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(mut batch),
+                }) = intent.ops.into_boxed().into_iter().next()
+                else {
+                    panic!("chat creation fixture");
+                };
+                for member in &mut batch {
+                    // The person decides held delegates; C waits for the environment close.
+                    member.flags.ended_by = people::EndedBy::Requester;
+                    member.wake.as_mut().expect("chat fixture names its wake policy").results =
+                        people::ResultsWake::Each;
+                }
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(project),
+                    jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+                )
             };
-            for member in &mut batch {
-                // The person decides held delegates; C waits for the environment close.
-                member.flags.ended_by = people::EndedBy::Requester;
-                member.wake.as_mut().expect("chat fixture names its wake policy").results = people::ResultsWake::Each;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(600)),
+                    sign_in: world.peers.sign_in.expect("developer signed in"),
+                    key: [91; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
             }
-            people::Ask::Create { project, batch }
-        },
-    })));
+        }),
+        carrying: None,
+        models: Box::new([]),
+    }));
     world.drain().expect("a real chat delegates an environment and another live task");
     let live: Vec<_> = world
         .store
@@ -217,7 +236,7 @@ fn without_the_grant_the_close_is_not_offered_and_kept() {
     let mut world = provisioning(false);
     world.advance(5_000_000_000);
     world.drain().expect("teardown asks for an ungranted close");
-    assert_eq!(world.peers.close_answers, [people::Outcome::Refused(people::Refusal::NotOffered)]);
+    assert_eq!(world.peers.close_answers, [people::Outcome::refused(people::Refusal::NotOffered)]);
     assert_eq!(pending_closes(&world), 1);
     assert!(!matches!(task(&world, 1).phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_)));
     assert!(!matches!(task(&world, 3).phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_)));

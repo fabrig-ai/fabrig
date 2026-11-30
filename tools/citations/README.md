@@ -22,7 +22,9 @@ python3 -I -B tools/citations/test_citations.py
 - **The full run** (`--all`) lists every broken citation; the count is to stay at zero. The
   landing's gate and the delivery check run it.
 - Both read committed trees through `git archive`: commit before checking.
-- **What is read:** every tree's `docs/`, the root `DESIGN.md`, Markdown under `tools/`, every
+- **What is read:** every tree's `docs/`, the Markdown under `temper/crates/temper-docs/` (temper's
+  help pages and reference example, which that crate compiles in and exports:
+  `temper/docs/design/draft/own-files.md`, 3.2), the root `DESIGN.md`, Markdown under `tools/`, every
   `AGENTS.md` and `CLAUDE.md`, and the comments of `.rs .py .sh .toml .js` files.
   Paths may lead up any number of directories (`../../a.md`);
   Markdown links may name any tracked file, with a query or anchor ignored when resolving it.
@@ -269,8 +271,9 @@ heading skein/docs/design/forge/markers.md 1: The markers
 - **Headings** can be retitled with `heading PATH N: TEXT`. The path must be a created
   document and N its number after section placement, before renumbering. Links' anchors
   follow both the title and the final number. Every text file written ends with one newline.
-- **New documents** made from sections require a `title` entry. Destinations must be under
-  one of the five trees' `docs/`. Missing sources, duplicate destinations and occupied
+- **New documents** made from sections require a `title` entry. Sources and destinations must
+  be where the checker reads documents: under one of the five trees' `docs/`, or under
+  `temper/crates/temper-docs/` (above). Missing sources, duplicate destinations and occupied
   destinations that are not moved away are errors. All map errors are listed before any
   change; an exception during application rolls back the operation. Document destinations
   must end in `.md`. A tree with tracked changes is refused. A map comment begins at the

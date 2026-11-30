@@ -63,7 +63,7 @@ fn hold(driver: &mut Driver, task: u64) {
     }
 }
 
-fn ask(driver: &mut Driver, key: u8, ask: people::Ask) {
+fn ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
     let sign_in = driver
         .delivered
         .iter()
@@ -76,19 +76,37 @@ fn ask(driver: &mut Driver, key: u8, ask: people::Ask) {
             }
         })
         .expect("latest owner session");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in,
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in,
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
 }
 
 fn release(driver: &mut Driver, task: u64, key: u8) {
     let revision = live(driver, task).revisions.hold;
-    ask(driver, key, people::Ask::Release { project: PROJECT, task, revision, again: None });
+    ask(
+        driver,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        ),
+    );
 }
 
 fn amend_model(driver: &mut Driver, task: u64) {
@@ -100,7 +118,18 @@ fn amend_model(driver: &mut Driver, task: u64) {
         main: people::ModelEffort { model: 0, effort: Some(0), speed: None },
         subagents: Box::new([]),
     });
-    ask(driver, AMENDMENT_KEY, people::Ask::Amend { project: PROJECT, task, revision, amendment, release: None });
+    ask(
+        driver,
+        AMENDMENT_KEY,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        ),
+    );
 }
 
 fn twice_released(words: Option<&[u8]>) -> (Driver, u64) {
@@ -117,7 +146,18 @@ fn twice_released(words: Option<&[u8]>) -> (Driver, u64) {
     driver.sign_in();
     driver.settle();
     if let Some(words) = words {
-        ask(&mut driver, MESSAGE_KEY, people::Ask::Say { project: PROJECT, task, words: words.into() });
+        ask(
+            &mut driver,
+            MESSAGE_KEY,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: words.into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
+        );
     }
     release(&mut driver, task, FIRST_RELEASE);
     hold(&mut driver, task);

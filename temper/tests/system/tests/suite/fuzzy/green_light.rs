@@ -8,6 +8,7 @@ use serde_json::Value;
 use skein_fake_forge_domain::Observation;
 use skein_fake_llm_domain::api::Query;
 use smith_protocol_llm_world::fixture::Dialect;
+use temper_engine_service_stock::stock::REVIEW_INSTRUCTIONS;
 use temper_system_world::composed::{World, provider::Playback, review_rule};
 
 use super::twin::{calls, chat_text, done, heard_tool, hex, query, replies, repository, told, utf8};
@@ -70,13 +71,20 @@ fn a_green_light_in_the_inbox_lets_the_change_land() {
     assert_eq!(world.task_overview(CHAT).chip.phase, PhaseLine::Active(tasks::Active::Idle));
     let mut operations = skein_lib::List::with_capacity(1);
     operations
-        .push(jig_domain_people::Operation::Cancel {
+        .push(jig_domain_contract::ops::Op::Cancel {
             task: CHAT,
             reason: b"Close the chat.".as_slice().into(),
             grace: None,
         })
         .expect("one close act");
-    let reply = world.notes_act(jig_domain_people::Ask::Compound { project: 1, operations }, [46; 16]);
+    let reply = world.notes_act(
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops: operations,
+            compound: true,
+        },
+        [46; 16],
+    );
     assert!(matches!(reply, jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Compound { .. })));
     world.run();
     assert!(world.ended_task(CHAT).is_some(), "the chat close joins its end");
@@ -279,7 +287,7 @@ fn check_landing(world: &mut World, checkpoint: usize, person: &Value) {
 
 fn check_review(query: &Query, pull: u64, title: &str, body: &str, branches: &skein_fake_forge_domain::Branches) {
     let brief = utf8(&query.system);
-    assert!(brief.contains(include_str!("../../../../../crates/temper-engine-service-stock/src/stock/review.txt")));
+    assert!(brief.contains(REVIEW_INSTRUCTIONS));
     let pull_at = brief.find("## Pull request").expect("review's pull section");
     let branch = utf8(&branches.head);
     let base = utf8(&branches.base);

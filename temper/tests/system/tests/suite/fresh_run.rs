@@ -1,7 +1,6 @@
 //! Fresh conversations after a person's release (testing/checks.md, 1).
 use jig_domain_core::{CoreRecord, Record as CoreRow};
 use jig_domain_host as host;
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_fake_llm_domain::api::{Part, Query, Role, Script};
 use skein_lib::{ReplyTo, Token};
@@ -24,13 +23,24 @@ struct Released {
     owner: Agent,
 }
 
-fn ask(root: &mut Driver, key: u8, ask: people::Ask) {
-    root.send(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(root: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    root.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: root.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: root.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     root.settle();
 }
@@ -43,6 +53,10 @@ fn script(turns: Box<[skein_fake_llm_domain::api::Turn]>) -> Script {
     Script { cue: CUE.into(), turns }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn released() -> Released {
     let configs = std::array::from_fn(|_| {
         let mut config = world::config(951);
@@ -88,12 +102,25 @@ fn released() -> Released {
     ask(
         &mut root,
         41,
-        people::Ask::Stop { project: 1, task: director.task, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop {
+                task: director.task,
+                reason: Box::from(b"Parking the task".as_slice()),
+            },
+        ),
     );
     root.answer(CHANNEL, owner.task, owner.attempt, 0, tasks::End::Parked, engine::Parts::none());
     root.settle();
     let revision = root.task(director.task).expect("held director").revisions.hold;
-    ask(&mut root, 42, people::Ask::Release { project: 1, task: director.task, revision, again: None });
+    ask(
+        &mut root,
+        42,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: director.task, revision, again: None },
+        ),
+    );
     let next = assigned(&root, director.task);
     let owner_run = assigned(&root, owner.task);
     fixtures::tool_call(
@@ -116,7 +143,18 @@ fn released() -> Released {
     );
     deliver_messages(&root, &next, &mut director);
     world::run_assignment(&mut root, &next, &mut director);
-    ask(&mut root, 43, people::Ask::AnswerQuestion { project: 1, task: next.task, question, words: ANSWER.into() });
+    ask(
+        &mut root,
+        43,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: next.task,
+                words: ANSWER.into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question },
+            },
+        ),
+    );
     let mut owner = world::scripted_waiting_agent_with_guide(
         &owner_run,
         None,

@@ -9,6 +9,8 @@ and answers delegated calls. Windows are small, so a conversation
 compacts within a few turns and long stories stay within the suites'
 budgets.
 
+## 1. Stories
+
 - **Its stories:**
   - a conversation that yields and is continued;
   - reads in parallel and a write alone; more adjacent reads than
@@ -72,6 +74,9 @@ budgets.
   - a sub-agent's spend counted once; cache writes priced at their own
     rate; usage not reported, told apart from zero; a prompt's size
     taken as the sum of its disjoint input and cache counts.
+
+## 2. Memory
+
 - **Memory:** fixed scenarios measure one total peak each, including
   ownership handed to the parent until it releases it, under a ceiling
   with headroom (skein/docs/foundation/programming-model.md, 6.3). The recorded turn's `Turn`
@@ -79,6 +84,9 @@ budgets.
   `TURN_KIND_SIZE`, 192 bytes together on x86_64, for every recorded
   turn. It uses neither an allocator peak nor a scenario ceiling;
   a type's size never moves a memory ceiling.
+
+## 3. Referee
+
 - **Its referee:**
   - every call answered once, in call order;
   - turns told in order, each after its calls settled;
@@ -94,6 +102,9 @@ budgets.
   - no ordinary completion made whose check, as `session-context.md`, 1.1 counts it, passes
     the threshold, and none sent whose reported prompt passes the line;
   - no failure detail in a prompt.
+
+## 4. Provider counts and drawn calls
+
 - **The provider counts tokens from bytes.** Where a story or the fuzzy
   suite reports usage, the world's LLM effect gives each block a
   rendered size, drawn at least its counted bytes, and counts its tokens
@@ -104,6 +115,9 @@ budgets.
 - **Its drawn calls name every tool the session offers,** each with
   every field the product decodes, and the refusals they target come
   with their setups (`smith/docs/design/drawn-agent.md`, 2 to 4).
+
+## 5. Yielding commands and held jobs
+
 - **A yielding command outlasts its yield on the world's clock.** A
   command's end is drawn from `Settings::tool`, as every operation's is,
   and nothing really sleeps. One whose end comes after its yield is held
@@ -123,6 +137,9 @@ budgets.
   for each seed after every other draw. So the tools refuse at their
   entrance a yielding command while every cell is held, and a `job`
   call naming a number its session doesn't hold (`session.md`, section 5).
+
+## 6. The gate's and a campaign's noisy settings
+
 - **The gate's noisy settings and a campaign's:** the sweep draws the
   gate's where `gate()` holds, a campaign's otherwise
   (`skein/docs/design/testing/sweeps.md`, 4.2 and 4.3), so a
@@ -154,6 +171,9 @@ budgets.
     gate doesn't pay every time for a rare case a story covers (the
     user, 2026-11-29): the stories above check each at every gate, and
     the seeds stay 1000. Turned down: more seeds, a budget.
+
+## 7. Job answers and rendered outcomes
+
 - **Its referee takes a running job's answers.** A yielding command's
   `running` answer is what comes of it, naming its session's next job
   number, and a `job` call's answer names the job the call asked for.
@@ -169,6 +189,9 @@ budgets.
   - **Why:** the world's own words were the outcome's debug print. They
     named no job as the product does, so nothing drawn could find one,
     and they marked a running job a failure where the product doesn't.
+
+## 8. Job classes
+
 - **It classifies the job each drawn `job` call names,** as the
   answer arrives, against what the world knows of its sessions' jobs:
   - `live`: a job of this session's kit, running;
@@ -196,6 +219,9 @@ budgets.
     delimiters around a number (`skein/docs/design/testing/fakes/llm.md`,
     1). Only the world knows a job's life, its kit and the other
     sessions.
+
+## 9. The fuzzy suite
+
 - **The fuzzy suite** draws usage, appended sizes, rendered sizes and
   those ratios, and checks that no request's bound or reported size
   exceeds its window, that none sent passes the line, and that no

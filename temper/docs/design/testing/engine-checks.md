@@ -26,7 +26,9 @@ engine's in full.
   runs the adapter and skein's two checks and arms a referee deadline for
   each bounded wait, so that a wait starved while other work goes on is
   found at its bound. The forge world, which drives the forge component
-  alone, calls the same checks over the forge's part of the adapter.
+  alone, calls the same checks over the forge's part of the adapter, and
+  judges the wait reports it keeps as jig's core would list them: each
+  whole, and none past its bound unheld.
 - **Goals end** (section 4): a referee expectation over durable records,
   `Ends`: each goal a scenario names ends, is held with words naming its
   fault, or keeps going untouched, within a bound in simulated minutes and
@@ -349,13 +351,18 @@ impl Checks {
   1.1): `quiet` runs `jig_inspect::records` over the root's core after
   skein's two checks, with the same moment, so every live task's waits,
   a change's and a landing's tasks among them, are jig's records at
-  each quiet point. Their bounds arm no deadline here (that section's
-  third rule). A change's, a landing's and a closer's are the records
-  the forge reports (`../domain/forge/waits.md`, 2); the landing and
-  change waits of 2.2 stay named for the worlds as well, since they judge
-  wakes and bounds the records only carry. A wait report the core refuses
-  is a finding, naming the task and the refusal. `forge`'s world holds no
-  core, and runs it not.
+  each quiet point, and none stands past its bound unless it is
+  *overdue*, its task held, or the core withholds its outcomes (that
+  section's *No record passes its bound silently*). Their bounds arm no
+  deadline here. A change's, a landing's and a closer's are the records
+  the forge reports (`../domain/forge/waits.md`, 2), whose outcomes are
+  the forge's to take at the bound it reported (`../domain/forge/waits.md`,
+  4 to 7): a reported bound the forge passes without its hold, its
+  failure or its giving up is a finding at the next quiet point. The
+  landing and change waits of 2.2 stay named for the worlds as well,
+  since they judge wakes and bounds the records only carry. A wait report
+  the core refuses is a finding, naming the task and the refusal.
+  `forge`'s world holds no core, and judges the reports it keeps (3.2).
 
 ### 3.2 Where each driver calls it
 
@@ -372,6 +379,22 @@ queues, its outputs and its pending commits are empty.
 - **The forge world** (`temper-engine-forge-world`), below the kit: its
   `World::check(&self) -> Result<(), String>` runs `forge` and the two
   checks, at the quiet point where `iterate` moves time.
+- **The forge world's records** (`../draft/bounded-waits.md`, 12): it
+  keeps each task's last wait report as jig's core keeps it (jig's
+  `domain/engine/waits.md`, 6): a report replaces the last, an empty
+  one clears it, and a restart of the forge or the end of its change,
+  landing or closer drops it. At the same quiet point `World::check`
+  judges each kept report: its form by jig's `check_report`, with the
+  figures the world gives the forge, a form jig would refuse being a
+  finding as the root's refusal is (3.1); each wait made a record by
+  jig's `reported_wait`, its *since* as reported and no deadline; each
+  record whole by `jig_inspect::check_records`, with no adapter wait and
+  no floor, since no core keeps one; and none past its bound by
+  `jig_inspect::check_outcomes`, at the world's wall. A task the forge
+  has held, or whose hold the world owes the forge's decision, is
+  `Taking::Held`. The mapping of each 2.2 wait to its record stays the
+  root worlds', through jig's records: only jig computes the waits a
+  task has with no report.
 - **The composed system world** (`tiers.md`, 1.1): at the end of each
   tick whose immediate work is drained.
 - **A bound is a moment every driver visits:** the referee's deadline is

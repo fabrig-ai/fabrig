@@ -15,12 +15,12 @@ pub use jig_domain_contract::ops::{
     Active, Bound, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline, End, Ending, Exceeded, Executor,
     FieldRule, Hold, HoldSource, JobSpec, Message, MessageKind, New, NoticeState, Parameter, Party, PersonAddress,
     Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultFollowups, ResultKind, ResultsWake, Spec, Stage,
-    SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
+    SubscriptionKind, SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
 };
 pub use jig_domain_contract::procedures::{ProcedureDecision, ProcedureEnd, ProcedureMessage};
 pub use jig_domain_contract::resources::{Holding, Name};
 pub use jig_domain_contract::topics::NewsClass;
-use skein_lib::{Duration, List, ReplyTo, Wall};
+use skein_lib::{List, ReplyTo, Wall};
 
 /// A connector's procedure whose tasks, made with a pending dependency, are active and
 /// kept rather than waiting (jig/docs/design/domain/connectors-procedures.md, 1.1).
@@ -28,14 +28,6 @@ use skein_lib::{Duration, List, ReplyTo, Wall};
 pub struct KeptStart {
     pub connector: u16,
     pub code: u32,
-}
-
-/// One bounded standing task, timer or topic interest.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum SubscriptionKind {
-    Task { target: u64, held: bool, result: bool },
-    Timer { at: Wall, period: Option<Duration> },
-    Topic { connector: u16, topic: u64 },
 }
 
 /// Root-issued subscription kept with its owner task.

@@ -13,7 +13,7 @@ fn the_mirror_is_found_under_the_cache_by_its_digest() {
     assert_eq!(mirror.pin(), laid.pin());
     assert_eq!(mirror.index("main"), root.join(INDEX));
 }
-const FETCH_SCRIPT: &str = "testing/mirror/fetch";
+const FETCH_SCRIPT: &str = "testing/hearth-test-mirror/mirror/fetch";
 #[test]
 fn a_mirror_not_fetched_names_the_fetch_script() {
     let scratch = Scratch::new("missing-mirror");

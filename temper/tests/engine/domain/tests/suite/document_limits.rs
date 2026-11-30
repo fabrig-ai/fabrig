@@ -19,12 +19,23 @@ fn configured_document_rows_reach_the_cores_limits() {
         driver.sign_in();
         advance(&mut driver);
         for key in [31, 32] {
-            driver.send(Event::Party(PartyInput::Ask {
+            driver.send(Event::Party(PartyInput::Act {
+                act: Box::new({
+                    let intent = chat();
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(Token::new(u64::from(key))),
+                            sign_in: driver.session(),
+                            key: [key; 16],
+                        },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(u64::from(key))),
-                sign_in: driver.session(),
-                key: [key; 16],
-                ask: chat(),
+                kinds: Box::new([]),
             }));
             advance(&mut driver);
         }
@@ -43,10 +54,19 @@ fn configured_document_rows_reach_the_cores_limits() {
     }
 }
 
-fn chat() -> jig_domain_people::Ask {
-    let jig_domain_people::Ask::Create { project, mut batch } = walking::chat(1, b"hello") else { unreachable!() };
+fn chat() -> jig_domain_people::PartyIntent {
+    let intent = walking::chat(1, b"hello");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        unreachable!()
+    };
     batch[0].budget = jig_domain_people::Budget::AsAllowed { cap: Some(200) };
-    jig_domain_people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
 fn advance(driver: &mut Driver) {

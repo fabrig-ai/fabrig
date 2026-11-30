@@ -26,13 +26,20 @@ fn production(result: tasks::TaskResult, ended_by: people::EndedBy) -> (World, e
     );
     world.adopt();
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Fix widget's empty search state") else {
+    let intent = world.chat(1, b"Fix widget's empty search state");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("chat creation fixture")
     };
     for member in &mut batch {
         member.flags.ended_by = ended_by;
     }
-    let ask = people::Ask::Create { project, batch };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    );
     let chat = assigned_chat(&mut world, 92, ask);
     let engine::CallAnswer::Delegated(made) =
         super::change_tool::change(&mut world, &chat, 93, None, b"Fix widget's empty search state")
@@ -150,13 +157,24 @@ fn stock_search_chat() -> (World, engine::Assignment) {
     hello.bounds.message_bytes = world.env.limits.tasks.result_bytes.max(world.env.limits.tasks.message_bytes);
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(event);
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Fix widget's empty search state") else {
+    let intent = world.chat(1, b"Fix widget's empty search state");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("chat request")
     };
     batch[0].executor = people::TaskExecutor::Agent { charter: 1 };
     batch[0].contract = people::Contract::Report { words: limits.tasks.result_bytes };
     batch[0].flags.ended_by = people::EndedBy::Requester;
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     assert_eq!(chat.charter, 1);
     (world, chat)
 }
@@ -489,12 +507,26 @@ fn assert_production_hold(world: &mut World, task: u64, reason: &[u8], head: Opt
 
 fn release_production(world: &mut World, task: u64) {
     let revision = live_task(world, task).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [95; 16],
-        ask: people::Ask::Release { project: 1, task, revision, again: None },
+        kinds: Box::new([]),
     }));
 }
 

@@ -1,6 +1,7 @@
 //! A run reads the instructions for why it runs (`jig/docs/design/domain/tasks/messages.md`, 6).
 use jig_core_world::{fixtures, world::World};
 use jig_core_world::{fixtures::live_row, stories::per_wake as story};
+use jig_domain_contract::ops;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 
@@ -111,7 +112,14 @@ fn a_landing_result_is_relayed_and_taken_without_selecting_its_part() {
     fixtures::ask(
         &mut world,
         85,
-        people::Ask::Say { project: 1, task: goal.0, words: b"review progress".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal.0,
+                words: b"review progress".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     let words = live_row(&world, goal.0).inbox[0].clone();
     let review = fixtures::run(&world);
@@ -131,7 +139,14 @@ fn a_landing_result_is_relayed_and_taken_without_selecting_its_part() {
     fixtures::ask(
         &mut world,
         86,
-        people::Ask::Say { project: 1, task: goal.0, words: b"finish reviewing".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal.0,
+                words: b"finish reviewing".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     let fence = live_row(&world, goal.0).inbox[2].number;
     assert!(fence > report.number);
@@ -187,7 +202,14 @@ fn words_and_an_amendment_are_always_relayed() {
     fixtures::ask(
         &mut world,
         81,
-        people::Ask::Say { project: 1, task: run.0, words: b"person's words".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: run.0,
+                words: b"person's words".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     let mut amendment = jig_test_profile::fixtures::person_unchanged(b"new goal");
     let mut spec = live_row(&world, run.0).spec.clone();
@@ -197,7 +219,14 @@ fn words_and_an_amendment_are_always_relayed() {
     fixtures::ask(
         &mut world,
         82,
-        people::Ask::Amend { project: 1, task: run.0, revision: 0, release: None, amendment },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: run.0,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -275,7 +304,18 @@ fn question_row(seed: u64, parts: bool) {
     assert_eq!(live_row(&world, task).inbox.as_ref(), std::slice::from_ref(&question));
     // A later offered fence passes the question without taking it when its kind is withheld.
     let read = if parts {
-        fixtures::ask(&mut world, 83, people::Ask::Say { project: 1, task, words: b"carry on".as_slice().into() });
+        fixtures::ask(
+            &mut world,
+            83,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: b"carry on".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
+        );
         let words = world.inbound.last().expect("person's words are always offered");
         assert_eq!(words.kind, tasks::MessageKind::Words);
         assert!(words.number > question.number);
@@ -349,7 +389,14 @@ fn read_question_in_run(seed: u64, wakes: bool, asker_parks: bool) -> (World, (u
         fixtures::ask(
             &mut world,
             84,
-            people::Ask::Say { project: 1, task, words: b"read the question".as_slice().into() },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: b"read the question".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
         );
     }
     let next = world.assigned.as_ref().expect("question run");
@@ -372,7 +419,14 @@ fn read_question(seed: u64, wakes: bool) -> (World, (u64, u64), tasks::Word) {
     fixtures::ask(
         &mut world,
         85,
-        people::Ask::Say { project: 1, task: run.0, words: b"person's words".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: run.0,
+                words: b"person's words".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     (world, run, question)
 }
@@ -398,7 +452,18 @@ fn a_dead_watch_retries_with_the_question_part_and_spends_tries() {
 fn unrecorded_person_words_survive_a_park_in_the_next_brief() {
     let (mut world, run) = first(869, true, false);
     let words = b"Also add a /ready endpoint beside /health.";
-    fixtures::ask(&mut world, 88, people::Ask::Say { project: 1, task: run.0, words: words.as_slice().into() });
+    fixtures::ask(
+        &mut world,
+        88,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: run.0,
+                words: words.as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     let message = world.inbound.last().expect("person's words relayed").clone();
     let tasks::Party::Person(person) = message.from else { panic!("person's message") };
     story::turn(&mut world, run, Some(message.number));
@@ -423,11 +488,14 @@ fn unrecorded_person_words_survive_a_stopped_run_in_the_next_brief() {
     fixtures::ask(
         &mut world,
         89,
-        people::Ask::Say {
-            project: 1,
-            task: run.0,
-            words: b"Also add a /ready endpoint beside /health.".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: run.0,
+                words: b"Also add a /ready endpoint beside /health.".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     let message = world.inbound.last().expect("person's words relayed").clone();
     let tasks::Party::Person(person) = message.from else { panic!("person's message") };
@@ -436,7 +504,10 @@ fn unrecorded_person_words_survive_a_stopped_run_in_the_next_brief() {
     fixtures::ask(
         &mut world,
         90,
-        people::Ask::Stop { project: 1, task: run.0, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: run.0, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     assert!(world.cancellations.contains(&run), "the live attempt was stopped");
     world.send(jig_test_domain::Event::Answer {
@@ -449,7 +520,14 @@ fn unrecorded_person_words_survive_a_stopped_run_in_the_next_brief() {
         refused: Box::new([]),
     });
     let revision = live_row(&world, run.0).revisions.hold;
-    fixtures::ask(&mut world, 91, people::Ask::Release { project: 1, task: run.0, revision, again: None });
+    fixtures::ask(
+        &mut world,
+        91,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: run.0, revision, again: None },
+        ),
+    );
     let next = world.assigned.as_ref().expect("released task's fresh run");
     assert_eq!(next.task, run.0);
     assert!(next.attempt > run.1);
@@ -498,18 +576,30 @@ fn question_action(
     kind: tasks::MessageKind,
     words: &[u8],
 ) {
-    world.send(jig_test_domain::Event::Core(jig_domain_core::Event::NamedAction {
-        to: skein_lib::ReplyTo::new(skein_lib::Token::new(9300 + u64::from(completion))),
-        key: jig_domain_core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
-        action: jig_domain_core::NamedAction::Message { target, kind, words: words.into() },
-    }));
+    world.send(world.run_act(
+        jig_domain_core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+        skein_lib::ReplyTo::new(skein_lib::Token::new(9300 + u64::from(completion))),
+        ops::Op::Message { task: target, kind, words: words.into() },
+        None,
+    ));
 }
 
 fn next_brief_after_read(world: &mut World, run: (u64, u64), key: u8) -> (u64, u64) {
     let read = live_row(world, run.0).inbox.last().map(|word| word.number);
     story::turn(world, run, read);
     story::park(world, run, read);
-    fixtures::ask(world, key, people::Ask::Say { project: 1, task: run.0, words: b"consider again".as_slice().into() });
+    fixtures::ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: run.0,
+                words: b"consider again".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     let next = world.assigned.as_ref().expect("fresh brief");
     assert_eq!(next.task, run.0);
     assert!(next.attempt > run.1);
@@ -597,7 +687,14 @@ fn arriving_after_preparation(seed: u64, kind: Arriving) {
     fixtures::ask(
         &mut world,
         84,
-        people::Ask::Say { project: 1, task: run.0, words: b"prepare another run".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: run.0,
+                words: b"prepare another run".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     let prepared = world.domain.take_workspace().expect("brief prepared, workspace completion held before claim");
     assert_eq!(world.assignments.len(), assignments);
@@ -750,7 +847,14 @@ fn an_escalation_its_part_left_waits_for_a_change() {
     fixtures::ask(
         &mut world,
         85,
-        people::Ask::Say { project: 1, task: run.0, words: b"Please check".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: run.0,
+                words: b"Please check".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     let words = live_row(&world, run.0).inbox[0].clone();
     assert_eq!(words.kind, tasks::MessageKind::Words);

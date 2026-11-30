@@ -35,6 +35,7 @@ pub(crate) mod fixtures;
 mod flight;
 pub(crate) mod follow_check;
 mod goal_branch;
+mod goal_plan;
 mod goal_start;
 mod held_branch;
 mod history;
@@ -539,6 +540,7 @@ fn a_hold_and_writer_slot_are_exclusive_until_answered() {
             record: Stored::Hold(Hold {
                 beside: None,
                 caught_up: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: name.clone(),
                 task: 7,
@@ -599,6 +601,7 @@ fn a_hold_and_writer_slot_are_exclusive_until_answered() {
             record: Stored::Hold(Hold {
                 beside: None,
                 caught_up: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name,
                 task: 7,
@@ -1708,6 +1711,7 @@ fn a_lost_writers_fresh_read_releases_the_slot_but_proves_no_unadmitted_write() 
                     writer: Some(Writer::Run { task: 9, attempt: 1 }),
                     beside: None,
                     caught_up: None,
+                    dot_goal: DotGoal::Unrecorded,
                     design_writers: Box::new([]),
                     drift: None,
                 }),
@@ -1812,6 +1816,7 @@ fn restarted_lost_writer() -> Domain {
             record: Stored::Hold(Hold {
                 beside: None,
                 caught_up: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([]),
                 name: run_branch(b"7"),
                 task: 7,
@@ -1994,6 +1999,7 @@ fn a_superseded_lost_attempts_proved_push_pins_only_its_undrifted_delegates_head
                     writer: Some(Writer::Run { task: 9, attempt: 1 }),
                     beside: None,
                     caught_up: None,
+                    dot_goal: DotGoal::Unrecorded,
                     design_writers: Box::new([]),
                     drift: None,
                 }),
@@ -2189,6 +2195,7 @@ fn a_holders_release_waits_for_a_running_writer_or_a_lost_writer_without_a_read(
                 record: Stored::Hold(Hold {
                     beside: None,
                     caught_up: None,
+                    dot_goal: DotGoal::Unrecorded,
                     design_writers: Box::new([]),
                     name: run_branch(b"7"),
                     task: 7,

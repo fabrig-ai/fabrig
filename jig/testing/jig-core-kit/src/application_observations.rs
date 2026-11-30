@@ -28,11 +28,11 @@ pub(crate) fn requested(store: &Store, event: &mut root::Event) -> Option<r::Obs
 fn marker(row: &root::Record, connector: u16, token: u64) -> Option<(r::ApplicationKey, [u8; 32])> {
     if let root::Record::Core(core::Record::People(people::Stored::Answer {
         key,
-        ask,
+        intent,
         outcome: people::Outcome::Applied { connector: answered, token: saved },
         ..
     })) = row
-        && let people::Ask::Application { connector: owner, digest, .. } = ask.as_ref()
+        && let Some(jig_domain_contract::ops::Op::Application { connector: owner, digest }) = intent.single()
         && *owner == connector
         && *answered == connector
         && saved.raw() == token

@@ -66,9 +66,11 @@ Their forms are today's:
   `temper-client-journeys writer [--project PROJECT (--budget AMOUNT |
   --as-allowed)] [--branch NAME] [--push REMOTE] [--prepared DIR]
   [--within DURATION]` and `temper-client-journeys look-refresh`, the
-  journeys' writer's run and the look requests' refresh, which
-  `scripts/journey-pages.sh` and `scripts/look-refresh.sh` run
-  (`../client/journey-writer.md`, 4, and `../client/journey-writer-requests.md`, 1); `temper-client-journeys
+  journeys' writer's run and the look requests' refresh, run with
+  `cargo run --locked --quiet -p temper-client-journeys -- writer`
+  and `cargo run --locked --quiet -p temper-client-journeys -- look-refresh`
+  respectively (`../client/journey-writer.md`, 4, and
+  `../client/journey-writer-requests.md`, 1); `temper-client-journeys
   look-compare NAME C`, a look request's comparison, which
   `scripts/look-compare.sh` runs (`../client/journey-writer-requests.md`, 1.1);
   `temper-client-journeys look-render NAME C`, a landed request's
@@ -220,9 +222,10 @@ Their forms are today's:
 ### 4.4 The reference documents
 
 Each binary's `<binary>-args.md` and `<binary>-env.md` are rendered
-from its table into `temper/docs/design/cli/`, with temper's common and
-test documents (`skein/docs/foundation/cli.md`, 8), and checked against
-it byte for byte in its crate's tests.
+from its table into its crate's `reference/`, as
+`skein/docs/foundation/cli.md`, 8 places them, and checked against it
+byte for byte in that crate's tests, read from the crate's own
+directory (`../cli/README.md`, 9).
 
 ## 5. Its callers
 
@@ -242,8 +245,7 @@ it byte for byte in its crate's tests.
   `temper-playground-serve`, which `tools/tiers/packages.toml` lists
   among `browser-temper`'s binaries.
 - **The gate's and the tiers' lists** name the packages as they now are:
-  `.config/gate/always.txt` the packages whose tests read other
-  packages' files, `.config/fixture-readers.toml` the twin's fixtures,
+  `.config/fixture-readers.toml` the twin's fixtures,
   and `.config/nextest.toml`'s filters, whose `package(=git-transcripts)`
   goes since the transcripts' packages take temper's prefix.
 - **Documents:** each design document, status file, `README.md` and

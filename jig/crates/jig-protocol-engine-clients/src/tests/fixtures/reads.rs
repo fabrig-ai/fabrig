@@ -88,7 +88,9 @@ impl Exchange {
         )));
         self.authenticate_until(expires);
         let Some(Request::Core(event)) = self.out.pop() else { panic!("core read") };
-        let core::Event::Read { reply, sign_in, read } = *event else { panic!("read") };
+        let core::Event::Read { reader: reads::Reader::Party { reply, sign_in }, read } = *event else {
+            panic!("read")
+        };
         assert_eq!(sign_in, NUMBER);
         (owner, reply, read)
     }

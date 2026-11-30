@@ -137,6 +137,35 @@ fn take(d: &mut Domain) -> Box<[u8]> {
 }
 
 #[test]
+fn an_unrecorded_design_home_keeps_only_the_delivery_line() {
+    const DESIGN_WRITER: u64 = 9;
+    const HOME_PARTS: u32 = 1; // The Home section is gathered as one part.
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    outputs(
+        &mut d,
+        Event::PlanBrief {
+            section: SECTION,
+            source: BriefSource::Home { repository: REPO, design: true, dot_goal: DotGoal::Unrecorded },
+            partner: None,
+        },
+    );
+    outputs(
+        &mut d,
+        Event::GatherPlanned {
+            task: DESIGN_WRITER,
+            section: SECTION,
+            parts: HOME_PARTS,
+            bytes: LIMITS.brief_bytes,
+            ci_budget: SHIPPED_CI,
+            deadline: env().now.saturating_add(Duration::from_secs(30)),
+        },
+    );
+    let home = d.take_brief(SECTION).expect("retained Home section");
+    assert_eq!(home.as_ref(), b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.");
+}
+
+#[test]
 fn a_workflow_failure_reaches_the_repair_at_shipped_limits() {
     assert_eq!(RUNNER_LOG.len(), 553, "the runner's recorded bytes");
     let bytes = take(&mut gather(red_checks(), RUNNER_LOG, SHIPPED_CI));
@@ -511,6 +540,7 @@ fn a_pull_section_reads_its_own_tasks_moved_head() {
                     writer: Some(writer),
                     beside: None,
                     caught_up: None,
+                    dot_goal: DotGoal::Unrecorded,
                     design_writers: Box::new([]),
                     drift: None,
                 }),
@@ -607,6 +637,7 @@ fn another_writers_pull_head_pauses_the_brief_and_wakes_the_change() {
                     writer,
                     beside: None,
                     caught_up: None,
+                    dot_goal: DotGoal::Unrecorded,
                     design_writers: Box::new([]),
                     drift: None,
                 }),

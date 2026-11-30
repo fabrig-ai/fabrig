@@ -1,20 +1,28 @@
-//! Wire asks into the people vocabulary (client/domain/contract/requests.md).
+//! Wire asks into party acts (client/domain/contract/requests.md).
 use super::Untranslatable;
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_people as p;
+use jig_domain_people::{
+    self as p, ApplicationScope,
+    operations::{Act, Actor, Amending, MessageKind, NotePlace, Op},
+};
 use skein_lib::{List, Reader, length::len_u64};
 #[derive(Debug)]
-pub(crate) struct NamedAsk {
-    pub ask: p::Ask,
+pub(crate) struct NamedAct {
+    pub act: Act,
     pub models: Box<[Box<[u8]>]>,
 }
 
-pub(crate) fn named(record: w::Ask, models: &[crate::Model], limits: &w::Limits) -> Result<NamedAsk, Untranslatable> {
+pub(crate) fn act(
+    by: Actor,
+    record: w::Ask,
+    models: &[crate::Model],
+    limits: &w::Limits,
+) -> Result<NamedAct, Untranslatable> {
     let mut names = List::with_capacity(p::MODELS);
-    let mut ask = decode(record, models, limits, &mut names)?;
+    let mut act = decode(by, record, models, limits, &mut names)?;
     let original = names.into_boxed();
     let mut canonical = original.clone();
     canonical.sort_unstable();
@@ -29,33 +37,63 @@ pub(crate) fn named(record: w::Ask, models: &[crate::Model], limits: &w::Limits)
         }
     }
     if !original.is_empty() {
-        p::remap_models(&mut ask, &moved);
+        p::remap_operation_models(&mut act.ops, &moved);
     }
-    Ok(NamedAsk { ask, models: canonical })
+    Ok(NamedAct { act, models: canonical })
 }
 
 #[cfg(test)]
-pub(crate) fn ask(record: w::Ask, models: &[crate::Model], limits: &w::Limits) -> Result<p::Ask, Untranslatable> {
-    Ok(named(record, models, limits)?.ask)
+pub(crate) fn ask(
+    record: w::Ask,
+    models: &[crate::Model],
+    limits: &w::Limits,
+) -> Result<p::PartyIntent, Untranslatable> {
+    Ok(named(record, models, limits)?.0)
+}
+
+#[cfg(test)]
+pub(crate) type NamedIntent = (p::PartyIntent, Box<[Box<[u8]>]>);
+
+#[cfg(test)]
+pub(crate) fn named(
+    record: w::Ask,
+    models: &[crate::Model],
+    limits: &w::Limits,
+) -> Result<NamedIntent, Untranslatable> {
+    let by = Actor::Party { sign_in: 0, key: [0; 16], reply: skein_lib::ReplyTo::new(skein_lib::Token::new(0)) };
+    let named = act(by, record, models, limits)?;
+    let Act { scope, ops, compound, .. } = named.act;
+    Ok((p::PartyIntent { scope, ops, compound }, named.models))
 }
 
 #[expect(clippy::too_many_lines, reason = "one total match names every wire ask")]
 fn decode(
+    by: Actor,
     record: w::Ask,
     models: &[crate::Model],
     limits: &w::Limits,
     names: &mut List<Box<[u8]>>,
-) -> Result<p::Ask, Untranslatable> {
+) -> Result<Act, Untranslatable> {
     Ok(match record {
-        w::Ask::PauseWorker(value) => {
-            p::Ask::PauseWorker { worker: value.worker, mode: mapped::worker_pause_mode_to_domain(value.mode) }
+        w::Ask::PauseWorker(value) => Act::one(
+            by,
+            ApplicationScope::Deployment,
+            Op::PauseWorker { worker: value.worker, mode: mapped::worker_pause_mode_to_domain(value.mode) },
+        ),
+        w::Ask::ReadLists(value) => Act::one(
+            by,
+            ApplicationScope::Own,
+            Op::AccountChange {
+                holder: p::AccountHolder::Own,
+                change: p::AccountChange::ReadLists { provider: value.provider },
+            },
+        ),
+        w::Ask::Restore(value) => {
+            Act::one(by, ApplicationScope::Deployment, Op::Restore { revision: value.revision, reason: value.reason })
         }
-        w::Ask::ReadLists(value) => p::Ask::AccountChange {
-            holder: p::AccountHolder::Own,
-            change: p::AccountChange::ReadLists { provider: value.provider },
-        },
-        w::Ask::Restore(value) => p::Ask::Restore { revision: value.revision, reason: value.reason },
-        w::Ask::MoveToNewest(value) => p::Ask::MoveToNewest { revision: value.revision },
+        w::Ask::MoveToNewest(value) => {
+            Act::one(by, ApplicationScope::Deployment, Op::MoveToNewest { revision: value.revision })
+        }
         w::Ask::ChangeModel(_) => return Err(Untranslatable { path: w::paths::CHANGE_MODEL_ACT }),
         w::Ask::ChangeSettings(value) => {
             let against = value.against;
@@ -64,139 +102,228 @@ fn decode(
                 record.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"),
             ));
             record.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("measured ask");
-            p::Ask::ChangeSettings {
-                projects: Box::default(),
-                against,
-                digest: crate::sign_in::digest(&bytes.finish()).expose().try_into().expect("32-byte digest"),
-            }
+            Act::one(
+                by,
+                ApplicationScope::Deployment,
+                Op::ChangeSettings {
+                    projects: Box::default(),
+                    against,
+                    digest: crate::sign_in::digest(&bytes.finish()).expose().try_into().expect("32-byte digest"),
+                },
+            )
         }
-        w::Ask::Propose(value) => super::operations::propose(value, models, limits, names)?,
-        w::Ask::Withdraw(value) => p::Ask::Withdraw { project: value.project, proposal: value.proposal },
-        w::Ask::Delegate(value) => super::operations::delegate(value, models, limits, names)?,
-        w::Ask::Create(value) => super::operations::create(value, models, limits, names)?,
-        w::Ask::Compound(value) => super::operations::compound(value, models, limits, names)?,
+        w::Ask::Propose(value) => {
+            let scope = if value.project == p::DEPLOYMENT
+                && let w::ProposeAction::Settings(_) = &value.action
+            {
+                ApplicationScope::Deployment
+            } else {
+                ApplicationScope::Project(value.project)
+            };
+            Act::one(by, scope, super::operations::propose(value, models, limits, names)?)
+        }
+        w::Ask::Withdraw(value) => {
+            Act::one(by, ApplicationScope::Project(value.project), Op::Withdraw { proposal: value.proposal })
+        }
+        w::Ask::Delegate(value) => {
+            let scope = ApplicationScope::Project(value.project);
+            Act::one(by, scope, super::operations::delegate(value, models, limits, names)?)
+        }
+        w::Ask::Create(value) => {
+            let scope = ApplicationScope::Project(value.project);
+            Act::one(by, scope, super::operations::create(value, models, limits, names)?)
+        }
+        w::Ask::Compound(value) => {
+            let scope = ApplicationScope::Project(value.project);
+            let ops = super::operations::compound(value, models, limits, names)?;
+            Act { by, scope, ops, compound: true }
+        }
         w::Ask::Talk(value) => {
             let v = value;
-            p::Ask::Talk { project: v.project, task: v.task, words: v.words }
+            Act::one(by, ApplicationScope::Project(v.project), Op::Talk { task: v.task, words: v.words })
         }
-        w::Ask::Leave(value) => p::Ask::Leave { project: value.project, task: value.task },
+        w::Ask::Leave(value) => Act::one(by, ApplicationScope::Project(value.project), Op::Leave { task: value.task }),
         w::Ask::Message(value) => {
             let v = value;
-            p::Ask::Say { project: v.project, task: v.task, words: v.words }
+            Act::one(
+                by,
+                ApplicationScope::Project(v.project),
+                Op::Message { task: v.task, words: v.words, kind: MessageKind::Words },
+            )
         }
         w::Ask::Answer(value) => {
             let v = value;
-            super::operations::answer(v.project, v.on)
+            Act::one(by, ApplicationScope::Project(v.project), super::operations::answer(v.on))
         }
         w::Ask::Take(value) => {
             let v = value;
-            p::Ask::TakePerson { project: v.project, task: v.task }
+            Act::one(by, ApplicationScope::Project(v.project), Op::TakePerson { task: v.task })
         }
         w::Ask::HandBack(value) => {
             let v = value;
-            p::Ask::HandBackPerson { project: v.project, task: v.task }
+            Act::one(by, ApplicationScope::Project(v.project), Op::HandBackPerson { task: v.task })
         }
         w::Ask::Decide(value) => {
             let v = value;
-            super::operations::decide(v.project, v.on)?
+            Act::one(by, ApplicationScope::Project(v.project), super::operations::decide(v.on)?)
         }
         w::Ask::Lift(value) => {
             let v = value;
-            p::Ask::Lift { hold: v.hold, revision: v.revision, with_tasks: v.with_tasks }
+            Act::one(
+                by,
+                ApplicationScope::Own,
+                Op::Lift { hold: v.hold, revision: v.revision, with_tasks: v.with_tasks },
+            )
         }
         w::Ask::Release(value) => {
             let v = value;
-            p::Ask::Release { project: v.project, task: v.task, revision: v.revision.value, again: v.again }
+            Act::one(
+                by,
+                ApplicationScope::Project(v.project),
+                Op::Release { task: v.task, revision: v.revision.value, again: v.again },
+            )
         }
-        w::Ask::Measure(v) => p::Ask::Measure { project: v.project, task: v.task, revision: v.revision.value },
+        w::Ask::Measure(v) => {
+            Act::one(by, ApplicationScope::Project(v.project), Op::Measure { task: v.task, revision: v.revision.value })
+        }
         w::Ask::Amend(value) => {
             let v = value;
-            p::Ask::Amend {
-                release: None,
-                project: v.project,
-                task: v.task,
-                revision: match v.revision {
-                    Some(value) => revision(value),
-                    None => 0,
+            Act::one(
+                by,
+                ApplicationScope::Project(v.project),
+                Op::Amend {
+                    task: v.task,
+                    revision: match v.revision {
+                        Some(value) => revision(value),
+                        None => 0,
+                    },
+                    change: Amending::People {
+                        amendment: Box::new(amendment(v.change, v.reason, models, limits, names)?),
+                        release: None,
+                    },
                 },
-                amendment: amendment(v.change, v.reason, models, limits, names)?,
-            }
+            )
         }
         w::Ask::Stop(value) => {
             let v = value;
-            p::Ask::Stop { project: v.project, task: v.task, reason: v.reason }
+            Act::one(by, ApplicationScope::Project(v.project), Op::Stop { task: v.task, reason: v.reason })
         }
-        w::Ask::Conclude(value) => p::Ask::Conclude { project: value.project, task: value.task },
+        w::Ask::Conclude(value) => {
+            Act::one(by, ApplicationScope::Project(value.project), Op::Conclude { task: value.task })
+        }
         w::Ask::Cancel(value) => {
             let v = value;
-            p::Ask::Cancel { project: v.project, task: v.task, reason: v.reason, grace: v.grace }
+            Act::one(
+                by,
+                ApplicationScope::Project(v.project),
+                Op::Cancel { task: v.task, reason: v.reason, grace: v.grace },
+            )
         }
         w::Ask::MoveTask(value) => {
             let v = value;
-            p::Ask::Move { project: v.project, task: v.task, reason: v.reason }
+            Act::one(by, ApplicationScope::Project(v.project), Op::Move { task: v.task, reason: v.reason })
         }
         w::Ask::Seen(value) => {
             let v = value;
-            p::Ask::MarkSeen { seen: mapped::seen_through_to_domain(v.through) }
+            Act::one(by, ApplicationScope::Own, Op::Seen { seen: mapped::seen_through_to_domain(v.through) })
         }
-        w::Ask::ReissueService(value) => p::Ask::ReissueService { party: value.party },
+        w::Ask::ReissueService(value) => {
+            Act::one(by, ApplicationScope::Deployment, Op::ReissueService { party: value.party })
+        }
         w::Ask::MakeService(value) => {
             let v = value;
-            p::Ask::MakeService { project: v.project, name: v.name, role: mapped::held_role_to_domain(v.role) }
+            Act::one(
+                by,
+                ApplicationScope::Project(v.project),
+                Op::MakeService { name: v.name, role: mapped::held_role_to_domain(v.role) },
+            )
         }
-        w::Ask::AccountChange(value) => p::Ask::AccountChange {
-            holder: mapped::ask_account_holder_to_domain(value.holder),
-            change: account_change(value.change)?,
-        },
-        w::Ask::SignIn(value) => p::Ask::AccountSignIn {
-            holder: mapped::ask_account_holder_to_domain(value.holder),
-            provider: value.provider,
-        },
-        w::Ask::SignOut(value) => {
-            p::Ask::AccountSignOut { holder: mapped::ask_account_holder_to_domain(value.holder), source: value.source }
+        w::Ask::AccountChange(value) => Act::one(
+            by,
+            ApplicationScope::Own,
+            Op::AccountChange {
+                holder: mapped::ask_account_holder_to_domain(value.holder),
+                change: account_change(value.change)?,
+            },
+        ),
+        w::Ask::SignIn(value) => Act::one(
+            by,
+            ApplicationScope::Own,
+            Op::AccountSignIn { holder: mapped::ask_account_holder_to_domain(value.holder), provider: value.provider },
+        ),
+        w::Ask::SignOut(value) => Act::one(
+            by,
+            ApplicationScope::Own,
+            Op::AccountSignOut { holder: mapped::ask_account_holder_to_domain(value.holder), source: value.source },
+        ),
+        w::Ask::SetVisibility(value) => {
+            Act::one(by, ApplicationScope::Project(value.project), Op::SetVisibility { public: value.public })
         }
-        w::Ask::SetVisibility(value) => p::Ask::SetVisibility { project: value.project, public: value.public },
-        w::Ask::RemoveProject(value) => p::Ask::RemoveProject { project: value.project, grace: value.grace },
+        w::Ask::RemoveProject(value) => {
+            Act::one(by, ApplicationScope::Project(value.project), Op::RemoveProject { grace: value.grace })
+        }
         w::Ask::Rename(value) => {
             let v = value;
-            p::Ask::Rename { project: v.project, name: project_name(v.name, w::paths::RENAME_NAME)? }
+            Act::one(
+                by,
+                ApplicationScope::Project(v.project),
+                Op::Rename { name: project_name(v.name, w::paths::RENAME_NAME)? },
+            )
         }
         w::Ask::MakeProject(value) => {
             let v = value;
-            p::Ask::MakeProject { name: project_name(v.name, w::paths::MAKE_PROJECT_NAME)?, policy: v.policy }
+            Act::one(
+                by,
+                ApplicationScope::Deployment,
+                Op::MakeProject {
+                    name: project_name(v.name, w::paths::MAKE_PROJECT_NAME)?,
+                    policy: v.policy,
+                    maker: None,
+                },
+            )
         }
         w::Ask::SetPool(value) => {
             let v = value;
-            p::Ask::SetPool { project: v.project, person: v.party, budget: v.budget }
+            Act::one(by, ApplicationScope::Project(v.project), Op::SetPool { person: v.party, budget: v.budget })
         }
         w::Ask::EditNote(value) => {
             let v = value;
-            p::Ask::EditNote {
-                project: v.project,
-                name: v.note,
-                scope: Box::new(note_scope(v.scope, v.project, w::paths::EDIT_NOTE_SCOPE)?),
-                change: Box::new(p::NoteChange::Correct {
-                    description: v.description,
-                    body: v.body,
-                    references: v.references.into_boxed(),
-                    recalled: recalled(v.revision, w::paths::EDIT_NOTE_REVISION)?,
-                }),
-            }
+            Act::one(
+                by,
+                ApplicationScope::Project(v.project),
+                Op::EditNote {
+                    name: v.note,
+                    change: Box::new(p::NoteChange::Correct {
+                        description: v.description,
+                        body: v.body,
+                        references: v.references.into_boxed(),
+                        recalled: recalled(v.revision, w::paths::EDIT_NOTE_REVISION)?,
+                    }),
+                    place: Box::new(NotePlace::People(note_scope(v.scope, v.project, w::paths::EDIT_NOTE_SCOPE)?)),
+                },
+            )
         }
         w::Ask::DeleteNote(value) => {
             let v = value;
-            p::Ask::EditNote {
-                project: v.project,
-                name: v.note,
-                scope: Box::new(note_scope(v.scope, v.project, w::paths::DELETE_NOTE_SCOPE)?),
-                change: Box::new(p::NoteChange::Delete {
-                    recalled: recalled(v.revision, w::paths::DELETE_NOTE_REVISION)?,
-                }),
-            }
+            Act::one(
+                by,
+                ApplicationScope::Project(v.project),
+                Op::EditNote {
+                    name: v.note,
+                    change: Box::new(p::NoteChange::Delete {
+                        recalled: recalled(v.revision, w::paths::DELETE_NOTE_REVISION)?,
+                    }),
+                    place: Box::new(NotePlace::People(note_scope(v.scope, v.project, w::paths::DELETE_NOTE_SCOPE)?)),
+                },
+            )
         }
         w::Ask::ChangePolicy(value) => {
             let v = value;
-            p::Ask::ChangePolicy { project: v.project, change: policy(v.edit, limits, names)? }
+            Act::one(
+                by,
+                ApplicationScope::Project(v.project),
+                Op::ChangePolicy { change: policy(v.edit, limits, names)? },
+            )
         }
         w::Ask::SetRoles(value) => {
             let v = value;
@@ -204,7 +331,7 @@ fn decode(
             for item in v.holdings.into_boxed() {
                 holdings.push(mapped::holding_to_domain(item)).expect("same capacity");
             }
-            p::Ask::SetRoles { project: v.project, holdings: holdings.into_boxed() }
+            Act::one(by, ApplicationScope::Project(v.project), Op::SetRoles { holdings: holdings.into_boxed() })
         }
     })
 }

@@ -244,7 +244,7 @@ reference runs the stock's words; charters 6, 7 and 8 go. Its template
   files.
 - `../protocol/configuration/reference.md` and
   `../../examples/reference/README.md`: the reference's overlays.
-- `../../help/charter.md` and the settings reference pages.
+- `../../../crates/temper-docs/help/charter.md` and the settings reference pages.
 
 ## 8. Acceptance
 

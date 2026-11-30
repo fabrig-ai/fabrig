@@ -162,6 +162,7 @@ fn refused_rows(repository: Repository) -> Vec<(&'static str, Stored)> {
                 drift: None,
                 beside: None,
                 caught_up: None,
+                dot_goal: d::DotGoal::Unrecorded,
                 design_writers: Box::new([]),
             }),
         ),

@@ -2,6 +2,10 @@
 use super::{Box, Component, Env, Limits, Queue, ReplyTo, Request, Token, Waiting, core, people, routes, sign_in, w};
 use crate::sign_in::CarriedRequest;
 use jig_client_protocol_wire::Record as _;
+use jig_domain_people::{
+    ApplicationScope,
+    operations::{Act, Actor, Op, Proposed},
+};
 use skein_lib::length::len_u64;
 impl Component {
     pub(super) fn request(
@@ -98,6 +102,7 @@ impl Component {
         keyed: w::Keyed,
         out: &mut Queue<Request>,
     ) {
+        let by = Actor::Party { sign_in, key: keyed.key, reply: ReplyTo::new(exchange) };
         let mut kind = None;
         let mut reissue = None;
         let ask = match w::Ask::decode(&env.limits.wire, &mut skein_lib::Reader::new(&keyed.request)) {
@@ -127,12 +132,18 @@ impl Component {
                             .exchanges
                             .insert(exchange, Waiting::Ask { sign_in, family: None, version: keyed.version })
                             .expect("released slot");
-                        out.push(Request::Core(Box::new(core::Event::ProposeSettings {
-                            reply_to: ReplyTo::new(exchange),
-                            sign_in,
-                            key: keyed.key,
-                            digest,
-                            change: Box::new(change),
+                        out.push(Request::Core(Box::new(core::Event::Act {
+                            act: Box::new(Act::one(
+                                by,
+                                ApplicationScope::Deployment,
+                                Op::Propose {
+                                    proposed: Proposed::Settings { against: change.against, digest },
+                                    reason: change.reason.clone(),
+                                    as_holder: false,
+                                },
+                            )),
+                            carrying: Some(core::Carrying::Proposed(Box::new(change))),
+                            models: Box::new([]),
                         })));
                         return;
                     }
@@ -147,12 +158,14 @@ impl Component {
                             .exchanges
                             .insert(exchange, Waiting::Ask { sign_in, family: None, version: keyed.version })
                             .expect("released slot");
-                        out.push(Request::Core(Box::new(core::Event::ChangeModel {
-                            reply_to: ReplyTo::new(exchange),
-                            sign_in,
-                            key: keyed.key,
-                            digest,
-                            act,
+                        out.push(Request::Core(Box::new(core::Event::Act {
+                            act: Box::new(Act::one(
+                                by,
+                                ApplicationScope::Deployment,
+                                Op::ChangeSettings { against: 0, digest, projects: Box::new([]) },
+                            )),
+                            carrying: Some(core::Carrying::Model(act)),
+                            models: Box::new([]),
                         })));
                         return;
                     }
@@ -175,12 +188,18 @@ impl Component {
                             .exchanges
                             .insert(exchange, Waiting::Ask { sign_in, family: None, version: keyed.version })
                             .expect("get released slot");
-                        out.push(Request::Core(Box::new(core::Event::ChangeSettings {
-                            reply_to: ReplyTo::new(exchange),
-                            sign_in,
-                            key: keyed.key,
-                            digest,
-                            change: Box::new(change),
+                        out.push(Request::Core(Box::new(core::Event::Act {
+                            act: Box::new(Act::one(
+                                by,
+                                ApplicationScope::Deployment,
+                                Op::ChangeSettings {
+                                    against: change.against,
+                                    digest,
+                                    projects: core::settings::application::projects(&change.items),
+                                },
+                            )),
+                            carrying: Some(core::Carrying::Settings(Box::new(change))),
+                            models: Box::new([]),
                         })));
                         return;
                     }
@@ -263,17 +282,17 @@ impl Component {
                 if self.refuse_llm(env, exchange, &value) {
                     return;
                 }
-                crate::translate::asks::named(value, &self.settings.models, &env.limits.wire)
+                crate::translate::asks::act(by, value, &self.settings.models, &env.limits.wire)
             }
             Err(problem) => Err(crate::translate::Untranslatable { path: problem.path }),
         };
-        let Ok(ask) = ask else {
+        let Ok(crate::translate::asks::NamedAct { act, models }) = ask else {
             self.not_a_record(owner);
             return;
         };
         if let Some(value) = keyed.value {
             let digest = skein_lib::sha256::digest(value.expose());
-            let request = CarriedRequest::AccountKey { key: keyed.key, ask: Box::new(ask.ask), digest };
+            let request = CarriedRequest::AccountKey { act: Box::new(act), digest };
             self.carry(exchange, sign_in, request, value, kind, out);
             return;
         }
@@ -281,13 +300,7 @@ impl Component {
             Some(party) => Waiting::Reissue { sign_in: Some(sign_in), party, phase: sign_in::Reissue::Asked },
             None => Waiting::Ask { sign_in, family: None, version: keyed.version },
         };
-        let request = Request::Core(Box::new(core::Event::People(people::Event::Ask {
-            reply_to: ReplyTo::new(exchange),
-            sign_in,
-            key: keyed.key,
-            ask: ask.ask,
-            models: ask.models,
-        })));
+        let request = Request::Core(Box::new(core::Event::Act { act: Box::new(act), carrying: None, models }));
         self.pending.exchanges.insert(exchange, waiting).expect("get released slot");
         out.push(request);
     }

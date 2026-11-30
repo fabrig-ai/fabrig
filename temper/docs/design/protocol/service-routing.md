@@ -17,7 +17,7 @@ temper-engine-service                   iterate: io ↔ components ↔ root
     ├── the clients' listener           temper's, on jig's server part: TCP on loopback (../client/engine.md)
     │   └── jig-protocol-engine-clients-http   jig's default HTTP mapping, under /jig, with its example guards
     ├── jig-protocol-engine-clients     the clients' component: jig's messages; the forge's client family as bytes (../client/engine.md)
-    ├── skein-forge-connection          the forge component: every kept forge's API; the webhooks' listener, TCP on loopback (forge.md)
+    ├── skein-forge-connection          the forge component: every kept forge's API; the webhooks' listener, TCP on loopback (forge/engine.md)
     ├── the setup host                  skein-forge-setup's in-process host: the setup's plans (forge/engine.md, 6)
     ├── the identities' table           git identities' values (credentials-git-identities.md, section 1)
     └── timers                          the root's and every component's deadlines
