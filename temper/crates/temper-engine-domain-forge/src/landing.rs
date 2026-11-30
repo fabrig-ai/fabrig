@@ -408,7 +408,7 @@ impl Domain {
         }
         match self.landing_settings(project) {
             Some(settings) => settings.temper_dir_sign_off,
-            None => crate::settings::TEMPER_DIR_SIGN_OFF_DEFAULT,
+            None => crate::settings::SIGN_OFF_DEFAULT,
         }
     }
     #[must_use]
