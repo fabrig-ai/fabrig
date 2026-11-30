@@ -78,6 +78,7 @@ pub(super) fn start_task(
         tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
         while out.pop().is_some() {}
     }
+    super::fixture_procedures(domain);
 }
 
 fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> core::Event {
@@ -201,9 +202,8 @@ fn a_closing_projection_without_a_home_forgets_its_last_feed() {
     let (mut domain, env, projection) = closing_projection();
     let goal = projection.number;
     assert!(domain.forge.home(projection.project).is_none());
-    let decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     let feed = core::ProjectionFeed { goal: projection, plan: Box::new([]), milestones: Box::new([]), closing: true };
-    crate::route::forge_route::project_goal(&mut domain, &env, &feed, &decision);
+    crate::route::forge_route::project_goal(&mut domain, &env, &feed, None);
     let Some(crate::Work::Connector(
         connector,
         up @ contract::Up::Projections(contract::projections::Up::Settled { .. }),

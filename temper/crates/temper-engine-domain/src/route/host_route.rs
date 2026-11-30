@@ -244,6 +244,7 @@ pub(crate) struct Staged {
     pub(super) tool: Box<[u8]>,
     pub(super) body: Call,
     pub(super) reply_bound: Option<u32>,
+    pub(super) first_read_check: u32,
 }
 
 /// Render context for replies that jig routes, by their call key rather than a staged part.
@@ -418,19 +419,22 @@ fn stage(
     let position = body.position;
     let recorded = !crate::translate::is_core_read(&body.tool);
     let connector = jig_domain_contract::Connector(domain.config.forge_connector);
-    let checks = call_checks(domain, task, attempt, &body.tool);
+    let (checks, first_read_check) = call_checks(domain, task, attempt, &body.tool);
     let reply_bound = domain.attempt_reply_bound(channel);
     domain
         .staged_calls
-        .insert(owner, Staged { task, attempt, name: name.into(), tool: tool.into(), body, reply_bound })
+        .insert(
+            owner,
+            Staged { task, attempt, name: name.into(), tool: tool.into(), body, reply_bound, first_read_check },
+        )
         .expect("the staged call lives only through its fence");
     host::Decoded::Staged { owner, connector, completion, position, recorded, checks, named_tasks: Box::new([]) }
 }
 
-fn call_checks(domain: &Domain, task: u64, attempt: u64, tool: &crate::Tool) -> Box<[host::CallCheck]> {
+fn call_checks(domain: &Domain, task: u64, attempt: u64, tool: &crate::Tool) -> (Box<[host::CallCheck]>, u32) {
     use jig_domain_core::ToolKind;
     use jig_domain_notes::{Recall, Scope};
-    let mut checks = List::with_capacity(3);
+    let mut checks = List::with_capacity(5);
     if let Some(kind) = super::tool_kind(tool) {
         checks.push(host::CallCheck::Tool(kind)).expect("one tool family");
     }
@@ -450,7 +454,11 @@ fn call_checks(domain: &Domain, task: u64, attempt: u64, tool: &crate::Tool) -> 
         let kind = ToolKind::Recall { by: Recall::Name { name: *note } };
         checks.push(host::CallCheck::Tool(kind)).expect("settings source recall");
     }
-    checks.into_boxed()
+    let first = checks.len();
+    if let Some(run) = domain.claimed_run(task, attempt) {
+        super::forge_route::reads::checks(domain, run.project, tool, &mut checks);
+    }
+    (checks.into_boxed(), first)
 }
 
 pub(super) fn proof_diagnostic(domain: &mut Domain, outputs: &skein_lib::Queue<engine::Request>) {
@@ -502,6 +510,34 @@ pub(super) fn admission_refused(
         refused(&env.limits, decision, ReplyTo::new(right), staged.tool);
         return;
     };
+    if refusal.detail == host::AdmissionDetail::Read {
+        let file = refusal.check_position > skein_lib::usize_of(staged.first_read_check);
+        let rendered = CallAnswer::ToolDenied { answer, findings };
+        super::forge_route::reads::refused(domain, key, "authority", "connector read denied", &rendered);
+        let mut tool = staged.tool;
+        let render = if let crate::Tool::See { line, from } = staged.body.tool {
+            let reading = if file { super::see::SeeReading::File } else { super::see::SeeReading::Head };
+            FlightRender::Settings {
+                see: Some(Box::new(super::see::SeeFlight { line, reading })),
+                from,
+                requested: None,
+                asked: None,
+            }
+        } else if let crate::Tool::ReadBranchFile { branch, .. } = staged.body.tool {
+            tool = if file { b"read_file".as_slice().into() } else { b"read_branch".as_slice().into() };
+            if file {
+                FlightRender::Plain
+            } else {
+                FlightRender::ForgeRead(Box::new(skein_forge::api::Read::Branch { branch }))
+            }
+        } else {
+            FlightRender::Plain
+        };
+        let mut flight = Flight::new(key, staged.name, tool, render);
+        flight.reply_bound = staged.reply_bound;
+        domain.call_renders.insert(right, flight).expect("engine admitted the read reply slot");
+        return read(domain, ReplyTo::new(right), rendered);
+    }
     let mut render = FlightRender::Plain;
     if let crate::Tool::Document { action, body } = &staged.body.tool {
         let checked = match refusal.detail {
@@ -624,9 +660,18 @@ pub(super) fn take_up(
     let settings = super::settings_parts::Caller { tools: caller.tools, roster: caller.roster };
     if let crate::Tool::ProposeSettingsNote { .. } = &body.tool {
         domain.call_renders.get_mut(&right).expect("settings note flight").settings_caller = Some(Box::new(settings));
-        relay_payload(domain, env, decision, to, key, body, None, Some(&caller.delegation));
+        relay_payload(domain, env, decision, to, key, body, None, Some((&caller.delegation, &caller.context)));
     } else {
-        relay_payload(domain, env, decision, to, key, body, Some(&settings), Some(&caller.delegation));
+        relay_payload(
+            domain,
+            env,
+            decision,
+            to,
+            key,
+            body,
+            Some(&settings),
+            Some((&caller.delegation, &caller.context)),
+        );
     }
 }
 

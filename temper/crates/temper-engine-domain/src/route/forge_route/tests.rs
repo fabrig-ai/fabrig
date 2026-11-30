@@ -628,9 +628,11 @@ fn change_goal_holdings(
 fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
     use super::tasks;
     let executor = tasks::Executor::Procedure { connector: 0, code: 1 };
-    let (domain, env, number) = crate::tests::live_task(Some(1), executor);
+    let (mut domain, env, number) = crate::tests::live_task(Some(1), executor);
+    let mut context = domain.engine.core().tasks.run_context(number).unwrap();
+    domain.forge.keep_procedure_context(context.clone());
     assert_eq!(super::tracked_ancestor(&domain, tasks::Party::Task(number)), Some(number));
-    assert_eq!(super::milestones::of(&domain, Some(number)), None);
+    assert_eq!(super::milestones::of(&context, Some(number)), None);
     let mut gathering = domain.engine.core().tasks.task(number).unwrap().clone();
     gathering.executor =
         tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
@@ -643,6 +645,7 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
         tasks::Event::Restore { record: tasks::Stored::Live(Box::new(gathering.clone())) },
         &mut out,
     );
+    domain.forge.keep_procedure_context(domain.engine.core().tasks.run_context(number).unwrap());
     assert_eq!(super::tracked_ancestor(&domain, tasks::Party::Task(number)), None);
     let mut goal = gathering;
     goal.number = number + 1;
@@ -654,8 +657,21 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
         tasks::Event::Restore { record: tasks::Stored::Live(Box::new(goal)) },
         &mut out,
     );
+    domain.forge.keep_procedure_context(domain.engine.core().tasks.run_context(number + 1).unwrap());
     assert_eq!(super::tracked_ancestor(&domain, tasks::Party::Task(number + 1)), Some(number + 1));
-    assert_eq!(super::milestones::of(&domain, Some(number + 1)), Some(number));
+    let gathering = domain.engine.core().tasks.task(number).unwrap();
+    let goal = domain.engine.core().tasks.task(number + 1).unwrap();
+    context.lineage = [goal, gathering]
+        .map(|row| jig_domain_contract::ops::AncestorContext {
+            task: row.number,
+            requester: row.requester,
+            executor: row.executor,
+            contract: row.contract.clone(),
+            work: None,
+            flags: row.flags,
+        })
+        .into();
+    assert_eq!(super::milestones::of(&context, Some(number + 1)), Some(number));
 }
 
 #[test]
@@ -1225,6 +1241,9 @@ fn a_goals_failed_reread_routes_a_resource_hold_with_its_cause() {
         repository: 1,
         what: forge::What::Branch(Box::new([Box::from(b"temper".as_slice()), Box::from(b"goal".as_slice())])),
     };
+    let hub = super::hub_name(domain.config.forge_connector, &resource, &env.limits.tasks).unwrap();
+    let context = domain.engine.core().tasks.run_context(task).unwrap();
+    domain.forge.resource_taken(hub, context);
     let mut out = skein_lib::Queue::uncapped();
     domain.forge.restore_begin(env.wall);
     forge::step(
@@ -1348,6 +1367,7 @@ fn restore_in_forge_env(
 
 fn reset_tasks_for_restore(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, seed: u64) {
     use super::tasks;
+    domain.claimed_runs = skein_lib::Map::with_capacity(env.limits.tasks.tasks);
     test_access::core_mut(&mut domain.engine).tasks = tasks::Domain::new(
         &env.limits.tasks,
         tasks::Kept { revisions: env.limits.settings.revisions, versions: env.limits.settings.versions },
@@ -1365,6 +1385,7 @@ fn task_event(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, e
         event,
         &mut skein_lib::Queue::uncapped(),
     );
+    crate::tests::fixture_procedures(domain);
 }
 
 pub(super) fn connector_event(
@@ -1375,6 +1396,7 @@ pub(super) fn connector_event(
 ) {
     assert_eq!(connector, Connector(domain.config.forge_connector));
     drop(super::step_engine(domain, env, jig_domain_core::Event::Connector(connector, up)));
+    crate::tests::fixture_procedures(domain);
 }
 
 fn passed_evidence(
@@ -2606,6 +2628,7 @@ fn make_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) ->
     assert_eq!(tier.as_ref(), b"fuzzy");
     assert!(domain.work.is_empty());
     drop(crate::engine::step(&mut domain.engine, env, jig_domain_core::Event::Connector(connector, up)));
+    crate::tests::fixture_procedure(domain, task);
     let row = domain.engine.core().tasks.task(task).expect("tier task admitted");
     assert_eq!(row.numbers.budget, 0);
     assert_eq!(row.requester, tasks::Party::Deployment { project: 1 });
@@ -2771,6 +2794,7 @@ fn take_landing_admission(
     assert_eq!(connector.0, domain.config.forge_connector);
     drop(crate::engine::step(&mut domain.engine, env, jig_domain_core::Event::Connector(connector, up)));
     let Some(Work::LandingAdmission { row, names }) = domain.work.pop() else { panic!("landing admission") };
+    crate::tests::fixture_procedure(domain, row.landing.task);
     (row, names)
 }
 
@@ -3673,6 +3697,9 @@ fn live_delegate_amendment(
     child.contract = delegate.contract;
     child.phase = phase;
     child.revisions.spec = 4;
+    if kind.is_some() {
+        change.delegates = Box::new([LIVE_DELEGATE]);
+    }
     change.phase = tasks::Phase::Active(tasks::Active::Idle);
     if words_changed {
         change.spec.words = b"Drop the originally requested file".as_slice().into();
@@ -3710,10 +3737,11 @@ fn live_delegate_amendment(
 }
 
 fn offer_fixture_procedure(domain: &mut super::Domain, task: u64) {
-    let (connector, code, step) = domain.engine.core().tasks.procedure_due(task).expect("due fixture procedure");
-    let context = domain.engine.core().tasks.run_context(task).expect("due fixture procedure");
+    let Some(context) = domain.engine.core().tasks.run_context(task) else {
+        panic!("due fixture procedure: {:?}", domain.engine.core().tasks.restore_failure());
+    };
     test_access::core_mut(&mut domain.engine).tasks.offer_procedure(&context);
-    domain.forge.offer_procedure_step(connector, code, step, context);
+    crate::tests::fixture_procedure(domain, task);
 }
 
 fn live_amendment_step(
@@ -3732,6 +3760,8 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
     let (mut domain, mut env, task) =
         crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
     env.limits.tasks.batch = 1;
+    // One retained answer fits beside the delegate's reserved result.
+    env.limits.tasks.inbox_bytes += u32::try_from(b"Use the path.".len()).unwrap();
     env.wall = skein_lib::Wall::from_nanos(2_000_000_000);
     let mut row = task_change_row(task, Some(7));
     row.questions.route = change::Route::Up;
@@ -3748,6 +3778,7 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
     let mut asker = record.clone();
     asker.number = LIVE_DELEGATE;
     asker.requester = tasks::Party::Task(task);
+    record.delegates = Box::new([LIVE_DELEGATE]);
     record.requester = tasks::Party::Task(REQUESTER);
     record.waiting_on = Box::new([]);
     record.phase = tasks::Phase::Active(tasks::Active::Idle);
@@ -5055,6 +5086,7 @@ fn pending_dependencies_distinguish_changes_elsewhere_and_other_tasks() {
                 &mut Queue::uncapped(),
             );
         }
+        crate::tests::fixture_procedures(&mut domain);
         assert!(domain.engine.core().tasks.task(7).is_some());
         assert!(domain.engine.core().tasks.task(8).is_some());
         let forge_env = super::super::environment_forge(&env);
@@ -5527,6 +5559,7 @@ fn a_persons_release_reaches_the_row_without_holding_its_task_again() {
     ] {
         tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
     }
+    crate::tests::fixture_procedure(&mut domain, task);
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().due_reason, tasks::Why::Released);
     let row = domain.forge.change(task).unwrap();
     let event = super::change_step(&domain, &env, task, 1, row.repository, &row.base, false);
@@ -6471,6 +6504,7 @@ fn prepare_child(
             &mut out,
         );
     }
+    crate::tests::fixture_procedure(domain, task);
     assert!(domain.engine.core().tasks.task(100).is_some(), "{phase:?}: {out:?}");
 }
 
@@ -6492,6 +6526,7 @@ fn a_prepare_inbox_answer_precedes_a_live_child_without_a_record() {
     }]);
     assert_eq!(read_preparation(&mut domain, &env, &row, &context), Preparation::Idle);
     prepare_child(&mut domain, &env, row.landing.task, tasks::Phase::Active(tasks::Active::Due));
+    context.delegates = domain.engine.core().tasks.run_context(context.task).unwrap().delegates;
     assert_eq!(read_preparation(&mut domain, &env, &row, &context), Preparation::Idle);
     context.inbox[0].words = b"unreadable report".as_slice().into();
     assert_eq!(read_preparation(&mut domain, &env, &row, &context), Preparation::Failed);
@@ -6509,6 +6544,7 @@ fn a_prepare_inbox_answer_precedes_a_live_child_without_a_record() {
             source: None,
         },
     );
+    context.delegates = domain.engine.core().tasks.run_context(context.task).unwrap().delegates;
     context.inbox[0].kind = tasks::MessageKind::Escalation { task: 100, revision };
     assert_eq!(read_preparation(&mut domain, &env, &row, &context), Preparation::Failed);
 }

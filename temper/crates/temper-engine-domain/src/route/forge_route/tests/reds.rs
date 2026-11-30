@@ -113,7 +113,7 @@ fn expected() -> Box<[RunRed]> {
 fn change_producer_repair_and_resolution_read_the_goal_holding_their_changes_base() {
     let (domain, _) = fixture(b"temper/8/g7");
     for task in [20, 21, 22, 23, 24] {
-        assert_eq!(reds_for_run(&domain, task, 1), expected(), "task {task}");
+        assert_eq!(reds_for_run(&domain, &context_of(&domain, task)), expected(), "task {task}");
     }
 }
 #[test]
@@ -122,22 +122,22 @@ fn a_goals_own_run_reads_its_own_reds_even_when_its_change_lands_in_main() {
     let mut change = task_change_row(7, None);
     change.repository = adopted(1).provider;
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(change)));
-    assert_eq!(reds_for_run(&domain, 7, 1), expected());
+    assert_eq!(reds_for_run(&domain, &context_of(&domain, 7)), expected());
     assert_eq!(
-        reds_for_run(&domain, 8, 1).as_ref(),
+        reds_for_run(&domain, &context_of(&domain, 8)).as_ref(),
         &[RunRed { key: b"a".as_slice().into(), head: Box::new([8; 20]) }]
     );
 }
 #[test]
-fn reads_for_main_nonlive_and_stale_attempts_are_empty() {
+fn a_main_branch_holder_does_not_supply_goal_reds() {
     let (mut domain, env) = fixture(b"main");
     // A holder of main who also holds a goal branch is not main's goal.
     hold(&mut domain, &env, 8, b"main");
-    assert!(reds_for_run(&domain, 22, 1).is_empty());
-    proof(&mut domain, 999);
-    assert!(reds_for_run(&domain, 999, 1).is_empty());
-    assert!(reds_for_run(&domain, 7, 2).is_empty());
-    assert!(reds_for_run(&domain, 500, 1).is_empty());
+    assert!(reds_for_run(&domain, &context_of(&domain, 22)).is_empty());
+}
+
+fn context_of(domain: &Domain, task: u64) -> Box<tasks::RunContext> {
+    domain.engine.core().tasks.run_context(task).expect("the test owns the calling task")
 }
 
 fn tool_call(
@@ -172,6 +172,7 @@ fn tool_call_with_part(
                 task,
                 attempt: 1,
                 reply_bound: None,
+                first_read_check: 0,
                 name: Box::new([u8::try_from(position).unwrap()]),
                 tool: b"red".as_slice().into(),
                 body: crate::Call { completion: 1, position, tool: crate::Tool::Red(call) },
@@ -445,7 +446,11 @@ fn decide_report(
 ) -> Box<[crate::Write]> {
     domain.limits = env.limits;
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-    super::super::reds::check_results(domain, env, &mut decision, task, attempt, results);
+    if domain.engine.core().current_proof(task, attempt)
+        && let Some(context) = domain.engine.core().tasks.run_context(task)
+    {
+        super::super::reds::check_results(domain, env, &mut decision, &context, attempt, results);
+    }
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "{:?}", domain.start_stop());
     assert!(domain.work.is_empty());
@@ -862,15 +867,13 @@ fn landed_reads_require_a_recorded_head_and_keep_landed_verification_states() {
     use temper_engine_domain_forge_change as change;
     let (mut domain, env, context) = change_start_fixture();
     let task = context.task;
-    let attempt = 1;
-    proof(&mut domain, task);
     let head = [37; 32];
-    assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), Answer::Unlanded);
+    assert_eq!(answer(&domain, &context, Ask::Landed { head }), Answer::Unlanded);
     let dependency = 78;
     let mut asking = task_change_row(task, None);
     asking.change.early = change::Early::Spent(Box::new([change::StartedFrom { task: dependency, head }]));
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(asking)));
-    assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), Answer::Unlanded, "missing dependency row");
+    assert_eq!(answer(&domain, &context, Ask::Landed { head }), Answer::Unlanded, "missing dependency row");
     for (state, expected) in [
         (change::State::Producing { requested: true }, Answer::Unlanded),
         (
@@ -889,9 +892,9 @@ fn landed_reads_require_a_recorded_head_and_keep_landed_verification_states() {
         let mut row = task_change_row(dependency, None);
         row.change.state = state;
         restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-        assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), expected);
+        assert_eq!(answer(&domain, &context, Ask::Landed { head }), expected);
     }
     let asking = task_change_row(task, None);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(asking)));
-    assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), Answer::Unlanded, "no early start");
+    assert_eq!(answer(&domain, &context, Ask::Landed { head }), Answer::Unlanded, "no early start");
 }

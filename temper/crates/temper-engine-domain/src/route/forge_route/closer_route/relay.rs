@@ -10,8 +10,8 @@ pub(super) fn apply(
     row: &mut forge::CloserRow,
     decision: &mut ProcedureStep,
 ) -> (bool, bool) {
-    let record = domain.engine.core().tasks.task(row.task).expect("live closer");
-    let offered = domain.engine.core().tasks.procedure_offered(row.task).unwrap_or(0);
+    let record = domain.forge.procedure_context(row.task).expect("live closer");
+    let offered = record.procedure_offered.unwrap_or(0);
     let closer = match domain.forge.closer(row.task) {
         Some(previous) => &previous.closer,
         None => &row.closer,
@@ -20,7 +20,7 @@ pub(super) fn apply(
     let mut open = List::with_capacity(2);
     for candidate in &candidates {
         match candidate {
-            Some(step) if !ended(domain, step.change) => open.push(*step).expect("at most two open steps"),
+            Some(step) if !ended(record, step.change) => open.push(*step).expect("at most two open steps"),
             Some(_) | None => {}
         }
     }
@@ -32,7 +32,7 @@ pub(super) fn apply(
         let tasks::Party::Task(from) = word.from else { continue };
         // Its inbox prefix may include words from a child the closer can
         // no longer answer. Do not let a refusal to that child abort the step.
-        if ended(domain, from) {
+        if ended(record, from) {
             continue;
         }
         let Some(form) = form(&word.kind) else { continue };
@@ -40,14 +40,14 @@ pub(super) fn apply(
             c::relay::take(&mut row.relay, open.as_slice(), row.task, row.goal, from, word.number, &form, &word.words);
     }
     let done = match &row.relay.open {
-        Some(open) => ended(domain, open.asker),
+        Some(open) => ended(record, open.asker),
         None => false,
     };
     let batch = env.limits.tasks.batch;
     let room = c::relay::Room { left: super::super::message_room(decision, batch), batch };
     let relayed = c::relay::relay(
         &row.relay,
-        super::view::subject(domain.tasks(), row.goal),
+        super::view::subject(record, row.goal),
         done,
         room,
         env.limits.tasks.message_bytes,
@@ -57,7 +57,7 @@ pub(super) fn apply(
     let mut messages = List::with_capacity(room.left);
     for message in relayed.messages {
         // A reply kept for lack of room can also outlive its recipient.
-        if ended(domain, message.target) {
+        if ended(record, message.target) {
             continue;
         }
         let kind = match message.form {
@@ -82,9 +82,16 @@ pub(super) fn apply(
     }
     (relayed.asked, relayed.more)
 }
-fn ended(domain: &Domain, task: u64) -> bool {
-    match domain.engine.core().tasks.task(task) {
-        Some(row) => match row.phase {
+fn ended(record: &tasks::RunContext, task: u64) -> bool {
+    let phase = if let Some(goal) = &record.goal
+        && goal.task == task
+    {
+        Some(&goal.phase)
+    } else {
+        super::super::relay::delegate_phase(record, task)
+    };
+    match phase {
+        Some(phase) => match phase {
             tasks::Phase::Closing(_)
             | tasks::Phase::Held { was: tasks::Was::Closing(_), .. }
             | tasks::Phase::Ended(_) => true,

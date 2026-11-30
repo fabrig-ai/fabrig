@@ -29,8 +29,8 @@ pub(crate) struct Passing {
 
 #[expect(clippy::too_many_lines, reason = "one change step assembles its relay with its existing decision")]
 pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decision: ProcedureStep) -> ProcedureStep {
-    let Some(row) = domain.engine.core().tasks.task(task) else { return decision };
-    let offered = domain.engine.core().tasks.procedure_offered(task).unwrap_or(0);
+    let Some(row) = domain.forge.procedure_context(task) else { return decision };
+    let offered = row.procedure_offered.unwrap_or(0);
     let change_row = domain.forge.change(task);
     let questions = match change_row {
         Some(row) => &row.questions,
@@ -51,7 +51,7 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
         None => None,
     };
     let mut messages = List::with_capacity(super::message_room(&decision, env.limits.tasks.batch));
-    let producer = live_producer(domain, delegate);
+    let producer = live_producer(row, delegate);
     let Inbox { asked, answer, amended, words, replies } = take(row, offered, questions, delegate, producer, env);
     let sent = send_replies(&replies, &mut messages, env.limits.tasks.message_bytes);
     let passed =
@@ -66,8 +66,8 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
     passing_questions.replies = replies.get(sent..).expect("sent reply prefix").into();
     let mut ended = List::with_capacity(u32::try_from(change::QUESTIONS_OPEN).expect("question bound fits u32"));
     for question in &questions.open {
-        let done = match domain.engine.core().tasks.task(question.asker) {
-            Some(task) => match task.phase {
+        let done = match delegate_phase(row, question.asker) {
+            Some(phase) => match phase {
                 tasks::Phase::Ended(_) | tasks::Phase::Closing(_) => true,
                 tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => false,
             },
@@ -77,13 +77,13 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
             ended.push(question.asker).expect("at most the open questions");
         }
     }
-    let (_, _, step) = domain.engine.core().tasks.procedure_due(task).expect("an offered change step is due");
+    let (_, _, step) = domain.forge.offered_step(task).expect("an offered change step is due");
     let released = match domain.forge_delegating.get(&(task, step)) {
         Some(pending) => pending.released,
         None => false,
     };
     let mut blocker = None;
-    for dependency in &row.waiting_on {
+    for dependency in &row.pending {
         if row.started_from.contains(dependency) {
             continue;
         }
@@ -262,13 +262,29 @@ fn held_notice(target: u64, question: u64, blocked: change::Blocked) -> StepNoti
     StepNotice { question, target, words: words.into_boxed() }
 }
 
-pub(in crate::route) fn live_producer(domain: &Domain, delegate: Option<(u64, change::Delegate)>) -> Option<u64> {
+pub(in crate::route) fn live_producer(
+    row: &tasks::RunContext,
+    delegate: Option<(u64, change::Delegate)>,
+) -> Option<u64> {
     let (child, change::Delegate::Produce) = delegate? else { return None };
-    let record = domain.engine.core().tasks.task(child)?;
-    match record.phase {
+    match &delegate_state(row, child)?.phase {
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => Some(child),
         tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => None,
     }
+}
+
+/// questions.md, 1: a live repair or resolution keeps its opening and refreshes its context.
+fn amended_context_words(
+    task: u64,
+    change: &tasks::RunContext,
+    spec: &tasks::Spec,
+    questions: &change::Questions,
+    bound: u32,
+) -> Option<Box<[u8]>> {
+    let kept = super::before_context(&spec.words);
+    let room = usize::try_from(super::parameter_word_room(&spec.parameters, bound)).ok()?.checked_sub(kept.len())?;
+    let block = super::change_context(task, change.revisions.spec, &change.spec.words, questions, false, room)?;
+    Some(skein_lib::bytes::concat(&[kept, &block]))
 }
 
 fn amend_delegate(
@@ -281,12 +297,12 @@ fn amend_delegate(
 ) {
     let Some(row) = domain.forge.change(task) else { return };
     let Some((child, kind)) = row.delegate else { return };
-    let Some(record) = domain.engine.core().tasks.task(child) else { return };
+    let Some(change) = domain.forge.procedure_context(task) else { return };
+    let Some(record) = delegate_state(change, child) else { return };
     match record.phase {
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
         tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => return,
     }
-    let Some(change) = domain.engine.core().tasks.task(task) else { return };
     let (words, reason) = match kind {
         change::Delegate::Produce => {
             let Some(words) = super::production_words(
@@ -306,8 +322,7 @@ fn amend_delegate(
             )
         }
         change::Delegate::Repair(_) | change::Delegate::Resolve { .. } => {
-            let Some(words) =
-                super::amended_context_words(task, change, &record.spec, questions, env.limits.tasks.spec_bytes)
+            let Some(words) = amended_context_words(task, change, &record.spec, questions, env.limits.tasks.spec_bytes)
             else {
                 return;
             };
@@ -441,8 +456,8 @@ fn keep_refused_answer(
     if first.stands != change::Stands::Asked {
         return None;
     }
-    let offered = domain.engine.core().tasks.procedure_offered(task)?;
-    let row = domain.engine.core().tasks.task(task)?;
+    let row = domain.forge.procedure_context(task)?;
+    let offered = row.procedure_offered?;
     let tasks::Party::Task(target) = row.requester else { return None };
     for word in &row.inbox {
         if word.number <= offered
@@ -473,7 +488,7 @@ struct Inbox<'a> {
 }
 
 fn take<'a>(
-    row: &'a tasks::TaskRecord,
+    row: &'a tasks::RunContext,
     offered: u64,
     questions: &change::Questions,
     delegate: Option<(u64, change::Delegate)>,
@@ -558,9 +573,10 @@ fn take<'a>(
         }
         let words = if let tasks::MessageKind::Answer { question } = word.kind {
             let open = if answer.is_none() { open_to(row, questions, target) } else { None };
-            answer_refusal(row.number, question, open)
+            answer_refusal(row.task, question, open)
         } else {
-            if row.requester != word.from && !row.delegates.contains(&target) && !row.references.contains(&target) {
+            if row.requester != word.from && delegate_phase(row, target).is_none() && !row.references.contains(&target)
+            {
                 continue;
             }
             if word.kind == tasks::MessageKind::Words
@@ -595,7 +611,21 @@ fn send_replies(replies: &[change::Reply], messages: &mut List<Op>, bound: u32) 
     sent
 }
 
-fn open_to<'a>(row: &tasks::TaskRecord, questions: &'a change::Questions, from: u64) -> Option<(u64, &'a [u8])> {
+pub(super) fn delegate_phase(row: &tasks::RunContext, task: u64) -> Option<&tasks::Phase> {
+    Some(&delegate_state(row, task)?.phase)
+}
+
+#[expect(clippy::manual_find, reason = "step code scans the admitted delegates without a closure")]
+pub(super) fn delegate_state(row: &tasks::RunContext, task: u64) -> Option<&jig_domain_contract::ops::DelegateState> {
+    for child in &row.delegates {
+        if child.task == task {
+            return Some(child);
+        }
+    }
+    None
+}
+
+fn open_to<'a>(row: &tasks::RunContext, questions: &'a change::Questions, from: u64) -> Option<(u64, &'a [u8])> {
     let open = questions.open.first()?;
     if open.stands == change::Stands::Asked {
         for credit in &row.questions {
@@ -610,7 +640,7 @@ fn open_to<'a>(row: &tasks::TaskRecord, questions: &'a change::Questions, from: 
 /// Replace jig's reference refusal only at the two relays.
 pub(crate) fn refused_answer(domain: &Domain, from: u64, target: u64, named: u64, bound: u32) -> Option<Box<[u8]>> {
     let open = if let Some(change) = domain.forge.change(target) {
-        match domain.engine.core().tasks.task(target) {
+        match domain.forge.procedure_context(target) {
             Some(row) => open_to(row, &change.questions, from),
             None => None,
         }
@@ -649,8 +679,9 @@ pub(super) fn continuing_asker(domain: &Domain, task: u64, kind: change::Delegat
     if kind != current {
         return false;
     }
-    let live = match domain.engine.core().tasks.task(child) {
-        Some(row) => match row.phase {
+    let Some(context) = domain.forge.procedure_context(task) else { return false };
+    let live = match delegate_phase(context, child) {
+        Some(phase) => match phase {
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => true,
             tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => false,
         },
@@ -679,7 +710,7 @@ mod tests {
         let (domain, mut env, task) =
             crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::super::CHANGE_CODE });
         env.limits.tasks.message_bytes = 128;
-        let mut row = domain.engine.core().tasks.task(task).unwrap().clone();
+        let mut row = domain.forge.procedure_context(task).unwrap().clone();
         let requester = 48;
         row.requester = tasks::Party::Task(requester);
         row.inbox = Box::new([tasks::Word {

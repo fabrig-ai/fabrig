@@ -747,21 +747,12 @@ fn a_failed_early_producer_waits_and_the_next_merges_the_landing_tip() {
     assert_eq!(
         engine::wire::answer(
             &world.root,
-            next.task,
-            next.attempt,
+            &world.root.core().tasks.run_context(next.task).unwrap(),
             engine::wire::Ask::Landed { head: translate::commit(head) }
         ),
         engine::wire::Answer::Landed
     );
-    assert_eq!(
-        engine::wire::answer(
-            &world.root,
-            producer.task,
-            producer.attempt,
-            engine::wire::Ask::Landed { head: translate::commit(head) }
-        ),
-        engine::wire::Answer::Unlanded
-    );
+    assert!(!world.root.core().current_proof(producer.task, producer.attempt));
     let tip = branch_tip(&mut world, &branch);
     let c6_branch = producer.workspace.repositories[0].push.clone().expect("C6 branch");
     assert_ne!(next.task, producer.task, "the once rule makes a new producer");
@@ -785,7 +776,11 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     world.pace_forge_resume_on_tick();
     let dependency_head = translate::commit(head);
     assert_eq!(
-        answer(&world.root, producer.task, producer.attempt, Ask::Landed { head: dependency_head }),
+        answer(
+            &world.root,
+            &world.root.core().tasks.run_context(producer.task).unwrap(),
+            Ask::Landed { head: dependency_head }
+        ),
         Answer::Unlanded
     );
     let start = merged_start(&mut world, base, head);
@@ -799,15 +794,18 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     assert_eq!(world.fake.object(tip).unwrap().merge_parent, None);
     let before = world.root.deployment().commits;
     assert_eq!(
-        answer(&world.root, producer.task, producer.attempt, Ask::Landed { head: dependency_head }),
+        answer(
+            &world.root,
+            &world.root.core().tasks.run_context(producer.task).unwrap(),
+            Ask::Landed { head: dependency_head }
+        ),
         Answer::Landed
     );
-    for (task, attempt, asked_head) in [
-        (producer.task, producer.attempt, translate::commit(w)),
-        (producer.task, producer.attempt + 1, dependency_head),
-        (goal.task, goal.attempt, dependency_head),
-    ] {
-        assert_eq!(answer(&world.root, task, attempt, Ask::Landed { head: asked_head }), Answer::Unlanded);
+    for (task, asked_head) in [(producer.task, translate::commit(w)), (goal.task, dependency_head)] {
+        assert_eq!(
+            answer(&world.root, &world.root.core().tasks.run_context(task).unwrap(), Ask::Landed { head: asked_head }),
+            Answer::Unlanded
+        );
     }
     assert_eq!(world.root.deployment().commits, before, "the ask keeps nothing");
     // The checkout keeps W, then merges the fetched landing tip, work first.
@@ -827,20 +825,25 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     world.run_push(&producer, &destination, caught_up, 2);
     report_checked_push(&mut world, &producer, caught_up);
     assert_eq!(
-        answer(&world.root, producer.task, producer.attempt, Ask::Landed { head: dependency_head }),
+        answer(
+            &world.root,
+            &world.root.core().tasks.run_context(producer.task).unwrap(),
+            Ask::Landed { head: dependency_head }
+        ),
         Answer::Unlanded
     );
     let resumed = continue_producer(&mut world, &producer);
     assert_eq!(
-        answer(&world.root, resumed.task, resumed.attempt, Ask::Landed { head: dependency_head }),
+        answer(
+            &world.root,
+            &world.root.core().tasks.run_context(resumed.task).unwrap(),
+            Ask::Landed { head: dependency_head }
+        ),
         Answer::Landed
     );
     finish(&mut world, &resumed, b"Add C3");
     landed(&mut world, c3);
-    assert_eq!(
-        answer(&world.root, resumed.task, resumed.attempt, Ask::Landed { head: dependency_head }),
-        Answer::Unlanded
-    );
+    assert!(!world.root.core().current_proof(resumed.task, resumed.attempt));
     let tip = branch_tip(&mut world, &branch);
     assert_landed_tree(&world, base, tip, head, caught_up);
     stop(&mut world, &goal);

@@ -180,19 +180,12 @@ impl Domain {
 
     /// Task dependencies used to seal a train's units (domain/landing.md, 4.1).
     #[must_use]
-    pub fn forming_dependencies(
-        &self,
-        tasks: &jig_domain_tasks::Domain,
-        project: u32,
-        limit: u32,
-    ) -> Box<[ChangeDependencies]> {
+    pub fn forming_dependencies(&self, project: u32, limit: u32) -> Box<[ChangeDependencies]> {
         let mut graph = List::with_capacity(limit);
         for repository in self.writable_repositories(project) {
             for change in self.changes_for(repository.provider, limit) {
-                if let Some(row) = tasks.task(change) {
-                    graph
-                        .push(ChangeDependencies { change, pending: row.waiting_on.clone() })
-                        .expect("bounded changes");
+                if let Some(row) = self.procedure_context(change) {
+                    graph.push(ChangeDependencies { change, pending: row.pending.clone() }).expect("bounded changes");
                 }
             }
         }

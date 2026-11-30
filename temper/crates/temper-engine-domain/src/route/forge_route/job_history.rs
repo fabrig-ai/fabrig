@@ -32,7 +32,7 @@ fn answered(answer: Option<Answer>, task: u64, attempt: u64) -> Option<JobOutcom
     (answer.task == task && answer.attempt == attempt).then_some(answer.outcome)
 }
 
-pub(crate) fn claimed(domain: &mut Domain, task: u64, attempt: u64, kind: u32) {
+pub(crate) fn claimed(domain: &mut Domain, task: u64, attempt: u64, requester: tasks::Party, kind: u32) {
     let job = if kind == forge::PREPARE_KIND {
         Job::Prepare
     } else if kind == forge::MERGE_KIND {
@@ -40,8 +40,7 @@ pub(crate) fn claimed(domain: &mut Domain, task: u64, attempt: u64, kind: u32) {
     } else {
         return;
     };
-    let Some(child) = domain.engine.core().tasks.task(task) else { return };
-    let tasks::Party::Task(owner) = child.requester else { return };
+    let tasks::Party::Task(owner) = requester else { return };
     if domain.forge.landing(owner).is_none() && domain.forge.change(owner).is_none() {
         return;
     }
@@ -119,7 +118,7 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record, answe
     }));
 }
 fn attempt_ended(domain: &mut Domain, row: &tasks::AttemptRow, answer: Option<Answer>) {
-    let Some(child) = domain.engine.core().tasks.task(row.task) else { return };
+    let Some(child) = domain.claimed_run(row.task, row.attempt) else { return };
     let tasks::Party::Task(owner) = child.requester else { return };
     let job = match child.executor {
         tasks::Executor::Job { kind } if kind == forge::PREPARE_KIND => Job::Prepare,
@@ -146,14 +145,9 @@ fn attempt_ended(domain: &mut Domain, row: &tasks::AttemptRow, answer: Option<An
             Some(tasks::EndKind::Failed { .. } | tasks::EndKind::Refused | tasks::EndKind::Parked) => {
                 JobOutcome::Failed { class: JobFailure::Unknown }
             }
-            None => match child.phase {
-                tasks::Phase::Closing(tasks::Closing { ending: tasks::Ending::Cancelled { .. }, .. })
-                | tasks::Phase::Ended(tasks::Ending::Cancelled { .. }) => JobOutcome::Cancelled,
-                tasks::Phase::Active(_)
-                | tasks::Phase::Waiting
-                | tasks::Phase::Closing(_)
-                | tasks::Phase::Ended(_)
-                | tasks::Phase::Held { .. } => JobOutcome::Failed { class: JobFailure::Unknown },
+            None => match domain.forge.procedure_context(owner) {
+                Some(context) if cancelled(context, row.task) => JobOutcome::Cancelled,
+                Some(_) | None => JobOutcome::Failed { class: JobFailure::Unknown },
             },
         },
     };
@@ -168,6 +162,19 @@ fn attempt_ended(domain: &mut Domain, row: &tasks::AttemptRow, answer: Option<An
         },
     }));
 }
+#[expect(clippy::match_like_matches_macro, reason = "step code uses explicit phase patterns")]
+fn cancelled(context: &tasks::RunContext, task: u64) -> bool {
+    if let Some(
+        tasks::Phase::Closing(tasks::Closing { ending: tasks::Ending::Cancelled { .. }, .. })
+        | tasks::Phase::Ended(tasks::Ending::Cancelled { .. }),
+    ) = super::relay::delegate_phase(context, task)
+    {
+        true
+    } else {
+        false
+    }
+}
+
 fn has_left(bytes: &[u8]) -> bool {
     let Ok(length) = u32::try_from(bytes.len()) else { return false };
     let limits = skein_json::tokenizer::Limits { depth: 8, string: length, number: 20, chunk: 256, length };

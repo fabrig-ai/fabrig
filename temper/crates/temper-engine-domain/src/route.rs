@@ -74,7 +74,8 @@ pub(crate) use tools::relay_payload;
 
 /// Select by the producer's phase; jig admits the routed ask as a direct message.
 fn party_words_producer(domain: &Domain, task: u64) -> Option<u64> {
-    let producer = forge_route::live_producer(domain, domain.forge.change(task)?.delegate)?;
+    let producer =
+        forge_route::live_producer(domain.forge.procedure_context(task)?, domain.forge.change(task)?.delegate)?;
     let row = domain.engine.core().tasks.task(producer)?;
     match row.phase {
         tasks::Phase::Active(_) | tasks::Phase::Held { was: tasks::Was::Active(_), .. } => Some(producer),
@@ -453,6 +454,11 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::Wires);
             }
             store::Write::Save(record) => {
+                if let core::Record::Core(core::CoreRecord::Settings(core::settings::Record::ProjectCharters(set))) =
+                    &record
+                {
+                    domain.forge_charters.keep(set);
+                }
                 if let core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = &record
                     && domain.brief_document_titles.contains_key(&row.number)
                 {
@@ -505,6 +511,13 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
             store::Write::Erase(key) => {
+                if let core::Key::Core(core::CoreKey::Settings(core::settings::Key::ProjectCharters {
+                    project,
+                    revision,
+                })) = &key
+                {
+                    domain.forge_charters.forget(*project, *revision);
+                }
                 temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
                 if let core::Key::Accounts(jig_domain_accounts::Key::Account { number }) = &key {
                     trials::route(domain, env, temper_engine_domain_trials::Event::AccountGone { account: *number });
@@ -672,7 +685,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::StatusAccount { procedure } => forge_route::status_route::check_account(domain, procedure),
             Work::Forge(event) => forge_event(domain, env, decision, event),
             Work::ForgeSettings(mut output) => forge_route::outputs(domain, env, decision, &mut output),
-            Work::ProjectGoal(goal) => forge_route::project_goal(domain, env, &goal, decision),
+            Work::ProjectGoal { feed, context } => forge_route::project_goal(domain, env, &feed, context.as_deref()),
             Work::GoalSubscribe(subscriber) => forge_route::goal_subscribed(domain, env, subscriber),
             Work::DocumentsAnswered(event) => domain.work.push(Work::Forge(*event)),
             Work::AgreedGoal(read) => goal::ready(domain, env, *read),
@@ -834,10 +847,6 @@ pub(crate) fn discard_after_stop(domain: &mut Domain, event: Event) {
         )
         | Event::Account(_) => {}
     }
-}
-
-pub(crate) fn current_proof(domain: &Domain, task: u64, attempt: u64) -> bool {
-    domain.claimed_run(task, attempt).is_some()
 }
 
 pub(crate) fn save_connector_answer(domain: &Domain, limits: &Limits, decision: &mut Decision, key: CallKey) {

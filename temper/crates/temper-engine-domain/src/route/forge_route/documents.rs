@@ -97,8 +97,9 @@ pub(super) fn full_name(provider: Repository, reference: &[u8], bound: u32) -> O
 /// A reattached attempt has no volatile assignment claim. Its copy turn or
 /// goal design writer slot is the durable corroboration of the writable item.
 pub(super) fn reattached(domain: &Domain, task: u64, attempt: u64) -> Option<forge::Name> {
-    let home = domain.forge.home(domain.tasks().task(task)?.project)?;
-    let root = domain.tasks().root(task)?;
+    let context = domain.forge.holding_task_context(task)?;
+    let home = domain.forge.home(context.project)?;
+    let root = context.root;
     let bound = domain.limits.forge.name_bytes;
     if let Some(copy) = domain.forge.copy(task)
         && copy.repository == forge::tag(home.provider.forge, home.provider.repository)

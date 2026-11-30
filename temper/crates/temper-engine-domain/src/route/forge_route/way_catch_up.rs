@@ -80,25 +80,18 @@ fn target(domain: &Domain, env: &Env<Limits>, name: forge::Name) -> Option<Targe
         }
     }
     let hold = domain.forge.hold(&name)?;
-    let holder = domain.tasks().task(hold.task)?;
+    let task = hold.task;
+    let holder = work_change::branch_holder(domain, env, &name)?;
     if let tasks::Phase::Ended(_) = holder.phase {
         return None;
     }
     if holder.closer.is_some() {
         return None;
     }
-    let recipe = domain.tasks().work(hold.task)?.named(holder.recipe.as_deref()?)?;
-    let text = work_change::change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)?;
+    let text = work_change::held_recipe(holder)?;
     let change = read_change(text).ok()?;
     if change.catch_up != CatchUp::AfterEachLanding {
         return None;
-    }
-    for child in &holder.delegates {
-        if let Some(row) = domain.tasks().task(*child)
-            && is_catch_up(domain, row)
-        {
-            return None;
-        }
     }
     let repository = Repository { forge: name.forge, repository: name.repository };
     let parent = match holder.requester {
@@ -107,7 +100,23 @@ fn target(domain: &Domain, env: &Env<Limits>, name: forge::Name) -> Option<Targe
     };
     let base = work_change::destination(domain, env, parent, domain.forge.repository(repository)?, change.into).ok()?;
     let branch = domain.forge.made_branch(&name, &env.limits.forge)?;
-    Some(Target { name, holder: hold.task, repository, branch, base })
+    if let Some(tip) = hold.caught_up {
+        // A holder snapshot is refreshed on branch and recipe notices, not
+        // on every delegate. The forge records the attempted tip on its hold
+        // and keeps the accepted change and its procedure context separately.
+        for number in domain.forge.changes_for(repository, env.limits.forge.changes) {
+            if let Some(context) = domain.forge.procedure_context(number)
+                && context.requester == tasks::Party::Task(task)
+                && let Some(row) = domain.forge.change(number)
+                && row.catch_up == Some(tip)
+                && row.base == branch
+                && row.close.is_none()
+            {
+                return None;
+            }
+        }
+    }
+    Some(Target { name, holder: task, repository, branch, base })
 }
 
 /// Read the base rather than using a train member's landed prefix as its tip.
@@ -149,7 +158,7 @@ pub(super) fn answered(domain: &mut Domain, env: &Env<Limits>, reading: Reading,
     }
     // Remember the attempt even if refused. Neither an ending nor a restart retries this tip.
     domain.work.push(Work::Forge(forge::Event::WayCaughtUp { name: target.name.clone(), task: target.holder, commit }));
-    let context = match prepare(domain, &target) {
+    let context = match prepare(domain, env, &target) {
         Ok(context) => context,
         Err(why) => return refused(domain, &target, why),
     };
@@ -169,11 +178,15 @@ pub(crate) fn make_refused(domain: &mut Domain, env: &Env<Limits>, number: u64, 
     }
 }
 
-fn prepare(domain: &Domain, target: &Target) -> Result<procedures::DelegationContext, &'static [u8]> {
+fn prepare(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    target: &Target,
+) -> Result<procedures::DelegationContext, &'static [u8]> {
     if domain.config.merge_kind.is_none() {
         return Err(b"the engine declares no merge job kind");
     }
-    let context = domain.tasks().delegation(target.holder).ok_or(b"holder unavailable".as_slice())?;
+    let context = work_change::branch_holder(domain, env, &target.name).ok_or(b"holder unavailable".as_slice())?;
     if !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::MERGE_KIND)) {
         return Err(b"its authority does not delegate to the merge job");
     }
@@ -184,7 +197,14 @@ fn prepare(domain: &Domain, target: &Target) -> Result<procedures::DelegationCon
     if context.authority.delegation.depth <= 1 {
         return Err(b"delegation depth");
     }
-    Ok(context)
+    Ok(procedures::DelegationContext {
+        project: context.project,
+        requester: context.requester,
+        deciding: false,
+        authority: context.authority.clone(),
+        numbers: context.numbers,
+        tasks_left: context.tasks_left,
+    })
 }
 
 pub(super) fn seeded(
@@ -222,7 +242,7 @@ fn make(
 ) -> Result<procedures::Up, &'static [u8]> {
     let number = seed.number();
     let connector = domain.config.forge_connector;
-    let holder = domain.tasks().task(target.holder).expect("catch-up's live holder");
+    let holder = work_change::branch_holder(domain, env, &target.name).ok_or(b"holder unavailable".as_slice())?;
     let kind = if holder.executor == (tasks::Executor::Procedure { connector: core::RECURRING, code: core::GATHERING })
     {
         b"milestone ".as_slice()
@@ -278,7 +298,7 @@ fn make(
         | procedures::Up::Repair(_) => unreachable!("the repair seed makes an application's delegate"),
     };
     let child = batch.first_mut().expect("one catch-up");
-    let root = domain.tasks().root(target.holder).expect("catch-up's live holder has a root");
+    let root = holder.root;
     let Ok(holdings) = super::task_holdings(
         domain,
         env,

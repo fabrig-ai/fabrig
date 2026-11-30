@@ -59,7 +59,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
                     contract: tasks::Contract::Job { bytes: result },
                 },
             );
-            forge_route::job_history::claimed(domain, task, attempt, kind.0);
+            forge_route::job_history::claimed(domain, task, attempt, requester, kind.0);
             let workspace = if workspace.repositories.is_empty() {
                 None
             } else {

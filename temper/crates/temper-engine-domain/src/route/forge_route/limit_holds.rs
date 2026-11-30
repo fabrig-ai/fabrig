@@ -2,7 +2,7 @@
 use super::{Domain, Env, Limits, Work, forge, holds, tasks};
 use crate::{Decision, Key, Record, Write};
 use alloc::boxed::Box;
-use jig_domain_contract::{Connector, Up, procedures};
+use jig_domain_contract::{Connector, Up, procedures, resources::HoldFence};
 use skein_lib::{List, Map};
 
 /// Only the account is durable; observations and queued releases belong to this process.
@@ -126,24 +126,19 @@ pub(crate) fn apply_hold(
     mut row: forge::LimitHold,
     words: Box<[u8]>,
 ) {
-    let Some(task) = domain.engine.core().tasks.task(row.task) else { return };
-    if task.placed.is_some() {
+    let fence = match domain.forge_limit_holds.get(&row.task) {
+        Some(waiting) => HoldFence::Revision(waiting.row.revision),
+        None => HoldFence::Unheld,
+    };
+    let source = holds::source(domain, None, words.clone());
+    if !holds::apply_from(domain, env, decision, row.task, tasks::Hold::ResourceUnavailable, &source, fence) {
         return;
     }
-    if let tasks::Phase::Held { .. } = task.phase {
-        let Some(waiting) = domain.forge_limit_holds.get(&row.task) else { return };
-        if waiting.row.revision != task.revisions.hold {
-            return;
-        }
-    }
-    let source = holds::source(domain, None, words);
-    holds::apply_from(domain, env, decision, row.task, tasks::Hold::ResourceUnavailable, &source);
-    let Some(task) = domain.engine.core().tasks.task(row.task) else { return };
-    let tasks::Phase::Held { source: Some(held), .. } = &task.phase else { return };
-    if held.as_ref() != &source {
+    let Some((_, revision, held)) = domain.forge.task_hold(row.task) else { return };
+    if held.why != tasks::Hold::ResourceUnavailable || held.entry.is_some() || held.words != words {
         return;
     }
-    row.revision = task.revisions.hold;
+    row.revision = *revision;
     if let Some(waiting) = domain.forge_limit_holds.get(&row.task)
         && waiting.row.revision == row.revision
     {
@@ -174,16 +169,11 @@ pub(crate) fn restore(domain: &mut Domain, row: forge::LimitHold) {
 }
 
 fn current(domain: &Domain, row: &forge::LimitHold) -> bool {
-    let Some(task) = domain.engine.core().tasks.task(row.task) else { return false };
-    if task.revisions.hold != row.revision {
-        return false;
+    if let Some((_, revision, held)) = domain.forge.task_hold(row.task) {
+        *revision == row.revision && held.why == tasks::Hold::ResourceUnavailable
+    } else {
+        false
     }
-    if let tasks::Phase::Held { why: tasks::Hold::ResourceUnavailable, source: Some(source), .. } = &task.phase
-        && let tasks::HoldSource::Account { connector, .. } = source.as_ref()
-    {
-        return *connector == domain.config.forge_connector;
-    }
-    false
 }
 
 fn forget(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) {
@@ -214,28 +204,37 @@ pub(crate) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
     if waiting.row.revision != revision {
         return;
     }
-    let release = current(domain, &waiting.row);
-    if release {
-        let project = domain.engine.core().tasks.task(task).expect("current held task").project;
-        let up = procedures::Up::Control {
-            reply: super::super::internal(u64::MAX),
-            by: tasks::Party::Deployment { project },
-            control: procedures::Control::Release(procedures::Release {
-                task,
-                revision: None,
-                again: None,
-                message: None,
-            }),
-        };
-        let input = jig_domain_core::Event::Connector(Connector(domain.config.forge_connector), Up::Procedures(up));
-        let requests = super::step_engine(domain, env, input);
-        super::super::route_engine_requests(domain, env, decision, requests);
-        // A placed hold can have arrived since selection. Keep the wait if jig refused it.
-        if let Some(waiting) = domain.forge_limit_holds.get_mut(&task) {
-            waiting.queued = false;
-        }
-    } else {
+    let Some((project, _, _)) = domain.forge.task_hold(task) else {
         forget(domain, env, decision, task);
+        return;
+    };
+    let up = procedures::Up::Control {
+        reply: super::super::internal(u64::MAX),
+        by: tasks::Party::Deployment { project: *project },
+        control: procedures::Control::Release(procedures::Release {
+            task,
+            again: None,
+            message: None,
+            revision: Some(revision),
+        }),
+    };
+    let input = jig_domain_core::Event::Connector(Connector(domain.config.forge_connector), Up::Procedures(up));
+    let requests = super::step_engine(domain, env, input);
+    let mut stale = false;
+    for request in &requests {
+        if let jig_domain_core::Request::Now(jig_domain_core::engine::Peer::Application(
+            jig_domain_core::engine::application::Out::RequestRefused { problem, .. },
+        )) = request
+            && let tasks::Refusal::HoldRevision { .. } = problem.why
+        {
+            stale = true;
+        }
+    }
+    super::super::route_engine_requests(domain, env, decision, requests);
+    if stale {
+        forget(domain, env, decision, task);
+    } else if let Some(waiting) = domain.forge_limit_holds.get_mut(&task) {
+        waiting.queued = false;
     }
 }
 

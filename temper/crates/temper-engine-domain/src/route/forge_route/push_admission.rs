@@ -87,6 +87,7 @@ pub(crate) fn ask(
     env: &Env<Limits>,
     decision: &mut Decision,
     asking: Asking,
+    context: &jig_domain_contract::ops::RunContext,
     tag: u64,
     branch: &[u8],
     expected: Option<Commit>,
@@ -117,7 +118,7 @@ pub(crate) fn ask(
         if let Some(facts) = &copy.offer
             && domain.forge.is_copy_offer(&name)
         {
-            match offer_exit(domain, env, decision, task, facts.way.as_deref()) {
+            match offer_exit(domain, env, decision, context, facts.way.as_deref()) {
                 Ok(exit) => copy.exit = exit,
                 Err(words) => {
                     let words = forge::text::fit(&words, skein_lib::usize_of(forge::EFFECT_ACCOUNT_BYTES), b"...");
@@ -164,9 +165,6 @@ fn admit_documents(
 ) -> Answer {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
-    if !super::super::current_proof(domain, task, attempt) {
-        return unadmitted(b"this is not the task's live attempt");
-    }
     let Some(name) = destination else {
         return unadmitted(b"this task's attempt has no writable documents assignment");
     };
@@ -204,9 +202,7 @@ pub(crate) fn told_documents(
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
     let mut out = Queue::uncapped();
-    let answer = if super::super::current_proof(domain, task, attempt)
-        && let Some(name) = documents_destination(domain, task, attempt)
-    {
+    let answer = if let Some(name) = documents_destination(domain, task, attempt) {
         match domain.forge.tell_documents_push(
             env.wall,
             &name,
@@ -241,15 +237,14 @@ fn offer_exit(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    task: u64,
+    context: &jig_domain_contract::ops::RunContext,
     way: Option<&[u8]>,
 ) -> Result<Option<forge::OfferExit>, Box<[u8]>> {
-    let Some(record) = domain.core().work(task) else { return Ok(None) };
+    let Some(record) = &context.recipes else { return Ok(None) };
     if record.name.as_ref() != b"chat" {
         return Ok(None); // The old Pair's work keeps its own offers recipe.
     }
-    let Some(holder) = domain.tasks().task(task) else { return Ok(None) };
-    let project = holder.project;
+    let project = context.project;
     let catalogue = match work::catalog(domain, project) {
         Ok(catalogue) => catalogue,
         Err(Refusal::Unread) => return Err(b"this project's `.temper/` has not been read yet".as_slice().into()),

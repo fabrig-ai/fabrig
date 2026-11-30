@@ -79,7 +79,7 @@ pub(super) fn connector_ask(
         Ask::Procedures(procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. }) => {
             unreachable!("seed replies return inline to their requesting route")
         }
-        Ask::Procedures(procedures::Ask::StepMade { task, step, first, context, .. }) => {
+        Ask::Procedures(procedures::Ask::StepMade { task, step, first, tasks, questions, context, .. }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.answer_procedure_step(task, step);
                 if let Some(context) = context {
@@ -87,7 +87,7 @@ pub(super) fn connector_ask(
                     forge_route::procedure_changed(domain, env, decision, task);
                 }
             }
-            step_made(domain, env, decision, task, step, first);
+            step_made(domain, env, decision, (task, step), first, &tasks, &questions);
         }
         Ask::Procedures(procedures::Ask::StepRefused { task, step, why, context }) => {
             let offer = domain.forge.offered_step(task);
@@ -98,79 +98,7 @@ pub(super) fn connector_ask(
                     forge_route::procedure_changed(domain, env, decision, task);
                 }
             }
-            let jig_domain_contract::ops::Refused { why, .. } = why;
-            if connector == domain.config.forge_connector && forge_route::closer_refused(domain, task, step, &why) {
-                return;
-            }
-            if connector == domain.config.forge_connector && forge_route::status_refused(domain, task, &why) {
-                return;
-            }
-            if connector == domain.config.forge_connector
-                && forge_route::follow_route::refused(domain, task, step, &why)
-            {
-                if let Why::Problem(problem) = &why
-                    && domain.facts.try_push(crate::Fact::StepRefused { task, step, problem: problem.clone() }).is_err()
-                {
-                    domain.facts_lost = domain.facts_lost.saturating_add(1);
-                }
-                return;
-            }
-            let pending = domain.forge_delegating.remove(&(task, step));
-            let delegation = if let Some(pending) = &pending
-                && let Some((kind, _)) = pending.delegate
-            {
-                Some(kind)
-            } else {
-                None
-            };
-            if let Some(pending) = pending
-                && forge_route::relay_refused(domain, env, task, step, pending, &why)
-            {
-                return;
-            }
-            let held = connector == domain.config.forge_connector
-                && forge_route::hold_changed_charter(domain, task, step, delegation, &why);
-            if let Why::Denied { findings, .. } = &why {
-                if connector == domain.config.forge_connector
-                    && let Some(kind) = delegation
-                {
-                    domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind }));
-                }
-                if !held {
-                    forge_route::refused_step(domain, env, task, step, findings);
-                }
-            }
-            if let Why::Problem(problem) = why {
-                if connector == domain.config.forge_connector
-                    && tasks::freeing_count(&problem).is_some()
-                    && let Some(kind) = delegation
-                {
-                    domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind }));
-                }
-                // Jig's domain/connectors-procedures.md, 1.2: step again on refusal. A kept change waits
-                // without a deadline; its dependency's Met wakes it (jig's domain/tasks/lifecycle-endings.md, 1).
-                if !held
-                    && connector == domain.config.forge_connector
-                    && forge_route::waiting_effect_problem(domain, task).as_ref() == Some(&problem)
-                    && let Some((owner, code @ 2, current)) = offer
-                    && owner == connector
-                    && current == step
-                {
-                    let decision = forge_route::append_change_replies(
-                        domain,
-                        env,
-                        task,
-                        core::ProcedureStep::new(core::StepEnd::Wait),
-                    );
-                    domain.work.push(Work::Connector(
-                        Connector(connector),
-                        Up::Procedures(procedures::Up::Step { task, step, code, decision }),
-                    ));
-                }
-                if domain.facts.try_push(crate::Fact::StepRefused { task, step, problem }).is_err() {
-                    domain.facts_lost = domain.facts_lost.saturating_add(1);
-                }
-            }
+            step_refused(domain, env, connector, (task, step), offer, why);
         }
         Ask::Procedures(procedures::Ask::Start { context, step, .. }) => {
             if connector == domain.config.forge_connector
@@ -184,6 +112,7 @@ pub(super) fn connector_ask(
         Ask::Procedures(procedures::Ask::Made { context }) => {
             if connector == domain.config.forge_connector {
                 let task = context.task;
+                forge_route::follow_route::spec_changed(domain, &context);
                 domain.forge.keep_procedure_context(context);
                 forge_route::procedure_changed(domain, env, decision, task);
                 forge_route::goal_member_made(domain, env, task);
@@ -192,24 +121,37 @@ pub(super) fn connector_ask(
         Ask::Procedures(procedures::Ask::Messaged { context, word }) => {
             if connector == domain.config.forge_connector {
                 let task = context.task;
+                forge_route::follow_route::spec_changed(domain, &context);
                 domain.forge.keep_procedure_context(context);
                 forge_route::procedure_changed(domain, env, decision, task);
-                if let tasks::MessageKind::Met { removed: false, .. } = word.kind {
-                    super::dependency_met(domain, env, decision, task);
+                if let tasks::MessageKind::Met { removed, .. } = word.kind {
+                    if removed {
+                        forge_route::dependency_releases_change(domain, env, decision, task);
+                    } else {
+                        super::dependency_met(domain, env, decision, task);
+                    }
                 }
             }
         }
         Ask::Procedures(
             procedures::Ask::Held { context }
-            | procedures::Ask::Released { context }
             | procedures::Ask::Closing { context }
             | procedures::Ask::Ended { context }
             | procedures::Ask::Restored { context },
         ) => {
             if connector == domain.config.forge_connector {
                 let task = context.task;
+                forge_route::follow_route::spec_changed(domain, &context);
                 domain.forge.keep_procedure_context(context);
                 forge_route::procedure_changed(domain, env, decision, task);
+            }
+        }
+        Ask::Procedures(procedures::Ask::Released { context }) => {
+            if connector == domain.config.forge_connector {
+                let task = context.task;
+                domain.forge.keep_procedure_context(context);
+                forge_route::procedure_changed(domain, env, decision, task);
+                let _released = forge_route::delegate_record::release(domain, env, decision, task);
             }
         }
         ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
@@ -426,9 +368,9 @@ pub(super) fn connector_ask(
                 );
             }
         }
-        Ask::Projections(projections::Ask::Project { feed, .. }) => {
+        Ask::Projections(projections::Ask::Project { feed, context }) => {
             if connector == domain.config.forge_connector {
-                domain.work.push(Work::ProjectGoal(feed));
+                domain.work.push(Work::ProjectGoal { feed, context });
             } else if feed.closing {
                 domain.work.push(Work::Connector(
                     Connector(connector),
@@ -470,7 +412,7 @@ pub(super) fn connector_ask(
             assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
             super::host_route::take_up(domain, env, decision, ask, None);
         }
-        Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number, .. }) => {
+        Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number, caller, .. }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged asks name temper's forge connector");
             super::worker_asks::take_up(
                 domain,
@@ -478,6 +420,7 @@ pub(super) fn connector_ask(
                 decision,
                 owner,
                 crate::wire::Asking { channel, run, attempt, number },
+                &caller.context,
             );
         }
         Ask::Requests(requests::Ask::Drop { owner }) if domain.staged_asks.remove(&owner).is_some() => {}
@@ -551,11 +494,13 @@ pub(super) fn connector_ask(
             | parts::Ask::Claimed { .. },
         )
         | Ask::Effects(effects::Ask::ProjectRoster { .. })
-        | Ask::Resources(
-            resources::Ask::TaskContexts { .. }
-            | resources::Ask::TaskHold { .. }
-            | resources::Ask::TaskHoldRefused { .. },
-        ) => {}
+        | Ask::Resources(resources::Ask::TaskContexts { .. } | resources::Ask::TaskHoldRefused { .. }) => {}
+        Ask::Resources(resources::Ask::TaskHold { task, project, revision, held }) => {
+            if connector == domain.config.forge_connector {
+                domain.forge.task_hold_changed(task, project, revision, held);
+                forge_route::limit_holds::reconcile(domain, env, decision);
+            }
+        }
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
             if connector == domain.config.forge_connector {
                 forward(domain, Ask::Lifecycle(lifecycle::Ask::CatchUp));
@@ -563,15 +508,18 @@ pub(super) fn connector_ask(
         }
         Ask::Resources(resources::Ask::Hold { task, resource, entry, context }) => {
             if connector == domain.config.forge_connector {
-                // Keep the facts at the notice's mark; the hold effect still runs from the work queue.
+                let routed = forge_route::hold_goal_at_base(domain, env, &context, entry, &resource);
                 domain.forge.resource_taken(resource.clone(), context);
-                if !forge_route::hold_goal_at_base(domain, env, task, entry, &resource) {
+                if !routed {
                     domain.work.push(Work::Forge(forge::Event::ResourceHold { entry, task, resource }));
                 }
             }
         }
         Ask::Resources(resources::Ask::HoldTaken { resource, context, .. }) => {
             if connector == domain.config.forge_connector {
+                if domain.start_phase().is_some() {
+                    forge_route::work_change::restore_holder_base(domain, env, &resource, &context);
+                }
                 domain.forge.resource_taken(resource, context);
             }
         }
@@ -624,6 +572,83 @@ pub(super) fn connector_ask(
     }
 }
 
+fn step_refused(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    connector: u16,
+    (task, step): (u64, u64),
+    offer: Option<(u16, u32, u64)>,
+    refusal: jig_domain_contract::ops::Refused,
+) {
+    let jig_domain_contract::ops::Refused { why, .. } = refusal;
+    if connector == domain.config.forge_connector && forge_route::closer_refused(domain, task, step, &why) {
+        return;
+    }
+    if connector == domain.config.forge_connector && forge_route::status_refused(domain, task, &why) {
+        return;
+    }
+    if connector == domain.config.forge_connector && forge_route::follow_route::refused(domain, task, step, &why) {
+        if let Why::Problem(problem) = &why
+            && domain.facts.try_push(crate::Fact::StepRefused { task, step, problem: problem.clone() }).is_err()
+        {
+            domain.facts_lost = domain.facts_lost.saturating_add(1);
+        }
+        return;
+    }
+    let pending = domain.forge_delegating.remove(&(task, step));
+    let delegation = if let Some(pending) = &pending
+        && let Some((kind, _)) = pending.delegate
+    {
+        Some(kind)
+    } else {
+        None
+    };
+    if let Some(pending) = pending
+        && forge_route::relay_refused(domain, env, task, step, pending, &why)
+    {
+        return;
+    }
+    let held = connector == domain.config.forge_connector
+        && forge_route::hold_changed_charter(domain, task, step, delegation, &why);
+    if let Why::Denied { findings, .. } = &why {
+        if connector == domain.config.forge_connector
+            && let Some(kind) = delegation
+        {
+            domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind }));
+        }
+        if !held {
+            forge_route::refused_step(domain, env, task, step, findings);
+        }
+    }
+    if let Why::Problem(problem) = why {
+        if connector == domain.config.forge_connector
+            && tasks::freeing_count(&problem).is_some()
+            && let Some(kind) = delegation
+        {
+            domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind }));
+        }
+        // Jig's domain/connectors-procedures.md, 1.2: step again on refusal. A kept change waits
+        // without a deadline; its dependency's Met wakes it (jig's domain/tasks/lifecycle-endings.md, 1).
+        if !held
+            && connector == domain.config.forge_connector
+            && forge_route::waiting_effect_problem(domain, task).as_ref() == Some(&problem)
+            && let Some((owner, code @ 2, current)) = offer
+            && owner == connector
+            && current == step
+        {
+            let decision =
+                forge_route::append_change_replies(domain, env, task, core::ProcedureStep::new(core::StepEnd::Wait));
+            domain.work.push(Work::Connector(
+                Connector(connector),
+                Up::Procedures(procedures::Up::Step { task, step, code, decision }),
+            ));
+        }
+        if domain.facts.try_push(crate::Fact::StepRefused { task, step, problem }).is_err() {
+            domain.facts_lost = domain.facts_lost.saturating_add(1);
+        }
+    }
+}
+
 fn start(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -653,9 +678,7 @@ fn start(
     } else if connector == domain.config.forge_connector && code == forge_route::LANDING_CODE {
         forge_route::start_landing_step(domain, env, context);
     } else if connector == domain.config.forge_connector && code == forge_route::GOAL_CLOSER_CODE {
-        if let Some(row) = domain.forge.task_context(task)
-            && row.due_reason == tasks::Why::Released
-        {
+        if context.due_reason == jig_domain_contract::ops::DueReason::Released {
             domain.forge.release_closer_wait(task, env.wall);
         }
         forge_route::start_closer_step(domain, env, decision, context);
@@ -741,14 +764,15 @@ fn step_made(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    task: u64,
-    step: u64,
+    (task, step): (u64, u64),
     child: Option<u64>,
+    made: &[u64],
+    questions: &[jig_domain_contract::ops::QuestionContext],
 ) {
-    forge_route::follow_route::made(domain, task, step, child);
-    forge_route::closer_made(domain, task, step, child);
+    forge_route::follow_route::made(domain, task, step, made, questions);
+    forge_route::closer_made(domain, task, step, child, questions);
     if domain.forge.tier_task(task).is_some()
-        && let Some(row) = domain.forge.task_context(task)
+        && let Some(row) = domain.forge.procedure_context(task)
     {
         domain.work.push(Work::Forge(forge::Event::TierWords { task, words: row.spec.words.clone() }));
     }

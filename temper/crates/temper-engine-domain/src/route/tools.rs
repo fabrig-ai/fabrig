@@ -86,7 +86,7 @@ pub(crate) fn relay_payload(
     key: crate::CallKey,
     body: crate::Call,
     caller: Option<&super::settings_parts::Caller>,
-    context: Option<&tasks::DelegationContext>,
+    context: Option<(&tasks::DelegationContext, &tasks::RunContext)>,
 ) {
     let right = reply_to.into_token();
     if let Tool::ReadBranchFile { repository, mut branch, path, mut max_bytes } = body.tool {
@@ -345,7 +345,7 @@ fn work_tool(
     decision: &mut Decision,
     to: ReplyTo,
     key: crate::CallKey,
-    context: &tasks::DelegationContext,
+    (context, run): (&tasks::DelegationContext, &tasks::RunContext),
     tool: WorkTool,
 ) {
     let right = to.into_token();
@@ -356,7 +356,7 @@ fn work_tool(
             let plan = if role {
                 forge_route::work_change::standing(domain, env, decision, key.task, context, &changes)
             } else {
-                forge_route::change_batch(domain, env, key.task, context, &changes)
+                forge_route::change_batch_as(domain, env, key.task, context, Some(run), &changes)
             };
             match plan {
                 Ok(plan) => {

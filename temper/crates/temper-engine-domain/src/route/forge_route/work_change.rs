@@ -16,12 +16,13 @@ const BAD_CHANGE: ChangeRefused = ChangeRefused::Refusal(tasks::Refusal::Spec);
 pub(super) fn member(
     domain: &Domain,
     env: &Env<Limits>,
-    task: u64,
+    run: &tasks::RunContext,
     context: &tasks::DelegationContext,
     change: &ChangeCall,
     spend: u64,
     ignored: &mut List<Box<[u8]>>,
 ) -> Result<Delegate, ChangeRefused> {
+    let task = run.task;
     let repository = repository(domain, context.project, change)?;
     let mut call = creation(&repository, change);
     call.values.budget = Some(tasks::TemplateBudget::Amount(spend));
@@ -31,8 +32,8 @@ pub(super) fn member(
         Err(why) => return Err(work::tool::refused(why)),
     };
     let mut recipe = read(&member)?;
-    let work = domain.tasks().work(task).expect("a member has a work");
-    let revision = domain.tasks().work_charters(task).unwrap_or(work.revision);
+    let work = run.recipes.as_ref().expect("a member has a work binding");
+    let revision = run.work_charters.unwrap_or(work.revision);
     let binding = Binding { project: context.project, way: &work.name, revision };
     let llm = tool_values(domain, binding, context, change, &mut recipe, ignored)?;
     let text = if change.producer.is_some() || change.questions.is_some() {
@@ -148,10 +149,37 @@ pub(super) fn destination(
     }
 }
 
+/// A held goal branch's context comes from the resource notices, including recipe moves.
+pub(super) fn branch_holder<'a>(
+    domain: &'a Domain,
+    env: &Env<Limits>,
+    name: &forge::Name,
+) -> Option<&'a tasks::RunContext> {
+    let resource = forge::routing::hub_name(domain.config.forge_connector, name, &env.limits.tasks)?;
+    domain.forge.resource_holder_context(&resource)
+}
+
+/// Rebind a restored goal hold only after the engine has told its standing recipe.
+pub(in crate::route) fn restore_holder_base(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    resource: &tasks::Name,
+    holder: &tasks::RunContext,
+) {
+    if let Some(name) = forge::routing::forge_name(domain.config.forge_connector, resource, env.limits.forge.name_bytes)
+        && domain.forge.is_goal_branch(&name)
+        && let Some(hold) = domain.forge.hold(&name)
+        && hold.task == holder.task
+        && let Some(base) = goal_base(domain, env, holder, &name)
+    {
+        domain.forge.bind_goal_base(name, base);
+    }
+}
+
 /// The holder's branch recipe, not the closer's
 /// (temper/docs/design/domain/forge/branches-closer.md, 1).
-pub(super) fn held_recipe<'a>(domain: &'a Domain, row: &tasks::TaskRecord) -> Option<&'a [u8]> {
-    let work = domain.tasks().work(row.number)?;
+pub(super) fn held_recipe(row: &tasks::RunContext) -> Option<&[u8]> {
+    let work = row.recipes.as_ref()?;
     let recipe = work.named(row.recipe.as_deref()?)?;
     change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)
 }
@@ -159,7 +187,7 @@ pub(super) fn held_recipe<'a>(domain: &'a Domain, row: &tasks::TaskRecord) -> Op
 pub(super) fn held_destination(
     domain: &Domain,
     env: &Env<Limits>,
-    row: &tasks::TaskRecord,
+    row: &tasks::RunContext,
     repository: &forge::Repository,
     text: &[u8],
 ) -> Result<Box<[u8]>, ChangeRefused> {
@@ -172,9 +200,13 @@ pub(super) fn held_destination(
 }
 
 /// Supply a goal hold's non-default base to the forge, including on restore.
-pub(super) fn goal_base(domain: &Domain, env: &Env<Limits>, task: u64, name: &forge::Name) -> Option<forge::GoalBase> {
-    let row = domain.tasks().task(task)?;
-    let text = held_recipe(domain, row)?;
+pub(super) fn goal_base(
+    domain: &Domain,
+    env: &Env<Limits>,
+    row: &tasks::RunContext,
+    name: &forge::Name,
+) -> Option<forge::GoalBase> {
+    let text = held_recipe(row)?;
     let repository =
         domain.forge.repository(skein_forge::api::Repository { forge: name.forge, repository: name.repository })?;
     let base = match held_destination(domain, env, row, repository, text) {
@@ -267,9 +299,8 @@ fn tool_values(
             ChangeQuestions::Up => dir::Questions::Up,
         };
     }
-    let engine = domain.engine.core();
     if let Some(number) = change.producer {
-        let Some(charter) = engine.charter(number) else {
+        let Some(charter) = domain.forge_charters.charter(number) else {
             return Err(ChangeRefused::Refusal(tasks::Refusal::Executor));
         };
         let Some(name) = &charter.name else {
@@ -284,7 +315,7 @@ fn tool_values(
     if llm.producer.is_some() {
         let producer = producer(domain, binding, recipe.producer.as_ref())?;
         filter_change_choice(
-            engine.charter(producer),
+            domain.forge_charters.charter(producer),
             domain.models(),
             context.authority.models,
             b"producer",
@@ -293,7 +324,7 @@ fn tool_values(
         );
     }
     filter_change_choice(
-        engine.charter(domain.forge.charters().review),
+        domain.forge_charters.charter(domain.forge.charters().review),
         domain.models(),
         context.authority.models,
         b"review",
@@ -307,17 +338,31 @@ fn producer(domain: &Domain, binding: Binding<'_>, producer: Option<&dir::GateCh
     let Some(choice) = producer else { return Ok(domain.forge.charters().change) };
     let reference = match choice.scope {
         dir::CharterScope::Deployment => {
-            return domain
-                .engine
-                .core()
-                .charter_named(&choice.name)
-                .ok_or(ChangeRefused::Refusal(tasks::Refusal::Executor));
+            return domain.forge_charters.named(&choice.name).ok_or(ChangeRefused::Refusal(tasks::Refusal::Executor));
         }
         dir::CharterScope::Project => tasks::CharterRef::Project(choice.name.clone()),
         dir::CharterScope::Composed => {
             tasks::CharterRef::Composed { way: binding.way.into(), recipe: choice.name.clone() }
         }
     };
-    work::tool::charter_number(domain, binding.project, binding.revision, &reference)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Executor))
+    let refused = ChangeRefused::Refusal(tasks::Refusal::Executor);
+    let Some(set) = domain.forge_charters.set(binding.project, binding.revision) else { return Err(refused) };
+    let settings = match reference {
+        tasks::CharterRef::Project(name) => {
+            let mut found = None;
+            for charter in &set.charters {
+                if charter.name == name {
+                    found = Some(charter.settings.as_ref());
+                    break;
+                }
+            }
+            found
+        }
+        tasks::CharterRef::Composed { way, recipe } => match set.composed_named(&way, &recipe) {
+            Some(charter) => Some(charter.settings.as_ref()),
+            None => None,
+        },
+    };
+    let Some(settings) = settings else { return Err(refused) };
+    domain.forge_charters.named(settings).ok_or(refused)
 }

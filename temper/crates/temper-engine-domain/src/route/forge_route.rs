@@ -95,7 +95,7 @@ pub use reds::{RunRed, reds_for_run};
 pub(crate) mod documents;
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;
-mod reads;
+pub(super) mod reads;
 use reads::read_answer;
 pub(crate) use reads::read_call;
 mod holds;
@@ -215,7 +215,10 @@ pub(super) fn restore_links(domain: &mut Domain, env: &Env<Limits>, decision: &m
     let mut output = Queue::uncapped();
     let convert_branch_writes = core::mem::replace(&mut domain.convert_branch_writes, false);
     for (name, task) in domain.forge.goal_branch_holds() {
-        if let Some(base) = work_change::goal_base(domain, env, task, &name) {
+        if let Some(holder) = work_change::branch_holder(domain, env, &name)
+            && holder.task == task
+            && let Some(base) = work_change::goal_base(domain, env, holder, &name)
+        {
             domain.forge.bind_goal_base(name, base);
         }
     }
@@ -751,7 +754,7 @@ pub(crate) fn task_holdings_in(
 pub(super) fn hold_goal_at_base(
     domain: &mut Domain,
     env: &Env<Limits>,
-    task: u64,
+    context: &tasks::RunContext,
     entry: u64,
     resource: &tasks::Name,
 ) -> bool {
@@ -762,8 +765,8 @@ pub(super) fn hold_goal_at_base(
     if !domain.forge.is_goal_branch(&name) {
         return false;
     }
-    let Some(base) = work_change::goal_base(domain, env, task, &name) else { return false };
-    domain.work.push(Work::Forge(forge::Event::HoldGoal { entry, task, resource: name, base }));
+    let Some(base) = work_change::goal_base(domain, env, context, &name) else { return false };
+    domain.work.push(Work::Forge(forge::Event::HoldGoal { entry, task: context.task, resource: name, base }));
     true
 }
 
@@ -794,9 +797,9 @@ pub(crate) fn project_goal(
     domain: &mut Domain,
     env: &Env<Limits>,
     feed: &jig_domain_core::ProjectionFeed,
-    decision: &Decision,
+    context: Option<&projections::ProjectionGoalContext>,
 ) {
-    if milestones::project(domain, feed, decision) {
+    if milestones::project(domain, feed, context) {
         return;
     }
     goal_topics(domain, env, feed);
@@ -1100,7 +1103,7 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
             | Work::EngineStore(_)
             | Work::RepairFindings { .. }
             | Work::Forge(_)
-            | Work::ProjectGoal(_)
+            | Work::ProjectGoal { .. }
             | Work::AgreedGoal(_)
             | Work::CloserReportReady { .. }
             | Work::TaskFactsLoaded { .. }
@@ -2597,9 +2600,9 @@ fn change_start(
     if domain.forge.change(task).is_none() {
         let mut out = Queue::uncapped();
         drop_settled_change(domain, env, &mut out);
-        let milestone = match milestones::of(domain, goal) {
+        let milestone = match milestones::of(context, goal) {
             Some(task) => Some(task),
-            None => milestones::branch_ancestor(domain, context.requester),
+            None => milestones::branch_ancestor(domain, context),
         };
         let mut person = if holder.is_some()
             && let tasks::Party::Person(person) = context.requester
@@ -2822,7 +2825,7 @@ fn change_results(domain: &mut Domain, context: &tasks::RunContext, recovered: O
             continue;
         }
         let failure = if kind == forge_change::Delegate::Close || kind == forge_change::Delegate::Finish {
-            close::failure(domain, child, &word.kind)
+            close::failure(context, child, &word.kind)
         } else {
             None
         };
@@ -2856,7 +2859,7 @@ fn change_results(domain: &mut Domain, context: &tasks::RunContext, recovered: O
                 lost: failure == Some(tasks::Class::Lost),
                 cancelled,
                 words: if held {
-                    close::failure_words(domain, child).unwrap_or(&word.words).into()
+                    close::failure_words(context, child).unwrap_or(&word.words).into()
                 } else {
                     word.words.clone()
                 },
@@ -3042,6 +3045,7 @@ pub(super) struct ChangePlan {
 
 /// Build a plan's changes together; jig admits all of them in one delegation.
 /// Plan members require the control family (domain/agent/tools-change.md, 1).
+#[cfg(test)]
 pub(super) fn change_batch(
     domain: &Domain,
     env: &Env<Limits>,
@@ -3049,13 +3053,26 @@ pub(super) fn change_batch(
     context: &tasks::DelegationContext,
     changes: &[crate::ChangeCall],
 ) -> Result<ChangePlan, ChangeRefused> {
-    let mut in_way = false;
-    for (_, flight) in &domain.call_renders {
-        if flight.task == task && flight.recipe_bound {
-            in_way = true;
-            break;
-        }
-    }
+    let run = domain.engine.core().tasks.run_context(task);
+    change_batch_as(domain, env, task, context, run.as_deref(), changes)
+}
+
+pub(super) fn change_batch_as(
+    domain: &Domain,
+    env: &Env<Limits>,
+    task: u64,
+    context: &tasks::DelegationContext,
+    run: Option<&tasks::RunContext>,
+    changes: &[crate::ChangeCall],
+) -> Result<ChangePlan, ChangeRefused> {
+    let work = if let Some(run) = run
+        && run.recipes.is_some()
+    {
+        Some(run)
+    } else {
+        None
+    };
+    let in_way = work.is_some();
     for change in changes {
         super::work::tool::outside(&change.work)?;
     }
@@ -3084,8 +3101,8 @@ pub(super) fn change_batch(
         if count > 1 {
             member_context.tasks_left = rooms.get(index).expect("one room per member").saturating_add(1);
         }
-        let mut member = if in_way {
-            work_change::member(domain, env, task, &member_context, change, spend, &mut ignored)?
+        let mut member = if let Some(run) = work {
+            work_change::member(domain, env, run, &member_context, change, spend, &mut ignored)?
         } else {
             change_member(domain, env, task, &member_context, change, batch.as_slice(), spend)?
         };
@@ -4280,20 +4297,6 @@ fn context_questions<'a>(domain: &'a Domain, task: u64, row: &'a forge::ChangeRo
 fn before_context(words: &[u8]) -> &[u8] {
     let end = skein_lib::bytes::find(words, CONTEXT_OPENING).unwrap_or(words.len());
     words.get(..end).expect("context starts within words")
-}
-
-/// questions.md, 1: a live repair or resolution keeps its opening and refreshes its context.
-fn amended_context_words(
-    task: u64,
-    change: &tasks::TaskRecord,
-    spec: &tasks::Spec,
-    questions: &forge_change::Questions,
-    bound: u32,
-) -> Option<Box<[u8]>> {
-    let kept = before_context(&spec.words);
-    let room = usize::try_from(parameter_word_room(&spec.parameters, bound)).ok()?.checked_sub(kept.len())?;
-    let block = change_context(task, change.revisions.spec, &change.spec.words, questions, false, room)?;
-    Some(skein_lib::bytes::concat(&[kept, &block]))
 }
 
 /// Keep the decision's messages first, then fill its remaining room with inbox replies.

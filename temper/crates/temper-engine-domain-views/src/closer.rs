@@ -1,7 +1,8 @@
-//! Assemble a closer's facts and report from the core and forge (temper/docs/design/domain/forge/branches-closer.md, 1).
+//! Assemble a closer's facts and report from the forge and kept task contexts (temper/docs/design/domain/forge/branches-closer.md, 1).
 use alloc::boxed::Box;
 use forge::closer_words::{append_ending, branch_reason};
 use forge::routing::{append, decimal};
+use jig_domain_contract::ops::{DueReason, GoalContext};
 use jig_domain_tasks as tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
@@ -11,29 +12,28 @@ pub mod catch_up;
 
 #[derive(Debug)]
 pub struct Options {
-    pub depth: u32,
     pub close_job: bool,
     pub merge_job: bool,
     pub default_attempts: u8,
 }
 
 #[must_use]
-pub fn live_closer_delegate(tasks: &tasks::Domain, forge: &forge::Domain, row: &forge::CloserRow) -> bool {
+pub fn live_closer_delegate(forge: &forge::Domain, row: &forge::CloserRow) -> bool {
     if let Some(running) = row.closer.running {
-        match child(tasks, forge, running.change, running.step) {
+        match child(forge, running.change, running.step) {
             c::Child::Pending | c::Child::Idle { .. } => return true,
             c::Child::Done | c::Child::Outdated | c::Child::Ended { .. } => {}
         }
     }
     if let Some(task) = row.closer.landing {
-        return child(tasks, forge, task, c::Step::Land) == c::Child::Pending;
+        return child(forge, task, c::Step::Land) == c::Child::Pending;
     }
     false
 }
 
 #[must_use]
 pub fn facts(
-    tasks: &tasks::Domain,
+    task: &tasks::RunContext,
     forge: &forge::Domain,
     row: &forge::CloserRow,
     branch: Option<&[u8]>,
@@ -41,28 +41,27 @@ pub fn facts(
     report: c::ReportRead,
     options: Options,
 ) -> c::Facts {
-    let subject = subject(tasks, row.goal);
+    let subject = subject(task, row.goal);
     let mut landed = List::uncapped();
     for number in forge.change_tasks() {
         let change = forge.change(number).expect("enumerated change");
-        if original(tasks, options.depth, subject, row, change)
+        if original(forge, subject, row, change)
             && branch == Some(change.base.as_ref())
             && ending(change) == Some(forge::Ending::Landed)
         {
             landed.push(number).expect("goal tree bounds landed changes");
         }
     }
-    let task = tasks.task(row.task).expect("live closer");
-    let pending = !task.waiting_on.is_empty();
-    let released = task.due_reason == tasks::Why::Released;
+    let pending = !task.pending.is_empty();
+    let released = task.due_reason == DueReason::Released;
     let releasing_catch_up =
         if let Some(c::Hold::ClosingStep { step: c::Step::CatchUp, .. }) = &row.closer.hold { released } else { false };
     let running = match row.closer.running {
-        Some(run) => child(tasks, forge, run.change, run.step),
+        Some(run) => child(forge, run.change, run.step),
         None => c::Child::Done,
     };
     let landing_child = match row.closer.landing {
-        Some(task) => child(tasks, forge, task, c::Step::Land),
+        Some(task) => child(forge, task, c::Step::Land),
         None => c::Child::Done,
     };
     c::Facts {
@@ -80,15 +79,16 @@ pub fn facts(
         child: running,
         close_ended: ended_count(forge, row, c::Step::Close),
         land_ended: ended_count(forge, row, c::Step::Land),
-        bound: attempt_bound(tasks, forge, row.task, options.default_attempts),
+        bound: attempt_bound(forge, task.project, options.default_attempts),
         landing_child,
         released,
     }
 }
 
 #[must_use]
-pub fn subject(tasks: &tasks::Domain, task: u64) -> c::Subject {
-    if let Some(row) = tasks.task(task)
+pub fn subject(context: &tasks::RunContext, task: u64) -> c::Subject {
+    if let Some(row) = context.lineage.first()
+        && row.task == task
         && tasks::gathering::executor(row.executor)
     {
         c::Subject::Milestone(task)
@@ -97,13 +97,7 @@ pub fn subject(tasks: &tasks::Domain, task: u64) -> c::Subject {
     }
 }
 
-fn original(
-    tasks: &tasks::Domain,
-    depth: u32,
-    subject: c::Subject,
-    closer: &forge::CloserRow,
-    row: &forge::ChangeRow,
-) -> bool {
+fn original(forge: &forge::Domain, subject: c::Subject, closer: &forge::CloserRow, row: &forge::ChangeRow) -> bool {
     if closer.close_changes.contains(&row.task)
         || closer.catch_up_changes.contains(&row.task)
         || closer.superseded.contains(&row.task)
@@ -115,7 +109,15 @@ fn original(
         c::Subject::Milestone(task) => row.milestone == Some(task),
         c::Subject::Goal(task) => match row.goal {
             Some(goal) => goal == task,
-            None => tracked_ancestor(tasks, depth, tasks::Party::Task(row.task)) == Some(task),
+            None => {
+                if let Some(context) = forge.procedure_context(row.task)
+                    && let Some(goal) = &context.goal
+                {
+                    goal.task == task
+                } else {
+                    false
+                }
+            }
         },
     }
 }
@@ -156,12 +158,12 @@ fn ending(row: &forge::ChangeRow) -> Option<forge::Ending> {
         | temper_engine_domain_forge_change::State::Held { .. } => None,
     }
 }
-fn child(tasks: &tasks::Domain, forge: &forge::Domain, task: u64, step: c::Step) -> c::Child {
-    if let Some(row) = tasks.task(task) {
+fn child(forge: &forge::Domain, task: u64, step: c::Step) -> c::Child {
+    if let Some(row) = forge.procedure_context(task) {
         match &row.phase {
             tasks::Phase::Ended(_) => {}
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } if step == c::Step::Close => {
-                return close_child(tasks, forge, row);
+                return close_child(forge, row);
             }
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {
                 return c::Child::Pending;
@@ -184,9 +186,9 @@ fn child(tasks: &tasks::Domain, forge: &forge::Domain, task: u64, step: c::Step)
     }
 }
 
-fn close_child(tasks: &tasks::Domain, forge: &forge::Domain, task: &tasks::TaskRecord) -> c::Child {
+fn close_child(forge: &forge::Domain, task: &tasks::RunContext) -> c::Child {
     use temper_engine_domain_forge_change::{Cause, State};
-    let Some(row) = forge.change(task.number) else { return c::Child::Pending };
+    let Some(row) = forge.change(task.task) else { return c::Child::Pending };
     if row.close.is_none() {
         return c::Child::Pending;
     }
@@ -197,13 +199,9 @@ fn close_child(tasks: &tasks::Domain, forge: &forge::Domain, task: &tasks::TaskR
         } if **was == (State::Producing { requested: true }) => {
             // A released refusal keeps its judgement until fresh reads arrive.
             // While its task waits for work, the closer must still wake it.
-            if row.change.released == Some(*cause) {
-                idle_close(tasks, task, row)
-            } else {
-                c::Child::Idle { held: true }
-            }
+            if row.change.released == Some(*cause) { idle_close(task, row) } else { c::Child::Idle { held: true } }
         }
-        State::Producing { requested: false } => idle_close(tasks, task, row),
+        State::Producing { requested: false } => idle_close(task, row),
         State::Taking { .. }
         | State::Producing { .. }
         | State::Opening { .. }
@@ -233,26 +231,32 @@ fn close_child(tasks: &tasks::Domain, forge: &forge::Domain, task: &tasks::TaskR
     }
 }
 
-fn idle_close(tasks: &tasks::Domain, task: &tasks::TaskRecord, row: &forge::ChangeRow) -> c::Child {
-    if task.phase == tasks::Phase::Active(tasks::Active::Idle) && !live_delegate(tasks, row) {
+fn idle_close(task: &tasks::RunContext, row: &forge::ChangeRow) -> c::Child {
+    if task.phase == tasks::Phase::Active(tasks::Active::Idle) && !live_delegate(task, row) {
         c::Child::Idle { held: false }
     } else {
         c::Child::Pending
     }
 }
 
-fn live_delegate(tasks: &tasks::Domain, row: &forge::ChangeRow) -> bool {
+fn live_delegate(task: &tasks::RunContext, row: &forge::ChangeRow) -> bool {
     let Some((child, _)) = row.delegate else { return false };
-    let Some(record) = tasks.task(child) else { return false };
-    match &record.phase {
-        tasks::Phase::Ended(_) => false,
-        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => true,
+    for record in &task.delegates {
+        if record.task == child {
+            return match &record.phase {
+                tasks::Phase::Ended(_) => false,
+                tasks::Phase::Waiting
+                | tasks::Phase::Active(_)
+                | tasks::Phase::Closing(_)
+                | tasks::Phase::Held { .. } => true,
+            };
+        }
     }
+    false
 }
 
 #[must_use]
-pub fn attempt_bound(tasks: &tasks::Domain, forge: &forge::Domain, task: u64, default_attempts: u8) -> u8 {
-    let project = tasks.task(task).expect("live closer").project;
+pub fn attempt_bound(forge: &forge::Domain, project: u32, default_attempts: u8) -> u8 {
     match forge.landing_settings(project) {
         Some(landing) => landing.landing_attempts,
         None => default_attempts,
@@ -283,9 +287,8 @@ pub fn ended_count(forge: &forge::Domain, row: &forge::CloserRow, kind: c::Step)
 
 #[must_use]
 pub fn close_request(
-    tasks: &tasks::Domain,
+    task: &tasks::RunContext,
     forge: &forge::Domain,
-    depth: u32,
     closer: &forge::CloserRow,
     branch: &[u8],
 ) -> Box<[u8]> {
@@ -294,10 +297,10 @@ pub fn close_request(
     append(&mut words, &decimal(closer.goal));
     append(&mut words, b",\"changes\":[");
     let mut comma = false;
-    let subject = subject(tasks, closer.goal);
+    let subject = subject(task, closer.goal);
     for number in forge.change_tasks() {
         let row = forge.change(number).expect("enumerated change");
-        if !original(tasks, depth, subject, closer, row) || row.base.as_ref() != branch {
+        if !original(forge, subject, closer, row) || row.base.as_ref() != branch {
             continue;
         }
         let Some(ended) = ending(row) else { continue };
@@ -353,8 +356,9 @@ pub fn prepared_words(goal: u64, words: Box<[u8]>, files: &[Box<[u8]>], others: 
 }
 
 #[must_use]
-pub fn goal_run_live(tasks: &tasks::Domain, goal: u64) -> bool {
-    match tasks.task(goal).expect("live goal").phase {
+pub fn goal_run_live(goal: Option<&GoalContext>) -> bool {
+    let Some(goal) = goal else { return false };
+    match goal.phase {
         tasks::Phase::Active(tasks::Active::Claimed { .. } | tasks::Active::Running { .. }) => true,
         tasks::Phase::Active(
             tasks::Active::Idle | tasks::Active::Due | tasks::Active::Preparing | tasks::Active::BackingOff { .. },
@@ -407,14 +411,13 @@ fn why(row: &forge::ChangeRow, ending: forge::Ending) -> c::Why {
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code matches a report section without a closure")]
 pub fn report(
-    tasks: &tasks::Domain,
+    task: &tasks::RunContext,
     forge: &forge::Domain,
-    depth: u32,
     closer: &forge::CloserRow,
     words: &[u8],
     branch: Option<&[u8]>,
 ) -> c::Report {
-    let subject = subject(tasks, closer.goal);
+    let subject = subject(task, closer.goal);
     let mut landed = List::uncapped();
     let mut unlanded = List::uncapped();
     let mut selections = List::uncapped();
@@ -423,7 +426,7 @@ pub fn report(
             continue;
         }
         let row = forge.change(number).expect("enumerated change");
-        let is_original = original(tasks, depth, subject, closer, row);
+        let is_original = original(forge, subject, closer, row);
         let settlement = match subject {
             c::Subject::Goal(_) => closer.close_changes.contains(&number) || closer.catch_up_changes.contains(&number),
             c::Subject::Milestone(_) => false,
@@ -457,8 +460,8 @@ pub fn report(
         }
     }
     let concluded = match subject {
-        c::Subject::Milestone(task) => {
-            let counts = tasks.task(task).expect("live milestone").ended_delegates;
+        c::Subject::Milestone(_) => {
+            let counts = task.goal.as_ref().expect("the closer knows its milestone").ended_delegates;
             Some(c::Concluded { done: counts.done, failed: counts.failed, cancelled: counts.cancelled })
         }
         c::Subject::Goal(_) => None,
@@ -473,7 +476,7 @@ pub fn report(
         goal_left: closer.closer.goal_left.clone(),
         landing: report_landing(forge, closer, branch),
         selections: selections.into_boxed(),
-        goal_finish: if concluded.is_none() { goal_finish(tasks, closer.goal) } else { None },
+        goal_finish: if concluded.is_none() { goal_finish(task.goal.as_ref()) } else { None },
     }
 }
 
@@ -530,8 +533,8 @@ fn report_landing(forge: &forge::Domain, closer: &forge::CloserRow, branch: Opti
     }
 }
 
-fn goal_finish(tasks: &tasks::Domain, goal: u64) -> Option<c::GoalFinish> {
-    match tasks.task(goal)?.parked_result.as_ref()? {
+fn goal_finish(goal: Option<&GoalContext>) -> Option<c::GoalFinish> {
+    match goal?.parked_result.as_ref()? {
         tasks::TaskResult::Report { words }
         | tasks::TaskResult::Verdict { words, .. }
         | tasks::TaskResult::Change { words, .. }
@@ -553,7 +556,7 @@ pub fn report_hold_words(closer: &c::Closer) -> Box<[u8]> {
 
 #[must_use]
 pub fn hold_words(
-    tasks: &tasks::Domain,
+    task: &tasks::RunContext,
     forge: &forge::Domain,
     limits: &forge::Limits,
     closer: &forge::CloserRow,
@@ -562,7 +565,7 @@ pub fn hold_words(
     default_attempts: u8,
 ) -> Box<[u8]> {
     let c::Hold::ClosingStep { step, change } = hold;
-    if let Some(words) = catch_up::hold_words(tasks, forge, limits, closer, step, change, merge_job) {
+    if let Some(words) = catch_up::hold_words(task, forge, limits, closer, step, change, merge_job) {
         return words;
     }
     let mut words = List::uncapped();
@@ -592,24 +595,7 @@ pub fn hold_words(
         append(&mut words, b"; attempts ended without landing: ");
         append(&mut words, &decimal(u64::from(ended_count(forge, closer, step))));
         append(&mut words, b", the project's bound ");
-        append(&mut words, &decimal(u64::from(attempt_bound(tasks, forge, closer.task, default_attempts))));
+        append(&mut words, &decimal(u64::from(attempt_bound(forge, task.project, default_attempts))));
     }
     words.into_boxed()
-}
-
-#[must_use]
-pub fn tracked_ancestor(tasks: &tasks::Domain, depth: u32, requester: tasks::Party) -> Option<u64> {
-    let mut next = requester;
-    for _ in 0..=depth {
-        let task = match next {
-            tasks::Party::Task(task) => task,
-            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => return None,
-        };
-        let row = tasks.task(task)?;
-        if row.tracked.is_some() && !tasks::gathering::executor(row.executor) {
-            return Some(task);
-        }
-        next = row.requester;
-    }
-    None
 }

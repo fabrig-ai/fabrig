@@ -23,7 +23,7 @@ struct Replacement {
 }
 
 pub(crate) fn resume_closer_step(domain: &mut Domain, env: &Env<Limits>, journal: &mut Decision, task: u64) {
-    if let Some(context) = domain.engine.core().tasks.run_context(task) {
+    if let Some(context) = domain.forge.procedure_context(task).cloned() {
         start_closer_step(domain, env, journal, &context);
     }
 }
@@ -39,7 +39,7 @@ pub(crate) fn start_closer_step(
         return;
     }
     let task = context.task;
-    let Some((_, _, procedure_step)) = domain.engine.core().tasks.procedure_due(task) else { return };
+    let Some((_, _, procedure_step)) = domain.forge.offered_step(task) else { return };
     let goal = match context.requester {
         tasks::Party::Task(goal) => goal,
         tasks::Party::Person(_) | tasks::Party::Deployment { .. } => {
@@ -47,8 +47,7 @@ pub(crate) fn start_closer_step(
             return;
         }
     };
-    let Some(goal_record) = domain.engine.core().tasks.task(goal) else { return };
-    let goal_words = goal_record.spec.words.clone();
+    let Some(goal_record) = context.lineage.first() else { return };
     let bound = match goal_record.contract {
         tasks::Contract::Report { words } => words,
         tasks::Contract::Job { .. }
@@ -95,10 +94,10 @@ pub(crate) fn start_closer_step(
         submit(domain, env, row, decision, None);
         return;
     }
-    let branch = match goal_branch(domain, env, goal, &repository) {
+    let branch = match goal_branch(domain, env, goal, context.root, &repository) {
         Some((branch, name)) => {
             if domain.forge.goal_branch_waiting(&name) {
-                let wait = if view::live_closer_delegate(domain.tasks(), &domain.forge, &row) {
+                let wait = if view::live_closer_delegate(&domain.forge, &row) {
                     forge::CloserPark::DelegateOrHeld
                 } else {
                     forge::CloserPark::Making(name)
@@ -110,6 +109,8 @@ pub(crate) fn start_closer_step(
         }
         None => None,
     };
+    let Some(goal_context) = &context.goal else { return };
+    let goal_words = goal_context.words.clone();
     let landing_check = match domain.forge.closer_checked(task, procedure_step) {
         Some(Ok(landing)) => Some(landing.clone()),
         Some(Err(_)) => {
@@ -118,7 +119,7 @@ pub(crate) fn start_closer_step(
         }
         None => None,
     };
-    let dependencies = domain.engine.core().tasks.task(task).expect("due closer").dependencies.len();
+    let dependencies = context.dependencies.len();
     let at = goal_report::At { step: procedure_step, dependencies };
     let observation = if tasks::gathering::executor(goal_record.executor) {
         c::ReportRead::Read(c::ReportFields::empty())
@@ -127,14 +128,13 @@ pub(crate) fn start_closer_step(
         observation
     };
     let facts = view::facts(
-        domain.tasks(),
+        context,
         &domain.forge,
         &row,
         branch.as_deref(),
         landing_check,
         observation,
         view::Options {
-            depth: domain.limits.tasks.depth,
             close_job: domain.config.close_kind.is_some(),
             merge_job: domain.config.merge_kind.is_some(),
             default_attempts: crate::LANDING_ATTEMPTS,
@@ -161,7 +161,7 @@ pub(crate) fn start_closer_step(
         }
         c::Decision::Check => {
             row.closer = stepped.closer;
-            let base = match landing(domain, env, goal, &repository) {
+            let base = match landing(domain, env, context, goal, &repository, branch.as_deref()) {
                 Ok(landing) => landing.base,
                 Err(why) => {
                     let words = match why {
@@ -231,7 +231,7 @@ pub(crate) fn start_closer_step(
                     if supersedes.is_none() && (row.closer.running.is_none() || retrying_catch_up) {
                         row.closer.retry = Some(kind);
                     }
-                    let decision = if short.is_spend() && view::goal_run_live(domain.tasks(), goal) {
+                    let decision = if short.is_spend() && view::goal_run_live(Some(goal_context)) {
                         ProcedureStep::new(StepEnd::Wait)
                     } else {
                         super::holds::decision(domain, env, task, short_words(short))
@@ -266,7 +266,7 @@ pub(crate) fn start_closer_step(
                     domain,
                     None,
                     view::hold_words(
-                        domain.tasks(),
+                        context,
                         &domain.forge,
                         &env.limits.forge,
                         &row,
@@ -299,14 +299,7 @@ pub(crate) fn start_closer_step(
                 )
                 | None => None,
             };
-            let mut report = view::report(
-                domain.tasks(),
-                &domain.forge,
-                domain.limits.tasks.depth,
-                &row,
-                &goal_words,
-                branch.as_deref(),
-            );
+            let mut report = view::report(context, &domain.forge, &row, &goal_words, branch.as_deref());
             if keep.is_some() {
                 report.landing = c::Landing::OnlyPlan;
             }
@@ -376,7 +369,7 @@ fn submit_replacing(
     replacement: Option<Replacement>,
 ) {
     let task = row.task;
-    let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return };
+    let Some((connector, code, step)) = domain.forge.offered_step(task) else { return };
     goal_report::submitted(domain, task);
     let previous = row.relay.clone();
     let (asked, more) = relay::apply(domain, env, &mut row, &mut decision);
@@ -399,9 +392,9 @@ fn goal_branch(
     domain: &Domain,
     env: &Env<Limits>,
     goal: u64,
+    root: u64,
     repository: &forge::Repository,
 ) -> Option<(Box<[u8]>, forge::Name)> {
-    let root = domain.engine.core().tasks.root(goal)?;
     let branch = super::tree_branch(repository, root, b'g', goal, None, env.limits.forge.name_bytes)?;
     let name = forge::Name {
         forge: repository.provider.forge,
@@ -414,11 +407,11 @@ fn goal_branch(
 /// A milestone's closer relays questions on every step, regardless of the project's default.
 pub(super) fn milestone_step(domain: &Domain, requester: tasks::Party) -> bool {
     let tasks::Party::Task(closer) = requester else { return false };
-    let Some(row) = domain.tasks().task(closer) else { return false };
+    let Some(row) = domain.forge.procedure_context(closer) else { return false };
     let tasks::Party::Task(holder) = row.requester else { return false };
     row.executor
         == tasks::Executor::Procedure { connector: domain.config.forge_connector, code: super::GOAL_CLOSER_CODE }
-        && view::subject(domain.tasks(), holder) == c::Subject::Milestone(holder)
+        && view::subject(row, holder) == c::Subject::Milestone(holder)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -529,7 +522,7 @@ fn change_tasks(given: u32, room: u32, bound: u8, ended: u32) -> u32 {
     reason = "the step uses the resolved destination and the goal's latest landed work"
 )]
 fn delegate(
-    domain: &Domain,
+    domain: &mut Domain,
     env: &Env<Limits>,
     row: &forge::CloserRow,
     repository: &forge::Repository,
@@ -538,8 +531,8 @@ fn delegate(
     step: c::Step,
     facts: &c::Facts,
 ) -> Result<super::super::Delegate, Short> {
-    let context = domain.engine.core().tasks.delegation(row.task).ok_or(Short::Terms)?;
-    let goal = domain.engine.core().tasks.delegation(row.goal).ok_or(Short::Terms)?;
+    let context = domain.forge.procedure_context(row.task).cloned().ok_or(Short::Terms)?;
+    let goal = context.goal.as_ref().ok_or(Short::Terms)?;
     let room = context.tasks_left.min(goal.tasks_left);
     if room < 2 {
         return Err(Short::Tasks { left: room });
@@ -554,10 +547,10 @@ fn delegate(
         .saturating_sub(context.numbers.spent_below)
         .saturating_sub(context.numbers.reserved);
     let spend = available.checked_div(2).expect("nonzero divisor");
-    let minimum = domain.engine.core().authority.rules().minimum_run_spend;
+    let minimum = domain.forge_charters.rules.minimum_run_spend;
     let origin =
         super::ChangeOrigin { authority: context.authority.clone(), tasks_left: context.tasks_left, source: None };
-    let subject = view::subject(domain.tasks(), row.goal);
+    let subject = view::subject(&context, row.goal);
     let (kind, draft) = match step {
         c::Step::Close => {
             let mut words = List::uncapped();
@@ -570,7 +563,7 @@ fn delegate(
             (c::Step::Close, super::chat_change(domain, env, &origin, &change, repository, branch.into(), None, spend))
         }
         c::Step::Land => {
-            let landing = landing(domain, env, row.goal, repository).or(Err(Short::Terms))?;
+            let landing = landing(domain, env, &context, row.goal, repository, Some(branch)).or(Err(Short::Terms))?;
             let words = match subject {
                 c::Subject::Milestone(_) => c::first_line(goal_words).into(),
                 c::Subject::Goal(_) => landing_words(goal_words),
@@ -585,8 +578,17 @@ fn delegate(
                 }
             };
             let change = questions_up(words);
-            let draft =
-                super::build_change(domain, env, &origin, &change, repository, landing.base, head, landing.text, spend);
+            let draft = super::build_change(
+                domain,
+                env,
+                &origin,
+                &change,
+                repository,
+                landing.base,
+                head,
+                landing.text.as_deref(),
+                spend,
+            );
             (c::Step::Land, draft)
         }
         c::Step::CatchUp => {
@@ -601,7 +603,7 @@ fn delegate(
     let (bound, ended) = match kind {
         c::Step::CatchUp => (1, 0),
         c::Step::Close | c::Step::Land => (
-            view::attempt_bound(domain.tasks(), &domain.forge, row.task, crate::LANDING_ATTEMPTS),
+            view::attempt_bound(&domain.forge, context.project, crate::LANDING_ATTEMPTS),
             view::ended_count(&domain.forge, row, kind),
         ),
     };
@@ -622,7 +624,7 @@ fn delegate(
         }
         let request = match view::catch_up::reclose_request(&domain.forge, row, &facts.landed) {
             Some(request) => request.into(),
-            None => view::close_request(domain.tasks(), &domain.forge, domain.limits.tasks.depth, row, branch),
+            None => view::close_request(&context, &domain.forge, row, branch),
         };
         expanded.push(tasks::Parameter::Bytes { name: 17, value: request }).expect("uncapped parameter list");
         delegate.spec.parameters = expanded.into_boxed();
@@ -630,22 +632,44 @@ fn delegate(
     Ok(delegate)
 }
 
-struct BranchLanding<'a> {
+struct BranchLanding {
     base: Box<[u8]>,
-    text: Option<&'a [u8]>,
+    text: Option<Box<[u8]>>,
 }
 
 /// The goal owns the branch and its recipe. The closer itself is off the way's edges.
-fn landing<'a>(
-    domain: &'a Domain,
+fn landing(
+    domain: &Domain,
     env: &Env<Limits>,
+    context: &tasks::RunContext,
     goal: u64,
     repository: &forge::Repository,
-) -> Result<BranchLanding<'a>, super::ChangeRefused> {
-    let row = domain.tasks().task(goal).ok_or(super::ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
-    if let Some(text) = super::work_change::held_recipe(domain, row) {
-        let base = super::work_change::held_destination(domain, env, row, repository, text)?;
-        Ok(BranchLanding { base, text: Some(text) })
+    branch: Option<&[u8]>,
+) -> Result<BranchLanding, super::ChangeRefused> {
+    const INVALID: super::ChangeRefused = super::ChangeRefused::Refusal(tasks::Refusal::Unknown);
+    let ancestor = context.lineage.first().ok_or(INVALID)?;
+    let Some(binding) = &ancestor.work else {
+        return Ok(BranchLanding { base: repository.landing.clone(), text: None });
+    };
+    let Some(recipe) = binding.recipe.as_deref() else {
+        return Ok(BranchLanding { base: repository.landing.clone(), text: None });
+    };
+    let Some(branch) = branch else { return Err(INVALID) };
+    let Some(what) = super::branch_what(branch, env.limits.forge.name_bytes) else {
+        return Err(INVALID);
+    };
+    let name = forge::Name { forge: repository.provider.forge, repository: repository.provider.repository, what };
+    let holder = super::work_change::branch_holder(domain, env, &name).ok_or(INVALID)?;
+    if holder.task != goal {
+        return Err(INVALID);
+    }
+    if let Some(recipes) = &holder.recipes
+        && let Some(recipe) = recipes.named(recipe)
+        && let Some(text) =
+            super::work_change::change_text(&recipe.parameters, temper_engine_domain_ways::RECIPE_CHANGE)
+    {
+        let base = super::work_change::held_destination(domain, env, holder, repository, text)?;
+        Ok(BranchLanding { base, text: Some(text.into()) })
     } else {
         Ok(BranchLanding { base: repository.landing.clone(), text: None })
     }
@@ -657,7 +681,13 @@ fn questions_up(words: Box<[u8]>) -> crate::ChangeCall {
     change
 }
 
-pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, child: Option<u64>) {
+pub(crate) fn made(
+    domain: &mut Domain,
+    task: u64,
+    step: u64,
+    child: Option<u64>,
+    credits: &[jig_domain_contract::ops::QuestionContext],
+) {
     let mut pending = domain.closer_steps.remove(&(task, step));
     let Some(mut row) = domain.forge.closer(task).cloned() else { return };
     if let Some(pending) = &mut pending
@@ -710,9 +740,8 @@ pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, child: Option<u64>
     }
     let Some(mut pending) = pending else { return };
     if pending.asked {
-        let record = domain.engine.core().tasks.task(task).expect("admitted closer step");
         let mut number = None;
-        for credit in &record.questions {
+        for credit in credits {
             if credit.asked == tasks::Party::Task(row.goal) {
                 number = Some(credit.number);
                 break;
@@ -729,7 +758,7 @@ pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, child: Option<u64>
 }
 
 pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> bool {
-    let Some((connector, code, _)) = domain.engine.core().tasks.procedure_due(task) else { return false };
+    let Some((connector, code, _)) = domain.forge.offered_step(task) else { return false };
     if connector != domain.config.forge_connector || code != super::GOAL_CLOSER_CODE {
         return false;
     }
@@ -753,10 +782,10 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> b
                 row.done = false;
                 domain.work.push(Work::Forge(forge::Event::Closer { row }));
             }
-            if let Some(record) = domain.engine.core().tasks.task(task)
-                && !record.waiting_on.is_empty()
+            if let Some(record) = domain.forge.procedure_context(task)
+                && !record.pending.is_empty()
             {
-                let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return true };
+                let Some((connector, code, step)) = domain.forge.offered_step(task) else { return true };
                 domain.work.push(super::super::procedure_step(
                     connector,
                     task,
