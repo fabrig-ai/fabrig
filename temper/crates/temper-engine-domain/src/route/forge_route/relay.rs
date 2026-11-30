@@ -401,7 +401,11 @@ pub(crate) fn refused(
     relayed.questions = change::Questions { open, waiting, answered, replies, ..row.questions.clone() };
     relayed.acts = Box::new([]);
     relayed.more = false;
-    let mut decision = holds::decision_as(domain, env, task, tasks::Hold::EffectFailed, words.clone());
+    // Keep the refusal on the hold without sending it as an ordinary message.
+    let mut decision = ProcedureStep::new(StepEnd::HoldFrom {
+        why: tasks::Hold::EffectFailed,
+        source: Box::new(holds::source(domain, None, words.clone())),
+    });
     decision.notices = match notice {
         Some(notice) => Box::new([notice]),
         None => Box::new([]),
