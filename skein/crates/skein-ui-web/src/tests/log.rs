@@ -309,6 +309,7 @@ fn reports() -> Vec<Report> {
         Report::StreamPiece { bytes: b"a\0\n".as_slice().into() },
         Report::StreamPiece { bytes: Box::from([]) },
         Report::StreamEnded,
+        Report::StreamLetGo,
     ]
 }
 
@@ -369,7 +370,7 @@ fn every_report_has_the_designs_text() {
     let reports = concat!(
         "answered id=4294967295 status=65535 body=+/8= header=YWdl:MTIz\n",
         "answered id=0 status=0 body=\n",
-        "failed id=7\nopened\nrefused status=403\npiece bytes=YQAK\npiece bytes=\nended\n"
+        "failed id=7\nopened\nrefused status=403\npiece bytes=YQAK\npiece bytes=\nended\nlet-go\n"
     );
     let mut digest = sha256::Sha256::new();
     digest.update(&sha256::digest(reports.as_bytes()));

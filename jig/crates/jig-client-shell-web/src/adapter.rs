@@ -170,7 +170,8 @@ pub fn read_on_exchange(report: &fetch::Report) -> Option<u32> {
         | fetch::Report::StreamOpened
         | fetch::Report::StreamRefused { .. }
         | fetch::Report::StreamPiece { .. }
-        | fetch::Report::StreamEnded => None,
+        | fetch::Report::StreamEnded
+        | fetch::Report::StreamLetGo => None,
     }
 }
 
@@ -187,7 +188,7 @@ pub fn fetched(report: fetch::Report) -> Heard {
         fetch::Report::StreamOpened => Heard::StreamOpened,
         fetch::Report::StreamRefused { status } => Heard::StreamRefused { status },
         fetch::Report::StreamPiece { bytes } => Heard::Piece { bytes },
-        fetch::Report::StreamEnded => Heard::StreamEnded,
+        fetch::Report::StreamEnded | fetch::Report::StreamLetGo => Heard::StreamEnded,
     }
 }
 #[must_use]

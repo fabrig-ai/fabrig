@@ -2,7 +2,7 @@
 use skein_lib::{Queue, Token};
 use skein_ui::{Act, Binding, Builder, NodeId, Owner, Role, Run, View};
 use skein_ui_web::{
-    Look, fetch,
+    Look, fetch, hidden,
     inbox::Inbox,
     mapping::Primary,
     page::{Page, web::Dom},
@@ -16,6 +16,7 @@ enum Report {
     Start,
     Act(NodeId, Act),
     Fetched,
+    Visibility(hidden::Report),
 }
 
 pub(super) fn start(mount: web_sys::Element, primary: Primary) {
@@ -28,11 +29,12 @@ pub(super) fn start(mount: web_sys::Element, primary: Primary) {
     )));
     let inbox = Inbox::new();
     let fetch = fetch::web::Fetch::new(1, Rc::clone(&inbox), |_| Report::Fetched);
-    let mut platform = platform::Browser::new(fetch);
+    let mut platform = platform::Browser::new(fetch).with_visibility(Report::Visibility);
     let dom = Dom::new(mount, &page, &inbox, Report::Act, &[]);
     let mut view = View::new(&limits);
     let mut patches = Queue::with_capacity(limits.patches);
     let mut revision = 0;
+    let mut background = false;
     let mut status = b"Ready".as_slice();
     let at_start = web_sys::window().expect("window").location().search().expect("page query") == "?at-start";
     inbox.start(Box::new(move |inbox| {
@@ -59,10 +61,17 @@ pub(super) fn start(mount: web_sys::Element, primary: Primary) {
                     }
                 }
                 Report::Fetched => false,
+                Report::Visibility(report) => {
+                    background = report == hidden::Report::Hidden;
+                    false
+                }
             };
             if open {
                 status = if platform.open_tab("Opening the page…".as_bytes()) { b"Opened" } else { b"Refused" };
             }
+        }
+        if background {
+            return;
         }
         let mut builder = view.builder();
         build(&mut builder, status);

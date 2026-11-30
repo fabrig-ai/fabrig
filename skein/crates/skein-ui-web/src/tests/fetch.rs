@@ -54,6 +54,23 @@ fn an_old_streams_end_cannot_end_its_replacement() {
 }
 
 #[test]
+fn letting_go_retires_the_stream_without_reporting_ended() {
+    let mut fetch = Fetch::new(1);
+    let ticket = fetch.open_stream(2);
+    assert_eq!(fetch.let_go_stream(), Some(Report::StreamLetGo));
+    assert_eq!(fetch.end_stream(ticket), None);
+    assert_eq!(fetch.let_go_stream(), None);
+}
+
+#[test]
+fn closing_the_stream_reports_ended_only_once() {
+    let mut fetch = Fetch::new(1);
+    let ticket = fetch.open_stream(2);
+    assert_eq!(fetch.end_stream(ticket), Some(Report::StreamEnded));
+    assert_eq!(fetch.end_stream(ticket), None);
+}
+
+#[test]
 fn a_stream_refused_reports_its_status_then_reads_its_bounded_body() {
     let mut fetch = crate::fetch::Fetch::new(1);
     let ticket = fetch.open_stream(2);
