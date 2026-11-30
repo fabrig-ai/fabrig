@@ -150,7 +150,7 @@ fn a_denied_call_at_devs_layout_reads_the_ceiling_finding_without_an_executor() 
     };
     let limits = fixtures::codec_limits();
     let bytes = codec::core::encode(&row(Some(Executor::Charter(19).contract())), &limits).unwrap();
-    let old_bytes = at_dev(family, "Row", Some("call"), &bytes);
+    let old_bytes = at_dev(Mode::Read, family, "Row", Some("call"), &bytes);
     let old = schema::parse(CORE_SCHEMA.as_bytes()).unwrap();
     let current = schema::parse(family.current.as_bytes()).unwrap();
     let plan = Plan::derive(
