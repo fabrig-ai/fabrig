@@ -770,7 +770,7 @@ fn home_away_deliveries_draw_the_mock_words_and_off_span() {
         (
             "home-away",
             4,
-            "57 changes landed. Four things were decided for you.",
+            "57 pieces of work landed. Four things were decided for you.",
             "While you were away · Mon 23:10 to now",
             4,
             false,
@@ -779,7 +779,7 @@ fn home_away_deliveries_draw_the_mock_words_and_off_span() {
         (
             "home-away-one",
             1,
-            "57 changes landed. One thing was decided for you.",
+            "57 pieces of work landed. One thing was decided for you.",
             "While you were away · Mon 23:10 to 08:03",
             0,
             true,
@@ -788,7 +788,7 @@ fn home_away_deliveries_draw_the_mock_words_and_off_span() {
         (
             "home-away-overturned",
             4,
-            "57 changes landed. Four things were decided for you.",
+            "57 pieces of work landed. Four things were decided for you.",
             "While you were away · Mon 23:10 to now",
             2,
             true,

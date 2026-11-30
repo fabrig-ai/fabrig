@@ -133,6 +133,9 @@ This document holds landing keys, receipts and proof, split from [`landing.md`](
   is read afresh (`Read::Run`), and each of its jobs not completed by
   skein's `Read::JobState` (skein's `forge/job-state.md`), only then,
   so the hold names why each waits; the words live in the hold alone.
+  The run's wait ends at its bound, and the fresh reads are a wait of
+  their own, bounded as a change's step reads are (`forge/change/stalls.md`,
+  1) and held past that bound naming the read.
 - **Its status:** `temper/gate/<name>` on the candidate, pending once
   dispatched, then the receipt's verdict (`landing.md`, section 10).
 

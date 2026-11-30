@@ -727,7 +727,7 @@ pub enum Event {
     StepRefused {
         task: u64,
         step: u64,
-        why: StepRefusal,
+        why: StepRejected,
     },
     /// Serve an ephemeral read.
     Read {
@@ -1175,7 +1175,7 @@ pub enum Request {
 
 /// Why the core refused a procedure step.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum StepRefusal {
+pub enum StepRejected {
     Kept { pending: Box<[u64]> },
     Moved { revision: u64 },
     Refused,

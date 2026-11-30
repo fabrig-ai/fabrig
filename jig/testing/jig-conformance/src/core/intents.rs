@@ -2,7 +2,7 @@
 use super::{core, people, r, tasks};
 use jig_domain_contract::ops;
 #[path = "named.rs"]
-mod named;
+pub(super) mod named;
 use skein_lib::Token;
 use std::collections::{BTreeMap, BTreeSet};
 

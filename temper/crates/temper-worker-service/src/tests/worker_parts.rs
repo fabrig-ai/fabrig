@@ -396,7 +396,16 @@ fn lazy_fetch_routing_selects_the_repository_owners_identity() {
     };
     for op in [
         git::Op::CheckOut { keep_ignored: false, at: at.clone(), commit, clean: true, identity: 3, account: Some(22) },
-        git::Op::Merge { at, theirs: commit, trees: None, identity: 3, account: Some(22) },
+        git::Op::Merge { at: at.clone(), theirs: commit, trees: None, identity: 3, account: Some(22) },
+        git::Op::ProjectHead {
+            at,
+            tip: commit,
+            source: commit,
+            base: commit,
+            title: b"Prepare landing".as_slice().into(),
+            identity: 3,
+            account: Some(22),
+        },
     ] {
         assert_eq!(crate::worker_git::identity(&op), Some(3));
         let selected = crate::worker_git::pick(Some(&value), &op).expect("owner selected").expect("identity value");

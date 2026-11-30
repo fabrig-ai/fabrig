@@ -2,7 +2,7 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use super::{Box, Decision, Domain, Env, Limits, List, ProcedureStep, StepEnd, Work, append, forge, tasks};
 use forge::closer_words::{append_ending, branch_reason};
-use jig_domain_core::StepCancel;
+use jig_domain_contract::ops::{Op, Why};
 use temper_engine_domain_forge_closer as c;
 mod catch_up;
 pub(crate) mod goal_report;
@@ -166,7 +166,7 @@ pub(crate) fn start_closer_step(
         }
         c::Decision::SkipClose { change } => {
             let mut decision = ProcedureStep::new(StepEnd::Wait);
-            decision.cancels = Box::new([supersede(env, change, &row.closer, &facts.landed)]);
+            super::append_ops(&mut decision, Box::new([supersede(env, change, &row.closer, &facts.landed)]));
             replacement = Some(Replacement { change, landed: facts.landed });
             (decision, None)
         }
@@ -214,9 +214,9 @@ pub(crate) fn start_closer_step(
                 }
             };
             let mut decision = ProcedureStep::new(StepEnd::Wait);
-            decision.batch = Box::new([delegate]);
+            super::append_ops(&mut decision, Box::new([super::create(delegate)]));
             if let Some(change) = supersedes {
-                decision.cancels = Box::new([supersede(env, change, &row.closer, &facts.landed)]);
+                super::append_ops(&mut decision, Box::new([supersede(env, change, &row.closer, &facts.landed)]));
                 replacement = Some(Replacement { change, landed: facts.landed });
             } else {
                 row.making = Some(kind);
@@ -304,7 +304,7 @@ fn live_closer_delegate(domain: &Domain, row: &forge::CloserRow) -> bool {
     false
 }
 
-fn supersede(env: &Env<Limits>, change: u64, closer: &c::Closer, landed: &[u64]) -> StepCancel {
+fn supersede(env: &Env<Limits>, change: u64, closer: &c::Closer, landed: &[u64]) -> Op {
     let previous = closer.closed.as_deref().unwrap_or(&[]);
     let mut reason = List::uncapped();
     append(&mut reason, b"superseded by the goal's new work: changes ");
@@ -321,7 +321,7 @@ fn supersede(env: &Env<Limits>, change: u64, closer: &c::Closer, landed: &[u64])
     }
     append(&mut reason, b" landed into its branch");
     let reason = forge::text::fit(reason.as_slice(), skein_lib::usize_of(env.limits.tasks.result_bytes), b"...");
-    StepCancel { task: change, reason, grace: None }
+    Op::Cancel { task: change, reason, grace: None }
 }
 
 fn facts(
@@ -410,7 +410,7 @@ fn submit_replacing(
         .closer_steps
         .insert((task, step), Pending { relay, asked, more, replacement })
         .expect("one pending step per closer");
-    domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+    domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
 }
 
 fn goal_branch(
@@ -1182,15 +1182,21 @@ pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, child: Option<u64>
     }
 }
 
-pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &jig_domain_core::StepRefusal) -> bool {
+pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> bool {
     let Some((connector, code, _)) = domain.engine.core().tasks.procedure_due(task) else { return false };
     if connector != domain.config.forge_connector || code != super::GOAL_CLOSER_CODE {
         return false;
     }
     domain.closer_steps.remove(&(task, step));
     match why {
-        jig_domain_core::StepRefusal::Moved { .. } => false,
-        jig_domain_core::StepRefusal::Denied { .. } | jig_domain_core::StepRefusal::Refused(_) => {
+        Why::Moved { .. } => false,
+        Why::Denied { .. }
+        | Why::Problem(_)
+        | Why::Refusal(_)
+        | Why::Note(_)
+        | Why::HoldOwner { .. }
+        | Why::Again { .. }
+        | Why::Unavailable => {
             if let Some(mut row) = domain.forge.closer(task).cloned() {
                 if row.making == Some(c::Step::Close) {
                     row.closer.closed = None;
@@ -1205,13 +1211,13 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &jig_domai
                 && !record.waiting_on.is_empty()
             {
                 let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return true };
-                domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep {
+                domain.work.push(super::super::procedure_step(
+                    connector,
                     task,
                     step,
-                    connector,
                     code,
-                    decision: ProcedureStep::new(StepEnd::Wait),
-                }));
+                    ProcedureStep::new(StepEnd::Wait),
+                ));
                 return true;
             }
             super::holds::hold(domain, task, b"the goal closer's next change was refused");

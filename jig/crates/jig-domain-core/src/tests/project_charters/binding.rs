@@ -228,7 +228,12 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Request> {
                     task: PARENT,
                     step: step_number,
                     code: 1,
-                    decision: ProcedureStep { batch, ..ProcedureStep::new(StepEnd::Wait) },
+                    decision: ProcedureStep {
+                        ops: Box::new([jig_domain_contract::ops::Op::Create {
+                            batch: jig_domain_contract::ops::Batch::Tasks(batch),
+                        }]),
+                        ..ProcedureStep::new(StepEnd::Wait)
+                    },
                 }),
             )
         }
@@ -603,7 +608,12 @@ fn expect_refused(core: &Core, requests: &Queue<Request>, path: Path) {
             }
         }
         if let Request::Ask {
-            ask: Ask::Connector(contract::Ask::Procedures(ProcedureRefused { why: StepRefusal::Refused(problem), .. })),
+            ask:
+                Ask::Connector(contract::Ask::Procedures(ProcedureRefused {
+                    why:
+                        jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(problem) },
+                    ..
+                })),
             ..
         } = request
             && path == Path::Procedure

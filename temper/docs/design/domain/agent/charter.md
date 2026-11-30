@@ -299,24 +299,28 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
     it, and each option in one line; commits, figures and task or pull
     numbers go in its why." So the option `took` names reads as one line.
   - **A goal's report headline** (`agents.md`, 3, *A goal's report*):
-    one line for a person saying plainly, in the work's own terms, what
-    the goal has done and what's left. It names no task, change or pull
+    one line for a person saying plainly what the work does for the
+    project, what the goal has done and what's left, not which suite or
+    tier failed: a red, a gate or a repair is said by what it holds up.
+    It names no task, change or pull
     request by number, no draft or milestone code (P1, R1), no branch
     (g), and none of the words of how goals run: change, cut, wave,
     delivery, landing, repair, spec. A count is a person's; a number
     they would have to look up is the body's, and so is the plan's
     vocabulary. Charter 5's report note (its `goal` file) says "a
-    one-line headline for a person of what's done and what's left, in
-    the work's own terms, with no task, change or pull numbers, codes
-    (P1), branch (g) or words of how goals run (change, cut, wave,
-    delivery, landing, repair, spec): "Three of the four parts are done;
-    the page part is still being built."", and its designer's last words leave the headline to that
+    one-line headline for a person of what the work does for the
+    project, what's done and left, not which suite or tier failed, with
+    no task, change or pull numbers, codes (P1), branch (g) or words of
+    how goals run (change, cut, wave, delivery, landing, repair, spec):
+    "Sign-in works; the page is next."", no longer than the words it
+    replaced, and its designer's last words leave the headline to that
     note, keeping its brief within the receiving bounds. Charter 1's
     goal paragraph says it in fewer words: "a one-line headline for the
-    person saying, in the work's own terms, what the goal has done and
-    what's left, naming no task, change or pull request by number, no
-    draft code or branch, and none of the words of how goals run, as
-    "Most of it is in; the last two parts are being built."". Each
+    person saying what the work does for the project, what the goal has
+    done and what's left, not which suite or tier failed, naming no
+    task, change or pull request by number, no draft code or branch, and
+    none of the words of how goals run, as "Most of it is in; the last
+    two parts are being built."". Each
     replaces the sentence it had, so each charter's first wake keeps
     its room (section 1). Charter 5's brief is the largest the room
     admits, so its `goal` file gives up what its tools or other lines
@@ -328,11 +332,14 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
     no longer than it was.
   - **A project's brief,** charter 9's, the lines at the top of Home
     (`../forge/attention.md`, 3): one sentence of at most 25 words on
-    what landed, then at most two plain sentences, 70 words in all, so
-    the 200- and 600-byte fits that save it never cut it mid-word. It
-    names work by what it does, a goal by its milestone where it has
-    one, with no codes from titles (K3), no wire or protocol versions,
-    and none of the words of how goals run, "delegates" among them. It
+    what moved for the person, then at most two plain sentences, 70
+    words in all, so the 200- and 600-byte fits that save it never cut
+    it mid-word. It says no count the page's headline says, names at
+    most three landings into main, by what they did for the project and
+    never by their titles, names work by what it does, a goal by its
+    milestone where it has one, with no codes from titles (K3), kinds'
+    codes, UTC times or wire or protocol versions, and none of the words
+    of how goals run, "delegates" among them. It
     says someone is waited on only where its facts show a question open
     now: a goal's and a role's line count the questions they have open
     to a person, so a role's Now still saying it waits on its person,

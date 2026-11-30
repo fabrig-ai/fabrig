@@ -1,6 +1,6 @@
 use jig_domain_tasks::{
     self as tasks, Active, Amendment, Ending, Event, Executor, Hold, HoldKind, Holding, MessageKind, Name, Party,
-    Phase, ProcedureDecision, ProcedureEnd, Release, ResourceKind, Taken, TaskResult, WakePolicy, WakeRule,
+    Phase, ProcedureDecision, Release, ResourceKind, StepEnd, Taken, TaskResult, WakePolicy, WakeRule,
 };
 use jig_tasks_world::{LIMITS, PERSON_PARTY as AMENDER, Reply, World, done, response, task};
 use skein_lib::Duration;
@@ -72,7 +72,7 @@ fn met(world: &World, dependency: u64, removed: bool, from: Party, hits: u32) {
     assert!(notice.number > 0);
 }
 
-fn procedure(world: &mut World, end: ProcedureEnd) {
+fn procedure(world: &mut World, end: StepEnd) {
     let read = world.contexts[&KEPT].inbox.last().map(|word| word.number);
     let step = world.record(KEPT).attempt + 1;
     assert_eq!(
@@ -158,16 +158,16 @@ fn a_kept_procedure_wakes_on_met_steps_with_no_pending_and_can_end_done() {
     kept.executor = Executor::Procedure { connector: 1, code: 1 };
     kept.wake = quiet();
     world.make(AMENDER, vec![kept, task(DEPENDENCY, &[])]);
-    procedure(&mut world, ProcedureEnd::Wait);
+    procedure(&mut world, StepEnd::Wait);
     amend(&mut world, &[DEPENDENCY]);
     assert_eq!(world.contexts[&KEPT].pending.as_ref(), [DEPENDENCY]);
-    procedure(&mut world, ProcedureEnd::Wait);
+    procedure(&mut world, StepEnd::Wait);
     world.activations.remove(&KEPT);
     done(&mut world, DEPENDENCY);
     met(&world, DEPENDENCY, false, Party::Task(DEPENDENCY), 1);
     assert!(world.activations.contains(&KEPT));
     assert!(world.contexts[&KEPT].pending.is_empty());
-    procedure(&mut world, ProcedureEnd::Result(TaskResult::Report { words: Box::new([7]) }));
+    procedure(&mut world, StepEnd::Result(TaskResult::Report { words: Box::new([7]) }));
     world.settle(KEPT);
     assert!(matches!(world.results[&KEPT], Ending::Done(_)));
 }

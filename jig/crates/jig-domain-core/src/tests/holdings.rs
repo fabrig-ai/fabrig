@@ -423,7 +423,12 @@ fn refused_procedure(refused: Option<HoldingsRefusal>, expected: tasks::Problem)
             task: OWNER,
             step: step_number,
             code: 1,
-            decision: ProcedureStep { batch, ..ProcedureStep::new(StepEnd::Wait) },
+            decision: ProcedureStep {
+                ops: Box::new([jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::Tasks(batch),
+                }]),
+                ..ProcedureStep::new(StepEnd::Wait)
+            },
         }),
     );
     let mut asks = 0_u32;
@@ -460,7 +465,10 @@ fn refused_procedure(refused: Option<HoldingsRefusal>, expected: tasks::Problem)
             assert!(refusal.replace(why).is_none(), "one step refusal");
         }
     }
-    assert_eq!(refusal, Some(StepRefusal::Refused(expected)));
+    assert_eq!(
+        refusal,
+        Some(jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(expected) })
+    );
     assert!(core.tasks.task(CHILD).is_none());
     assert!(core.tasks.task(OWNER).unwrap().delegates.is_empty());
 }

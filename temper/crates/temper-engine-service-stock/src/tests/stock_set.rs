@@ -280,7 +280,7 @@ fn the_goals_report_headline_says_whats_done_and_left_for_a_person() {
         .split("\n\n")
         .find(|paragraph| paragraph.starts_with("**Your report note:**"))
         .expect("goal report note");
-    assert!(report.contains("a one-line headline for a person of what's done and what's left, in the work's own terms, with no task, change or pull numbers, codes (P1), branch (g) or words of how goals run (change, cut, wave, delivery, landing, repair, spec): \"Three of the four parts are done; the page part is still being built.\""));
+    assert!(report.contains("a one-line headline for a person of what the work does for the project, what's done and left, not which suite or tier failed, with no task, change or pull numbers, codes (P1), branch (g) or words of how goals run (change, cut, wave, delivery, landing, repair, spec): \"Sign-in works; the page is next.\""));
     assert!(!report.contains("5 of its 7 changes"));
     assert!(instructions.contains("plain words saying what it does, at most 30 characters, no Markdown, codes or internal names (\"Cancel a landed change's runs\")"));
     let designer = core::str::from_utf8(&assembled.parts.first().unwrap().text).unwrap();

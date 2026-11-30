@@ -144,7 +144,7 @@ pub struct World {
     iteration: u64,
     pub ends: crate::ends::Ends,
     idle_revision: Option<(u64, Option<Time>)>,
-    checked_quiet: Option<(u64, Time, u64, bool)>,
+    checked_quiet: Option<(u64, Time, bool)>,
     auto_prepare: bool,
     restart_config: engine::Config,
     /// Delivered forge documents, including updates to a live watch.
@@ -3750,9 +3750,10 @@ impl World {
     }
 
     fn check_quiet(&mut self) {
-        // A checked point has no more work here unless the saturation ledger
-        // needs another sample. The landing hold can change without a revision.
-        let point = (self.root.revision(), self.env.now, self.iteration, self.root.forge().landing_held());
+        // A frozen oracle can reach the same checked snapshot on another tick.
+        // Iteration labels findings; it is not an input to the invariant checks.
+        // The landing hold can change without a root revision.
+        let point = (self.root.revision(), self.env.now, self.root.forge().landing_held());
         let checked = self.checked_quiet == Some(point);
         if (checked && self.bounds.is_none()) || !self.quiet() {
             return;
@@ -3927,12 +3928,16 @@ impl World {
         self.checks.step(self.env.now, self.iteration).unwrap_or_else(|finding| panic!("{finding}"));
         // An idle shell has no input, output or owner continuation to run.
         // Keep the tick's observation instant, including both timer boundaries.
-        if !self.oracle_running
-            && self.idle_until_timer()
+        if self.idle_until_timer()
             && self.idle_revision.expect("idle root revision").1.is_none_or(|due| due > self.env.now)
             && !self.fake.is_due(self.fake_env.now)
         {
             self.fake.reclaim();
+            if self.oracle_running {
+                // Cold readback takes the same quiet-point sample even when
+                // neither machine has an input or a timer at this instant.
+                self.check_quiet();
+            }
             return false;
         }
         self.tick_at_now(target, resume, retry.is_some()) || lost
@@ -4760,13 +4765,7 @@ impl World {
             self.tick();
             // A hosted attempt may keep a future fleet deadline armed. No
             // timer is fired merely to close a story; all immediate terminals drain.
-            let retry = self.store.has_due_change()
-                && self
-                    .root
-                    .next_deadline(&self.env)
-                    .is_some_and(|due| due <= self.env.now.saturating_add(Duration::from_secs(1)));
             if self.root.ready()
-                && !retry
                 && !self.root.forge_work_ready()
                 && self.root.held_bytes() == 0
                 && self.events.is_empty()
@@ -4775,6 +4774,11 @@ impl World {
                 && self.store.idle()
                 && self.store.held.is_empty()
                 && self.store.applied == commit
+                && !(self.store.has_due_change()
+                    && self
+                        .root
+                        .next_deadline(&self.env)
+                        .is_some_and(|due| due <= self.env.now.saturating_add(Duration::from_secs(1))))
             {
                 quiet += 1;
                 if quiet == 2 {

@@ -302,7 +302,12 @@ fn a_run_past_the_projects_timeout_holds_naming_its_run() {
         }
         if waiting {
             assert_eq!(world.landing(LANDING).landing.phase, landing::Phase::Proving);
-            world.run_for(240);
+            let [report] = world.wait_report(LANDING) else { panic!("one runner wait") };
+            let jig_domain_core::ReportedBound::At { at, then: jig_domain_core::AtBound::Hold } = report.bound else {
+                panic!("runner wait must have a hold bound: {report:?}");
+            };
+            world.run_until_wall(at);
+            assert_eq!(world.landing(LANDING).landing.phase, landing::Phase::Proving);
             assert!(matches!(landings::step_landing(&mut world, LANDING, 240), landing::Decision::Hold(_)));
         }
         let landing::Phase::Held { why: landing::Hold::Timeout { run, .. }, .. } = world.landing(LANDING).landing.phase

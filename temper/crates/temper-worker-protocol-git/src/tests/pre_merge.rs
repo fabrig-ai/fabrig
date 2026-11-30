@@ -1,5 +1,5 @@
-//! The pre-merge operations, from their first spawn through their terminals
-//! (temper/docs/design/protocol/git-operations.md, 1.6 and 1.15).
+//! The pre-merge operations and filling a projected head's tree, from spawn through terminal
+//! (temper/docs/design/protocol/git-operations.md, 1.6 and 1.15; temper/docs/design/domain/worker/jobs.md, 2).
 use super::fixtures::{self, Started};
 use crate::{
     Request, contents, invocation,
@@ -21,6 +21,8 @@ const BASE_TREE: &[u8] = b"6666666666666666666666666666666666666666";
 const TEMP_BASE: &[u8] = b"7777777777777777777777777777777777777777";
 const TEMP_HEAD: &[u8] = b"8888888888888888888888888888888888888888";
 const TEMP_THEIRS: &[u8] = b"9999999999999999999999999999999999999999";
+const PROJECTED: &[u8] = b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const GOAL_BLOB: &[u8] = b"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 fn id(bytes: &[u8]) -> git::Commit {
     invocation::object(bytes).expect("fixture id")
@@ -243,8 +245,15 @@ fn contents_walks_all_merge_bases_and_only_fetches_missing_ids() {
     let listing = invocation::joined(&[&present, b"?", &line(THEIR_TREE), b"?", &line(BASE_TREE)]);
     assert!(listing.len() > usize::try_from(fixtures::limits().stdout_bytes).expect("test cap"));
     invoke(&mut s, b"", &listing, b"", 0);
+    fetch_contents(&s);
+    let stderr = b"fatal: Authentication failed for 'remote'\n";
+    invoke(&mut s, &invocation::joined(&[&line(THEIR_TREE), &line(BASE_TREE)]), b"", stderr, 128);
+    failed(&mut s, git::Fault::Refused, b"fetch", stderr);
+}
+
+fn fetch_contents(s: &Started) {
     command(
-        &s,
+        s,
         &[
             b"fetch",
             b"origin",
@@ -256,9 +265,42 @@ fn contents_walks_all_merge_bases_and_only_fetches_missing_ids() {
         ],
         true,
     );
-    let stderr = b"fatal: Authentication failed for 'remote'\n";
-    invoke(&mut s, &invocation::joined(&[&line(THEIR_TREE), &line(BASE_TREE)]), b"", stderr, 128);
-    failed(&mut s, git::Fault::Refused, b"fetch", stderr);
+}
+
+#[test]
+fn a_projected_head_fetches_missing_blobs_before_reporting_its_commit() {
+    let mut s = start(git::Op::ProjectHead {
+        at: fixtures::at(),
+        tip: id(HEAD),
+        source: id(HEAD),
+        base: id(BASE),
+        title: b"Prepare landing".as_slice().into(),
+        identity: 1,
+        account: None,
+    });
+    let entry = invocation::joined(&[b"100644 blob ", GOAL_BLOB, b"\t.goal\0"]);
+    invoke(&mut s, b"", &entry, b"", 0);
+    invoke(&mut s, b"", b"", b"", 0);
+    invoke(&mut s, &entry, &line(TEMP_HEAD), b"", 0);
+    invoke(&mut s, b"", &line(HEAD_TREE), b"", 0);
+    invoke(&mut s, b"Prepare landing\n", &line(PROJECTED), b"", 0);
+    command(
+        &s,
+        &[
+            b"rev-list",
+            b"--objects",
+            b"--no-object-names",
+            b"--missing=print",
+            &invocation::joined(&[PROJECTED, b"^{tree}"]),
+            b"--",
+        ],
+        false,
+    );
+    invoke(&mut s, b"", &invocation::joined(&[b"?", &line(GOAL_BLOB)]), b"", 0);
+    fetch_contents(&s);
+    invoke(&mut s, &line(GOAL_BLOB), b"", b"", 0);
+    assert_eq!(s.done(), Some((fixtures::OWNER, git::Done::Committed { commit: id(PROJECTED) })));
+    s.shutdown();
 }
 
 #[test]
@@ -288,7 +330,7 @@ fn contents_without_a_base_or_missing_blobs_needs_no_fetch_or_view() {
 fn contents_fetches_one_page_of_missing_ids_at_a_time() {
     use contents::Step;
     use invocation::Command;
-    let roots = [id(THEIRS)];
+    let roots = contents::Roots::Merge(Box::new([id(THEIRS)]));
     let mut listing = contents::Listing::new(None);
     let mut expected = Writer::new(usize_of(contents::BATCH).checked_mul(41).expect("fixture page"));
     for n in 0..contents::BATCH {
@@ -303,7 +345,7 @@ fn contents_fetches_one_page_of_missing_ids_at_a_time() {
     }
     let expected = expected.finish();
     // At the bound it needs no further pass. One more missing id needs another.
-    let Next::Run(Command::Contents(Step::Fetch { input, again })) = listing.finish(&roots, b"", 0) else {
+    let Next::Run(Command::Contents(Step::Fetch { input, again, .. })) = listing.finish(&roots, b"", 0) else {
         panic!("the full page fetches");
     };
     assert!(again.is_none(), "exactly one page needs no further listing");
@@ -314,16 +356,16 @@ fn contents_fetches_one_page_of_missing_ids_at_a_time() {
         panic!("fetch the first page");
     };
     assert!(
-        fetch == Step::Fetch { input: expected, again: Some((Box::from(roots), first)) },
+        fetch == Step::Fetch { input: expected, roots: roots.clone(), again: Some(first) },
         "one extra id calls for a second listing"
     );
     assert_eq!(
         contents::after(&fetch, 0, b"", b"", 0),
-        Next::Run(Command::Contents(Step::Missing { roots: Box::from(roots), previous: Some(first) }))
+        Next::Run(Command::Contents(Step::Missing { roots: roots.clone(), previous: Some(first) }))
     );
     let mut listing = contents::Listing::new(Some(first));
     listing.feed(&invocation::joined(&[b"?", &line(THEIR_TREE)]));
-    let fetch = Step::Fetch { input: line(THEIR_TREE), again: None };
+    let fetch = Step::Fetch { input: line(THEIR_TREE), roots: roots.clone(), again: None };
     assert_eq!(listing.finish(&roots, b"", 0), Next::Run(Command::Contents(fetch.clone())));
     assert_eq!(contents::after(&fetch, 0, b"", b"", 0), Next::End(git::Done::Succeeded));
     listing.feed(b"?incomplete");

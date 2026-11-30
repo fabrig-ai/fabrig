@@ -23,6 +23,7 @@ pub struct Away {
     pub until: Option<Wall>,
     pub landed: u64,
     pub off: Option<Wall>,
+    pub main: u64,
 }
 impl Away {
     #[must_use]

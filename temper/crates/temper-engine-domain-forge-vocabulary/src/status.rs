@@ -14,6 +14,7 @@ pub struct Brief {
     pub at: Wall,
     pub landed: u64,
     pub findings: Option<[u8; 32]>,
+    pub main: u64,
 }
 /// A status run in flight (temper/docs/design/domain/forge/attention.md, 3); task none until the root has made it.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -22,12 +23,15 @@ pub struct StatusRunning {
     pub landed: u64,
     pub since: Wall,
     pub findings: Option<[u8; 32]>,
+    pub main: u64,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectFacts {
     pub project: u32,
     pub landed: u64,
     pub last_landed: Wall,
+    pub main: u64,
+    pub last_main: Wall,
 }
 /// Each person's brief and run (temper/docs/design/domain/forge/attention.md, 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -46,6 +50,8 @@ pub struct Looked {
     pub latest: Wall,
     pub seen: u64,
     pub next_seen: u64,
+    pub seen_main: u64,
+    pub next_seen_main: u64,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum LookedAnswer {
@@ -64,6 +70,9 @@ pub struct StatusView {
     pub queued: u32,
     pub red: bool,
     pub branch: Box<[u8]>,
+    pub main: u64,
+    pub last_main: Option<Wall>,
+    pub seen_main: u64,
 }
 /// The subject status, beside `changes_subject`.
 #[must_use]

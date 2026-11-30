@@ -1,5 +1,5 @@
 //! Shared milestone facts and the forge's totals read.
-use super::fixtures::{self as f, chat};
+use super::fixtures::{self as f, chat, row_part as part};
 use crate::{
     forge::milestones as totals,
     milestones::{self, Facts},
@@ -104,40 +104,11 @@ fn facts_keep_the_name_words_maker_and_concluding_wall() {
     }
 }
 
-fn row() -> c::TaskLine {
-    let task = chat::task();
-    c::TaskLine {
-        parts: skein_lib::List::with_capacity(0),
-        chip: task.chip,
-        project: task.project,
-        requester: c::Requester::Task(812),
-        tracked: task.priority,
-        label: task.label,
-        flags: task.flags,
-        changed: task.changed,
-        last_activity: task.last_activity,
-        ended_at: None,
-        budget: task.budget,
-        waits_on: task.waits_on,
-        wait: None,
-        nearest: None,
-        phases: c::PhaseCounts::ZERO,
-        delegates_done: 0,
-        delegates_total: 0,
-        held_below: 0,
-        conversation: None,
-    }
-}
-
-fn part(bytes: Box<[u8]>) -> c::RowPart {
-    c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes })
-}
-
 #[test]
 fn a_goals_part_alone_names_its_milestone() {
-    let mut line = row();
+    let mut line = chat::line();
     assert_eq!(milestones::of(&line), None);
-    let part_value = w::GoalPart { report: None, milestone: Some(811), own_branch: false };
+    let part_value = w::GoalPart { report: None, milestone: Some(811), own_branch: false, attention: None };
     let mut writer =
         skein_lib::Writer::new(usize::try_from(part_value.measure(&w::CEILINGS).expect("within ceilings")).unwrap());
     part_value.write(&w::CEILINGS, &mut writer).unwrap();
@@ -153,7 +124,7 @@ fn milestone_parts_translate_goal_lines_and_count_undecodable_lines_as_more() {
     use skein_lib::{List, Writer};
     let limits =
         jig_client_protocol_link::Limits::new(f::limits().client.domain, f::limits().client.exchanges).unwrap();
-    let mut line = row();
+    let mut line = chat::line();
     let goal = jig_client_test_records::task_line_record();
     let mut writer = Writer::new(
         usize::try_from(goal.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
@@ -184,6 +155,7 @@ fn milestone_parts_translate_goal_lines_and_count_undecodable_lines_as_more() {
             goal_row(&bytes),
         ])),
         more: 3,
+        attention: None,
     };
     let mut writer = Writer::new(usize::try_from(value.measure(&w::CEILINGS).expect("within ceilings")).unwrap());
     value.write(&w::CEILINGS, &mut writer).unwrap();

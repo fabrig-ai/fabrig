@@ -309,7 +309,7 @@ fn outputs(
             | Request::Reachable { .. }
             | Request::CarriedUnused { .. }
             | Request::EraseCarried { .. }
-            | Request::MilestoneMarked { .. }
+            | Request::PartMarked { .. }
             | Request::Waits { .. }
             | Request::Marked { .. }
             | Request::FullTableFact { .. }

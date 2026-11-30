@@ -110,7 +110,7 @@ pub(super) fn settle(domain: &mut Domain, env: &Env<Limits>, task: u64) {
             task,
             step,
             read: None,
-            decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+            decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
         },
     );
     assert!(domain.engine.core().tasks.procedure_due(task).is_none());

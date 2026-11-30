@@ -217,8 +217,8 @@ impl Follow {
         Some(clock.counted(now, outage::within_wall(d, forge, clock.at, now)))
     }
 
-    /// The deadline if the execution state in the last reading continues.
-    pub(crate) fn gate_deadline(&self, running: Duration, waiting: Duration) -> Option<Wall> {
+    /// The gate's bound if the last reading continues, excluding forge outages.
+    pub(crate) fn gate_deadline(&self, d: &crate::Domain, running: Duration, waiting: Duration) -> Option<Wall> {
         let clock = self.clock?;
         if self.outcome.is_some() {
             return None;
@@ -233,7 +233,7 @@ impl Follow {
                 Execution::Unknown => return None,
             }
         };
-        Some(Wall::from_nanos(clock.at.as_nanos().saturating_add(remaining)))
+        outage::wall_bound(d, self.repository.forge, clock.at, Duration::from_nanos(remaining))
     }
 
     fn conflicts(

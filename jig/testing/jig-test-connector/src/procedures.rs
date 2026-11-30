@@ -335,14 +335,14 @@ pub(crate) fn refused(
     env: &Env<Limits>,
     task: u64,
     step: u64,
-    why: crate::StepRefusal,
+    why: crate::StepRejected,
     out: &mut Queue<Request>,
 ) {
     let revisions: Box<[(u64, u64)]> = if let Some(state) = domain.procedures.get(&task) {
         let mut state = state.clone();
         state.awaiting = false;
         let revisions: Box<[(u64, u64)]> = match (&why, state.delegate) {
-            (crate::StepRefusal::Moved { revision }, Some(child)) => {
+            (crate::StepRejected::Moved { revision }, Some(child)) => {
                 state.revision = *revision;
                 Box::new([(child, *revision)])
             }
@@ -352,12 +352,12 @@ pub(crate) fn refused(
         revisions
     } else {
         match (&why, domain.delegate_outcomes.get(&task)) {
-            (crate::StepRefusal::Moved { revision }, Some((_, Some(child), _))) => Box::new([(*child, *revision)]),
+            (crate::StepRejected::Moved { revision }, Some((_, Some(child), _))) => Box::new([(*child, *revision)]),
             _ => Box::new([]),
         }
     };
     made(domain, env, task, step, None, revisions, out);
-    if let crate::StepRefusal::Moved { .. } = why
+    if let crate::StepRejected::Moved { .. } = why
         && let Some(state) = domain.procedures.get(&task).cloned()
     {
         self::step(domain, env, state.project, task, state.number, state.resource, ProcedureSignal::Message, out);

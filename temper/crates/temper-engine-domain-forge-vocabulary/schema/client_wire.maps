@@ -15,6 +15,7 @@ record GoalPart by hand
 record ChatPart by hand
 record MilestoneGoal by hand
 record MilestonePart by hand
+record ChangePart by hand
 
 enum QuestionsRoute = c::Route
 record ProjectQuestions by hand

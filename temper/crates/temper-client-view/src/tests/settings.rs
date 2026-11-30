@@ -1113,7 +1113,7 @@ fn away_settings(row: Option<w::AwayRow>) -> (d::Domain, Token) {
     (root, watch)
 }
 fn away_row(until: Option<u64>, off: Option<u64>) -> w::AwayRow {
-    w::AwayRow { project: f::PROJECT, since: 0, until, landed: 0, off }
+    w::AwayRow { project: f::PROJECT, since: 0, until, landed: 0, off, main: 0 }
 }
 fn away_deliver(root: &mut d::Domain, watch: Token, row: Option<w::AwayRow>) {
     let mut rows = List::with_capacity(1);

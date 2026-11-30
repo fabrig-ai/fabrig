@@ -241,6 +241,9 @@ fn probe_root(
     base: bool,
     out: &mut Queue<Request>,
 ) {
+    // The earlier gather has finished; this probe still owes its reads.
+    // Refresh retains the count when probing the next endpoint of the pair.
+    super::arm_gather(d, env, &pending, out);
     let root = Reading::new(commit, env.limits.client.answer_bytes);
     let read = root.next().expect("new reader lists the root");
     pending.temper_dir.probe = Some(Box::new(Probe::Temper { root, base }));

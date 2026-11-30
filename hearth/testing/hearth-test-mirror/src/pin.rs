@@ -1,7 +1,7 @@
-use skein_scratch::paths;
+use crate::directory;
 use std::{collections::BTreeMap, fs};
 
-/// `testing/mirror/pin`, read (hearth/docs/design/testing/real-builds.md, 2); a bump is a commit of it.
+/// The kit's `mirror/pin`, read (hearth/docs/design/testing/real-builds.md, 2); a bump is a commit of it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Pin {
     pub archive: Box<str>,
@@ -103,7 +103,7 @@ impl Pin {
     /// Reads the committed pin beside this crate; panics naming a bad pin.
     #[must_use]
     pub fn committed() -> Self {
-        let path = paths::tree().join("testing/mirror/pin");
+        let path = directory().join("pin");
         let bytes = fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
         Self::read(&bytes).unwrap_or_else(|error| panic!("{}: {error:?}", path.display()))
     }
