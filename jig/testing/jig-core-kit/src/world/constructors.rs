@@ -249,6 +249,7 @@ impl World {
             iteration: 0,
             inspections: 0,
             fault_ledger: None,
+            holding_wakes: None,
             manual: false,
             public_referee: crate::referee::public::Referee::default(),
             returned: 0,
