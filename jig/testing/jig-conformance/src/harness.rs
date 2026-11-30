@@ -2,7 +2,7 @@
 //! Applications translate boundaries; this loop owns commit application and
 //! checks observations after every iteration (`domain/testing.md`, 5–6).
 use crate::core::{self, Observer};
-use crate::peers::{Arrival, Party, Peers, Worker, finding};
+use crate::peers::{Arrival, Party, Peers, Worker, finding, run_spend};
 use crate::referee::{Observed, Promise, Referee, Violation};
 use crate::store_check::{self, StoreChecks};
 use crate::trace::Trace;
@@ -178,6 +178,23 @@ pub struct Opaque {
     pub writes: bool,
 }
 
+/// The root's input and the protocol's reading of the ending for the kit's evidence.
+pub struct Reading<A: Application + ?Sized> {
+    pub event: A::Event,
+    pub end: Option<jig_domain_tasks::End>,
+    pub invalid: bool,
+}
+
+impl<A: Application + ?Sized> Reading<A> {
+    /// Forward a typed ending without adding or replacing any of its parts.
+    #[must_use]
+    pub fn forward(channel: host::Channel, ended: Box<host::Ended>) -> Self {
+        let end = ended.end.clone();
+        let invalid = ended.invalid;
+        Self { event: A::event(engine::engine::Event::Host(channel, host::In::Ended(ended))), end, invalid }
+    }
+}
+
 /// The application's systems' fakes and its protocol stand.
 pub trait Systems<A: Application + ?Sized>: Sized {
     fn new(config: &A::Config, seed: u64) -> Self;
@@ -185,6 +202,17 @@ pub trait Systems<A: Application + ?Sized>: Sized {
     fn hosting(&mut self, store: &A::Store, clock: Clock, assemble: host::Assemble)
     -> Result<Vec<A::Event>, Violation>;
     fn call(&mut self, store: &A::Store, clock: Clock, call: Opaque, number: u32) -> Result<Vec<A::Event>, Violation>;
+    /// Read a scripted worker terminal and add any application parts using the root's state.
+    fn ended(
+        &mut self,
+        _domain: &A::Domain,
+        _store: &A::Store,
+        _clock: Clock,
+        channel: host::Channel,
+        ended: Box<host::Ended>,
+    ) -> Result<Reading<A>, Violation> {
+        Ok(Reading::forward(channel, ended))
+    }
     fn poll(
         &mut self,
         store: &mut A::Store,
@@ -212,6 +240,7 @@ pub struct Fixture<A: Application + ?Sized> {
 enum Waiting<E> {
     Root(Input<E>),
     Port(engine::engine::Event),
+    Ended(host::Channel, Box<host::Ended>),
 }
 
 struct Setup {
@@ -362,6 +391,7 @@ impl<A: Application> Harness<A> {
     pub fn worker_report(&mut self, report: jig_fake_workers::Up) -> Result<(), Violation> {
         match self.peers.worker_event(&self.setup.workers, report, || self.store.view(true)) {
             Arrival::Port(event) => self.give(event),
+            Arrival::Ended(channel, ended) => self.events.push_back(Waiting::Ended(channel, ended)),
             Arrival::Opaque(call, number) => {
                 let replies = self.systems.call(&self.store, self.clock, call, number)?;
                 self.events.extend(replies.into_iter().map(|event| Waiting::Root(Input::Event(event))));
@@ -410,6 +440,15 @@ impl<A: Application> Harness<A> {
                         self.peers.inbound(&mut event, self.clock.now, || self.store.view(true))?;
                     }
                     Input::Event(A::event(event))
+                }
+                Waiting::Ended(channel, ended) => {
+                    let (run, attempt, spent) = (ended.run, ended.attempt, run_spend(&ended.answer));
+                    let Reading { event, end, invalid } =
+                        self.systems.ended(&self.domain, &self.store, self.clock, channel, ended)?;
+                    if !self.rehearsing {
+                        self.peers.ended(self.clock.now, run, attempt, spent, end.as_ref().filter(|_| !invalid))?;
+                    }
+                    Input::Event(event)
                 }
             };
             self.inspect()?;

@@ -17,7 +17,7 @@ type OpaqueAnswer = (u64, u32, bool);
 pub mod party;
 mod worker;
 pub(crate) use worker::Arrival;
-pub use worker::{scripted_end, scripted_operation};
+pub use worker::{scripted_brief, scripted_end, scripted_message, scripted_operation};
 
 /// A scripted worker's link, membership position, and scripts for assignments.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -218,20 +218,39 @@ impl Peers {
                 observer.completion(now, run.raw(), attempt.raw(), turn.spent)
             }
             engine::engine::Event::Host(_, host::In::Ended(ended)) => {
-                if let Some(end) = &ended.end {
-                    for seen in observer.intents.terminal(ended.run.raw(), ended.attempt.raw(), end) {
-                        observer.observe(now, seen).map_err(finding)?;
-                    }
-                }
-                if let host::Answer::Run(answer) = &ended.answer {
-                    observer.completion(now, ended.run.raw(), ended.attempt.raw(), answer.spent)
-                } else {
-                    Ok(())
-                }
+                let end = ended.end.as_ref().filter(|_| !ended.invalid);
+                return self.ended(now, ended.run, ended.attempt, run_spend(&ended.answer), end);
             }
             _ => Ok(()),
         }
         .map_err(finding)
+    }
+
+    pub(crate) fn ended(
+        &mut self,
+        now: u64,
+        run: Token,
+        attempt: Token,
+        spent: Option<u64>,
+        end: Option<&tasks::End>,
+    ) -> Result<(), Violation> {
+        let (run, attempt) = (run.raw(), attempt.raw());
+        if let Some(end) = end {
+            for seen in self.observer.intents.terminal(run, attempt, end) {
+                self.observer.observe(now, seen).map_err(finding)?;
+            }
+        }
+        if let Some(spent) = spent {
+            self.observer.completion(now, run, attempt, spent).map_err(finding)?;
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn run_spend(answer: &host::Answer) -> Option<u64> {
+    match answer {
+        host::Answer::Run(answer) => Some(answer.spent),
+        host::Answer::Job(_) => None,
     }
 }
 

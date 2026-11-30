@@ -1,8 +1,8 @@
 //! The testing connectors' two systems and the test application's protocol stand.
-use crate::{Config, Delivery, Testing, core, finding, root, scenarios};
-use core::engine::host::Assemble;
+use crate::{Config, Delivery, Engine, Testing, core, finding, root, scenarios};
+use core::engine::host::{self, Assemble};
 use jig_conformance::{
-    Clock, Opaque, Peers, Systems,
+    Clock, Opaque, Peers, Reading, Systems,
     referee::{Observed, Violation},
 };
 use jig_core_kit::{
@@ -164,6 +164,40 @@ impl Systems<Testing> for Neighbours {
             Some(number),
             Duration::from_secs(1),
         )])
+    }
+
+    fn ended(
+        &mut self,
+        _: &Engine,
+        _: &Store,
+        _: Clock,
+        channel: host::Channel,
+        mut ended: Box<host::Ended>,
+    ) -> Result<Reading<Testing>, Violation> {
+        use jig_domain_tasks::{End, TaskResult};
+        if let Some(end) = &ended.end {
+            if matches!(end, End::Finished { result: TaskResult::Report { words }, .. } if words.as_ref() == b"with part")
+            {
+                // The test connector accepts Left and Forget without needing any resource state.
+                ended.part = Some((jig::Connector(1), skein_lib::Token::new(1)));
+            }
+            return Ok(Reading::forward(channel, ended));
+        }
+        let host::Answer::Run(answer) = &ended.answer else { return Ok(Reading::forward(channel, ended)) };
+        let jig_domain_link::Ending::Ended { outcome, .. } = &answer.ending else {
+            return Err(finding("expected a scripted outcome".into()));
+        };
+        assert!(ended.end.is_none() && !ended.invalid, "the kit leaves the outcome to this stand");
+        let (words, invalid) = if let Some(words) = outcome.strip_prefix(b"report:") {
+            (words, false)
+        } else if let Some(words) = outcome.strip_prefix(b"invalid:") {
+            (words, true)
+        } else {
+            return Err(finding("expected report: or invalid: in the scripted outcome".into()));
+        };
+        ended.end = Some(End::Finished { result: TaskResult::Report { words: words.into() }, cancel_delegates: false });
+        ended.invalid = invalid;
+        Ok(Reading::forward(channel, ended))
     }
 
     fn poll(

@@ -4,7 +4,10 @@
 use crate::Store;
 use jig_domain_core::engine::host::Assemble;
 mod worker;
-use jig_conformance::peers::party::{closing, party_reply, say, task_number};
+use jig_conformance::peers::{
+    party::{closing, party_reply, say, task_number},
+    scripted_brief, scripted_message,
+};
 use jig_domain_core as core;
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
@@ -229,8 +232,9 @@ impl Peers {
                     attempt: assignment.attempt,
                     conversation: assignment.conversation,
                     budget: assignment.run.budget,
+                    brief: scripted_brief(assignment).into(),
                     transcript: assignment.transcript.clone(),
-                    messages: assignment.messages.iter().map(|word| word.number).collect(),
+                    messages: assignment.messages.iter().map(scripted_message).collect(),
                 });
             }
             root::Delivery::Link { channel, down: jig_domain_link::LinkDown::TurnKept { run, attempt, turn } } => {
@@ -243,7 +247,7 @@ impl Peers {
                 self.worker(channel.raw()).cancel(run.raw(), attempt.raw());
             }
             root::Delivery::Message { channel, task, attempt, word } => {
-                self.worker(channel.raw()).message(*task, *attempt, word.number, word.words.clone());
+                self.worker(channel.raw()).message_kind(*task, *attempt, scripted_message(word), word.words.clone());
             }
             root::Delivery::Assemble(Assemble::Answer { key, part, .. }) => {
                 if let Some((channel, number)) = self.call_hosts.remove(key) {

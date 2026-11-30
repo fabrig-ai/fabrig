@@ -2,13 +2,14 @@
 use jig_conformance::{
     Harness,
     referee::{Observed, Snapshot},
-    scenarios::{Action, ScenarioApplication},
+    scenarios::{Action, Scenario, ScenarioApplication},
     store_check::{self, StoreChecks},
 };
-use jig_conformance_world::{Config, Testing, actions, negative, traced_world};
+use jig_conformance_world::{Config, Testing, actions, fixture, negative, traced_world};
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
-use jig_test_domain::Key;
+use jig_fake_workers::Script;
+use jig_test_domain::{Key, Record};
 
 use std::{cell::Cell, rc::Rc};
 
@@ -25,6 +26,61 @@ fn connector_continuation_goes_back_and_the_release_reaches_its_system() {
     assert_eq!(observed[0].key.task, task);
     assert!(observed[0].applied, "the connector took its released continuation");
     assert!(world.systems.fakes[1].observed().is_empty(), "no other system took the request");
+}
+
+fn ending_world(ending: Script) -> Harness<Testing> {
+    let config = Config::new(31, false, 1, Some(Scenario::QueryWatchedWhileTasksEnd));
+    let mut fixture = fixture(&config);
+    fixture.workers[0].scripts = vec![Box::new([
+        Script::ForBrief { contains: b"work".as_slice().into() },
+        Script::Turn { body: b"read the task".as_slice().into(), cost: 1, read: None },
+        ending,
+    ])];
+    Harness::with_trace(config, fixture, 31, true)
+}
+
+#[test]
+fn scripted_outcome_reaches_the_stand_and_ends_the_task_with_its_report() {
+    let mut world = ending_world(Script::FinishOutcome { outcome: b"report:done".as_slice().into() });
+    world.drain().expect("the report settles and the referee holds");
+    assert_eq!(ended_report(&world), b"done");
+}
+
+#[test]
+fn a_stand_can_mark_a_scripted_outcome_invalid() {
+    let mut world = ending_world(Script::FinishOutcome { outcome: b"invalid:done".as_slice().into() });
+    world.drain().expect("the invalid answer is handled by the engine");
+    let (task, _) = world.peers.assignments[0];
+    world.advance(1_000_000_000);
+    world.drain().expect("the retry exhausts the invalid-answer allowance and the referee holds");
+    let key = Key::Core(core::Key::Tasks(tasks::Key::Live(task)));
+    let Some(Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) = world.store.rows.get(&key) else {
+        panic!("an invalid scripted outcome does not finish the task");
+    };
+    assert!(matches!(&row.phase, tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Invalid), .. }));
+}
+
+#[test]
+fn the_stand_can_add_a_part_to_the_kits_report_without_changing_its_result() {
+    for (report, part) in [(b"plain report".as_slice(), "part: None"), (b"with part", "part: Some((Connector(1)")] {
+        let mut world = ending_world(Script::Finish { report: report.into() });
+        world.drain().expect("the report settles and the referee holds");
+        assert_eq!(ended_report(&world), report);
+        let input = world.trace.iter().find(|line| line.starts_with("input ") && line.contains("Ended(Ended {"));
+        assert!(input.is_some_and(|line| line.contains(part)), "the root receives the stand's ending: {input:?}");
+    }
+}
+
+fn ended_report(world: &Harness<Testing>) -> &[u8] {
+    let [(task, _)] = world.peers.assignments.as_slice() else { panic!("one assignment") };
+    let key = Key::Core(core::Key::Tasks(tasks::Key::Ended(*task)));
+    let Some(Record::Core(core::Record::Tasks(tasks::Stored::Ended(row)))) = world.store.rows.get(&key) else {
+        panic!("the protocol's reading ends the task");
+    };
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) = &row.phase else {
+        panic!("expected the report in the task's ending, found {:?}", row.phase);
+    };
+    words
 }
 
 #[test]

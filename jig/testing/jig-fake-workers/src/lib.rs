@@ -19,9 +19,18 @@ pub struct Assignment {
     pub task: u64,
     pub attempt: u64,
     pub budget: u64,
+    /// Task spec words carried in the brief.
+    pub brief: Box<[u8]>,
     pub transcript: Box<[Box<[u8]>]>,
-    /// Names of the messages carried by the start, oldest first.
-    pub messages: Box<[u64]>,
+    /// Messages carried by the start, oldest first.
+    pub messages: Box<[Message]>,
+}
+
+/// A named message and whether it carries a delegated result.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Message {
+    pub name: u64,
+    pub result: bool,
 }
 
 /// A classified run failure, in the host fake's own terms.
@@ -59,6 +68,9 @@ pub enum Call {
 /// One action of an assigned run's script.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Script {
+    /// As the first step, select this reusable script by a nonempty byte substring of the brief.
+    /// The first matching script wins, ahead of any one-use scripts.
+    ForBrief { contains: Box<[u8]> },
     /// Report writing while this turn remains in progress.
     Writing,
     /// Provisional text explicitly named by its next committed turn.
@@ -69,12 +81,16 @@ pub enum Script {
     Refuse { name: u64 },
     /// Ask one call and wait for its answer before advancing.
     Call(Call),
-    /// Hold the slot until a new message arrives.
+    /// Hold the slot for any message.
     Wait,
+    /// Hold the slot for a delegated task's result, ignoring other messages.
+    WaitResult,
     /// End this activation while preserving the task.
     Park,
     /// Finish with a report.
     Finish { report: Box<[u8]> },
+    /// Finish with bytes read by the application's protocol stand.
+    FinishOutcome { outcome: Box<[u8]> },
     /// End with a failure.
     Fail(Failure),
     /// Lose the agent, reported as an agent failure.
@@ -99,6 +115,8 @@ pub enum Fault {
 pub enum End {
     /// Successful report.
     Finished(Box<[u8]>),
+    /// An outcome the application reads.
+    Outcome(Box<[u8]>),
     /// Successful park.
     Parked,
     /// Classified failure.
@@ -136,7 +154,10 @@ pub enum Up {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Run {
-    assignment: Assignment,
+    task: u64,
+    attempt: u64,
+    budget: u64,
+    resumed: bool,
     script: VecDeque<Script>,
     spent: u64,
     kept_spent: u64,
@@ -148,8 +169,32 @@ struct Run {
     answer: Option<Up>,
     call: Option<Up>,
     until: Option<Time>,
-    waiting: bool,
+    waiting: Option<Wait>,
+    carried: VecDeque<bool>,
+    results: usize,
     answer_acked: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Wait {
+    Any,
+    Result,
+}
+
+impl Run {
+    fn wait(&mut self, wait: Wait) {
+        let carried = match wait {
+            Wait::Any => self.carried.pop_front(),
+            Wait::Result => self.carried.iter().position(|result| *result).and_then(|at| self.carried.remove(at)),
+        };
+        if carried.is_none() {
+            if wait == Wait::Result && self.results > 0 {
+                self.results -= 1;
+            } else {
+                self.waiting = Some(wait);
+            }
+        }
+    }
 }
 
 /// Independent cumulative expense for one assignment, retained after its slot ends.
@@ -177,6 +222,7 @@ pub struct Worker {
     /// Per-attempt expenses, including turns lost before acknowledgement.
     pub expenses: BTreeMap<(u64, u64), Expense>,
     scripts: VecDeque<Box<[Script]>>,
+    named: Vec<Box<[Script]>>,
     runs: BTreeMap<(u64, u64), Run>,
     connected: bool,
     hello_due: bool,
@@ -192,6 +238,13 @@ impl Worker {
     #[must_use]
     pub fn new(channel: u64, slots: u32, scripts: Vec<Box<[Script]>>) -> Self {
         assert!(slots > 0);
+        let (named, scripts): (Vec<_>, Vec<_>) = scripts.into_iter().partition(|script| match script.first() {
+            Some(Script::ForBrief { contains }) => {
+                assert!(!contains.is_empty(), "a brief selector names nonempty bytes");
+                true
+            }
+            _ => false,
+        });
         Self {
             channel,
             slots,
@@ -205,6 +258,7 @@ impl Worker {
             lost_spent: 0,
             expenses: BTreeMap::new(),
             scripts: scripts.into(),
+            named,
             runs: BTreeMap::new(),
             connected: true,
             hello_due: true,
@@ -219,17 +273,24 @@ impl Worker {
     /// Admit an assignment only onto a free slot, retaining its independent view.
     pub fn assign(&mut self, assignment: Assignment) {
         assert!(self.runs.len() < usize::try_from(self.slots).expect("slot count fits"), "host slot overflow");
-        let script = self.scripts.pop_front().unwrap_or_default();
-        self.seen.push(assignment.clone());
-        let key = (assignment.task, assignment.attempt);
+        let script = self.script(&assignment);
+        let resumed = !assignment.transcript.is_empty();
+        let carried =
+            if resumed { assignment.messages.iter().map(|message| message.result).collect() } else { VecDeque::new() };
+        let (task, attempt, budget) = (assignment.task, assignment.attempt, assignment.budget);
+        self.seen.push(assignment);
+        let key = (task, attempt);
         self.expenses.insert(key, Expense::default());
         assert!(
             self.runs
                 .insert(
                     key,
                     Run {
-                        assignment,
-                        script: script.into_vec().into(),
+                        task,
+                        attempt,
+                        budget,
+                        resumed,
+                        script,
                         spent: 0,
                         kept_spent: 0,
                         next_turn: 1,
@@ -240,7 +301,9 @@ impl Worker {
                         answer: None,
                         call: None,
                         until: None,
-                        waiting: false,
+                        waiting: None,
+                        carried,
+                        results: 0,
                         answer_acked: false,
                     }
                 )
@@ -249,11 +312,36 @@ impl Worker {
         );
     }
 
-    /// A delivered message releases one scripted wait.
+    fn script(&mut self, assignment: &Assignment) -> VecDeque<Script> {
+        let named = self.named.iter().find_map(|script| {
+            let (Script::ForBrief { contains }, steps) = script.split_first()? else { return None };
+            assignment.brief.windows(contains.len()).any(|window| window == contains.as_ref()).then_some(steps)
+        });
+        if let Some(script) = named {
+            script[resumed_at(script, assignment.transcript.len())..].iter().cloned().collect()
+        } else {
+            let script = self.scripts.pop_front().unwrap_or_default();
+            let start = resumed_at(&script, assignment.transcript.len());
+            let mut steps = script.into_vec();
+            drop(steps.drain(..start));
+            steps.into()
+        }
+    }
+
+    /// Deliver ordinary words to an attempt.
     pub fn message(&mut self, task: u64, attempt: u64, name: u64, words: Box<[u8]>) {
+        self.message_kind(task, attempt, Message { name, result: false }, words);
+    }
+
+    /// Deliver a message, releasing a matching wait or keeping an early result for a result wait.
+    pub fn message_kind(&mut self, task: u64, attempt: u64, Message { name, result }: Message, words: Box<[u8]>) {
         self.messages.push((task, attempt, name, words));
         if let Some(run) = self.runs.get_mut(&(task, attempt)) {
-            run.waiting = false;
+            if run.waiting == Some(Wait::Any) || result && run.waiting == Some(Wait::Result) {
+                run.waiting = None;
+            } else if result {
+                run.results += 1;
+            }
         }
     }
 
@@ -405,7 +493,7 @@ impl Worker {
         for run in self.runs.values_mut() {
             if run.answer.is_some()
                 || run.call.is_some()
-                || run.waiting
+                || run.waiting.is_some()
                 || run.turns.len() >= 2
                 || run.until.is_some_and(|until| now < until)
             {
@@ -414,41 +502,30 @@ impl Worker {
             run.until = None;
             let Some(action) = run.script.pop_front() else { continue };
             let emitted = match action {
-                Script::Writing => Some(Up::Writing {
-                    channel: self.channel,
-                    task: run.assignment.task,
-                    attempt: run.assignment.attempt,
-                }),
-                Script::Text { turn, offset, text } => Some(Up::Text {
-                    channel: self.channel,
-                    task: run.assignment.task,
-                    attempt: run.assignment.attempt,
-                    turn,
-                    offset,
-                    text,
-                }),
+                Script::ForBrief { .. } => panic!("a brief selector must be the first step"),
+                Script::Writing => Some(Up::Writing { channel: self.channel, task: run.task, attempt: run.attempt }),
+                Script::Text { turn, offset, text } => {
+                    Some(Up::Text { channel: self.channel, task: run.task, attempt: run.attempt, turn, offset, text })
+                }
                 Script::Refuse { name } => {
                     run.refused.push(name);
                     None
                 }
                 Script::Turn { body, cost, read } => {
                     run.spent = run.spent.checked_add(cost).expect("spend fits");
-                    assert!(run.spent <= run.assignment.budget, "scripted completion stays in its allowance");
+                    assert!(run.spent <= run.budget, "scripted completion stays in its allowance");
                     self.actual_spent += cost;
-                    self.expenses
-                        .get_mut(&(run.assignment.task, run.assignment.attempt))
-                        .expect("assigned expense")
-                        .spent = run.spent;
+                    self.expenses.get_mut(&(run.task, run.attempt)).expect("assigned expense").spent = run.spent;
                     run.read = read;
                     let turn = Up::Turn {
                         channel: self.channel,
-                        task: run.assignment.task,
-                        attempt: run.assignment.attempt,
+                        task: run.task,
+                        attempt: run.attempt,
                         turn: run.next_turn,
                         spent: run.spent,
                         read,
                         refused: std::mem::take(&mut run.refused).into_boxed_slice(),
-                        opens_window: run.next_turn == 1 && run.assignment.transcript.is_empty(),
+                        opens_window: run.next_turn == 1 && !run.resumed,
                         body,
                     };
                     run.next_turn += 1;
@@ -459,8 +536,8 @@ impl Worker {
                 Script::Call(call) => {
                     let up = Up::Call {
                         channel: self.channel,
-                        task: run.assignment.task,
-                        attempt: run.assignment.attempt,
+                        task: run.task,
+                        attempt: run.attempt,
                         number: run.next_call,
                         call,
                     };
@@ -469,7 +546,11 @@ impl Worker {
                     Some(up)
                 }
                 Script::Wait => {
-                    run.waiting = true;
+                    run.wait(Wait::Any);
+                    None
+                }
+                Script::WaitResult => {
+                    run.wait(Wait::Result);
                     None
                 }
                 Script::Silence { for_ } => {
@@ -478,6 +559,7 @@ impl Worker {
                 }
                 Script::Park => Some(answer(self.channel, run, End::Parked)),
                 Script::Finish { report } => Some(answer(self.channel, run, End::Finished(report))),
+                Script::FinishOutcome { outcome } => Some(answer(self.channel, run, End::Outcome(outcome))),
                 Script::Fail(why) => Some(answer(self.channel, run, End::Failed(why))),
                 Script::Crash => Some(answer(self.channel, run, End::Failed(Failure::Agent))),
             };
@@ -499,11 +581,7 @@ impl Worker {
             channel: self.channel,
             slots: self.slots,
             stop_bound: self.stop_bound,
-            hosting: self
-                .runs
-                .values()
-                .map(|run| (run.assignment.task, run.assignment.attempt, run.answer.is_some()))
-                .collect(),
+            hosting: self.runs.values().map(|run| (run.task, run.attempt, run.answer.is_some())).collect(),
         });
         for run in self.runs.values() {
             out.extend(run.turns.iter().cloned());
@@ -520,11 +598,26 @@ impl Worker {
     }
 }
 
+// A turn marks the preceding steps as done. Steps after the last marked turn
+// have no durable position; a short script skips only the turns it contains.
+fn resumed_at(script: &[Script], turns: usize) -> usize {
+    if turns == 0 {
+        return 0;
+    }
+    script
+        .iter()
+        .enumerate()
+        .filter(|(_, step)| matches!(step, Script::Turn { .. }))
+        .take(turns)
+        .last()
+        .map_or(0, |(at, _)| at + 1)
+}
+
 fn answer(channel: u64, run: &mut Run, end: End) -> Up {
     Up::Answer {
         channel,
-        task: run.assignment.task,
-        attempt: run.assignment.attempt,
+        task: run.task,
+        attempt: run.attempt,
         spent: run.spent,
         end,
         read: run.read,

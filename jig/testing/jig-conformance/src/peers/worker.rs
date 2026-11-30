@@ -3,6 +3,7 @@ use super::{Peers, Violation, Worker, engine, finding, host, tasks, workers};
 use crate::Opaque;
 use crate::core::{self, Assignment};
 use crate::referee::{Observed, Receipt};
+use jig_domain_brief::{Core as BriefCore, GatherPlaced};
 use jig_domain_contract::{ops, requests::ApplicationScope};
 use jig_domain_link as link;
 use skein_lib::{Duration, ReplyTo, Time, Token};
@@ -12,6 +13,7 @@ use std::collections::BTreeMap;
 pub(crate) enum Arrival {
     Port(engine::engine::Event),
     Opaque(Opaque, u32),
+    Ended(host::Channel, Box<host::Ended>),
 }
 
 impl Peers {
@@ -95,9 +97,12 @@ impl Peers {
                     },
                 }),
             ),
-            workers::Up::Answer { channel, task, attempt, spent, end, read, refused } => at(
-                channel,
-                host::In::Ended(Box::new(host::Ended {
+            workers::Up::Answer { channel, task, attempt, spent, end, read, refused } => {
+                let (outcome, end) = match end {
+                    workers::End::Outcome(bytes) => (bytes, None),
+                    other => (Box::default(), Some(scripted_end(other))),
+                };
+                let ended = Box::new(host::Ended {
                     run: Token::new(task),
                     attempt: Token::new(attempt),
                     answer: host::Answer::Run(Box::new(link::RunAnswer {
@@ -105,18 +110,16 @@ impl Peers {
                         spent,
                         read: read.map(Token::new),
                         refused: refusals(refused),
-                        ending: link::Ending::Ended {
-                            outcome: Box::new([]),
-                            work: link::Work { left: None, saved: None },
-                        },
+                        ending: link::Ending::Ended { outcome, work: link::Work { left: None, saved: None } },
                     })),
-                    end: Some(scripted_end(end)),
+                    end,
                     saved: None,
                     invalid_saved: false,
                     invalid: false,
                     part: None,
-                })),
-            ),
+                });
+                return Arrival::Ended(host::Channel(Token::new(channel)), ended);
+            }
             workers::Up::Call { channel, task, attempt, number, call } => {
                 if let workers::Call::Opaque { name, tool, input, writes } = call {
                     self.opaque.insert((task, attempt, name.clone()), (channel, number, writes));
@@ -192,15 +195,17 @@ impl Peers {
                     attempt: assignment.attempt,
                     conversation: assignment.conversation,
                     budget: assignment.run.budget,
+                    brief: scripted_brief(&assignment).into(),
                     transcript: assignment.transcript,
-                    messages: assignment.messages.iter().map(|word| word.number).collect(),
+                    messages: assignment.messages.iter().map(scripted_message).collect(),
                 });
             }
             host::Down::Message { run, attempt, word } => {
                 let receipt = Receipt::Word(run.raw(), word.number);
                 self.observer.observe(now, Observed::Released { requires: vec![receipt.clone()] }).map_err(finding)?;
                 self.observer.observe(now, Observed::Reached(receipt)).map_err(finding)?;
-                self.worker(channel.raw()).message(run.raw(), attempt.raw(), word.number, word.words);
+                let message = scripted_message(&word);
+                self.worker(channel.raw()).message_kind(run.raw(), attempt.raw(), message, word.words);
             }
             host::Down::Relayed { run, attempt, call, answer } => {
                 if let Some((owner, number, writes)) = self.opaque.remove(&(run.raw(), attempt.raw(), call)) {
@@ -298,6 +303,24 @@ fn refusals(values: Box<[u64]>) -> Box<[link::Refused]> {
         .collect()
 }
 
+/// The task spec words retained in the assignment's brief, if present.
+#[must_use]
+pub fn scripted_brief(assignment: &engine::Assignment) -> &[u8] {
+    assignment
+        .brief
+        .iter()
+        .find_map(|section| {
+            if let GatherPlaced::Core { kind: BriefCore::Task, text } = section { Some(text.as_ref()) } else { None }
+        })
+        .unwrap_or(&[])
+}
+
+/// The message's name and its kind as read by a scripted worker.
+#[must_use]
+pub fn scripted_message(word: &tasks::Word) -> workers::Message {
+    workers::Message { name: word.number, result: word.kind.result().is_some() }
+}
+
 /// The typed operation of a semantic worker script, independent of an application's stand.
 #[must_use]
 pub fn scripted_operation(call: workers::Call) -> ops::Op {
@@ -347,13 +370,15 @@ fn authority(budget: u64, agent: bool) -> tasks::Authority {
     }
 }
 
-/// A worker script's answer, in the engine's task vocabulary.
+/// A semantic worker script's answer, in the engine's task vocabulary.
+/// Opaque outcomes need an application's protocol stand instead.
 #[must_use]
 pub fn scripted_end(end: workers::End) -> tasks::End {
     match end {
         workers::End::Finished(words) => {
             tasks::End::Finished { result: tasks::TaskResult::Report { words }, cancel_delegates: false }
         }
+        workers::End::Outcome(_) => panic!("an opaque worker outcome needs an application's protocol stand"),
         workers::End::Parked => tasks::End::Parked,
         workers::End::Failed(why) => tasks::End::Failed(match why {
             workers::Failure::Transient => tasks::Class::Transient,

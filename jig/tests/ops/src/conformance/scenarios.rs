@@ -166,6 +166,7 @@ impl State {
                                     &[],
                                 ),
                             },
+                            workers::End::Outcome(_) => unreachable!("inline scenarios script only typed reports"),
                             workers::End::Parked => host::Finish::Parked,
                             workers::End::Failed(_) => {
                                 host::Finish::Failed { failure: host::RunFailure::Cancelled, model: None }
@@ -882,8 +883,13 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
                 attempt,
                 conversation: proof.conversation,
                 budget: snapshot.tasks[&task].run_reserved,
+                brief: Box::default(),
                 transcript: assignment.turns.clone(),
-                messages: assignment.messages.iter().map(|message| message.name.raw()).collect(),
+                messages: assignment
+                    .messages
+                    .iter()
+                    .map(|message| workers::Message { name: message.name.raw(), result: false })
+                    .collect(),
             });
         }
         root::Output::Assemble(Assemble::Answer { part, .. }) => state.parts.push(part.clone()),

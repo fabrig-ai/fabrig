@@ -3,7 +3,7 @@
 //! (jig's `domain/hosts/README.md`, 2, and `domain/hosts/hub.md`, 4). The engine world's protocol stand
 //! decodes, renders and reads outcomes, as jig's worlds do.
 use crate::{Peers, Temper, send, systems::REPOSITORY};
-use jig_conformance::{legacy::Harness, referee as r};
+use jig_conformance::{legacy::Harness, peers::scripted_message, referee as r};
 use jig_domain_host as host;
 use jig_domain_link::Phase;
 use jig_domain_tasks as tasks;
@@ -145,6 +145,7 @@ pub(crate) fn worker_event(peers: &mut Peers, up: workers::Up) -> engine::Event 
                 workers::End::Finished(words) => {
                     tasks::End::Finished { result: tasks::TaskResult::Report { words }, cancel_delegates: false }
                 }
+                workers::End::Outcome(_) => unreachable!("legacy scenarios script only typed endings"),
                 workers::End::Parked => tasks::End::Parked,
                 workers::End::Failed(code) => panic!("unbound host failure {code:?}"),
             };
@@ -206,8 +207,9 @@ pub(crate) fn assigned(peers: &mut Peers, channel: Token, assignment: engine::As
         task: assignment.task,
         attempt: assignment.attempt,
         budget: assignment.run.budget,
+        brief: Box::default(),
         transcript: assignment.transcript.clone(),
-        messages: assignment.messages.iter().map(|word| word.number).collect(),
+        messages: assignment.messages.iter().map(scripted_message).collect(),
     });
     peers.expenses.refresh(&peers.worker.expenses);
     if !peers.assignments.iter().any(|a| a.task == assignment.task && a.attempt == assignment.attempt) {
