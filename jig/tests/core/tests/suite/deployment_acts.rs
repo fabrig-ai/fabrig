@@ -23,8 +23,8 @@ const GRACE: Duration = Duration::from_secs(5);
 const REASON: &[u8] = b"finished";
 fn configuration(seed: u64) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_core_world::faults::plan_fixture(seed);
-    limits.core.people.operations = 4;
-    limits.core.accounts.accounts = 2;
+    limits.engine.people.operations = 4;
+    limits.engine.accounts.accounts = 2;
     config.core.grants = Box::new([people::ActGrant {
         connector: CONNECTOR,
         may: Box::new([
@@ -201,7 +201,7 @@ fn a_connector_removes_a_deployment_account_and_not_a_persons() {
 fn a_connector_adopts_its_own_resource_into_a_project() {
     // This story scripts the root at the connector boundary: it answers the routed Ask::Adopt.
     let (config, limits) = configuration(1804);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let declarations = config.declarations();
     let engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
     let mut engine = jig_core_world::test_support::first::open_first(engine, &env);
@@ -359,7 +359,7 @@ fn a_failed_key_keep_returns_the_value_before_its_answer() {
 
 fn adoption_core(seed: u64) -> (core::engine::Engine, Env<core::Limits>) {
     let (config, limits) = configuration(seed);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let core = super::start_links::first(config.core, &env);
     (core, env)
 }
@@ -407,10 +407,10 @@ fn a_deployment_adoption_of_an_unknown_project_is_refused() {
 // The seed and one made project, plus deployment roles, fit both child capacities.
 fn project_configuration(granted: bool) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = configuration(1850);
-    limits.core.authority.projects = 2;
-    limits.core.people.projects = 3;
+    limits.engine.authority.projects = 2;
+    limits.engine.people.projects = 3;
     config.core.defaults.rules =
-        (jig_domain_authority::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
+        (jig_domain_authority::Domain::new(config.core.defaults.rules.clone(), limits.engine.authority)
             .expect("room past the seed"))
         .rules()
         .clone();
@@ -513,7 +513,7 @@ const MADE: people::Outcome = people::Outcome::ProjectMade { project: 2 };
 
 fn project_engine() -> (Engine, Env<core::Limits>) {
     let (config, limits) = project_configuration(true);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let declarations = config.declarations();
     let engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
     let engine = jig_core_world::test_support::first::open_first(engine, &env);

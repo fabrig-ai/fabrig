@@ -378,7 +378,7 @@ fn a_start_keeps_a_dropped_charters_version_and_its_task_runs_on_it() {
 fn changes_past_their_kinds_bound_refuse_before_the_overflow_value_is_retained() {
     let mut world = start(64);
     let config = configuration().0;
-    let bound = configuration().1.core.tasks.charters;
+    let bound = configuration().1.engine.tasks.charters;
     let extra = bound.checked_add(1).expect("one past the charter count");
     let mut rows = skein_lib::List::with_capacity(extra);
     for number in 1..=extra {
@@ -894,7 +894,7 @@ fn live_tasks_with_llm_choices_the_newest_disallows_stay_and_are_all_counted() {
     other_entry.model = other.clone();
     config.core.defaults.models = Box::new([config.core.defaults.models[0].clone(), other_entry]);
     config.core.defaults.charters[0].policy.alternatives = Box::new([other.clone()]);
-    limits.core.tasks.circle = 1;
+    limits.engine.tasks.circle = 1;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -1034,8 +1034,8 @@ fn inventory(world: &mut World, signed: u64) -> documents::Settings {
 }
 fn released_history() -> World {
     let (config, mut limits) = configuration();
-    limits.core.settings.history = 2;
-    limits.core.documents.rows = 2;
+    limits.engine.settings.history = 2;
+    limits.engine.documents.rows = 2;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -1285,7 +1285,7 @@ fn a_removed_setting_keeps_its_inventory_line_and_reads_unknown() {
 #[test]
 fn revision_item_previews_state_how_many_were_cut() {
     let (config, mut limits) = configuration();
-    limits.core.documents.lines = 1;
+    limits.engine.documents.lines = 1;
     let mut world = World::new(Setup {
         configuration: Some(config),
         limits,
@@ -1338,7 +1338,7 @@ fn a_revision_item_past_the_single_read_budget_answers_its_encoded_size() {
     // the empty resource list's count and the None tag for name) + 4096 bytes of shown text.
     const ENCODED_TEMPLATE_BYTES: u64 = 4147;
     let (config, mut limits) = configuration();
-    limits.core.load_bytes = SINGLE_READ_BYTES;
+    limits.engine.load_bytes = SINGLE_READ_BYTES;
     let mut world = World::new(Setup {
         configuration: Some(config),
         limits,
@@ -1388,9 +1388,9 @@ fn held_run() -> (World, u64, u64) {
 }
 fn held_run_with_history(history: u32) -> (World, u64, u64) {
     let (mut config, mut limits) = configuration();
-    limits.core.settings.history = history;
+    limits.engine.settings.history = history;
     // The waiting goal keeps timer and tracked-news room beside the next words.
-    limits.core.tasks.inbox_bytes += limits.core.tasks.message_bytes;
+    limits.engine.tasks.inbox_bytes += limits.engine.tasks.message_bytes;
     config.core.defaults.rules.maximum_run_spend = 20;
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -1603,7 +1603,7 @@ fn a_revision_leaves_memory_as_its_last_holder_ends() {
 #[test]
 fn held_revisions_past_their_limit_refuse_the_change_naming_the_oldest_and_its_tasks() {
     let (config, mut limits) = configuration();
-    limits.core.settings.revisions = 1;
+    limits.engine.settings.revisions = 1;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -1668,7 +1668,7 @@ fn a_held_record_below_the_history_cutoff_is_read_then_erased_without_a_copy() {
 #[test]
 fn held_versions_past_their_limit_refuse_the_change_without_writing_settings() {
     let (config, mut limits) = configuration();
-    limits.core.settings.versions = 1;
+    limits.engine.settings.versions = 1;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -1905,8 +1905,8 @@ fn move_to_newest_moves_a_held_revisions_tasks_and_releases_it() {
 #[test]
 fn a_move_uses_the_room_freed_by_its_tasks_for_heads_and_versions() {
     let (mut config, mut limits) = configuration();
-    limits.core.settings.revisions = 1;
-    limits.core.settings.versions = 1;
+    limits.engine.settings.revisions = 1;
+    limits.engine.settings.versions = 1;
     config.core.defaults.rules.maximum_run_spend = 20;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
@@ -2027,7 +2027,7 @@ fn a_release_at_a_restart_keeps_the_old_default_for_the_revision_held() {
 #[test]
 fn held_revisions_past_a_lowered_limit_refuse_the_start_naming_the_limit() {
     let (config, mut limits) = configuration();
-    limits.core.settings.revisions = 2;
+    limits.engine.settings.revisions = 2;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -2052,7 +2052,7 @@ fn held_revisions_past_a_lowered_limit_refuse_the_start_naming_the_limit() {
     }
     let before = world.store.rows.clone();
     let commits = world.store.applied;
-    limits.core.settings.revisions = 1;
+    limits.engine.settings.revisions = 1;
     peers::journal(&mut limits);
     world.restart_with_limits(configuration().0, limits);
     assert_eq!(
@@ -2126,8 +2126,8 @@ fn a_release_past_either_held_limit_refuses_without_committing() {
         config.core.defaults.charters[0].policy.instructions = b"A release that cannot fit".as_slice().into();
         let mut limits = configuration().1;
         match which {
-            core::HeldLimit::Revisions => limits.core.settings.revisions = 0,
-            core::HeldLimit::Versions => limits.core.settings.versions = 0,
+            core::HeldLimit::Revisions => limits.engine.settings.revisions = 0,
+            core::HeldLimit::Versions => limits.engine.settings.versions = 0,
         }
         peers::journal(&mut limits);
         let before = world.store.rows.clone();
@@ -2178,12 +2178,12 @@ fn a_restored_run_must_have_a_charter_on_its_held_revision() {
 #[test]
 fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
     let (mut config, mut limits) = configuration();
-    limits.core.tasks.inbox_bytes += limits.core.tasks.message_bytes;
+    limits.engine.tasks.inbox_bytes += limits.engine.tasks.message_bytes;
     config.core.defaults.charters[0].hosts = fleet::Kinds::Engine;
     config.core.defaults.rules.maximum_run_spend = 20;
     peers::own_worker(&mut config, 2);
-    limits.core.fleet.engine_slots = 1;
-    limits.core.fleet.workers = 2;
+    limits.engine.fleet.engine_slots = 1;
+    limits.engine.fleet.workers = 2;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -2292,7 +2292,7 @@ fn a_template_only_change_places_a_run_by_the_original_charter_version() {
 #[test]
 fn the_bound_reached_its_named_tasks_moved_and_the_change_then_made() {
     let (mut config, mut limits) = configuration();
-    limits.core.settings.revisions = 1;
+    limits.engine.settings.revisions = 1;
     config.core.defaults.rules.maximum_run_spend = 20;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
@@ -2758,8 +2758,8 @@ fn assert_saved_answer(world: &World, number: u32, expected: &people::Outcome) {
 #[test]
 fn full_answers_keep_replay_and_seen_until_the_oldest_expires() {
     let (config, mut limits) = configuration();
-    limits.core.people.requests = 2;
-    limits.core.people.request_retention = Duration::from_secs(2);
+    limits.engine.people.requests = 2;
+    limits.engine.people.request_retention = Duration::from_secs(2);
     let mut world = request_world(config, &limits);
     let signed = sign_in(&mut world);
     let first = template_edit(&world, 7);
@@ -3015,8 +3015,8 @@ fn a_model_setting_survives_a_restart_and_reads_back_whole() {
 fn an_overlay_survives_starts_and_new_defaults_preserve_running_versions() {
     let (mut config, mut limits) = configuration();
     config.core.defaults.rules.maximum_run_spend = 20;
-    limits.core.settings.history = 64;
-    limits.core.tasks.inbox_bytes += limits.core.tasks.message_bytes;
+    limits.engine.settings.history = 64;
+    limits.engine.tasks.inbox_bytes += limits.engine.tasks.message_bytes;
     let mut world = World::new(Setup {
         configuration: Some(config),
         limits,
@@ -3134,9 +3134,9 @@ fn worker_value(number: u32) -> settings::WorkerSetting {
 #[test]
 fn worker_defaults_revisions_withdrawal_return_and_release_route_as_settings() {
     let (mut config, mut limits) = configuration();
-    limits.core.fleet.slots = 2;
+    limits.engine.fleet.slots = 2;
     peers::journal(&mut limits);
-    let first = settings::WorkerSetting { places: limits.core.fleet.slots, ..worker_value(1) };
+    let first = settings::WorkerSetting { places: limits.engine.fleet.slots, ..worker_value(1) };
     config.core.defaults.workers = Box::new([first.clone()]);
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -3221,7 +3221,7 @@ fn stored_workers_past_a_lowered_bound_refuse_start_with_the_number() {
     seed_restart_accounts(&mut world);
     let (mut config, mut limits) = configuration();
     config.core.defaults.workers = Box::new([config.core.defaults.workers[0].clone()]);
-    limits.core.fleet.configured_workers = 1;
+    limits.engine.fleet.configured_workers = 1;
     peers::journal(&mut limits);
     world.restart_with_limits(config, limits);
     assert_eq!(

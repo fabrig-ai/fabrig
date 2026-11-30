@@ -3,7 +3,7 @@ use super::super::{owner, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_tasks as t;
+use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::{List, Writer, bytes};
 pub fn pattern(value: &t::Pattern) -> Result<w::Pattern, w::Problem> {
     match mapped::pattern_to_record(value) {
@@ -35,7 +35,7 @@ pub fn authority(
 
     Ok(w::Authority {
         models: super::super::llm::authority(
-            jig_domain_authority::Models::from_parts(value.models.bits(), value.models.is_all()),
+            jig_domain_core_vocabulary::authority::Models::from_parts(value.models.bits(), value.models.is_all()),
             models,
         ),
         tools: crate::translate::convert::tools_to_record(&value.tools),

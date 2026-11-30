@@ -22,12 +22,13 @@ pub fn ended(value: &reads::Ended, models: &[crate::Model], limits: &w::Limits) 
             w::EndedValue::Proposal(w::EndedValueProposal { value: ended::proposal_history(models, value, limits)? })
         }
         reads::EndedValue::PersonProposal { proposal, decision } => match &proposal.action {
-            jig_domain_tasks::PersonAction::Settings { against, items } => {
+            jig_domain_core_vocabulary::tasks::PersonAction::Settings { against, items } => {
                 w::EndedValue::Proposal(w::EndedValueProposal {
                     value: ended::settings_history(models, proposal, *against, items, limits)?,
                 })
             }
-            jig_domain_tasks::PersonAction::Batch(_) | jig_domain_tasks::PersonAction::Amend { .. } => {
+            jig_domain_core_vocabulary::tasks::PersonAction::Batch(_)
+            | jig_domain_core_vocabulary::tasks::PersonAction::Amend { .. } => {
                 w::EndedValue::PersonProposal(w::EndedValuePersonProposal {
                     proposal: ended::person_proposal(models, proposal, limits)?,
                     decision: match *decision {

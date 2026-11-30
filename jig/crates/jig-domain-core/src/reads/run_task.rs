@@ -622,7 +622,7 @@ mod tests {
                     account_terminal: false,
                     window: None,
                     crossed: false,
-                    host: crate::fleet::HostKind::Engine,
+                    host: jig_domain_fleet::HostKind::Engine,
                     offered: None,
                     outstanding: Box::new([]),
                     turn: None,

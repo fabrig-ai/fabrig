@@ -41,9 +41,17 @@ use crate::{
     *,
 };
 use fixtures::CurrentFixtures;
+use jig_domain_accounts as accounts;
+use jig_domain_authority as authority;
+use jig_domain_brief as brief;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
+use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Hello, Hosting, Phase, Problem, Scheme};
+use jig_domain_notes as notes;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
+use jig_domain_views as views;
 use skein_lib::{Duration, Env, ReplyTo, Time, Token, Wall};
 
 fn empty_declarations(config: &Config) -> Box<[Declaration]> {

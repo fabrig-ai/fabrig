@@ -89,7 +89,7 @@ pub fn env() -> Env<Limits> {
         now: Time::from_nanos(1),
         wall: Wall::from_nanos(1),
         limits: Limits {
-            core: profile.core,
+            engine: profile.core,
             connector: jig_test_connector_kit::LIMITS,
             routes: 512,
             watermark: crate::default_watermark(&journal),
@@ -114,7 +114,7 @@ pub fn configuration() -> Config {
             implies: authority::Implies::new(Box::new([]), 0).expect("no implications"),
             requirements: Box::new([]),
         },
-        limits.core.authority,
+        limits.engine.authority,
     )
     .expect("bounded authority");
     Config {

@@ -2,8 +2,8 @@
 use super::{Arithmetic, Cause, DecodeFailure, Failure, JoinFailure, RangeFailure, RowSite, ready, site};
 use crate::{Cursor, Restore, Row, Store, codec, intervals, keys, pages};
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{Key, Record};
-use jig_domain_tasks as tasks;
 use skein_lib::{List, Token, length::len_u64};
 
 #[derive(Debug)]
@@ -144,7 +144,7 @@ fn decode(store: &mut Store, key: &[u8], value: Box<[u8]>) -> Result<(Item, Opti
     };
     let task = match &row {
         Row::Jig(Record::Tasks(tasks::Stored::Result(row))) => row.task,
-        Row::Jig(Record::People(jig_domain_people::Stored::EndedRead { task, .. })) => *task,
+        Row::Jig(Record::People(jig_domain_core_vocabulary::people::Stored::EndedRead { task, .. })) => *task,
         Row::Jig(_) | Row::Application { .. } => return Ok((Item::Row(row), None, size)),
     };
     let target = Key::Tasks(tasks::Key::Ended(task));
@@ -158,7 +158,7 @@ fn decode(store: &mut Store, key: &[u8], value: Box<[u8]>) -> Result<(Item, Opti
         return Ok((Item::MissingLink { record, target }, None, size));
     };
     match row {
-        Row::Jig(Record::People(jig_domain_people::Stored::EndedRead { .. })) => {
+        Row::Jig(Record::People(jig_domain_core_vocabulary::people::Stored::EndedRead { .. })) => {
             let Some(joined) = size.checked_add(owner_size) else {
                 return Err(Failure::at(Cause::Arithmetic(Arithmetic::JoinedBytes), site(store, key)));
             };

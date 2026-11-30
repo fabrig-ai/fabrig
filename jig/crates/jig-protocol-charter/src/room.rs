@@ -96,7 +96,7 @@ fn fixed_bound(codec: &wire::Limits, limits: &core::Limits) -> Option<u64> {
         change_rule_fields: codec.change_rule_fields.min(2),
         verdict_rule_label: codec.verdict_rule_label.min(10),
         verdict_rule_kinds: 0,
-        verdict_rule_fields: codec.verdict_rule_fields.min(jig_domain_tasks::VERDICT_FIELDS),
+        verdict_rule_fields: codec.verdict_rule_fields.min(jig_domain_core_vocabulary::tasks::VERDICT_FIELDS),
         contract_verdicts: codec.contract_verdicts.min(limits.tasks.contract_choices),
         ..*codec
     })?
@@ -112,7 +112,7 @@ fn tool_size(name: &[u8], description: &[u8], schema: &[u8]) -> Option<u64> {
         .checked_add(len_u64(schema.len()))
 }
 
-fn brief_bound(codec: &wire::Limits, brief: &jig_domain_brief::Limits) -> Option<u64> {
+fn brief_bound(codec: &wire::Limits, brief: &jig_domain_core_vocabulary::brief::Limits) -> Option<u64> {
     let sections = u64::from(brief.sections.min(codec.charter_brief).min(wire::CEILINGS.charter_brief));
     if sections == 0 {
         return Some(0);

@@ -21,8 +21,8 @@ const NAME: [u8; 16] = [52; 16];
 #[test]
 fn full_people_answers_reach_the_carried_clients_outcome_with_facts() {
     let mut world = jig_core_kit::stories::offers::world_with(SEED, None, |limits| {
-        limits.core.people.requests = HELD;
-        limits.core.people.request_retention = RETENTION;
+        limits.engine.people.requests = HELD;
+        limits.engine.people.request_retention = RETENTION;
     });
     let bootstrap_at = world
         .store

@@ -66,7 +66,7 @@ fn a_live_set_past_lowered_limits_leaves_the_old_generation_active() {
     let rows = world.store.rows.clone();
     let last = world.store.applied;
     let mut limits = jig_test_profile::limits();
-    limits.core.authority.projects = 0;
+    limits.engine.authority.projects = 0;
     let mut config = jig_core_world::world::fixture(f::SEED, false).0;
     // Projects already exist in the store; this build seeds no new policies.
     config.core.seed_projects = Box::new([]);

@@ -75,13 +75,13 @@ struct Driver {
 pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<FaultLedger, String> {
     let workload = Workload::draw(streams);
     let (mut configuration, mut limits) = fixture(streams.seed_of(Stream::Scheduling, "core"));
-    let (parks, stuck) = parks::draw(&workload, streams, configured, &limits.core.tasks);
+    let (parks, stuck) = parks::draw(&workload, streams, configured, &limits.engine.tasks);
     let deferrals = deferrals::draw(streams, configured, &workload, stuck.as_ref());
     if stuck.as_ref().is_some_and(stuck::Draw::watches) {
         configuration.core.defaults.charters[0].policy.resume = false;
         // The tracked goal reserves 64 for news, 256 for the question,
         // 128 per delegate and 128 for the watch (jig/docs/design/domain/testing-workloads.md, 4).
-        limits.core.tasks.inbox_bytes = 704;
+        limits.engine.tasks.inbox_bytes = 704;
     }
     let minimum = configuration.core.defaults.rules.minimum_run_spend;
     let mut world = World::new(Setup {
@@ -192,9 +192,9 @@ pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<Fault
 fn fixture(seed: u64) -> (root::Config, root::Limits) {
     use jig_domain_authority::Executor;
     let (mut configuration, mut limits) = crate::faults::plan_fixture(seed);
-    limits.core.authority.roles = 2;
-    limits.core.authority.executors = 3;
-    limits.core.documents.executors = 3;
+    limits.engine.authority.roles = 2;
+    limits.engine.authority.executors = 3;
+    limits.engine.documents.executors = 3;
     let kinds: Box<[Executor]> =
         Box::new([Executor::Charter(1), Executor::Role(0), Executor::Role(requests::Role::Member.number())]);
     configuration.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);
@@ -252,7 +252,7 @@ fn hold_room(world: &World) -> bool {
         root::Record::Core(core::Record::Tasks(tasks::Stored::PlacedHold(hold))) if !hold.lifted)
         })
         .count()
-        < usize::try_from(world.env().limits.core.tasks.placed_holds).expect("bounded holds")
+        < usize::try_from(world.env().limits.engine.tasks.placed_holds).expect("bounded holds")
 }
 
 fn ended(world: &World, number: u64) -> bool {
@@ -273,12 +273,12 @@ impl Driver {
         // Party sweeps keep duplicate-answer room. The bounds sweep lets ordinary
         // requests fill the table, then expires answers through the owner's timer.
         if answers.len() + self.request_margin
-            < usize::try_from(world.env().limits.core.people.requests).expect("bounded requests")
+            < usize::try_from(world.env().limits.engine.people.requests).expect("bounded requests")
         {
             return;
         }
         let until = answers.into_iter().min().expect("full answer table").as_nanos()
-            + world.env().limits.core.people.request_retention.as_nanos()
+            + world.env().limits.engine.people.request_retention.as_nanos()
             + 1;
         world.advance(Duration::from_nanos(until.saturating_sub(world.clocks().1.as_nanos())));
         for (party, subject) in
@@ -440,7 +440,7 @@ impl Driver {
             if !matches!(parent_row.phase, tasks::Phase::Active(tasks::Active::Running { .. })) {
                 return Ok(false);
             }
-            if live_count(world) >= world.env().limits.core.tasks.tasks {
+            if live_count(world) >= world.env().limits.engine.tasks.tasks {
                 return Ok(false);
             }
             let mut member = fixtures::member(
@@ -480,7 +480,7 @@ impl Driver {
         if self.progress[index].start_epoch == Some(epoch) {
             return Ok(false);
         }
-        if live_count(world) >= world.env().limits.core.tasks.tasks {
+        if live_count(world) >= world.env().limits.engine.tasks.tasks {
             return Ok(false);
         }
         self.fund(world, index, sweep)?;
@@ -680,7 +680,7 @@ impl Driver {
             task.parent == Some(index) && !self.progress[child].pruned && self.progress[child].number.is_none()
         });
         if missing_children {
-            if live_count(world) >= world.env().limits.core.tasks.tasks
+            if live_count(world) >= world.env().limits.engine.tasks.tasks
                 && self.workload.tasks.iter().enumerate().any(|(child, task)| {
                     task.parent == Some(index) && self.progress[child].number.is_some_and(|n| !ended(world, n))
                 })
@@ -865,7 +865,7 @@ impl Driver {
                         stuck: progress
                             .stuck_words
                             .as_deref()
-                            .map(|words| (words, world.env().limits.core.tasks.retries.run.retries)),
+                            .map(|words| (words, world.env().limits.engine.tasks.retries.run.retries)),
                     },
                 )
                 .map_err(|finding| {

@@ -13,7 +13,7 @@ use skein_lib::{Env, Time, Wall};
 use skein_world::domain::heap::Meter;
 
 fn start(seed: u64, pending: bool, stored: bool) -> Start {
-    let limits = jig_test_profile::limits().core;
+    let limits = jig_test_profile::limits().engine;
     let engine = jig_test_profile::new_engine(jig_test_profile::config(seed).core, &limits).expect("configured engine");
     let mut start = Start::new(engine, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits }, pending);
     if stored {

@@ -1,7 +1,7 @@
 //! The accounts composition and its ordering (jig/docs/design/protocol/llm.md, 5).
 use crate::{finishes, installation, keys, moves, party, records, restart, table, translate};
 use alloc::boxed::Box;
-use jig_domain_accounts as domain;
+use jig_domain_core_vocabulary::accounts as domain;
 use jig_domain_link::Form;
 use jig_protocol_store as store;
 use skein_io as io;

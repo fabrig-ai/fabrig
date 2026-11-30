@@ -3,8 +3,8 @@ use super::{cursor, objects, pages, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
+use jig_domain_core_vocabulary::notes;
 use jig_domain_core_vocabulary::reads;
-use jig_domain_notes as notes;
 use skein_lib::{Reader, Writer};
 pub(crate) fn read(value: w::Read) -> Option<reads::Read> {
     Some(match value {

@@ -46,7 +46,7 @@ impl Peers {
             party_flights: BTreeMap::new(),
             party_marks: BTreeMap::new(),
             call_hosts: BTreeMap::new(),
-            protocol: crate::protocol::Stand::new(jig_test_profile::limits().core),
+            protocol: crate::protocol::Stand::new(jig_test_profile::limits().engine),
             opaque: BTreeMap::new(),
         }
     }
@@ -530,36 +530,36 @@ pub fn own_worker(configuration: &mut root::Config, number: u32) {
 pub fn fixture(seed: u64, engine_slots: u32) -> (root::Config, root::Limits) {
     use jig_domain_authority as policy;
     let (mut configuration, mut limits) = crate::world::fixture(seed, false);
-    limits.core.tasks.tasks = 5;
-    limits.core.tasks.project_tasks = 5;
-    limits.core.tasks.tree_tasks = 5;
-    limits.core.tasks.depth = 2;
-    limits.core.tasks.delegates = 3;
-    limits.core.tasks.funders = 16;
-    limits.core.tasks.executor_kinds = 3;
-    limits.core.tasks.contract_choices = 2;
-    limits.core.people.people = 4;
-    limits.core.people.sign_ins = 4;
-    limits.core.people.holdings = 4;
-    limits.core.people.inbox_entries = 4;
-    limits.core.people.inbox_recipients = 16;
-    limits.core.people.requests = 32;
-    limits.core.people.operations = 4;
-    limits.core.people.amendment_bytes = 256;
-    limits.core.authority.roles = 4;
-    limits.core.authority.executors = 3;
-    limits.core.documents.executors = 3;
-    limits.core.fleet.workers = 3 + u32::from(engine_slots > 0);
-    limits.core.fleet.slots = 1;
-    limits.core.fleet.engine_slots = engine_slots;
+    limits.engine.tasks.tasks = 5;
+    limits.engine.tasks.project_tasks = 5;
+    limits.engine.tasks.tree_tasks = 5;
+    limits.engine.tasks.depth = 2;
+    limits.engine.tasks.delegates = 3;
+    limits.engine.tasks.funders = 16;
+    limits.engine.tasks.executor_kinds = 3;
+    limits.engine.tasks.contract_choices = 2;
+    limits.engine.people.people = 4;
+    limits.engine.people.sign_ins = 4;
+    limits.engine.people.holdings = 4;
+    limits.engine.people.inbox_entries = 4;
+    limits.engine.people.inbox_recipients = 16;
+    limits.engine.people.requests = 32;
+    limits.engine.people.operations = 4;
+    limits.engine.people.amendment_bytes = 256;
+    limits.engine.authority.roles = 4;
+    limits.engine.authority.executors = 3;
+    limits.engine.documents.executors = 3;
+    limits.engine.fleet.workers = 3 + u32::from(engine_slots > 0);
+    limits.engine.fleet.slots = 1;
+    limits.engine.fleet.engine_slots = engine_slots;
     if engine_slots > 0 {
         own_worker(&mut configuration, 1);
     }
-    limits.core.fleet.attempts = 5;
-    limits.core.fleet.calls = 5;
-    limits.core.brief.briefs = 5;
-    limits.core.views.runs = 5;
-    limits.core.call_records = 16;
+    limits.engine.fleet.attempts = 5;
+    limits.engine.fleet.calls = 5;
+    limits.engine.brief.briefs = 5;
+    limits.engine.views.runs = 5;
+    limits.engine.call_records = 16;
     journal(&mut limits);
     configuration.core.defaults.charters[0].hosts = fleet::Kinds::Both;
     let kinds = Box::new([policy::Executor::Charter(1), policy::Executor::Procedure(1), policy::Executor::Role(1)]);
@@ -584,7 +584,7 @@ pub fn fixture(seed: u64, engine_slots: u32) -> (root::Config, root::Limits) {
     observer.requests = policy::Requests(128);
     observer.decides = policy::Proposals(0);
     project.roles = Box::new([owner, maintainer, member, observer]);
-    let mut checked = policy::Domain::new(rules, limits.core.authority).expect("peer policy limits");
+    let mut checked = policy::Domain::new(rules, limits.engine.authority).expect("peer policy limits");
     let mut out = skein_lib::Queue::uncapped();
     policy::step(&mut checked, policy::Event::Policy { project: 1, policy: project }, &mut out);
     assert_eq!(out.pop(), Some(policy::PolicyFact::Added { project: 1 }));
@@ -855,7 +855,7 @@ pub use crate::watches::Parties as WatchParties;
 
 /// Derive the admitted journal room after a peer fixture's final limits.
 pub fn journal(limits: &mut root::Limits) {
-    let room = limits.core.routes;
+    let room = limits.engine.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND * 2;
     limits.journal.writes = (room + connectors).max(2000);
 }

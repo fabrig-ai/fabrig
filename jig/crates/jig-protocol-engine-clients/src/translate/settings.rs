@@ -3,9 +3,9 @@ use super::{me, objects, owner, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_authority as a;
+use jig_domain_core_vocabulary::authority as a;
+use jig_domain_core_vocabulary::tasks as t;
 use jig_domain_core_vocabulary::{self as core, documents as d, reads, settings as s};
-use jig_domain_tasks as t;
 use skein_lib::{List, Writer};
 
 mod change;

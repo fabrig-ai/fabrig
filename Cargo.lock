@@ -1858,7 +1858,6 @@ name = "jig-ops-domain"
 version = "0.0.0"
 dependencies = [
  "jig-domain-accounts",
- "jig-domain-brief",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
@@ -2002,6 +2001,7 @@ name = "jig-protocol-accounts"
 version = "0.0.0"
 dependencies = [
  "jig-domain-accounts",
+ "jig-domain-core-vocabulary",
  "jig-domain-link",
  "jig-protocol-accounts-codec",
  "jig-protocol-config",

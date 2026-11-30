@@ -26,10 +26,10 @@ pub(super) struct Store {
 
 pub(super) fn limits(root: &root::Limits, profile: &protocol::Limits) -> Option<protocol::Checked> {
     let mut kv = profile.store;
-    kv.value = kv.value.max(protocol::sizes::settings_value(&root.core)?);
+    kv.value = kv.value.max(protocol::sizes::settings_value(&root.engine)?);
     kv.page.bytes = kv.page.bytes.max(kv.key.checked_add(kv.value)?);
     let sizes = protocol::sizes::check_commits(
-        &root.core,
+        &root.engine,
         &jig_test_store::application(&root.connector),
         &protocol::sizes::Commits { in_flight: root.journal.commits, writes: root.journal.writes },
         &kv,
@@ -40,14 +40,14 @@ pub(super) fn limits(root: &root::Limits, profile: &protocol::Limits) -> Option<
     kv.page.bytes = sizes.key.checked_add(sizes.value)?;
     kv.record = kv.record.min(kv.page.bytes);
     let limits = protocol::Limits {
-        core: root.core,
+        core: root.engine,
         store: kv,
         secrets: kv,
         commits: protocol::sizes::Commits { in_flight: root.journal.commits, writes: root.journal.writes },
-        joins: root.core.load_slots,
+        joins: root.engine.load_slots,
         queue: kv.queued,
         files: profile.files,
-        reads: root.core.load_slots.checked_add(root.core.tasks.tasks)?,
+        reads: root.engine.load_slots.checked_add(root.engine.tasks.tasks)?,
         fetch: profile.fetch,
         checkpoints: profile.checkpoints,
         orphan_erases: profile.orphan_erases,

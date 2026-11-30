@@ -27,15 +27,15 @@ fn configuration() -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_test_profile::effect_fixture(SEED, false);
     // The fixture offers a charter, a procedure and the owner's person role.
     // A root, the live person task used as an absent person, a procedure and its delegate.
-    limits.core.tasks.tasks = TASK_SLOTS;
-    limits.core.tasks.project_tasks = TASK_SLOTS;
-    limits.core.tasks.tree_tasks = 3;
-    limits.core.tasks.depth = 2;
-    limits.core.tasks.delegates = 2;
-    limits.core.fleet.slots = 2;
-    limits.core.tasks.executor_kinds = EXECUTOR_KINDS;
-    limits.core.authority.executors = EXECUTOR_KINDS;
-    limits.core.documents.executors = EXECUTOR_KINDS;
+    limits.engine.tasks.tasks = TASK_SLOTS;
+    limits.engine.tasks.project_tasks = TASK_SLOTS;
+    limits.engine.tasks.tree_tasks = 3;
+    limits.engine.tasks.depth = 2;
+    limits.engine.tasks.delegates = 2;
+    limits.engine.fleet.slots = 2;
+    limits.engine.tasks.executor_kinds = EXECUTOR_KINDS;
+    limits.engine.authority.executors = EXECUTOR_KINDS;
+    limits.engine.documents.executors = EXECUTOR_KINDS;
     let kinds: Box<[authority::Executor]> =
         Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(1), authority::Executor::Role(ROLE)]);
     config.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);
@@ -51,7 +51,7 @@ fn configuration() -> (root::Config, root::Limits) {
 
 fn world() -> World {
     let (config, limits) = configuration();
-    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks);
     let mut initial = jig_test_profile::fixtures::create_chat(&creating, PROJECT, 0, b"caller".as_slice().into());
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         initial.ops.get_mut(0)
@@ -263,7 +263,7 @@ fn procedure(world: &mut World, person: u64) -> Option<Refusal> {
     let member = person_member(world, person);
     let env = world.env();
     let answer = domain_test::core_mut(&mut world.domain).procedure_batch_admit(
-        &env.limits.core,
+        &env.limits.engine,
         DELEGATE,
         std::slice::from_ref(&member),
         env.wall,
@@ -396,7 +396,7 @@ fn procedure_person_world() -> World {
 
 fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
     let amendment = task_amendment(world, person, PROCEDURE_DELEGATE);
-    let limits = world.env().limits.core;
+    let limits = world.env().limits.engine;
     let answer = domain_test::core_mut(&mut world.domain).task_amend_admit(
         DELEGATE,
         PROCEDURE_DELEGATE,

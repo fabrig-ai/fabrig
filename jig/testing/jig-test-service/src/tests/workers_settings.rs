@@ -221,7 +221,7 @@ fn deployment(driven: &mut Driven) -> Box<core::documents::Deployment> {
     let engine = fixtures::engine(&mut driven.service);
     let core::documents::Document::Deployment(document) = core::documents::make(
         engine.domain.core(),
-        &engine.env.limits.core,
+        &engine.env.limits.engine,
         1,
         &core::documents::Subject::Deployment,
         &core::documents::Window { rows: 4, after: None },

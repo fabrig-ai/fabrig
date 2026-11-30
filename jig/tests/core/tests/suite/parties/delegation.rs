@@ -41,15 +41,15 @@ fn gathering_world(
         seed,
         role,
         |limits, rules, policy| {
-            limits.core.people.batch = 2;
-            limits.core.tasks.batch = 2;
-            limits.core.authority.batch = 2;
-            limits.core.tasks.tasks = 16;
-            limits.core.tasks.project_tasks = 16;
-            limits.core.tasks.tree_tasks = 16;
-            limits.core.tasks.delegates = 8;
+            limits.engine.people.batch = 2;
+            limits.engine.tasks.batch = 2;
+            limits.engine.authority.batch = 2;
+            limits.engine.tasks.tasks = 16;
+            limits.engine.tasks.project_tasks = 16;
+            limits.engine.tasks.tree_tasks = 16;
+            limits.engine.tasks.delegates = 8;
             if !holder {
-                limits.core.authority.roles = 2;
+                limits.engine.authority.roles = 2;
                 let mut member = policy.roles[0].clone();
                 member.number = MEMBER_ROLE;
                 member.decides = a::Proposals(0);
@@ -58,9 +58,9 @@ fn gathering_world(
             }
             let kinds: Box<[a::Executor]> = if closer {
                 const EXECUTOR_KINDS: u32 = 3; // Agent, gathering, and closer.
-                limits.core.authority.executors = EXECUTOR_KINDS;
-                limits.core.tasks.executor_kinds = EXECUTOR_KINDS;
-                limits.core.documents.executors = EXECUTOR_KINDS;
+                limits.engine.authority.executors = EXECUTOR_KINDS;
+                limits.engine.tasks.executor_kinds = EXECUTOR_KINDS;
+                limits.engine.documents.executors = EXECUTOR_KINDS;
                 Box::new([
                     a::Executor::Charter(CHARTER),
                     a::Executor::Procedure(CLOSE.code),

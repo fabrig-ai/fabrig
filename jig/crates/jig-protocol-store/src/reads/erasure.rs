@@ -5,9 +5,9 @@ use crate::{Store, intervals, pages};
 use ::core::mem::size_of;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::store as engine_store;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{self as core, reads};
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
 use skein_lib::List;
 
 pub(super) fn read(

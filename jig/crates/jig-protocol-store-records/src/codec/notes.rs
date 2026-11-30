@@ -2,7 +2,7 @@
 use crate::generated::notes as maps;
 use crate::notes_v1::{self as wire, Record};
 use alloc::boxed::Box;
-use jig_domain_notes as domain;
+use jig_domain_core_vocabulary::notes as domain;
 use skein_lib::{List, Reader};
 
 /// Translate the notes child's bounds, refusing a schema ceiling.

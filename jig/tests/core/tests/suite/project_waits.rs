@@ -22,14 +22,14 @@ fn world(seed: u64, rows: u32) -> World {
 fn world_with_lines(seed: u64, rows: u32, lines: Option<u32>) -> World {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture_with_document_rows(seed, rows);
     if let Some(lines) = lines {
-        limits.core.documents.lines = lines;
+        limits.engine.documents.lines = lines;
     }
     configuration.first.procedures[0].actions = Box::new([ProcedureAction::Stall]);
-    limits.core.tasks.proposal_stall = Duration::from_secs(2);
-    limits.core.waits.question = Duration::from_secs(10);
-    limits.core.tasks.dependencies = 2;
-    limits.core.tasks.inbox_messages = 16;
-    limits.core.tasks.inbox_bytes = 4096;
+    limits.engine.tasks.proposal_stall = Duration::from_secs(2);
+    limits.engine.waits.question = Duration::from_secs(10);
+    limits.engine.tasks.dependencies = 2;
+    limits.engine.tasks.inbox_messages = 16;
+    limits.engine.tasks.inbox_bytes = 4096;
     let mut world = World::new(Setup {
         seed,
         configuration: Some(configuration),

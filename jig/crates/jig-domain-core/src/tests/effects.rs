@@ -6,7 +6,8 @@ pub(in crate::tests) mod hold_origin;
 
 #[test]
 fn saved_lifecycle_projections_take_holds_and_ended_positions_but_not_attempts() {
-    use crate::{CoreRecord, MilestoneId, ProjectionRecord, Record, Write, tasks};
+    use crate::{CoreRecord, MilestoneId, ProjectionRecord, Record, Write};
+    use jig_domain_tasks as tasks;
     use skein_lib::{Env, List, Queue, Time, Wall};
     let (mut core, limits) = super::make_tree();
     let mut ended = core.tasks.task(2).unwrap().clone();
@@ -65,7 +66,8 @@ fn saved_lifecycle_projections_take_holds_and_ended_positions_but_not_attempts()
 
 #[test]
 fn saving_a_projection_preserves_neighbours_when_updating_or_appending() {
-    use crate::{ProjectionTask, effects::projections, tasks};
+    use crate::{ProjectionTask, effects::projections};
+    use jig_domain_tasks as tasks;
     use skein_lib::{List, Queue};
 
     let (mut core, limits) = super::make_tree();
@@ -137,7 +139,8 @@ fn projection_keys(rows: &[crate::ProjectionRecord]) -> Box<[crate::ProjectionKe
 
 #[test]
 fn projection_saves_put_only_new_or_changed_parts() {
-    use crate::{ProjectionKey as K, ProjectionRecord as R, effects::projections, tasks};
+    use crate::{ProjectionKey as K, ProjectionRecord as R, effects::projections};
+    use jig_domain_tasks as tasks;
     use skein_lib::Queue;
     let (mut core, limits) = super::make_tree();
     let goal = core.tasks.task(1).unwrap().clone();
@@ -195,8 +198,9 @@ fn projection_saves_put_only_new_or_changed_parts() {
 fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     use crate::{
         CoreKey, CoreRecord, Key, MilestoneId, Output, ProjectionKey as K, ProjectionMilestone, ProjectionRecord as R,
-        Record, Write, effects::projections, tasks,
+        Record, Write, effects::projections,
     };
+    use jig_domain_tasks as tasks;
     use skein_lib::{Env, Queue, Time, Wall};
     let (core, limits) = super::tree_core_with_capabilities(Box::new([]), Box::new([]), &[], &[1]);
     let (mut core, limits) = (super::make_tree_in(core, &limits), limits);

@@ -21,9 +21,9 @@ fn stored(changed: bool, pending: bool) -> Start {
     if changed {
         config.core.defaults.templates[0].grace = Some(Duration::from_secs(6));
     }
-    let engine = jig_test_profile::new_engine(config.core, &limits.core).expect("configured settings engine");
+    let engine = jig_test_profile::new_engine(config.core, &limits.engine).expect("configured settings engine");
     let mut start =
-        Start::new(engine, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.core }, pending);
+        Start::new(engine, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.engine }, pending);
     for row in world.store.rows.values() {
         if let root::Record::Core(core::Record::Core(row)) = row {
             match row {

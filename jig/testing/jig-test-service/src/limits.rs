@@ -78,7 +78,7 @@ fn over(jig: &jig_protocol_config::Limits, connector: connector::Limits, connect
     };
     Limits {
         root: root::Limits {
-            core: jig.core,
+            engine: jig.core,
             connector,
             journal,
             watermark: root::default_watermark(&journal),

@@ -128,7 +128,7 @@ fn lose_then_reload(story: &mut Story, key: Key, ask: c::Ask) {
 }
 fn restart_after_time_moves(story: &mut Story) {
     // A quarter of the owner fixture's retention exceeds SPAN but keeps the sign-in live.
-    let offline = Duration::from_nanos(fixtures::owner_limits().core.people.request_retention.as_nanos() / 4);
+    let offline = Duration::from_nanos(fixtures::owner_limits().engine.people.request_retention.as_nanos() / 4);
     let resumed = story.wall().as_nanos() + offline.as_nanos();
     story.restart_engine(offline);
     assert!(story.run_until(

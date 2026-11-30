@@ -357,7 +357,7 @@ pub struct JournalSizes {
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     /// The core's bounded state and route buffers.
-    pub core: core::Limits,
+    pub engine: core::Limits,
     /// Each test connector's bounded state and output.
     pub connector: connector::Limits,
     /// Journal release pacing and capacities used for conservative pricing.
@@ -641,7 +641,7 @@ impl Domain {
     /// The accounts child, for a world that reads what a restart restored.
     #[must_use]
     pub fn accounts(&self) -> &jig_domain_accounts::Domain {
-        &self.engine.core().accounts
+        &core::test_access::core(&self.engine).accounts
     }
 
     /// Pieces whose kind or offset the core cannot keep (domain/engine/views.md).
@@ -665,7 +665,7 @@ impl Domain {
                 _ => {} // Engine configuration checks the owners.
             }
         }
-        let engine = Engine::new(config.core, &declarations, &limits.core).expect("fixture core configuration");
+        let engine = Engine::new(config.core, &declarations, &limits.engine).expect("fixture core configuration");
         Domain {
             brief_failures: Queue::uncapped(),
             next_token: 1,
@@ -733,7 +733,7 @@ impl Domain {
             | core::Event::Resume(_)
             | core::Event::Store(_) => {}
         }
-        core::step(self.engine_at(env), &env.with(env.limits.core), input, out);
+        core::step(self.engine_at(env), &env.with(env.limits.engine), input, out);
     }
 
     /// Engine timers use the same admission as new inputs.
@@ -866,7 +866,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 break;
             }
             let mut out = Queue::uncapped();
-            core::finish(&mut domain.engine, &env.with(env.limits.core), &mut out);
+            core::finish(&mut domain.engine, &env.with(env.limits.engine), &mut out);
             let done = out.is_empty();
             route_engine(domain, &mut decision, out, &mut work);
             if done && work.is_empty() {
@@ -946,7 +946,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             Work::Timer(timer) => {
                 let mut out = Queue::uncapped();
-                core::fire(domain.engine_at(env), &env.with(env.limits.core), timer, &mut out);
+                core::fire(domain.engine_at(env), &env.with(env.limits.engine), timer, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Engine(core::Event::Party(party::In::PublicRead { reply, read })) => {
@@ -954,7 +954,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             Work::CoreForTest(event) => {
                 let mut out = Queue::uncapped();
-                test_support::step_core_for_test(domain.engine_at(env), &env.with(env.limits.core), event, &mut out);
+                test_support::step_core_for_test(domain.engine_at(env), &env.with(env.limits.engine), event, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Engine(input) => routes::step_engine(domain, env, &mut decision, input, &mut work),

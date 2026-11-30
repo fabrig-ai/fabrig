@@ -132,7 +132,7 @@ pub fn seeds() -> Seeds {
 pub fn journal(limits: &jig_test_domain::Limits) -> jig_test_domain::JournalSizes {
     // The two reference connectors each write at most nine records per decision.
     const CONNECTOR_COMMIT_WRITES: u32 = 18;
-    let room = limits.core.routes;
+    let room = limits.engine.routes;
     let writes = room.checked_add(CONNECTOR_COMMIT_WRITES).expect("fixture commit write edge").max(2000);
     jig_test_domain::JournalSizes { writes, ..limits.journal }
 }

@@ -127,7 +127,7 @@ fn a_periodic_timer_loop_is_held_once() {
     let (now, _) = world.clocks();
     let wall = plus(bound, 1);
     world.set_clock(now, wall);
-    let env = Env { now, wall, limits: world.env().limits.core };
+    let env = Env { now, wall, limits: world.env().limits.engine };
     let mut outcomes = skein_lib::Queue::uncapped();
     core::engine::fire(world.domain.engine_mut(), &env, core::Timer::Answers, &mut outcomes);
     assert!(outcomes.is_empty());
@@ -688,7 +688,7 @@ struct QuestionTree {
 
 fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
     let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
-    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(
         &creating,
         QUESTION_PROJECT,

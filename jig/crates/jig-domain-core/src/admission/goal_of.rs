@@ -1,5 +1,6 @@
 //! The single nearest-goal rule shared by documents, scopes and projections.
-use crate::{Core, tasks};
+use crate::Core;
+use jig_domain_tasks as tasks;
 
 impl Core {
     /// The nearest goal's note scope, or a root conversation's or standing task's own

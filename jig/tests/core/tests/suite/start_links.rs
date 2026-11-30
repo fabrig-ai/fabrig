@@ -17,8 +17,8 @@ const SEED: u64 = 2901;
 
 fn stored(world: &World) -> Start {
     let (config, limits) = fixture(SEED, false);
-    let engine = jig_test_profile::new_engine(config.core, &limits.core).expect("configured engine");
-    restored(engine, world, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.core })
+    let engine = jig_test_profile::new_engine(config.core, &limits.engine).expect("configured engine");
+    restored(engine, world, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.engine })
 }
 
 pub(super) fn restored(engine: Engine, world: &World, env: Env<core::Limits>) -> Start {

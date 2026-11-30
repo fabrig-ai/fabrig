@@ -2,7 +2,7 @@ use crate::{
     moved::{self, Moved, Unread},
     v1,
 };
-use jig_domain_accounts::{DISPLAY, SUBJECT};
+use jig_domain_core_vocabulary::accounts::{DISPLAY, SUBJECT};
 use skein_lib::{Reader, Wall, Writer, bytes, length::len_u64};
 use skein_oauth::{Limits, SavedToken};
 

@@ -1,7 +1,7 @@
 //! The application's settings, passed after parsing (protocol/configuration.md, 1, and protocol/configuration-engine.md, 1).
 use crate::{Engine, Policy, Problems, domain};
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
+use jig_domain_core_vocabulary::authority;
 use skein_lib::List;
 
 /// Give an engine parsed with `Defaults::Passed` the application's defaults, then check

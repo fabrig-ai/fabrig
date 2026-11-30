@@ -15,7 +15,7 @@ fn me_says_the_engines_words_bound() {
     // Distinct from the profile's people.words of 64.
     const WORDS_BYTES: u32 = 37;
     let mut limits = fixtures::owner_limits();
-    limits.core.people.words = WORDS_BYTES;
+    limits.engine.people.words = WORDS_BYTES;
     let mut story = Story::reading_chat_with(fixtures::SEED, fixtures::turn_bytes(), fixtures::domain_limits(), limits);
     story.watch(ME, Watchable::Jig(contract::Subject::Me));
     let Some(Latest::Jig(contract::Delivery::Me(me))) = story.client.document(ME).expect("watched me").latest else {

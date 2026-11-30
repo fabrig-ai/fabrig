@@ -20,8 +20,8 @@ const RETRY: u8 = 53;
 
 fn signed(requests: u32) -> (World, u32, u32) {
     let (config, mut limits) = signing_configuration(SEED);
-    limits.core.people.requests = requests;
-    limits.core.people.pending = TRANSFER_PENDING;
+    limits.engine.people.requests = requests;
+    limits.engine.people.pending = TRANSFER_PENDING;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed: SEED, configuration: Some(config), limits, ..Setup::default() });
     let (account, source) = signed_in(&mut world);
@@ -65,7 +65,7 @@ fn pass_time(world: &mut World, duration: Duration) {
 }
 
 fn deadline(world: &mut World) {
-    pass_time(world, signing_configuration(SEED).1.core.accounts.move_deadline);
+    pass_time(world, signing_configuration(SEED).1.engine.accounts.move_deadline);
 }
 
 fn answer_count(world: &World) -> usize {
@@ -96,7 +96,7 @@ fn export_again(world: &mut World, account: u32, source: u32) {
 
 #[test]
 fn an_unacknowledged_move_can_export_again_after_restart() {
-    let (mut world, account, source, _) = moving(signing_configuration(SEED).1.core.people.requests);
+    let (mut world, account, source, _) = moving(signing_configuration(SEED).1.engine.people.requests);
     deadline(&mut world);
     world.restart_with(signing_configuration(SEED).0);
     fresh_session(&mut world);
@@ -192,12 +192,12 @@ fn an_existing_full_store_waits_for_answers_to_expire() {
     // These three committed rows are also the old admission's last-slot result.
     // Cold restore at that table size has no memory-only Written reservation.
     let (config, mut limits) = signing_configuration(SEED);
-    limits.core.people.requests = LAST_REQUEST;
+    limits.engine.people.requests = LAST_REQUEST;
     jig_core_world::peers::journal(&mut limits);
     world.restart_with_limits(config, limits);
     fresh_session(&mut world);
     let before = ask(&mut world, FRESH_EXPORT, change(people::AccountChange::MoveOut { account })).cloned();
-    pass_time(&mut world, limits.core.people.request_retention);
+    pass_time(&mut world, limits.engine.people.request_retention);
     let number = world.domain.accounts().next_number();
     let after = ask(&mut world, FRESH_EXPORT, change(people::AccountChange::MoveOut { account })).cloned();
     assert_eq!(

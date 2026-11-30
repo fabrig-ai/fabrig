@@ -2,8 +2,8 @@
 use super::{chips, pages::wire_cursor, task_wait, w};
 use crate::generated::client as mapped;
 use jig_client_protocol_wire::Record as _;
+use jig_domain_core_vocabulary::people::EntryKind;
 use jig_domain_core_vocabulary::{reads, waits as d};
-use jig_domain_people::EntryKind;
 use skein_lib::List;
 
 /// Send the largest prefix that fits the receiving window, continuing at its

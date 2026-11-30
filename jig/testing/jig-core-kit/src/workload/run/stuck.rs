@@ -172,7 +172,7 @@ impl Driver {
         if parks::running(child) {
             let run = (child.number, child.attempt);
             if !self.progress[pair.child].parked {
-                let limit = world.env().limits.core.tasks.retries.run.retries;
+                let limit = world.env().limits.engine.tasks.retries.run.retries;
                 self.progress[pair.child].stuck_words =
                     Some(format!("Its runs parked with nothing left to await, past its {limit} run tries."));
                 self.record_park(world, pair.child, faults::PARKS_ON_NOTHING)?;

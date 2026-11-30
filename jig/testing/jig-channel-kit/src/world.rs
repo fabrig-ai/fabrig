@@ -981,7 +981,7 @@ mod tests {
             false,
         );
         let horizon = referee.next_deadline().expect("unsettled story deadline");
-        let grace = fixtures::store_limits().root.core.fleet.grace;
+        let grace = fixtures::store_limits().root.engine.fleet.grace;
         let redial = fixtures::worker_redial_ceiling();
         assert!(
             horizon > skein_lib::Time::ZERO.saturating_add(grace).saturating_add(redial),

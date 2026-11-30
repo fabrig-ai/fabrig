@@ -2,8 +2,8 @@
 use super::{Failure, Spent, point};
 use crate::Store;
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{self as core, reads};
-use jig_domain_tasks as tasks;
 use skein_lib::{List, Set};
 
 pub(super) fn as_task(value: &core::Record) -> Option<&tasks::TaskRecord> {

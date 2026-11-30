@@ -1,11 +1,12 @@
 //! Script transitions and journal release identities (jig/docs/design/domain/engine/restart.md).
 use crate::engine::Request;
 use crate::{
-    Core, Key, Limits, Output, Queue, Write, people,
+    Core, Key, Limits, Output, Queue, Write,
     start::{Action, Continuation, Failure, Linked, LiveSet, Phase, SweepInput},
-    tasks,
 };
 use jig_domain_contract as contract;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::Env;
 
 impl Core {
@@ -106,7 +107,7 @@ impl Core {
                     let mut child = crate::routing::step(
                         self,
                         env,
-                        crate::CoreEvent::Fleet(crate::fleet::Event::Restarting {
+                        crate::CoreEvent::Fleet(jig_domain_fleet::Event::Restarting {
                             wait: skein_lib::Duration::from_millis(wait),
                         }),
                     );
@@ -122,7 +123,8 @@ impl Core {
                         out.push(child.pop().expect("bounded fleet outputs"));
                     }
                 }
-                let mut child = crate::routing::step(self, env, crate::CoreEvent::Fleet(crate::fleet::Event::Loaded));
+                let mut child =
+                    crate::routing::step(self, env, crate::CoreEvent::Fleet(jig_domain_fleet::Event::Loaded));
                 for _ in 0..child.len() {
                     out.push(child.pop().expect("bounded fleet outputs"));
                 }

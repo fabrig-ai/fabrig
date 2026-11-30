@@ -52,7 +52,7 @@ impl Harness {
         let env = Env {
             now: Time::ZERO,
             wall: Wall::from_nanos(if recovery == 3 { 1_000 } else { 10 }),
-            limits: limits.core,
+            limits: limits.engine,
         };
         let connector_env = env.with(limits.connector);
         configuration.resource_kinds[0] = Box::new([tasks::ResourceKind {
@@ -60,7 +60,7 @@ impl Harness {
             hold: tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits },
         }]);
         let declarations = configuration.declarations();
-        let engine = Engine::new(configuration.core, &declarations, &limits.core).expect("configured engine");
+        let engine = Engine::new(configuration.core, &declarations, &limits.engine).expect("configured engine");
         let mut rows: Vec<_> = source
             .store
             .rows

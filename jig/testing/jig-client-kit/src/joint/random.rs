@@ -93,7 +93,7 @@ fn ready(seed: u64) -> (World<Test, Joint>, crate::ClientId) {
         seed,
         fixture::turn(),
         |front| front.restart_configuration(configuration),
-        |limits| limits.core.views.watchers = 12,
+        |limits| limits.engine.views.watchers = 12,
         &receiving(),
         false,
     );

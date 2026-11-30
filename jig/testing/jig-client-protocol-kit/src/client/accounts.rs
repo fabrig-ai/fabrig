@@ -42,8 +42,8 @@ impl Story {
         config.core.settings.llm_providers = accounts::Providers { providers };
         config.core.defaults.providers = jig_test_profile::fixtures::provider_references(&config.core.settings);
         let mut limits = fixtures::owner_limits();
-        limits.core.accounts.accounts = 2;
-        limits.core.people.sign_ins = 3;
+        limits.engine.accounts.accounts = 2;
+        limits.engine.people.sign_ins = 3;
         let mut story = Self::configured(seed, &limits, config);
         story.sign_in();
         assert!(story.run_until(|s| s.client.link().state == client::Link::Live, Duration::from_secs(1)));
@@ -92,17 +92,17 @@ impl Story {
     #[must_use]
     pub fn named_accounts(seed: u64) -> Self {
         let mut limits = fixtures::owner_limits();
-        limits.core.accounts.accounts = 3;
-        limits.core.accounts.holder_accounts = 2;
-        limits.core.people.sign_ins = 3;
+        limits.engine.accounts.accounts = 3;
+        limits.engine.accounts.holder_accounts = 2;
+        limits.engine.people.sign_ins = 3;
         // Two keys, Create, SetUses, Stop, Move, Stop and Release, retained together.
-        limits.core.people.requests = 8;
-        limits.core.people.projects = 2;
-        limits.core.tasks.batch = 2;
+        limits.engine.people.requests = 8;
+        limits.engine.people.projects = 2;
+        limits.engine.tasks.batch = 2;
         // The two public Create members and the later project-funded copy.
-        limits.core.tasks.project_tasks = 3;
-        limits.core.tasks.tasks = 3;
-        limits.core.authority.batch = 2;
+        limits.engine.tasks.project_tasks = 3;
+        limits.engine.tasks.tasks = 3;
+        limits.engine.authority.batch = 2;
         let mut config = fixtures::batch_config(seed);
         let mut policy = config.core.seed_projects[0].policy.policy.clone();
         // Leave 100 in the project's period for the Move story's directly funded task.
@@ -207,10 +207,10 @@ impl Story {
         };
         config.core.defaults.providers = jig_test_profile::fixtures::provider_references(&config.core.settings);
         let mut limits = fixtures::owner_limits();
-        limits.core.people.sign_ins = 3;
-        limits.core.accounts.accounts = 2;
-        limits.core.accounts.holder_accounts = 2;
-        limits.core.people.requests = 8;
+        limits.engine.people.sign_ins = 3;
+        limits.engine.accounts.accounts = 2;
+        limits.engine.accounts.holder_accounts = 2;
+        limits.engine.people.requests = 8;
         let mut story = Self::configured_peers(
             seed,
             &limits,

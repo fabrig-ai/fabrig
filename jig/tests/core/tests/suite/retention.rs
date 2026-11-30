@@ -22,9 +22,9 @@ pub(super) fn world_with_sign_in(seed: u64, forgotten: bool, lifetime: Duration)
 
 fn setup(seed: u64, forgotten: bool, lifetime: Duration) -> Setup {
     let (mut config, mut limits) = fixture(seed, false);
-    limits.core.documents.rows = 1;
-    limits.core.people.sign_in_lifetime = lifetime;
-    limits.core.people.requests = 16;
+    limits.engine.documents.rows = 1;
+    limits.engine.people.sign_in_lifetime = lifetime;
+    limits.engine.people.requests = 16;
     config.core.grants = Box::new([people::ActGrant { connector: 1, may: Box::new([people::ActKind::RemoveProject]) }]);
     let initial = forgotten.then(jig_test_profile::fixtures::forgettable_conversation);
     Setup { seed, configuration: Some(config), limits, initial, ..Setup::default() }

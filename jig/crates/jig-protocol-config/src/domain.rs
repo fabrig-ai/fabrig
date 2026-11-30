@@ -1,7 +1,10 @@
 //! Deployment, initial identities and connector numbers (protocol/configuration-engine.md, 1).
 use crate::{CodecBound, Directories, Directory, Path, Problem, Problems, What, check, read};
 use alloc::boxed::Box;
-use jig_domain_people::{IdentityKey, InitialOwner};
+use jig_domain_core_vocabulary::{
+    authority::{self, PolicyRefusal},
+    people::{IdentityKey, InitialOwner},
+};
 use skein_json::Document;
 use skein_lib::List;
 
@@ -114,7 +117,10 @@ pub(crate) fn owners(
             // initial_owners still bounds retained entries, not distinct identities.
             if engine.projects.is_empty()
                 && owners
-                    .push(InitialOwner { project: jig_domain_people::DEPLOYMENT, identity: identity.clone() })
+                    .push(InitialOwner {
+                        project: jig_domain_core_vocabulary::people::DEPLOYMENT,
+                        identity: identity.clone(),
+                    })
                     .is_err()
             {
                 problems.push(path.clone(), What::Bound);
@@ -229,7 +235,7 @@ pub(crate) fn capacity(limits: &jig_domain_core_vocabulary::Limits) -> Option<(&
     let scopes = u64::from(authority.grants).checked_add(3);
     let hosts = u64::from(fleet.configured_workers).checked_add(1);
     let waiting = Some(jig_domain_core_vocabulary::inbox::waiting_requirement(limits));
-    let models = accounts.accounts.min(jig_domain_tasks::MODELS);
+    let models = accounts.accounts.min(jig_domain_core_vocabulary::tasks::MODELS);
     let grants = u64::from(accounts.credentials).checked_add(u64::from(models));
     for (index, (member, configured, requires, dependency, required)) in [
         (b"tasks.tasks".as_slice(), tasks.tasks, b"people.inbox_tasks".as_slice(), people.inbox_tasks, inbox),
@@ -276,16 +282,16 @@ pub(crate) fn whole(engine: &crate::Engine, problems: &mut Problems) {
     crate::clients::check_public(&engine.limits, problems);
     for (index, template) in engine.templates.iter().enumerate() {
         match template.flags.ended_by {
-            jig_domain_tasks::EndedBy::Result
-            | jig_domain_tasks::EndedBy::Requester
-            | jig_domain_tasks::EndedBy::Standing => {}
-            jig_domain_tasks::EndedBy::Closer(closer) => {
+            jig_domain_core_vocabulary::tasks::EndedBy::Result
+            | jig_domain_core_vocabulary::tasks::EndedBy::Requester
+            | jig_domain_core_vocabulary::tasks::EndedBy::Standing => {}
+            jig_domain_core_vocabulary::tasks::EndedBy::Closer(closer) => {
                 let path = check::index(&Path::root().member(b"templates"), index).member(b"ended_by");
                 connector(engine, closer.connector, &path, problems);
             }
         }
     }
-    if engine.limits.driver.client.url_bytes > jig_domain_accounts::ADDRESS {
+    if engine.limits.driver.client.url_bytes > jig_domain_core_vocabulary::accounts::ADDRESS {
         problems.push(Path::root().member(b"limits").member(b"driver.url_bytes"), What::Bound);
     }
     let driver = &engine.limits.driver;
@@ -350,7 +356,7 @@ pub(crate) fn whole(engine: &crate::Engine, problems: &mut Problems) {
 pub(crate) fn seeds(engine: &crate::Engine, problems: &mut Problems) {
     for (index, project) in engine.projects.iter().enumerate() {
         let path = check::index(&Path::root().member(b"projects"), index);
-        check_policy(engine, project.number, &project.policy, &project.roles, &project.templates, &path, problems);
+        check_policy(engine, &project.policy, &project.roles, &project.templates, &path, problems);
     }
 }
 
@@ -358,7 +364,7 @@ pub(crate) fn seeds(engine: &crate::Engine, problems: &mut Problems) {
 pub(crate) fn document_defaults(engine: &crate::Engine, problems: &mut Problems) {
     for (index, policy) in engine.policies.iter().enumerate() {
         let path = check::index(&Path::root().member(b"policies"), index);
-        check_policy(engine, policy.number, &policy.policy, &policy.roles, &policy.templates, &path, problems);
+        check_policy(engine, &policy.policy, &policy.roles, &policy.templates, &path, problems);
     }
     authority_refs(engine, &engine.rules.ceiling, &Path::root().member(b"rules").member(b"ceiling"), None, problems);
     requirement_refs(
@@ -388,7 +394,7 @@ pub(crate) fn check_needs(engine: &crate::Engine, problems: &mut Problems) {
     }
     let config = crate::core(engine, [0; 16], 0);
     let needs = jig_domain_core_vocabulary::settings::fleet_needs::configured(&config, limits);
-    if let Err(past) = jig_domain_fleet::needs_fit(&limits.fleet, limits.settings.versions, &needs) {
+    if let Err(past) = jig_domain_core_vocabulary::fleet::needs_fit(&limits.fleet, limits.settings.versions, &needs) {
         problems.push(
             Path::root().member(b"limits").member(b"fleet").member(b"needs_bytes"),
             What::NeedsBytes { bytes: past.held, limit: past.limit },
@@ -407,34 +413,21 @@ pub(crate) fn check_message(limits: &jig_domain_core_vocabulary::Limits) -> Resu
 }
 fn check_policy(
     engine: &crate::Engine,
-    number: u32,
-    policy: &jig_domain_authority::Policy,
-    roles: &[jig_domain_people::PermissionRole],
-    templates: &[jig_domain_people::TemplateOverride],
+    policy: &authority::Policy,
+    roles: &[jig_domain_core_vocabulary::people::PermissionRole],
+    templates: &[jig_domain_core_vocabulary::people::TemplateOverride],
     path: &Path,
     problems: &mut Problems,
 ) {
     let before = problems.problems.len();
-    let admitted = if engine.defaults == crate::Defaults::Document {
-        let Some(mut authority) = jig_domain_authority::Domain::new(engine.rules.clone(), engine.limits.core.authority)
-        else {
-            problems.push(path.member(b"policy"), What::Because(b"deployment rules exceed authority limits"));
-            return;
-        };
-        let mut facts = skein_lib::Queue::uncapped();
-        jig_domain_authority::step(
-            &mut authority,
-            jig_domain_authority::Event::Policy { project: number, policy: policy.clone() },
-            &mut facts,
-        );
-        match facts.pop().expect("one policy admission fact") {
-            jig_domain_authority::PolicyFact::Added { .. } | jig_domain_authority::PolicyFact::Changed { .. } => true,
-            jig_domain_authority::PolicyFact::Refused { .. } | jig_domain_authority::PolicyFact::Dropped { .. } => {
-                false
-            }
-        }
-    } else {
-        jig_domain_authority::policy_refusal(&engine.rules, &engine.limits.core.authority, policy).is_none()
+    let limits = &engine.limits.core.authority;
+    if engine.defaults == crate::Defaults::Document && !crate::projects::rules_fit(&engine.rules, limits) {
+        problems.push(path.member(b"policy"), What::Because(b"deployment rules exceed authority limits"));
+        return;
+    }
+    let refusal = match authority::policy_refusal(&engine.rules, limits, policy) {
+        None if engine.defaults == crate::Defaults::Document && limits.projects == 0 => Some(PolicyRefusal::Full),
+        checked => checked,
     };
     crate::templates::check_overrides(engine, templates, &path.member(b"policy").member(b"templates"), problems);
     for (index, role) in roles.iter().enumerate() {
@@ -456,7 +449,7 @@ fn check_policy(
     grant_refs(engine, &policy.projections, &path.member(b"policy").member(b"projections"), problems);
     requirement_refs(engine, &policy.requirements, &path.member(b"policy").member(b"requirements"), problems);
     let bytes = match jig_domain_core_vocabulary::policy_snapshot(policy, roles, templates) {
-        Some(value) => jig_domain_people::policy_bytes(&value),
+        Some(value) => jig_domain_core_vocabulary::people::policy_bytes(&value),
         None => None,
     };
     match bytes {
@@ -468,18 +461,14 @@ fn check_policy(
         }
         None => problems.push(path.member(b"policy"), What::Because(b"policy snapshot byte arithmetic overflows")),
     }
-    if !admitted && problems.problems.len() == before {
-        let words = match jig_domain_authority::policy_refusal(&engine.rules, &engine.limits.core.authority, policy) {
-            Some(jig_domain_authority::PolicyRefusal::Oversized) => {
-                b"policy exceeds authority collection or pattern limits".as_slice()
-            }
-            Some(jig_domain_authority::PolicyRefusal::AboveRules) => {
-                b"policy authority or period spend exceeds deployment rules"
-            }
-            Some(jig_domain_authority::PolicyRefusal::InvalidRole) => {
-                b"policy has an invalid role or escalation reference"
-            }
-            Some(jig_domain_authority::PolicyRefusal::Full) | None => b"policy cannot fit in authority.projects",
+    if problems.problems.len() == before
+        && let Some(refusal) = refusal
+    {
+        let words = match refusal {
+            PolicyRefusal::Oversized => b"policy exceeds authority collection or pattern limits".as_slice(),
+            PolicyRefusal::AboveRules => b"policy authority or period spend exceeds deployment rules",
+            PolicyRefusal::InvalidRole => b"policy has an invalid role or escalation reference",
+            PolicyRefusal::Full => b"policy cannot fit in authority.projects",
         };
         problems.push(path.member(b"policy"), What::Because(words));
     }
@@ -490,16 +479,16 @@ fn connector(engine: &crate::Engine, number: u16, path: &Path, problems: &mut Pr
         problems.push(path.clone(), What::Refers);
     }
 }
-fn grant_refs(engine: &crate::Engine, grants: &[jig_domain_authority::Grant], path: &Path, problems: &mut Problems) {
+fn grant_refs(engine: &crate::Engine, grants: &[authority::Grant], path: &Path, problems: &mut Problems) {
     for (index, grant) in grants.iter().enumerate() {
         connector(engine, grant.connector, &check::index(path, index).member(b"connector"), problems);
     }
 }
 fn authority_refs(
     engine: &crate::Engine,
-    value: &jig_domain_authority::Authority,
+    value: &authority::Authority,
     path: &Path,
-    policy: Option<&jig_domain_authority::Policy>,
+    policy: Option<&authority::Policy>,
     problems: &mut Problems,
 ) {
     if skein_lib::len_u64(value.delegation.kinds.len()) > u64::from(engine.limits.core.authority.executors) {
@@ -523,7 +512,7 @@ fn authority_refs(
     for (index, executor) in value.delegation.kinds.iter().enumerate() {
         let path = check::index(&path.member(b"delegation").member(b"kinds"), index).member(b"number");
         match executor {
-            jig_domain_authority::Executor::Charter(number) => {
+            authority::Executor::Charter(number) => {
                 let mut known = false;
                 for charter in &engine.charters {
                     known |= charter.number == *number;
@@ -532,7 +521,7 @@ fn authority_refs(
                     problems.push(path, What::Refers);
                 }
             }
-            jig_domain_authority::Executor::Role(number) => {
+            authority::Executor::Role(number) => {
                 if let Some(policy) = policy {
                     let mut known = false;
                     for role in &policy.roles {
@@ -543,13 +532,13 @@ fn authority_refs(
                     }
                 }
             }
-            jig_domain_authority::Executor::Procedure(_) | jig_domain_authority::Executor::Job(_) => {}
+            authority::Executor::Procedure(_) | authority::Executor::Job(_) => {}
         }
     }
 }
 fn requirement_refs(
     engine: &crate::Engine,
-    requirements: &[jig_domain_authority::Requirement],
+    requirements: &[authority::Requirement],
     path: &Path,
     problems: &mut Problems,
 ) {

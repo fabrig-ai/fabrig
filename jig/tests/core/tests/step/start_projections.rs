@@ -11,7 +11,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, Time, Wall};
 
 fn start() -> Start {
-    let limits = jig_test_profile::limits().core;
+    let limits = jig_test_profile::limits().engine;
     let configuration = jig_test_profile::config(411);
     let declarations = configuration.declarations();
     let engine = Engine::new(configuration.core, &declarations, &limits).expect("configured projection connectors");

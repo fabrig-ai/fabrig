@@ -163,7 +163,7 @@ fn policy_is_linked_after_loading_and_deployment_needs_none() {
     assert_eq!(core.projections.get(&1).expect("linked goal").goal.project, 1);
     let mut row = goal(2);
     let ProjectionRecord::GoalHot { goal, .. } = &mut row else { unreachable!() };
-    goal.project = crate::people::DEPLOYMENT;
+    goal.project = jig_domain_people::DEPLOYMENT;
     retained(row, false);
 }
 

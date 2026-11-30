@@ -55,7 +55,10 @@ pub fn stock() -> Limits {
 }
 
 /// A document retains every name the engine can admit.
-pub(crate) const fn name_segments(tasks: &jig_domain_tasks::Limits, authority: &jig_domain_authority::Limits) -> u32 {
+pub(crate) const fn name_segments(
+    tasks: &jig_domain_core_vocabulary::tasks::Limits,
+    authority: &jig_domain_core_vocabulary::authority::Limits,
+) -> u32 {
     let task =
         if tasks.hold_segments > tasks.authority_segments { tasks.hold_segments } else { tasks.authority_segments };
     if authority.segments > task { authority.segments } else { task }
@@ -63,21 +66,21 @@ pub(crate) const fn name_segments(tasks: &jig_domain_tasks::Limits, authority: &
 
 /// Every admitted authority list fits independently of short document lists.
 pub(crate) const fn authority_grants(
-    tasks: &jig_domain_tasks::Limits,
-    authority: &jig_domain_authority::Limits,
+    tasks: &jig_domain_core_vocabulary::tasks::Limits,
+    authority: &jig_domain_core_vocabulary::authority::Limits,
 ) -> u32 {
     if tasks.authority_grants > authority.grants { tasks.authority_grants } else { authority.grants }
 }
 pub(crate) const fn authority_executors(
-    tasks: &jig_domain_tasks::Limits,
-    authority: &jig_domain_authority::Limits,
+    tasks: &jig_domain_core_vocabulary::tasks::Limits,
+    authority: &jig_domain_core_vocabulary::authority::Limits,
 ) -> u32 {
     if tasks.executor_kinds > authority.executors { tasks.executor_kinds } else { authority.executors }
 }
 
 /// All retained sources, pending account sign-ins and the configured zero slot.
 #[must_use]
-pub const fn driver_places(accounts: &jig_domain_accounts::Limits) -> Option<u32> {
+pub const fn driver_places(accounts: &jig_domain_core_vocabulary::accounts::Limits) -> Option<u32> {
     let Some(sources) = accounts.accounts.checked_mul(accounts.sources) else { return None };
     let Some(pending) = sources.checked_add(accounts.sign_ins) else { return None };
     pending.checked_add(1)

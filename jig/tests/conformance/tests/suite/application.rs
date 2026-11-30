@@ -86,7 +86,7 @@ fn admitted_application_routes_and_its_core_part_share_the_commit_barrier() {
 fn application_replay_after_a_durable_restart_does_not_repeat_a_decision() {
     let mut configured = jig_test_profile::config(715);
     let mut limits = jig_test_profile::limits();
-    limits.core.authority.roles = 2;
+    limits.engine.authority.roles = 2;
     let policy = &mut configured.core.seed_projects[0].policy.policy;
     let mut member = policy.roles[0].clone();
     member.number = people::Role::Member.number();

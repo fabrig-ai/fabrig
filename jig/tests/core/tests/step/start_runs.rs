@@ -40,7 +40,7 @@ fn listing(start: &mut Start, worker: u32) -> Vec<(Token, Token, Token)> {
 #[test]
 fn stale_worker_listings_cancel_only_after_either_start_opens() {
     {
-        let mut limits = jig_test_profile::limits().core;
+        let mut limits = jig_test_profile::limits().engine;
         limits.fleet.workers = 2;
         let mut configured = jig_test_profile::config(301).core;
         configured.defaults.workers = Box::new([

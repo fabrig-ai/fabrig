@@ -2,9 +2,9 @@
 use super::{Failure, Spent, empty, joins};
 use crate::{Cursor, Row, Store, intervals, keys, pages, restore};
 use jig_domain_core_vocabulary::engine::store::{Answer, Rows};
+use jig_domain_core_vocabulary::notes;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{self as core, reads};
-use jig_domain_notes as notes;
-use jig_domain_tasks as tasks;
 use skein_kv::Range;
 use skein_lib::{List, length::len_u64};
 

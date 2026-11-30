@@ -15,7 +15,7 @@ pub(crate) fn read_manifest(path: &Path) -> Table {
     source.parse().unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
 }
 
-fn dependency_name<'a>(key: &'a str, value: &'a Value, inherited: &'a Table) -> &'a str {
+pub(crate) fn dependency_name<'a>(key: &'a str, value: &'a Value, inherited: &'a Table) -> &'a str {
     let declaration = if value.get("workspace").and_then(Value::as_bool) == Some(true) {
         inherited.get(key).unwrap_or_else(|| panic!("workspace dependency {key} is declared"))
     } else {

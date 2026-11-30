@@ -357,7 +357,7 @@ fn populated_rows() -> Vec<Record> {
     let mut source = fixtures::domain();
     let env = fixtures::env();
     let mut out = Queue::uncapped();
-    let task_env = env.with(env.limits.core.tasks);
+    let task_env = env.with(env.limits.engine.tasks);
     for event in [
         tasks::Event::Check,
         tasks::Event::Restored,
@@ -463,7 +463,7 @@ fn project_policy_past_its_bytes_refuses_at_load_core_before_switch() {
         value: policy(),
     })));
     let mut host = Host::new(rows);
-    host.env.limits.core.policy_bytes = 1;
+    host.env.limits.engine.policy_bytes = 1;
     host.begin();
     host.drive();
     assert_eq!(host.domain.start_failure(), Some((Some(Phase::LoadCore), Failure::ProjectPolicy { project: 1 })));

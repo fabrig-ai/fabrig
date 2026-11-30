@@ -1,10 +1,10 @@
 //! A run's whole hand-over and messages (jig/docs/design/domain/hosts/charters.md and jig/docs/design/domain/hosts/README.md, 7).
 use crate::Section;
 use alloc::boxed::Box;
-use jig_domain_brief as brief;
 use jig_domain_core_vocabulary as core;
+use jig_domain_core_vocabulary::brief;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
-use jig_domain_tasks as tasks;
 use skein_lib::{List, Token};
 
 pub(super) const MISSING: &[u8] = b"[missing]";

@@ -17,7 +17,7 @@ use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 fn configured(count: u32) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = configuration();
-    limits.core.settings.alternatives = 7;
+    limits.engine.settings.alternatives = 7;
     config.core.defaults.charters[0].rest = true;
     let first = config.core.settings.models[0].clone();
     config.core.defaults.models = (1..=count)
@@ -228,7 +228,7 @@ fn a_pickers_flip_makes_no_charter_version() {
 #[test]
 fn a_prices_change_makes_a_charter_version() {
     let (config, mut limits) = configured(1);
-    limits.core.settings.versions = 0;
+    limits.engine.settings.versions = 0;
     let (mut full, signed) = start_with(config, &limits);
     let task = make(&mut full, signed, None);
     let mut value = entry(&full, 1);
@@ -496,7 +496,7 @@ fn a_number_no_setting_has_is_a_hole() {
 #[test]
 fn past_its_bound_a_charter_leaves_models_out() {
     let (config, mut limits) = configured(5);
-    limits.core.settings.alternatives = 2;
+    limits.engine.settings.alternatives = 2;
     let (mut world, signed) = start_with(config, &limits);
     assert_eq!(
         domain_test::core_mut(&mut world.domain).charter(1).expect("bounded resolution").policy.alternatives.len(),
@@ -509,8 +509,8 @@ fn past_its_bound_a_charter_leaves_models_out() {
     .expect("run bytes");
     for (room, alternatives, omitted) in [(bytes, 2, 2), (bytes - 1, 1, 3)] {
         let (mut config, mut limits) = configured(5);
-        limits.core.run_bytes = u32::try_from(room).expect("fixture run bound");
-        limits.core.tasks.charters = 2;
+        limits.engine.run_bytes = u32::try_from(room).expect("fixture run bound");
+        limits.engine.tasks.charters = 2;
         let mut chat = config.core.defaults.charters[0].clone();
         chat.number = 2;
         config.core.defaults.charters[0].rest = false;
@@ -535,7 +535,7 @@ fn past_its_bound_a_charter_leaves_models_out() {
 fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     let (mut world, signed) = setup(1);
     let value = added(&world, 33);
-    let env = world.env().with(world.env().limits.core);
+    let env = world.env().with(world.env().limits.engine);
     let mut out = Queue::uncapped();
     core::engine::step(
         world.domain.engine_mut(),
@@ -589,7 +589,7 @@ fn a_starts_restore_asks_once_with_a_persons_model() {
     let value = added(&world, 64);
     apply(&mut world, signed, set(value.clone()));
     let (config, _) = configured(1);
-    let env = world.env().with(world.env().limits.core);
+    let env = world.env().with(world.env().limits.engine);
     let engine = jig_test_profile::new_engine(config.core, &env.limits).expect("restart engine");
     let mut restored = super::start_links::restored(engine, &world, env);
     restored.link();

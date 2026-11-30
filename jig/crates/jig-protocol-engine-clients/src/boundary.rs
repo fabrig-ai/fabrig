@@ -1,8 +1,8 @@
 //! The protocol routing's vocabulary (protocol/client/README.md, section 2 and protocol/client/sign-in.md).
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
-use jig_domain_people as people;
-use jig_domain_views as views;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::views;
 use skein_lib::{Duration, List, ReplyTo, Secret, Time, Token, Wall};
 #[derive(Debug)]
 pub enum Event {

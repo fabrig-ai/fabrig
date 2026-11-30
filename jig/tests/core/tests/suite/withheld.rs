@@ -21,7 +21,7 @@ const TRANSCRIPT: &[u8] = b"the whole committed turn";
 
 fn chat() -> (World, u64, u64, u64) {
     let (mut config, mut limits) = support::run_configuration();
-    limits.core.fleet.slots = 2;
+    limits.engine.fleet.slots = 2;
     jig_core_world::peers::journal(&mut limits);
     config.core.settings.private_tools = Box::new([PRIVATE.into()]);
     let mut world = World::new(Setup { configuration: Some(config), limits, boot: Boot::Empty, ..Setup::default() });

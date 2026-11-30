@@ -3,7 +3,7 @@ use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_domain_core_vocabulary::documents as d;
-use jig_domain_tasks as t;
+use jig_domain_core_vocabulary::tasks as t;
 
 pub(crate) fn dependency_added_to_record(value: &t::Added) -> w::DependencyAdded {
     w::DependencyAdded { at: skein_codec::convert::wall_to_record(&value.at), by: super::owner::requester(value.by) }
@@ -133,8 +133,10 @@ pub(crate) fn impact_counts_to_record(value: &d::PhaseCounts) -> w::ImpactCounts
     }
 }
 
-pub(crate) fn waited_for_to_record(value: &jig_domain_people::EntryKind) -> Result<w::WaitedFor, w::Problem> {
-    use jig_domain_people::EntryKind;
+pub(crate) fn waited_for_to_record(
+    value: &jig_domain_core_vocabulary::people::EntryKind,
+) -> Result<w::WaitedFor, w::Problem> {
+    use jig_domain_core_vocabulary::people::EntryKind;
     match value {
         EntryKind::Question { .. } => Ok(w::WaitedFor::Question),
         EntryKind::Proposal { .. } => Ok(w::WaitedFor::Proposal),
@@ -174,9 +176,9 @@ pub(crate) fn task_wait_refused_to_record(value: &d::TaskWaitRefused) -> w::Task
             },
             figures: shortfall_figures(figures.as_ref()),
         }),
-        d::TaskWaitRefused::Job { kind, refusal: jig_domain_fleet::JobRefusal { worker, short } } => {
+        d::TaskWaitRefused::Job { kind, refusal: jig_domain_core_vocabulary::fleet::JobRefusal { worker, short } } => {
             let (why, figures) = match short {
-                Some(jig_domain_fleet::JobShortfall { why, figures }) => (
+                Some(jig_domain_core_vocabulary::fleet::JobShortfall { why, figures }) => (
                     w::JobWhy::Short(w::JobWhyShort { why: mapped::job_short_to_record(why) }),
                     shortfall_figures(figures.as_ref()),
                 ),
@@ -187,7 +189,7 @@ pub(crate) fn task_wait_refused_to_record(value: &d::TaskWaitRefused) -> w::Task
     }
 }
 
-fn shortfall_figures(value: Option<&jig_domain_fleet::Figures>) -> Option<w::ShortfallFigures> {
+fn shortfall_figures(value: Option<&jig_domain_core_vocabulary::fleet::Figures>) -> Option<w::ShortfallFigures> {
     Some(mapped::shortfall_figures_to_record(value?))
 }
 
@@ -210,7 +212,7 @@ pub(crate) use super::settings::{provider_address_to_domain, provider_address_to
         reason = "client maps borrow values even below Clippy's 64-bit size limit"
     )
 )]
-pub(crate) fn account_refusal_to_record(value: &jig_domain_accounts::Refusal) -> w::AccountRefusal {
+pub(crate) fn account_refusal_to_record(value: &jig_domain_core_vocabulary::accounts::Refusal) -> w::AccountRefusal {
     super::accounts::refusal(*value)
 }
 
@@ -222,7 +224,7 @@ pub(crate) fn setting_policy_to_record(
 }
 
 pub(crate) fn rules_to_record(
-    value: &jig_domain_authority::Rules,
+    value: &jig_domain_core_vocabulary::authority::Rules,
     (models, limits): &(&[crate::Model], &w::Limits),
 ) -> Result<w::Rules, w::Problem> {
     super::settings::rules(value, models, limits)
@@ -248,7 +250,7 @@ pub(crate) fn setting_policy_to_domain(
 pub(crate) fn rules_to_domain(
     value: w::Rules,
     (models, limits): &(&[crate::Model], &w::Limits),
-) -> Result<jig_domain_authority::Rules, w::Problem> {
+) -> Result<jig_domain_core_vocabulary::authority::Rules, w::Problem> {
     match super::settings::rules_from_record(value, models, limits) {
         Ok(record) => Ok(record),
         Err(problem) => Err(setting_input_problem(problem)),

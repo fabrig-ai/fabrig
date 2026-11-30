@@ -24,7 +24,8 @@ fn procedure_configuration(configuration: &mut jig_test_domain::Config, owner: &
         role.authority.delegation.kinds.clone_from(&kinds);
     }
     policy.roles[0].authority.budget.spend = 500;
-    let mut checked = jig_domain_authority::Domain::new(rules, owner.core.authority).expect("declared executor bounds");
+    let mut checked =
+        jig_domain_authority::Domain::new(rules, owner.engine.authority).expect("declared executor bounds");
     let mut out = skein_lib::Queue::uncapped();
     jig_domain_authority::step(&mut checked, jig_domain_authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(jig_domain_authority::PolicyFact::Added { project: 1 }));
@@ -140,7 +141,7 @@ fn effect_configuration(configuration: &mut jig_test_domain::Config, owner: &jig
     let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
     policy.ceiling.grants = Box::new([grant.clone()]);
     policy.roles[0].authority.grants = Box::new([grant]);
-    let mut checked = jig_domain_authority::Domain::new(rules, owner.core.authority).expect("declared grant bounds");
+    let mut checked = jig_domain_authority::Domain::new(rules, owner.engine.authority).expect("declared grant bounds");
     let mut out = skein_lib::Queue::uncapped();
     jig_domain_authority::step(&mut checked, jig_domain_authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(jig_domain_authority::PolicyFact::Added { project: 1 }));

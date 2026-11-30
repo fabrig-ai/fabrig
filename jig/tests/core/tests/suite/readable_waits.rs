@@ -79,7 +79,7 @@ fn refused_delegate(world: &mut World, run: (u64, u64), completion: u32, target:
 #[test]
 fn a_task_waits_on_another_tree_its_requester_reads() {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(12_201);
-    limits.core.authority.roles = 2;
+    limits.engine.authority.roles = 2;
     let roles = &mut configuration.core.seed_projects[0].policy.policy.roles;
     let mut member = roles[0].clone();
     member.number = people::Role::Member.number();
@@ -124,7 +124,7 @@ const LOST_READING_SEED: u64 = 12_212;
 
 fn watch_fixture() -> (root::Config, root::Limits) {
     let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(LOST_READING_SEED);
-    limits.core.authority.roles = 3;
+    limits.engine.authority.roles = 3;
     let roles = &mut configuration.core.seed_projects[0].policy.policy.roles;
     let mut member = roles[0].clone();
     member.number = people::Role::Member.number();
@@ -267,7 +267,7 @@ fn losing_project_reading_ends_only_the_reading_watch_and_its_last_notice_surviv
 #[test]
 fn a_task_cannot_depend_on_a_task_of_another_project() {
     let (configuration, mut limits) = two_projects(12_202);
-    limits.core.tasks.tasks = 3;
+    limits.engine.tasks.tasks = 3;
     let mut world = World::new(Setup { seed: 12_202, configuration: Some(configuration), limits, ..Setup::default() });
     let requester = world.assignments[0];
     let other = other_root(&mut world, OTHER_PROJECT);

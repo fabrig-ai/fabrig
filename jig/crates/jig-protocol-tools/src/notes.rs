@@ -2,8 +2,8 @@
 //! The root checks bounds and authority before any value becomes durable.
 
 use alloc::boxed::Box;
-use jig_domain_notes as notes;
-use jig_domain_people::operations::Op;
+use jig_domain_core_vocabulary::notes;
+use jig_domain_core_vocabulary::people::operations::Op;
 use skein_lib::List;
 
 use crate::{Problem, json::Node};

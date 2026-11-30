@@ -1,8 +1,8 @@
 //! Ordered intervals for domain loads (protocol/store/keys.md, 1.3, and protocol/store/loads.md, 1 and 2).
 use crate::keys;
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::notes;
 use jig_domain_core_vocabulary::{self as core, RestoreRange};
-use jig_domain_notes as notes;
 use skein_kv::{KeyWriter, Range};
 use skein_lib::List;
 
@@ -117,13 +117,16 @@ fn census_ranges(census: &core::Census) -> Box<[Range]> {
     ranges.push(ended_reads()).expect("one conversation family");
     for read in &census.results {
         let mut range = numbered_prefix(&[keys::JIG, 1, 13], read.party);
-        let key = core::Key::Tasks(jig_domain_tasks::Key::Result { party: read.party, position: read.after });
+        let key = core::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::Result {
+            party: read.party,
+            position: read.after,
+        });
         range.start = after(&encoded(&key));
         ranges.push(range).expect("one result interval per census party");
     }
     for &(task, position) in &census.questions {
         ranges
-            .push(point(&core::Key::Tasks(jig_domain_tasks::Key::Activity { task, position })))
+            .push(point(&core::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::Activity { task, position })))
             .expect("one point per open question");
     }
     ranges.into_boxed()
@@ -227,23 +230,26 @@ pub fn scope(party: u64, scope: &core::reads::Scope) -> Option<Box<[Range]>> {
         }
         Scope::TaskText { task, .. } | Scope::Task { task } | Scope::PersonTask { task } | Scope::Result { task } => {
             Box::new([
-                point(&core::Key::Tasks(jig_domain_tasks::Key::Live(*task))),
-                point(&core::Key::Tasks(jig_domain_tasks::Key::Ended(*task))),
+                point(&core::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::Live(*task))),
+                point(&core::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::Ended(*task))),
             ])
         }
         Scope::Reply { task, activity } => {
-            Box::new([point(&core::Key::Tasks(jig_domain_tasks::Key::Activity { task: *task, position: *activity }))])
+            Box::new([point(&core::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::Activity {
+                task: *task,
+                position: *activity,
+            }))])
         }
         Scope::History { task, subtree: false } => Box::new([
             numbered_prefix(&[keys::JIG, 1, 9], *task),
             numbered_prefix(&[keys::JIG, 1, 22], *task),
             numbered_prefix(&[keys::JIG, 1, 23], *task),
         ]),
-        Scope::Proposal { proposer: jig_domain_people::Proposer::Party(owner), proposal } => {
+        Scope::Proposal { proposer: jig_domain_core_vocabulary::people::Proposer::Party(owner), proposal } => {
             if *owner == party {
                 Box::new([
-                    point(&core::Key::Tasks(jig_domain_tasks::Key::PersonProposal(*proposal))),
-                    point(&core::Key::Tasks(jig_domain_tasks::Key::DecidedProposal(*proposal))),
+                    point(&core::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::PersonProposal(*proposal))),
+                    point(&core::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::DecidedProposal(*proposal))),
                 ])
             } else {
                 Box::new([])
@@ -252,7 +258,7 @@ pub fn scope(party: u64, scope: &core::reads::Scope) -> Option<Box<[Range]>> {
         Scope::EndedDelegates { task } => Box::new([numbered_prefix(&[keys::JIG, 1, 17], *task)]),
         Scope::Tasks { query } => ended_tasks(query),
         Scope::Spend { project } => {
-            if *project == jig_domain_people::DEPLOYMENT {
+            if *project == jig_domain_core_vocabulary::people::DEPLOYMENT {
                 Box::new([Range::prefix(&[keys::JIG, 1, 2, 3]), Range::prefix(&[keys::JIG, 1, 7, 3])])
             } else {
                 Box::new([
@@ -273,7 +279,7 @@ pub fn scope(party: u64, scope: &core::reads::Scope) -> Option<Box<[Range]>> {
             | core::reads::Group::Questions
             | core::reads::Group::PersonTasks => return None,
         },
-        Scope::Proposal { proposer: jig_domain_people::Proposer::Task(_), .. }
+        Scope::Proposal { proposer: jig_domain_core_vocabulary::people::Proposer::Task(_), .. }
         | Scope::Escalation { .. }
         | Scope::Question { .. }
         | Scope::Turn { .. }
@@ -281,14 +287,19 @@ pub fn scope(party: u64, scope: &core::reads::Scope) -> Option<Box<[Range]>> {
         | Scope::Activity { .. } => return None,
     })
 }
-fn retention(stage: jig_domain_tasks::RetentionStage, through: skein_lib::Wall) -> Range {
+fn retention(stage: jig_domain_core_vocabulary::tasks::RetentionStage, through: skein_lib::Wall) -> Range {
     Range {
-        start: encoded(&core::Key::Tasks(jig_domain_tasks::Key::Retention {
+        start: encoded(&core::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::Retention {
             stage,
             since: skein_lib::Wall::EPOCH,
             number: 0,
         })),
-        end: point(&core::Key::Tasks(jig_domain_tasks::Key::Retention { stage, since: through, number: u64::MAX })).end,
+        end: point(&core::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::Retention {
+            stage,
+            since: through,
+            number: u64::MAX,
+        }))
+        .end,
     }
 }
 fn numbered_prefix(prefix: &[u8], number: u64) -> Range {

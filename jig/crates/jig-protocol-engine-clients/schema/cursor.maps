@@ -1,8 +1,8 @@
 records crate::cursor_v2
 use d = jig_domain_core_vocabulary::documents
 use r = jig_domain_core_vocabulary::reads
-use n = jig_domain_notes
-use p = jig_domain_people
+use n = jig_domain_core_vocabulary::notes
+use p = jig_domain_core_vocabulary::people
 use s = skein_codec::convert
 use h = crate::translate::cursor
 by hand h

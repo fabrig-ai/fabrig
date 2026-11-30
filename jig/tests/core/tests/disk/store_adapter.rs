@@ -18,7 +18,7 @@ fn a_closed_proof_restores_until_the_next_attempt() {
     expected.window.as_mut().expect("parked window").closed = true;
     expected.crossed = true;
     assert_eq!(closed, expected, "restart preserves every other proof field");
-    let limits = jig_test_profile::limits().core;
+    let limits = jig_test_profile::limits().engine;
     let engine = jig_test_profile::new_engine(jig_core_world::world::fixture(f::SEED, false).0.core, &limits)
         .expect("engine configuration");
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };

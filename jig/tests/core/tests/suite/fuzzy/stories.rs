@@ -214,9 +214,9 @@ fn random_period_budgets_reset_before_a_standing_template_creates_its_next_batch
 fn narrowed_policy_case(seed: u64) {
     let mut rng = Rng::new(seed);
     let (config, mut limits) = jig_core_world::world::fixture(seed, true);
-    limits.core.call_records = 8;
-    limits.core.people.amendment_bytes = 256;
-    limits.core.people.inbox_recipients = 16;
+    limits.engine.call_records = 8;
+    limits.engine.people.amendment_bytes = 256;
+    limits.engine.people.inbox_recipients = 16;
     jig_core_world::peers::journal(&mut limits);
     let mut world =
         World::new(Setup { seed, requirement: true, configuration: Some(config), limits, ..Setup::default() });

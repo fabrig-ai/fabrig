@@ -1,7 +1,10 @@
 //! Store rows enter through the start that owns their child routing (jig/docs/design/domain/engine/restart.md).
 pub use jig_domain_core_vocabulary::start::restore::*;
 
-use crate::{Core, Limits, Queue, Record, Restored, accounts, people, start::Phase, tasks};
+use crate::{Core, Limits, Queue, Record, Restored, start::Phase};
+use jig_domain_accounts as accounts;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::Env;
 
 impl Core {

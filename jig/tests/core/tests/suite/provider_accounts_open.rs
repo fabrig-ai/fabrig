@@ -55,9 +55,9 @@ fn serves(world: &World, account: u32, party: u64) -> bool {
 #[ignore = "P76, open: provider failures (jig/docs/design/domain/testing-fakes.md, 1.3)"]
 fn a_new_party_gets_account_uses() {
     let (config, mut limits) = jig_core_world::world::fixture(SEED, false);
-    limits.core.people.people = 4;
-    limits.core.people.holdings = 4;
-    limits.core.accounts.accounts = 2;
+    limits.engine.people.people = 4;
+    limits.engine.people.holdings = 4;
+    limits.engine.accounts.accounts = 2;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed: SEED, configuration: Some(config), limits, ..Setup::default() });
     ask(

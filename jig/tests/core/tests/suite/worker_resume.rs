@@ -59,7 +59,7 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
     for returns in [true, false] {
         let seed = 8491;
         let (configuration, mut limits) = jig_core_world::world::fixture(seed, false);
-        limits.core.fleet.workers = 2;
+        limits.engine.fleet.workers = 2;
         let budget = configuration.core.seed_projects[0].policy.policy.period_spend;
         let mut world = World::new(Setup {
             seed,

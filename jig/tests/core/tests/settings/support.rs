@@ -45,7 +45,7 @@ pub(super) fn configuration() -> (root::Config, root::Limits) {
         auxiliary_roles(&mut config.core.defaults.policies.get_mut(&number).expect("fixture policy").policy);
     }
     let mut limits = jig_test_profile::limits();
-    limits.core = engine.limits.core;
+    limits.engine = engine.limits.core;
     peers::journal(&mut limits);
     (config, limits)
 }
@@ -66,7 +66,7 @@ pub(super) fn start(history: u32) -> World {
 }
 
 pub(super) fn start_with(history: u32, config: root::Config, mut limits: root::Limits) -> World {
-    limits.core.settings.history = history;
+    limits.engine.settings.history = history;
     let mut world = World::new(Setup {
         configuration: Some(config),
         limits,
@@ -436,7 +436,7 @@ pub(super) fn run_configuration() -> (root::Config, root::Limits) {
     for role in &mut policy.policy.roles {
         role.authority.tools.0 |= 1024 | core::ToolFamilies::JIG.ask.0;
     }
-    limits.core.settings.proposals = 2;
+    limits.engine.settings.proposals = 2;
     peers::journal(&mut limits);
     (config, limits)
 }
@@ -454,7 +454,7 @@ pub(super) fn settings_run_with_limits(
 ) -> (World, u64, u64) {
     let config = run_configuration().0;
     if let Some(history) = history {
-        limits.core.settings.history = history;
+        limits.engine.settings.history = history;
     }
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -527,8 +527,8 @@ const REQUEST_HEAP_CEILING: u64 = 21_000_000;
 pub(super) fn whole_room_of_answers(profile: &jig_protocol_config::Limits) {
     let (config, mut limits) = configuration();
     let people = profile.core.people;
-    limits.core.people.requests = people.requests;
-    limits.core.people.request_retention = people.request_retention;
+    limits.engine.people.requests = people.requests;
+    limits.engine.people.request_retention = people.request_retention;
     let mut world = RequestWorld::new(config, &limits);
     let signed = world.sign_in();
     let requests = people.requests;
@@ -803,8 +803,8 @@ pub(super) fn run_propose_reason(
     use std::fmt::Write as _;
     let (config, mut limits) = run_configuration();
     // The fake transport carries names up to its schema ceiling; admission is the core's.
-    limits.core.authority.segments = jig_protocol_store::settings_v3::CEILINGS.document_name;
-    limits.core.authority.segment_bytes = jig_protocol_store::settings_v3::CEILINGS.segment_bytes;
+    limits.engine.authority.segments = jig_protocol_store::settings_v3::CEILINGS.document_name;
+    limits.engine.authority.segment_bytes = jig_protocol_store::settings_v3::CEILINGS.segment_bytes;
     let models = settings::model_names(&config.core.settings.models);
     let bytes = jig_protocol_store::codec::settings::encode(
         &settings::Record::Proposal {
@@ -812,7 +812,7 @@ pub(super) fn run_propose_reason(
             proposal: 1,
             value: settings::Proposal { key: None, applications: Box::default(), against, items },
         },
-        &jig_protocol_store::codec::settings::limits(&limits.core).expect("settings codec limits"),
+        &jig_protocol_store::codec::settings::limits(&limits.engine).expect("settings codec limits"),
         &models,
     )
     .expect("encoded whole settings set");

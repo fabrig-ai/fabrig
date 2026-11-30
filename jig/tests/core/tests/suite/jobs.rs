@@ -58,7 +58,7 @@ fn no_child(world: &World, task: u64) {
 // connector's refusal vocabulary, then deliver the same refused step through the root.
 fn decide(world: &mut World, task: u64, child: core::Delegate) -> jig_domain_contract::ops::Refused {
     let event = step(world, task, child.clone());
-    let env = world.env().with(world.env().limits.core);
+    let env = world.env().with(world.env().limits.engine);
     let mut requests = Queue::uncapped();
     engine::step(world.domain.engine_mut(), &env, event, &mut requests);
     let Some(core::Request::Ask(
@@ -381,7 +381,7 @@ fn a_procedures_job_waits_for_a_worker_declaring_its_kind_and_its_result_reaches
 fn a_failing_job_is_held_past_its_tries_and_its_procedure_hears_it() {
     let (mut world, procedure, task) = start(908);
     world.job_hello(Token::new(8), 1, Box::new([bound(7)]));
-    let retries = world.env().limits.core.tasks.retries.run;
+    let retries = world.env().limits.engine.tasks.retries.run;
     for count in 1..=retries.retries + 1 {
         let attempt = world.jobs.last().expect("job assigned").1.attempt;
         answer(&mut world, failed(host::JobFailure::Deadline));
@@ -519,13 +519,13 @@ fn a_claimed_job_no_worker_lists_after_a_restart_is_lost_and_tried_again() {
     world.job_hello(Token::new(8), 1, Box::new([bound(7)]));
     let attempt = world.jobs[0].1.attempt;
     restart(&mut world, 912);
-    let grace = world.env().limits.core.fleet.grace;
+    let grace = world.env().limits.engine.fleet.grace;
     world.advance(Duration::from_nanos(grace.as_nanos() - 1));
     assert_eq!(live_row(&world, task).tries.lost, 0);
     world.advance(Duration::from_nanos(1));
     assert_eq!(live_row(&world, task).tries.lost, 1);
     world.job_hello(Token::new(9), 1, Box::new([bound(7)]));
-    world.advance(world.env().limits.core.tasks.retries.lost.max);
+    world.advance(world.env().limits.engine.tasks.retries.lost.max);
     assert_eq!(world.jobs.len(), 2);
     assert!(world.jobs[1].1.attempt > attempt);
     answer(&mut world, finished());
@@ -544,7 +544,7 @@ fn a_job_cancelled_for_shutdown_is_claimed_afresh_without_a_lost_try() {
         assert_eq!(live_row(&world, task).tries, tasks::Tries { lost, ..tasks::Tries::NONE });
         if reason == host::Reason::Contact {
             assert!(matches!(live_row(&world, task).phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
-            world.advance(world.env().limits.core.tasks.retries.lost.max);
+            world.advance(world.env().limits.engine.tasks.retries.lost.max);
         }
         assert_eq!(world.jobs.len(), 2, "a fresh claim without waiting on shutdown");
         let (_, fresh) = world.jobs.last().expect("job claimed afresh");

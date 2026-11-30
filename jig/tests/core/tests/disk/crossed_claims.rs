@@ -92,7 +92,7 @@ fn a_crossed_claim_no_worker_lists_is_lost_once_the_grace_passes() {
     closed_proofs::close(&mut world);
     closed_proofs::restart(&mut world);
     assert!(closed_proofs::proof(&world).crossed);
-    assert_eq!(jig_test_profile::limits().core.fleet.grace, GRACE);
+    assert_eq!(jig_test_profile::limits().engine.fleet.grace, GRACE);
     world.advance(BEFORE_GRACE);
     assert_eq!(closed_proofs::tries(&world).lost, 0);
     assert_eq!(world.assignments.last(), Some(&(task, attempt)));

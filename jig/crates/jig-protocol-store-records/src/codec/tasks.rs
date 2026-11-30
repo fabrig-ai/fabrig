@@ -13,7 +13,7 @@ pub mod value;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13::{self as wire, Record};
 use alloc::boxed::Box;
-use jig_domain_tasks as domain;
+use jig_domain_core_vocabulary::tasks as domain;
 use skein_lib::Reader;
 
 /// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).
@@ -230,7 +230,7 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         placed_hold_exempt: domain.exemptions,
         proposed_settings_items: domain::SETTINGS_ITEMS,
         proposed_settings_projects: wire::CEILINGS.proposed_settings_projects,
-        row_models: jig_domain_tasks::MODELS,
+        row_models: jig_domain_core_vocabulary::tasks::MODELS,
         model_name_value: jig_domain_core_vocabulary::MODEL_NAME_BYTES,
         person_proposal_reason: domain.message_bytes,
         grace_reason: domain.result_bytes,
@@ -328,8 +328,8 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         task_history_proposal_rows: domain.inbox_messages,
         hot_history_proposal_rows: domain.inbox_messages,
         task_history_instructions_some: domain.message_bytes,
-        task_history_scope_some: jig_domain_people::settings::NAME_BYTES,
-        hot_history_scope_some: jig_domain_people::settings::NAME_BYTES,
+        task_history_scope_some: jig_domain_core_vocabulary::people::settings::NAME_BYTES,
+        hot_history_scope_some: jig_domain_core_vocabulary::people::settings::NAME_BYTES,
         live_cold_instructions_some: domain.message_bytes,
         task_history_refused: domain.inbox_messages,
         hot_history_refused: domain.inbox_messages,
@@ -344,8 +344,8 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         hot_definition_added: domain.dependencies,
         circle_tasks: domain.circle,
         kept_line_pending: domain.dependencies,
-        stood_line_words: jig_domain_tasks::STOOD_WORDS,
-        now_written_line_line: jig_domain_tasks::NOW_LINE,
+        stood_line_words: jig_domain_core_vocabulary::tasks::STOOD_WORDS,
+        now_written_line_line: jig_domain_core_vocabulary::tasks::NOW_LINE,
         task_interests_holdings: domain.holdings,
         task_interests_delegates: domain.delegates,
         task_interests_result_followups: domain.batch,

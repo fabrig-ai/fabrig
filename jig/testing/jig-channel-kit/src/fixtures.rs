@@ -649,7 +649,7 @@ fn admitted() -> &'static Admitted {
         let engine = configuration(ENGINE);
         let limits = jig_test_service::limits::small(&engine.limits);
         Admitted {
-            codec: jig_protocol_store::codec::limits(&limits.root.core).expect("admitted fixture codec"),
+            codec: jig_protocol_store::codec::limits(&limits.root.engine).expect("admitted fixture codec"),
             limits,
             names: jig_protocol_store::codec::names(&engine.llm.models()),
         }
@@ -665,7 +665,7 @@ pub fn store_limits() -> jig_test_service::limits::Limits {
 /// The referee needs only the fleet grace, not a copy of every deployment bound.
 #[must_use]
 pub fn store_grace() -> Duration {
-    admitted().limits.root.core.fleet.grace
+    admitted().limits.root.engine.fleet.grace
 }
 
 /// The immutable codec bounds for the fixture's admitted store.
@@ -735,7 +735,7 @@ pub fn chat(store: &crate::world::Store, project: u32, words: &[u8]) -> jig_doma
     member.authority = value.roles.iter().find(|role| role.number == 0).expect("fixture role").authority.clone();
     member.authority.spend = 0;
     member.authority.delegation.tasks =
-        member.authority.delegation.tasks.min(store_limits().root.core.tasks.tree_tasks).saturating_sub(1);
+        member.authority.delegation.tasks.min(store_limits().root.engine.tasks.tree_tasks).saturating_sub(1);
     member.authority.delegation.depth = member.authority.delegation.depth.saturating_sub(1);
     member.budget = people::Budget::AsAllowed { cap: None };
     member.contract = people::Contract::Report { words: 32 };

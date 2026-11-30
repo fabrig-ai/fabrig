@@ -88,6 +88,16 @@ fn a_policy_past_the_rules_ceiling_refuses_startup() {
     );
 }
 #[test]
+fn deployment_rules_above_the_run_spend_ceiling_are_refused_at_rules() {
+    fixtures::refuses(
+        br#""maximum_run_spend": 100"#,
+        br#""maximum_run_spend": 101"#,
+        fixtures::path(&[b"rules"]),
+        What::Bound,
+    );
+}
+
+#[test]
 fn an_override_must_name_a_configured_template() {
     refuses(
         &override_document(99),

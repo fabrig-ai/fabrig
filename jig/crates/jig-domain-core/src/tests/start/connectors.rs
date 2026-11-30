@@ -4,10 +4,11 @@ use crate::tests::new_core;
 use crate::{
     CoreEvent, CoreRecord, Restored,
     effects::{connector, resources},
-    people, tasks,
     tests::start::{Action, Core, Env, Output, Phase, Queue, SweepInput, Time, Wall, config, limits, step_phase},
 };
 use jig_domain_contract as contract;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 
 fn fresh() -> (Core, Env<crate::Limits>) {

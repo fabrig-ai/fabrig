@@ -85,8 +85,9 @@ impl Engine {
         let env =
             Env { now: Time::ZERO, wall: crate::fixtures::wall(Time::ZERO), limits: crate::fixtures::engine_limits() };
         let mut out = Queue::with_capacity(256);
-        let component = clients::Component::new(crate::fixtures::settings(limits.core.documents.rows), &env, &mut out)
-            .expect("bounded clients component");
+        let component =
+            clients::Component::new(crate::fixtures::settings(limits.engine.documents.rows), &env, &mut out)
+                .expect("bounded clients component");
         let server_limits = crate::fixtures::server_limits();
         Self {
             driver,
@@ -213,7 +214,7 @@ impl Engine {
                 match jig_test_service::family::to_root(
                     request,
                     &crate::fixtures::owner_limits().connector,
-                    crate::fixtures::owner_limits().core.documents.rows,
+                    crate::fixtures::owner_limits().engine.documents.rows,
                 ) {
                     Ok(event) => self.apply(event),
                     Err(event) => self.event(*event),

@@ -2,7 +2,7 @@
 use super::Context;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
-use jig_domain_tasks as domain;
+use jig_domain_core_vocabulary::tasks as domain;
 
 /// Translate `ResultKind` to its durable value.
 pub fn result_kind(source: &domain::ResultKind, limits: &wire::Limits) -> Result<wire::ResultKind, wire::Problem> {

@@ -57,7 +57,7 @@ fn make(world: &mut World) -> u64 {
     );
     let env = world.env();
     let mut out = Queue::uncapped();
-    engine::step(world.domain.engine_mut(), &env.with(env.limits.core), input, &mut out);
+    engine::step(world.domain.engine_mut(), &env.with(env.limits.engine), input, &mut out);
     let Some(core::Request::Ask(
         Connector(CONNECTOR),
         Ask::Procedures(procedures::Ask::PersonSeeded { request: answered, seed: Some(seed) }),

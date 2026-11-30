@@ -10,8 +10,8 @@ use std::rc::Rc;
 
 pub(super) fn limits() -> root::Limits {
     let mut limits = jig_test_profile::limits();
-    limits.core.authority.segments = 2;
-    limits.core.people.requests = 16;
+    limits.engine.authority.segments = 2;
+    limits.engine.people.requests = 16;
     limits.connector.write_lifetime = Duration::from_secs(1);
     limits
 }
@@ -155,7 +155,7 @@ impl World {
                             jobs: Box::default(),
                             bounds: jig_test_profile::fixtures::bounds(),
                             stop_bound: Duration::from_millis(100),
-                            slots: limits.core.fleet.slots,
+                            slots: limits.engine.fleet.slots,
                             workstreams: Box::new([]),
                             hosting: Box::new([]),
                         },
@@ -190,7 +190,7 @@ impl World {
     /// The local scripted host declares the same models as the worker fixtures.
     pub(super) fn hello_engine(&mut self) {
         if self.peers.is_none()
-            && self.limits.core.fleet.engine_slots > 0
+            && self.limits.engine.fleet.engine_slots > 0
             && let Some(number) = self.restart_config.0.core.own_worker
         {
             self.events.push_back(root::Event::Link {
@@ -204,7 +204,7 @@ impl World {
                         jobs: Box::default(),
                         bounds: jig_test_profile::fixtures::bounds(),
                         stop_bound: Duration::ZERO,
-                        slots: self.limits.core.fleet.engine_slots,
+                        slots: self.limits.engine.fleet.engine_slots,
                         workstreams: Box::new([]),
                         hosting: Box::new([]),
                     },
@@ -226,13 +226,13 @@ impl World {
         // These nominal fixture workers offer the scenario's full fleet capacity.
         // Stories that change places do so through settings after the start.
         for worker in &mut configuration.core.defaults.workers {
-            worker.places = limits.core.fleet.slots;
+            worker.places = limits.engine.fleet.slots;
         }
         let observer = crate::conformance::Observer::new(&configuration);
         let heap = crate::conformance::Heap::new();
-        let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+        let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
         let initial_ask = initial_request(&configuration, &creating);
-        let protocol = crate::protocol::Stand::with_models(limits.core, &configuration.core.settings.models);
+        let protocol = crate::protocol::Stand::with_models(limits.engine, &configuration.core.settings.models);
         let store = if disk {
             assert!(sets.sets.is_empty(), "disk crash scenarios use the current format");
             Store::on_disk(limits, &configuration.core.settings.models)

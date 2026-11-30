@@ -283,7 +283,7 @@ impl World {
             *expires
         } else if let people::Stored::Answer { at, .. } | people::Stored::Acted { at, .. } = row {
             skein_lib::Wall::from_nanos(
-                at.as_nanos().saturating_add(self.restart_config.1.core.people.request_retention.as_nanos()),
+                at.as_nanos().saturating_add(self.restart_config.1.engine.people.request_retention.as_nanos()),
             )
         } else {
             return false;

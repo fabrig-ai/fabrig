@@ -241,7 +241,7 @@ impl Application for OpsApplication {
             alert_news: Vec::new(),
             replay_news: false,
             applied: 0,
-            tree_tasks: config.limits().core.tasks.tree_tasks,
+            tree_tasks: config.limits().engine.tasks.tree_tasks,
             delayed_infrastructure: Vec::new(),
         }
     }

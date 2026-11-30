@@ -208,13 +208,13 @@ fn retained_effect_core(seed: u64) -> (core::engine::Engine, core::Limits, core:
     let world = World::new(Setup { seed, ..Setup::default() });
     let key = world.call_key(1);
     let (configuration, limits) = jig_core_world::world::fixture(seed, false);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let domain = with_effects(configuration.core, &env.limits, &[effect_kind(5, false)]);
     let domain = super::start_links::reopen(domain, &world, &env);
     assert!(domain.core().current_proof(key.task, key.attempt));
     assert!(matches!(domain.core().tasks.task(key.task).expect("restored caller").phase,
         tasks::Phase::Active(tasks::Active::Claimed { attempt } | tasks::Active::Running { attempt }) if attempt == key.attempt));
-    (domain, limits.core, key)
+    (domain, limits.engine, key)
 }
 
 fn effect_outputs(

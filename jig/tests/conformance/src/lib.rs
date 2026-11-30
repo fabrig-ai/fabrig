@@ -97,15 +97,15 @@ impl Config {
             own_worker(&mut config, number);
         }
         if self.scenario == Some(Scenario::Compound) {
-            limits.core.tasks.tasks = 3;
-            limits.core.tasks.project_tasks = 3;
-            limits.core.tasks.tree_tasks = 3;
-            limits.core.tasks.inbox_messages = 5;
-            limits.core.tasks.inbox_bytes = 512;
-            limits.core.people.inbox_recipients = 24;
-            limits.core.tasks.batch = 2;
-            limits.core.authority.batch = 2;
-            let mut domain = authority::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
+            limits.engine.tasks.tasks = 3;
+            limits.engine.tasks.project_tasks = 3;
+            limits.engine.tasks.tree_tasks = 3;
+            limits.engine.tasks.inbox_messages = 5;
+            limits.engine.tasks.inbox_bytes = 512;
+            limits.engine.people.inbox_recipients = 24;
+            limits.engine.tasks.batch = 2;
+            limits.engine.authority.batch = 2;
+            let mut domain = authority::Domain::new(config.core.defaults.rules.clone(), limits.engine.authority)
                 .expect("compound authority bounds");
             let policy = config.core.seed_projects[0].policy.policy.clone();
             let mut out = Queue::uncapped();
@@ -116,27 +116,27 @@ impl Config {
                 .expect("checked rules"))
             .rules()
             .clone();
-            limits.core.fleet.slots = 3;
-            limits.core.people.operations = 3;
+            limits.engine.fleet.slots = 3;
+            limits.engine.people.operations = 3;
         }
         if self.scenario == Some(Scenario::ShrinkingPool) {
-            limits.core.fleet.slots = 3;
-            limits.core.tasks.inbox_bytes = 512;
-            limits.core.tasks.inbox_messages = 5;
-            limits.core.people.inbox_recipients = 24;
+            limits.engine.fleet.slots = 3;
+            limits.engine.tasks.inbox_bytes = 512;
+            limits.engine.tasks.inbox_messages = 5;
+            limits.engine.people.inbox_recipients = 24;
             jig_test_profile::edit_role(&mut config.core, |role| role.authority.budget.spend = 80);
         }
         if matches!(self.scenario, Some(Scenario::ConversationEndsWhileRead | Scenario::QueryWatchedWhileTasksEnd)) {
-            limits.core.fleet.slots = 3;
+            limits.engine.fleet.slots = 3;
         }
         if self.scenario == Some(Scenario::QueryWatchedWhileTasksEnd) {
-            limits.core.people.operations = 3;
-            limits.core.tasks.tasks = 3;
-            limits.core.tasks.project_tasks = 3;
+            limits.engine.people.operations = 3;
+            limits.engine.tasks.tasks = 3;
+            limits.engine.tasks.project_tasks = 3;
         }
         if self.scenario == Some(Scenario::StandingTask) {
-            limits.core.tasks.tasks = 5;
-            limits.core.tasks.project_tasks = 5;
+            limits.engine.tasks.tasks = 5;
+            limits.engine.tasks.project_tasks = 5;
         }
         if self.scenario == Some(Scenario::OtherHand) {
             for kind in &mut config.first.kinds {
@@ -156,7 +156,7 @@ impl Config {
                 guard: authority::Guard::Observed { freshness: Duration::from_secs(60) },
                 must_be_guarded: false,
             }]);
-            let mut checked = authority::Domain::new(rules, limits.core.authority).expect("scenario authority fits");
+            let mut checked = authority::Domain::new(rules, limits.engine.authority).expect("scenario authority fits");
             let mut out = Queue::uncapped();
             authority::step(&mut checked, authority::Event::Policy { project: 1, policy }, &mut out);
             assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
@@ -167,16 +167,16 @@ impl Config {
                     .clone();
         }
         if self.deletion {
-            limits.core.tasks.tasks = 5;
-            limits.core.tasks.project_tasks = 5;
-            limits.core.tasks.tree_tasks = 5;
-            limits.core.tasks.batch = 2;
-            limits.core.authority.batch = 2;
-            limits.core.people.operations = 4;
-            limits.core.fleet.slots = 3;
-            limits.core.tasks.inbox_messages = 5;
-            limits.core.tasks.inbox_bytes = 512;
-            limits.core.people.inbox_recipients = 24;
+            limits.engine.tasks.tasks = 5;
+            limits.engine.tasks.project_tasks = 5;
+            limits.engine.tasks.tree_tasks = 5;
+            limits.engine.tasks.batch = 2;
+            limits.engine.authority.batch = 2;
+            limits.engine.people.operations = 4;
+            limits.engine.fleet.slots = 3;
+            limits.engine.tasks.inbox_messages = 5;
+            limits.engine.tasks.inbox_bytes = 512;
+            limits.engine.people.inbox_recipients = 24;
             config.core.defaults.rules.ceiling.notes = authority::Scopes::PROJECT;
             config.core.seed_projects[0].policy.policy.ceiling.notes = authority::Scopes::PROJECT;
             for role in &mut config.core.seed_projects[0].policy.policy.roles {
@@ -409,7 +409,7 @@ impl Application for Testing {
                 .participating
                 .insert(jig_conformance::referee::Name { connector: 1, path: vec![vec![1], vec![1]] });
         }
-        let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+        let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
         let store = Store::starting(&config.limits, &configuration.core.settings.models);
         (store, PeerSetup { observer, creating, script })
     }

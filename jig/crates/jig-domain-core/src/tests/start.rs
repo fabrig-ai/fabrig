@@ -14,10 +14,11 @@ use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::{
-    Key, Output, Write, people,
+    Key, Output, Write,
     start::{Action, Failure, Phase, SweepInput},
     tests::{Core, Env, Queue, Time, Wall, config, limits, tasks},
 };
+use jig_domain_people as people;
 
 struct Entrance {
     name: &'static str,
@@ -43,7 +44,7 @@ fn proof() -> crate::RunProof {
         account_terminal: false,
         window: None,
         crossed: false,
-        host: crate::fleet::HostKind::Engine,
+        host: jig_domain_fleet::HostKind::Engine,
         offered: None,
         outstanding: Box::new([]),
         turn: None,
@@ -439,10 +440,10 @@ fn actual_account_outputs_wait_for_wires_release() {
     let _begin = core.start_begin(false, env.wall);
     super::restore_key_account(&mut core, &limits, 1, 2, 1);
     let mut child = Queue::uncapped();
-    crate::accounts::step(
+    jig_domain_accounts::step(
         &mut core.accounts,
         &env.with(limits.accounts),
-        crate::accounts::Event::Restore { record: crate::accounts::Stored::Next { number: 3 } },
+        jig_domain_accounts::Event::Restore { record: jig_domain_accounts::Stored::Next { number: 3 } },
         &mut child,
     );
     assert!(child.is_empty());
@@ -464,13 +465,16 @@ fn actual_account_outputs_wait_for_wires_release() {
         if let Output::Port(Request::Now(now)) = request {
             #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture asserts the two account startup outputs")]
             match now {
-                Peer::Account(crate::accounts::Request::Signing(crate::accounts::Signing::Restore {
-                    source, ..
+                Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restore {
+                    source,
+                    ..
                 })) => {
                     assert_eq!(source, 2);
                     signing = true;
                 }
-                Peer::Account(crate::accounts::Request::Component(crate::accounts::ToComponent::Want { account })) => {
+                Peer::Account(jig_domain_accounts::Request::Component(jig_domain_accounts::ToComponent::Want {
+                    account,
+                })) => {
                     assert_eq!(account, 2);
                     component = true;
                 }

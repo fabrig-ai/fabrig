@@ -28,7 +28,7 @@ pub fn core(driver: &mut Driver, now: Time, wall: Wall, facts: Facts) {
         .sign_in
         .expect("authenticated owner");
     let (configuration, limits, _) = super::b_config::setup(8510, &facts, driver.world.env().limits);
-    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"Hello".as_slice().into());
     let project = intent.project();
     let Some(jig_domain_people::operations::Op::Create {

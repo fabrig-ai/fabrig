@@ -12,7 +12,7 @@ const FINISHING_QUERIES_HEAP_CEILING: u64 = 5_400;
 
 #[test]
 fn settled_finishing_queries_allocate_nothing_and_empty_closure_stays_under_its_heap_ceiling() {
-    let limits = jig_test_profile::limits().core;
+    let limits = jig_test_profile::limits().engine;
     let meter = Meter::new();
     meter.start();
     let mut domain = jig_test_profile::new_engine(jig_test_profile::config(192).core, &limits).expect("fixture core");

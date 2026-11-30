@@ -19,8 +19,8 @@ use support::*;
 
 fn project_proposals_configuration() -> (root::Config, root::Limits) {
     let (mut config, mut limits) = run_configuration();
-    limits.core.authority.projects = 3;
-    limits.core.people.projects = 4;
+    limits.engine.authority.projects = 3;
+    limits.engine.people.projects = 4;
     peers::journal(&mut limits);
     config.core.kinds = Box::new([settings::Kind {
         number: 1,
@@ -83,7 +83,7 @@ fn proposal_inbox(world: &mut World) -> documents::Inbox {
     let env = world.env();
     let documents::Document::Inbox(inbox) = documents::make(
         domain_test::core_mut(&mut world.domain),
-        &env.limits.core,
+        &env.limits.engine,
         OWNER,
         &documents::Subject::Inbox { party: OWNER, project: None, parts: skein_lib::List::with_capacity(0) },
         &documents::Window { rows: 32, after: None },
@@ -110,7 +110,7 @@ fn assert_proposal_projects(world: &mut World, signed: u64, proposer: people::Pr
         let env = world.env();
         let documents::Document::Inbox(project_inbox) = documents::make(
             domain_test::core_mut(&mut world.domain),
-            &env.limits.core,
+            &env.limits.engine,
             OWNER,
             &documents::Subject::Inbox {
                 party: OWNER,
@@ -583,7 +583,7 @@ fn pending_reviews_survive_restart_and_a_release_withdraws_them() {
 fn the_pending_settings_bound_admits_two_and_names_the_thirds_refusal() {
     const PENDING: u32 = 2;
     let (config, mut limits) = configuration();
-    limits.core.settings.proposals = PENDING;
+    limits.engine.settings.proposals = PENDING;
     peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(config),
@@ -835,7 +835,7 @@ fn full_version_configuration() -> (root::Config, root::Limits) {
     let mut second = config.core.defaults.charters[0].clone();
     second.number = 2;
     config.core.defaults.charters = Box::new([config.core.defaults.charters[0].clone(), second]);
-    limits.core.settings.versions = 1;
+    limits.engine.settings.versions = 1;
     peers::journal(&mut limits);
     (config, limits)
 }
@@ -1074,7 +1074,7 @@ fn a_refused_fresh_proposal_leaves_its_own_waiting() {
             }
             2 => {
                 let reason =
-                    review_reason(usize::try_from(run_configuration().1.core.people.words).expect("words bound") + 1);
+                    review_reason(usize::try_from(run_configuration().1.engine.people.words).expect("words bound") + 1);
                 run_propose_reason(&mut world, 1, Box::new([item]), &reason)
             }
             3 => run_propose(&mut world, 1, Box::new([item])),
@@ -1281,7 +1281,7 @@ fn a_runs_large_proposed_charter_is_read_whole_by_its_reviewer() {
         let newest = world.domain.settings().newest();
         let proposal = run_proposed(&run_propose(&mut world, newest, Box::new([item])));
         let (config, mut limits) = run_configuration();
-        limits.core.documents.text_bytes = CHARTER_REVIEW_BYTES;
+        limits.engine.documents.text_bytes = CHARTER_REVIEW_BYTES;
         world.restart_with_limits(config, limits);
         run_charter_review(&mut world, signed, task, proposal, &expected);
         let point = reads::Read::Setting {
@@ -1555,7 +1555,7 @@ fn owner_reason(world: &mut World, signed: u64, proposer: people::Proposer, prop
 }
 #[test]
 fn a_runs_settings_proposal_reason_is_read_whole_after_restart() {
-    for bytes in [900, 649, usize::try_from(run_configuration().1.core.people.words).expect("reason bound")] {
+    for bytes in [900, 649, usize::try_from(run_configuration().1.engine.people.words).expect("reason bound")] {
         let (mut world, signed, task) = proposing_run(true);
         let reason = review_reason(bytes);
         let item = run_charter(&world, b"Keep reports short and review every change.");
@@ -1563,7 +1563,7 @@ fn a_runs_settings_proposal_reason_is_read_whole_after_restart() {
         for restarted in [false, true] {
             if restarted {
                 let (config, mut limits) = run_configuration();
-                limits.core.documents.text_bytes = 128;
+                limits.engine.documents.text_bytes = 128;
                 world.restart_with_limits(config, limits);
                 assert!(world.domain.ready());
             }
@@ -1609,7 +1609,7 @@ fn party_reason_proposal(world: &mut World, signed: u64, item: settings::Item, r
 }
 #[test]
 fn a_partys_settings_proposal_reason_is_read_whole_after_restart() {
-    for bytes in [900, 649, usize::try_from(configuration().1.core.people.words).expect("reason bound")] {
+    for bytes in [900, 649, usize::try_from(configuration().1.engine.people.words).expect("reason bound")] {
         let mut world = start(64);
         let signed = sign_in(&mut world);
         let reason = review_reason(bytes);
@@ -1618,7 +1618,7 @@ fn a_partys_settings_proposal_reason_is_read_whole_after_restart() {
         for restarted in [false, true] {
             if restarted {
                 let (config, mut limits) = configuration();
-                limits.core.documents.text_bytes = 128;
+                limits.engine.documents.text_bytes = 128;
                 world.restart_with_limits(config, limits);
                 assert!(world.domain.ready());
             }
@@ -1647,7 +1647,7 @@ fn a_partys_settings_proposal_reason_is_read_whole_after_restart() {
 #[test]
 fn a_runs_settings_reason_past_people_words_is_refused_durably() {
     let (mut world, _, task) = proposing_run(true);
-    let reason = review_reason(usize::try_from(run_configuration().1.core.people.words).expect("reason bound") + 1);
+    let reason = review_reason(usize::try_from(run_configuration().1.engine.people.words).expect("reason bound") + 1);
     let item = run_charter(&world, b"Short reports");
     let before = settings_rows(&world);
     let part = run_propose_reason(&mut world, 1, Box::new([item]), &reason);
@@ -1910,13 +1910,13 @@ fn document_run() -> (World, u64, u64) {
 }
 fn document_run_with_limit(bound: u32) -> (World, u64, u64) {
     let mut limits = run_configuration().1;
-    limits.core.tasks.charter_documents = bound;
+    limits.engine.tasks.charter_documents = bound;
     let (mut world, signed, task) = settings_run_with_limits(true, None, limits);
     // The fake wire accepts Small's bounds independently of the core's admission bounds.
     let (config, mut wire) = run_configuration();
-    wire.core.authority.segments = jig_protocol_store::settings_v3::CEILINGS.document_name;
-    wire.core.authority.segment_bytes = jig_protocol_store::settings_v3::CEILINGS.segment_bytes;
-    world.settings_input_limits(wire.core, &config.core.settings.models);
+    wire.engine.authority.segments = jig_protocol_store::settings_v3::CEILINGS.document_name;
+    wire.engine.authority.segment_bytes = jig_protocol_store::settings_v3::CEILINGS.segment_bytes;
+    world.settings_input_limits(wire.engine, &config.core.settings.models);
     (world, signed, task)
 }
 fn document_item(world: &World, count: usize) -> settings::Item {
@@ -1976,22 +1976,22 @@ fn run_proposal_document_members_keep_the_failed_rule() {
     heading.heading = Some(Box::default());
     let mut names = document.clone();
     names.name.segments =
-        vec![b"rules".as_slice().into(); usize::try_from(bounds.core.authority.segments + 1).unwrap()].into();
+        vec![b"rules".as_slice().into(); usize::try_from(bounds.engine.authority.segments + 1).unwrap()].into();
     let mut segment = document.clone();
     segment.name.segments =
-        Box::new([vec![b'n'; usize::try_from(bounds.core.authority.segment_bytes + 1).unwrap()].into()]);
+        Box::new([vec![b'n'; usize::try_from(bounds.engine.authority.segment_bytes + 1).unwrap()].into()]);
     let mut connector = document;
     connector.connector = u16::MAX;
     for (document, member, rule, supplied, bound) in [
         (path, M::Path, R::Minimum, 0, 1),
         (heading, M::Heading, R::Minimum, 0, 1),
-        (names, M::NameSegments, R::Maximum, bounds.core.authority.segments + 1, bounds.core.authority.segments),
+        (names, M::NameSegments, R::Maximum, bounds.engine.authority.segments + 1, bounds.engine.authority.segments),
         (
             segment,
             M::NameSegmentBytes,
             R::Maximum,
-            bounds.core.authority.segment_bytes + 1,
-            bounds.core.authority.segment_bytes,
+            bounds.engine.authority.segment_bytes + 1,
+            bounds.engine.authority.segment_bytes,
         ),
         (connector, M::Connector, R::Registered, u32::from(u16::MAX), 0),
     ] {

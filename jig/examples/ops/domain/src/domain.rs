@@ -91,7 +91,7 @@ impl Domain {
     /// The charter does not fit the hub, or the engine refuses its worker
     /// membership or connector declarations.
     pub fn new(mut config: Config, limits: &Limits) -> Result<Self, StartProblem> {
-        let mut charter_room = jig_protocol_charter::Room::new(limits.charter, &limits.core, limits.charter_bytes);
+        let mut charter_room = jig_protocol_charter::Room::new(limits.charter, &limits.engine, limits.charter_bytes);
         for endpoint in &config.charter_endpoints {
             charter_room.endpoint(&endpoint.name);
         }
@@ -111,7 +111,7 @@ impl Domain {
             }
         }
         assert!(limits.routes > 0, "nonempty route");
-        assert!(config.environment_close_grace <= limits.core.tasks.grace, "environment close grace bound");
+        assert!(config.environment_close_grace <= limits.engine.tasks.grace, "environment close grace bound");
         assert!(
             config.charter_endpoints.len() <= skein_lib::length::usize_of(limits.endpoints),
             "bounded codec endpoints"
@@ -140,12 +140,12 @@ impl Domain {
         #[cfg(test)]
         let room_for_test = charter_room.clone();
         config.core.charter_room = Some(charter_room.into_sizing());
-        let engine = match Engine::new(config.core, &declarations, &limits.core) {
+        let engine = match Engine::new(config.core, &declarations, &limits.engine) {
             Ok(engine) => engine,
             Err(problem) => return Err(StartProblem::Core(problem)),
         };
         assert!(
-            limits.core.tasks.inbox_messages
+            limits.engine.tasks.inbox_messages
                 <= observability::message_capacity(&limits.observability).expect("watch news bound"),
             "offered watch inbox fits owner message bound"
         );
@@ -261,7 +261,7 @@ impl Domain {
             | core::Event::Resume(_)
             | core::Event::Store(_) => {}
         }
-        core::step(self.engine_at(env), &env.with(env.limits.core), input, out);
+        core::step(self.engine_at(env), &env.with(env.limits.engine), input, out);
     }
 
     pub(crate) fn token(&mut self) -> Token {
@@ -338,7 +338,7 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 }
                 // Coalesce projections only after ordinary hand-offs quiesce.
                 let mut out = Queue::uncapped();
-                core::finish(&mut domain.engine, &env.with(env.limits.core), &mut out);
+                core::finish(&mut domain.engine, &env.with(env.limits.engine), &mut out);
                 crate::route::engine_out(domain, env, &mut decision, out, &mut work);
                 let Some(next) = work.pop() else { break };
                 next
