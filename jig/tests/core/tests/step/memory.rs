@@ -14,8 +14,8 @@ fn settled_finishing_queries_allocate_nothing_and_empty_closure_stays_under_its_
     let limits = jig_test_profile::limits().core;
     let meter = Meter::new();
     meter.start();
-    let mut domain = jig_test_profile::new_core(jig_test_profile::config(192).core, &limits).expect("fixture core");
-    domain.counters = core::Counters::new(domain.counters.deployment());
+    let mut domain = jig_test_profile::new_engine(jig_test_profile::config(192).core, &limits).expect("fixture core");
+    domain.core_mut().counters = core::Counters::new(domain.core().counters.deployment());
     let setup = meter.end();
     // The current catalogue adds a boxed default and the resolved charter map;
     // two run-byte bounds cover their owned model and policy bytes in this fixture.
@@ -28,13 +28,14 @@ fn settled_finishing_queries_allocate_nothing_and_empty_closure_stays_under_its_
     let held = meter.held();
     meter.start();
     for _ in 0..100 {
-        assert!(!domain.finish_owed());
+        assert!(core::engine::idle(&domain));
     }
     let queries = meter.end();
     assert_eq!((queries.held(), queries.peak()), (held, held));
     meter.check(queries, bound, &limits);
     meter.start();
-    let out = core::finish_decision(&mut domain, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits });
+    let mut out = skein_lib::Queue::uncapped();
+    core::engine::finish(&mut domain, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, &mut out);
     let closed = meter.end();
     assert!(out.is_empty());
 
@@ -44,7 +45,7 @@ fn settled_finishing_queries_allocate_nothing_and_empty_closure_stays_under_its_
     meter.start();
     let mut quiet = skein_lib::Queue::with_capacity(0);
     jig_domain_views::step(
-        &mut domain.views,
+        &mut domain.core_mut().views,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.views },
         jig_domain_views::Event::Text {
             run: skein_lib::Token::new(41),
@@ -61,7 +62,7 @@ fn settled_finishing_queries_allocate_nothing_and_empty_closure_stays_under_its_
     let held = meter.held();
     meter.start();
     for _ in 0..100 {
-        assert!(domain.finish_owed());
+        assert!(!core::engine::idle(&domain));
     }
     let queries = meter.end();
     assert_eq!((queries.held(), queries.peak()), (held, held), "retained metadata inspection also allocates nothing");

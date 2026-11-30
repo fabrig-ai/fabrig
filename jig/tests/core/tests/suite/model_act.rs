@@ -373,10 +373,12 @@ fn an_unknown_provider_is_a_reference() {
 #[test]
 fn a_party_who_isnt_a_deployment_owner_is_not_theirs() {
     let (mut world, signed) = setup(1);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: people::DEPLOYMENT,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: people::DEPLOYMENT,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
+        },
+    )));
     for (key, request) in
         [(21, ModelAct::Picker { number: 1, on: false }), (22, add(1, b"not-mine")), (23, add(1, b"bad/name"))]
     {

@@ -85,10 +85,12 @@ fn world() -> (World, u64) {
     world.send(sign_in(7100));
     let (sign_in, answer) = reply(&mut world, 7100);
     let people::Reply::SignedIn { person, .. } = answer else { panic!("real sign-in {answer:?}") };
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+        },
+    )));
     world.store_peer = Some(StorePeer::after(world.store.applied));
     (world, sign_in.expect("root-issued authenticated sign-in"))
 }

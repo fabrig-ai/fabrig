@@ -86,6 +86,7 @@ fn new(template: &tasks::TaskRecord, number: u64, executor: tasks::Executor) -> 
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "the drawn executor cases share one task construction")]
 fn create(world: &mut World, making: Making) -> u64 {
     let parent = world.task();
     let template = fixtures::live_row(world, parent).clone();
@@ -120,14 +121,17 @@ fn create(world: &mut World, making: Making) -> u64 {
         Making::Procedure => {
             world.hold_procedures = true;
             let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task number");
-            world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
-                reads_project: false,
-                creator: tasks::Party::Deployment { project: PROJECT },
-                maker: None,
-                places: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(750)),
-                batch: Box::new([new(&template, number, tasks::Executor::Procedure { connector: 1, code: 1 })]),
-            })));
+            world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+                jig_domain_contract::Connector(1),
+                jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
+                    reads_project: false,
+                    creator: tasks::Party::Deployment { project: PROJECT },
+                    maker: None,
+                    places: Box::new([]),
+                    reply: Some(ReplyTo::new(Token::new(750))),
+                    batch: Box::new([new(&template, number, tasks::Executor::Procedure { connector: 1, code: 1 })]),
+                }),
+            )));
             let (step, connector, code, _) = *world.procedure_inputs.last().expect("procedure offered");
             world.send(root::Event::connector_up(
                 connector,
@@ -203,7 +207,7 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                 let against = world.domain.settings().newest();
                 if !added.is_empty() {
                     let signed = world.sign_in.expect("signed in owner");
-                    world.send(root::Event::CoreForTest({
+                    world.send(root::Event::Engine({
                         let change = Box::new(settings::Change {
                             against,
                             items: Box::new([settings::Item {
@@ -215,7 +219,7 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                             }]),
                             running: settings::Running::Stays,
                         });
-                        core::Event::Act {
+                        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
                             act: Box::new(jig_domain_contract::ops::Act::one(
                                 jig_domain_contract::ops::Actor::Party {
                                     reply: ReplyTo::new(Token::new(752)),
@@ -231,7 +235,7 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                             )),
                             carrying: Some(core::Carrying::Settings(change)),
                             models: Box::new([]),
-                        }
+                        })
                     }));
                     assert_ne!(world.domain.settings().newest(), against, "settings edit: {making:?}");
                 }

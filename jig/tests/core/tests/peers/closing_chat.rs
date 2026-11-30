@@ -54,10 +54,12 @@ fn fixture_with_delegates() -> (World, root::Config, u64, [u64; 2]) {
         ..Setup::default()
     });
     let person = world.peers.as_ref().expect("close story fixture").parties[0].person.expect("close story fixture");
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+        },
+    )));
     acts(&mut world, 1, Ask::Chat { words: Box::from(&b"chat with delegates"[..]) });
     let run = world.assignments[0];
     let mut authority = world.assigned.as_ref().expect("close story fixture").run.authority.clone();

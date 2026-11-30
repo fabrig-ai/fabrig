@@ -4,7 +4,6 @@ use jig_core_world::world::World;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_core::engine::application;
-use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Grant, Hello, Hosting, Phase, Scheme, SourceName};
 use jig_domain_people as people;
 use jig_test_domain as root;
@@ -39,20 +38,22 @@ fn hello(world: &mut World) {
         .iter()
         .map(|(task, attempt)| Hosting { run: Token::new(*task), attempt: Token::new(*attempt), phase: Phase::Active })
         .collect();
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(100),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting,
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting,
+            },
         },
-    })));
+    )));
 }
 fn received(world: &World) -> (Token, Grant) {
     let (_, task, _, grant) = world.received_grant().expect("host received a credential grant");
@@ -346,10 +347,12 @@ fn the_deployment_watch_shows_the_deployments_accounts_and_not_a_partys_own() {
             if *number == sign_in { Some(*person) } else { None }
         })
         .expect("the store kept the live sign-in");
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 0,
-        holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 0,
+            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+        },
+    )));
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
     watch(&mut world, sign_in, OWN_WATCH, core::documents::Watched::Accounts);
     watch(&mut world, sign_in, DEPLOYMENT_WATCH, core::documents::Watched::Deployment);
@@ -794,13 +797,15 @@ fn a_terminal_source_limit_waits_without_a_try_until_resume() {
         (assigned.task, assigned.attempt)
     };
     let count = world.assignments.len();
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Limited {
-        channel: Token::new(7),
-        run: Token::new(task),
-        attempt: Token::new(attempt),
-        account: source,
-        reset: None,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Limited {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            account: source,
+            reset: None,
+        }),
+    )));
     world.end(jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Run), 1);
     assert_eq!(world.assignments.len(), count);
     let row = jig_core_world::fixtures::live_row(&world, task);

@@ -34,10 +34,12 @@ fn configured(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let owner = sign_in(&mut world);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
+        },
+    )));
     (world, owner)
 }
 
@@ -231,10 +233,10 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
             carrying: None,
             models: Box::new([]),
         })),
-        root::Event::CoreForTest({
+        root::Event::Engine({
             let change =
                 Box::new(settings::Change { against: 2, items: Box::new([edit]), running: settings::Running::Stays });
-            core::Event::Act {
+            jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: ReplyTo::new(Token::new(42)),
@@ -250,7 +252,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
                 )),
                 carrying: Some(core::Carrying::Settings(change)),
                 models: Box::new([]),
-            }
+            })
         }),
     ]);
     let replies = &world.client_peer.as_ref().expect("client").delivered;

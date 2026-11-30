@@ -52,20 +52,22 @@ fn the_document_bridge_starts_once_and_preserves_templates_policies_rules_and_mo
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     let chat = fixtures::chat(&world, 1, Box::from(b"hello".as_slice()));
     let reply = ask(&mut world, signed, 2, chat);
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Created { .. })), "{reply:?}");
@@ -636,20 +638,22 @@ fn changed_charter_instructions_and_catalogue_effort_prepare_the_next_new_task()
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     let chat = fixtures::chat(&world, 1, Box::from(b"new task".as_slice()));
     assert!(matches!(ask(&mut world, signed, 42, chat), people::Reply::Outcome(people::Outcome::Created { .. })));
     let assigned = world.assigned.as_ref().expect("next run");
@@ -797,10 +801,12 @@ fn four_owner_changes_keep_two_history_records_beside_revision_five() {
 fn a_member_cannot_change_settings_and_the_key_keeps_that_refusal() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: people::DEPLOYMENT,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: people::DEPLOYMENT,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
+        },
+    )));
     let item = template_edit(&world, 7);
     let answer = change(&mut world, signed, 41, 1, Box::new([item.clone()]));
     assert!(matches!(
@@ -835,10 +841,10 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
     world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let item = template_edit(&world, 7);
-    world.send(root::Event::CoreForTest({
+    world.send(root::Event::Engine({
         let change =
             Box::new(settings::Change { against: 1, items: Box::new([item]), running: settings::Running::Moves });
-        core::Event::Act {
+        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(SEED)),
@@ -854,7 +860,7 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
             )),
             carrying: Some(core::Carrying::Settings(change)),
             models: Box::new([]),
-        }
+        })
     }));
     assert!(world.client_peer.as_ref().expect("client").delivered.is_empty());
     world.release_commits();
@@ -977,20 +983,22 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     let mut chat = fixtures::chat(&world, 1, Box::from(b"forty across runs".as_slice()));
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         chat.ops.get_mut(0)
@@ -1064,10 +1072,9 @@ fn settings_inventory_tracks_each_defaults_revision_across_a_release() {
 #[test]
 fn settings_inventory_is_unknown_without_a_deployment_role() {
     let mut world = crate::read_support::world(SEED);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: people::DEPLOYMENT,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles { project: people::DEPLOYMENT, holdings: Box::new([]) },
+    )));
     jig_core_world::reads::ask(&mut world, 1, reads::Read::Settings);
     assert_eq!(jig_core_world::reads::latest(&world), &reads::Answer::None(reads::Why::Unknown));
     jig_core_world::reads::ask(&mut world, 2, reads::Read::Deployment);
@@ -1160,20 +1167,22 @@ fn revisions_pages_run_newest_first_and_end_with_forgotten() {
     assert!(last.forgotten);
 }
 fn ready_host(world: &mut World) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 fn watched_holders(world: &World) -> Vec<u32> {
     let mut holders = Vec::new();
@@ -1736,10 +1745,12 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
         ),
         people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
     );
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: people::DEPLOYMENT,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: people::DEPLOYMENT,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
+        },
+    )));
     assert_eq!(
         ask(
             &mut world,
@@ -1757,9 +1768,9 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
 }
 
 fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item: settings::Item) {
-    world.send(root::Event::CoreForTest({
+    world.send(root::Event::Engine({
         let change = Box::new(settings::Change { against, items: Box::new([item]), running: settings::Running::Moves });
-        core::Event::Act {
+        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(SEED)),
@@ -1775,7 +1786,7 @@ fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item
             )),
             carrying: Some(core::Carrying::Settings(change)),
             models: Box::new([]),
-        }
+        })
     }));
     let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("settings reply")
@@ -2188,20 +2199,22 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 1,
-        channel: Token::new(peers::ENGINE_CHANNEL),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(peers::ENGINE_CHANNEL)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 1,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     let goal = held_goal(&mut world, signed, 101);
     assert_eq!(world.assigned.as_ref().expect("first goal run").run.placement.kind, fleet::HostKind::Engine);
     let mut charter = world.domain.settings().charter(1).expect("offered charter").clone();
@@ -2348,20 +2361,26 @@ fn a_restart_adopts_a_live_run_on_its_old_version() {
     let mut config = held_restart_configuration();
     config.core.workers_in_process = false;
     world.restart_with(config);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([Hosting { run: Token::new(goal), attempt: Token::new(attempt), phase: Phase::Active }]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([Hosting {
+                    run: Token::new(goal),
+                    attempt: Token::new(attempt),
+                    phase: Phase::Active,
+                }]),
+            },
         },
-    })));
+    )));
     world.finish_restore_pages();
     assert!(world.domain.ready());
     let signed = sign_in(&mut world);
@@ -2579,6 +2598,7 @@ fn settings_task_document(world: &mut World, signed: u64, task: u64) -> document
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the held charter and its release share one ordered document story")]
 fn a_held_versions_documents_show_its_charter_and_nothing_once_released() {
     let (mut world, signed, goal) = held_run();
     let old_instructions = world.assigned.as_ref().expect("goal run").run.policy.instructions.clone();
@@ -2609,21 +2629,26 @@ fn a_held_versions_documents_show_its_charter_and_nothing_once_released() {
     assert_eq!(before.instructions.as_ref().expect("current fallback").bytes, old_instructions);
     assert_eq!(after.instructions.as_ref().expect("proposed fallback").bytes, old_instructions);
     world.park_for_message(0);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(8),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_secs(3600),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Lost,
+    )));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(8)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_secs(3600),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     let reply = ask(
         &mut world,
         signed,
@@ -2855,20 +2880,26 @@ fn a_hello_before_settings_restore_uses_the_stored_reserve_and_adopts_its_run() 
     world.restart_with(config);
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.checks = Duration::from_secs(60);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::new([]),
-            bounds,
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([Hosting { run: Token::new(task), attempt: Token::new(attempt), phase: Phase::Active }]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([]),
+                bounds,
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([Hosting {
+                    run: Token::new(task),
+                    attempt: Token::new(attempt),
+                    phase: Phase::Active,
+                }]),
+            },
         },
-    })));
+    )));
     assert_eq!(world.domain.core().fleet.workers(), 0, "no admission before restored settings");
     assert!(world.domain.core().fleet.hello_refusals().is_empty(), "no early refusal");
     world.finish_restore_pages();
@@ -2894,20 +2925,22 @@ fn check_reserve_edit(world: &World, seconds: u64) -> settings::Item {
 fn checks_hello(world: &mut World, channel: u64) {
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.checks = Duration::from_secs(60);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(channel),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds,
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(channel)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds,
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 
 fn assert_checks_refused(world: &mut World, signed: u64, task: u64) {

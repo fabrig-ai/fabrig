@@ -21,13 +21,15 @@ fn second_person(world: &mut World, role: bool) -> u64 {
         panic!("second person signed in");
     };
     if role {
-        world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-            project: 1,
-            holdings: Box::new([
-                people::Holding { person: 1, role: people::Role::Owner },
-                people::Holding { person, role: people::Role::Owner },
-            ]),
-        })));
+        world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+            people::Event::Roles {
+                project: 1,
+                holdings: Box::new([
+                    people::Holding { person: 1, role: people::Role::Owner },
+                    people::Holding { person, role: people::Role::Owner },
+                ]),
+            },
+        )));
     }
     sign_in
 }
@@ -36,7 +38,14 @@ fn second_person(world: &mut World, role: bool) -> u64 {
 fn deciding_an_escalation_after_its_release_is_refused_as_not_waiting() {
     let mut world = World::new(Setup { seed: 152, ..Setup::default() });
     let task = world.call_key(1).task;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    )));
     world.end(tasks::End::Parked, 0);
     let revision = hold_revision(&world, task);
     ask(
@@ -71,7 +80,14 @@ fn deciding_an_escalation_another_party_decided_says_by_whom() {
     let first = world.sign_in.expect("first person");
     let second = second_person(&mut world, true);
     let task = world.call_key(1).task;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    )));
     world.end(tasks::End::Parked, 0);
     let revision = hold_revision(&world, task);
     ask_as(
@@ -116,7 +132,14 @@ fn deciding_an_escalation_another_party_decided_says_by_whom() {
 fn deciding_an_escalation_of_an_unseen_project_is_unknown() {
     let mut world = World::new(Setup { seed: 154, ..Setup::default() });
     let task = world.call_key(1).task;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    )));
     world.end(tasks::End::Parked, 0);
     let revision = hold_revision(&world, task);
     let other = second_person(&mut world, false);

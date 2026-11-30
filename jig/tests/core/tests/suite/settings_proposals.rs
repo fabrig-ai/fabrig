@@ -56,14 +56,18 @@ fn project_proposals_world() -> (World, u64) {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 2,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
-    })));
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 3,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 2,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
+        },
+    )));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 3,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
+        },
+    )));
     (world, signed)
 }
 
@@ -208,20 +212,22 @@ fn a_runs_proposal_belongs_as_a_partys_does() {
             budget: 100,
             next: None,
         })));
-        world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-            worker: 0,
-            channel: skein_lib::Token::new(7),
-            hello: Hello {
-                fresh: false,
-                reads_usage: true,
-                jobs: Box::default(),
-                bounds: jig_test_profile::fixtures::bounds(),
-                stop_bound: skein_lib::Duration::from_millis(1),
-                slots: 1,
-                workstreams: Box::new([]),
-                hosting: Box::new([]),
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+            jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
+            jig_domain_core::engine::host::In::Hello {
+                worker: 0,
+                hello: Hello {
+                    fresh: false,
+                    reads_usage: true,
+                    jobs: Box::default(),
+                    bounds: jig_test_profile::fixtures::bounds(),
+                    stop_bound: skein_lib::Duration::from_millis(1),
+                    slots: 1,
+                    workstreams: Box::new([]),
+                    hosting: Box::new([]),
+                },
             },
-        })));
+        )));
         let mut goal = fixtures::chat(&world, 1, b"Review settings".as_slice().into());
         let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
             goal.ops.get_mut(0)
@@ -1572,10 +1578,10 @@ fn a_runs_settings_proposal_reason_is_read_whole_after_restart() {
     }
 }
 fn party_reason_proposal(world: &mut World, signed: u64, item: settings::Item, reason: &str) -> u64 {
-    world.send(root::Event::CoreForTest({
+    world.send(root::Event::Engine({
         let change =
             Box::new(settings::Proposed { against: 1, items: Box::new([item]), reason: reason.as_bytes().into() });
-        core::Event::Act {
+        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
@@ -1591,7 +1597,7 @@ fn party_reason_proposal(world: &mut World, signed: u64, item: settings::Item, r
             )),
             carrying: Some(core::Carrying::Proposed(change)),
             models: Box::new([]),
-        }
+        })
     }));
     let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("proposal reply")
@@ -1726,20 +1732,22 @@ fn resume_release_host(world: &mut World) {
 }
 
 fn release_host(world: &mut World, hosting: Box<[Hosting]>) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: skein_lib::Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting,
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting,
+            },
         },
-    })));
+    )));
 }
 
 #[test]

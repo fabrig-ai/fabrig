@@ -166,6 +166,7 @@ fn a_person_task_is_readdressed_after_durability_and_the_previous_taker_cannot_a
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the accepted and stale changes share one address and hold fixture")]
 fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_refuses_every_change() {
     let (configuration, limits) = person_world_fixture(186);
     let mut w = World::new(Setup { seed: 186, configuration: Some(configuration), limits, ..Setup::default() });
@@ -181,7 +182,14 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
             jig_domain_contract::ops::Op::TakePerson { task },
         ),
     );
-    w.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    w.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    )));
     let hold = live_row(&w, task).revisions.hold;
     let mut edit = amendment(b"second question");
     edit.addressed = Some(people::AddressChange { revision: 0, address: people::PersonAddress::Role(1) });
@@ -229,7 +237,14 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
         })))
     );
     assert_eq!(live_row(&w, task), &before, "every owner field remains unchanged");
-    w.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Budget })));
+    w.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Budget,
+            source: None,
+        }),
+    )));
     let now = live_row(&w, task).revisions.hold;
     let mut edit = amendment(b"must not release");
     edit.addressed = Some(people::AddressChange { revision: 1, address: people::PersonAddress::Role(0) });

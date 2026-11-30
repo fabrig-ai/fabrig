@@ -298,20 +298,22 @@ fn check_source_documents(world: &World, reset: Wall) {
 }
 
 fn ready_worker(world: &mut World) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 
 #[test]
@@ -337,20 +339,24 @@ fn source_wall_survives_held_reads_and_a_new_restore_origin() {
             (*number == sign_in).then_some(*person)
         })
         .expect("durable sign-in");
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 0,
-        holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 0,
+            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+        },
+    )));
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
     world.set_clock(Time::from_nanos(1_000_000_000), Wall::from_nanos(10_000_000_000));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Limited {
-        channel: Token::new(7),
-        run: Token::new(task),
-        attempt: Token::new(attempt),
-        account: 1,
-        reset: Some(skein_lib::Duration::from_secs(30)),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Limited {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            account: 1,
+            reset: Some(skein_lib::Duration::from_secs(30)),
+        }),
+    )));
     world.end(tasks::End::Failed(tasks::Class::Run), 1);
     let prerequisite = world.store.applied;
     world.set_clock(Time::from_nanos(2_000_000_000), Wall::from_nanos(20_000_000_000));

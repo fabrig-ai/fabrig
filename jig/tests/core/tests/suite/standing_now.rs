@@ -186,13 +186,15 @@ fn a_standing_task_owns_its_now_scope_and_its_project_member_reads_it() {
     else {
         panic!("member signs in")
     };
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([
-            people::Holding { person: support::OWNER, role: people::Role::Owner },
-            people::Holding { person, role: people::Role::Member },
-        ]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([
+                people::Holding { person: support::OWNER, role: people::Role::Owner },
+                people::Holding { person, role: people::Role::Member },
+            ]),
+        },
+    )));
     world.sign_in = Some(member);
     let client_peer = world.client_peer.take();
     world.reads = Some(Parties::new(world.store.applied));

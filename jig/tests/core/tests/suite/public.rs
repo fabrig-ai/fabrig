@@ -81,10 +81,12 @@ fn a_members_set_visibility_is_refused() {
         panic!("public projects")
     };
     assert!(projects.projects.is_empty());
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+        },
+    )));
 }
 
 #[test]

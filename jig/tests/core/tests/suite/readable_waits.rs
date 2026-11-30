@@ -210,7 +210,11 @@ fn losing_project_reading_ends_only_the_reading_watch_and_its_last_notice_surviv
     let previous_state = tasks::NoticeState::Held { revision: 1 };
     let at = world.wall_time();
     let previous = world.domain.core_mut().notice(task, by_reading, target, previous_state, Box::new([]), at);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(previous)));
+    let tasks::Event::Notice { task, word } = previous else { panic!("a numbered notice") };
+    world.send(root::Event::connector_up(
+        1,
+        jig_domain_contract::Up::Topics(jig_domain_contract::topics::Up::Notice { task, word }),
+    ));
     let first = watch_word(live_row(&world, task), by_reading).clone();
     assert_eq!(first.kind, tasks::MessageKind::Notice { subscription: by_reading, target, state: previous_state });
     assert_eq!((first.hits, first.eligible), (1, false));
@@ -299,14 +303,17 @@ fn deployment_root(world: &mut World, source: u64) -> u64 {
         tracked: None,
     }]);
     let creator = tasks::Party::Deployment { project: PROJECT };
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
-        reads_project: false,
-        maker: None,
-        places: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(CALL)),
-        creator,
-        batch,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: Some(ReplyTo::new(Token::new(CALL))),
+            creator,
+            batch,
+        }),
+    )));
     assert_eq!(live_row(world, number).requester, creator);
     number
 }

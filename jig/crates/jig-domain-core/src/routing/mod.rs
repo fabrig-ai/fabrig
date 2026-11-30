@@ -421,6 +421,9 @@ pub(crate) fn step_connector(
 ) -> Queue<Request> {
     use jig_domain_contract::{Up, effects, lifecycle};
     match up {
+        Up::Lifecycle(lifecycle::Up::Adopt { .. }) => {
+            unreachable!("adoption preflight is answered by the engine port")
+        }
         Up::Effects(request @ effects::Up::Owner { .. }) => {
             // Giving a staging owner does not run the decision's other continuations.
             crate::effects::up(core, env, &mut Queue::uncapped(), connector, request)
@@ -448,8 +451,7 @@ pub(crate) fn step_connector(
             | lifecycle::Up::Adopt { .. }
             | lifecycle::Up::Adopted { .. }
             | lifecycle::Up::Decided { .. }
-            | lifecycle::Up::Collaborators { .. }
-            | lifecycle::Up::Adopt { .. },
+            | lifecycle::Up::Collaborators { .. },
         )
         | Up::Resources(_)
         | Up::Effects(_)

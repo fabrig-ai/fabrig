@@ -283,13 +283,15 @@ fn a_lift_naming_an_old_revision_or_by_a_maintainer_is_refused() {
 fn an_owner_outranks_a_maintainers_stop() {
     let mut s = story(945);
     let maintainer = second_party(&mut s.world, b"maintainer", people::Role::Maintainer);
-    s.world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([
-            people::Holding { person: s.owner, role: people::Role::Member },
-            people::Holding { person: 3, role: people::Role::Maintainer },
-        ]),
-    })));
+    s.world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([
+                people::Holding { person: s.owner, role: people::Role::Member },
+                people::Holding { person: 3, role: people::Role::Maintainer },
+            ]),
+        },
+    )));
     let owner = second_party(&mut s.world, b"owner", people::Role::Owner);
     let number = stop(&mut s, maintainer);
     let member = s.owner_sign_in;
@@ -303,13 +305,15 @@ fn an_owner_outranks_a_maintainers_stop() {
 fn a_compound_release_is_refused_whole_by_the_owners_rule() {
     let mut s = story(946);
     let maintainer = second_party(&mut s.world, b"maintainer", people::Role::Maintainer);
-    s.world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([
-            people::Holding { person: s.owner, role: people::Role::Member },
-            people::Holding { person: 3, role: people::Role::Maintainer },
-        ]),
-    })));
+    s.world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([
+                people::Holding { person: s.owner, role: people::Role::Member },
+                people::Holding { person: 3, role: people::Role::Maintainer },
+            ]),
+        },
+    )));
     let number = stop(&mut s, maintainer);
     let before = live_row(&s.world, s.goal).clone();
     let mut operations = List::with_capacity(2);
@@ -347,24 +351,26 @@ fn pending_release_proposals_and_placed_holds_survive_a_restart() {
     let number = stop(&mut s, sign_in);
     let proposal = propose(&mut s, number);
     s.world.restart_with(configuration(s.seed).0);
-    s.world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: 3,
-            workstreams: Box::new([]),
-            hosting: Box::new([Hosting {
-                run: Token::new(s.coordinator.0),
-                attempt: Token::new(s.coordinator.1),
-                phase: Phase::Active,
-            }]),
+    s.world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: 3,
+                workstreams: Box::new([]),
+                hosting: Box::new([Hosting {
+                    run: Token::new(s.coordinator.0),
+                    attempt: Token::new(s.coordinator.1),
+                    phase: Phase::Active,
+                }]),
+            },
         },
-    })));
+    )));
     s.world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
@@ -385,10 +391,12 @@ fn a_roleless_hold_owner_is_unknown_and_a_member_outranks_their_former_role() {
     let member = second_party(&mut s.world, b"member", people::Role::Member);
     let sign_in = s.owner_sign_in;
     let number = stop(&mut s, sign_in);
-    s.world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person: 3, role: people::Role::Member }]),
-    })));
+    s.world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person: 3, role: people::Role::Member }]),
+        },
+    )));
     ask_as(
         &mut s.world,
         sign_in,

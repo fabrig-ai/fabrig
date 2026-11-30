@@ -1,54 +1,54 @@
 //! Direct Core over settings rows from the reference root's real seed
 //! (jig/docs/design/domain/engine/restart.md, jig/docs/design/domain/engine/settings-store.md, 1).
 use crate::settings_support as support;
-use jig_core_world::fixtures::{link, phase};
-use jig_domain_core::engine::application;
+use jig_core_kit::fixtures::{
+    start::{Exchange, Start},
+    take_workers,
+};
 use jig_domain_core::{
-    self as core, settings,
-    start::{Action, Failure, Phase, SweepInput},
+    self as core,
+    engine::{Out, Peer, application},
+    settings,
+    start::{Failure, Phase},
 };
 use jig_domain_people as people;
 use jig_test_domain as root;
-use skein_lib::{Duration, Env, Queue, Time, Wall};
+use skein_lib::{Duration, Env, Time, Wall};
 
-struct Harness {
-    core: core::Core,
-    env: Env<core::Limits>,
-    out: Queue<core::Request>,
-}
-
-impl Harness {
-    fn stored(changed: bool, pending: bool) -> Self {
-        let world = support::start(64);
-        let (mut config, limits) = support::configuration();
-        if changed {
-            config.core.defaults.templates[0].grace = Some(Duration::from_secs(6));
-        }
-        let mut h = Self {
-            core: jig_test_profile::new_core(config.core, &limits.core).expect("configured settings Core"),
-            env: Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.core },
-            out: Queue::uncapped(),
-        };
-        phase(&h.core.start_begin(pending, h.env.wall), Phase::LoadCore);
-        for row in world.store.rows.values() {
-            if let root::Record::Core(core::Record::Core(row)) = row {
-                match row {
-                    core::CoreRecord::Deployment(_) | core::CoreRecord::Settings(_) => {
-                        assert_ne!(h.core.restore(&h.env, core::Record::Core(row.clone())), core::Restore::Refused);
-                    }
-                    core::CoreRecord::Projection(_)
-                    | core::CoreRecord::Part(_)
-                    | core::CoreRecord::Call(_)
-                    | core::CoreRecord::RunProof(_)
-                    | core::CoreRecord::Turn(_)
-                    | core::CoreRecord::Terminal(_)
-                    | core::CoreRecord::ProposalDecision(_)
-                    | core::CoreRecord::EscalationDecision(_) => {}
+fn stored(changed: bool, pending: bool) -> Start {
+    let world = support::start(64);
+    let (mut config, limits) = support::configuration();
+    if changed {
+        config.core.defaults.templates[0].grace = Some(Duration::from_secs(6));
+    }
+    let engine = jig_test_profile::new_engine(config.core, &limits.core).expect("configured settings engine");
+    let mut start =
+        Start::new(engine, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.core }, pending);
+    for row in world.store.rows.values() {
+        if let root::Record::Core(core::Record::Core(row)) = row {
+            match row {
+                core::CoreRecord::Deployment(header) => start.deployment(*header),
+                core::CoreRecord::Settings(_) => {
+                    start.record(core::Record::Core(row.clone()));
+                    assert!(start.next.is_some(), "settings row is kept");
                 }
+                core::CoreRecord::Projection(_)
+                | core::CoreRecord::Part(_)
+                | core::CoreRecord::Call(_)
+                | core::CoreRecord::RunProof(_)
+                | core::CoreRecord::Turn(_)
+                | core::CoreRecord::Terminal(_)
+                | core::CoreRecord::ProposalDecision(_)
+                | core::CoreRecord::EscalationDecision(_) => {}
             }
         }
-        h
     }
+    start
+}
+
+fn linked(start: &mut Start) {
+    start.link();
+    take_workers(&mut start.out);
 }
 
 #[test]
@@ -120,10 +120,9 @@ fn a_live_task_from_a_kept_template_keeps_its_charter_and_revision() {
 #[test]
 fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
     for pending in [false, true] {
-        let mut h = Harness::stored(true, pending);
-        let Action::Commit(release) = link(&mut h.core, &h.env, &mut h.out) else {
-            panic!("changed defaults commit before Sweep")
-        };
+        let mut h = stored(true, pending);
+        linked(&mut h);
+        assert!(matches!(h.next, Some(Exchange::Commit(_))), "changed defaults commit before Sweep");
         let mut default = None;
         let mut revision = None;
         let mut copied = false;
@@ -131,13 +130,8 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
         let mut extent = false;
         for _ in 0..h.out.len() {
             let write = match h.out.pop().expect("release output") {
-                core::Request::Write(write) => write,
-                core::Request::Now(now)
-                    if matches!(
-                        *now,
-                        core::Now::Application(application::Out::Catalogue { .. } | application::Out::Workers(_))
-                    ) =>
-                {
+                Out::Write(write) => write,
+                Out::Now(Peer::Application(application::Out::Catalogue { .. } | application::Out::Workers(_))) => {
                     continue;
                 }
                 other => panic!("unexpected release output: {other:?}"),
@@ -196,39 +190,36 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
             }]
         );
         assert!(copied && erased && extent);
-        assert_eq!(h.core.current.newest(), 2);
-        phase(&h.core.start_resume(&h.env, release, &mut h.out), Phase::Sweep);
-        phase(&h.core.start_sweep(&h.env, SweepInput::Finished, &mut h.out), Phase::Switch);
+        assert_eq!(h.engine.core().current.newest(), 2);
+        h.advance();
+        h.assert_phase(Phase::Sweep);
+        h.advance();
+        h.assert_phase(Phase::Switch);
     }
 }
 
 #[test]
 fn unchanged_settings_tell_the_catalogue_without_a_release_revision() {
-    let mut h = Harness::stored(false, false);
-    phase(&link(&mut h.core, &h.env, &mut h.out), Phase::Sweep);
-    assert!(
-        matches!(h.out.pop(), Some(core::Request::Now(report)) if matches!(*report, core::Now::Application(application::Out::Catalogue { .. })))
-    );
+    let mut h = stored(false, false);
+    linked(&mut h);
+    h.assert_phase(Phase::Sweep);
+    assert!(matches!(h.out.pop(), Some(Out::Now(Peer::Application(application::Out::Catalogue { .. })))));
     assert!(h.out.is_empty());
-    assert_eq!(h.core.current.newest(), 1);
-    phase(&h.core.start_sweep(&h.env, SweepInput::Finished, &mut h.out), Phase::Switch);
+    assert_eq!(h.engine.core().current.newest(), 1);
+    h.advance();
+    h.assert_phase(Phase::Switch);
 }
 
 #[test]
 fn stored_settings_whole_fit_refuses_at_load_core_without_root_completion() {
-    let mut h = Harness::stored(false, false);
-    let mut charter = h.core.current.charter(1).expect("seed charter").clone();
+    let mut h = stored(false, false);
+    let mut charter = h.engine.core().current.charter(1).expect("seed charter").clone();
     charter.policy.model.name = Box::from(b"unconfigured".as_slice());
-    assert_eq!(
-        h.core.restore(
-            &h.env,
-            core::Record::Core(core::CoreRecord::Settings(settings::Record::Changed {
-                setting: settings::Setting::Charter(1),
-                changed: settings::Changed { revision: 1, value: Some(settings::Value::Charter(Box::new(charter))) },
-            }))
-        ),
-        core::Restore::Kept
-    );
+    h.record(core::Record::Core(core::CoreRecord::Settings(settings::Record::Changed {
+        setting: settings::Setting::Charter(1),
+        changed: settings::Changed { revision: 1, value: Some(settings::Value::Charter(Box::new(charter))) },
+    })));
+    assert!(h.next.is_some(), "settings row is kept");
     let expected = Failure::Settings {
         failure: settings::Failure {
             setting: settings::Setting::Charter(1),
@@ -237,16 +228,16 @@ fn stored_settings_whole_fit_refuses_at_load_core_without_root_completion() {
         },
         changed: true,
     };
-    assert!(
-        matches!(h.core.start_done(&h.env, Phase::LoadCore, &mut h.out), Action::Refused(found) if found == expected)
-    );
-    assert_eq!(h.core.start_phase(), Some(Phase::LoadCore));
+    h.advance();
+    take_workers(&mut h.out);
+    h.refused(Phase::LoadCore, &expected);
+    assert_eq!(h.engine.core().start_phase(), Some(Phase::LoadCore));
     assert!(h.out.is_empty());
 }
 
 #[test]
 fn stored_proposals_require_their_links_at_link() {
-    let mut h = Harness::stored(false, false);
+    let mut h = stored(false, false);
     let record = people::Stored::Person {
         number: 1,
         identity: people::Identity {
@@ -255,26 +246,18 @@ fn stored_proposals_require_their_links_at_link() {
             name: Box::new([]),
         },
     };
-    drop(core::step(&mut h.core, &h.env, core::Event::People(people::Event::Restore { record })));
-    assert_eq!(
-        h.core.restore(
-            &h.env,
-            core::Record::Core(core::CoreRecord::Settings(settings::Record::Proposal {
-                proposer: jig_domain_people::Proposer::Party(1),
-                proposal: 1,
-                value: settings::Proposal {
-                    key: None,
-                    applications: Box::default(),
-                    against: 1,
-                    items: Box::new([settings::Item {
-                        setting: settings::Setting::Template(1),
-                        edit: settings::Edit::Reset,
-                    }])
-                },
-            }))
-        ),
-        core::Restore::Kept
-    );
+    h.record(core::Record::People(record));
+    h.record(core::Record::Core(core::CoreRecord::Settings(settings::Record::Proposal {
+        proposer: jig_domain_people::Proposer::Party(1),
+        proposal: 1,
+        value: settings::Proposal {
+            key: None,
+            applications: Box::default(),
+            against: 1,
+            items: Box::new([settings::Item { setting: settings::Setting::Template(1), edit: settings::Edit::Reset }]),
+        },
+    })));
+    assert!(h.next.is_some(), "settings row is kept");
     let expected = core::start::Failure::Link {
         record: core::Key::Core(core::CoreKey::Settings(settings::Key::Proposal {
             proposer: people::Proposer::Party(1),
@@ -282,8 +265,9 @@ fn stored_proposals_require_their_links_at_link() {
         })),
         linked: core::Linked::Record(core::Key::Tasks(jig_domain_tasks::Key::PersonProposal(1))),
     };
-    assert!(matches!(link(&mut h.core, &h.env, &mut h.out), Action::Refused(failure) if failure == expected));
-    assert_eq!(h.core.start_phase(), Some(Phase::Link));
-    assert_eq!(h.core.start_failure(), Some(expected));
+    linked(&mut h);
+    h.refused(Phase::Link, &expected);
+    assert_eq!(h.engine.core().start_phase(), Some(Phase::Link));
+    assert_eq!(h.engine.core().start_failure(), Some(expected));
     assert!(h.out.is_empty());
 }

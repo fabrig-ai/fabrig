@@ -203,8 +203,8 @@ fn a_connector_adopts_its_own_resource_into_a_project() {
     let (config, limits) = configuration(1804);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
     let declarations = config.declarations();
-    let mut engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
-    jig_core_world::test_support::first::open_first(engine.core_mut(), &env);
+    let engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
+    let mut engine = jig_core_world::test_support::first::open_first(engine, &env);
     let adoption = adoption();
     let out = enter(
         &mut engine,
@@ -357,7 +357,7 @@ fn a_failed_key_keep_returns_the_value_before_its_answer() {
     assert!(matches!(answered(&world), people::Outcome::AccountKeyKept { .. }));
 }
 
-fn adoption_core(seed: u64) -> (core::Core, Env<core::Limits>) {
+fn adoption_core(seed: u64) -> (core::engine::Engine, Env<core::Limits>) {
     let (config, limits) = configuration(seed);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
     let core = super::start_links::first(config.core, &env);
@@ -373,10 +373,10 @@ fn adoption() -> people::Adoption {
 #[test]
 fn a_deployment_adoption_of_an_unknown_project_is_refused() {
     let (mut core, env) = adoption_core(1810);
-    let mut out = core::step(
+    let mut out = jig_core_kit::fixtures::step_engine(
         &mut core,
         &env,
-        core::Event::Application(jig_core_world::fixtures::deployment_event(
+        jig_domain_core::engine::In::Application(jig_core_world::fixtures::deployment_event(
             CONNECTOR,
             [KEY; 16],
             ReplyTo::new(Token::new(1)),
@@ -387,22 +387,18 @@ fn a_deployment_adoption_of_an_unknown_project_is_refused() {
     let mut answered = false;
     while let Some(next) = out.pop() {
         match next {
-            core::Request::Ask { .. } => panic!("an unknown project never reaches the connector"),
-            core::Request::Held(held)
-                if matches!(
-                    *held,
-                    core::Held::Application(application::Out::Acted {
-                        outcome: people::Outcome::Refused(people::Refused {
-                            at: None,
-                            why: people::Why::Refusal(people::Refusal::Unknown)
-                        }),
-                        ..
-                    })
-                ) =>
-            {
+            Out::Ask(_, _) => panic!("an unknown project never reaches the connector"),
+            Out::Held(Peer::Application(application::Out::Acted {
+                outcome:
+                    people::Outcome::Refused(people::Refused {
+                        at: None,
+                        why: people::Why::Refusal(people::Refusal::Unknown),
+                    }),
+                ..
+            })) => {
                 answered = true;
             }
-            core::Request::Write(_) | core::Request::Held(_) | core::Request::Now(_) => {}
+            Out::Write(_) | Out::Held(_) | Out::Now(_) => {}
         }
     }
     assert!(answered);
@@ -519,8 +515,8 @@ fn project_engine() -> (Engine, Env<core::Limits>) {
     let (config, limits) = project_configuration(true);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
     let declarations = config.declarations();
-    let mut engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
-    jig_core_world::test_support::first::open_first(engine.core_mut(), &env);
+    let engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
+    let engine = jig_core_world::test_support::first::open_first(engine, &env);
     (engine, env)
 }
 

@@ -253,7 +253,14 @@ fn a_seen_conversation_is_read_back_through_the_store_after_restart() {
 fn a_ended_escalation_is_read_through_the_store() {
     let mut world = World::new(Setup { seed: 132, ..Setup::default() });
     let task = world.assigned.as_ref().expect("the world's chat").task;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    )));
     world.end(tasks::End::Parked, 0);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))]

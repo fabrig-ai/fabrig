@@ -81,12 +81,14 @@ fn a_coordinator_watching_its_asker_is_woken() {
         number: 980,
         kind: tasks::SubscriptionKind::Task { target: child, held: false, result: true },
     };
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
-        reads_project: false,
-        reply_to: ReplyTo::new(Token::new(980)),
-        task: coordinator,
-        subscription,
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+        tasks::Event::Subscribe {
+            reads_project: false,
+            reply_to: ReplyTo::new(Token::new(980)),
+            task: coordinator,
+            subscription,
+        },
+    )));
     assert!(live_row(&world, coordinator).subscriptions.contains(&subscription));
     park(&mut world, first, None);
     assert_eq!(live_row(&world, coordinator).phase, tasks::Phase::Active(tasks::Active::Idle));

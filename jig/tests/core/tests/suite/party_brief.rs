@@ -86,20 +86,22 @@ fn start(kept: &[Kept], charter_tools: jig_domain_tasks::Tools) -> (World, [u64;
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::default(),
-            hosting: Box::default(),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::default(),
+                hosting: Box::default(),
+            },
         },
-    })));
+    )));
     (world, [signed_p, signed_q])
 }
 

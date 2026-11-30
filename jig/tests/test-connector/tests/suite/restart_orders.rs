@@ -105,7 +105,8 @@ fn assert_results(world: &World) {
 /// Each half reports once its last answer arrives, after the engine has opened.
 #[test]
 fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
-    let mut core = jig_core_kit::fixtures::opened_before_catch_up(714);
+    let mut engine = jig_core_kit::fixtures::opened_before_catch_up(714);
+    let core = engine.core_mut();
     let mut world = loaded_world();
     assert!(core.ready() && !core.caught_up(1));
     let calls = world.begin_catch_up();

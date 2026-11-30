@@ -136,10 +136,14 @@ fn a_release_naming_its_hold_revision_lifts_the_hold() {
     let mut world = World::new(Setup { seed: 179, ..Setup::default() });
     world.hold_procedures = true;
     world.delegate();
-    world.send(root::Event::CoreForTest(core::Event::Tasks(jig_domain_tasks::Event::Hold {
-        task: CHILD,
-        why: jig_domain_tasks::Hold::Budget,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task: CHILD,
+            why: jig_domain_tasks::Hold::Budget,
+            source: None,
+        }),
+    )));
     world.tool_call(b"release", format!(r#"{{"target":{CHILD},"revision":1}}"#).as_bytes(), true);
     assert_eq!(
         answer(&world),
@@ -156,10 +160,14 @@ fn a_release_of_an_uncertain_effect_without_again_is_refused() {
     let mut world = World::new(Setup { seed: 180, ..Setup::default() });
     world.hold_procedures = true;
     world.delegate();
-    world.send(root::Event::CoreForTest(core::Event::Tasks(jig_domain_tasks::Event::Hold {
-        task: CHILD,
-        why: jig_domain_tasks::Hold::Uncertain { entry: EFFECT },
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task: CHILD,
+            why: jig_domain_tasks::Hold::Uncertain { entry: EFFECT },
+            source: None,
+        }),
+    )));
     world.tool_call(b"release", format!(r#"{{"target":{CHILD},"revision":1}}"#).as_bytes(), true);
     assert_eq!(
         answer(&world),
@@ -178,7 +186,14 @@ fn a_decide_naming_an_old_escalation_revision_is_answered_moved() {
     world.hold_procedures = true;
     world.delegate();
     for why in [jig_domain_tasks::Hold::Stopped, jig_domain_tasks::Hold::Budget] {
-        world.send(root::Event::CoreForTest(core::Event::Tasks(jig_domain_tasks::Event::Hold { task: CHILD, why })));
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+            jig_domain_contract::Connector(1),
+            jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                task: CHILD,
+                why,
+                source: None,
+            }),
+        )));
     }
     world.tool_call(
         b"decide",

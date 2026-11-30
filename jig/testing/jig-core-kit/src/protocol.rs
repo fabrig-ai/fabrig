@@ -326,10 +326,12 @@ impl crate::world::World {
         {
             reads.person_requested(token);
         }
-        self.send(root::Event::CoreForTest(core::Event::Read {
-            reader: core::reads::Reader::Run { to: ReplyTo::new(token), key, standing },
-            read,
-        }));
+        self.send(root::Event::Engine(jig_domain_core::engine::In::Hosting(
+            jig_domain_core::engine::host::Hosting::Read {
+                reader: core::reads::Reader::Run { to: ReplyTo::new(token), key, standing },
+                read,
+            },
+        )));
         token
     }
 

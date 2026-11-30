@@ -5,6 +5,7 @@ use jig_core_world::world::World;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops::{Amending, Batch, Op, Proposed, Refused, Why, party};
 use jig_domain_core as core;
+use jig_domain_core::engine::Out;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -149,20 +150,16 @@ pub(super) fn assert_refused(world: &mut World, task: u64, offset: u64, decision
         jig::Up::Procedures(jig::procedures::Up::Step { task, step, code: u32::from(code), decision }),
     );
     let actual: Vec<_> = actual.iter().collect();
-    let expected = core::Request::Ask {
-        connector,
-        ask: core::Ask::Connector(jig::Ask::Procedures(jig::procedures::Ask::StepRefused {
-            task,
-            step,
-            why: Refused { at: None, why },
-        })),
-    };
+    let expected = Out::Ask(
+        jig_domain_contract::Connector(connector),
+        jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task, step, why: Refused { at: None, why } }),
+    );
     assert_eq!(actual.len(), 1, "the only output is the connector refusal: {actual:?}");
     assert!(
         matches!(
             (&expected, actual[0]),
-            (core::Request::Ask { connector: wanted, ask: core::Ask::Connector(want) },
-             core::Request::Ask { connector: got, ask: core::Ask::Connector(got_ask) }) if wanted == got && want == got_ask
+            (Out::Ask(jig_domain_contract::Connector(wanted), want),
+             Out::Ask(jig_domain_contract::Connector(got), got_ask)) if wanted == got && want == got_ask
         ),
         "expected {expected:?}, got {actual:?}"
     );

@@ -868,7 +868,7 @@ impl Driver {
 fn park(row: &tasks::TaskRecord) -> root::Event {
     if row.subscriptions.is_empty() {
         let subscription = u64::MAX - row.number;
-        root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
+        jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(tasks::Event::Subscribe {
             reads_project: false,
             reply_to: ReplyTo::new(Token::new(subscription)),
             task: row.number,

@@ -1,8 +1,8 @@
+use jig_core_kit::fixtures::start::{Exchange, Start};
 use jig_core_world::world::Setup;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, Admit, In};
-use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Scheme};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -17,44 +17,28 @@ fn core_children_routes_and_an_in_flight_decision_stay_under_the_scenario_ceilin
     let config = configuration.core;
     let meter = Meter::new();
     meter.start();
-    let mut engine = jig_test_profile::new_engine(config, &limits.core).expect("fixture core configuration");
+    let engine = jig_test_profile::new_engine(config, &limits.core).expect("fixture core configuration");
     let measured = meter.end();
     meter.check(measured, bound, &limits.core);
 
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
-    let mut out = skein_lib::Queue::uncapped();
-    let domain = engine.core_mut();
-    let mut action = domain.start_begin(false, env.wall);
-    for _ in 0_u16..64 {
-        use core::start::{Action, Phase, SweepInput};
-        action = match action {
-            Action::Step(Phase::Sweep) => domain.start_sweep(&env, SweepInput::Finished, &mut out),
-            Action::Step(phase) => domain.start_done(&env, phase, &mut out),
-            Action::Commit(token) => domain.start_resume(&env, token, &mut out),
-            Action::Idle => break,
-            Action::Refused(why) => panic!("memory fixture start refused {why:?}"),
-        };
-        out.clear();
-    }
-    assert!(domain.start_opened());
+    let mut start = Start::new(engine, Env { now: env.now, wall: env.wall, limits: env.limits }, false);
+    start.before_open();
+    let Some(Exchange::Commit(wires)) = start.next.take() else { panic!("Wires waits for durability") };
+    drop(start.out);
+    let mut engine = start.engine;
     let account = In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
         form: Form::Credential(Scheme::Bearer),
         account: 1,
         generation: 1,
         valid: Duration::from_secs(60),
     }));
-    for input in [None, Some(account)] {
+    // The Wires continuation loads the fleet before the next accounts decision.
+    for input in [In::Resume(wires), account] {
         let mut requests = skein_lib::Queue::uncapped();
         meter.start();
-        match input {
-            Some(input) => engine::step(&mut engine, &env, input, &mut requests),
-            None => jig_test_domain::test_support::step_core_for_test(
-                &mut engine,
-                &env,
-                core::Event::Fleet(fleet::Event::Loaded),
-                &mut requests,
-            ),
-        }
+        engine::step(&mut engine, &env, input, &mut requests);
+        assert!(engine.core().start_opened());
         let measured = meter.end();
         drop(requests);
         let held = meter.check(measured, bound, &limits.core);

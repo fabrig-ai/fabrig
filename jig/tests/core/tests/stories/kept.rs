@@ -155,26 +155,28 @@ fn a_kept_delegate_restarts_then_wakes_and_finishes_after_its_dependency_is_done
     world.restart_with(configuration);
     // The surviving worker reconnects with its two live runs. Credentials are
     // lent anew after a cold restart, as in the core world's restart stories.
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: limits.core.fleet.slots,
-            workstreams: Box::new([]),
-            hosting: [parent, dependency_run]
-                .map(|(task, attempt)| Hosting {
-                    run: Token::new(task),
-                    attempt: Token::new(attempt),
-                    phase: Phase::Active,
-                })
-                .into(),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: limits.core.fleet.slots,
+                workstreams: Box::new([]),
+                hosting: [parent, dependency_run]
+                    .map(|(task, attempt)| Hosting {
+                        run: Token::new(task),
+                        attempt: Token::new(attempt),
+                        phase: Phase::Active,
+                    })
+                    .into(),
+            },
         },
-    })));
+    )));
     world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),

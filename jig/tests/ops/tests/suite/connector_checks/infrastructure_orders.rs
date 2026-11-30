@@ -158,7 +158,8 @@ fn assert_results(world: &InfrastructureWorld, stages: &[infra::RestartStage]) {
 /// batches because the closing table cannot hold 65. A fact and two lookups wait.
 #[test]
 fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
-    let mut core = jig_core_kit::fixtures::opened_before_catch_up(714);
+    let mut engine = jig_core_kit::fixtures::opened_before_catch_up(714);
+    let core = engine.core_mut();
     assert!(core.ready() && !core.caught_up(1));
     let (mut world, _) = loaded_world();
     let fact = hold_refresh_under_load(&mut world);

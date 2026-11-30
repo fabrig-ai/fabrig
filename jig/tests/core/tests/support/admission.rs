@@ -4,7 +4,6 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_authority as authority;
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_test_domain as root;
 use skein_lib::{Duration, Map, Token};
 const WORKER: Token = Token::new(7);
@@ -128,7 +127,10 @@ pub fn lost_resource_writer(seed: u64) -> (World, u64) {
         }),
     });
     world.hold_lost_reads = true;
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: WORKER })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(WORKER),
+        jig_domain_core::engine::host::In::Lost,
+    )));
     world.advance(Duration::from_secs(6));
     // Fleet fires one expired attempt at a time: the caller, then its writer.
     world.send(root::Event::Timer(core::Timer::Fleet));

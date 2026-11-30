@@ -175,6 +175,15 @@ impl Observer {
         } else if let root::Event::Engine(jig_domain_core::engine::In::Party(input)) = event {
             self.inner.inbound_party(|| store_view(store), now, input)?;
         }
+        if let root::Event::Engine(jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Act {
+            act,
+            ..
+        })) = event
+            && let jig_domain_contract::ops::Actor::Run { call, .. } = act.by
+            && let [op] = act.ops.as_slice()
+        {
+            self.inner.run_act(|| store_view(store), now, call, op)?;
+        }
         if let root::Event::Link { link: In::Call(call), .. } = event
             && let Decoded::Act { completion, position, op, .. } = &call.decoded
         {

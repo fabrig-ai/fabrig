@@ -4,6 +4,7 @@ use jig_core_world::world::World;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
+use jig_domain_core::engine::{Out, Peer};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -652,10 +653,10 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     let mut amendment = unchanged(b"remove prerequisite");
     amendment.dependencies = Some(Box::new([]));
     // Inspect the task refusal before the engine resolves it against the retained host payloads.
-    let mut outputs = core::step(
-        world.domain.engine_mut().core_mut(),
+    let mut outputs = jig_core_kit::fixtures::drive_engine(
+        world.domain.engine_mut(),
         &env,
-        core::Event::Tasks(tasks::Event::Amend {
+        jig_test_domain::test_support::task_input(tasks::Event::Amend {
             reads_project: false,
             operation: tasks::Amend {
                 funder: None,
@@ -672,9 +673,8 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     let problem = tasks::Problem::naming(Some(procedure), tasks::Refusal::Dependencies, &[dependency]);
     let mut named = false;
     while let Some(output) = outputs.pop() {
-        if let core::Request::Now(work) = output
-            && let core::Now::Application(core::engine::application::Out::RequestRefused { problem: refused, .. }) =
-                *work
+        if let Out::Now(work) = output
+            && let Peer::Application(core::engine::application::Out::RequestRefused { problem: refused, .. }) = work
         {
             assert_eq!(refused, problem);
             named = true;

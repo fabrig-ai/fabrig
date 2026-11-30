@@ -1,8 +1,6 @@
 //! An account list's worker seam (jig/docs/design/domain/engine/settings-catalogue.md, 2).
 use crate::world::World;
 use jig_domain_accounts::ProviderList;
-use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_link::{Grant, ListOutcome, ListedModel};
 use jig_test_domain as root;
 use skein_lib::Token;
@@ -51,10 +49,9 @@ impl World {
     /// Answer the latest placed read by the worker hub's event.
     pub fn answer_list(&mut self, outcome: ListOutcome) {
         let reading = self.list_reads.last().expect("worker received a list read");
-        self.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::ListRead {
-            channel: reading.channel,
-            read: reading.read,
-            outcome,
-        })));
+        self.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+            jig_domain_core::engine::host::Channel(reading.channel),
+            jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::ListRead { read: reading.read, outcome }),
+        )));
     }
 }

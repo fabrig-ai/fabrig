@@ -297,33 +297,16 @@ pub fn start_refusal() -> host::LinkUp {
     host::LinkUp::Answer { run, attempt, answer }
 }
 
-pub fn held_records() -> [(core::Held, host::LinkDown); 4] {
+pub fn held_records() -> [host::LinkDown; 4] {
     [
-        (
-            core::Held::Acknowledge { channel: CHANNEL, run: RUN, attempt: ATTEMPT },
-            host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT },
-        ),
-        (
-            core::Held::AcknowledgeTurn { channel: CHANNEL, run: RUN, attempt: ATTEMPT, turn: 1 },
-            host::LinkDown::TurnKept { run: RUN, attempt: ATTEMPT, turn: 1 },
-        ),
-        (
-            core::Held::Cancel { channel: CHANNEL, run: RUN, attempt: ATTEMPT },
-            host::LinkDown::Cancel { run: RUN, attempt: ATTEMPT },
-        ),
-        (
-            core::Held::Grant {
-                channel: CHANNEL,
-                run: RUN,
-                attempt: ATTEMPT,
-                grant: Grant { form: Form::Application, account: 7, generation: 2, valid: Duration::from_secs(30) },
-            },
-            host::LinkDown::Grant {
-                run: RUN,
-                attempt: ATTEMPT,
-                grant: Grant { form: Form::Application, account: 7, generation: 2, valid: Duration::from_secs(30) },
-            },
-        ),
+        host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT },
+        host::LinkDown::TurnKept { run: RUN, attempt: ATTEMPT, turn: 1 },
+        host::LinkDown::Cancel { run: RUN, attempt: ATTEMPT },
+        host::LinkDown::Grant {
+            run: RUN,
+            attempt: ATTEMPT,
+            grant: Grant { form: Form::Application, account: 7, generation: 2, valid: Duration::from_secs(30) },
+        },
     ]
 }
 

@@ -71,14 +71,16 @@ fn offer(seed: u64, role_address: bool) -> Offer {
     let requester = Party { person, sign_in: world.sign_in.expect("requester signed in") };
     let addressee = party(&mut world, 8);
     let policy = party(&mut world, 9);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([
-            people::Holding { person: requester.person, role: people::Role::Owner },
-            people::Holding { person: addressee.person, role: MEMBER },
-            people::Holding { person: policy.person, role: POLICY },
-        ]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([
+                people::Holding { person: requester.person, role: people::Role::Owner },
+                people::Holding { person: addressee.person, role: MEMBER },
+                people::Holding { person: policy.person, role: POLICY },
+            ]),
+        },
+    )));
     let address = if role_address {
         tasks::PersonAddress::Role(MEMBER.number())
     } else {
@@ -145,14 +147,16 @@ fn both_holders_inboxes_take_the_person_tasks_current_wait() {
     world.advance(STALL);
     // The original addressee can also acquire the final holder's role, without
     // getting two rows with the same cursor or an extra count in the frame.
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([
-            people::Holding { person: requester.person, role: people::Role::Owner },
-            people::Holding { person: addressee.person, role: POLICY },
-            people::Holding { person: policy.person, role: POLICY },
-        ]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([
+                people::Holding { person: requester.person, role: people::Role::Owner },
+                people::Holding { person: addressee.person, role: POLICY },
+                people::Holding { person: policy.person, role: POLICY },
+            ]),
+        },
+    )));
     let final_entry = person_need(&mut world, policy, 7804);
     assert_eq!(person_need(&mut world, addressee, 7805), final_entry);
     assert_eq!(world.domain.core().people.needs(addressee.person), Some(1));

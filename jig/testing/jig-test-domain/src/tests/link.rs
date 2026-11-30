@@ -72,8 +72,7 @@ fn placed(domain: &mut Domain, env: &Env<Limits>, input: HostWork) -> Queue<Out>
     let mut out = Queue::uncapped();
     let core_env = env.with(env.limits.core);
     engine::step(&mut domain.engine, &core_env, In::Hosting(input), &mut out);
-    let requests = core::resume_fleet(domain.engine.core_mut(), &core_env);
-    engine::append(&mut domain.engine, &core_env, requests, &mut out);
+    engine::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut out);
     out
 }
 
@@ -129,11 +128,7 @@ fn a_worker_s_hello_reaches_the_fleet_with_its_bounds() {
     crate::step(
         &mut expected,
         &env,
-        Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-            worker: 0,
-            channel: CHANNEL.0,
-            hello: fixtures::hello(),
-        })),
+        Event::Engine(In::Host(CHANNEL, engine::host::In::Hello { worker: 0, hello: fixtures::hello() })),
     );
     // The whole hello goes in: bounds, stop bound, workstreams and reported attempts.
     let hash = BuildHasherDefault::<DefaultHasher>::default();
@@ -175,7 +170,7 @@ fn an_assignment_for_a_channel_leaves_as_the_hub_s_record() {
         kinds: fleet::Kinds::Workers,
         version: fleet::Version { charter: 1, revision: 1 },
     };
-    route_claim(&mut domain, &env, &mut decision, run, Box::new([]));
+    route_claim(&mut domain, &mut decision, run, Box::new([]));
     let delivery = release_claimed(&mut domain, &env, decision);
     let Delivery::Assigned { channel, assignment } = delivery else { panic!("typed assignment: {delivery:?}") };
     assert_eq!(channel, fixtures::CHANNEL);
@@ -198,23 +193,26 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     crate::test_support::step_core_for_test(
         &mut domain.engine,
         &full,
-        core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT }),
+        crate::test_support::notes_input(notes::Event::DropProject { owner: Token::new(1), project: PROJECT }),
         &mut blocked,
     );
     assert!(blocked.is_empty(), "the notes page waits for load room");
 
     let mut decision = domain.journal.decide();
     let mut requests = Queue::uncapped();
-    requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 2 }))));
-    let resumed = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
-    for request in resumed.into_boxed() {
-        requests.push(request);
-    }
-    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
-    crate::test_support::route_requests_for_test(&mut domain, &env, &mut decision, requests, &mut fixtures::work());
-    let header =
-        domain.engine.core_mut().decision_header(domain.decision_wrote).expect("the writing decision's header");
+    requests.push(Out::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
+    requests.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
+    engine::fire(&mut domain.engine, &env.with(env.limits.core), core::Timer::Advance, &mut requests);
+    requests.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    crate::routes::route_engine(&mut domain, &mut decision, requests, &mut fixtures::work());
+    let mut sealed = Queue::uncapped();
+    engine::seal(&mut domain.engine, domain.decision_wrote, &mut sealed);
+    let Some(Out::Write(core::Write::Save(header @ core::Record::Core(core::CoreRecord::Deployment(_))))) =
+        sealed.pop()
+    else {
+        panic!("the writing decision's header")
+    };
+    assert!(sealed.is_empty());
     decision.push_write(crate::Write::Save(crate::Record::Core(header)));
     domain.journal.accept(decision);
 
@@ -291,13 +289,12 @@ fn recorded_end(domain: &Domain) -> tasks::End {
         .clone()
 }
 
-fn linked_delivery(domain: &mut Domain, env: &Env<Limits>, held: core::Held) -> Delivery {
+fn linked_delivery(domain: &mut Domain, down: host::LinkDown) -> Delivery {
     let mut decision = domain.journal.decide();
-    crate::test_support::route_requests_for_test(
+    crate::routes::route_engine(
         domain,
-        env,
         &mut decision,
-        core_request(core::Request::Held(Box::new(held))),
+        one_output(Out::Held(Peer::Host(CHANNEL, Down::Link(down)))),
         &mut fixtures::work(),
     );
     domain.journal.accept(decision);
@@ -311,8 +308,8 @@ fn channel_records_leave_as_the_hub_s_vocabulary() {
     let mut domain = fixtures::domain();
     let env = fixtures::env();
     linked(&mut domain, &env, Box::new([]));
-    for (held, expected) in fixtures::held_records() {
-        let Delivery::Link { channel, down } = linked_delivery(&mut domain, &env, held) else {
+    for (sent, expected) in fixtures::held_records().into_iter().zip(fixtures::held_records()) {
+        let Delivery::Link { channel, down } = linked_delivery(&mut domain, sent) else {
             panic!("the hub receives the record");
         };
         assert_eq!(channel, fixtures::CHANNEL);
@@ -350,28 +347,26 @@ fn a_start_refusal_reaches_the_core_as_permanent_without_reading_a_result() {
     }
 }
 
-fn core_request(request: core::Request) -> Queue<core::Request> {
+fn one_output(request: Out) -> Queue<Out> {
     let mut out = Queue::uncapped();
     out.push(request);
     out
 }
 fn route_claim(
     domain: &mut Domain,
-    env: &Env<Limits>,
     decision: &mut skein_lib::Decision<crate::Write, Delivery>,
     run: core::ClaimedRun,
     workspace: Box<[jig_domain_contract::parts::PartRef]>,
 ) {
-    crate::test_support::route_requests_for_test(
+    crate::routes::route_engine(
         domain,
-        env,
         decision,
-        core_request(core::Request::Held(Box::new(core::Held::Hosting(Assemble::Claimed(Box::new(core::Claimed {
+        one_output(Out::Held(Peer::Hosting(Assemble::Claimed(Box::new(core::Claimed {
             task: fixtures::RUN.raw(),
             attempt: fixtures::ATTEMPT.raw(),
             workspace,
             run,
-        })))))),
+        }))))),
         &mut fixtures::work(),
     );
 }
@@ -436,7 +431,7 @@ fn an_assignment_carries_its_brief_s_sections_in_order() {
         kinds: fleet::Kinds::Workers,
         version: fleet::Version { charter: 1, revision: 1 },
     };
-    route_claim(&mut domain, &env, &mut decision, run, Box::new([]));
+    route_claim(&mut domain, &mut decision, run, Box::new([]));
     let Delivery::Assigned { assignment, .. } = release_claimed(&mut domain, &env, decision) else {
         panic!("typed assignment")
     };
@@ -498,8 +493,7 @@ fn a_restored_program_name_survives_sign_in_and_grant_delivery() {
         if let accounts::Request::Granted { grant } = request {
             let delivery = linked_delivery(
                 &mut domain,
-                &env,
-                core::Held::Grant { channel: fixtures::CHANNEL, run: fixtures::RUN, attempt: fixtures::ATTEMPT, grant },
+                host::LinkDown::Grant { run: fixtures::RUN, attempt: fixtures::ATTEMPT, grant },
             );
             let Delivery::Link { down: host::LinkDown::Grant { grant: carried, .. }, .. } = delivery else {
                 panic!("grant reaches the host");
@@ -521,18 +515,10 @@ fn program_source_lifecycle_routes_without_run_payloads() {
     let env = fixtures::env();
     linked(&mut domain, &env, Box::new([]));
     let name = SourceName::new(b"alice").expect("source name");
-    let fleet_name = name;
-    for (held, expected) in [
-        (
-            core::Held::Sources { channel: fixtures::CHANNEL, sources: Box::new([fleet_name]) },
-            LinkDown::Sources { sources: Box::new([name]) },
-        ),
-        (core::Held::CheckSource { channel: fixtures::CHANNEL, name: fleet_name }, LinkDown::Check { name }),
-        (core::Held::SignOutSource { channel: fixtures::CHANNEL, name: fleet_name }, LinkDown::SignOut { name }),
-    ] {
-        let Delivery::Link { channel, down } = linked_delivery(&mut domain, &env, held) else {
-            panic!("source down record")
-        };
+    let commands =
+        || [LinkDown::Sources { sources: Box::new([name]) }, LinkDown::Check { name }, LinkDown::SignOut { name }];
+    for (sent, expected) in commands().into_iter().zip(commands()) {
+        let Delivery::Link { channel, down } = linked_delivery(&mut domain, sent) else { panic!("source down record") };
         assert_eq!(channel, fixtures::CHANNEL);
         assert_eq!(down, expected);
     }
@@ -547,12 +533,7 @@ fn program_source_lifecycle_routes_without_run_payloads() {
         fleet::Event::SignedOut { channel: CHANNEL.0, name, result: SignOutResult::SignedOut },
     ] {
         let mut out = Queue::uncapped();
-        crate::test_support::step_core_for_test(
-            &mut expected.engine,
-            &env.with(env.limits.core),
-            core::Event::Fleet(event),
-            &mut out,
-        );
+        fleet::step(&mut expected.engine.core_mut().fleet, &env.with(env.limits.core.fleet), event, &mut out);
     }
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&domain.engine.core().fleet), hash.hash_one(&expected.engine.core().fleet));
@@ -588,57 +569,70 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
     let mut decision = domain.journal.decide();
     let core_env = env.with(env.limits.core);
     let mut work = fixtures::work();
-    for event in [
-        tasks::Event::Check,
-        tasks::Event::Restored,
-        tasks::Event::OpenPeriod {
+    for event in [tasks::Event::Check, tasks::Event::Restored] {
+        let mut child = Queue::uncapped();
+        tasks::step(&mut domain.engine.core_mut().tasks, &core_env.with(core_env.limits.tasks), event, &mut child);
+        assert!(child.is_empty(), "the empty child is ready for a goal");
+    }
+    let mut period = Queue::uncapped();
+    crate::test_support::step_core_for_test(
+        &mut domain.engine,
+        &core_env,
+        crate::test_support::task_input(tasks::Event::OpenPeriod {
             reply_to: skein_lib::ReplyTo::new(Token::new(u64::MAX - 2)),
             project: 1,
             period: 1,
             budget: 100,
-        },
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(Token::new(u64::MAX - 3)),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: goal,
-                project: 1,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Agent { charter: 1 },
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"queued goal change".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 128 },
-                deadline: tasks::Deadline::Named,
-                authority: fixtures::run().authority,
-                numbers: tasks::Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: 1, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: Some(0),
-            }]),
-        },
-    ] {
-        let mut out = Queue::uncapped();
-        crate::test_support::step_core_for_test(&mut domain.engine, &core_env, core::Event::Tasks(event), &mut out);
-        crate::routes::route_engine(&mut domain, &mut decision, out, &mut work);
-    }
+        }),
+        &mut period,
+    );
+    crate::routes::route_engine(&mut domain, &mut decision, period, &mut work);
+    crate::routes::step_engine(
+        &mut domain,
+        &env,
+        &mut decision,
+        In::Connector(
+            jig_domain_contract::Connector(1),
+            jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
+                reads_project: false,
+                maker: None,
+                places: Box::new([]),
+                reply: skein_lib::ReplyTo::new(Token::new(u64::MAX - 3)),
+                creator: tasks::Party::Deployment { project: 1 },
+                batch: Box::new([tasks::New {
+                    recipe: None,
+                    recipes: None,
+                    symbols: Box::new([]),
+                    charter: None,
+                    charter_scope: tasks::CharterScope::Project,
+                    number: goal,
+                    project: 1,
+                    label: 0,
+                    flags: tasks::Flags::PLAIN,
+                    executor: tasks::Executor::Agent { charter: 1 },
+                    llm: None,
+                    spec: tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"queued goal change".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    },
+                    contract: tasks::Contract::Report { words: 128 },
+                    deadline: tasks::Deadline::Named,
+                    authority: fixtures::run().authority,
+                    numbers: tasks::Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 0 },
+                    funder: tasks::Funder::Period { project: 1, period: 1 },
+                    dependencies: Box::new([]),
+                    holdings: Box::new([]),
+                    wake: tasks::WakePolicy::DEFAULT,
+                    recurring: None,
+                    tracked: Some(0),
+                }]),
+            }),
+        ),
+        &mut work,
+    );
     assert!(domain.engine.core().tasks.task(goal).is_some(), "the goal is live before Stop");
     crate::routes::step_engine(&mut domain, &env, &mut decision, In::Application(application::In::Stopping), &mut work);
     for _ in 0..env.limits.routes {
@@ -649,9 +643,8 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         crate::routes::route_engine(&mut domain, &mut decision, out, &mut work);
     }
     assert!(work.is_empty(), "ordinary handoffs finish before the projection pass");
-    let requests = core::finish_decision(domain.engine.core_mut(), &core_env);
     let mut outputs = Queue::uncapped();
-    engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut outputs);
+    engine::finish(&mut domain.engine, &core_env, &mut outputs);
     let mut feeds = 0_u32;
     for output in &outputs {
         if let Out::Ask(
@@ -788,14 +781,12 @@ fn a_text_piece_reaches_the_core_with_its_numbers_and_bytes() {
                 },
             }),
         );
-        crate::test_support::step_core_for_test(
-            &mut expected.engine,
-            &env.with(env.limits.core),
-            core::Event::RunText {
+        jig_domain_views::step(
+            &mut expected.engine.core_mut().views,
+            &env.with(env.limits.core.views),
+            jig_domain_views::Event::Text {
                 run: fixtures::RUN,
-                attempt: fixtures::ATTEMPT,
-                turn: 3,
-                retry: 2,
+                turn: jig_domain_views::TurnName { attempt: fixtures::ATTEMPT.raw(), turn: 3, retry: 2 },
                 offset,
                 text: b"words".as_slice().into(),
                 call: None,
@@ -884,14 +875,12 @@ fn an_input_piece_reaches_the_core_with_its_provider_identity() {
             },
         }),
     );
-    crate::test_support::step_core_for_test(
-        &mut expected.engine,
-        &env.with(env.limits.core),
-        core::Event::RunInput {
+    jig_domain_views::step(
+        &mut expected.engine.core_mut().views,
+        &env.with(env.limits.core.views),
+        jig_domain_views::Event::Input {
             run: fixtures::RUN,
-            attempt: fixtures::ATTEMPT,
-            turn: 3,
-            retry: 2,
+            turn: jig_domain_views::TurnName { attempt: fixtures::ATTEMPT.raw(), turn: 3, retry: 2 },
             offset: 0,
             id: b"call".as_slice().into(),
             tool: b"tool".as_slice().into(),
@@ -917,7 +906,6 @@ fn a_job_assignment_carries_its_workspace_items_through_the_commit() {
     let mut decision = domain.journal.decide();
     route_claim(
         &mut domain,
-        &env,
         &mut decision,
         core::ClaimedRun::Job {
             kind: JOB.kind,
@@ -1047,7 +1035,7 @@ fn a_deferred_scripted_end_survives_adoption() {
     crate::step(
         &mut domain,
         &env,
-        Event::CoreForTest(core::Event::Fleet(fleet::Event::Adopt {
+        crate::test_support::drive(crate::test_support::fleet_input(fleet::Event::Adopt {
             reply_to: skein_lib::ReplyTo::new(run),
             run,
             attempt,

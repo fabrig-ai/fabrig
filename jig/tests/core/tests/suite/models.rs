@@ -8,7 +8,6 @@ use jig_core_world::{
 use jig_domain_core::engine::application;
 use jig_domain_core::engine::{Out, Peer};
 use jig_domain_core::{self as core, settings as s};
-use jig_domain_fleet as fleet;
 use jig_domain_link::Hello;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -115,20 +114,22 @@ fn make_choice(world: &mut World, signed: u64, key: u8, llm: Option<people::LlmC
     first
 }
 pub(super) fn host(world: &mut World) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 fn versions(world: &World) -> usize {
     world
@@ -518,13 +519,13 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     let value = added(&world, 33);
     let env = world.env().with(world.env().limits.core);
     let mut out = Queue::uncapped();
-    jig_test_domain::test_support::step_core_for_test(
+    core::engine::step(
         world.domain.engine_mut(),
         &env,
         {
             let change =
                 Box::new(s::Change { against: 1, items: Box::new([set(value.clone())]), running: s::Running::Stays });
-            core::Event::Act {
+            jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: ReplyTo::new(Token::new(SEED)),
@@ -540,7 +541,7 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
                 )),
                 carrying: Some(core::Carrying::Settings(change)),
                 models: Box::new([]),
-            }
+            })
         },
         &mut out,
     );
@@ -571,29 +572,16 @@ fn a_starts_restore_asks_once_with_a_persons_model() {
     apply(&mut world, signed, set(value.clone()));
     let (config, _) = configured(1);
     let env = world.env().with(world.env().limits.core);
-    let mut restored = jig_test_profile::new_core(config.core, &env.limits).expect("restart core");
-    fixtures::phase(&restored.start_begin(false, env.wall), core::start::Phase::LoadCore);
-    for range in core::RestoreRange::LIVE {
-        for (key, row) in &world.store.rows {
-            if let root::Key::Core(key) = key
-                && range.admits(key)
-            {
-                let root::Record::Core(row) = row else { panic!("core row") };
-                assert_ne!(restored.restore(&env, row.clone()), core::Restore::Refused);
-            }
-        }
-    }
-    let mut out = Queue::uncapped();
-    let _action = fixtures::link(&mut restored, &env, &mut out);
+    let engine = jig_test_profile::new_engine(config.core, &env.limits).expect("restart engine");
+    let mut restored = super::start_links::restored(engine, &world, env);
+    restored.link();
     let mut told = 0;
-    while let Some(request) = out.pop() {
-        if let core::Request::Now(now) = request
-            && let core::Now::Application(application::Out::Catalogue { models }) = *now
-        {
+    while let Some(request) = restored.out.pop() {
+        if let Out::Now(Peer::Application(application::Out::Catalogue { models })) = request {
             assert!(models.contains(&value));
             told += 1;
         }
     }
     assert_eq!(told, 1);
-    assert_eq!(restored.settings.models[63], value.model);
+    assert_eq!(restored.engine.core().settings.models[63], value.model);
 }

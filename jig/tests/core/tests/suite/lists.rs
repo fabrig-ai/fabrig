@@ -10,7 +10,6 @@ use jig_core_world::{
 use jig_domain_accounts as accounts;
 use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads, settings as s};
-use jig_domain_fleet as fleet;
 use jig_domain_link::{self as link, Hello};
 use jig_domain_people as people;
 use jig_test_domain as root;
@@ -63,20 +62,22 @@ fn setup() -> (World, u64) {
     (world, signed)
 }
 fn host(world: &mut World) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: CHANNEL,
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::new([]),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(CHANNEL),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 fn add_key(world: &mut World, signed: u64) {
     world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
@@ -367,7 +368,10 @@ fn a_read_waits_for_a_worker_and_resends_after_loss() {
     assert_eq!(world.domain.accounts().list(ACCOUNT), None);
     host(&mut world);
     let first = world.list_reads.last().expect("list story fixture").read;
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: CHANNEL })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(CHANNEL),
+        jig_domain_core::engine::host::In::Lost,
+    )));
     host(&mut world);
     assert_eq!(world.list_reads.len(), 2);
     assert_eq!(world.list_reads.last().expect("list story fixture").read, first);

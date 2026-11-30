@@ -106,7 +106,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
     driver.manual = true;
     driver.commits.clear();
     driver.released.clear();
-    driver.offer(root::Event::CoreForTest(core::Event::run_act(
+    driver.offer(root::Event::Engine(jig_core_kit::fixtures::run_act(
         core::CallKey { task: source, attempt, completion: 1, position: 0 },
         skein_lib::ReplyTo::new(Token::new(990)),
         1,

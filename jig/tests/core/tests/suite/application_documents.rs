@@ -213,10 +213,9 @@ fn a_connector_subject_ends_when_its_object_does() {
 #[test]
 fn an_own_scope_watch_is_admitted_on_the_sign_in_alone() {
     let mut world = world(884);
-    world.send(root::Event::CoreForTest(core::Event::People(jig_domain_people::Event::Roles {
-        project: 1,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        jig_domain_people::Event::Roles { project: 1, holdings: Box::new([]) },
+    )));
     watches::application(&mut world, OWN_WATCHER, ApplicationScope::Own, 1, ClientSubject::Deployment);
     let [ClientDocument::Deployment { outbox, .. }] = received(&world, OWN_WATCHER).as_slice() else {
         panic!("own document")
@@ -228,10 +227,9 @@ fn an_own_scope_watch_is_admitted_on_the_sign_in_alone() {
 #[test]
 fn a_deployment_scope_watch_without_a_deployment_role_is_refused() {
     let mut world = world(885);
-    world.send(root::Event::CoreForTest(core::Event::People(jig_domain_people::Event::Roles {
-        project: jig_domain_people::DEPLOYMENT,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        jig_domain_people::Event::Roles { project: jig_domain_people::DEPLOYMENT, holdings: Box::new([]) },
+    )));
     let env = skein_lib::Env {
         now: skein_lib::Time::ZERO,
         wall: skein_lib::Wall::EPOCH,
@@ -287,10 +285,9 @@ fn an_application_read_carries_its_window_to_the_connector() {
 #[test]
 fn an_own_scope_application_request_reaches_its_connector_with_no_role() {
     let mut world = world(887);
-    world.send(root::Event::CoreForTest(core::Event::People(jig_domain_people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        jig_domain_people::Event::Roles { project: PROJECT, holdings: Box::new([]) },
+    )));
     world.send(root::Event::Application {
         reply_to: ReplyTo::new(Token::new(OWN_REQUEST)),
         sign_in: world.sign_in.expect("signed in"),

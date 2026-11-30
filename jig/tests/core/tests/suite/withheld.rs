@@ -34,20 +34,22 @@ fn chat() -> (World, u64, u64, u64) {
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: jig_domain_link::Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: jig_domain_link::Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     let mut chat = fixtures::chat(&world, 1, b"Explain this work".as_slice().into());
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         chat.ops.get_mut(0)
@@ -272,14 +274,14 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
                 watcher: Token::new(watcher),
             })));
         }
-        world.send(root::Event::CoreForTest(core::Event::RunText {
-            run: Token::new(task),
-            attempt: Token::new(attempt),
-            turn: 1,
-            retry: 0,
-            offset: 0,
-            text: Box::new([]),
-            call: Some(views::Call {
+        world.send(jig_test_domain::test_support::live_text_with_call(
+            Token::new(task),
+            Token::new(attempt),
+            1,
+            0,
+            0,
+            Box::new([]),
+            views::Call {
                 identity: views::CallIdentity {
                     owner: Token::new(1),
                     sequence: u32::from(sequence),
@@ -290,8 +292,8 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
                 input: INPUT.into(),
                 cut: false,
                 began: None,
-            }),
-        }));
+            },
+        ));
         streams(&mut world, tool, false);
         for (signed, watcher, input) in [(p, 20, INPUT), (q, 21, if tool == PRIVATE { b"" } else { INPUT })] {
             let run = watch(&mut world, signed, task, watcher);

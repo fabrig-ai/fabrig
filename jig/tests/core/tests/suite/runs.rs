@@ -96,20 +96,22 @@ fn settled_delivery_evidence_survives_restart_and_resume_until_a_turn_carries_it
     assert_ne!(saved.serial, 0);
     world.park_for_message(1);
     world.restart(103, false);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     world.grant_account(1);
     let read = world.say(74);
     assert!(!world.assigned.as_ref().expect("resumed chat").answered.is_empty(), "{:?}", world.trace);
@@ -472,17 +474,23 @@ fn quiet_news_left_unread_waits_for_the_next_activation() {
     let task = assigned_chat(&world).task;
     subscribe_topic(&mut world, task, 10);
     subscribe_topic(&mut world, task, 11);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Notice {
-        task,
-        word: inbox_notice(9001, tasks::MessageKind::News { subscription: 10, class: tasks::NewsClass::Kept }),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Topics(jig_domain_contract::topics::Up::Notice {
+            task,
+            word: inbox_notice(9001, tasks::MessageKind::News { subscription: 10, class: tasks::NewsClass::Kept }),
+        }),
+    )));
     let assigned = world.assignments.len();
     park_chat(&mut world, 0);
     assert_eq!(world.assignments.len(), assigned, "quiet news does not wake a parked chat");
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Notice {
-        task,
-        word: inbox_notice(9002, tasks::MessageKind::News { subscription: 11, class: tasks::NewsClass::Wakes }),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Topics(jig_domain_contract::topics::Up::Notice {
+            task,
+            word: inbox_notice(9002, tasks::MessageKind::News { subscription: 11, class: tasks::NewsClass::Wakes }),
+        }),
+    )));
     assert_eq!(world.assignments.len(), assigned + 1);
     assert!(world.assigned.as_ref().expect("next activation").messages.iter().any(|word| word.number == 9001));
 }
@@ -500,14 +508,17 @@ fn inbox_notice(number: u64, kind: tasks::MessageKind) -> tasks::Word {
 }
 
 fn subscribe_topic(world: &mut World, task: u64, number: u64) {
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::SubscribeTopic {
-        reply_to: ReplyTo::new(Token::new(9000 + number)),
-        task,
-        subscription: tasks::Subscription {
-            number,
-            kind: tasks::SubscriptionKind::Topic { connector: 0, topic: number },
-        },
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Topics(jig_domain_contract::topics::Up::Subscribe {
+            task,
+            subscription: tasks::Subscription {
+                number,
+                kind: tasks::SubscriptionKind::Topic { connector: 0, topic: number },
+            },
+            reply: ReplyTo::new(Token::new(9000 + number)),
+        }),
+    )));
     let key = root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)));
     assert!(matches!(&world.store.rows[&key],
         root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))
@@ -695,20 +706,22 @@ fn untooled_on(world: &mut World, channel: Token) {
 }
 
 fn untooled_hello(world: &mut World, channel: Token, worker: u32) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker,
-        channel,
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::new([]),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(channel),
+        jig_domain_core::engine::host::In::Hello {
+            worker,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 
 #[test]
@@ -773,14 +786,19 @@ fn an_untooled_program_leaves_each_place_until_a_worker_reopens() {
             })
         );
         let channel = if reopen {
-            world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+            world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+                jig_domain_core::engine::host::Channel(Token::new(7)),
+                jig_domain_core::engine::host::In::Lost,
+            )));
             untooled_hello(&mut world, Token::new(9), 0);
             Token::new(9)
         } else {
-            world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Check {
-                channel: Token::new(7),
-                name: SourceName::new(b"claude-alice").expect("fixture source"),
-            })));
+            world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::fleet_input(
+                fleet::Event::Check {
+                    channel: Token::new(7),
+                    name: SourceName::new(b"claude-alice").expect("fixture source"),
+                },
+            )));
             Token::new(7)
         };
         assert_eq!(world.received_grant().unwrap().0, channel);
@@ -1121,7 +1139,7 @@ fn raise_run_funding(world: &mut World) {
     use jig_domain_core::settings;
     let mut rules = world.domain.settings().rules().clone();
     rules.period_spend *= 2;
-    world.send(root::Event::CoreForTest({
+    world.send(root::Event::Engine({
         let change = Box::new(settings::Change {
             against: world.domain.settings().newest(),
             running: settings::Running::Stays,
@@ -1130,7 +1148,7 @@ fn raise_run_funding(world: &mut World) {
                 edit: settings::Edit::Set(settings::Value::Rules(Box::new(rules))),
             }]),
         });
-        core::Event::Act {
+        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(160)),
@@ -1146,7 +1164,7 @@ fn raise_run_funding(world: &mut World) {
             )),
             carrying: Some(core::Carrying::Settings(change)),
             models: Box::new([]),
-        }
+        })
     }));
     assert_eq!(world.domain.settings().newest(), 2);
     crate::read_support::request(

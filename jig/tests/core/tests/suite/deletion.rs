@@ -14,7 +14,6 @@ use jig_domain_contract as jig;
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents};
-use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_notes as notes;
 use jig_domain_people as people;
@@ -283,20 +282,22 @@ fn restart_world(world: &mut World) {
         })
         .collect();
     if !hosting.is_empty() {
-        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-            worker: 0,
-            channel: Token::new(7),
-            hello: Hello {
-                fresh: false,
-                reads_usage: true,
-                jobs: Box::default(),
-                bounds: profile_fixtures::bounds(),
-                stop_bound: Duration::from_millis(100),
-                slots: 3,
-                workstreams: Box::new([]),
-                hosting,
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+            jig_domain_core::engine::host::Channel(Token::new(7)),
+            jig_domain_core::engine::host::In::Hello {
+                worker: 0,
+                hello: Hello {
+                    fresh: false,
+                    reads_usage: true,
+                    jobs: Box::default(),
+                    bounds: profile_fixtures::bounds(),
+                    stop_bound: Duration::from_millis(100),
+                    slots: 3,
+                    workstreams: Box::new([]),
+                    hosting,
+                },
             },
-        })));
+        )));
     }
 }
 
@@ -1067,10 +1068,9 @@ fn deployment_spend_keeps_paging_periods_without_a_project_role() {
     let mut world = deleted_world(SEED);
     let before = spend(&mut world);
     assert_eq!(before.get(&1), Some(&7));
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles { project: PROJECT, holdings: Box::new([]) },
+    )));
     assert_eq!(spend(&mut world), before);
     restart_world(&mut world);
     assert_eq!(spend(&mut world), before);

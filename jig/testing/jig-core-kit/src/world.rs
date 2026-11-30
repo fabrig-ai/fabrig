@@ -437,7 +437,7 @@ impl World {
         carrying: Option<core::Carrying>,
     ) -> root::Event {
         let project = self.domain.core().tasks.task(key.task).expect("fixture run task").project;
-        root::Event::CoreForTest(core::Event::run_act(key, to, project, op, carrying))
+        root::Event::Engine(crate::fixtures::run_act(key, to, project, op, carrying))
     }
 
     pub fn send(&mut self, event: root::Event) {
@@ -569,7 +569,15 @@ impl World {
                             core::engine::In::Store(_)
                                 | core::engine::In::Connector(..)
                                 | core::engine::In::Host(..)
-                                | core::engine::In::Hosting(_)
+                                | core::engine::In::Hosting(
+                                    core::engine::host::Hosting::Assembled(_)
+                                        | core::engine::host::Hosting::Answered { .. }
+                                        | core::engine::host::Hosting::Rendered { .. }
+                                        | core::engine::host::Hosting::Asked { .. }
+                                        | core::engine::host::Hosting::Read { .. }
+                                        | core::engine::host::Hosting::Decided { .. }
+                                        | core::engine::host::Hosting::Subscribe { .. }
+                                )
                                 | core::engine::In::Resume(_)
                         )
                 ) {
@@ -1121,15 +1129,17 @@ impl World {
         {
             return;
         }
-        self.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
-            reads_project: false,
-            reply_to: ReplyTo::new(Token::new(subscription)),
-            task,
-            subscription: tasks::Subscription {
-                number: subscription,
-                kind: tasks::SubscriptionKind::Timer { at: Wall::from_nanos(u64::MAX), period: None },
+        self.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+            tasks::Event::Subscribe {
+                reads_project: false,
+                reply_to: ReplyTo::new(Token::new(subscription)),
+                task,
+                subscription: tasks::Subscription {
+                    number: subscription,
+                    kind: tasks::SubscriptionKind::Timer { at: Wall::from_nanos(u64::MAX), period: None },
+                },
             },
-        })));
+        )));
     }
 
     /// Park a scripted executor that is waiting for a later input.

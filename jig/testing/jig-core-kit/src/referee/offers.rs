@@ -71,8 +71,7 @@ impl Referee {
                 },
             ));
         }
-        if let root::Event::CoreForTest(core::Event::Act { act, carrying: None, .. })
-        | root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act, carrying: None, ..
         })) = event
             && !act.compound

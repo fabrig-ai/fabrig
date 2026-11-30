@@ -6,7 +6,6 @@ use jig_domain_contract as jig;
 use jig_domain_core::engine::application;
 use jig_domain_core::engine::{self, Admit};
 use jig_domain_core::{self as core, documents};
-use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
@@ -216,6 +215,7 @@ fn settling_commits_turns_and_answers_but_leaves_a_waiting_task_due() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the queued job and its two host links share one settling story")]
 fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
     use jig_core_world::fixtures::{job, job_world, live_row};
     use jig_domain_link::{Hello, Hosting, JobBound, JobKind, Phase};
@@ -250,25 +250,35 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
     let procedure = world.procedure_inputs.last().expect("independent procedure").3.task;
     assert_ne!(procedure, previous);
     let first = (world.task(), world.attempt());
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(8),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::new([JobBound { kind: JobKind(7), spec: 64, result: 32, deadline: Duration::from_secs(60) }]),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(100),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([Hosting {
-                run: Token::new(first.0),
-                attempt: Token::new(first.1),
-                phase: Phase::Active,
-            }]),
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Lost,
+    )));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(8)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([JobBound {
+                    kind: JobKind(7),
+                    spec: 64,
+                    result: 32,
+                    deadline: Duration::from_secs(60),
+                }]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([Hosting {
+                    run: Token::new(first.0),
+                    attempt: Token::new(first.1),
+                    phase: Phase::Active,
+                }]),
+            },
         },
-    })));
+    )));
     let mut child = job(&world, 7, Box::new([0; 64]), Duration::from_secs(60));
     child.authority = live_row(&world, procedure).authority.clone();
     child.authority.budget.spend = 0;

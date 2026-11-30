@@ -63,12 +63,14 @@ fn key(run: (u64, u64), completion: u32) -> core::CallKey {
 }
 
 fn subscribe(world: &mut World, task: u64, kind: tasks::SubscriptionKind) {
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
-        reads_project: false,
-        reply_to: ReplyTo::new(Token::new(9901)),
-        task,
-        subscription: tasks::Subscription { number: 9901, kind },
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+        tasks::Event::Subscribe {
+            reads_project: false,
+            reply_to: ReplyTo::new(Token::new(9901)),
+            task,
+            subscription: tasks::Subscription { number: 9901, kind },
+        },
+    )));
 }
 
 #[test]
@@ -403,10 +405,14 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
     park(&mut world, run);
     let child = leaf(&world, b"escalate to the requester");
     let held = delegate(&mut world, parent, 4, child);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
-        task: held,
-        why: tasks::Hold::Budget,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task: held,
+            why: tasks::Hold::Budget,
+            source: None,
+        }),
+    )));
 
     let waits = [
         (asking, core::WaitKind::Question, limits.core.waits.question),
@@ -428,10 +434,14 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
             assert_wait_clock(&world, task, kind, T1, figure);
         }
     }
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
-        task: asking,
-        why: tasks::Hold::Budget,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task: asking,
+            why: tasks::Hold::Budget,
+            source: None,
+        }),
+    )));
     assert_wait_clock(&world, asking, core::WaitKind::Party, T2, limits.core.tasks.escalation_stall);
 }
 
@@ -502,7 +512,14 @@ fn a_held_task_wakes_its_escalation_holder() {
     let parent = world.assignments[0];
     let child = member(&world, tasks::Executor::Agent { charter: 1 }, b"held work");
     let task = delegate(&mut world, parent, 1, child);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Budget })));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Budget,
+            source: None,
+        }),
+    )));
     let inspection = inspect(&world, 11732);
     assert!(waiting(&inspection, task, "held: budget").wakes.contains(&Wake::Waiter(format!("task {}", parent.0))));
     assert!(matches!(

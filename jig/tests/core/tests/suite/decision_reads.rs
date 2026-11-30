@@ -5,7 +5,6 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -97,20 +96,22 @@ fn reconnect(world: &mut World, seed: u64) {
     let config = jig_core_world::faults::plan_fixture(seed).0;
     world.restart_with(config);
     assert!(world.domain.ready(), "{:?}", world.trace);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(100),
-            slots: 3,
-            workstreams: Box::new([]),
-            hosting,
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: 3,
+                workstreams: Box::new([]),
+                hosting,
+            },
         },
-    })));
+    )));
     world.grant_account(1);
 }
 
@@ -137,10 +138,14 @@ fn entry_world(proposal: bool) -> (World, (u64, u64), u64) {
             },
         );
     } else {
-        world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
-            task: child,
-            why: tasks::Hold::Stopped,
-        })));
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+            jig_domain_contract::Connector(1),
+            jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                task: child,
+                why: tasks::Hold::Stopped,
+                source: None,
+            }),
+        )));
     }
     (world, holder, child)
 }
