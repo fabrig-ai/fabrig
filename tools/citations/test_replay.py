@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-HOOK = '.temper/hooks/pre-merge'
+HOOK = 'tools/citations/pre-merge'  # .temper/hooks/pre-merge while it is on
 MOVER = 'tools/citations/move.py'
 MAPS = 'tools/citations/maps'
 DOC = 'temper/docs/design/x.md'
