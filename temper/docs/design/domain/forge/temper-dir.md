@@ -190,8 +190,9 @@ file. What is read of the files, and the judgement made of them, is
   project's writable repositories (`adoption.md`, 12), where the probe
   below finds method and the comparison of the base's tip and its head
   (`Read::Compare`, `change/gates.md`, 2) touches it, by the paths it gives:
-  - **the method:** a path is `.temper/ways.toml`, or under
-    `.temper/ways/` or `.temper/charters/`; always covered;
+  - **the method:** a path is `.temper/ways.toml` or
+    `.temper/areas.toml`, or under `.temper/ways/` or
+    `.temper/charters/`; always covered;
   - **`ci.toml`:** else a path is `.temper/ci.toml`, or the base's tip
     holds it and the head doesn't, a deletion or a rename that the
     comparison gives at its new path alone; always covered, in the home
@@ -351,6 +352,10 @@ file. What is read of the files, and the judgement made of them, is
   covered by it.
 - **Who can sign** (`../../protocol/temper-dir.md`, 8.2) is memory alone
   and crosses no wire.
+- **`areas.toml`** (`../../protocol/areas-file.md`) is a method file: a
+  home's revision keeps its bytes among `files`, and a home holding it
+  alone holds method, both by rows of today's layout. fabrig's home holds
+  none, so its revision reads as before.
 
 ## 7. Testing
 

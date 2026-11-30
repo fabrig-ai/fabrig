@@ -136,7 +136,11 @@ the triager first, are charters 14 to 16
   call `decided` where its project's classes let it
   (`../forge/attention.md`, 5); write its Now; propose changes to its
   own rules, its wakes or its budget, as a proposal of settings (jig's
-  `domain/engine/settings-proposals.md`, 1); and own a follow (`../forge/follows.md`,
+  `domain/engine/settings-proposals.md`, 1); propose its own area's
+  words as a change of the home's `.temper/areas.toml`, with `change`,
+  where the home holds one, and as a proposal of kind 14 where it holds
+  none (`../areas.md`, section 2), as the stock's charters 13 to 16 say;
+  and own a follow (`../forge/follows.md`,
   sections 2 and 4): its follow task is its delegate, funded by it, its
   producers' questions and its changes' holds reach it, it acts with
   its `follow` tool, and a red after landing of a follow change reaches

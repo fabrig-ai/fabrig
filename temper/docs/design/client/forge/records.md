@@ -166,12 +166,18 @@
   option, bytes of 64, `none` when absent: an uncleared finding's tier,
   its signature's source, where that tier is no longer among its
   repository's tiers in force (`../../domain/after-landing-runs.md`,
-  section 1), derived as the document is made; `areas`, at most 16, each
-  `AreaRow { name, words, owner, holder }`, `owner` an `AreaOwner` (`../../protocol/configuration/settings-kinds.md`, 1) and
-  `holder` an option of `Holder`, none where its owner does not stand;
-  `triager`, its owner, option, and its holder; and `cut`, whether rows
-  were left out. Marked at each committed decision that writes one of
-  the project's findings or saves its kind 12 or 13, and a goal's or a
+  section 1), derived as the document is made; `areas`, at most 16, the
+  project's areas in their order (`../../domain/areas.md`, section 2),
+  each `AreaRow { name, words, owner, holder }`, `owner` an option of
+  `AreaOwner` (`../../protocol/configuration/settings-kinds.md`, 1),
+  none for an area the home's `.temper/areas.toml` holds and kind 14
+  owns none of, and `holder` an option of `Holder`, none where its owner
+  does not stand or it has none; `areas_from`, option, a `FileRevision`,
+  the home's revision whose `.temper/areas.toml` gives the areas, none
+  where they are kind 14's; `triager`, its owner, option, and its
+  holder; and `cut`, whether rows were left out. Marked at each committed decision that writes one of
+  the project's findings, saves its kind 12, 13, 14 or 15, or saves a
+  home's revision that moves its areas, and a goal's or a
   milestone's filter where the written finding's blame names it, before
   the write or after (`../../domain/red-findings.md`, section 10); a
   holder that stops standing shows at the next mark. *Needs you watches
@@ -498,6 +504,17 @@
     held, changed or removed since the start, waits for the next start.
     `SettingAnswer` carries the same rows, as `files`, `[]` when absent,
     for a read of kind 4 or 5 of a project, and none for any other.
+  - beside them, for the newest value alone, never a revision's:
+    `areas_from`, option, none when absent, a `HeldAreas { revision,
+    names }` on a read of kind 14, where the home's last good revision
+    holds `.temper/areas.toml` (`../../domain/areas.md`, section 2):
+    `revision` its `FileRevision`, `names` the file's areas' names in
+    order, at most 16 of 32 bytes; and `combine_from`, option, none when
+    absent, a `HeldCombine { revision, main, other }` on a read of kind
+    4, where that revision's `ways.toml` holds `[defaults] combine`
+    (`../../domain/landing-share.md`, 4): `main` and `other` each
+    `merge` or `squash`, as the file gives them, a member left out at
+    its default.
 
   Marked at each committed change of settings, at each decision that saves
   a repository's own revision, at each adoption into the
