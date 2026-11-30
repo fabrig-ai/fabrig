@@ -52,6 +52,7 @@ impl Engine {
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     match input {
         In::Core(event) => core_event(engine, env, event, out),
+        In::Account(event) => core_event(engine, env, Event::Account(event), out),
         In::Host(_, host::In::Ended(ended)) if engine.core.start_failure().is_some() => {
             if let Some((connector, part)) = ended.part {
                 out.push(Out::Ask(
@@ -102,7 +103,9 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<
         In::Store(event) => port::store(&mut engine.core, env, event, &mut batch),
         In::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, &mut batch),
         In::Resume(resume) => port::resume(&mut engine.core, env, resume, &mut batch),
-        In::Core(_) | In::Host(..) | In::Hosting(_) => unreachable!("not a start, store or connector port input"),
+        In::Core(_) | In::Account(_) | In::Host(..) | In::Hosting(_) => {
+            unreachable!("not a start, store or connector port input")
+        }
     }
     let mut pending = Queue::uncapped();
     for _ in 0..batch.len() {
@@ -251,6 +254,27 @@ fn output(request: Request) -> Out {
             | Held::NeedArrived { .. } => Out::Core(Request::Held(held)),
         },
         Request::Write(write) => Out::Write(write),
-        other @ (Request::ProjectMade { .. } | Request::Ask { .. } | Request::Now(_)) => Out::Core(other),
+        Request::Now(now) => match *now {
+            Now::Account(request) => Out::Now(Peer::Account(request)),
+            Now::Host(_)
+            | Now::PartBusy { .. }
+            | Now::DropAssignment { .. }
+            | Now::RequestRefused { .. }
+            | Now::RecipesMoved { .. }
+            | Now::ProjectChartersRefused { .. }
+            | Now::Read { .. }
+            | Now::EffectAnswer { .. }
+            | Now::SettledCallRefused { .. }
+            | Now::SignInRefused { .. }
+            | Now::WatchRefused { .. }
+            | Now::NoteBusy { .. }
+            | Now::RunText { .. }
+            | Now::NotesIndexed { .. }
+            | Now::NotesRecalled { .. }
+            | Now::NotesRefused { .. }
+            | Now::BriefFailed { .. }
+            | Now::RestoreRefused => Out::Core(Request::Now(now)),
+        },
+        other @ (Request::ProjectMade { .. } | Request::Ask { .. }) => Out::Core(other),
     }
 }

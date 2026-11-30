@@ -36,7 +36,7 @@ fn account(world: &mut World) {
 }
 
 fn grant_account(world: &mut World, account: u32, generation: u64) {
-    world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Component(
+    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account,
@@ -311,7 +311,7 @@ fn a_limited_source_keeps_its_reset_across_a_restart() {
     account(&mut world);
     let (now, wall) = world.clocks();
     let reset = now.saturating_add(Duration::from_secs(300));
-    world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Limited {
+    world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Limited {
         account: 1,
         reset: Some(reset),
     })));

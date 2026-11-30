@@ -698,6 +698,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                 | Request::Busy { .. }
                 | Request::Staged(_)
                 | Request::Deliver(_)
+                | Request::Account(_)
                 | Request::Now(_)
                 | Request::Stop) => panic!("unexpected continuation output: {other:?}"),
             }

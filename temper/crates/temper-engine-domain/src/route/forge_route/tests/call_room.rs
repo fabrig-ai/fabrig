@@ -6,6 +6,7 @@ use crate::{
 };
 use jig_domain_authority as authority;
 use jig_domain_contract::effects::{Ask, EffectRefusal};
+use jig_domain_contract::{Up, effects, procedures};
 use skein_forge::api::{self, Answer, Error, Op};
 use skein_lib::{Env, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
@@ -152,7 +153,7 @@ fn call(domain: &mut Domain, env: &Env<Limits>, key: CallKey, decision: &mut Dec
 }
 
 fn owner(domain: &mut Domain) -> Token {
-    let Some(Work::Core(jig_domain_core::Event::EffectStart { owner, .. })) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Effects(effects::Up::Start { owner, .. }))) = domain.work.pop() else {
         panic!("call starts a core flight")
     };
     assert!(domain.work.is_empty());
@@ -382,7 +383,7 @@ fn a_call_ending_without_an_entry_returns_room_and_asks_the_first_waiter() {
         let mut asked = false;
         while let Some(work) = domain.work.pop() {
             if let Work::Forge(forge::Event::StepChange { task: CHANGE, .. })
-            | Work::Tasks(jig_domain_tasks::Event::WakeProcedure { task: CHANGE }) = work
+            | Work::Connector(_, Up::Procedures(procedures::Up::Wake { task: CHANGE })) = work
             {
                 asked = true;
             }
@@ -415,20 +416,12 @@ fn a_proposal_description_waits_for_room_and_reserves_its_acceptance() {
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         ask(&mut domain, &env, &mut decision, Ask::DescribeProposal { owner, proposal: 71 });
         if full {
-            let Some(Work::Connector(
-                _,
-                jig_domain_contract::Up::Effects(jig_domain_contract::effects::Up::Busy { owner: received }),
-            )) = domain.work.pop()
-            else {
+            let Some(Work::Connector(_, Up::Effects(effects::Up::Busy { owner: received }))) = domain.work.pop() else {
                 panic!("jig answers a busy acceptance Wait, retaining its proposal")
             };
             assert_eq!(received, owner);
         } else {
-            let Some(Work::Connector(
-                _,
-                jig_domain_contract::Up::Effects(jig_domain_contract::effects::Up::Described { .. }),
-            )) = domain.work.pop()
-            else {
+            let Some(Work::Connector(_, Up::Effects(effects::Up::Described { .. }))) = domain.work.pop() else {
                 panic!("proposal is described into reserved room")
             };
             assert!(!domain.forge.effect_room(&env.limits.forge));

@@ -9,7 +9,7 @@ use crate::translate::{Config, RootConfig, environment_forge, forge_declaration}
 use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range, Write, loads};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
-use jig_domain_contract::StartProblem;
+use jig_domain_contract::{StartProblem, Up, requests};
 use jig_domain_core::Core;
 use jig_domain_core::engine::{self, Admit, Engine};
 use jig_domain_people as people;
@@ -389,7 +389,7 @@ impl Domain {
         self.changed();
         let mut subjects = List::with_capacity(1);
         subjects.push(Token::new(0)).expect("one forges subject");
-        self.work.push(Work::Core(jig_domain_core::Event::Marked { connector: self.config.forge_connector, subjects }));
+        crate::route::forge_up(self, Up::Requests(requests::Up::Marked { subjects }));
     }
 
     /// Routing capacities are fixed before the first input and priced by the service.
@@ -1500,7 +1500,7 @@ fn released_into(
         Delivery::ProjectReleased { connector, project } => {
             domain.work.push(Work::Connector(
                 jig_domain_contract::Connector(connector),
-                jig_domain_contract::Up::Lifecycle(jig_domain_contract::lifecycle::Up::Released { project }),
+                Up::Lifecycle(jig_domain_contract::lifecycle::Up::Released { project }),
             ));
         }
         Delivery::MoveStanding { project, owner } => crate::route::standing::move_roles(domain, project, owner),

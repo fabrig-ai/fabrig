@@ -3,6 +3,7 @@
 use super::{Box, Decision, Domain, Env, Limits, List, ProcedureStep, StepEnd, Work, append, forge, tasks};
 use forge::closer_words::{append_ending, branch_reason};
 use jig_domain_contract::ops::{Op, Why};
+use jig_domain_contract::{Up, procedures};
 use temper_engine_domain_forge_closer as c;
 mod catch_up;
 pub(crate) mod goal_report;
@@ -228,7 +229,7 @@ pub(crate) fn start_closer_step(
         }
         c::Decision::Wake { change } => {
             row.closer = stepped.closer;
-            domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task: change }));
+            crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task: change }));
             (ProcedureStep::new(StepEnd::Wait), Some(forge::CloserPark::DelegateOrHeld))
         }
         c::Decision::Hold(hold) => {
@@ -1190,7 +1191,7 @@ pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, child: Option<u64>
         domain.work.push(Work::Forge(forge::Event::CloserRelayed { task, relay: pending.relay }));
     }
     if pending.more {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
     }
 }
 

@@ -1,5 +1,6 @@
 //! A full forge outbox defers projections and ends the root's step
 //! (`temper/docs/design/domain/forge/effects.md`, 1 and `temper/docs/design/domain/forge/issues.md`).
+use jig_domain_contract::{Up, effects};
 use skein_lib::{Env, Queue, Wall};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_issues as issues;
@@ -123,7 +124,8 @@ fn a_projection_ending_without_an_entry_returns_its_reserved_room() {
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
         crate::route::forge_route::outputs(&mut domain, &env, &mut decision, &mut out);
         if translate {
-            let Some(crate::Work::Core(jig_domain_core::Event::EffectStart { owner, .. })) = domain.work.pop() else {
+            let Some(crate::Work::Connector(_, Up::Effects(effects::Up::Start { owner, .. }))) = domain.work.pop()
+            else {
                 panic!("projection starts its core flight")
             };
             let connector = domain.config.forge_connector;
@@ -132,7 +134,7 @@ fn a_projection_ending_without_an_entry_returns_its_reserved_room() {
                 &env,
                 &mut decision,
                 connector,
-                jig_domain_contract::effects::Ask::Drop {
+                effects::Ask::Drop {
                     owner,
                     answer: jig_domain_authority::Answer::Refuse,
                     findings: Box::new([]),

@@ -89,6 +89,11 @@ impl Engine {
     pub const fn parties_in(&mut self) -> &mut Queue<core::Event> {
         &mut self.parties
     }
+    /// Announce an account event from the world at the component entrance.
+    pub fn account(&mut self, event: jig_domain_accounts::Event) {
+        self.events.push(root::Event::Engine(engine::In::Account(event)));
+    }
+
     pub const fn parties_out(&mut self) -> &mut Queue<PartyOutput> {
         &mut self.outputs
     }

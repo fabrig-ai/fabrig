@@ -612,7 +612,8 @@ impl World {
                 match request {
                     root::Request::Workers(_)
                     | root::Request::StoreCatalogue { .. }
-                    | root::Request::ClientsCatalogue { .. } => {}
+                    | root::Request::ClientsCatalogue { .. }
+                    | root::Request::Account(accounts::Request::Closed) => {}
 
                     root::Request::Commit { number, mut writes } => {
                         let mut rows = Vec::new();
@@ -655,7 +656,9 @@ impl World {
                         }
                     }
 
-                    root::Request::Now(now) if self.manual => self.released.push(root::Request::Now(now)),
+                    request @ (root::Request::Now(_) | root::Request::Account(_)) if self.manual => {
+                        self.released.push(request);
+                    }
                     root::Request::Staged(ask) => {
                         let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peer| &mut peer.protocol);
                         match protocol.take_up(ask) {
@@ -706,12 +709,13 @@ impl World {
                         }
                         self.answers.push((token, key, part));
                     }
-                    root::Request::Now(core::Now::Account(accounts::Request::Component(request))) => {
+                    root::Request::Account(accounts::Request::Component(request)) => {
                         self.account_request(request);
                     }
-                    root::Request::Now(core::Now::Account(accounts::Request::Signing(signing))) => {
+                    root::Request::Account(accounts::Request::Signing(signing)) => {
                         self.account_signing(signing);
                     }
+                    root::Request::Account(_) => unreachable!("the accounts port sends only component requests"),
                     root::Request::Now(now) => {
                         if let Some(peer) = &mut self.client_peer
                             && crate::client_peer::ClientPeer::immediate(&now)

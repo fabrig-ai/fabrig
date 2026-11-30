@@ -859,6 +859,7 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
         | root::Output::Store(_)
         | root::Output::Core(_)
         | root::Output::Now(_)
+        | root::Output::Account(_)
         | root::Output::Observability(_)
         | root::Output::Infrastructure(_)
         | root::Output::Read { .. }

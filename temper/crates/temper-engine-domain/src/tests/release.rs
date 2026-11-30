@@ -1,7 +1,7 @@
 //! Project release answers cross the journal barrier
 //! (jig/docs/design/domain/people/acts.md, 2; temper/docs/design/domain/forge/adoption-connection.md, 1).
 use super::*;
-use jig_domain_contract::{Ask, Up, lifecycle};
+use jig_domain_contract::{Ask, Connector, Up, lifecycle, requests};
 use temper_engine_domain_forge as forge;
 
 #[test]
@@ -27,7 +27,7 @@ fn release_answers_project_released_after_its_commit() {
     crate::route::forge_route::outputs(&mut domain, &env, &mut decision, &mut child);
     // Ways invalidation may ask for a document whose delivery shares this barrier.
     while let Some(work) = domain.work.pop() {
-        let crate::Work::Core(jig_domain_core::Event::Marked { connector: owner, subjects }) = work else {
+        let crate::Work::Connector(Connector(owner), Up::Requests(requests::Up::Marked { subjects })) = work else {
             panic!("only the ways mark may reach the core before commit");
         };
         assert_eq!(owner, connector);

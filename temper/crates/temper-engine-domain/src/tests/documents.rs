@@ -895,6 +895,22 @@ fn a_dismissal_makes_the_watchers_document_again() {
 }
 
 #[test]
+fn connector_marks_remake_a_watched_application_subject_once_per_decision() {
+    let (mut domain, env) = dismissal_root();
+    let watcher = watch_dismissals(&mut domain, &env, 1);
+    let mut requests = Queue::uncapped();
+    for _ in 0_u32..2 {
+        requests.push(forge::Request::Marked { tasks: Box::new([forge::DISMISSED_SUBJECT]) });
+    }
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::forge_route::outputs(&mut domain, &env, &mut decision, &mut requests);
+    let mut out = Queue::uncapped();
+    let _empty = crate::domain::close(&mut domain, &env, decision, &mut out);
+    assert!(out.is_empty());
+    assert_eq!(settle_dismissals(&mut domain, &env).as_ref(), [dismissal_document(watcher, &[])]);
+}
+
+#[test]
 fn two_parties_watching_dismissed_get_their_own_documents() {
     let (mut domain, env) = dismissal_root();
     let first = watch_dismissals(&mut domain, &env, 1);

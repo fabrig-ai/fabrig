@@ -365,7 +365,7 @@ fn pending_release_proposals_and_placed_holds_survive_a_restart() {
             }]),
         },
     })));
-    s.world.send(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Component(
+    s.world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,

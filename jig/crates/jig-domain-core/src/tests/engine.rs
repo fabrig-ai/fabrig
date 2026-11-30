@@ -121,6 +121,26 @@ fn append_converts_a_load_at_its_place_in_the_batch() {
     assert!(out.is_empty());
 }
 
+#[test]
+fn account_port_grants_an_application_credential() {
+    use jig_domain_accounts as accounts;
+    use jig_domain_link::{Form, Grant};
+    use skein_lib::Duration;
+
+    const NUMBER: u32 = 7;
+    const GENERATION: u64 = 2;
+    let (mut core, mut engine, env) = started_twins();
+    let valid = Duration::from_secs(60);
+    let credential = || accounts::Event::Credential { number: NUMBER, generation: GENERATION, valid };
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, In::Account(credential()), &mut out);
+
+    drop(crate::step(&mut core, &env, Event::Account(credential())));
+    let direct = core.accounts.credential_grant(NUMBER, env.now);
+    assert_eq!(direct, Some(Grant { form: Form::Application, account: NUMBER, generation: GENERATION, valid }));
+    assert_eq!(engine.core().accounts.credential_grant(NUMBER, env.now), direct);
+}
+
 fn arm_timer(core: &mut Core, env: &Env<Limits>) {
     // Put the initial retention pass in flight, so its deadline cannot hide the task alarm.
     drop(crate::fire(core, env, Timer::Retention));

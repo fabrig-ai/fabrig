@@ -564,13 +564,6 @@ pub enum Event {
         root: u64,
         recipes: Box<jig_domain_tasks::Recipes>,
     },
-    /// Replace the live procedure's wait report. Empty clears it; at most four waits and
-    /// four things per wait (jig/docs/design/domain/engine/waits.md, 6).
-    Waits {
-        connector: u16,
-        task: u64,
-        waits: List<crate::Reported>,
-    },
     /// Commit a restored release before opening; `room` is the settings restore's write budget.
     SettingsCommit {
         room: u32,
@@ -585,11 +578,6 @@ pub enum Event {
     Stopping,
     /// Place nothing while taking every commit (domain/engine/restart.md, 5).
     Settling,
-    /// A connector's state change names its opaque subjects in this decision.
-    Marked {
-        connector: u16,
-        subjects: List<Token>,
-    },
     /// An unkeyed one-shot read on the supplied live sign-in.
     Read {
         reader: crate::reads::Reader,
@@ -599,11 +587,6 @@ pub enum Event {
     ApplicationPart {
         request: Token,
         ops: Box<people::PartyIntent>,
-    },
-    /// A connector's final projection write has settled, or its project has no home there.
-    ProjectionSettled {
-        goal: u64,
-        connector: u16,
     },
     /// A connector owns the decoded effect under this transient owner.
     EffectStart {
@@ -846,11 +829,8 @@ impl Event {
             | Self::SettingsCommit { .. }
             | Self::Settling
             | Self::Stopping
-            | Self::Waits { .. }
-            | Self::Marked { .. }
             | Self::PublicDurable { .. }
             | Self::ApplicationPart { .. }
-            | Self::ProjectionSettled { .. }
             | Self::EffectDeadline
             | Self::Unwatch { .. }
             | Self::Delivered { .. }
@@ -1040,7 +1020,7 @@ fn people_new_work(event: &people::Event) -> bool {
     }
 }
 
-fn account_new_work(event: &accounts::Event) -> bool {
+pub(crate) fn account_new_work(event: &accounts::Event) -> bool {
     match event {
         accounts::Event::Want
         | accounts::Event::Change { .. }

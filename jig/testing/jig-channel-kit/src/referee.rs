@@ -652,11 +652,11 @@ impl Referee {
                     return Err(String::from("LLM key replacement goes through the client"));
                 }
                 engine.put_application(1, 2, skein_lib::Secret::new(b"application-token-2".as_slice().into()));
-                engine.parties_in().push(core::Event::Account(jig_domain_accounts::Event::Credential {
+                engine.account(jig_domain_accounts::Event::Credential {
                     number: 1,
                     generation: 2,
                     valid: skein_lib::Duration::from_secs(60),
-                }));
+                });
             }
         }
         Ok(())

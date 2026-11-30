@@ -436,19 +436,17 @@ pub use jig_client_kit::joint::engine::{held_event, now_event};
 pub fn watcher(event: &core::Event) -> Option<Token> {
     match event {
         core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } => Some(*watcher),
+        core::Event::Account(_) => unreachable!("accounts use the accounts port"),
         core::Event::MoveRecipes { .. }
         | core::Event::ProjectCharters(_)
         | core::Event::SettingsCommit { .. }
         | core::Event::Settling
         | core::Event::Stopping
-        | core::Event::Waits { .. }
-        | core::Event::Marked { .. }
         | core::Event::Read { .. }
         | core::Event::PublicRead { .. }
         | core::Event::PublicDurable { .. }
         | core::Event::Act { .. }
         | core::Event::ApplicationPart { .. }
-        | core::Event::ProjectionSettled { .. }
         | core::Event::EffectStart { .. }
         | core::Event::EffectDeadline
         | core::Event::SignIn { .. }
@@ -468,7 +466,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::Fleet(_)
         | core::Event::NamedAnswer { .. }
         | core::Event::SubscribeTopic { .. }
-        | core::Event::Account(_)
         | core::Event::View(_)
         | core::Event::Notes(_) => None,
     }

@@ -179,7 +179,11 @@ fn two_preparations_share_one_load_slot_without_failing() {
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
             Out::Now(_)
             | Out::Held(
-                Peer::Application(_) | Peer::Resume(_) | Peer::Store(engine_store::Out::Switch) | Peer::Host(..),
+                Peer::Account(_)
+                | Peer::Application(_)
+                | Peer::Resume(_)
+                | Peer::Store(engine_store::Out::Switch)
+                | Peer::Host(..),
             ) => {
                 panic!("no start is driven")
             }

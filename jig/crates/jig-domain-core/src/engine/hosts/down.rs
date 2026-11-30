@@ -128,6 +128,7 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
 pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
     match *value {
         Now::Host(pending_work) => work(link, pending_work, out),
+        Now::Account(_) => unreachable!("accounts use the accounts port"),
         Now::PartBusy { key } => pending.push(Event::Fleet(fleet::Event::PartBusy {
             run: Token::new(key.task),
             attempt: Token::new(key.attempt),
@@ -147,7 +148,6 @@ pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Que
         | Now::SignInRefused { .. }
         | Now::WatchRefused { .. }
         | Now::NoteBusy { .. }
-        | Now::Account(_)
         | Now::RunText { .. }
         | Now::NotesIndexed { .. }
         | Now::NotesRecalled { .. }

@@ -603,6 +603,7 @@ impl RequestWorld {
                     | root::Request::StoreCatalogue { .. }
                     | root::Request::ClientsCatalogue { .. }
                     | root::Request::Deliver(_)
+                    | root::Request::Account(_)
                     | root::Request::Now(_) => {}
                     other @ (root::Request::Stop | root::Request::Busy { .. } | root::Request::Staged(_)) => {
                         panic!("unexpected request: {other:?}");

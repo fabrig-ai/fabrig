@@ -322,6 +322,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
             | Output::Store(_)
             | Output::Core(_)
             | Output::Now(_)
+            | Output::Account(_)
             | Output::Observability(_)
             | Output::Infrastructure(_)
             | Output::ApplicationDocument { .. }
@@ -354,10 +355,8 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
     for _ in 0..64_u32 {
         for output in take(&mut domain, &env) {
             match output {
-                Output::Now(core::Now::Account(accounts::Request::Signing(accounts::Signing::Restored))) => {}
-                Output::Now(core::Now::Account(accounts::Request::Component(accounts::ToComponent::Want {
-                    account,
-                }))) => {
+                Output::Account(accounts::Request::Signing(accounts::Signing::Restored)) => {}
+                Output::Account(accounts::Request::Component(accounts::ToComponent::Want { account })) => {
                     assert_eq!(account, 1);
                 }
                 Output::Store(engine_store::Out::Load {
@@ -390,6 +389,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 | Output::Store(_)
                 | Output::Core(_)
                 | Output::Now(_)
+                | Output::Account(_)
                 | Output::Observability(_)
                 | Output::Infrastructure(_)
                 | Output::ApplicationDocument { .. }
@@ -477,6 +477,7 @@ fn settle_with_core_rows(
                 | Output::Store(_)
                 | Output::Core(_)
                 | Output::Now(_)
+                | Output::Account(_)
                 | Output::Observability(_)
                 | Output::Infrastructure(_)
                 | Output::ApplicationDocument { .. }
@@ -559,16 +560,16 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     step(&mut domain, &env, worker_hello());
     settle(&mut domain, &env);
     for event in [
-        core::Event::Period { project: 1, period: 1, budget: 1000, next: None },
-        core::Event::Account(accounts::Event::Want),
-        core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        Event::Core(core::Event::Period { project: 1, period: 1, budget: 1000, next: None }),
+        Event::Engine(core::engine::In::Account(accounts::Event::Want)),
+        Event::Engine(core::engine::In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
             valid: Duration::from_secs(60),
-        })),
+        }))),
     ] {
-        step(&mut domain, &env, Event::Core(event));
+        step(&mut domain, &env, event);
         settle(&mut domain, &env);
     }
     step(
@@ -598,6 +599,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
             | Output::Store(_)
             | Output::Core(_)
             | Output::Now(_)
+            | Output::Account(_)
             | Output::Observability(_)
             | Output::Infrastructure(_)
             | Output::ApplicationDocument { .. }
@@ -780,6 +782,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             | Output::Store(_)
             | Output::Core(_)
             | Output::Now(_)
+            | Output::Account(_)
             | Output::Observability(_)
             | Output::Infrastructure(_)
             | Output::Application { .. }

@@ -158,6 +158,7 @@ pub enum Request {
     Staged(jig_domain_contract::requests::Ask),
     /// An immediate observation with no durability dependency.
     Now(core::Now),
+    Account(jig_domain_accounts::Request),
     /// A failed store commit stopped this root.
     Stop,
 }
@@ -722,7 +723,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         Event::Credential { number, generation, valid } => decide(
             domain,
             env,
-            Work::Core(core::Event::Account(jig_domain_accounts::Event::Credential { number, generation, valid })),
+            Work::Engine(In::Account(jig_domain_accounts::Event::Credential { number, generation, valid })),
         ),
         Event::WatchApplication { watcher, sign_in, scope, number, subject, window } => {
             decide(domain, env, Work::WatchApplication { watcher, sign_in, scope, number, subject, window });
@@ -864,7 +865,10 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                     Some(reason) => core::EffectOrigin::Propose { to, key, reason, as_holder: false },
                     None => core::EffectOrigin::Call { to, key, deadline },
                 };
-                work.push(Work::Core(core::Event::EffectStart { owner, connector: number, origin }));
+                work.push(Work::Engine(In::Connector(
+                    Connector(number),
+                    jig::Up::Effects(jig::effects::Up::Start { owner, origin }),
+                )));
             }
             Work::Timer(timer) => {
                 let mut out = Queue::uncapped();

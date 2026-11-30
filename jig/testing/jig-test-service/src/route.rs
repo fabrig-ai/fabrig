@@ -38,6 +38,12 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
 
         root::Request::Deliver(delivery) => deliver(engine, delivery),
         root::Request::Now(now) => immediate(engine, now),
+        root::Request::Account(request) => {
+            // Configuration is parsed whole; inactive account components receive no requests.
+            if let Some(accounts) = &mut engine.accounts {
+                accounts.request(request);
+            }
+        }
         root::Request::Busy { event } => {
             if let Some(drain) = &mut engine.drain {
                 drain.busy.push(event);
@@ -181,12 +187,7 @@ pub(super) fn system(engine: &mut Engine, number: u16) -> &mut crate::system::Sy
 
 fn immediate(engine: &mut Engine, now: core::Now) {
     match now {
-        // Configuration is parsed whole; inactive account components receive no requests.
-        core::Now::Account(request) => {
-            if let Some(accounts) = &mut engine.accounts {
-                accounts.request(request);
-            }
-        }
+        core::Now::Account(_) => unreachable!("accounts use the accounts port"),
         value @ (core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. }) => {
             if let Some(clients) = &mut engine.clients {
                 let event = clients::immediate(value, &mut engine.admission).expect("immediate client output");

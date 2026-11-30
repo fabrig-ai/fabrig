@@ -126,11 +126,11 @@ impl ClientPeer {
     pub fn immediate(value: &core::Now) -> bool {
         match value {
             core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. } => true,
+            core::Now::Account(_) => unreachable!("accounts use the accounts port"),
             core::Now::Host(_)
             | core::Now::EffectAnswer { .. }
             | core::Now::Read { .. }
             | core::Now::SettledCallRefused { .. }
-            | core::Now::Account(_)
             | core::Now::NotesIndexed { .. }
             | core::Now::NotesRecalled { .. }
             | core::Now::NotesRefused { .. }

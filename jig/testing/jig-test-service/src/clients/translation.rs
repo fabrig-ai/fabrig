@@ -40,10 +40,10 @@ pub(crate) fn immediate(now: core::Now, admission: &mut Option<Token>) -> Option
         core::Now::RunText { watcher, turn, from, to, text, cut, call, writing } => {
             Some(kit::Event::RunText { watcher, turn, from, to, text, cut, call, writing })
         }
+        core::Now::Account(..) => unreachable!("accounts use the accounts port"),
         core::Now::EffectAnswer { .. }
         | core::Now::Read { .. }
         | core::Now::SettledCallRefused { .. }
-        | core::Now::Account(..)
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }
         | core::Now::NotesRefused { .. }

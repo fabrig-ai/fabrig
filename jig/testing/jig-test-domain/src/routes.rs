@@ -82,12 +82,14 @@ fn route_engine_outputs(
                 application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
                 application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
             },
+            Out::Now(Peer::Account(request)) => domain.now.push(crate::Request::Account(request)),
             Out::Now(Peer::Host(channel, down)) => {
                 domain.journal.now(crate::link::delivery(channel, down, false)).expect("uncapped host delivery door");
             }
             Out::Held(Peer::Host(channel, down)) => hold(decision, crate::link::delivery(channel, down, true)),
             Out::Held(Peer::Resume(resume)) => hold(decision, Delivery::Resume(resume)),
-            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
+            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_))
+            | Out::Held(Peer::Application(_) | Peer::Account(_)) => {
                 unreachable!("engine peers use their declared durability class")
             }
             Out::Ask(
@@ -179,6 +181,7 @@ fn route_core_ask(domain: &mut Domain, ask: core::Ask) {
 
 fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
     match now {
+        core::Now::Account(_) => unreachable!("accounts use the accounts port"),
         core::Now::NoteBusy { to, .. } => crate::stopping::call(to, work),
         core::Now::RequestRefused { .. } | core::Now::DropAssignment { .. } | core::Now::RestoreRefused => {}
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("work belongs to the hosts' port"),
@@ -191,7 +194,6 @@ fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
         | core::Now::Read { .. }
         | core::Now::SignInRefused { .. }
         | core::Now::WatchRefused { .. }
-        | core::Now::Account(_)
         | core::Now::RunText { .. }
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }

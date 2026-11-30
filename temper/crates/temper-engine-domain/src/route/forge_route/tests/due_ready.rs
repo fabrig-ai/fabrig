@@ -449,7 +449,10 @@ fn a_step_begun_before_readiness_does_not_hold_forming_once_ready() {
     super::judge_trains(&mut domain, &env);
     assert!(domain.forge.landing_of(7).is_none(), "change 8 is settling into the train");
     // A second wake reaches the same step before its readiness read completes.
-    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task: 8 }));
+    crate::route::forge_up(
+        &mut domain,
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Wake { task: 8 }),
+    );
     // The Ready answer accompanies the row written by the first decision, which leaves the cohort.
     row.change.state = change::State::Ready { head: super::SHA1, ready_since: env.wall };
     row.settling = false;

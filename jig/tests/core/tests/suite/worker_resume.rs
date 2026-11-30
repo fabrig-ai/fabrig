@@ -67,7 +67,7 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
             ..Setup::default()
         });
         world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget, next: None }));
-        world.send(root::Event::Core(core::Event::Account(accounts::Event::Component(
+        world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
             accounts::FromComponent::Granted {
                 form: Form::Credential(Scheme::Bearer),
                 account: 1,

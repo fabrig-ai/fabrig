@@ -122,6 +122,7 @@ fn event_in(
             held(decision, Output::Core(core::Held::PublicRead { reply, answer: core::PublicAnswer::Busy }));
         }
         Event::Core(event) => work.push(Work::Core(event)),
+        Event::Engine(input) => work.push(Work::Engine(input)),
         Event::Infrastructure(event) => work.push(Work::Infrastructure(event)),
         Event::Observability(event) => work.push(Work::Observability(event)),
         Event::Host { channel, input } => work.push(Work::Engine(In::Host(channel, input))),
@@ -192,11 +193,10 @@ fn event_in(
                 None => core::EffectOrigin::Call { to, key, deadline },
             };
             work.push(Work::Infrastructure(infrastructure::Event::StageEffect { owner, effect }));
-            work.push(Work::Core(core::Event::EffectStart {
-                owner,
-                connector: jig_ops_domain_connectors::number(Connector::Infrastructure),
-                origin,
-            }));
+            work.push(Work::Engine(In::Connector(
+                jig::Connector(jig_ops_domain_connectors::number(Connector::Infrastructure)),
+                jig::Up::Effects(jig::effects::Up::Start { owner, origin }),
+            )));
         }
         Event::Timer(timer) => {
             let mut out = Queue::uncapped();
@@ -255,12 +255,14 @@ fn engine_out(
                     domain.journal.stop();
                 }
             },
+            Out::Now(Peer::Account(request)) => now(domain, Output::Account(request)),
             Out::Now(Peer::Host(channel, down)) => {
                 let output = crate::link::delivery(domain, env, channel, down);
                 now(domain, output);
             }
             Out::Held(Peer::Host(channel, down)) => held(decision, crate::link::delivery(domain, env, channel, down)),
-            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Application(_)) => {
+            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_))
+            | Out::Held(Peer::Application(_) | Peer::Account(_)) => {
                 unreachable!("engine port output mark")
             }
             Out::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
@@ -482,6 +484,7 @@ fn observability_out(
 
 fn core_now(domain: &mut Domain, value: core::Now) {
     match value {
+        core::Now::Account(_) => unreachable!("accounts use the accounts port"),
         core::Now::RequestRefused { .. } | core::Now::BriefFailed { .. } | core::Now::DropAssignment { .. } => {}
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host work crosses the engine port"),
         core::Now::RestoreRefused => {
@@ -493,7 +496,6 @@ fn core_now(domain: &mut Domain, value: core::Now) {
         | core::Now::SettledCallRefused { .. }
         | core::Now::SignInRefused { .. }
         | core::Now::WatchRefused { .. }
-        | core::Now::Account(_)
         | core::Now::RunText { .. }
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }

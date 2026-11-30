@@ -651,6 +651,7 @@ impl Bytes {
                 self.event(clients::Event::Application(FromApplication::Read { reply, family, record: Some(record) }));
             }
             root::Output::IncidentAssociationRefused { .. }
+            | root::Output::Account(_)
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
             | root::Output::CoreLoad(_)

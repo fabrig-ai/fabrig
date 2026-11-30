@@ -210,6 +210,7 @@ pub enum Delivery {
     Held(root::Delivery),
     /// A root observation that decides nothing.
     Now(core::Now),
+    Account(accounts::Request),
     Staged(jig_domain_contract::requests::Ask),
     /// A connector retains this event until a later engine can take it.
     Busy(Box<root::Event>),
@@ -558,6 +559,7 @@ impl Application for Testing {
 
                 root::Request::Staged(ask) => Output::Deliver(Delivery::Staged(ask)),
                 root::Request::Now(now) => Output::Deliver(Delivery::Now(now)),
+                root::Request::Account(request) => Output::Deliver(Delivery::Account(request)),
                 root::Request::Busy { event } => Output::Deliver(Delivery::Busy(event)),
                 root::Request::Stop => Output::Stop,
             });
@@ -615,10 +617,10 @@ impl Application for Testing {
                     .into_iter()
                     .map(Input::Event)
                     .collect(),
-                Delivery::Now(core::Now::Account(accounts::Request::Component(request))) => {
+                Delivery::Account(accounts::Request::Component(request)) => {
                     peers::account(request, Duration::from_secs(60))
                         .into_iter()
-                        .map(|event| Input::Event(root::Event::Core(event)))
+                        .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event))))
                         .collect()
                 }
                 Delivery::Start { phase, out } => {
@@ -629,7 +631,10 @@ impl Application for Testing {
                     peers.busy_events.push(format!("{event:?}"));
                     Vec::new()
                 }
-                Delivery::Now(_) => Vec::new(),
+                Delivery::Now(_) | Delivery::Account(accounts::Request::Signing(_) | accounts::Request::Closed) => {
+                    Vec::new()
+                }
+                Delivery::Account(_) => unreachable!("the accounts port sends only component requests"),
                 Delivery::Held(_) => unreachable!("held handled above"),
             });
         };
@@ -762,7 +767,7 @@ impl Application for Testing {
                 events.extend(
                     peers::account(accounts::ToComponent::Want { account: 1 }, Duration::from_secs(60))
                         .into_iter()
-                        .map(|event| Input::Event(root::Event::Core(event))),
+                        .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event)))),
                 );
             }
             for mut event in peers.peers.tick(store, Time::from_nanos(clock.now)) {

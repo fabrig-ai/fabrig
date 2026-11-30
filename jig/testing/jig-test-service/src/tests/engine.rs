@@ -1029,7 +1029,7 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
     driven.commits = skein_lib::Queue::uncapped();
     let engine = fixtures::engine(&mut driven.service);
     // This peer supplies its records directly at the root's worker boundary.
-    engine.events.push(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Want)));
+    engine.events.push(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Want)));
     engine.events.push(root::Event::Link {
         channel: PASS_CHANNEL,
         link: root::link::Event::Hello {

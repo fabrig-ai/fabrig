@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 /// Answer the scripted account component's shared request vocabulary.
 #[must_use]
-pub fn account(request: accounts::ToComponent, valid: Duration) -> Option<core::Event> {
+pub fn account(request: accounts::ToComponent, valid: Duration) -> Option<accounts::Event> {
     let answer = match request {
         accounts::ToComponent::Want { account } => {
             accounts::FromComponent::Granted { form: Form::Credential(Scheme::Bearer), account, generation: 1, valid }
@@ -17,7 +17,7 @@ pub fn account(request: accounts::ToComponent, valid: Duration) -> Option<core::
         accounts::ToComponent::Close => accounts::FromComponent::Closed,
         accounts::ToComponent::Rejected { .. } | accounts::ToComponent::Release { .. } => return None,
     };
-    Some(core::Event::Account(accounts::Event::Component(answer)))
+    Some(accounts::Event::Component(answer))
 }
 
 /// Build a settled call from a rendered host answer for the application's root.

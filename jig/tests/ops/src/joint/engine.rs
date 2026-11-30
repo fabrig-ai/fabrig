@@ -303,6 +303,7 @@ impl Application for OpsApplication {
             | root::Output::Store(_)
             | root::Output::Core(_)
             | root::Output::Now(_)
+            | root::Output::Account(_)
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)
             | root::Output::Read { .. }
@@ -320,6 +321,7 @@ impl Application for OpsApplication {
             return Ok(Vec::new());
         }
         let client_owned = match &delivery {
+            root::Output::Now(core::Now::Account(_)) => unreachable!("accounts use the accounts port"),
             root::Output::Core(
                 core::Held::PeopleReply { .. }
                 | core::Held::Read { .. }
@@ -378,7 +380,6 @@ impl Application for OpsApplication {
                 | core::Now::EffectAnswer { .. }
                 | core::Now::Read { .. }
                 | core::Now::SettledCallRefused { .. }
-                | core::Now::Account(_)
                 | core::Now::NotesIndexed { .. }
                 | core::Now::NotesRecalled { .. }
                 | core::Now::NotesRefused { .. }
@@ -392,6 +393,7 @@ impl Application for OpsApplication {
                 | core::Now::RestoreRefused,
             )
             | root::Output::IncidentAssociationRefused { .. }
+            | root::Output::Account(_)
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
             | root::Output::CoreLoad(_)

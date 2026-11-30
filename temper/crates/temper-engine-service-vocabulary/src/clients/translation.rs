@@ -57,17 +57,15 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         core::Event::Unwatch { watcher } => root::PartyInput::Unwatch { watcher },
         core::Event::Delivered { watcher } => root::PartyInput::Delivered { watcher },
         core::Event::StreamDelivered { watcher } => root::PartyInput::StreamDelivered { watcher },
+        core::Event::Account(..) => unreachable!("accounts use the accounts port"),
         core::Event::MoveRecipes { .. }
         | core::Event::ProjectCharters(_)
         | core::Event::SettingsCommit { .. }
         | core::Event::SubscribeTopic { .. }
         | core::Event::Settling
         | core::Event::Stopping
-        | core::Event::Waits { .. }
-        | core::Event::Marked { .. }
         | core::Event::PublicDurable { .. }
         | core::Event::ApplicationPart { .. }
-        | core::Event::ProjectionSettled { .. }
         | core::Event::EffectStart { .. }
         | core::Event::EffectDeadline
         | core::Event::RunCall { .. }
@@ -82,7 +80,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::People(..)
         | core::Event::Fleet(..)
         | core::Event::NamedAnswer { .. }
-        | core::Event::Account(..)
         | core::Event::View(..)
         | core::Event::Notes(..)
         | core::Event::Read { reader: core::reads::Reader::Run { .. }, .. } => return Err(Box::new(kit::Event::Abort)),

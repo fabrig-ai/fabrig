@@ -91,7 +91,7 @@ fn add_key(world: &mut World, signed: u64) {
     }));
 }
 fn again(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Account(accounts::Event::Change {
+    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Change {
         request: Token::new(90),
         holder: accounts::Holder::Party(OWNER),
         change: accounts::Change::ReadLists { provider: PROVIDER },
@@ -382,7 +382,7 @@ fn a_restart_keeps_both_records_or_neither() {
         assert_eq!(world.domain.accounts().list(ACCOUNT).is_some(), committed);
         let count = world.list_reads.len();
         host(&mut world);
-        world.send(root::Event::Core(core::Event::Account(accounts::Event::Component(
+        world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
             accounts::FromComponent::Granted {
                 account: SOURCE,
                 generation: 2,

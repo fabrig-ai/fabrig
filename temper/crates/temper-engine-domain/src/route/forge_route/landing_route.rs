@@ -6,6 +6,7 @@ use super::{
     append, authority, effect_access, forge, forge_change, landing, resource_name, tasks,
 };
 use forge::LandingHeadTrailers as HeadTrailers;
+use jig_domain_contract::{Up, procedures};
 use temper_engine_domain_translate::prepare;
 
 fn changes(domain: &Domain, env: &Env<Limits>, task: u64) -> Box<[u64]> {
@@ -80,7 +81,7 @@ impl Unavailable {
 
 pub(super) fn wake_member(domain: &mut Domain, change: u64) {
     if let Some(task) = domain.forge.landing_of(change) {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
     }
 }
 
@@ -113,7 +114,7 @@ pub(super) fn lifecycle_saved(domain: &mut Domain, task: &tasks::TaskRecord) {
             None => ended,
         };
         if affected {
-            domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task: owner }));
+            crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task: owner }));
         }
     }
 }
@@ -640,7 +641,7 @@ pub(super) fn landing_decision(
     head_trailers: &[HeadTrailers],
 ) {
     let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
         return;
     };
     if connector != domain.config.forge_connector || code != LANDING_CODE {
@@ -709,14 +710,14 @@ pub(super) fn landing_decision(
     if let landing::Decision::Finish | landing::Decision::Cancel | landing::Decision::End(_) = choice {
         wake_train_ready(domain, env, task);
     } else if wake {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
     }
 }
 
 // A landing ends for its train alone (domain/landing.md, 4.2, and domain/landing-turn.md, 2).
 fn wake_train_ready(domain: &mut Domain, env: &Env<Limits>, task: u64) {
     for change in domain.forge.waiting_after_landing(task, env.limits.forge.changes) {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task: change }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task: change }));
     }
 }
 

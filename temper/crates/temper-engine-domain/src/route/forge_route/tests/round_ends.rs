@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{Domain, Limits, Work, route::forge_route as route};
 use jig_domain_authority as authority;
-use jig_domain_contract::{Ask, Up, effects, ops, procedures};
+use jig_domain_contract::{Ask, Up, effects, ops, procedures, requests};
 use jig_domain_core as core;
 use jig_domain_core::engine::{In, Out};
 use jig_domain_people as people;
@@ -546,12 +546,12 @@ impl Round {
                 Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. })) => {
                     drop(super::super::step_engine(&mut self.domain, &self.env, In::Connector(connector, up)));
                 }
-                Work::Core(jig_domain_core::Event::EffectStart { owner, .. }) => {
+                Work::Connector(_, Up::Effects(effects::Up::Start { owner, .. })) => {
                     started = true;
                     assert!(self.domain.forge_effects.remove(&owner).is_some());
                     self.take_step();
                 }
-                Work::Tasks(tasks::Event::WakeProcedure { task }) => {
+                Work::Connector(_, Up::Procedures(procedures::Up::Wake { task })) => {
                     if task == self.task {
                         self.wake();
                     }
@@ -597,7 +597,7 @@ impl Round {
                 Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. })) => {
                     drop(super::super::step_engine(&mut self.domain, &self.env, In::Connector(connector, up)));
                 }
-                Work::Tasks(tasks::Event::WakeProcedure { task }) if task == self.task => self.wake(),
+                Work::Connector(_, Up::Procedures(procedures::Up::Wake { task })) if task == self.task => self.wake(),
                 other => panic!("unexpected handoff {other:?}"),
             }
         }
@@ -713,8 +713,8 @@ impl Round {
                 Work::Forge(event) => {
                     self.send(event);
                 }
-                Work::Core(jig_domain_core::Event::Marked { .. }) => {}
-                Work::Tasks(tasks::Event::WakeProcedure { task }) if task == self.task => {
+                Work::Connector(_, Up::Requests(requests::Up::Marked { .. })) => {}
+                Work::Connector(_, Up::Procedures(procedures::Up::Wake { task })) if task == self.task => {
                     woken = true;
                     self.wake();
                 }
@@ -774,7 +774,7 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
     let result = r.core_requests(core::Event::Act {
         act: Box::new(ops::Act::one(
             ops::Actor::Party { reply: ReplyTo::new(AMEND), sign_in: OWNER_SIGN_IN, key: [1; 16] },
-            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            requests::ApplicationScope::Project(PROJECT),
             ops::Op::Amend {
                 task: r.task,
                 revision: 0,
@@ -822,12 +822,13 @@ fn a_landings_merge_is_refused_while_its_dependency_is_pending() {
     put_landing_after(&mut r, dependency);
     r.forward_handoff(policy::Decision::Merge { member: 0, candidate: GREEN });
 
-    let Some(Work::Core(start @ core::Event::EffectStart { owner, .. })) = r.domain.work.pop() else {
+    let Some(Work::Connector(connector, start @ Up::Effects(effects::Up::Start { owner, .. }))) = r.domain.work.pop()
+    else {
         panic!("the landing asks to merge despite being kept: {:?}", r.domain.work)
     };
     let mut decision = crate::Decision::decide(&mut r.domain.journal, &r.env.limits.journal);
-    let describe = r.core_requests(start);
-    crate::route::route_core_requests(&mut r.domain, &r.env, &mut decision, describe);
+    let describe = crate::engine::step(&mut r.domain.engine, &r.env, In::Connector(connector, start));
+    crate::route::route_engine_requests(&mut r.domain, &r.env, &mut decision, describe);
     let Some(Work::Connector(number, described @ Up::Effects(effects::Up::Described { .. }))) = r.domain.work.pop()
     else {
         panic!("the landing describes its merge: {:?}", r.domain.work)
@@ -939,7 +940,7 @@ fn a_key_read_finishing_after_its_step_was_taken_wakes_the_landing() {
     r.route(out);
     let mut woken = false;
     while let Some(work) = r.domain.work.pop() {
-        if let Work::Tasks(tasks::Event::WakeProcedure { task }) = work {
+        if let Work::Connector(_, Up::Procedures(procedures::Up::Wake { task })) = work {
             assert_eq!(task, r.task);
             woken = true;
             r.wake();

@@ -179,9 +179,8 @@ impl Harness {
                 ask: core::Ask::Catalogue { .. } | core::Ask::Workers(_) | core::Ask::Providers(_),
                 ..
             }) => {}
-            Out::Core(core::Request::Now(now)) => {
+            Out::Now(Peer::Account(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");
-                assert!(matches!(*now, core::Now::Account(_)));
             }
             Out::Core(core::Request::Held(held)) => {
                 let core::Held::NeedArrived { party, project, task, needs } = *held else {

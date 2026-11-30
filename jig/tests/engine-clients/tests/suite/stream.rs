@@ -247,7 +247,8 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
     use jig_domain_accounts as accounts;
     use jig_domain_people as people;
     use skein_lib::{ReplyTo, Token};
-    let (mut core, env, sign_in) = fixtures::signed_small_core();
+    let (mut engine, env, sign_in) = fixtures::signed_small_engine();
+    let core = engine.core_mut();
     let party = core.people.person(sign_in, env.now, env.wall).expect("signed party");
     core.accounts = accounts::Domain::new(
         &env.limits.accounts,
@@ -266,14 +267,17 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
             }]),
         },
     );
-    drop(core::step(&mut core, &env, core::Event::Account(accounts::Event::Want)));
+    let mut out = skein_lib::Queue::uncapped();
+    core::engine::step(&mut engine, &env, core::engine::In::Account(accounts::Event::Want), &mut out);
+    drop(out);
+    let core = engine.core_mut();
     let mut peer = Peer::signed_in(&fixtures::settings(), sign_in);
     let stream = peer.open_stream();
     let subject = w::Subject::Terminal(w::SubjectTerminal { terminal: 7 });
     let (_, event) = peer.request_watch_event(stream, &subject);
     let core::Event::Watch { watcher, .. } = &event else { panic!("terminal watch") };
     let watcher = *watcher;
-    let mut out = core::step(&mut core, &env, event);
+    let mut out = core::step(core, &env, event);
     while let Some(request) = out.pop() {
         if let core::Request::Held(held) = request
             && let core::Held::Delivery { document, .. } = *held
@@ -284,7 +288,7 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
     }
     assert_eq!(core.accounts.terminal_count(party), 1);
     while let Some(event) = peer.take_core() {
-        drop(core::step(&mut core, &env, event));
+        drop(core::step(core, &env, event));
     }
     let ask = |key, change| core::Event::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
@@ -296,7 +300,7 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
         models: Box::new([]),
     };
     let mut out = core::step(
-        &mut core,
+        core,
         &env,
         ask(41, people::AccountChange::LoginProgram { provider: 1, name: b"work".as_slice().into() }),
     );
@@ -308,7 +312,7 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
         if matches!(&event, core::Event::Unwatch { watcher: found } if *found == watcher) {
             unwatch = true;
         }
-        drop(core::step(&mut core, &env, event));
+        drop(core::step(core, &env, event));
     }
     assert!(unwatch, "stream loss reaches the core even with a delivery outstanding");
     assert_eq!(core.accounts.terminal_count(party), 0);
@@ -318,7 +322,7 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
         Some(accounts::LentEnd { number: 1, end: accounts::LoginEnd::NotFinished { exit: None } })
     );
     out = core::step(
-        &mut core,
+        core,
         &env,
         ask(42, people::AccountChange::LoginEnded { number: 1, exit: people::LoginExit::Exited { code: 0 } }),
     );

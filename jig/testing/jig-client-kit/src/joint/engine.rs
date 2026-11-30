@@ -235,10 +235,10 @@ pub fn now_event(now: core::Now) -> Option<Event> {
         core::Now::RunText { watcher, turn, from, to, text, cut, call, writing } => {
             Event::RunText { watcher, turn, from, to, text, cut, call, writing }
         }
+        core::Now::Account(_) => unreachable!("accounts use the accounts port"),
         core::Now::EffectAnswer { .. }
         | core::Now::Read { .. }
         | core::Now::SettledCallRefused { .. }
-        | core::Now::Account(_)
         | core::Now::NotesIndexed { .. }
         | core::Now::NotesRecalled { .. }
         | core::Now::NotesRefused { .. }

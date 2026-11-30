@@ -732,9 +732,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::Account(event) => route_account(core, env, work, event),
         Event::View(event) => route_view(core, env, event),
         Event::Notes(event) => route_notes(core, env, work, event),
-        Event::Waits { connector, task, waits } => crate::runs::waits::report(core, env, connector, task, waits),
-        Event::Marked { connector, subjects } => view::routes::marked(core, connector, subjects),
-        Event::ProjectionSettled { goal, connector } => children::route_projection_settled(core, goal, connector),
     }
 }
 

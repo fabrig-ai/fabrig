@@ -1,6 +1,7 @@
 //! A landing's end wakes its train alone (domain/landing.md, 4.2, and domain/landing-turn.md, 2).
 use super::super::{Work, forge, landing, landing_route, tasks};
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, procedures};
 use skein_lib::List;
 
 const STUCK: landing::Stuck = landing::Stuck::Train { landing: 41 };
@@ -39,7 +40,7 @@ fn ending_wakes(choice: landing::Decision) {
     let mut wakes = List::uncapped();
     let mut cancel = None;
     while let Some(work) = domain.work.pop() {
-        if let Work::Tasks(tasks::Event::WakeProcedure { task }) = work {
+        if let Work::Connector(_, Up::Procedures(procedures::Up::Wake { task })) = work {
             wakes.push(task).unwrap();
         } else if let Work::Tasks(event @ tasks::Event::Cancel { .. }) = work {
             assert!(cancel.replace(event).is_none(), "one cancellation");
