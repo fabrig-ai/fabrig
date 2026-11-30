@@ -167,7 +167,6 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         | Event::RunText { .. }
         | Event::RunGuides { .. }
         | Event::Tasks(_)
-        | Event::ConnectorRepair { .. }
         | Event::Account(_)
         | Event::View(_)
         | Event::Notes(_)

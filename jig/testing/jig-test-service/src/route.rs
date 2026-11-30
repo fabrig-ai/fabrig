@@ -51,6 +51,7 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
             | ApplicationOut::Numbered { .. }
             | ApplicationOut::Start { .. }
             | ApplicationOut::Refused { .. }
+            | ApplicationOut::RequestRefused { .. }
             | ApplicationOut::BriefFailed { .. }
             | ApplicationOut::RestoreRefused
             | ApplicationOut::Workers(_)
@@ -218,6 +219,7 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
         | ApplicationOut::Numbered { .. }
         | ApplicationOut::Start { .. }
         | ApplicationOut::Refused { .. }
+        | ApplicationOut::RequestRefused { .. }
         | ApplicationOut::BriefFailed { .. }
         | ApplicationOut::RestoreRefused
         | ApplicationOut::Workers(_)
@@ -270,10 +272,9 @@ fn immediate(engine: &mut Engine, now: core::Now) {
         }
         core::Now::NoteBusy { key, .. } | core::Now::SettledCallRefused { key, .. } => engine.tools.forget(key),
         core::Now::Application(_) => unreachable!("application reports cross the port"),
-        core::Now::RequestRefused { .. }
-        | core::Now::DropAssignment { .. }
-        | core::Now::Host(_)
-        | core::Now::PartBusy { .. } => stop::invalid_restore(engine),
+        core::Now::DropAssignment { .. } | core::Now::Host(_) | core::Now::PartBusy { .. } => {
+            stop::invalid_restore(engine)
+        }
     }
 }
 

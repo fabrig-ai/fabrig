@@ -361,22 +361,25 @@ fn create_landing(
         entries: Box::new([]),
     };
     domain.forge_forming = Some((number, None));
-    domain.work.push(Work::Core(jig_domain_core::Event::ConnectorRepair {
-        seed: Box::new(seed),
-        executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: LANDING_CODE },
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: words.into_boxed(),
-            parameters: Box::new([
-                tasks::Parameter::Number { name: 1, value: u64::from(project) },
-                tasks::Parameter::Number { name: 2, value: task },
-            ]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-        holdings: holdings.into_boxed(),
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Repair(Box::new(procedures::Repair {
+            seed,
+            executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: LANDING_CODE },
+            spec: tasks::Spec {
+                job: None,
+                asks: false,
+                words: words.into_boxed(),
+                parameters: Box::new([
+                    tasks::Parameter::Number { name: 1, value: u64::from(project) },
+                    tasks::Parameter::Number { name: 2, value: task },
+                ]),
+                inputs: Box::new([]),
+            },
+            contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
+            holdings: holdings.into_boxed(),
+        })),
+    );
     domain.work.push(Work::LandingAdmission { row, names: names.into_boxed() });
     true
 }
@@ -664,11 +667,16 @@ pub(super) fn landing_decision(
             } else {
                 Box::new([])
             };
-            domain.work.push(Work::Tasks(tasks::Event::Cancel {
-                reply_to: super::super::internal(u64::MAX),
-                by: tasks::Party::Deployment { project: domain.forge.landing(task).expect("landing").landing.project },
-                operation: tasks::Cancel { task, reason, grace: None, message: None },
-            }));
+            crate::route::forge_procedure(
+                domain,
+                procedures::Up::Control {
+                    reply: super::super::internal(u64::MAX),
+                    by: tasks::Party::Deployment {
+                        project: domain.forge.landing(task).expect("landing").landing.project,
+                    },
+                    control: procedures::Control::Cancel(tasks::Cancel { task, reason, grace: None, message: None }),
+                },
+            );
             (waiting, false)
         }
         landing::Decision::Prepare { .. } => {

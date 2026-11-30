@@ -6,7 +6,7 @@ use crate::boundary::Work;
 use crate::{BriefBody, BriefKind, Decision, Domain, ForgeBriefKind, Limits};
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
-use jig_domain_contract::{Ask, Connector, Up, parts};
+use jig_domain_contract::{Ask, Connector, Up, parts, procedures};
 use jig_domain_core as core;
 use jig_domain_core::engine::{In, Out, Peer, store};
 use jig_domain_tasks as tasks;
@@ -318,9 +318,14 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     assert_eq!(row.delegate, None);
     assert_eq!(row.delegate_status, change::Status::Failed);
     assert_eq!(row.producer_failure.as_deref(), Some(FAILURE));
-    let Some(Work::Tasks(tasks::Event::Cancel { by, operation, .. })) = domain.work.pop() else {
+    let Some(Work::Connector(
+        connector,
+        Up::Procedures(procedures::Up::Control { by, control: procedures::Control::Cancel(operation), .. }),
+    )) = domain.work.pop()
+    else {
         panic!("release must cancel the restored job before the change steps")
     };
+    assert_eq!(connector.0, domain.config.forge_connector);
     assert_eq!(by, tasks::Party::Task(change_task));
     assert_eq!(operation.task, child_number);
     assert_eq!(operation.reason.as_ref(), b"its change was released");

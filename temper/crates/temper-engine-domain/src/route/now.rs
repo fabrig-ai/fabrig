@@ -9,9 +9,6 @@ use jig_domain_tasks as tasks;
 
 pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, now: core::Now) {
     match now {
-        core::Now::RequestRefused { request, problem } => {
-            let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
-        }
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host continuations belong to the engine"),
         core::Now::SettledCallRefused { to, tool, .. } => {
             super::host_route::refused(&env.limits, decision, to, tool);

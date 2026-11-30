@@ -1,5 +1,10 @@
 //! Removal cancels procedure tasks through their existing control path
 //! (temper/docs/design/domain/forge/adoption-connection.md, 1).
+use jig_domain_contract::{Connector, Up, procedures};
+use jig_domain_core::{
+    self as core,
+    engine::{In, Out},
+};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
@@ -83,19 +88,29 @@ fn a_removed_changes_cancel_ends_its_procedure_even_while_held() {
         });
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
         crate::route::forge_route::outputs(&mut domain, &env, &mut decision, &mut forge_out);
-        let Some(crate::Work::Tasks(control)) = domain.work.pop() else { panic!("task cancel routed") };
+        let Some(crate::Work::Connector(
+            connector,
+            up @ Up::Procedures(procedures::Up::Control { control: procedures::Control::Cancel(_), .. }),
+        )) = domain.work.pop()
+        else {
+            panic!("task cancel routed")
+        };
+        assert_eq!(connector, Connector(domain.config.forge_connector));
         assert!(domain.work.is_empty());
-        for event in [control, tasks::Event::EffectsSettled { task }, tasks::Event::Settled { task }] {
-            tasks::step(&mut domain.engine.core_mut().tasks, &task_env, event, &mut out);
-        }
         let mut cancelled = false;
-        while let Some(request) = out.pop() {
-            if let tasks::Request::Save { record: tasks::Stored::Ended(row) } = request {
-                assert_eq!(row.number, task);
-                let tasks::Phase::Ended(tasks::Ending::Cancelled { .. }) = row.phase else {
-                    panic!("cancel ends the procedure as cancelled");
-                };
-                cancelled = true;
+        for input in [
+            In::Connector(connector, up),
+            In::Core(core::Event::Tasks(tasks::Event::EffectsSettled { task })),
+            In::Core(core::Event::Tasks(tasks::Event::Settled { task })),
+        ] {
+            for output in &crate::engine::step(&mut domain.engine, &env, input) {
+                if let Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ended(row)))) = output {
+                    assert_eq!(row.number, task);
+                    let tasks::Phase::Ended(tasks::Ending::Cancelled { .. }) = row.phase else {
+                        panic!("cancel ends the procedure as cancelled");
+                    };
+                    cancelled = true;
+                }
             }
         }
         assert!(cancelled, "cancel follows the task's settlement to its terminal");

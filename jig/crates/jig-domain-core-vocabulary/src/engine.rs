@@ -46,6 +46,7 @@ impl In {
                     | topics::Up::Unsubscribe { .. }
                     | topics::Up::Notice { .. },
                 )
+                | Up::Procedures(procedures::Up::Control { .. } | procedures::Up::Make { .. })
                 | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => true,
                 Up::Resources(up) => match up {
                     resources::Up::Resource { .. }
@@ -87,7 +88,10 @@ impl In {
                     | parts::Up::Failed { .. },
                 )
                 | Up::Procedures(
-                    procedures::Up::Step { .. } | procedures::Up::Waits { .. } | procedures::Up::Wake { .. },
+                    procedures::Up::Step { .. }
+                    | procedures::Up::Waits { .. }
+                    | procedures::Up::Wake { .. }
+                    | procedures::Up::Repair(_),
                 )
                 | Up::Projections(projections::Up::Settled { .. } | projections::Up::Outbox { .. })
                 | Up::Settings(

@@ -135,8 +135,7 @@ impl ClientPeer {
             | core::Now::Application(_)
             | core::Now::NoteBusy { .. }
             | core::Now::DropAssignment { .. }
-            | core::Now::PartBusy { .. }
-            | core::Now::RequestRefused { .. } => false,
+            | core::Now::PartBusy { .. } => false,
         }
     }
 }

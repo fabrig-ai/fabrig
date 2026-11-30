@@ -103,6 +103,11 @@ pub enum Out {
         phase: Phase,
         failure: Failure,
     },
+    /// A task request was refused and has no retained host payload.
+    RequestRefused {
+        request: Token,
+        problem: ops::Problem,
+    },
     /// A new project; the root holds this notification until the decision commits.
     ProjectMade {
         project: u32,

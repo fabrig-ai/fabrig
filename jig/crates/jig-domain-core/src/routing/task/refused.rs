@@ -1,7 +1,6 @@
 //! Refused task continuations and their party or named-call answers
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::vocabulary::connector_ask;
 use crate::{
     CallPart, Core, Limits, Now, PersonProposalRoute, PersonTaskRoute, Request, RoutedCall,
     routing::{
@@ -11,6 +10,7 @@ use crate::{
         run::calls::call_decision,
     },
 };
+use crate::{engine::application, vocabulary::connector_ask};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract as contract;
@@ -76,7 +76,7 @@ pub(crate) fn refused(
         }
         return;
     }
-    out.push(Request::Now(Box::new(Now::RequestRefused { request: token, problem })));
+    out.push(Request::Now(Box::new(Now::Application(application::Out::RequestRefused { request: token, problem }))));
 }
 
 /// A priced terminal declined by tasks becomes an unpriced invalid ending.
@@ -188,7 +188,10 @@ fn refuse_flight(
             answer_refused(core, env, task, attempt, problem, pending);
         }
         Flight::Internal(Internal::Admission) => {
-            out.push(Request::Now(Box::new(Now::RequestRefused { request: token, problem })));
+            out.push(Request::Now(Box::new(Now::Application(application::Out::RequestRefused {
+                request: token,
+                problem,
+            }))));
         }
         Flight::Party { .. }
         | Flight::PartyPart { .. }

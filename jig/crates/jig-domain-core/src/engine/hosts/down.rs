@@ -134,8 +134,7 @@ pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Que
             link.jobs.remove(&task);
             out.push(Out::Core(Request::Now(value)));
         }
-        Now::RequestRefused { .. }
-        | Now::Read { .. }
+        Now::Read { .. }
         | Now::EffectAnswer { .. }
         | Now::SettledCallRefused { .. }
         | Now::SignInRefused { .. }

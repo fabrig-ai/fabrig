@@ -2,7 +2,7 @@
 use crate::{Domain, Limits, TryAnswer, boundary::Work};
 use alloc::boxed::Box;
 use jig_domain_accounts::{Holder, State as AccountState};
-use jig_domain_contract::{Up, requests};
+use jig_domain_contract::{Up, procedures, requests};
 use jig_domain_core as core;
 use jig_domain_core::documents::{TaskRunWait, TaskSourceState, TaskWaitWhy};
 use jig_domain_core::engine::{In as EngineIn, application};
@@ -251,11 +251,19 @@ pub(crate) fn restarted(domain: &mut Domain) {
 }
 
 fn cancel(domain: &mut Domain, task: u64) {
-    domain.work.push(Work::Tasks(tasks::Event::Cancel {
-        reply_to: super::internal(u64::MAX),
-        by: tasks::Party::Deployment { project: 0 },
-        operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Control {
+            reply: super::internal(u64::MAX),
+            by: tasks::Party::Deployment { project: 0 },
+            control: procedures::Control::Cancel(tasks::Cancel {
+                task,
+                reason: Box::new([]),
+                grace: None,
+                message: None,
+            }),
+        },
+    );
 }
 
 #[cfg(test)]

@@ -30,7 +30,6 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::NoteBusy { .. }
                 | Now::DropAssignment { .. }
                 | Now::PartBusy { .. }
-                | Now::RequestRefused { .. }
                 | Now::Application(_) => {}
             },
             Request::Write(..) | Request::Ask { .. } | Request::Held(..) => {}

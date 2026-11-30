@@ -2,6 +2,7 @@
 //! (domain/engine/vocabulary.md, section 1.4; domain/authority.md, section 9).
 
 use jig_domain_authority as authority;
+use jig_domain_contract::procedures::{CarvePool, OpenPeriod};
 use jig_domain_tasks as tasks;
 use skein_lib::ReplyTo;
 
@@ -20,6 +21,19 @@ impl Core {
     /// goal starts; both requests join the same decision as the goal.
     #[must_use]
     pub fn open_person_pool(&mut self, project: u32, person: u64) -> (Option<tasks::Event>, Option<tasks::Event>) {
+        let (period, pool) = self.person_pool_opens(project, person);
+        let period = match period {
+            Some(open) => Some(open_period(open)),
+            None => None,
+        };
+        let pool = match pool {
+            Some(open) => Some(carve_pool(open)),
+            None => None,
+        };
+        (period, pool)
+    }
+
+    pub(crate) fn person_pool_opens(&mut self, project: u32, person: u64) -> (Option<OpenPeriod>, Option<CarvePool>) {
         let period = tasks::Funder::Period { project, period: self.period(project) };
         let open_period = if self.tasks.funding(period).is_none() {
             let budget = if project == jig_domain_people::DEPLOYMENT {
@@ -30,7 +44,7 @@ impl Core {
                     None => 0,
                 }
             };
-            Some(tasks::Event::OpenPeriod {
+            Some(OpenPeriod {
                 reply_to: ReplyTo::new(self.internal(crate::routing::flight::Internal::Delegate)),
                 project,
                 period: self.period(project),
@@ -41,7 +55,7 @@ impl Core {
         };
         let (pool, _) = self.person_pool(project, person);
         let carve_pool = if self.tasks.funding(pool).is_none() {
-            Some(tasks::Event::CarvePool {
+            Some(CarvePool {
                 reply_to: ReplyTo::new(self.internal(crate::routing::flight::Internal::Delegate)),
                 project,
                 person,
@@ -64,4 +78,14 @@ impl Core {
         };
         (source, numbers)
     }
+}
+
+pub(crate) fn open_period(open: OpenPeriod) -> tasks::Event {
+    let OpenPeriod { reply_to, project, period, budget } = open;
+    tasks::Event::OpenPeriod { reply_to, project, period, budget }
+}
+
+pub(crate) fn carve_pool(open: CarvePool) -> tasks::Event {
+    let CarvePool { reply_to, project, person, period, budget } = open;
+    tasks::Event::CarvePool { reply_to, project, person, period, budget }
 }

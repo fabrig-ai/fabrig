@@ -7,7 +7,11 @@ pub use jig_domain_core_vocabulary::effects::connector::*;
 
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
-use jig_domain_contract::{Up, procedures, resources, topics};
+use jig_domain_contract::{
+    Up,
+    procedures::{self, CarvePool, OpenPeriod, RepairSeed},
+    resources, topics,
+};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Queue, ReplyTo, Wall};
@@ -121,7 +125,7 @@ impl Core {
             return None;
         }
         let number = fresh(&mut self.counters, Family::Task)?;
-        let opens = self.open_person_pool(project, person);
+        let opens = self.person_pool_opens(project, person);
         Some(RepairSeed {
             number,
             project,
@@ -166,13 +170,9 @@ impl Core {
         Some(RepairSeed { number, project, funder, opens, budget: 0, authority: translate::task_authority(&authority) })
     }
 
-    fn repair_period_open(
-        &mut self,
-        project: u32,
-        funder: tasks::Funder,
-    ) -> (Option<tasks::Event>, Option<tasks::Event>) {
+    fn repair_period_open(&mut self, project: u32, funder: tasks::Funder) -> (Option<OpenPeriod>, Option<CarvePool>) {
         let open = if self.tasks.funding(funder).is_none() {
-            Some(tasks::Event::OpenPeriod {
+            Some(OpenPeriod {
                 reply_to: ReplyTo::new(self.internal(crate::routing::flight::Internal::Admission)),
                 project,
                 period: self.period(project),

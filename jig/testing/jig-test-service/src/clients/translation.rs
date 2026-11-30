@@ -48,8 +48,7 @@ pub(crate) fn immediate(now: core::Now, admission: &mut Option<Token>) -> Option
         | core::Now::NoteBusy { .. }
         | core::Now::DropAssignment { .. }
         | core::Now::Host(_)
-        | core::Now::PartBusy { .. }
-        | core::Now::RequestRefused { .. } => None,
+        | core::Now::PartBusy { .. } => None,
     }
 }
 

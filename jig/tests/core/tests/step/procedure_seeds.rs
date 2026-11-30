@@ -5,7 +5,7 @@ use jig_core_world::fixtures::{CONNECTOR, PROJECT};
 use jig_core_world::{test_support::answer_connector, world::fixture};
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
-use jig_domain_contract::{Up, effects};
+use jig_domain_contract::{Up, effects, procedures};
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -85,21 +85,18 @@ fn spec() -> tasks::Spec {
 fn admit(
     domain: &mut core::engine::Engine,
     env: &Env<core::Limits>,
-    seed: connector::RepairSeed,
+    seed: procedures::RepairSeed,
     executor: tasks::Executor,
 ) -> u64 {
     let number = seed.number();
-    outputs(
-        domain,
-        env,
-        core::Event::ConnectorRepair {
-            seed: Box::new(seed),
-            executor,
-            spec: spec(),
-            contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-            holdings: Box::new([]),
-        },
-    );
+    let repair = procedures::Repair {
+        seed,
+        executor,
+        spec: spec(),
+        contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
+        holdings: Box::new([]),
+    };
+    answer_connector(domain, env, CONNECTOR, Up::Procedures(procedures::Up::Repair(Box::new(repair))));
     number
 }
 

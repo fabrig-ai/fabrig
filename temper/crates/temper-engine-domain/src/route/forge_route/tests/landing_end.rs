@@ -2,6 +2,7 @@
 use super::super::{Work, forge, landing, landing_route, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::{Connector, Up, procedures, topics};
+use jig_domain_core::engine::In;
 use skein_lib::List;
 
 const STUCK: landing::Stuck = landing::Stuck::Train { landing: 41 };
@@ -42,17 +43,24 @@ fn ending_wakes(choice: landing::Decision) {
     while let Some(work) = domain.work.pop() {
         if let Work::Connector(_, Up::Procedures(procedures::Up::Wake { task })) = work {
             wakes.push(task).unwrap();
-        } else if let Work::Tasks(event @ tasks::Event::Cancel { .. }) = work {
-            assert!(cancel.replace(event).is_none(), "one cancellation");
+        } else if let Work::Connector(
+            connector,
+            up @ Up::Procedures(procedures::Up::Control { control: procedures::Control::Cancel(_), .. }),
+        ) = work
+        {
+            assert!(cancel.replace((connector, up)).is_none(), "one cancellation");
         }
     }
     if choice == landing::Decision::End(STUCK) {
-        let event = cancel.expect("asks jig for cancellation");
-        let tasks::Event::Cancel { by, operation, .. } = &event else { unreachable!() };
+        let (connector, up) = cancel.expect("asks jig for cancellation");
+        let Up::Procedures(procedures::Up::Control { by, control: procedures::Control::Cancel(operation), .. }) = &up
+        else {
+            unreachable!()
+        };
         assert_eq!(*by, tasks::Party::Deployment { project: 1 });
         assert_eq!(operation.task, task);
         assert_eq!(operation.reason.as_ref(), REASON);
-        super::task_event(&mut domain, &env, event);
+        drop(crate::engine::step(&mut domain.engine, &env, In::Connector(connector, up)));
         let tasks::Phase::Closing(closing) = &domain.engine.core().tasks.task(task).expect("landing task").phase else {
             panic!("jig accepted the cancel")
         };

@@ -239,8 +239,7 @@ pub fn now_event(now: core::Now) -> Option<Event> {
         | core::Now::NoteBusy { .. }
         | core::Now::DropAssignment { .. }
         | core::Now::Host(_)
-        | core::Now::PartBusy { .. }
-        | core::Now::RequestRefused { .. } => return None,
+        | core::Now::PartBusy { .. } => return None,
     })
 }
 

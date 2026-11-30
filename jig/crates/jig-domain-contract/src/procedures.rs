@@ -9,8 +9,9 @@ use alloc::boxed::Box;
 mod waits;
 pub use waits::{ReportRefusal, Reported, ReportedBound};
 
-use crate::ops::RunContext;
-use skein_lib::List;
+use crate::ops::{CharterScope, Funder, Numbers, Party, Refusal as TaskRefusal, RunContext, SeededGoal, Status};
+use crate::resources::Holding;
+use skein_lib::{List, ReplyTo, Token};
 
 /// A dependency named by a delegate before the core assigns batch task IDs.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -28,7 +29,7 @@ pub struct Delegate {
     pub recipe: Option<crate::recipes::Name>,
     pub recipes: Option<Box<crate::recipes::Recipes>>,
     pub executor: Executor,
-    pub charter_scope: crate::ops::CharterScope,
+    pub charter_scope: CharterScope,
     pub spec: Spec,
     pub contract: Contract,
     pub authority: Authority,
@@ -151,7 +152,7 @@ pub enum Ask {
     WaitsRefused { task: u64, why: ReportRefusal },
 }
 
-/// A procedure connector's choices and wait reports.
+/// A connector's inputs on the procedures port.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
     /// A procedure step's decision.
@@ -160,4 +161,261 @@ pub enum Up {
     Waits { task: u64, waits: List<Reported> },
     /// Unasked: a procedure is ready to step again.
     Wake { task: u64 },
+    /// The connector's translation of a task or tree control.
+    Control { reply: ReplyTo, by: Party, control: Control },
+    /// Make a batch that the connector translated in the root.
+    Make {
+        reply: ReplyTo,
+        reads_project: bool,
+        maker: Option<u64>,
+        places: Box<[DependencyPlace]>,
+        creator: Party,
+        batch: Box<[New]>,
+    },
+    /// Make connector work with a seed allocated by the core.
+    Repair(Box<Repair>),
+}
+
+/// A connector's control on jig's tasks (`jig/docs/design/domain/engine/contracts.md`, 7).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum Control {
+    Cancel(Cancel),
+    Fail(Fail),
+    Release(Release),
+    Compound { project: u32, operations: List<Operation>, period: u64, pool_budget: u64, period_budget: u64 },
+}
+
+/// End a live task failed by its application (domain/tasks/lifecycle.md, 13).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Fail {
+    pub task: u64,
+    pub reason: Box<[u8]>,
+}
+
+/// Lift a task's hold and reset its failure counts (domain/tasks/lifecycle-holds.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Release {
+    pub task: u64,
+    pub again: Option<bool>,
+    pub message: Option<u64>,
+}
+
+/// An ended task's stored place, used while admitting an amendment or a party's batch
+/// (`jig/docs/design/domain/tasks/README.md`, 4). A stub supplies none of this evidence.
+#[derive(Clone, Copy, Hash, Debug, PartialEq, Eq)]
+pub struct DependencyPlace {
+    pub number: u64,
+    pub project: u32,
+    pub requester: Party,
+    pub root: u64,
+    pub depth: u32,
+    pub status: Status,
+}
+
+/// One authenticated party operation in a single project's whole request.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Operation {
+    Cancel(Cancel),
+    Move(Move),
+    Amend(Amend),
+    Release(Release),
+    Message(Message),
+    Stop { task: u64, hold: u64, reason: Box<[u8]> },
+}
+impl Operation {
+    /// The task this operation addresses.
+    #[must_use]
+    pub const fn task(&self) -> u64 {
+        match self {
+            Self::Cancel(Cancel { task, .. })
+            | Self::Release(Release { task, .. })
+            | Self::Move(Move { task, .. })
+            | Self::Amend(Amend { task, .. })
+            | Self::Message(Message { task, .. })
+            | Self::Stop { task, .. } => *task,
+        }
+    }
+}
+
+/// Move a task to a person's tree (domain/tasks/changes.md).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Move {
+    pub task: u64,
+    pub reason: Box<[u8]>,
+}
+
+/// Authority and accounting view for a run's delegation call.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct DelegationContext {
+    pub project: u32,
+    pub requester: Party,
+    /// A held or closing ancestor cannot take a proposal decision.
+    pub deciding: bool,
+    pub authority: Authority,
+    pub numbers: Numbers,
+    pub tasks_left: u32,
+}
+
+/// The root's translated connector work and its core-allocated seed.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct Repair {
+    pub seed: RepairSeed,
+    pub executor: Executor,
+    pub spec: Spec,
+    pub contract: Contract,
+    pub holdings: Box<[Holding]>,
+}
+
+/// A project period to open before making the task.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct OpenPeriod {
+    pub reply_to: ReplyTo,
+    pub project: u32,
+    pub period: u64,
+    pub budget: u64,
+}
+
+/// A person's pool to carve from the named period before making the task.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct CarvePool {
+    pub reply_to: ReplyTo,
+    pub project: u32,
+    pub person: u64,
+    pub period: u64,
+    pub budget: u64,
+}
+
+/// Core-allocated connector work, funded by its project, a person's pool or its requesting task
+/// (jig/docs/design/domain/authority.md, 6–6.3).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct RepairSeed {
+    pub number: u64,
+    pub project: u32,
+    pub funder: Funder,
+    /// Period and pool opens, in that order, in the decision that makes the task.
+    pub opens: (Option<OpenPeriod>, Option<CarvePool>),
+    pub authority: Authority,
+    pub budget: u64,
+}
+
+impl RepairSeed {
+    /// The allocated task number for root-owned connector holding translation.
+    #[must_use]
+    pub const fn number(&self) -> u64 {
+        self.number
+    }
+
+    /// Make an application-narrowed goal with its task's reservation, never cutting its budget
+    /// to fit (jig/docs/design/domain/authority.md, 6.3).
+    pub fn goal(self, task: u64, context: &DelegationContext, goal: SeededGoal) -> Result<Up, TaskRefusal> {
+        if context.tasks_left == 0 {
+            return Err(TaskRefusal::Tree);
+        }
+        if context.authority.delegation.depth == 0 {
+            return Err(TaskRefusal::Depth);
+        }
+        let mut authority = goal.authority;
+        authority.delegation.depth = authority.delegation.depth.checked_sub(1).ok_or(TaskRefusal::Depth)?;
+        let available = context
+            .numbers
+            .budget
+            .saturating_sub(context.numbers.spent)
+            .saturating_sub(context.numbers.spent_below)
+            .saturating_sub(context.numbers.reserved);
+        if available < goal.budget {
+            return Err(TaskRefusal::Funding);
+        }
+        authority.budget.spend = goal.budget;
+        Ok(Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: ReplyTo::new(Token::new(self.number)),
+            creator: Party::Task(task),
+            batch: Box::new([New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
+                charter_scope: CharterScope::Project,
+                number: self.number,
+                project: self.project,
+                executor: Executor::Agent { charter: goal.charter },
+                spec: goal.spec,
+                contract: goal.contract,
+                numbers: Numbers { budget: goal.budget, spent: 0, spent_below: 0, reserved: 0 },
+                authority,
+                funder: Funder::Task(task),
+                deadline: Deadline::Named,
+                label: goal.label,
+                flags: goal.flags,
+                llm: goal.llm,
+                dependencies: Box::new([]),
+                holdings: goal.holdings,
+                wake: WakePolicy::DEFAULT,
+                recurring: None,
+                tracked: goal.tracked,
+            }]),
+        })
+    }
+
+    /// Root-made procedure delegate, checking its requester's room, depth and funding,
+    /// without requiring an agent-selectable delegation kind (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    pub fn delegate(
+        self,
+        task: u64,
+        context: &DelegationContext,
+        connector: u16,
+        code: u32,
+        spec: Spec,
+        contract: Contract,
+    ) -> Result<Up, TaskRefusal> {
+        if context.tasks_left == 0 {
+            return Err(TaskRefusal::Tree);
+        }
+        let mut authority = context.authority.clone();
+        authority.delegation.depth = authority.delegation.depth.checked_sub(1).ok_or(TaskRefusal::Depth)?;
+        authority.budget.spend = self.budget.min(
+            context
+                .numbers
+                .budget
+                .saturating_sub(context.numbers.spent)
+                .saturating_sub(context.numbers.spent_below)
+                .saturating_sub(context.numbers.reserved),
+        );
+        if authority.budget.spend == 0 {
+            return Err(TaskRefusal::Funding);
+        }
+        Ok(Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: ReplyTo::new(Token::new(self.number)),
+            creator: Party::Task(task),
+            batch: Box::new([New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
+                charter_scope: CharterScope::Project,
+                number: self.number,
+                project: self.project,
+                executor: Executor::Procedure { connector, code },
+                spec,
+                contract,
+                numbers: Numbers { budget: authority.budget.spend, spent: 0, spent_below: 0, reserved: 0 },
+                authority,
+                funder: Funder::Task(task),
+                deadline: Deadline::Named,
+                label: 0,
+                flags: Flags::PLAIN,
+                llm: None,
+                dependencies: Box::new([]),
+                holdings: Box::new([]),
+                wake: WakePolicy::DEFAULT,
+                recurring: None,
+                tracked: None,
+            }]),
+        })
+    }
 }

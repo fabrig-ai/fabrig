@@ -5,6 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
+#[cfg(test)]
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 pub(crate) use temper_engine_domain_boundary::delivery_output;
@@ -28,32 +29,72 @@ use temper_engine_domain_forge as forge;
 #[derive(Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "events stay inline in the bounded route queue priced at startup")]
 pub(crate) enum Work {
-    PartsLoaded { waiter: Token, result: engine_store::Answer },
-    PartsFailed { waiter: Token },
-    WorkerAsk { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
+    PartsLoaded {
+        waiter: Token,
+        result: engine_store::Answer,
+    },
+    PartsFailed {
+        waiter: Token,
+    },
+    WorkerAsk {
+        asking: crate::wire::Asking,
+        decoded: Option<Box<crate::wire::Ask>>,
+    },
     EngineResume(jig_domain_core::engine::Resume),
     Engine(jig_domain_core::engine::In),
-    JigCall { channel: Token, call: Box<jig_domain_core::engine::host::Call>, from: u32 },
-    Decoded { to: ReplyTo, body: Call },
-    ForgeRead { reply: ReplyTo, sign_in: u64, scope: people::ApplicationScope, query: ForgeRead },
+    JigCall {
+        channel: Token,
+        call: Box<jig_domain_core::engine::host::Call>,
+        from: u32,
+    },
+    Decoded {
+        to: ReplyTo,
+        body: Call,
+    },
+    ForgeRead {
+        reply: ReplyTo,
+        sign_in: u64,
+        scope: people::ApplicationScope,
+        query: ForgeRead,
+    },
     Core(jig_domain_core::Event),
     Connector(jig_domain_contract::Connector, jig_domain_contract::Up),
     EngineStore(engine_store::In),
+    #[cfg(test)]
     Tasks(tasks::Event),
-    RepairFindings { goal: u64, writes: Box<[forge::FindingWrite]> },
+    RepairFindings {
+        goal: u64,
+        writes: Box<[forge::FindingWrite]>,
+    },
     People(people::Event),
     Fleet(fleet::Event),
     Forge(forge::Event),
-    LandingAdmission { row: forge::LandingRow, names: Box<[forge::Name]> },
+    LandingAdmission {
+        row: forge::LandingRow,
+        names: Box<[forge::Name]>,
+    },
     ForgeSettings(skein_lib::Queue<forge::Request>),
-    ForgeLimitHold { row: forge::LimitHold, words: Box<[u8]> },
-    ForgeLimitRelease { task: u64, revision: u64 },
-    StatusAccount { procedure: u64 },
+    ForgeLimitHold {
+        row: forge::LimitHold,
+        words: Box<[u8]>,
+    },
+    ForgeLimitRelease {
+        task: u64,
+        revision: u64,
+    },
+    StatusAccount {
+        procedure: u64,
+    },
     ProjectGoal(Box<jig_domain_core::ProjectionFeed>),
     GoalSubscribe(forge::Subscriber),
     AgreedGoal(Box<GoalWords>),
-    CloserReportReady { task: u64 },
-    ChangeFromLoaded { task: u64, row: Option<Box<jig_domain_tasks::TaskRecord>> },
+    CloserReportReady {
+        task: u64,
+    },
+    ChangeFromLoaded {
+        task: u64,
+        row: Option<Box<jig_domain_tasks::TaskRecord>>,
+    },
 }
 
 #[derive(Hash, Debug)]

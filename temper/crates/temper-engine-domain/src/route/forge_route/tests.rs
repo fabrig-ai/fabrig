@@ -2249,17 +2249,18 @@ fn forge_request(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>
 }
 
 fn make_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) -> u64 {
-    use super::{Work, forge, tasks};
+    use super::{Up, Work, forge, procedures, tasks};
+    use jig_domain_core::engine::In;
     let repository = adopted(1).provider;
     forge_request(
         domain,
         env,
         forge::Request::TierRun { repository, tier: Box::from(b"fuzzy".as_slice()), number: 7, tip: SHA1 },
     );
-    let Some(Work::Core(event)) = domain.work.pop() else { panic!("make tier task") };
-    let jig_domain_core::Event::ConnectorRepair { executor, spec, contract, holdings, .. } = &event else {
-        panic!("deployment seed")
-    };
+    let Some(Work::Connector(connector, up @ Up::Procedures(_))) = domain.work.pop() else { panic!("make tier task") };
+    let Up::Procedures(procedures::Up::Repair(repair)) = &up else { panic!("deployment seed") };
+    assert_eq!(connector.0, domain.config.forge_connector);
+    let procedures::Repair { executor, spec, contract, holdings, .. } = repair.as_ref();
     assert_eq!(*executor, tasks::Executor::Procedure { connector: 0, code: super::AFTER_LANDING_CODE });
     assert!(spec.words.starts_with(b"Tier fuzzy run 7\n"));
     assert_eq!(
@@ -2279,7 +2280,7 @@ fn make_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) ->
     assert_eq!(got, repository);
     assert_eq!(tier.as_ref(), b"fuzzy");
     assert!(domain.work.is_empty());
-    drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(env), event));
+    drop(crate::engine::step(&mut domain.engine, env, In::Connector(connector, up)));
     let row = domain.engine.core().tasks.task(task).expect("tier task admitted");
     assert_eq!(row.numbers.budget, 0);
     assert_eq!(row.requester, tasks::Party::Deployment { project: 1 });
@@ -2410,26 +2411,28 @@ fn a_landing_merge_waiting_on_authority_is_deferred_not_vetoed() {
 }
 
 fn reserve_period(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) -> u64 {
-    use super::tasks;
+    use super::{Connector, Up, procedures, tasks};
+    use jig_domain_core::engine::In;
     let seed = domain.engine.core_mut().repair_seed(1).expect("unreserved period can fund an agent");
     let task = seed.number();
-    drop(jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(env),
-        jig_domain_core::Event::ConnectorRepair {
-            seed: Box::new(seed),
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: Box::from(b"reserve the period".as_slice()),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-            holdings: Box::new([]),
+    let repair = procedures::Repair {
+        seed,
+        executor: tasks::Executor::Agent { charter: 1 },
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: Box::from(b"reserve the period".as_slice()),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
         },
-    ));
+        contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
+        holdings: Box::new([]),
+    };
+    let input = In::Connector(
+        Connector(domain.config.forge_connector),
+        Up::Procedures(procedures::Up::Repair(Box::new(repair))),
+    );
+    drop(crate::engine::step(&mut domain.engine, env, input));
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().numbers.budget, 1000);
     let funder = tasks::Funder::Period { project: 1, period: domain.engine.core().period(1) };
     let ledger = domain.engine.core().tasks.funding(funder).unwrap();
@@ -2454,16 +2457,19 @@ fn take_landing_admission(
     env: &skein_lib::Env<super::Limits>,
 ) -> (super::forge::LandingRow, Box<[super::forge::Name]>) {
     use super::Work;
-    use jig_domain_contract::{Up, resources};
-    use jig_domain_core::{Event, engine::In};
+    use jig_domain_contract::{Up, procedures, resources};
+    use jig_domain_core::engine::In;
 
     let Some(Work::Connector(connector, up @ Up::Resources(resources::Up::Resource { .. }))) = domain.work.pop() else {
         panic!("branch resource")
     };
     assert_eq!(connector.0, domain.config.forge_connector);
     drop(crate::engine::step(&mut domain.engine, env, In::Connector(connector, up)));
-    let Some(Work::Core(event @ Event::ConnectorRepair { .. })) = domain.work.pop() else { panic!("landing task") };
-    drop(crate::engine::step(&mut domain.engine, env, In::Core(event)));
+    let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Repair(_)))) = domain.work.pop() else {
+        panic!("landing task")
+    };
+    assert_eq!(connector.0, domain.config.forge_connector);
+    drop(crate::engine::step(&mut domain.engine, env, In::Connector(connector, up)));
     let Some(Work::LandingAdmission { row, names }) = domain.work.pop() else { panic!("landing admission") };
     (row, names)
 }

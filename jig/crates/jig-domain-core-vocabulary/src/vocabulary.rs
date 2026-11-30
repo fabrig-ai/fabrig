@@ -331,11 +331,6 @@ pub enum Now {
     PartBusy {
         key: crate::PartKey,
     },
-    /// A task request was refused and has no retained host payload.
-    RequestRefused {
-        request: Token,
-        problem: tasks::Problem,
-    },
     /// An unrecorded run read leaves immediately (domain/engine/executors-tools.md, 1).
     Read {
         to: ReplyTo,
@@ -596,14 +591,6 @@ pub enum Event {
     },
     /// Task lifecycle or hub work.
     Tasks(tasks::Event),
-    /// The root translated the holdings for a core-authorized connector repair.
-    ConnectorRepair {
-        seed: Box<crate::effects::connector::RepairSeed>,
-        executor: tasks::Executor,
-        spec: tasks::Spec,
-        contract: tasks::Contract,
-        holdings: Box<[tasks::Holding]>,
-    },
     /// Party identity or request.
     People(people::Event),
     /// Host, run or attempt.
@@ -734,7 +721,6 @@ impl Event {
             | Self::RunInput { .. }
             | Self::RunText { .. }
             | Self::RunGuides { .. }
-            | Self::ConnectorRepair { .. }
             | Self::NamedAnswer { .. } => false,
         }
     }

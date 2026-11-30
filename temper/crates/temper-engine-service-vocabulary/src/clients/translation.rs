@@ -69,7 +69,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::RunText { .. }
         | core::Event::RunGuides { .. }
         | core::Event::Tasks(..)
-        | core::Event::ConnectorRepair { .. }
         | core::Event::People(..)
         | core::Event::Fleet(..)
         | core::Event::NamedAnswer { .. }

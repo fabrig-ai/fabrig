@@ -2,13 +2,15 @@
 //! (jig/docs/design/domain/engine/decisions.md, 1.1).
 #![expect(clippy::result_large_err, reason = "batch admission keeps the task child's exact refusal without allocation")]
 use crate::Core;
+use jig_domain_contract::procedures;
 use jig_domain_tasks as tasks;
+use skein_lib::ReplyTo;
 
 impl Core {
     /// Read-only admission for an application Make, after its resource reports
     /// and without a party's held dependency loads (domain/authority.md, 6.3).
-    pub fn check_make(&self, limits: &crate::Limits, make: &tasks::Event) -> Result<(), tasks::Refusal> {
-        let tasks::Event::Make { creator, maker, batch, places, .. } = make else {
+    pub fn check_make(&self, limits: &crate::Limits, make: &procedures::Up) -> Result<(), tasks::Refusal> {
+        let procedures::Up::Make { creator, maker, batch, places, .. } = make else {
             return Err(tasks::Refusal::Batch);
         };
         let mut batch = batch.clone();
@@ -41,12 +43,13 @@ impl Core {
     /// Give a preflighted application Make an internal reply right rather than
     /// treating its task number as a pending continuation's token.
     #[must_use]
-    pub fn bind_seeded_goal(&mut self, make: tasks::Event) -> tasks::Event {
-        let tasks::Event::Make { creator: tasks::Party::Task(_), .. } = &make else {
+    pub fn bind_seeded_goal(&mut self, mut make: procedures::Up) -> procedures::Up {
+        let procedures::Up::Make { creator: tasks::Party::Task(_), reply, .. } = &mut make else {
             unreachable!("a seeded goal is a task's making");
         };
         let token = self.internal(crate::routing::flight::Internal::Admission);
-        crate::routing::flight::bind(make, token)
+        *reply = ReplyTo::new(token);
+        make
     }
 
     pub(crate) fn make_room(

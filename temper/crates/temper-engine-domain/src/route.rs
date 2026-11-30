@@ -647,6 +647,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                     findings::commit(domain, env, decision, write, false).expect("prepared repair finding");
                 }
             }
+            #[cfg(test)]
             Work::Tasks(event) => {
                 let routed = forge_route::step_core(domain, env, core::Event::Tasks(event));
                 route_engine_requests(domain, env, decision, routed);
@@ -837,6 +838,10 @@ pub(crate) fn save_connector_answer(domain: &Domain, limits: &Limits, decision: 
 }
 
 /// A connector answer or fact that belongs to the current decision.
+pub(crate) fn forge_procedure(domain: &mut Domain, up: procedures::Up) {
+    forge_up(domain, Up::Procedures(up));
+}
+
 pub(crate) fn forge_up(domain: &mut Domain, up: Up) {
     domain.work.push(Work::Connector(jig_domain_contract::Connector(domain.config.forge_connector), up));
 }

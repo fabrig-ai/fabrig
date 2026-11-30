@@ -380,8 +380,7 @@ impl Application for OpsApplication {
                 | core::Now::Application(_)
                 | core::Now::NoteBusy { .. }
                 | core::Now::DropAssignment { .. }
-                | core::Now::PartBusy { .. }
-                | core::Now::RequestRefused { .. },
+                | core::Now::PartBusy { .. },
             )
             | root::Output::IncidentAssociationRefused { .. }
             | root::Output::Account(_)

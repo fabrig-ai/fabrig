@@ -2,6 +2,7 @@
 
 mod application_port;
 mod connectors;
+mod controls;
 mod hosts;
 mod start;
 use crate::engine::application;

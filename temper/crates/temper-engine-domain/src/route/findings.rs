@@ -5,7 +5,7 @@ use super::{Decision, Domain, Env, Limits, Work, forge, forge_route, tasks};
 use alloc::boxed::Box;
 pub(crate) use forge::findings::{cut_words, news_words, ownership_words};
 use forge::{Filer, FindingRefusal, Holder, settings::AreaOwner};
-use jig_domain_contract::{Connector, Up, topics};
+use jig_domain_contract::{Connector, Up, procedures, topics};
 use skein_lib::{List, Map, Queue};
 mod repairing;
 
@@ -31,11 +31,14 @@ pub(crate) fn fail_repair(domain: &mut Domain, project: u32, task: u64, until: s
             words.push(byte).expect("bounded deadline reason");
         }
     }
-    domain.work.push(Work::Tasks(tasks::Event::Fail {
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(task)),
-        by: tasks::Party::Deployment { project },
-        operation: tasks::Fail { task, reason: words.into_boxed() },
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Control {
+            reply: skein_lib::ReplyTo::new(skein_lib::Token::new(task)),
+            by: tasks::Party::Deployment { project },
+            control: procedures::Control::Fail(procedures::Fail { task, reason: words.into_boxed() }),
+        },
+    );
 }
 fn live(row: &tasks::TaskRecord, project: u32) -> bool {
     if row.project != project {

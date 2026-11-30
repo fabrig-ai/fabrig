@@ -82,7 +82,9 @@ fn route_engine_outputs(
                 application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
                 application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
                 application::Out::Workers(workers) => domain.now.push(crate::Request::Workers(workers)),
-                application::Out::Providers(_) | application::Out::RestoreRefused => {}
+                application::Out::Providers(_)
+                | application::Out::RestoreRefused
+                | application::Out::RequestRefused { .. } => {}
                 application::Out::Catalogue { models } => {
                     domain.catalogue_pending = true;
                     let names = core::settings::model_names(&core::settings::catalogue::rows(&models));
@@ -110,6 +112,7 @@ fn route_engine_outputs(
                 application::Out::Numbered { .. }
                 | application::Out::Start { .. }
                 | application::Out::Refused { .. }
+                | application::Out::RequestRefused { .. }
                 | application::Out::RestoreRefused
                 | application::Out::BriefFailed { .. }
                 | application::Out::Workers(_)
@@ -202,7 +205,7 @@ fn route_now(domain: &mut Domain, now: core::Now, work: &mut Queue<Work>) {
     match now {
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
         core::Now::NoteBusy { to, .. } => crate::stopping::call(to, work),
-        core::Now::RequestRefused { .. } | core::Now::DropAssignment { .. } => {}
+        core::Now::DropAssignment { .. } => {}
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("work belongs to the hosts' port"),
         core::Now::Application(_) => unreachable!("application reports cross the port"),
         other @ (core::Now::SettledCallRefused { .. }

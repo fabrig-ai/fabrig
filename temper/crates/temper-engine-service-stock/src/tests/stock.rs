@@ -1504,7 +1504,7 @@ fn stock_and_init_admit_the_landing_procedure_and_its_effects() {
 #[expect(clippy::too_many_lines, reason = "stock startup precedes the zero-budget landing's prepare step")]
 fn a_stock_landing_can_start_its_prepare_job() {
     use jig_domain_core::{
-        Delegate, Event, ProcedureStep, StepEnd,
+        Delegate, ProcedureStep, StepEnd,
         engine::{Engine, In, Out, step},
     };
     use jig_domain_tasks as tasks;
@@ -1556,24 +1556,24 @@ fn a_stock_landing_can_start_its_prepare_job() {
     let seed = jig.core_mut().procedure_seed(1).expect("landing seed");
     let task = seed.number();
     let mut out = Queue::uncapped();
-    step(
-        &mut jig,
-        &env,
-        In::Core(Event::ConnectorRepair {
-            seed: Box::new(seed),
-            executor: tasks::Executor::Procedure { connector: 1, code: 3 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: b"Land Update README".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: prepare.result },
-            holdings: Box::new([]),
-        }),
-        &mut out,
+    let repair = jig_domain_contract::procedures::Repair {
+        seed,
+        executor: tasks::Executor::Procedure { connector: 1, code: 3 },
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: b"Land Update README".as_slice().into(),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: tasks::Contract::Report { words: prepare.result },
+        holdings: Box::new([]),
+    };
+    let input = In::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Repair(Box::new(repair))),
     );
+    step(&mut jig, &env, input, &mut out);
     drop(out);
     // The landing has reached prepare with no task budget and no delegate.
     let mut authority = jig.core().tasks.delegation(task).expect("landing authority").authority;

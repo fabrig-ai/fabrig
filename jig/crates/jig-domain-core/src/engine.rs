@@ -257,7 +257,6 @@ fn output(request: Request) -> Out {
             Now::Host(_)
             | Now::PartBusy { .. }
             | Now::DropAssignment { .. }
-            | Now::RequestRefused { .. }
             | Now::Read { .. }
             | Now::EffectAnswer { .. }
             | Now::SettledCallRefused { .. }

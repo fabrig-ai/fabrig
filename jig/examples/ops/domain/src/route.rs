@@ -259,7 +259,8 @@ fn engine_out(
                 application::Out::BriefFailed { .. }
                 | application::Out::Workers(_)
                 | application::Out::Providers(_)
-                | application::Out::Catalogue { .. } => {}
+                | application::Out::Catalogue { .. }
+                | application::Out::RequestRefused { .. } => {}
                 other @ (application::Out::Indexed { .. }
                 | application::Out::Recalled { .. }
                 | application::Out::NotesRefused { .. }
@@ -317,11 +318,12 @@ fn application_held(decision: &mut Decision<Write, Output>, value: application::
     match value {
         application::Out::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
         other @ (application::Out::Drained | application::Out::Restarting { .. } | application::Out::Acted { .. }) => {
-            held(decision, Output::EngineApplication(other))
+            held(decision, Output::EngineApplication(other));
         }
         application::Out::Numbered { .. }
         | application::Out::Start { .. }
         | application::Out::Refused { .. }
+        | application::Out::RequestRefused { .. }
         | application::Out::RestoreRefused
         | application::Out::BriefFailed { .. }
         | application::Out::Workers(_)
@@ -513,7 +515,7 @@ fn observability_out(
 fn core_now(domain: &mut Domain, value: core::Now) {
     match value {
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::RequestRefused { .. } | core::Now::DropAssignment { .. } => {}
+        core::Now::DropAssignment { .. } => {}
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host work crosses the engine port"),
         core::Now::Application(_) => unreachable!("application reports cross the engine port"),
         other @ (core::Now::EffectAnswer { .. }

@@ -582,6 +582,11 @@ fn a_cancelled_routed_red_returns_through_release_to_its_holder_with_back_news()
 
 #[test]
 fn a_repair_deadline_sends_jigs_application_failure_and_a_closing_refusal_writes_nothing() {
+    use jig_domain_contract::{Up, procedures};
+    use jig_domain_core::{
+        Record, Write,
+        engine::{In, Out},
+    };
     let (mut domain, env, task) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
     let created = domain.engine.core().tasks.task(task).unwrap().created_at;
     let until = skein_lib::Wall::from_nanos(created.as_nanos().checked_add(7_200_000_000_000).unwrap());
@@ -589,23 +594,22 @@ fn a_repair_deadline_sends_jigs_application_failure_and_a_closing_refusal_writes
     let mut out = Queue::uncapped();
     out.push(forge::Request::FailRepair { project: 1, task, until });
     forge_route::outputs(&mut domain, &env, &mut decision, &mut out);
-    let Some(Work::Tasks(tasks::Event::Fail { reply_to, by, operation })) = domain.work.pop() else {
-        panic!("jig Fail event")
+    let Some(Work::Connector(connector, up @ Up::Procedures(_))) = domain.work.pop() else {
+        panic!("connector failure")
     };
+    let Up::Procedures(procedures::Up::Control { by, control: procedures::Control::Fail(operation), .. }) = &up else {
+        panic!("Fail control")
+    };
+    let by = *by;
+    assert_eq!(connector.0, domain.config.forge_connector);
     assert_eq!(by, tasks::Party::Deployment { project: 1 });
     assert_eq!(operation.task, task);
     assert_eq!(operation.reason.as_ref(), b"past its repair deadline of 2 hours");
     let reason = operation.reason.clone();
-    let mut out = Queue::uncapped();
-    tasks::step(
-        &mut domain.engine.core_mut().tasks,
-        &env.with(env.limits.tasks),
-        tasks::Event::Fail { reply_to, by, operation },
-        &mut out,
-    );
+    let out = crate::engine::step(&mut domain.engine, &env, In::Connector(connector, up));
     let mut written = 0_u32;
     for request in &out {
-        if let tasks::Request::Save { .. } = request {
+        if let Out::Write(Write::Save(Record::Tasks(_))) = request {
             written += 1;
         }
     }

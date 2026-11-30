@@ -13,7 +13,7 @@ use jig_domain_contract::{Up, lifecycle, parts, procedures, projections, request
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{Env, Queue};
+use skein_lib::{Env, Queue, ReplyTo};
 
 #[expect(clippy::too_many_lines, reason = "exhaustive cases route each capability to its owner")]
 pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, source: u16, up: Up) -> Queue<Request> {
@@ -171,6 +171,18 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
             procedures::Up::Waits { task, waits } => crate::runs::waits::report(core, env, source, task, waits),
             procedures::Up::Wake { task } => task_operation(core, env, work, tasks::Event::WakeProcedure { task }),
+            procedures::Up::Control { reply, by, control } => {
+                task_operation(core, env, work, control_event(reply, by, control))
+            }
+            procedures::Up::Make { reply, reads_project, maker, places, creator, batch } => task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::Make { reply_to: reply, reads_project, maker, places, creator, batch },
+            ),
+            // Repair is finishing work, also while stopping. Each queued child event
+            // takes the task entrance, including its gate and deletion advance.
+            procedures::Up::Repair(repair) => task::route_connector_repair(core, work, *repair),
         },
         Up::Projections(up) => match up {
             projections::Up::Settled { goal } => children::route_projection_settled(core, goal, source),
@@ -231,5 +243,16 @@ pub(crate) fn task_event(
 fn assert_resource_phase(core: &Core, connector: u16) {
     if let Some(phase) = core.start_phase() {
         assert!(super::takes_connector_resource(phase, connector), "connector resources load before Link");
+    }
+}
+
+fn control_event(reply_to: ReplyTo, by: tasks::Party, control: procedures::Control) -> tasks::Event {
+    match control {
+        procedures::Control::Cancel(operation) => tasks::Event::Cancel { reply_to, by, operation },
+        procedures::Control::Fail(operation) => tasks::Event::Fail { reply_to, by, operation },
+        procedures::Control::Release(operation) => tasks::Event::Release { reply_to, by, operation },
+        procedures::Control::Compound { project, operations, period, pool_budget, period_budget } => {
+            tasks::Event::Compound { reply_to, by, project, operations, period, pool_budget, period_budget }
+        }
     }
 }

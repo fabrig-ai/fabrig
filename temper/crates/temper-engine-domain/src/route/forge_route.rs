@@ -924,6 +924,8 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             Work::GoalSubscribe(subscriber) if subscriber.task == goal && subscriber.topic == topic => {
                 previous = Some(subscriber.clone());
             }
+            #[cfg(test)]
+            Work::Tasks(_) => {}
             Work::GoalSubscribe(_)
             | Work::LandingAdmission { .. }
             | Work::ForgeLimitHold { .. }
@@ -937,7 +939,6 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::Core(_)
             | Work::Connector(..)
             | Work::EngineStore(_)
-            | Work::Tasks(_)
             | Work::RepairFindings { .. }
             | Work::People(_)
             | Work::Fleet(_)
@@ -4132,18 +4133,21 @@ fn start_queue_repair(domain: &mut Domain, env: &Env<Limits>, task: u64) -> bool
         return false;
     };
     domain.work.push(Work::Forge(forge::Event::QueueRepairStarted { owner: task, repair }));
-    domain.work.push(Work::Core(jig_domain_core::Event::ConnectorRepair {
-        seed: Box::new(seed),
-        executor,
-        spec,
-        contract: tasks::Contract::Change {
-            connector: domain.config.forge_connector,
-            kind: 1,
-            words: env.limits.tasks.result_bytes,
-            choices: Box::new([]),
-        },
-        holdings,
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Repair(Box::new(procedures::Repair {
+            seed,
+            executor,
+            spec,
+            contract: tasks::Contract::Change {
+                connector: domain.config.forge_connector,
+                kind: 1,
+                words: env.limits.tasks.result_bytes,
+                choices: Box::new([]),
+            },
+            holdings,
+        })),
+    );
     true
 }
 
@@ -4714,11 +4718,19 @@ fn cancel_completed_change(domain: &Domain, env: &Env<Limits>, task: u64, reason
 // (temper/docs/design/domain/forge/adoption-connection.md, 1).
 fn cancel_change(domain: &mut Domain, task: u64) {
     let Some(row) = domain.engine.core().tasks.task(task) else { return };
-    domain.work.push(Work::Tasks(tasks::Event::Cancel {
-        reply_to: super::internal(u64::MAX),
-        by: tasks::Party::Deployment { project: row.project },
-        operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Control {
+            reply: super::internal(u64::MAX),
+            by: tasks::Party::Deployment { project: row.project },
+            control: procedures::Control::Cancel(tasks::Cancel {
+                task,
+                reason: Box::new([]),
+                grace: None,
+                message: None,
+            }),
+        },
+    );
 }
 
 // The deployment records the vanished CI cause through the task's release path (domain/forge/change/repairs.md).
@@ -4727,11 +4739,14 @@ fn end_change_hold(domain: &mut Domain, task: u64) {
     if task_hold(domain.config.forge_connector, row) != Some(forge::TaskHold::Change { revision: row.revisions.hold }) {
         return;
     }
-    domain.work.push(Work::Tasks(tasks::Event::Release {
-        reply_to: super::internal(u64::MAX),
-        by: tasks::Party::Deployment { project: row.project },
-        operation: tasks::Release { task, again: None, message: None },
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Control {
+            reply: super::internal(u64::MAX),
+            by: tasks::Party::Deployment { project: row.project },
+            control: procedures::Control::Release(procedures::Release { task, again: None, message: None }),
+        },
+    );
 }
 
 fn landed_change(domain: &Domain, task: u64, merge: &[u8; 32], pull: u64, bound: u32) -> tasks::TaskResult {
@@ -4913,7 +4928,6 @@ fn change_decision(domain: &mut Domain, env: &Env<Limits>, task: u64, choice: fo
     change_decision_from_read(domain, env, task, choice, None, None, None);
 }
 
-#[expect(clippy::too_many_lines, reason = "keeps the exhaustive decision and its procedure handoff together")]
 fn change_decision_from_read(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -5789,11 +5803,19 @@ fn outputs_judging(
             }
             forge::Request::FollowRun { project, follow } => follow_route::start(domain, env, project, follow),
             forge::Request::CancelFollow { project, task, reason } => {
-                domain.work.push(Work::Tasks(tasks::Event::Cancel {
-                    reply_to: ReplyTo::new(Token::new(task)),
-                    by: tasks::Party::Deployment { project },
-                    operation: tasks::Cancel { task, reason, grace: None, message: None },
-                }));
+                crate::route::forge_procedure(
+                    domain,
+                    procedures::Up::Control {
+                        reply: ReplyTo::new(Token::new(task)),
+                        by: tasks::Party::Deployment { project },
+                        control: procedures::Control::Cancel(tasks::Cancel {
+                            task,
+                            reason,
+                            grace: None,
+                            message: None,
+                        }),
+                    },
+                );
             }
             forge::Request::TierRun { repository, tier, number, tip } => {
                 start_tier_run(domain, env, repository, tier, number, tip);

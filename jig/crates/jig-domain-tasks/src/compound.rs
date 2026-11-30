@@ -5,28 +5,7 @@ use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo};
 pub use staged::CompoundTask;
 
-/// One authenticated party operation in a single project's whole request.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Operation {
-    Cancel(crate::Cancel),
-    Move(crate::Move),
-    Amend(crate::Amend),
-    Release(crate::Release),
-    Message(crate::Message),
-    Stop { task: u64, hold: u64, reason: Box<[u8]> },
-}
-impl Operation {
-    pub(crate) fn task(&self) -> u64 {
-        match self {
-            Self::Cancel(crate::Cancel { task, .. })
-            | Self::Release(crate::Release { task, .. })
-            | Self::Move(crate::Move { task, .. })
-            | Self::Amend(crate::Amend { task, .. })
-            | Self::Message(crate::Message { task, .. })
-            | Self::Stop { task, .. } => *task,
-        }
-    }
-}
+pub use jig_domain_contract::procedures::Operation;
 
 pub(crate) enum Plan {
     Cancel(Box<crate::control::CancelPlan>),

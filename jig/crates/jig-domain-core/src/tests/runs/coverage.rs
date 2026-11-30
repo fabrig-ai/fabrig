@@ -120,7 +120,9 @@ fn a_pool_seeds_work_is_its_persons_and_their_plan_pays_in_a_shared_project() {
     let mut expected = task_authority(&core.authority.policy(POOL_PROJECT).unwrap().ceiling);
     expected.budget.spend = 2000;
     assert_eq!(seed.authority, expected, "only the ceiling's spend is narrowed");
-    drop(step(&mut core, &env, repair(seed)));
+    let mut engine = crate::engine::Engine::from_core(core);
+    drop(repair(&mut engine, &env, seed));
+    let core = engine.core();
     let row = core.tasks.task(number).expect("procedure made from the pool seed");
     assert_eq!(row.funder, POOL);
     assert_eq!(row.requester, tasks::Party::Deployment { project: POOL_PROJECT });

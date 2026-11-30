@@ -455,7 +455,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::RunText { .. }
         | core::Event::RunGuides { .. }
         | core::Event::Tasks(_)
-        | core::Event::ConnectorRepair { .. }
         | core::Event::People(_)
         | core::Event::Fleet(_)
         | core::Event::NamedAnswer { .. }

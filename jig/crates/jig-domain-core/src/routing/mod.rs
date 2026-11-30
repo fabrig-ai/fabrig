@@ -35,7 +35,7 @@ use crate::{
             delegation::{route_period, route_start_recurring},
             preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
         },
-        task::{route_connector_repair, route_person_task, route_tasks, tag_task_outputs},
+        task::{route_person_task, route_tasks, tag_task_outputs},
         view::routes::{open, route_view},
     },
 };
@@ -681,9 +681,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             let mut out = route_tasks(core, env, work, event);
             crate::admission::deletion::advance(core, env, &mut out);
             out
-        }
-        Event::ConnectorRepair { seed, executor, spec, contract, holdings } => {
-            route_connector_repair(core, work, seed, executor, spec, contract, holdings)
         }
         Event::People(people::Event::Act { .. }) => unreachable!("outside acts enter through Event::Act or Up::Act"),
         Event::People(event) => route_people(core, env, work, event),

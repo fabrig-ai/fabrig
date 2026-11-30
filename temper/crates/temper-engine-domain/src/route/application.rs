@@ -18,6 +18,9 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
 
 pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, report: Out) {
     match report {
+        Out::RequestRefused { request, problem } => {
+            let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
+        }
         Out::Numbered { commits } => {
             assert!(domain.restored_commits.replace(commits).is_none(), "one deployment header");
         }
@@ -116,6 +119,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         Out::Numbered { .. }
         | Out::Start { .. }
         | Out::Refused { .. }
+        | Out::RequestRefused { .. }
         | Out::BriefFailed { .. }
         | Out::RestoreRefused
         | Out::Workers(_)
