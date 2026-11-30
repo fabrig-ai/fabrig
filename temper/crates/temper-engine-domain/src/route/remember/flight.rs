@@ -99,6 +99,7 @@ impl RememberFlight {
             | CallAnswer::Document(_)
             | CallAnswer::Remember(_)
             | CallAnswer::Parts(_)
+            | CallAnswer::OutboxFull { .. }
             | CallAnswer::Unavailable) => return answer,
         };
         CallAnswer::Remember(Box::new(answer))

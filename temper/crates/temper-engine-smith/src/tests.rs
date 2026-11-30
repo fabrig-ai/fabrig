@@ -1211,6 +1211,17 @@ fn a_defer_answer_names_the_question_instead_of_a_sent_message() {
 }
 
 #[test]
+fn a_full_outbox_error_names_its_limit_and_retry() {
+    const ENTRIES: u32 = 64;
+    let rendered = answer(&engine::CallAnswer::OutboxFull { entries: ENTRIES });
+    assert_eq!(
+        rendered.text(),
+        b"Unavailable for now: the forge's outbox is full, at most 64 entries; try again once its writes settle."
+    );
+    assert!(rendered.error());
+}
+
+#[test]
 fn root_call_answers_become_bounded_smith_text_or_error() {
     use skein_forge::api;
 

@@ -178,6 +178,7 @@ impl DocumentFlight {
             | CallAnswer::Document(_)
             | CallAnswer::Remember(_)
             | CallAnswer::Parts(_)
+            | CallAnswer::OutboxFull { .. }
             | CallAnswer::Unavailable) => return answer,
         };
         CallAnswer::Document(Box::new(crate::Documented {
