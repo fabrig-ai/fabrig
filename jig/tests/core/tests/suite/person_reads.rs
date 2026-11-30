@@ -3,6 +3,7 @@ use crate::settings_support::{self as support, ask, run_configuration, settings_
 use jig_core_world::fixtures;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core::engine::{self, In, Out};
 use jig_domain_core::{self as core, reads};
 use jig_domain_people as people;
@@ -24,7 +25,17 @@ fn a_run_reads_as_its_person_only_with_the_asking_family() {
                 &mut world,
                 signed,
                 102,
-                people::Ask::Amend { project: 1, task, revision, amendment, release: None },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Amend {
+                        task,
+                        revision,
+                        change: jig_domain_contract::ops::Amending::People {
+                            amendment: Box::new(amendment),
+                            release: None,
+                        },
+                    },
+                ),
             );
             assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Amended { .. })), "{reply:?}");
         }
@@ -92,8 +103,13 @@ struct ProjectTasks {
 
 fn create(world: &mut World, signed: u64, project: u32, key: u8, person: bool) -> u64 {
     let mut goal = fixtures::chat(world, 1, b"Work to explain to the person".as_slice().into());
-    let people::Ask::Create { project: owner, batch } = &mut goal else { panic!("goal") };
-    *owner = project;
+    let intent = &mut goal;
+    intent.scope = people::ApplicationScope::Project(project);
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        (intent).ops.get_mut(0)
+    else {
+        panic!("goal")
+    };
     let member = batch.first_mut().expect("one goal");
     member.flags.conversation = false;
     member.flags.listed = true;
@@ -116,10 +132,10 @@ fn write_notes(world: &mut World, project: u32, task: u64) {
     for (completion, scope) in [(1, notes::Scope::Project { project }), (2, notes::Scope::Goal { project, goal: task })]
     {
         let key = world.call_key(completion);
-        world.send(root::Event::Core(core::Event::NamedAction {
-            to: ReplyTo::new(Token::new(u64::from(completion))),
+        world.send(world.run_act(
             key,
-            action: core::NamedAction::Note {
+            ReplyTo::new(Token::new(u64::from(completion))),
+            ops::Op::Note {
                 entry: notes::New {
                     name: 0,
                     scope,
@@ -131,7 +147,8 @@ fn write_notes(world: &mut World, project: u32, task: u64) {
                 recalled: None,
                 records: Box::new([]),
             },
-        }));
+            None,
+        ));
     }
 }
 
@@ -206,6 +223,11 @@ fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
             waiting: other_waiting,
         },
     )
+}
+
+pub(super) fn requester_world() -> (World, u64, u32) {
+    let (world, signed, own, _) = two_projects();
+    (world, signed, own.project)
 }
 
 fn project_reads(project: &ProjectTasks) -> Vec<reads::Read> {
@@ -333,15 +355,14 @@ fn person_application_reads_reach_the_connector_as_the_person() {
         engine::step(
             world.domain.engine_mut(),
             &env.with(env.limits.core),
-            In::Core(core::Event::NamedAction {
-                to: ReplyTo::new(token),
-                key,
-                action: core::NamedAction::PersonRead(Box::new(reads::Read::Application {
+            In::Core(core::Event::Read {
+                reader: reads::Reader::Run { to: ReplyTo::new(token), key, standing: reads::Standing::Requester },
+                read: reads::Read::Application {
                     scope: people::ApplicationScope::Project(project),
                     connector: CONNECTOR,
                     read: name,
                     window,
-                })),
+                },
             }),
             &mut out,
         );
@@ -362,7 +383,9 @@ fn person_application_reads_reach_the_connector_as_the_person() {
             assert_eq!(received, window);
         } else {
             let Out::Core(core::Request::Now(now)) = output else { panic!("unknown") };
-            let core::Now::PersonAnswer { answer, .. } = *now else { panic!("person answer") };
+            let core::Now::Read { kind: reads::RunReadKind::Requester, answer, .. } = *now else {
+                panic!("person answer")
+            };
             assert_eq!(*answer, reads::Answer::None(reads::Why::Unknown));
         }
         assert!(out.is_empty(), "connector answers admitted reads without a PersonAnswer");

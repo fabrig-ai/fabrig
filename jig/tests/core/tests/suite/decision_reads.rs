@@ -3,6 +3,7 @@
 use jig_core_world::fixtures::{ask_as, delegate, live_row, member};
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
@@ -26,17 +27,30 @@ fn proof(world: &World, task: u64) -> &core::RunProof {
     row
 }
 
-fn action(world: &mut World, run: (u64, u64), completion: u32, action: core::NamedAction) {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9500 + u64::from(completion))),
-        key: core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+fn action(world: &mut World, run: (u64, u64), completion: u32, action: ops::Op) {
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+        ReplyTo::new(Token::new(9500 + u64::from(completion))),
         action,
-    }));
+        None,
+    ));
 }
 
 fn say(world: &mut World, task: u64, key: u8) -> u64 {
     let sign_in = world.sign_in.expect("signed in");
-    ask_as(world, sign_in, key, people::Ask::Say { project: 1, task, words: b"next".as_slice().into() });
+    ask_as(
+        world,
+        sign_in,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"next".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     world
         .people_answers
         .iter()
@@ -116,8 +130,8 @@ fn entry_world(proposal: bool) -> (World, (u64, u64), u64) {
             &mut world,
             child_run,
             1,
-            core::NamedAction::Propose {
-                action: tasks::ProposalAction::Widen { task: child, authority },
+            ops::Op::Propose {
+                proposed: ops::Proposed::Task(tasks::ProposalAction::Widen { task: child, authority }),
                 reason: b"review this".as_slice().into(),
                 as_holder: false,
             },
@@ -136,10 +150,11 @@ fn decide(world: &mut World, holder: (u64, u64), child: u64, entry: u64, proposa
             world,
             holder,
             2,
-            core::NamedAction::DecideProposal {
-                proposer: child,
+            ops::Op::DecideProposal {
+                proposer: ops::party::Proposer::Task(child),
                 proposal: entry,
-                choice: core::ProposalChoice::Reject { reason: b"no".as_slice().into() },
+                decision: ops::party::ProposalDecision::Reject { reason: b"no".as_slice().into() },
+                running: None,
             },
         );
         assert!(live_row(world, child).proposal.is_none(), "decision removes the holder's virtual entry");
@@ -149,7 +164,7 @@ fn decide(world: &mut World, holder: (u64, u64), child: u64, entry: u64, proposa
             world,
             holder,
             2,
-            core::NamedAction::DecideEscalation { task: child, revision, choice: core::EscalationChoice::Pass },
+            ops::Op::DecideEscalation { task: child, revision, decision: ops::party::EscalationDecision::Pass },
         );
         assert!(matches!(
             live_row(world, child).escalation,
@@ -268,8 +283,8 @@ fn an_old_proposal_passed_below_a_live_runs_high_water_is_not_an_offer() {
         &mut world,
         leaf_run,
         1,
-        core::NamedAction::Propose {
-            action: tasks::ProposalAction::Widen { task: leaf, authority },
+        ops::Op::Propose {
+            proposed: ops::Proposed::Task(tasks::ProposalAction::Widen { task: leaf, authority }),
             reason: b"review this".as_slice().into(),
             as_holder: false,
         },
@@ -280,7 +295,12 @@ fn an_old_proposal_passed_below_a_live_runs_high_water_is_not_an_offer() {
         &mut world,
         middle_run,
         2,
-        core::NamedAction::DecideProposal { proposer: leaf, proposal: old, choice: core::ProposalChoice::Pass },
+        ops::Op::DecideProposal {
+            proposer: ops::party::Proposer::Task(leaf),
+            proposal: old,
+            decision: ops::party::ProposalDecision::Pass,
+            running: None,
+        },
     );
     assert!(matches!(&live_row(&world, leaf).proposal, Some(proposal)
         if proposal.number == old && matches!(proposal.state, tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(task), .. } if task == holder.0)));

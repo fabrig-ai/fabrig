@@ -55,6 +55,7 @@ jig-test-connector.workspace = true
 jig-client-view.workspace = true
 jig-client-protocol-link.workspace = true
 jig-client-test-records.workspace = true
+jig-domain-contract.workspace = true
 jig-domain-people.workspace = true
 jig-domain-tasks.workspace = true
 jig-test-domain.workspace = true

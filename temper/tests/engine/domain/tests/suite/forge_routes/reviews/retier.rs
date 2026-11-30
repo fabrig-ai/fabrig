@@ -37,12 +37,30 @@ fn spent_review() -> (World, u64, u64) {
             break;
         }
     }
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: reviewer.task,
+                    words: b"resume the review".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(981)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [81; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(981)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [81; 16],
-        ask: people::Ask::Say { project: 1, task: reviewer.task, words: b"resume the review".as_slice().into() },
+        kinds: Box::new([]),
     }));
     (world, reviewer.task, spent)
 }
@@ -54,12 +72,29 @@ fn held_reviewers_remain_readable_after_cold_restart() {
             spent_review()
         } else {
             let (mut world, review) = unclaimed_review();
-            world.send(engine::Event::Party(engine::PartyInput::Ask {
+            world.send(engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new({
+                    let intent = jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Stop {
+                            task: review,
+                            reason: Box::from(b"Parking the task".as_slice()),
+                        },
+                    );
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(Token::new(980)),
+                            sign_in: world.signed_in.expect("owner signed in"),
+                            key: [80; 16],
+                        },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(980)),
-                sign_in: world.signed_in.expect("owner signed in"),
-                key: [80; 16],
-                ask: people::Ask::Stop { project: 1, task: review, reason: Box::from(b"Parking the task".as_slice()) },
+                kinds: Box::new([]),
             }));
             (world, review, 0)
         };

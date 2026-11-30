@@ -40,14 +40,29 @@ fn owner(words: &[u8], tracked: bool) -> (Driver, engine::Assignment) {
     root.sign_in();
     root.settle();
     let mut ask = root.chat_ask(1, words);
-    let jig_domain_people::Ask::Create { batch, .. } = &mut ask else { panic!("owner creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("owner creation")
+    };
     batch[0].tracked = tracked.then_some(1);
-    root.send(engine::Event::Party(engine::PartyInput::Ask {
+    root.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(401)),
+                    sign_in: root.session(),
+                    key: [41; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(401)),
-        sign_in: root.session(),
-        key: [41; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     root.settle();
     let assignment = root.last_assignment();

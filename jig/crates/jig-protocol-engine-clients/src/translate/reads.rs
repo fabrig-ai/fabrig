@@ -126,6 +126,9 @@ pub(crate) fn answer(
     limits: &w::Limits,
 ) -> Result<w::ReadAnswer, w::Problem> {
     let value = match answer {
+        reads::Answer::RelatedTaskText(_) | reads::Answer::Recalled { .. } => {
+            return Err(super::problem(skein_codec::Reason::Tag));
+        }
         reads::Answer::None(why) => return Ok(none(*why)),
         reads::Answer::Setting(value) => {
             w::ReadValue::Setting(super::settings::setting_document(value, models, limits)?)

@@ -2,22 +2,23 @@
 //! domain/tasks/lifecycle-endings.md, section 1). Assertions observe durable rows and party deliveries.
 use super::*;
 use jig_core_world::world::Setup;
+use jig_domain_contract::ops;
 use jig_domain_link::{Form, Hello, Hosting, Phase, Scheme};
 use jig_test_profile::fixtures::unchanged;
 
 fn amend_dependency(world: &mut World, parent: (u64, u64), target: u64, dependency: u64) {
     let mut amendment = unchanged(b"wait for prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9100)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 10, position: 0 },
-        action: core::NamedAction::Amend {
-            keep_parameters: false,
-            target,
+    world.send(world.run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 10, position: 0 },
+        ReplyTo::new(Token::new(9100)),
+        ops::Op::Amend {
+            task: target,
             revision: live_row(world, target).revisions.spec,
-            amendment,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: false },
         },
-    }));
+        None,
+    ));
     assert_eq!(live_row(world, target).waiting_on.as_ref(), [dependency]);
 }
 
@@ -39,11 +40,15 @@ fn a_persons_answer_is_refused_while_kept_and_taken_after_met() {
     let dependency = delegate(&mut world, parent, 2, dependency);
     amend_dependency(&mut world, parent, choice, dependency);
     let before = live_row(&world, choice).clone();
-    let answer = |revision| people::Ask::AnswerPerson {
-        project: 1,
-        task: choice,
-        revision,
-        result: people::PersonResult::Report { words: b"answered".as_slice().into() },
+    let answer = |revision| {
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task: choice,
+                revision,
+                result: people::PersonResult::Report { words: b"answered".as_slice().into() },
+            },
+        )
     };
     ask(&mut world, 210, answer(before.revisions.person));
     jig_core_world::fixtures::refusal(&world, people::Refusal::Kept { pending: Box::new([dependency]) });
@@ -219,7 +224,18 @@ fn an_idle_kept_agents_inbox_waits_without_waking_then_delivers_after_met() {
     amend_dependency(&mut world, parent, kept, dependency);
     let assigned = world.assignments.len();
     let delivered = world.inbound.len();
-    ask(&mut world, 212, people::Ask::Say { project: 1, task: kept, words: b"waiting words".as_slice().into() });
+    ask(
+        &mut world,
+        212,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: kept,
+                words: b"waiting words".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     let message = live_row(&world, kept)
         .inbox
         .iter()
@@ -255,15 +271,12 @@ fn a_failure_finished_under_its_question_parks_and_the_answer_resumes_it() {
 }
 
 fn ask_requester(world: &mut World, run: (u64, u64), parent: u64) -> u64 {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9201)),
-        key: core::CallKey { task: run.0, attempt: run.1, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: parent,
-            kind: tasks::MessageKind::Question,
-            words: b"proceed?".as_slice().into(),
-        },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(9201)),
+        ops::Op::Message { task: parent, kind: tasks::MessageKind::Question, words: b"proceed?".as_slice().into() },
+        None,
+    ));
     live_row(world, run.0)
         .questions
         .first()
@@ -336,15 +349,16 @@ fn requester_question_parks_and_resumes(seed: u64, result: tasks::TaskResult) {
         &line.line, tasks::Line::Kept { pending, question: Some(named), .. }
             if pending.is_empty() && *named == question
     ))));
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9202)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 2, position: 0 },
-        action: core::NamedAction::Message {
-            target: child,
+    world.send(world.run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(9202)),
+        ops::Op::Message {
+            task: child,
             kind: tasks::MessageKind::Answer { question },
             words: b"yes".as_slice().into(),
         },
-    }));
+        None,
+    ));
     let resumed = running(&world, child);
     assert_ne!(resumed, run);
     assert!(live_row(&world, child).questions.is_empty());

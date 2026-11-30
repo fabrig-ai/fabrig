@@ -3,6 +3,7 @@ use crate::{
     acts::{Act, Admission},
     tests::*,
 };
+use jig_domain_contract::ops::{Amending, Op};
 
 fn find(offers: &List<crate::acts::Offered>, act: Act) -> Option<&Admission> {
     for offer in offers {
@@ -82,12 +83,10 @@ fn complete_policy_recipients_refuse_a_shortened_receiving_form() {
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
     limits.documents.lines = 1;
     assert_eq!(make(&core, &limits, 1, &Subject::Task { task: 2 }, &window(), Wall::EPOCH), Err(Missing::TooLarge));
-    let request = people::Ask::Amend {
-        project: 1,
+    let request = Op::Amend {
         task: 2,
         revision: core.tasks.task(2).unwrap().revisions.spec,
-        amendment: fixtures::person_unchanged(b""),
-        release: None,
+        change: Amending::People { amendment: Box::new(fixtures::person_unchanged(b"")), release: None },
     };
     assert_eq!(crate::acts::request(&core, &limits, 1, 1, Some(people::Role::Owner), &request, Wall::EPOCH), Ok(()));
 }
@@ -132,7 +131,7 @@ fn cancellation_during_closing_and_release_of_a_held_closing_task_keep_the_owner
             1,
             1,
             Some(people::Role::Owner),
-            &people::Ask::Cancel { project: 1, task: 3, reason: b"cancel closing".as_slice().into(), grace: None },
+            &Op::Cancel { task: 3, reason: b"cancel closing".as_slice().into(), grace: None },
             Wall::EPOCH
         ),
         Ok(())
@@ -170,12 +169,7 @@ fn cancellation_during_closing_and_release_of_a_held_closing_task_keep_the_owner
             1,
             1,
             Some(people::Role::Owner),
-            &people::Ask::Release {
-                project: 1,
-                task: 3,
-                revision: core.tasks.task(3).unwrap().revisions.hold,
-                again: None
-            },
+            &Op::Release { task: 3, revision: core.tasks.task(3).unwrap().revisions.hold, again: None },
             Wall::EPOCH
         ),
         Ok(())

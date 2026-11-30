@@ -161,15 +161,21 @@ impl World {
         story.pending_asks.insert(number);
         let mut key = [0; 16];
         key[..8].copy_from_slice(&number.to_le_bytes());
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Key {
-            reply_to: ReplyTo::new(Token::new(number)),
-            sign_in,
-            key,
-            ask: Box::new(people::Ask::AccountChange {
-                holder: people::AccountHolder::Own,
-                change: people::AccountChange::ReplaceKey { source, digest: [5; 32] },
-            }),
-            carried: jig_domain_core::Carried { number: 1_u64 << 63, digest: [5; 32] },
+        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(number)), sign_in, key },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Own,
+                    change: people::AccountChange::ReplaceKey { source, digest: [5; 32] },
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Key(jig_domain_core::Carried {
+                number: 1_u64 << 63,
+                digest: [5; 32],
+            })),
+            models: Box::new([]),
+            kinds: Box::new([]),
         }));
     }
 

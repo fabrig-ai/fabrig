@@ -160,12 +160,14 @@ fn one_person_answer_releases_both_latched_reports() {
     world.notes_follow_up(report(b"@turn-latch ", GOAL_REPORT));
     assert_eq!(
         world.notes_act(
-            people::Ask::AnswerPerson {
-                project: 1,
-                task: LATCH,
-                revision: latch.person_revision.expect("the revision read by the owner"),
-                result: people::PersonResult::Report { words: ANSWER.into() },
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::AnswerPerson {
+                    task: LATCH,
+                    revision: latch.person_revision.expect("the revision read by the owner"),
+                    result: people::PersonResult::Report { words: ANSWER.into() }
+                }
+            ),
             [42; 16],
         ),
         people::Reply::Outcome(people::Outcome::PersonAnswered { task: LATCH }),

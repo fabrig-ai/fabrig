@@ -1,6 +1,7 @@
 //! Fixtures that drive the core world (`jig/docs/design/domain/testing.md`, 2).
 use crate::world::Setup;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_link::{JobBound, JobKind};
 use jig_domain_people as people;
@@ -8,6 +9,30 @@ use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use jig_test_profile::fixtures::{CREDENTIAL_RESOURCE, Creating, Goal, account_rows, create_chat, people_member};
 use skein_lib::{Env, Queue, ReplyTo, Token};
+
+/// The application's reply address and a connector-scoped key for a deployment act.
+#[must_use]
+pub fn deployment_event(
+    connector: u16,
+    key: [u8; 16],
+    reply: ReplyTo,
+    scope: jig_domain_contract::requests::ApplicationScope,
+    op: jig_domain_contract::ops::Op,
+) -> core::Event {
+    use jig_domain_contract::{
+        Connector,
+        ops::{Act, Actor},
+    };
+    core::Event::Act {
+        act: Box::new(Act::one(
+            Actor::Deployment { connector: Connector(connector), key, reply: Some(reply) },
+            scope,
+            op,
+        )),
+        carrying: None,
+        models: Box::new([]),
+    }
+}
 
 #[must_use]
 pub fn live_row(world: &crate::world::World, task: u64) -> &jig_domain_tasks::TaskRecord {
@@ -103,8 +128,11 @@ pub fn accepted(reply: &people::Reply) {
 
 /// Change an account held by the signed-in party.
 #[must_use]
-pub fn change(change: people::AccountChange) -> people::Ask {
-    people::Ask::AccountChange { holder: people::AccountHolder::Own, change }
+pub fn change(change: people::AccountChange) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Own,
+        jig_domain_contract::ops::Op::AccountChange { holder: people::AccountHolder::Own, change },
+    )
 }
 
 /// The task and attempt assigned to the world's worker.
@@ -118,23 +146,33 @@ const HOLDER_REQUEST_BASE: u64 = 8200;
 
 /// A keyed party request with the caller's reply-token range.
 #[must_use]
-pub fn party_ask(reply_base: u64, sign_in: u64, request: u8, ask: people::Ask) -> root::Event {
-    root::Event::Core(core::Event::People(people::Event::Ask {
+pub fn party_ask(reply_base: u64, sign_in: u64, request: u8, ask: jig_domain_people::PartyIntent) -> root::Event {
+    root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(reply_base + u64::from(request))),
+                    sign_in,
+                    key: [request; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(reply_base + u64::from(request))),
-        sign_in,
-        key: [request; 16],
-        ask,
-    }))
+    })
 }
 
 /// Submit a request as the world's signed-in party.
-pub fn ask(world: &mut crate::world::World, request: u8, ask: people::Ask) {
+pub fn ask(world: &mut crate::world::World, request: u8, ask: jig_domain_people::PartyIntent) {
     ask_as(world, world.sign_in.expect("signed-in party"), request, ask);
 }
 
 /// Submit an owner or member request with the fixture's request-token range.
-pub fn ask_as(world: &mut crate::world::World, sign_in: u64, key: u8, ask: people::Ask) {
+pub fn ask_as(world: &mut crate::world::World, sign_in: u64, key: u8, ask: jig_domain_people::PartyIntent) {
     world.send(party_ask(HOLDER_REQUEST_BASE, sign_in, key, ask));
 }
 
@@ -188,8 +226,11 @@ pub fn job(world: &crate::world::World, kind: u32, bytes: Box<[u8]>, deadline: s
 #[must_use]
 pub fn run_with_deadline(seed: u64, deadline: Option<skein_lib::Wall>) -> crate::world::World {
     let (config, limits) = crate::faults::plan_fixture(seed);
-    let people::Ask::Create { project, mut batch } =
-        create_chat(&Creating::new(&config.core, limits.core.tasks.tree_tasks), 1, 0, b"caller".as_slice().into())
+    let intent =
+        create_chat(&Creating::new(&config.core, limits.core.tasks.tree_tasks), 1, 0, b"caller".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("caller creation")
     };
@@ -199,7 +240,10 @@ pub fn run_with_deadline(seed: u64, deadline: Option<skein_lib::Wall>) -> crate:
         configuration: Some(config),
         limits,
         require_assignment: false,
-        initial: Some(people::Ask::Create { project, batch }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
         ..Setup::default()
     })
 }
@@ -207,7 +251,7 @@ pub fn run_with_deadline(seed: u64, deadline: Option<skein_lib::Wall>) -> crate:
 /// Assert the last party answer carries this refusal.
 pub fn refusal(world: &crate::world::World, why: jig_domain_people::Refusal) {
     use jig_domain_people as people;
-    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Refused(why))));
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::refused(why))));
 }
 
 /// Finish the assigned chat with a report.
@@ -219,11 +263,12 @@ pub fn finish_chat(world: &mut crate::world::World, cumulative: u64, words: &[u8
 }
 
 pub fn delegate(world: &mut crate::world::World, run: (u64, u64), completion: u32, member: core::Delegate) -> u64 {
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9000 + u64::from(completion))),
-        key: core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
-        batch: Box::new([member]),
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion, position: 0 },
+        ReplyTo::new(Token::new(9000 + u64::from(completion))),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+        None,
+    ));
     let core::CallPart::Delegated(numbers) = &world.answers.last().expect("delegate answer").2 else {
         panic!("delegation was not admitted: {:?}", world.answers.last());
     };
@@ -367,7 +412,7 @@ pub fn long_resource_world(seed: u64) -> (crate::world::World, u64, jig_test_con
 }
 
 #[must_use]
-pub fn chat(world: &crate::world::World, project: u32, words: Box<[u8]>) -> people::Ask {
+pub fn chat(world: &crate::world::World, project: u32, words: Box<[u8]>) -> jig_domain_people::PartyIntent {
     chat_for(world, project, 0, words)
 }
 
@@ -378,8 +423,12 @@ pub fn goal(
     words: Box<[u8]>,
     executor: people::TaskExecutor,
     terms: Goal,
-) -> people::Ask {
-    let people::Ask::Create { mut batch, .. } = chat(world, project, words) else { unreachable!() };
+) -> jig_domain_people::PartyIntent {
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        chat(world, project, words).ops.into_boxed().into_iter().next()
+    else {
+        unreachable!()
+    };
     let member = &mut batch[0];
     member.executor = executor;
     member.budget = people::Budget::Named;
@@ -392,12 +441,22 @@ pub fn goal(
     if matches!(executor, people::TaskExecutor::Procedure { .. }) {
         member.authority.tools = 0;
     }
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
 #[must_use]
-pub fn chat_for(world: &crate::world::World, project: u32, role: u32, words: Box<[u8]>) -> people::Ask {
-    let people::Ask::Create { mut batch, .. } = create_chat(&world.creating, project, role, words) else {
+pub fn chat_for(
+    world: &crate::world::World,
+    project: u32,
+    role: u32,
+    words: Box<[u8]>,
+) -> jig_domain_people::PartyIntent {
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        create_chat(&world.creating, project, role, words).ops.into_boxed().into_iter().next()
+    else {
         unreachable!()
     };
     if let Some(root::Record::Core(core::Record::People(people::Stored::Policy { value, .. }))) =
@@ -410,7 +469,10 @@ pub fn chat_for(world: &crate::world::World, project: u32, role: u32, words: Box
         batch[0].authority.delegation.tasks = current.authority.delegation.tasks.min(task_cap).saturating_sub(1);
         batch[0].authority.delegation.depth = current.authority.delegation.depth.saturating_sub(1);
     }
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
 #[path = "../../../tests/core/src/fixtures/deadlines.rs"]

@@ -1,13 +1,24 @@
 //! Agent task reads use task relationships, never a person's visibility
 //! (jig/docs/design/domain/engine/executors-tools.md, 1).
 
-use super::{Destination, Pending, Range, Scope, TaskTextField};
+use super::{Answer, Destination, Pending, Range, RunReadKind, Scope, TaskTextField};
 use crate::engine::store as engine_store;
 use crate::{CallKey, Core, Limits, Now, Request};
 use alloc::boxed::Box;
 pub use jig_domain_core_vocabulary::reads::run_task::*;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
+
+/// The application-named task text and answer room (domain/engine/executors-tools.md, 1).
+#[derive(Clone, Copy, Hash, Debug)]
+pub(super) struct Read {
+    pub task: u64,
+    pub field: TaskTextField,
+    pub from: u64,
+    pub room: u32,
+    /// The specification's one retry has requested requester-chain evidence.
+    pub joined: bool,
+}
 
 fn related(core: &Core, caller: u64, row: &tasks::TaskRecord) -> bool {
     let Some(owner) = core.tasks.task(caller) else { return false };
@@ -165,12 +176,10 @@ fn task_hold(domain: &tasks::Domain, row: &tasks::TaskRecord) -> Option<TaskHold
 }
 
 fn answer(to: ReplyTo, key: CallKey, value: Result<TaskRead, tasks::Refusal>) -> Queue<Request> {
-    let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::TaskRead { to, key, answer: Box::new(value) })));
-    out
+    super::run_answer(to, key, RunReadKind::RelatedTaskText, Answer::RelatedTaskText(Box::new(value)))
 }
 
-pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Request> {
+pub(super) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Request> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Read) {
         let mut out = Queue::uncapped();
         out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part })));
@@ -673,7 +682,8 @@ mod tests {
             engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([row]), next: None }),
         );
         let Some(Request::Now(now)) = out.pop() else { panic!("unrecorded task read answer") };
-        let Now::TaskRead { answer, .. } = *now else { panic!("task read") };
+        let Now::Read { answer, .. } = *now else { panic!("task read") };
+        let Answer::RelatedTaskText(answer) = *answer else { panic!("related task text") };
         assert!(out.pop().is_none(), "read changes no durable state");
         core.reclaim();
         *answer
@@ -725,7 +735,8 @@ mod tests {
 
     fn read_answer(mut out: Queue<Request>) -> Result<TaskRead, tasks::Refusal> {
         let Some(Request::Now(now)) = out.pop() else { panic!("task answer, not another load") };
-        let Now::TaskRead { answer, .. } = *now else { panic!("task read") };
+        let Now::Read { answer, .. } = *now else { panic!("task read") };
+        let Answer::RelatedTaskText(answer) = *answer else { panic!("related task text") };
         assert!(out.pop().is_none());
         *answer
     }

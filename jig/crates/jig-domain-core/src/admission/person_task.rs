@@ -85,7 +85,7 @@ impl Core {
         if busy {
             return people::Outcome::Again(people::Again::Busy);
         }
-        let Some(row) = row else { return people::Outcome::Refused(people::Refusal::Unknown) };
+        let Some(row) = row else { return people::Outcome::refused(people::Refusal::Unknown) };
         let role = self.people.role(person, project);
         let allowed = row.number == task
             && task != 0
@@ -103,12 +103,12 @@ impl Core {
                 None => false,
             };
         if !allowed {
-            return people::Outcome::Refused(people::Refusal::Unknown);
+            return people::Outcome::refused(people::Refusal::Unknown);
         }
         let ending = match &row.phase {
             tasks::Phase::Ended(ending) => ending,
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {
-                return people::Outcome::Refused(people::Refusal::Unknown);
+                return people::Outcome::refused(people::Refusal::Unknown);
             }
         };
         let refusal = match row.person_answer {
@@ -118,7 +118,7 @@ impl Core {
             Some(_) => people::Refusal::Unknown,
             None => crate::routing::refusals::ended(ending),
         };
-        people::Outcome::Refused(refusal)
+        people::Outcome::refused(refusal)
     }
 
     pub(crate) fn person_task(

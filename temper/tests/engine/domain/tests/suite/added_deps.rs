@@ -92,12 +92,19 @@ fn story_with(configs: [engine::Config; 2], bounds: &engine::Limits) -> (Driver,
 
 fn ask_chat(driver: &mut Driver, sign_in: u64, project: u32, key: u8, words: &[u8]) -> u64 {
     let reply = Token::new(u64::from(key));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(project, words);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(reply), sign_in, key: [key; 16] },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(reply),
-        sign_in,
-        key: [key; 16],
-        ask: driver.chat_ask(project, words),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let reply = web_reply(driver, reply);

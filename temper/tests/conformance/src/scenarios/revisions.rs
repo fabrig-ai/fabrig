@@ -55,28 +55,32 @@ pub(super) fn party_amend(world: &mut World) -> Result<(), Violation> {
     ask(
         world,
         PARTY_KEY,
-        people::Ask::Amend {
-            project: 1,
-            task: target(world),
-            revision: 0,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: Some(people::Spec {
-                    asks: false,
-                    words: b"party choice".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                }),
-                wake: None,
-                dependencies: None,
-                authority: None,
-                llm: None,
-                reason: b"party evidence".as_slice().into(),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: target(world),
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: Some(people::Spec {
+                            asks: false,
+                            words: b"party choice".as_slice().into(),
+                            parameters: Box::new([]),
+                            inputs: Box::new([]),
+                        }),
+                        wake: None,
+                        dependencies: None,
+                        authority: None,
+                        llm: None,
+                        reason: b"party evidence".as_slice().into(),
+                    }),
+                    release: None,
+                },
             },
-            release: None,
-        },
+        ),
     );
     Ok(())
 }

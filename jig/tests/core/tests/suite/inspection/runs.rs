@@ -2,7 +2,6 @@
 
 use jig_core_world::fixtures::{ask, finish_chat};
 use jig_domain_core::engine::{In, host::Hosting};
-use jig_domain_people as people;
 use skein_world::inspect::{Inspection, Release, Table};
 use smith_channel::Record;
 
@@ -87,6 +86,13 @@ fn cancelling_a_run_names_its_unsettled_call_as_cancelled() {
     world.call(key.completion, 206);
     assert_eq!(world.answers, [], "the effect still owes its answer");
     assert_call(&inspect(&world, seed), key, &["a call record"]);
-    ask(&mut world, 92, people::Ask::Cancel { project: 1, task: key.task, reason: Box::new([]), grace: None });
+    ask(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task: key.task, reason: Box::new([]), grace: None },
+        ),
+    );
     assert_call(&inspect(&world, seed), key, &["a cancelled run's call"]);
 }

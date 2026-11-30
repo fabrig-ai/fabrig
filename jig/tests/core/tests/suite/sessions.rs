@@ -39,7 +39,9 @@ fn start_with(standing: bool, setup: Setup) -> (World, (u64, u64)) {
     let mut world = World::new(setup);
     let caller = fixtures::run(&world);
     story::park(&mut world, caller, None);
-    let people::Ask::Create { mut batch, .. } = fixtures::chat(&world, 1, b"keep watch".as_slice().into()) else {
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        fixtures::chat(&world, 1, b"keep watch".as_slice().into()).ops.into_boxed().into_iter().next()
+    else {
         unreachable!()
     };
     let member = &mut batch[0];
@@ -48,7 +50,14 @@ fn start_with(standing: bool, setup: Setup) -> (World, (u64, u64)) {
     member.flags.ended_by = if standing { people::EndedBy::Standing } else { people::EndedBy::Requester };
     member.authority.spend = 60;
     member.budget = people::Budget::Named;
-    fixtures::ask(&mut world, 79, people::Ask::Create { project: 1, batch });
+    fixtures::ask(
+        &mut world,
+        79,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let people::Reply::Outcome(people::Outcome::Created { first: task, .. }) =
         world.people_answers.last().expect("task creation reply")
     else {
@@ -75,7 +84,18 @@ pub(super) fn gap(world: &mut World, seconds: u64) {
 }
 
 pub(super) fn say(world: &mut World, task: u64, key: u8) {
-    fixtures::ask(world, key, people::Ask::Say { project: 1, task, words: b"check now".as_slice().into() });
+    fixtures::ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"check now".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
 }
 
 fn assignment(world: &World, task: u64, instructions: &[u8], resumed: bool) -> (u64, u64) {
@@ -407,7 +427,14 @@ fn an_instruction_amendment_ends_rules_only_when_it_commits() {
     fixtures::ask(
         &mut world,
         80,
-        people::Ask::Amend { project: 1, task: run.0, revision: 0, release: None, amendment },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: run.0,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        ),
     );
     assert_eq!(world.people_answers.len(), replies, "no acknowledgment ahead of the commit");
     assert_eq!(world.assignments.len(), assignments, "no next session ahead of the commit");
@@ -423,22 +450,42 @@ fn moving_to_new_settings_ends_rules_and_the_next_run_is_fresh() {
     story::park(&mut world, run, None);
     let mut charter = setup().configuration.unwrap().core.defaults.charters[1].clone();
     charter.policy.instructions = b"T".as_slice().into();
-    world.send(root::Event::Core(core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(986)),
-        sign_in: world.sign_in.unwrap(),
-        key: [81; 16],
-        digest: [81; 32],
-        change: Box::new(core::settings::Change {
+    world.send(root::Event::Core({
+        let change = Box::new(core::settings::Change {
             against: 1,
             items: Box::new([core::settings::Item {
                 setting: core::settings::Setting::Charter(2),
                 edit: core::settings::Edit::Set(core::settings::Value::Charter(Box::new(charter))),
             }]),
             running: core::settings::Running::Stays,
-        }),
+        });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(986)),
+                    sign_in: world.sign_in.unwrap(),
+                    key: [81; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [81; 32],
+                    projects: core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     }));
     assert_eq!(world.domain.settings().newest(), 2, "settings reply: {:?}", world.people_answers.last());
-    fixtures::ask(&mut world, 82, people::Ask::MoveToNewest { revision: 1 });
+    fixtures::ask(
+        &mut world,
+        82,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MoveToNewest { revision: 1 },
+        ),
+    );
     assert_eq!(live_row(&world, run.0).settings.task, 2);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Rules)]);
     assert!(live_row(&world, run.0).session.is_none());
@@ -456,7 +503,14 @@ fn an_always_offered_only_wake_is_judged_but_its_empty_reason_retry_is_not() {
     fixtures::ask(
         &mut world,
         80,
-        people::Ask::Amend { project: 1, task: run.0, revision: 0, release: None, amendment },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: run.0,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        ),
     );
     let fresh = assignment(&world, run.0, b"S", false);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Quiet)]);
@@ -533,7 +587,14 @@ fn a_nonstanding_task_under_a_resuming_charter_reads_no_parts() {
 }
 
 pub(super) fn talk(world: &mut World, task: u64, key: u8) {
-    fixtures::ask(world, key, people::Ask::Talk { project: 1, task, words: b"let us talk".as_slice().into() });
+    fixtures::ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Talk { task, words: b"let us talk".as_slice().into() },
+        ),
+    );
     assert!(
         matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::Said { task: answered, .. })) if *answered == task)
     );
@@ -560,7 +621,14 @@ fn talk_words_start_fresh_with_now_and_resume_past_quiet_until_leave() {
     talk(&mut world, run.0, 82);
     let next = assignment(&world, run.0, LATER, true);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Talk)]);
-    fixtures::ask(&mut world, 83, people::Ask::Leave { project: 1, task: run.0 });
+    fixtures::ask(
+        &mut world,
+        83,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Leave { task: run.0 },
+        ),
+    );
     assert!(
         matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::Left { task })) if *task == run.0)
     );
@@ -601,21 +669,41 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
 
     let mut charter = setup().configuration.unwrap().core.defaults.charters[1].clone();
     charter.policy.instructions = b"T".as_slice().into();
-    world.send(root::Event::Core(core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(986)),
-        sign_in: world.sign_in.unwrap(),
-        key: [82; 16],
-        digest: [82; 32],
-        change: Box::new(core::settings::Change {
+    world.send(root::Event::Core({
+        let change = Box::new(core::settings::Change {
             against: 1,
             items: Box::new([core::settings::Item {
                 setting: core::settings::Setting::Charter(2),
                 edit: core::settings::Edit::Set(core::settings::Value::Charter(Box::new(charter))),
             }]),
             running: core::settings::Running::Stays,
-        }),
+        });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(986)),
+                    sign_in: world.sign_in.unwrap(),
+                    key: [82; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [82; 32],
+                    projects: core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     }));
-    fixtures::ask(&mut world, 83, people::Ask::MoveToNewest { revision: 1 });
+    fixtures::ask(
+        &mut world,
+        83,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MoveToNewest { revision: 1 },
+        ),
+    );
     assert_eq!(ends(&world, run.0).last(), Some(&(first.1, tasks::SessionEnd::Rules)));
     assert_eq!(live_row(&world, run.0).talk, talk_record);
     say(&mut world, run.0, 84);

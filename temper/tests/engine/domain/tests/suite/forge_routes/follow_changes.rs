@@ -13,12 +13,26 @@ const SOURCE: skein_forge::api::Repository = skein_forge::api::Repository { forg
 const TARGET: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 4 };
 const TICKS: u32 = 200;
 fn roles(world: &mut World, session: u64, key: u8, holdings: Box<[people::Holding]>) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(2),
+                jig_domain_contract::ops::Op::SetRoles { holdings: holdings.clone() },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: session,
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: session,
-        key: [key; 16],
-        ask: people::Ask::SetRoles { project: 2, holdings: holdings.clone() },
+        kinds: Box::new([]),
     }));
     settle(world);
     assert_eq!(
@@ -303,20 +317,33 @@ pub(crate) fn start_change_setting(world: &mut World, value: Option<s::Follow>, 
         })
         .into_iter()
         .collect();
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [key; 16],
-        digest: [key; 32],
-        change: Box::new(cs::Change {
+    world.send(engine::Event::Party({
+        let change = Box::new(cs::Change {
             against,
             items: Box::new([cs::Item {
                 setting: cs::Setting::Application { kind: 12, scope: 2, number: 1 },
                 edit: value.map_or(cs::Edit::Removed, |_| cs::Edit::Set(cs::Value::Application(Box::new([])))),
             }]),
             running: cs::Running::Stays,
-        }),
-        kinds,
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [key; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds,
+        }
     }));
 }
 pub(crate) fn world(start: s::FollowStart) -> World {
@@ -469,12 +496,26 @@ pub(crate) fn change(world: &World, after: skein_forge::api::Commit) -> u64 {
     row(world).queue.iter().find(|entry| entry.after == after).expect("queued commit").change.expect("made change")
 }
 pub(crate) fn cancel(world: &mut World, task: u64, key: u8) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [key; 16],
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(2),
+                jig_domain_contract::ops::Op::Cancel { task, reason: b"try again".as_slice().into(), grace: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::Cancel { project: 2, task, reason: b"try again".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     settle(world);
 }
@@ -764,17 +805,30 @@ fn question_story(answered: bool) {
     assert!(!world.store.rows.values().any(|record| matches!(record, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) if row.project == 1)));
     let revision = person_row.revisions.person;
     if answered {
-        world.send(engine::Event::Party(engine::PartyInput::Ask {
+        world.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(2),
+                    jig_domain_contract::ops::Op::AnswerPerson {
+                        task: person,
+                        revision,
+                        result: people::PersonResult::Report { words: b"Yes, keep it.".as_slice().into() },
+                    },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(124)),
+                        sign_in: world.signed_in.expect("owner signed in"),
+                        key: [124; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(124)),
-            sign_in: world.signed_in.expect("owner signed in"),
-            key: [124; 16],
-            ask: people::Ask::AnswerPerson {
-                project: 2,
-                task: person,
-                revision,
-                result: people::PersonResult::Report { words: b"Yes, keep it.".as_slice().into() },
-            },
+            kinds: Box::new([]),
         }));
     } else {
         world.restart_same();
@@ -806,17 +860,38 @@ fn question_story(answered: bool) {
     world.close();
 }
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn restart_keeps_the_made_change_and_makes_an_unmade_entry_once() {
     let mut world = world(s::FollowStart::Owner);
     let first = push(&mut world, b"First");
     let a = change(&world, first);
     let follow_task = row(&world).task.unwrap();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(2),
+                jig_domain_contract::ops::Op::Stop {
+                    task: follow_task,
+                    reason: Box::from(b"Parking the task".as_slice()),
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(126)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [126; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(126)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [126; 16],
-        ask: people::Ask::Stop { project: 2, task: follow_task, reason: Box::from(b"Parking the task".as_slice()) },
+        kinds: Box::new([]),
     }));
     settle(&mut world);
     let raw::Answer::Commit(parent) =
@@ -859,12 +934,26 @@ fn restart_keeps_the_made_change_and_makes_an_unmade_entry_once() {
     settle(&mut world);
     assert_eq!(row(&world).queue[1].change, None);
     let revision = live_task(&world, follow_task).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(2),
+                jig_domain_contract::ops::Op::Release { task: follow_task, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(127)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [127; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(127)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [127; 16],
-        ask: people::Ask::Release { project: 2, task: follow_task, revision, again: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..TICKS {
         world.tick();
@@ -957,29 +1046,46 @@ fn code_follow_waits_for_landing_even_after_a_pushed_head() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_landing_in_a_dependency_makes_no_task_or_change_in_the_dependent() {
     let mut world = unaccepted_follow(1000, Gate::default(), false, true);
     world.forge_reads = Some(Vec::new());
     let against = revision(&world);
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(110)),
-        sign_in: world.signed_in.unwrap(),
-        key: [110; 16],
-        digest: [110; 32],
-        change: Box::new(cs::Change {
+    world.send(engine::Event::Party({
+        let change = Box::new(cs::Change {
             against,
             items: Box::new([cs::Item {
                 setting: cs::Setting::Application { kind: 13, scope: 2, number: 1 },
                 edit: cs::Edit::Set(cs::Value::Application(Box::new([]))),
             }]),
             running: cs::Running::Stays,
-        }),
-        kinds: Box::new([engine::KindValue {
-            kind: 13,
-            scope: 2,
-            number: 1,
-            value: s::SizedValue { value: s::Value::Dependency(s::Dependency { project: 1 }), size: 4 },
-        }]),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(110)),
+                    sign_in: world.signed_in.unwrap(),
+                    key: [110; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [110; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([engine::KindValue {
+                kind: 13,
+                scope: 2,
+                number: 1,
+                value: s::SizedValue { value: s::Value::Dependency(s::Dependency { project: 1 }), size: 4 },
+            }]),
+        }
     }));
     settle(&mut world);
     assert_eq!(revision(&world), against + 1);

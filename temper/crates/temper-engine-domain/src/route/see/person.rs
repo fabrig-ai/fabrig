@@ -45,10 +45,9 @@ pub(super) fn read(
 }
 
 fn ask(domain: &mut Domain, to: ReplyTo, key: crate::CallKey, read: Read) {
-    domain.work.push(Work::Core(core::Event::NamedAction {
-        to,
-        key,
-        action: core::NamedAction::PersonRead(Box::new(read)),
+    domain.work.push(Work::Core(core::Event::Read {
+        reader: core::reads::Reader::Run { to, key, standing: core::reads::Standing::Requester },
+        read,
     }));
 }
 

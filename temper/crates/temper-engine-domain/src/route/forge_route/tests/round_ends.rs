@@ -769,13 +769,19 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
         llm: None,
         reason: b"Land after the other task finishes".as_slice().into(),
     };
-    let result = r.core_requests(core::Event::People(people::Event::Ask {
-        reply_to: ReplyTo::new(AMEND),
-        sign_in: OWNER_SIGN_IN,
-        key: [1; 16],
+    let result = r.core_requests(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(AMEND), sign_in: OWNER_SIGN_IN, key: [1; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Amend {
+                task: r.task,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(amendment), release: None },
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::Amend { project: PROJECT, task: r.task, revision: 0, amendment, release: None },
-    }));
+    });
     for request in &result {
         if let core::Request::Held(held) = request
             && let core::Held::PeopleReply {

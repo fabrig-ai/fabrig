@@ -13,7 +13,11 @@ fn watch_spec(template: Option<u64>) -> jig_ops_world::direct::Driver {
     use skein_lib::{ReplyTo, Token};
 
     let mut world = jig_ops_world::direct::Driver::started(917);
-    let people::Ask::Create { project, mut batch } = jig_ops_world::conformance::chat(b"watch checkout") else {
+    let intent = jig_ops_world::conformance::chat(b"watch checkout");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("task creation fixture");
     };
     let mut parameters = vec![
@@ -28,13 +32,19 @@ fn watch_spec(template: Option<u64>) -> jig_ops_world::direct::Driver {
     member.flags = people::Flags::PLAIN;
     member.llm = None;
     member.parameters = parameters.into_boxed_slice();
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(102)),
+                sign_in: world.sign_in,
+                key: [2; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(102)),
-        sign_in: world.sign_in,
-        key: [2; 16],
-        ask: people::Ask::Create { project, batch },
-    })));
+    }));
     world.settle();
     world
 }

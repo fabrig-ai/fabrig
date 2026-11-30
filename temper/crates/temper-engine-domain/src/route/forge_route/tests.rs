@@ -33,7 +33,7 @@ fn not_installed_ends_the_roots_adoption_part_as_missing_access() {
     use jig_domain_people as people;
     assert_eq!(
         super::adoption_failure(skein_forge::api::Error::NotInstalled),
-        people::Outcome::Refused(people::Refusal::Authority {
+        people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::ResourceAccess,
             proposable: None
         })

@@ -81,7 +81,14 @@ fn an_answer_descends_two_owners_before_the_investigation_starts() {
     b::ask_person(
         &mut driver,
         32,
-        people::Ask::AnswerQuestion { project: 1, task: director.task, question: up, words: b::ANSWER.into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: director.task,
+                words: b::ANSWER.into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question: up },
+            },
+        ),
     );
     assert_eq!(inbox(&mut driver), []);
     let a = b::latest(&driver, a.task);

@@ -15,11 +15,14 @@ pub fn propose(world: &mut World, sign_in: u64, key: u8, batch: Box<[people::Mem
         world,
         sign_in,
         key,
-        people::Ask::Propose {
-            project: PROJECT,
-            action: people::Action::Batch(batch),
-            reason: b"please fund this batch".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"please fund this batch".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
+            },
+        ),
     );
     let Some(people::Reply::Outcome(people::Outcome::Proposed { proposal, to: OWNER_ROLE })) =
         world.people_answers.last()
@@ -33,13 +36,15 @@ pub fn decide(world: &mut World, sign_in: u64, key: u8, proposal: u64, decision:
         world,
         sign_in,
         key,
-        people::Ask::DecideProposal {
-            project: PROJECT,
-            proposer: people::Proposer::Party(PARTY),
-            proposal,
-            decision,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(PARTY),
+                proposal,
+                decision,
+                running: None,
+            },
+        ),
     );
 }
 
@@ -53,7 +58,17 @@ pub fn span_member() -> people::Member {
     member
 }
 pub fn create(world: &mut World, sign_in: u64, key: u8) {
-    ask_as(world, sign_in, key, people::Ask::Create { project: PROJECT, batch: Box::new([span_member()]) });
+    ask_as(
+        world,
+        sign_in,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([span_member()])),
+            },
+        ),
+    );
 }
 #[must_use]
 pub fn pending(seed: u64) -> (World, u64, u64, u64) {
@@ -127,13 +142,15 @@ pub fn task_decide(world: &mut World, sign_in: u64, key: u8, proposal: u64, deci
         world,
         sign_in,
         key,
-        people::Ask::DecideProposal {
-            project: PROJECT,
-            proposer: people::Proposer::Task(1),
-            proposal,
-            decision,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(1),
+                proposal,
+                decision,
+                running: None,
+            },
+        ),
     );
 }
 #[must_use]
@@ -168,13 +185,15 @@ pub fn reroute(world: &mut World, _: u64, _: u64, owner: u64) {
         world,
         owner,
         35,
-        people::Ask::SetRoles {
-            project: PROJECT,
-            holdings: Box::new([
-                people::Holding { person: 1, role: people::Role::Member },
-                people::Holding { person: 2, role: people::Role::Owner },
-            ]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: 1, role: people::Role::Member },
+                    people::Holding { person: 2, role: people::Role::Owner },
+                ]),
+            },
+        ),
     );
 }
 

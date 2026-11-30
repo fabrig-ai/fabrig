@@ -3,6 +3,7 @@
 use super::admission_support;
 use jig_core_world::fixtures::run;
 use jig_core_world::world::World;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_host as host;
 use jig_domain_people::ApplicationScope;
@@ -94,15 +95,13 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
     driver.manual = true;
     driver.commits.clear();
     driver.released.clear();
-    driver.offer(root::Event::Core(core::Event::NamedAction {
-        to: skein_lib::ReplyTo::new(Token::new(990)),
-        key: core::CallKey { task: source, attempt, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: task,
-            kind: tasks::MessageKind::Question,
-            words: b"proceed?".as_slice().into(),
-        },
-    }));
+    driver.offer(root::Event::Core(core::Event::run_act(
+        core::CallKey { task: source, attempt, completion: 1, position: 0 },
+        skein_lib::ReplyTo::new(Token::new(990)),
+        1,
+        ops::Op::Message { task, kind: tasks::MessageKind::Question, words: b"proceed?".as_slice().into() },
+        None,
+    )));
     driver.collect();
     assert!(driver.released.is_empty(), "the question's outputs wait for durability");
     assert!(

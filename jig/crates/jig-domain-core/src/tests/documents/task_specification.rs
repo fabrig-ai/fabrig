@@ -158,7 +158,7 @@ fn dependency_refusals_keep_the_problem_names_at_the_people_boundary() {
         let problem = tasks::Problem::naming(Some(2), why, &[7, 5, 9]);
         assert_eq!(
             crate::routing::refusals::person_problem_refusal(&core, problem),
-            people::Outcome::Refused(expected)
+            people::Outcome::refused(expected)
         );
     }
 }

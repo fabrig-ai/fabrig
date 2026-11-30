@@ -45,12 +45,7 @@ pub(crate) fn compound_refused(
     let Some(Flight::PersonTask { request, route: PersonTaskRoute::Compound { .. } }) = flight else {
         return;
     };
-    let outcome = person_problem_refusal(core, problem);
-    let outcome = if let people::Outcome::Refused(why) = outcome {
-        people::Outcome::CompoundRefused { at, why }
-    } else {
-        outcome
-    };
+    let outcome = crate::routing::refusals::compound_problem_refusal(core, problem, at);
     append_people(core, env, people::Event::Decided { request, outcome }, out);
 }
 

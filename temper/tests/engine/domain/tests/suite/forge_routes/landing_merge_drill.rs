@@ -85,9 +85,22 @@ fn drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent()
     world = world.with_forge_client(client);
     world.adopt();
     world.send(hello());
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let mut changes = Vec::new();
     for number in 0..4 {
         let (change, producer) = make_change(&mut world, &chat, 100 + number, b"org/repo");

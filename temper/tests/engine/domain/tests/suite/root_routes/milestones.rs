@@ -21,20 +21,35 @@ fn advance(driver: &mut Driver) {
     }
 }
 
-fn ask(driver: &mut Driver, key: u8, ask: people::Ask) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     advance(driver);
     assert!(driver.delivered.iter().any(|d| matches!(d, Delivery::WebReply { to, reply: people::Reply::Outcome(_), .. } if *to == ReplyTo::new(Token::new(u64::from(key))))), "{:?}", driver.delivered);
 }
 
 fn member(driver: &Driver, words: &[u8], spend: u64) -> people::Member {
-    let people::Ask::Create { batch, .. } = driver.chat_ask(1, words) else { panic!("create fixture") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        driver.chat_ask(1, words).ops.into_boxed().into_iter().next()
+    else {
+        panic!("create fixture")
+    };
     let mut member = batch[0].clone();
     member.budget = people::Budget::Named;
     member.authority.notes = 1;
@@ -123,13 +138,29 @@ fn fixture() -> Driver {
     gathering.authority.delegation.depth = 2;
     gathering.flags.ended_by = people::EndedBy::Requester;
     gathering.label = 8;
-    ask(&mut driver, 80, people::Ask::Create { project: 1, batch: Box::new([gathering]) });
+    ask(
+        &mut driver,
+        80,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([gathering])),
+            },
+        ),
+    );
     assert!(tasks::gathering::executor(driver.task(1).expect("party made gathering").executor));
     let mut goals = [b"done".as_slice(), b"failed", b"live"].map(|words| member(&driver, words, 20));
     for goal in &mut goals[..2] {
         goal.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     }
-    ask(&mut driver, 81, people::Ask::Delegate { project: 1, task: 1, batch: Box::new(goals) });
+    ask(
+        &mut driver,
+        81,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Delegate { task: 1, batch: Box::new(goals) },
+        ),
+    );
     assert_eq!(driver.task(1).expect("gathering").delegates.as_ref(), &[2, 3, 4], "{:?}", driver.delivered);
     driver
 }
@@ -236,7 +267,14 @@ fn milestone_parts_join_live_and_ended_goals_and_keep_their_totals() {
     )
     .expect("milestone part fixture");
     assert_eq!(goal.milestone, Some(1));
-    ask(&mut driver, 82, people::Ask::Conclude { project: 1, task: 1 });
+    ask(
+        &mut driver,
+        82,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Conclude { task: 1 },
+        ),
+    );
     let concluded = driver.task(1).expect("milestone part fixture").concluded.expect("milestone part fixture").at;
     finish(&mut driver, 4, 1, tasks::TaskResult::Report { words: b"last".as_slice().into() });
     let ended = part(&mut driver);
@@ -322,7 +360,14 @@ fn milestone_totals_sum_settled_and_live_spend_then_keep_the_ended_row() {
         reds: 0,
     };
     assert_eq!(read(&mut driver, 1, 1), Some(expected));
-    ask(&mut driver, 82, people::Ask::Conclude { project: 1, task: 1 });
+    ask(
+        &mut driver,
+        82,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Conclude { task: 1 },
+        ),
+    );
     driver.env.wall = Wall::from_nanos(driver.env.wall.as_nanos() + 1);
     finish(&mut driver, 4, 1, tasks::TaskResult::Report { words: b"last".as_slice().into() });
     let Record::Forge { row } = driver.store.rows.get(&Key::Forge(forge::Key::Milestone(1))).unwrap() else {

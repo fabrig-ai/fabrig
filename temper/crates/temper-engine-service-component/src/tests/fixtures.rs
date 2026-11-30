@@ -1252,20 +1252,33 @@ fn signed_worker_on(channel: Token) -> crate::Service {
     let settings = engine();
     let mut rules = settings.jig.rules;
     rules.maximum_run_spend = 100;
-    service.engine.as_mut().expect("engine").step(root::Event::Party(root::PartyInput::ChangeSettings {
-        kinds: Box::default(),
-        reply_to: skein_lib::ReplyTo::new(Token::new(31_052)),
-        sign_in: 1,
-        key: [52; 16],
-        digest: [52; 32],
-        change: Box::new(jig_domain_core::settings::Change {
+    service.engine.as_mut().expect("engine").step(root::Event::Party({
+        let change = Box::new(jig_domain_core::settings::Change {
             against: 1,
             items: Box::new([jig_domain_core::settings::Item {
                 setting: jig_domain_core::settings::Setting::Rules,
                 edit: jig_domain_core::settings::Edit::Set(jig_domain_core::settings::Value::Rules(Box::new(rules))),
             }]),
             running: jig_domain_core::settings::Running::Stays,
-        }),
+        });
+        root::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(31_052)),
+                    sign_in: 1,
+                    key: [52; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [52; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::default(),
+        }
     }));
     settle_root(&mut service, &mut skein_lib::Queue::with_capacity(32));
     service.engine.as_mut().expect("engine").step(root::Event::Worker(root::WorkerInput::Link {
@@ -1310,12 +1323,23 @@ pub fn claimed_chat() -> (crate::Service, temper_engine_domain::Assignment) {
 pub fn claimed_chat_on(channel: Token) -> (crate::Service, temper_engine_domain::Assignment) {
     use temper_engine_domain as root;
     let mut service = signed_worker_on(channel);
-    service.engine.as_mut().expect("engine").step(root::Event::Party(root::PartyInput::Ask {
+    service.engine.as_mut().expect("engine").step(root::Event::Party(root::PartyInput::Act {
+        act: Box::new({
+            let intent = chat(1, b"question");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(101)),
+                    sign_in: 1,
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(101)),
-        sign_in: 1,
-        key: [31; 16],
-        ask: chat(1, b"question"),
+        kinds: Box::new([]),
     }));
     let run = settle_root(&mut service, &mut skein_lib::Queue::with_capacity(32)).expect("chat assigned");
     (service, run)
@@ -1396,7 +1420,7 @@ pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     }
 }
 
-pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::Ask {
+pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
     use jig_domain_people as people;
     let mut member = people_member(words, 0);
     member.budget = people::Budget::AsAllowed { cap: None };
@@ -1410,7 +1434,10 @@ pub fn chat(project: u32, words: &[u8]) -> jig_domain_people::Ask {
         retention: people::Retention::Kept,
     };
     member.label = 1;
-    people::Ask::Create { project, batch: Box::new([member]) }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    )
 }
 
 // Public setup configuration only; the transport story never runs these binaries.

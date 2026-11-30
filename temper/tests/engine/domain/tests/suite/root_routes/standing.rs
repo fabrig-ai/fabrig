@@ -78,13 +78,24 @@ fn cast() -> Cast {
     Cast { driver, people, sessions }
 }
 
-fn ask(driver: &mut Driver, session: u64, key: u8, ask: people::Ask) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(driver: &mut Driver, session: u64, key: u8, ask: jig_domain_people::PartyIntent) {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: session,
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: session,
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
 }
 
@@ -93,22 +104,39 @@ fn roles(driver: &mut Driver, session: u64, key: u8, roster: &[(u64, people::Rol
         driver,
         session,
         key,
-        people::Ask::SetRoles {
-            project: 1,
-            holdings: roster.iter().map(|(person, role)| people::Holding { person: *person, role: *role }).collect(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: roster
+                    .iter()
+                    .map(|(person, role)| people::Holding { person: *person, role: *role })
+                    .collect(),
+            },
+        ),
     );
 }
 
 fn start(driver: &mut Driver, session: u64, key: u8, ended_by: people::EndedBy, spend: u64) -> engine::Assignment {
-    let people::Ask::Create { project, mut batch } = driver.chat_ask(1, b"Keep the project in order") else {
+    let intent = driver.chat_ask(1, b"Keep the project in order");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("task fixture")
     };
     batch[0].flags.ended_by = ended_by;
     batch[0].flags.conversation = ended_by == people::EndedBy::Requester;
     batch[0].budget = people::Budget::Named;
     batch[0].authority.spend = spend;
-    ask(driver, session, key, people::Ask::Create { project, batch });
+    ask(
+        driver,
+        session,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     driver.settle();
     assert!(
         driver.delivered.iter().any(|delivery| matches!(delivery,

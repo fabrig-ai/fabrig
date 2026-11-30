@@ -315,6 +315,8 @@ fn goals_text(ended: bool, goals: &Answer, reports: &Answer, names: &SeeNames, l
             | Answer::Waits(_)
             | Answer::Document(_)
             | Answer::Ended(_)
+            | Answer::RelatedTaskText(_)
+            | Answer::Recalled { .. }
             | Answer::Page(_) => {}
         }
     }
@@ -376,6 +378,8 @@ fn report_head(task: u64, reports: &Answer, project: u64) -> Box<[u8]> {
         | Answer::Waits(_)
         | Answer::Document(_)
         | Answer::Ended(_)
+        | Answer::RelatedTaskText(_)
+        | Answer::Recalled { .. }
         | Answer::Page(_) => {}
     }
     match goal_note(reports, task, project) {
@@ -391,6 +395,8 @@ fn report_head(task: u64, reports: &Answer, project: u64) -> Box<[u8]> {
             | Answer::Waits(_)
             | Answer::Document(_)
             | Answer::Ended(_)
+            | Answer::RelatedTaskText(_)
+            | Answer::Recalled { .. }
             | Answer::None(_) => b"no report yet".as_slice().into(),
         },
     }
@@ -548,6 +554,8 @@ fn inbox_words(entry: &d::InboxEntry, words: &[SeeWords]) -> Option<Box<[u8]>> {
             | Answer::Revisions(_)
             | Answer::Tasks(_)
             | Answer::Waits(_)
+            | Answer::RelatedTaskText(_)
+            | Answer::Recalled { .. }
             | Answer::Page(_)
             | Answer::None(_) => None,
         };
@@ -611,6 +619,8 @@ fn task_document(answer: &Answer) -> Option<&d::Task> {
         | Answer::Revisions(_)
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::RelatedTaskText(_)
+        | Answer::Recalled { .. }
         | Answer::Page(_)
         | Answer::None(_) => None,
     }
@@ -709,6 +719,8 @@ fn task_text(
         | Answer::Revisions(_)
         | Answer::Tasks(_)
         | Answer::Waits(_)
+        | Answer::RelatedTaskText(_)
+        | Answer::Recalled { .. }
         | Answer::Page(_)
         | Answer::None(_) => None,
     };

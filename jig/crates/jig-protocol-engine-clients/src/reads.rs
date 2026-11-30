@@ -55,8 +55,7 @@ impl Component {
                     return;
                 };
                 let request = Request::Core(Box::new(core::Event::Read {
-                    reply: ReplyTo::new(exchange),
-                    sign_in,
+                    reader: core::reads::Reader::Party { reply: ReplyTo::new(exchange), sign_in },
                     read: core_read,
                 }));
                 self.pending
@@ -117,6 +116,8 @@ impl Component {
                 core::reads::Answer::Setting(_)
                 | core::reads::Answer::Revision(_)
                 | core::reads::Answer::Revisions(_)
+                | core::reads::Answer::RelatedTaskText(_)
+                | core::reads::Answer::Recalled { .. }
                 | core::reads::Answer::TaskText(_)
                 | core::reads::Answer::Tasks(_)
                 | core::reads::Answer::Waits(_)

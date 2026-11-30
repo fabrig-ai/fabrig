@@ -4,10 +4,10 @@ use super::{Call, CallAnswer, CallKey, Decision, Delivery, Domain, Env, Limits, 
 use crate::{CallInput, IncomingCall};
 use alloc::boxed::Box;
 use jig_domain_core::engine::{
-    In,
+    In, Out, Peer,
     host::{self, Channel, Hosting},
 };
-use jig_domain_core::{SettledAnswer, SettledCall};
+use jig_domain_core::{SettledAnswer, SettledCall, reads::Read, settings::Setting};
 use skein_lib::{Decimal, List, ReplyTo, Token, Writer};
 use temper_engine_domain_see::{ProjectPerson, SeeAnswer, SeeSettings, inventory};
 
@@ -24,6 +24,22 @@ pub(crate) struct Flight {
     pub tool: Box<[u8]>,
     pub job: Option<skein_forge::api::JobAttempt>,
     pub page: Option<(u32, u32)>,
+}
+
+impl Flight {
+    pub(crate) fn new(key: CallKey, name: Box<[u8]>, tool: Box<[u8]>, render: FlightRender) -> Self {
+        Self {
+            task: key.task,
+            attempt: key.attempt,
+            key: Some(key),
+            note_decoding: false,
+            render,
+            name,
+            tool,
+            job: None,
+            page: None,
+        }
+    }
 }
 
 /// Only one tool's rendering context is kept per flight. Boxing the change
@@ -45,7 +61,7 @@ pub(crate) enum FlightRender {
         see: Option<Box<super::see::SeeFlight>>,
         from: u32,
         requested: Option<u64>,
-        asked: Option<(jig_domain_core::settings::Setting, u32)>,
+        asked: Option<(Setting, u32)>,
     },
     Amended(crate::Changed),
     Change(Box<ChangeChoice>),
@@ -186,26 +202,147 @@ pub(crate) struct Staged {
     pub(super) body: Call,
 }
 
+/// Render context for replies that jig routes, by their call key rather than a staged part.
+#[derive(Hash, Debug)]
+pub(crate) struct JigCall {
+    name: Box<[u8]>,
+    tool: Box<[u8]>,
+    render: JigRender,
+    pending: u32,
+}
+
+#[derive(Clone, Copy, Hash, Debug)]
+enum JigRender {
+    Plain,
+    TaskRead,
+    Settings { from: u32, requested: Option<u64>, asked: Option<(Setting, u32)> },
+}
+
+impl JigRender {
+    fn at_arrival(read: &Read, from: u32) -> Self {
+        if let Read::Setting { setting, revision, .. } = read {
+            Self::Settings { from, requested: None, asked: Some((*setting, *revision)) }
+        } else if let Read::Revision { number } = read {
+            Self::Settings { from, requested: Some(u64::from(*number)), asked: None }
+        } else if let Read::Settings | Read::Revisions { .. } = read {
+            Self::Settings { from, requested: None, asked: None }
+        } else if let Read::RelatedTaskText { .. } = read {
+            Self::TaskRead
+        } else {
+            Self::Plain
+        }
+    }
+
+    fn flight(self) -> FlightRender {
+        match self {
+            Self::Plain => FlightRender::Plain,
+            Self::TaskRead => FlightRender::TaskRead,
+            Self::Settings { from, requested, asked } => FlightRender::Settings { see: None, from, requested, asked },
+        }
+    }
+}
+
+pub(super) fn jig_call(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    channel: Token,
+    mut call: Box<host::Call>,
+    from: u32,
+) {
+    let (completion, position, render) = match &call.decoded {
+        host::Decoded::Act { completion, position, .. } => (*completion, *position, JigRender::Plain),
+        host::Decoded::Read { completion, position, read, .. } => {
+            (*completion, *position, JigRender::at_arrival(read, from))
+        }
+        host::Decoded::Answered(_) | host::Decoded::Staged { .. } => {
+            unreachable!("only an operation or read has reply context")
+        }
+    };
+    let key = CallKey { task: call.run.raw(), attempt: call.attempt.raw(), completion, position };
+    let channel = Channel(channel);
+    if domain.settling.active() {
+        // While the forge settles, take up live calls only to answer busy.
+        // Staging the refusal preserves the fleet's envelope fence first.
+        let body = Call { completion, position, tool: crate::Tool::Unavailable };
+        call.decoded = stage(domain, &call.name, &call.tool, body);
+        let outputs = super::forge_route::step_engine(domain, env, In::Host(channel, host::In::Call(call)));
+        super::route_engine_requests(domain, env, decision, outputs);
+        return;
+    }
+    let context = JigCall { name: call.name.clone(), tool: call.tool.clone(), render, pending: 1 };
+    let outputs = super::forge_route::step_engine(domain, env, In::Host(channel, host::In::Call(call)));
+    // A refusal relayed in this step is for the arriving envelope, even if an
+    // earlier call with the same key still awaits its answer. Keep no context
+    // for that refusal and leave the earlier call's context alone.
+    let mut relayed = false;
+    for output in &outputs {
+        if let Out::Now(Peer::Host(on, host::Down::Relayed { run, attempt, call, .. })) = output
+            && *on == channel
+            && run.raw() == key.task
+            && attempt.raw() == key.attempt
+            && *call == context.name
+        {
+            relayed = true;
+            break;
+        }
+    }
+    if !relayed {
+        if let Some(kept) = domain.jig_calls.get_mut(&key) {
+            kept.pending = kept.pending.checked_add(1).expect("pending replies fit the fleet");
+        } else {
+            domain.jig_calls.insert(key, context).expect("reply contexts fit admitted fleet calls");
+        }
+    }
+    super::route_engine_requests(domain, env, decision, outputs);
+}
+
+/// Bind the key's context to the engine's reply once it gives a value to render.
+/// Staged tools already have a flight under their reply, not under the call key.
+pub(super) fn bind_jig(domain: &mut Domain, to: ReplyTo, key: CallKey) -> ReplyTo {
+    let right = to.into_token();
+    if domain.call_renders.contains_key(&right) {
+        return ReplyTo::new(right);
+    }
+    let Some(kept) = domain.jig_calls.get_mut(&key) else { return ReplyTo::new(right) };
+    let context = if kept.pending == 1 {
+        domain.jig_calls.remove(&key).expect("kept reply context")
+    } else {
+        kept.pending = kept.pending.checked_sub(1).expect("a pending reply is bound once");
+        JigCall { name: kept.name.clone(), tool: kept.tool.clone(), render: kept.render, pending: 1 }
+    };
+    let flight = Flight::new(key, context.name, context.tool, context.render.flight());
+    domain.call_renders.insert(right, flight).expect("render flights fit the fleet");
+    ReplyTo::new(right)
+}
+
 pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
     let IncomingCall { run, attempt, name, tool, writes, deadline, decoded } = call;
-    let (name, tool, decoded) = match decoded {
-        CallInput::Answered(answer) => (name, tool, host::Decoded::Answered(answer)),
-        CallInput::Tool(body) => {
-            let owner = domain.fresh_part();
-            let completion = body.completion;
-            let position = body.position;
-            let connector = jig_domain_contract::Connector(domain.config.forge_connector);
-            domain
-                .staged_calls
-                .insert(owner, Staged { name: name.clone(), tool: tool.clone(), body })
-                .expect("the staged call lives only through its fence");
-            (name, tool, host::Decoded::Staged { owner, connector, completion, position })
+    let decoded = match decoded {
+        CallInput::Answered(answer) => host::Decoded::Answered(answer),
+        CallInput::Jig { decoded, from } => {
+            let call = Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded });
+            domain.work.push(Work::JigCall { channel, call, from });
+            return;
         }
+        CallInput::Tool(body) => stage(domain, &name, &tool, body),
     };
     domain.work.push(Work::Engine(In::Host(
         Channel(channel),
         host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded })),
     )));
+}
+
+fn stage(domain: &mut Domain, name: &[u8], tool: &[u8], body: Call) -> host::Decoded {
+    let owner = domain.fresh_part();
+    let completion = body.completion;
+    let position = body.position;
+    let connector = jig_domain_contract::Connector(domain.config.forge_connector);
+    domain
+        .staged_calls
+        .insert(owner, Staged { name: name.into(), tool: tool.into(), body })
+        .expect("the staged call lives only through its fence");
+    host::Decoded::Staged { owner, connector, completion, position }
 }
 
 pub(crate) fn decoded_note(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, to: ReplyTo, body: Call) {
@@ -243,17 +380,7 @@ pub(super) fn take_up(
     }
     let right = to.into_token();
     let to = ReplyTo::new(right);
-    let flight = Flight {
-        task: key.task,
-        attempt: key.attempt,
-        key: Some(key),
-        note_decoding: false,
-        render: FlightRender::Plain,
-        name,
-        tool,
-        job: None,
-        page: None,
-    };
+    let flight = Flight::new(key, name, tool, FlightRender::Plain);
     assert!(domain.call_renders.insert(right, flight).is_ok(), "typed flights fit fleet calls");
     let body = super::checked_call(body, &env.limits);
     let Some(to) = admit(domain, to, key, &body.tool) else { return };
@@ -264,8 +391,6 @@ pub(super) fn take_up(
     | crate::Tool::Follow(crate::FollowCall::List | crate::FollowCall::Show { .. }) = &body.tool
     {
         FlightRender::ProjectRead
-    } else if let crate::Tool::ReadTask { .. } = &body.tool {
-        FlightRender::TaskRead
     } else if let crate::Tool::ReadForge { read, .. } | crate::Tool::ReadNamed { read, .. } = &body.tool {
         job = super::diagnostics::job_attempt(read);
         if let skein_forge::api::Read::Reviews { page: at, skip, .. }
@@ -275,20 +400,6 @@ pub(super) fn take_up(
             page = Some((*at, *skip));
         }
         FlightRender::ForgeRead(Box::new(read.clone()))
-    } else if let crate::Tool::Settings { from, read } = &body.tool {
-        let requested = match read {
-            jig_domain_core::SettingsRead::Revision { number } => Some(u64::from(*number)),
-            jig_domain_core::SettingsRead::Inventory
-            | jig_domain_core::SettingsRead::Setting { .. }
-            | jig_domain_core::SettingsRead::Revisions { .. } => None,
-        };
-        let asked = match read {
-            jig_domain_core::SettingsRead::Setting { setting, revision } => Some((*setting, *revision)),
-            jig_domain_core::SettingsRead::Inventory
-            | jig_domain_core::SettingsRead::Revision { .. }
-            | jig_domain_core::SettingsRead::Revisions { .. } => None,
-        };
-        FlightRender::Settings { see: None, from: *from, requested, asked }
     } else if let crate::Tool::Document { action, body } = &body.tool {
         FlightRender::Document(Box::new(DocumentFlight {
             action: *action,
@@ -308,7 +419,6 @@ pub(super) fn take_up(
     flight.render = render;
     flight.job = job;
     flight.page = page;
-    flight.key = Some(key);
     relay_payload(domain, env, decision, to, key, body);
 }
 
@@ -415,9 +525,7 @@ fn admit(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: &crate::Tool) -> 
     } else if crate::translate::is_core_read(tool) {
         None
     } else if !domain.engine.core().call_room(key) {
-        let reason =
-            if domain.engine.core().call_pending(key) { "named call pending" } else { "call record room full" };
-        Some(("core-call-room", reason, false))
+        Some(("core-call-room", "named call has no record room", false))
     } else if super::call_needs_input(tool) && domain.archive_reads.len() >= domain.archive_reads.capacity() {
         Some(("archive-read-room", "archive read room full", false))
     } else {
@@ -793,11 +901,7 @@ pub(crate) fn settings(domain: &mut Domain, to: ReplyTo, answer: Box<jig_domain_
     let newest = domain.engine.core().current.newest();
     if let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
         && let Some((
-            setting @ jig_domain_core::settings::Setting::Application {
-                kind: kind @ (2 | 6 | 7 | 8 | 9 | 10 | 11 | 12),
-                scope,
-                number,
-            },
+            setting @ Setting::Application { kind: kind @ (2 | 6 | 7 | 8 | 9 | 10 | 11 | 12), scope, number },
             revision,
         )) = *asked
         && (revision == 0 || revision == newest)
@@ -833,7 +937,7 @@ pub(crate) fn settings(domain: &mut Domain, to: ReplyTo, answer: Box<jig_domain_
     }
     let project_landing_rule = if see.is_some()
         && let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
-        && let Some((jig_domain_core::settings::Setting::Application { kind: 1, scope: 0, number }, _)) = *asked
+        && let Some((Setting::Application { kind: 1, scope: 0, number }, _)) = *asked
         && let Some(context) = domain.engine.core().tasks.delegation(flight.task)
         && domain.forge.setting(2, context.project, number).is_some()
     {

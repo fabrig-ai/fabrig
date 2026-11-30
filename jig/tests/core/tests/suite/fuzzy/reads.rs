@@ -3,7 +3,6 @@ use jig_core_world::reads::ask;
 use jig_core_world::reads::latest;
 use jig_core_world::world::Cut;
 use jig_domain_core::{self as core, reads};
-use jig_domain_people as people;
 use jig_test_domain as root;
 use skein_lib::{ReplyTo, Rng, Token};
 use skein_world::{sweep::cases, this_test};
@@ -21,13 +20,23 @@ fn seeded_reads_wait_for_prior_commits_and_keep_receipts_across_restart_cuts() {
         let number = world.store.applied + 1;
         world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
         world.cut = Some(Cut::Submitted(number));
-        world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+        world.send(root::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(30_001)),
+                    sign_in: world.sign_in.expect("signed in"),
+                    key: [1; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task,
+                    words: b"before the cut".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(30_001)),
-            sign_in: world.sign_in.expect("signed in"),
-            key: [1; 16],
-            ask: people::Ask::Say { project: 1, task, words: b"before the cut".as_slice().into() },
-        })));
+        }));
         ask(&mut world, 1, reads::Read::Task { task });
         assert_eq!(world.reads.as_ref().expect("party").receipts.len(), 0);
         if rng.below(2) == 0 {

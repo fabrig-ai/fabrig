@@ -1009,20 +1009,33 @@ fn change_provider(service: &mut crate::Service) -> (Box<[u8]>, Box<[jig_protoco
     endpoint.address = jig_protocol_config::EndpointAddress::Socket(([127, 0, 0, 1], 8082).into());
     endpoint.connect = Duration::from_secs(7);
     assert_ne!(changed, stock[0]);
-    engine.step(root::Event::Party(root::PartyInput::ChangeSettings {
-        reply_to: skein_lib::ReplyTo::new(Token::new(102)),
-        sign_in: 1,
-        key: [72; 16],
-        digest: [72; 32],
-        kinds: Box::new([]),
-        change: Box::new(s::Change {
+    engine.step(root::Event::Party({
+        let change = Box::new(s::Change {
             against: 1,
             running: s::Running::Stays,
             items: Box::new([s::Item {
                 setting: s::Setting::Provider(1),
                 edit: s::Edit::Set(s::Value::Provider(Box::new(changed.clone()))),
             }]),
-        }),
+        });
+        root::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(102)),
+                    sign_in: 1,
+                    key: [72; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [72; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     crate::tests::figures::settings_changed(engine, 2);
     let mut expected = stock;

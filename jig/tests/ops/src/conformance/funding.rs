@@ -58,33 +58,34 @@ pub(super) fn poll(peers: &mut Peers, store: &Store) -> Vec<Input<root::Event>> 
             },
         })
         .collect();
-    vec![Input::Event(root::Event::Core(core::Event::People(people::Event::Ask {
-        models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(90020)),
-        sign_in,
-        key: [78; 16],
-        ask: people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::Role(people::PolicyRole {
-                number: 0,
-                authority: people::Authority {
-                    tools: value.tools.0,
-                    models: None,
-                    grants,
-                    delegation: people::Delegation {
-                        kinds,
-                        tasks: value.delegation.tasks,
-                        depth: value.delegation.depth,
+    vec![Input::Event(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(90020)), sign_in, key: [78; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Role(people::PolicyRole {
+                    number: 0,
+                    authority: people::Authority {
+                        tools: value.tools.0,
+                        models: None,
+                        grants,
+                        delegation: people::Delegation {
+                            kinds,
+                            tasks: value.delegation.tasks,
+                            depth: value.delegation.depth,
+                        },
+                        spend: value.budget.spend,
+                        deadline: None,
+                        notes: 0,
+                        note_resources: Box::new([]),
                     },
-                    spend: value.budget.spend,
-                    deadline: None,
-                    notes: 0,
-                    note_resources: Box::new([]),
-                },
-                period_spend: 500,
-                requests: jig_domain_authority::Requests::ALL.0,
-                decides: jig_domain_authority::Proposals::ALL.0,
-            }),
-        },
-    })))]
+                    period_spend: 500,
+                    requests: jig_domain_authority::Requests::ALL.0,
+                    decides: jig_domain_authority::Proposals::ALL.0,
+                }),
+            },
+        )),
+        carrying: None,
+        models: Box::new([]),
+    }))]
 }

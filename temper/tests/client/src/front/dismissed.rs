@@ -104,18 +104,24 @@ impl Joint {
 
     /// Give the second person a member's role through the owner's real request.
     pub fn add_dismissal_member(&mut self, owner: ClientId, party: u64, project: u32) {
-        self.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+        self.engine.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(ROSTER_REQUEST),
+                    sign_in: self.transport.sign_in(owner).expect("signed-in owner"),
+                    key: ROSTER_KEY,
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::SetRoles {
+                    holdings: Box::new([
+                        people::Holding { person: super::fixtures::PARTY, role: people::Role::Owner },
+                        people::Holding { person: party, role: people::Role::Member },
+                    ]),
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(ROSTER_REQUEST),
-            sign_in: self.transport.sign_in(owner).expect("signed-in owner"),
-            key: ROSTER_KEY,
-            ask: people::Ask::SetRoles {
-                project,
-                holdings: Box::new([
-                    people::Holding { person: super::fixtures::PARTY, role: people::Role::Owner },
-                    people::Holding { person: party, role: people::Role::Member },
-                ]),
-            },
+            kinds: Box::new([]),
         }));
         self.engine.settle();
         assert!(

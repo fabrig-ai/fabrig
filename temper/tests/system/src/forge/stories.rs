@@ -62,12 +62,23 @@ fn start_change_world_for(passes: u32, words: &[u8]) -> (World, engine::Assignme
     let mut world = World::configured_policy(true, true, false, passes, None);
     world.adopt();
     world.send(smith_world::hello(2));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = world.chat(1, words);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask: world.chat(1, words),
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let chat = world.assigned[0].clone();

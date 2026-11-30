@@ -30,8 +30,8 @@ use crate::{
         effect::note::route_notes,
         party::people::{route_people, sign_in},
         run::{
-            calls::{named_action, route_named_answer},
-            delegation::{delegate, route_period, route_start_recurring},
+            calls::route_named_answer,
+            delegation::{route_period, route_start_recurring},
             preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
         },
         task::{route_connector_repair, route_person_task, route_tasks, tag_task_outputs},
@@ -45,6 +45,7 @@ pub(crate) use crate::{
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops::Actor;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -174,6 +175,19 @@ pub(crate) struct ProcedureCreation {
 }
 
 impl Core {
+    /// Build the act for a translated call, in its task's project.
+    #[must_use]
+    pub fn run_act(
+        &self,
+        call: CallKey,
+        reply: ReplyTo,
+        op: jig_domain_contract::ops::Op,
+        carrying: Option<crate::Carrying>,
+    ) -> Option<Event> {
+        let project = self.tasks.task(call.task)?.project;
+        Some(Event::run_act(call, reply, project, op, carrying))
+    }
+
     /// Check a named run call against its live task and policy before routing it.
     #[must_use]
     pub fn authorize_tool(&self, key: CallKey, kind: ToolKind) -> Option<CallPart> {
@@ -604,30 +618,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Err(answer) => return answer,
     };
     match event {
-        Event::ChangeModel { reply_to, sign_in, key, digest, act } => settings::dispatch::model_start(
-            core,
-            env,
-            work,
-            party::dispatch::Signed { reply_to, sign_in, key },
-            digest,
-            act,
-        ),
-        Event::ChangeSettings { reply_to, sign_in, key, digest, change } => settings::dispatch::start(
-            core,
-            env,
-            work,
-            party::dispatch::Signed { reply_to, sign_in, key },
-            digest,
-            change,
-        ),
-        Event::ProposeSettings { reply_to, sign_in, key, digest, change } => settings::dispatch::propose_start(
-            core,
-            env,
-            work,
-            party::dispatch::Signed { reply_to, sign_in, key },
-            digest,
-            *change,
-        ),
         Event::MoveRecipes { root, recipes } => {
             let mut child = Queue::uncapped();
             let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
@@ -643,38 +633,19 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         }
         Event::StartRecurring { .. } | Event::Period { .. } if core.settling => stopping::empty(),
         Event::Stopping => stopping::start(core, env, work),
-        Event::Act { reply_to, connector, key, act, carried } => party::deployment_acts::start(
-            core,
-            env,
-            work,
-            Some(reply_to),
-            people::ActKey { connector, key },
-            act,
-            carried,
-        ),
-        Event::Key { reply_to, sign_in, key, ask, carried } => {
-            party::key_routes::start(core, env, work, party::dispatch::Signed { reply_to, sign_in, key }, *ask, carried)
-        }
-        Event::Application { reply_to, sign_in, key, scope, connector, digest, owner, carried } => {
-            let input = application_routes::Input { connector, owner, carried: application_routes::number(carried) };
-            application_routes::start(
-                core,
-                env,
-                work,
-                party::dispatch::Signed { reply_to, sign_in, key },
-                scope,
-                digest,
-                input,
-            )
-        }
-        Event::ApplicationPart { request, ask } => application_routes::part(core, env, work, request, *ask),
+        Event::Act { act, carrying, models } => match act.by {
+            Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
+            Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
+            Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
+        },
+        Event::ApplicationPart { request, ops } => application_routes::part(core, env, work, request, *ops),
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
         Event::SubscribeTopic { to, key, connector, topic, resources } => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)
         }
         Event::EffectDeadline if !core.ready() => stopping::empty(),
         Event::EffectDeadline => crate::effects::deadline(core, env),
-        Event::SignIn { reply_to, .. } | Event::People(people::Event::Ask { reply_to, .. }) if !core.ready() => {
+        Event::SignIn { reply_to, .. } if !core.ready() => {
             let mut out = Queue::uncapped();
             out.push(Request::Held(Box::new(Held::PeopleReply {
                 to: reply_to,
@@ -685,7 +656,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::SignIn { until, reply_to, identity, held } => sign_in(core, env, work, reply_to, identity, held, until),
         Event::PublicRead { reply, read } => crate::public::reads::start(core, reply, read),
         Event::PublicDurable { read } => crate::public::reads::durable(core, env, read),
-        Event::Read { reply, sign_in, read } => crate::reads::start(core, env, reply, sign_in, read),
+        Event::Read { reader, read } => crate::reads::start(core, env, work, reader, read),
         Event::Watch { watcher, sign_in, subject, window } => open(core, env, watcher, sign_in, subject, window),
         Event::WatchRun { watcher, sign_in, task, turn, offset } => {
             view::routes::open_run(core, env, watcher, sign_in, task, turn, offset)
@@ -735,6 +706,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             route_connector_repair(core, work, seed, executor, spec, contract, holdings)
         }
         Event::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
+        Event::People(people::Event::Act { .. }) => unreachable!("outside acts enter through Event::Act or Up::Act"),
         Event::People(event) => route_people(core, env, work, event),
         Event::Fleet(event) => {
             let mut out = route_fleet(core, env, work, event);
@@ -742,8 +714,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             out
         }
         Event::NamedAnswer { to, key, part } => route_named_answer(core, to, key, part),
-        Event::NamedAction { to, key, action } => named_action(core, env, work, to, key, action),
-        Event::Delegate { to, key, batch } => delegate(core, env, work, to, key, batch),
         Event::Account(event) => route_account(core, env, work, event),
         Event::View(event) => route_view(core, env, event),
         Event::Notes(event) => route_notes(core, env, work, event),

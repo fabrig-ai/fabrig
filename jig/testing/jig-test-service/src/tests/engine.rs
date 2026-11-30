@@ -2,7 +2,6 @@ use super::fixtures;
 use crate::{End, Stop};
 use jig_domain_core as core;
 use jig_domain_link::{Bounds, EndpointBound, Hello};
-use jig_domain_tasks::Cancel;
 use jig_protocol_accounts::table::{Scheme, Value};
 use jig_protocol_engine_workers::{self as engine, GrantValue};
 use jig_protocol_store::Event as StoreEvent;
@@ -204,10 +203,13 @@ fn a_party_request_is_returned_busy_at_the_watermark() {
     let _next_period = fill_to_watermark(&mut driven);
     driven.chat(101, b"retained");
     let event = driven.busy.pop().expect("unadmitted party input");
-    let jig_test_domain::Event::Core(core::Event::People(jig_domain_people::Event::Ask { ask, .. })) = *event else {
+    let jig_test_domain::Event::Core(core::Event::Act { act, carrying: None, .. }) = *event else {
         panic!("busy returns the same party request");
     };
-    let jig_domain_people::Ask::Create { batch, .. } = ask else {
+    let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.into_boxed().into_iter().next()
+    else {
         panic!("same chat request");
     };
     assert_eq!(batch[0].words.as_ref(), b"retained");
@@ -365,13 +367,11 @@ fn a_call_is_decoded_and_one_that_does_not_is_answered_an_error() {
         let call = decode_call(&mut tools, input);
         match error {
             None => {
-                let core::engine::host::Decoded::Action { completion, position, action } = call.decoded else {
+                let core::engine::host::Decoded::Act { completion, position, op, carrying: None } = call.decoded else {
                     panic!("named action")
                 };
                 assert_eq!((call.run.raw(), call.attempt.raw(), completion, position), (2, 3, 7, 2));
-                let core::NamedAction::Control { cancel: Cancel { task: target, .. } } = action else {
-                    panic!("cancel action")
-                };
+                let jig_domain_contract::ops::Op::Cancel { task: target, .. } = *op else { panic!("cancel action") };
                 assert_eq!(target, 3);
             }
             Some(expected) => {

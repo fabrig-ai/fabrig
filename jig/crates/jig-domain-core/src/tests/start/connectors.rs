@@ -255,13 +255,19 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     let mut answered = crate::step(
         &mut core,
         &env,
-        Event::People(people::Event::Ask {
+        Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(82)),
+                    sign_in: session.expect("sign-in answered before reports"),
+                    key: [82; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Conclude { task: 999 },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(82)),
-            sign_in: session.expect("sign-in answered before reports"),
-            key: [82; 16],
-            ask: people::Ask::Conclude { project: 1, task: 999 },
-        }),
+        },
     );
     let mut reply = None;
     while let Some(request) = answered.pop() {

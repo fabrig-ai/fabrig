@@ -59,8 +59,7 @@ fn application_watch_and_read_admission_checks_the_scope_before_any_document_han
             &mut core,
             &limits,
             Event::Read {
-                reply: ReplyTo::new(Token::new(31)),
-                sign_in: 10,
+                reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(31)), sign_in: 10 },
                 read: crate::reads::Read::Application { scope, connector: 1, read: Token::new(501), window: window() },
             },
         );
@@ -94,8 +93,7 @@ fn application_watch_and_read_admission_checks_the_scope_before_any_document_han
         &mut core,
         &limits,
         Event::Read {
-            reply: ReplyTo::new(Token::new(31)),
-            sign_in: 10,
+            reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(31)), sign_in: 10 },
             read: crate::reads::Read::Application { scope, connector: 1, read: Token::new(501), window: window() },
         },
     );

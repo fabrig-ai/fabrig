@@ -66,7 +66,8 @@ impl Parties {
 
     pub fn inbound(&mut self, event: &root::Event) {
         match event {
-            root::Event::Core(core::Event::Read { .. }) | root::Event::ReadApplication { .. } => {
+            root::Event::Core(core::Event::Read { reader: reads::Reader::Party { .. }, .. })
+            | root::Event::ReadApplication { .. } => {
                 let reply = self.queued.pop_front().expect("the independent caller issued this read");
                 assert!(self.awaiting.insert(reply, Fence(self.made)).is_none());
                 self.admissions.push_back(reply);
@@ -203,8 +204,10 @@ impl Parties {
 pub fn ask(world: &mut World, number: u64, read: reads::Read) {
     world.reads.as_mut().expect("read parties").queued.push_back(20_000 + number);
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(20_000 + number)),
-        sign_in: world.sign_in.expect("signed in"),
+        reader: core::reads::Reader::Party {
+            reply: ReplyTo::new(Token::new(20_000 + number)),
+            sign_in: world.sign_in.expect("signed in"),
+        },
         read,
     }));
 }

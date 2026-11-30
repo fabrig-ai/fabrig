@@ -37,13 +37,24 @@ fn red_landings(edits: &[(u64, &[u8], &[u8])], red: usize) -> (World, engine::As
     world = world.with_forge_client(client);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = goal_branch::goal_request(&world, true) else {
+    let intent = goal_branch::goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         unreachable!("goal template creates a batch")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(GOAL_BUDGET) };
     // Red landings are observed on main, so this goal lands task by task.
     batch[0].symbols = Box::new([]);
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        GOAL_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let mut landings = Vec::new();
     // The red range's documentation, failing, and unrelated landings use the tiers world's content cues.
     for (call, path, content) in edits {

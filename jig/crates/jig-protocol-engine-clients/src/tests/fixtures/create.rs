@@ -5,12 +5,14 @@ pub const CHARTER: u32 = 7;
 pub const ROLE: u32 = 2;
 pub const FIRST_TASK: u64 = 7;
 pub const LAST_TASK: u64 = 8;
-pub fn create_ask() -> (w::Ask, p::Ask) {
+pub fn create_ask() -> (w::Ask, jig_domain_people::PartyIntent) {
     let (wire, people) = authority_ask();
     let w::Ask::ChangePolicy(wire) = wire else { panic!("policy fixture") };
     let w::PolicyEdit::Role(wire) = wire.edit else { panic!("role fixture") };
     let authority = wire.value.authority;
-    let p::Ask::ChangePolicy { change: p::PolicyChange::Role(expected_role), .. } = people else {
+    let Some(jig_domain_people::operations::Op::ChangePolicy { change: p::PolicyChange::Role(expected_role) }) =
+        people.single()
+    else {
         panic!("authority fixture")
     };
     let mut tasks = List::with_capacity(2);
@@ -39,7 +41,12 @@ pub fn create_ask() -> (w::Ask, p::Ask) {
 
     (
         w::Ask::Create(w::Create { project: PROJECT, tasks: bytes }),
-        p::Ask::Create { project: PROJECT, batch: batch.into_boxed() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(PROJECT),
+            jig_domain_people::operations::Op::Create {
+                batch: jig_domain_people::operations::Batch::People(batch.into_boxed()),
+            },
+        ),
     )
 }
 fn member(role: bool, authority: w::Authority, expected: p::Authority) -> (w::NewTask, p::Member) {

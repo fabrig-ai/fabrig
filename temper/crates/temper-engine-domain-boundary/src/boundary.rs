@@ -94,9 +94,9 @@ pub use temper_engine_domain_forge::workspace::{ForgeRepository, ForgeStart, For
 
 pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowToolAnswer, RedToolAnswer};
 pub use temper_engine_domain_translate::{
-    Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, EscalationChoice,
-    FindingCall, FollowCall, KindValue, MessageForm, ProposalChoice, ProposedAction, RedCall, RememberAction, RoleWork,
-    Tool, asking, no_workspace,
+    Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, EscalationDecision,
+    FindingCall, FollowCall, KindValue, MessageForm, ProposalDecision, ProposedAction, RedCall, RememberAction,
+    RoleWork, Tool, asking, no_workspace,
 };
 
 /// A setup result contains no credential (protocol/credentials.md, 1).
@@ -116,6 +116,10 @@ pub enum SetupEnd {
 /// store answers are always taken (jig's `domain/root.md`, 3).
 /// The input union, with one variant for each typed peer.
 #[derive(Hash, Debug)]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(clippy::large_enum_variant, reason = "worker ingress carries its complete bounded value before routing")
+)]
 pub enum Event {
     /// Take the checked at-once raises supplied by the service's environment.
     LimitsRaised,
@@ -592,10 +596,6 @@ pub enum ForgeReadAnswer {
     },
 }
 #[derive(Hash, Debug)]
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(clippy::large_enum_variant, reason = "typed asks carry LLM choices with inline speed names")
-)]
 pub enum PartyInput {
     /// A visitor read (jig/docs/design/domain/people/public-reading.md, 5).
     PublicRead {
@@ -607,30 +607,11 @@ pub enum PartyInput {
         reply_to: ReplyTo,
         sign_in: u64,
     },
-    /// A settings proposal, admitted and decided by jig.
-    ProposeSettings {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        digest: [u8; 32],
-        change: Box<core::settings::Proposed>,
-        kinds: Box<[KindValue]>,
-    },
-    /// An owner model act, decided by jig at its newest revision.
-    ChangeModel {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        digest: [u8; 32],
-        act: core::settings::catalogue::ModelAct,
-    },
-    /// A direct owner settings change, decided by jig.
-    ChangeSettings {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        digest: [u8; 32],
-        change: Box<core::settings::Change>,
+    /// The party's keyed act and the application setting values decoded at the edge.
+    Act {
+        act: Box<jig_domain_contract::ops::Act>,
+        carrying: Option<core::Carrying>,
+        models: Box<[Box<[u8]>]>,
         kinds: Box<[KindValue]>,
     },
     /// End one authenticated sign-in through the people child.
@@ -679,26 +660,6 @@ pub enum PartyInput {
         /// Protocol-authenticated forge/user key and display bytes, bounded by people
         /// `identity_bytes`.
         identity: people::Identity,
-    },
-    Ask {
-        /// Web-issued right to one keyed request terminal; duplicates can join bounded people
-        /// waiters, each still replied to once.
-        reply_to: ReplyTo,
-        /// Root-issued durable secret-free session number; authenticated and expired by people.
-        sign_in: u64,
-        /// Web-issued fixed request key, scoped by person and persisted with the exact typed ask.
-        key: [u8; 16],
-        /// Typed chat request with words bounded by people words before routing.
-        ask: people::Ask,
-        models: Box<[Box<[u8]>]>,
-    },
-    /// A keyed account ask whose value is already kept in the secrets store.
-    Key {
-        reply_to: ReplyTo,
-        sign_in: u64,
-        key: [u8; 16],
-        ask: Box<people::Ask>,
-        carried: core::Carried,
     },
     /// One unkeyed read on a live sign-in, answered after every preceding commit.
     Read {

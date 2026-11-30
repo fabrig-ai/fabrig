@@ -151,18 +151,29 @@ fn parked_chats() -> (Driver, Vec<engine::Assignment>) {
     driver.settle();
     let mut chats = Vec::new();
     for key in 1..=u8::try_from(CHATS).expect("three chats") {
-        let people::Ask::Create { project, mut batch } = driver.chat_ask(1, b"read room conversation") else {
+        let intent = driver.chat_ask(1, b"read room conversation");
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
             panic!("chat creation")
         };
         batch[0].flags.ended_by = people::EndedBy::Requester;
         batch[0].budget = people::Budget::Named;
         batch[0].authority.spend = 100;
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(1000 + u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(1000 + u64::from(key))),
-            sign_in: driver.session(),
-            key: [key; 16],
-            ask: people::Ask::Create { project, batch },
+            kinds: Box::new([]),
         }));
         driver.settle();
         let chat = driver.last_assignment();
@@ -250,15 +261,27 @@ fn two_activations_in_one_decision_share_the_last_load_slot() {
     let mut operations = List::with_capacity(READS);
     for chat in &chats[1..] {
         operations
-            .push(people::Operation::Message { task: chat.task, words: Box::from(b"wake".as_slice()) })
+            .push(jig_domain_contract::ops::Op::Message {
+                task: chat.task,
+                words: Box::from(b"wake".as_slice()),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            })
             .expect("two messages in one compound");
     }
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(3000)),
+                sign_in: driver.session(),
+                key: [99; 16],
+            },
+            scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops: operations,
+            compound: true,
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(3000)),
-        sign_in: driver.session(),
-        key: [99; 16],
-        ask: people::Ask::Compound { project: 1, operations },
+        kinds: Box::new([]),
     }));
     hold_replies(&mut driver);
     waiting_for_room(&driver, &chats);

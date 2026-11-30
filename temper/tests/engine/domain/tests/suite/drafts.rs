@@ -282,7 +282,10 @@ fn draft_requests_require_a_role_and_documents_do_not_cross_projects() {
     assert!(driver.delivered.iter().any(|delivery| matches!(
         delivery,
         root::Delivery::WebReply {
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None })),
+            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Role { held: None })
+            })),
             ..
         }
     )));

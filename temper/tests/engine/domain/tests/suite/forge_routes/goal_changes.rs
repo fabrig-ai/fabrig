@@ -218,9 +218,22 @@ fn assert_landed(world: &mut World, goal: u64, change: u64, base: u64, head: u64
 #[test]
 fn a_goal_makes_two_changes_into_its_branch_the_second_after_the_first() {
     let mut world = world();
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal template") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal template")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        GOAL_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     let row = live_task(&world, goal.task);
@@ -306,25 +319,51 @@ fn inspecting_goal() -> (World, engine::Assignment, Box<[u8]>) {
     charter.policy.modify = false;
     charter.policy.shell = false;
     charter.policy.turns = 32;
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(300)),
-        sign_in: world.signed_in.expect("deployment owner"),
-        key: [30; 16],
-        digest: [30; 32],
-        kinds: Box::new([]),
-        change: Box::new(s::Change {
+    world.send(engine::Event::Party({
+        let change = Box::new(s::Change {
             against: 1,
             items: Box::new([s::Item {
                 setting: s::Setting::Charter(1),
                 edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),
             }]),
             running: s::Running::Stays,
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(300)),
+                    sign_in: world.signed_in.expect("deployment owner"),
+                    key: [30; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [30; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     world.until(Until::Ready);
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal request") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal request")
+    };
     batch[0].flags.conversation = true;
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        GOAL_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into();
     (world, goal, branch)

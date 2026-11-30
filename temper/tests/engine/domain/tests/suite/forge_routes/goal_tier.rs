@@ -37,9 +37,22 @@ fn world() -> (World, engine::Assignment, Box<[u8]>) {
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     worker.bounds.inbox = world.env.limits.tasks.inbox_messages;
     world.send(hello);
-    let people::Ask::Create { project, mut batch } = tier_runs::goal(&world) else { panic!("goal template") };
+    let intent = tier_runs::goal(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal template")
+    };
     batch[0].symbols = Box::new([people::Symbol { connector: 0, symbol: 1 }]);
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        GOAL_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     until(&mut world, RUN_TICKS, "main baseline finished", |world| {
         tier_runs::tier(world).record.sequence == BASELINE_SEQUENCE

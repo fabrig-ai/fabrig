@@ -70,15 +70,26 @@ pub fn goal_choice_fixture(seed: u64) -> (Joint, Root) {
     fixture_root(seed, Tools::GoalChoice, 2, None, false, WelcomeForge::None, false)
 }
 /// A party request made as the fixture's ctl client, through the same engine pump.
-pub fn party_ask(front: &mut Joint, key: u8, ask: jig_domain_people::Ask) -> jig_domain_people::Outcome {
+pub fn party_ask(front: &mut Joint, key: u8, ask: jig_domain_people::PartyIntent) -> jig_domain_people::Outcome {
     use skein_lib::{ReplyTo, Token};
     let to = ReplyTo::new(Token::new(u64::from(key)));
-    front.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+    front.engine.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: front.transport.sign_in(CLIENT).expect("authenticated fixture client"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: front.transport.sign_in(CLIENT).expect("authenticated fixture client"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     front.settle();
     front
@@ -950,19 +961,34 @@ pub fn assert_no_carried(front: &Joint) {
 pub fn account_chat(front: &mut Joint, account: u32) -> u64 {
     use jig_domain_people as people;
     let mut ask = front.engine.chat_ask(1, b"Wait for my plan");
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat template") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat template")
+    };
     batch[0].llm = Some(people::LlmChoice {
         later: None,
         account: Some(account),
         main: people::ModelEffort { model: 0, effort: None, speed: None },
         subagents: Box::new([]),
     });
-    front.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+    front.engine.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(1001)),
+                    sign_in: front.transport.sign_in(CLIENT).expect("authenticated fixture client"),
+                    key: [101; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(1001)),
-        sign_in: front.transport.sign_in(CLIENT).expect("authenticated fixture client"),
-        key: [101; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     // Waiting for this limited account deliberately keeps the fleet's deadline armed.
     front.settles_with_a_deadline_armed = true;

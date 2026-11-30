@@ -10,6 +10,7 @@ use crate::{
     routing::party::amendment_reads::{Evidence, missing},
     tests::*,
 };
+use jig_domain_contract::ops;
 
 const PROJECT: u32 = 1;
 const AMENDER: u64 = 1;
@@ -113,11 +114,17 @@ fn agent_read(core: &mut Core, limits: &Limits) -> Token {
     let out = watch_outputs(
         core,
         limits,
-        Event::NamedAction {
-            to: ReplyTo::new(TOKEN),
-            key: CALL,
-            action: NamedAction::Amend { keep_parameters: false, target: TARGET, revision: 0, amendment: edit },
-        },
+        Event::run_act(
+            CALL,
+            ReplyTo::new(TOKEN),
+            1,
+            ops::Op::Amend {
+                task: TARGET,
+                revision: 0,
+                change: ops::Amending::Tasks { amendment: Box::new(edit), keep_parameters: false },
+            },
+            None,
+        ),
     );
     runs::result_reads::requested(&out, DEPENDENCY)
 }

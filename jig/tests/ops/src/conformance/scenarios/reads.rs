@@ -35,8 +35,10 @@ pub(super) fn action(world: &mut World, action: Action) -> Result<(), Violation>
                 Some(transport::Cursor::Store { scope: transport::Scope::Tasks { query: query() }, after: None });
             loop {
                 world.send(root::Event::Core(core::Event::Read {
-                    reply: ReplyTo::new(Token::new(7091)),
-                    sign_in: world.peers.sign_in.expect("signed in"),
+                    reader: core::reads::Reader::Party {
+                        reply: ReplyTo::new(Token::new(7091)),
+                        sign_in: world.peers.sign_in.expect("signed in"),
+                    },
                     read: transport::Read::Tasks { query: query(), live: None, ended: cursor },
                 }));
                 world.drain()?;

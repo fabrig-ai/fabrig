@@ -89,12 +89,23 @@ fn how_work_runs_links_to_limits_with_settings_and_existing_capacity_facts() {
 fn held(reader: Reader) -> (Clients, u64) {
     let mut front = ways::fixture(fixtures::SEED, &fixtures::domain_limits(), reader);
     let ask = front.engine.chat_ask(1, b"Waiting for limit room");
-    front.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+    front.engine.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(1005)),
+                    sign_in: front.engine.session(),
+                    key: [35; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(1005)),
-        sign_in: front.engine.session(),
-        key: [35; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     front.engine.settle();
     let task = front.engine.last_assignment().task;

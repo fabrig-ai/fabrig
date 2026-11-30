@@ -62,7 +62,13 @@ fn step(world: &mut World, input: In) -> Queue<Out> {
 
 fn revoke_in_decision(world: &mut World, revocation: Change, goal: u64, child: u64) -> Queue<Out> {
     let (key, ask) = match revocation {
-        Change::Private => (60, people::Ask::SetVisibility { project: 1, public: false }),
+        Change::Private => (
+            60,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetVisibility { public: false },
+            ),
+        ),
         Change::Moved => (61, move_ask(child)),
         Change::Untracked => (62, untrack_ask(world, goal)),
         Change::Deleting => return step(world, In::Core(delete_event())),

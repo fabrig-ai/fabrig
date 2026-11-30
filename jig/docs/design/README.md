@@ -377,7 +377,8 @@ application as its first user.
   (`engine/settings-proposals.md`), the settings store (`engine/settings-store.md`)
   and the model catalogue (`engine/settings-catalogue.md`).
   Authority covers budgets and spend (`authority-budgets.md`) and checks
-  (`authority-checks.md`). The connector documents cover effects and the
+  (`authority-checks.md`); what any actor asks of jig's work, one act of
+  operations by a party, a run or the deployment, is `operations.md`. The connector documents cover effects and the
   outbox (`connectors-effects.md`), facts and events (`connectors-facts.md`),
   and procedures (`connectors-procedures.md`). The account documents cover
   sources and states (`accounts-sources.md`), provider lists (`accounts-lists.md`),

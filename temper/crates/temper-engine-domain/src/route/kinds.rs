@@ -821,8 +821,7 @@ fn revision_begin(
             super::route_core_requests(domain, env, decision, requests);
         }
         jig_domain_people::ApplicationScope::Deployment => domain.work.push(Work::Core(Event::Read {
-            reply,
-            sign_in,
+            reader: jig_domain_core::reads::Reader::Party { reply, sign_in },
             read: jig_domain_core::reads::Read::Revision { number: revision },
         })),
         jig_domain_people::ApplicationScope::Own => unreachable!("settings reads require a shared scope"),

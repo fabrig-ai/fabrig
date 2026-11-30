@@ -61,7 +61,11 @@ fn a_role_need_pushes_each_holder_after_commit_gone_commits_its_erase_and_restar
     driver.settle();
     driver.sign_in();
     driver.settle();
-    let people::Ask::Create { project, mut batch } = driver.chat_ask(1, b"Choose an implementation") else {
+    let intent = driver.chat_ask(1, b"Choose an implementation");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("task template")
     };
     batch[0].executor = people::TaskExecutor::Person(people::PersonAddress::Role(0));
@@ -71,12 +75,19 @@ fn a_role_need_pushes_each_holder_after_commit_gone_commits_its_erase_and_restar
     batch[0].authority.spend = 32;
     batch[0].authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     driver.push_answers.push_back(engine::PushAnswer::Gone);
-    driver.send(Event::Party(engine::PartyInput::Ask {
+    driver.send(Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(501)),
+                sign_in: driver.session(),
+                key: [59; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(501)),
-        sign_in: driver.session(),
-        key: [59; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     for _ in 0..32 {
         driver.advance(false);

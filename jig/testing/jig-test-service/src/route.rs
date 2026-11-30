@@ -195,25 +195,31 @@ fn immediate(engine: &mut Engine, now: core::Now) {
                 engine.outputs.push(PartyOutput::Now(value));
             }
         }
-        value @ core::Now::PersonAnswer { .. } => engine.outputs.push(PartyOutput::Now(value)),
-        core::Now::SettingsAnswer { to, key, answer } => {
-            if let Some(event) = engine.tools.settings_answer(to, key, &answer) {
-                engine.events.push(event);
-            }
+        value @ core::Now::Read { kind: core::reads::RunReadKind::Requester, .. } => {
+            engine.outputs.push(PartyOutput::Now(value));
         }
-        core::Now::ProposalRead { to, key, answer } => {
-            if let Some(event) = engine.tools.proposal_read(to, key, &answer) {
-                engine.events.push(event);
+        core::Now::Read { to, key, kind, answer } => match kind {
+            core::reads::RunReadKind::Settings => {
+                let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
+                if let Some(event) = engine.tools.settings_answer(to, key, &answer) {
+                    engine.events.push(event);
+                }
             }
-        }
+            core::reads::RunReadKind::Proposal => {
+                let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
+                if let Some(event) = engine.tools.proposal_read(to, key, &answer) {
+                    engine.events.push(event);
+                }
+            }
+            core::reads::RunReadKind::RelatedTaskText => engine.tools.forget(key),
+            core::reads::RunReadKind::Requester => unreachable!("requester read delivered to party output"),
+        },
         core::Now::EffectAnswer { to, key, part } => {
             if let Some(event) = engine.tools.render(to, key, &part, false) {
                 engine.events.push(event);
             }
         }
-        core::Now::TaskRead { key, .. }
-        | core::Now::NoteBusy { key, .. }
-        | core::Now::SettledCallRefused { key, .. } => engine.tools.forget(key),
+        core::Now::NoteBusy { key, .. } | core::Now::SettledCallRefused { key, .. } => engine.tools.forget(key),
         core::Now::NotesIndexed { .. } | core::Now::NotesRecalled { .. } | core::Now::NotesRefused { .. } => {
             stop::unavailable(engine, b"accounts");
         }

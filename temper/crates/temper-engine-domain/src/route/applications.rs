@@ -1,11 +1,11 @@
 //! The core admits each typed application before its forge connector decides it.
 //! Trials: temper/docs/design/domain/trial.md, 6.
 use super::{Domain, Work, forge, forge_route};
-use crate::{Application, ApplicationAnswer};
+use crate::{Application, ApplicationAnswer, Decision, Delivery, Limits, PartyRequest, Request};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_people as people;
-use skein_lib::{Duration, ReplyTo, Token};
+use skein_lib::{Duration, Env, ReplyTo, Token};
 
 /// The application's admission as the core decides it, before its owner is named.
 pub(super) struct Admission {
@@ -32,16 +32,13 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             | forge::Ask::Replace { .. }
             | forge::Ask::Install { .. }
             | forge::Ask::Accept { .. }
-            | forge::Ask::Reachable { .. },
+            | forge::Ask::Reachable { .. }
+            | forge::Ask::MakeRepository { into: None, .. }
+            | forge::Ask::DismissMaking { into: None, .. },
         ) => people::ApplicationScope::Deployment,
-        Application::Forge(forge::Ask::MakeRepository { into, .. }) => match into {
-            Some(into) => people::ApplicationScope::Project(into.project),
-            None => people::ApplicationScope::Deployment,
-        },
-        Application::Forge(forge::Ask::DismissMaking { into, .. }) => match into {
-            Some(project) => people::ApplicationScope::Project(*project),
-            None => people::ApplicationScope::Deployment,
-        },
+        Application::Forge(forge::Ask::MakeRepository { into: Some(into), .. }) => {
+            people::ApplicationScope::Project(into.project)
+        }
         Application::OpenChange(call) => people::ApplicationScope::Project(call.project),
         Application::LandOffer(call) => people::ApplicationScope::Project(call.project),
         Application::StartWork(call) => people::ApplicationScope::Project(call.project),
@@ -60,6 +57,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
                 | forge::PersonFact::GoalFrom { project, .. }
                 | forge::PersonFact::KeepAsking { project, .. },
         }
+        | Application::Forge(forge::Ask::DismissMaking { into: Some(project), .. })
         | Application::Follow { project, .. }
         | Application::Looked { project }
         | Application::SetAway { project, .. }
@@ -72,17 +70,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
     };
     let carried = match &request {
         Application::Try { .. } => {
-            if let Some(carried) = carried {
-                assert!(
-                    super::now(
-                        domain,
-                        crate::Request::Party(crate::PartyRequest::Deliver(crate::Delivery::CarriedUnused {
-                            number: carried.number
-                        },))
-                    ),
-                    "carried value output door reserved"
-                );
-            }
+            return_unused(domain, carried);
             None
         }
         Application::Checkpoint
@@ -108,15 +96,14 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
     }
     domain.application_carried = carried;
     domain.application = Some((owner, request));
-    domain.work.push(Work::Core(core::Event::Application {
-        reply_to,
-        sign_in,
-        key,
-        scope,
-        connector: domain.config.forge_connector,
-        digest,
-        owner,
-        carried,
+    domain.work.push(Work::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
+            scope,
+            jig_domain_contract::ops::Op::Application { connector: domain.config.forge_connector, digest },
+        )),
+        carrying: Some(core::Carrying::Application { owner, carried }),
+        models: Box::new([]),
     }));
 }
 
@@ -133,25 +120,15 @@ pub(super) fn admitted(
     retention: Duration,
     role: Option<people::Role>,
     person: u64,
-    env: &skein_lib::Env<crate::Limits>,
-    decision: &mut crate::Decision,
+    env: &Env<Limits>,
+    decision: &mut Decision,
 ) {
     let (held, ask) = domain.application.take().expect("one admitted application value");
     assert_eq!(held, owner, "the core admits the application's owner");
     let carried = domain.application_carried.take();
     match ask {
         Application::Checkpoint => {
-            if let Some(carried) = carried {
-                assert!(
-                    super::now(
-                        domain,
-                        crate::Request::Party(crate::PartyRequest::Deliver(crate::Delivery::CarriedUnused {
-                            number: carried.number
-                        }))
-                    ),
-                    "carried value output door reserved"
-                );
-            }
+            return_unused(domain, carried);
             super::checkpoints::admitted(domain, request, token, person);
         }
         Application::OpenChange(call) => {
@@ -168,71 +145,35 @@ pub(super) fn admitted(
             );
         }
         Application::StartWork(call) => {
-            super::work::admitted(
-                domain,
-                env,
-                decision,
-                super::work::Admission { request, token, retention },
-                person,
-                *call,
-            );
+            let admission = super::work::Admission { request, token, retention };
+            super::work::admitted(domain, env, decision, admission, person, *call);
         }
         Application::MoveWork { task } => {
-            super::work::move_admitted(
-                domain,
-                env,
-                decision,
-                super::work::Admission { request, token, retention },
-                person,
-                task,
-            );
+            let admission = super::work::Admission { request, token, retention };
+            super::work::move_admitted(domain, env, decision, admission, person, task);
         }
         Application::Tier(call) => {
-            if let Some(carried) = carried {
-                assert!(
-                    super::now(
-                        domain,
-                        crate::Request::Party(crate::PartyRequest::Deliver(crate::Delivery::CarriedUnused {
-                            number: carried.number
-                        }))
-                    ),
-                    "carried value output door reserved"
-                );
-            }
+            return_unused(domain, carried);
             if domain.engine.core().people.role(person, call.project) != Some(people::Role::Owner)
                 && domain.engine.core().people.role(person, people::DEPLOYMENT) != Some(people::Role::Owner)
             {
-                let mut out = skein_lib::Queue::uncapped();
-                domain.forge.answer_finding(
-                    request,
-                    token,
-                    forge::Answered::Adopt(forge::ApplicationOutcome::CoreRefused(people::Refusal::Role {
-                        held: role,
-                    })),
-                    &mut out,
-                );
-                forge_route::outputs(domain, env, decision, &mut out);
+                let refused = forge::ApplicationOutcome::CoreRefused(people::Refusal::Role { held: role });
+                answer_finding(domain, env, decision, request, token, forge::Answered::Adopt(refused));
             } else {
                 domain.work.push(Work::Forge(forge::Event::TierAct { request, token, party: person, call }));
             }
         }
         Application::FileFinding(call) => {
             let answer = super::findings::file_finding(domain, env, decision, forge::Filer::Party(person), call);
-            let mut out = skein_lib::Queue::uncapped();
-            domain.forge.answer_finding(request, token, forge::Answered::FileFinding(answer), &mut out);
-            forge_route::outputs(domain, env, decision, &mut out);
+            answer_finding(domain, env, decision, request, token, forge::Answered::FileFinding(answer));
         }
         Application::HandFinding(call) => {
             let answer = super::findings::hand_finding(domain, env, decision, forge::Filer::Party(person), call);
-            let mut out = skein_lib::Queue::uncapped();
-            domain.forge.answer_finding(request, token, forge::Answered::HandFinding(answer), &mut out);
-            forge_route::outputs(domain, env, decision, &mut out);
+            answer_finding(domain, env, decision, request, token, forge::Answered::HandFinding(answer));
         }
         Application::TriageFinding(call) => {
             let answer = super::findings::triage_finding(domain, env, decision, forge::Filer::Party(person), call);
-            let mut out = skein_lib::Queue::uncapped();
-            domain.forge.answer_finding(request, token, forge::Answered::TriageFinding(answer), &mut out);
-            forge_route::outputs(domain, env, decision, &mut out);
+            answer_finding(domain, env, decision, request, token, forge::Answered::TriageFinding(answer));
         }
         Application::Follow { project, follow, act } => {
             let authorized = match domain.forge.follow(project, follow) {
@@ -275,17 +216,7 @@ pub(super) fn admitted(
             domain.work.push(Work::Forge(forge::Event::Dismiss { request, token, party: person, what }));
         }
         Application::Forge(forge::Ask::SetDraft(call)) => {
-            if let Some(carried) = carried {
-                assert!(
-                    super::now(
-                        domain,
-                        crate::Request::Party(crate::PartyRequest::Deliver(crate::Delivery::CarriedUnused {
-                            number: carried.number
-                        }))
-                    ),
-                    "carried value output door reserved"
-                );
-            }
+            return_unused(domain, carried);
             domain.work.push(Work::Forge(forge::Event::SetDraft { request, token, party: person, call }));
         }
         Application::Forge(ask) => {
@@ -306,12 +237,35 @@ pub(super) fn admitted(
     }
 }
 
+fn answer_finding(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    request: Token,
+    token: Token,
+    answer: forge::Answered,
+) {
+    let mut out = skein_lib::Queue::uncapped();
+    domain.forge.answer_finding(request, token, answer, &mut out);
+    forge_route::outputs(domain, env, decision, &mut out);
+}
+
+fn return_unused(domain: &mut Domain, carried: Option<core::Carried>) {
+    if let Some(carried) = carried {
+        let delivery = Delivery::CarriedUnused { number: carried.number };
+        assert!(
+            super::now(domain, Request::Party(PartyRequest::Deliver(delivery))),
+            "carried value output door reserved"
+        );
+    }
+}
+
 fn keep_trial_answer(
     domain: &mut Domain,
     token: Token,
     retention: Duration,
     answer: crate::TryAnswer,
-    env: &skein_lib::Env<crate::Limits>,
+    env: &Env<Limits>,
 ) {
     domain
         .try_answers
@@ -349,11 +303,11 @@ pub(super) fn part(
     adoption: forge::Adoption,
     repository: skein_forge::api::Repository,
 ) {
-    match forge_route::adopt_repository_ask(adoption, repository, domain.config.forge_connector) {
-        Some(ask) => domain.work.push(Work::Core(core::Event::ApplicationPart { request, ask: Box::new(ask) })),
+    match forge_route::adopt_repository_part(adoption, repository, domain.config.forge_connector) {
+        Some(ops) => domain.work.push(Work::Core(core::Event::ApplicationPart { request, ops: Box::new(ops) })),
         None => domain.work.push(Work::Forge(forge::Event::ApplicationAnswered {
             request,
-            outcome: people::Outcome::Refused(people::Refusal::Unknown),
+            outcome: people::Outcome::refused(people::Refusal::Unknown),
         })),
     }
 }
@@ -400,7 +354,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
 }
 
 // Retained keys outlive these volatile markers (temper/docs/design/domain/trial.md, 4).
-fn sweep_answers(domain: &mut Domain, env: &skein_lib::Env<crate::Limits>) {
+fn sweep_answers(domain: &mut Domain, env: &Env<Limits>) {
     let mut expired = skein_lib::List::with_capacity(domain.try_answers.len());
     for (token, (_, now, wall)) in &domain.try_answers {
         if *now <= env.now || *wall <= env.wall {

@@ -1,6 +1,10 @@
 //! Land this, as the requester of a copy (temper/docs/design/domain/copies/offers.md, 3).
 use super::{Decision, Domain, Limits, Work, core, forge, forge_route, opened, people, tasks, work::Admission};
 use alloc::boxed::Box;
+use jig_domain_contract::{
+    ops::{Batch, Op},
+    requests::ApplicationScope,
+};
 use skein_lib::{Decimal, Env, Id, Queue, Token, bytes};
 use temper_engine_domain_ways::{RECIPE_CHANGE, RECIPE_OFFERS, work::change::change_text};
 
@@ -42,7 +46,10 @@ pub(super) fn admitted(
                 if domain.forge.offer_opening(&judge, request, token, retention, offer, &mut out) {
                     domain.work.push(Work::Core(core::Event::ApplicationPart {
                         request,
-                        ask: Box::new(people::Ask::Create { project: call.project, batch: Box::new([member]) }),
+                        ops: Box::new(people::PartyIntent::one(
+                            ApplicationScope::Project(call.project),
+                            Op::Create { batch: Batch::People(Box::new([member])) },
+                        )),
                     }));
                 }
             }

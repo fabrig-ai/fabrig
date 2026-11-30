@@ -49,13 +49,24 @@ fn a_closer_its_tasks_delegation_does_not_name_is_refused() {
     };
     use jig_domain_people as people;
     let mut world = CoreWorld::new(Setup { seed: 861, ..Setup::default() });
-    let people::Ask::Create { project, mut batch } = fixtures::chat(&world, 1, b"close".as_slice().into()) else {
+    let intent = fixtures::chat(&world, 1, b"close".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("create fixture");
     };
     batch[0].flags.conversation = false;
     batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 1, code: 6 });
     batch[0].authority.delegation.kinds = Box::new([]);
-    fixtures::ask(&mut world, 91, people::Ask::Create { project, batch });
+    fixtures::ask(
+        &mut world,
+        91,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     fixtures::refusal(
         &world,
         people::Refusal::Authority {

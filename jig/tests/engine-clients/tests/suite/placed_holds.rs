@@ -26,10 +26,16 @@ fn answer(reply: p::Reply) -> w::Final {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/request", request(), Some(&bearer));
-    let Some(core::Event::People(p::Event::Ask { reply_to, ask, .. })) = peer.take_core() else {
-        panic!("native lift")
-    };
-    assert_eq!(ask, p::Ask::Lift { hold: u64::MAX, revision: u64::MAX, with_tasks: true });
+    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else { panic!("native lift") };
+    let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("native lift") };
+    let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
+    assert_eq!(
+        ask,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Lift { hold: u64::MAX, revision: u64::MAX, with_tasks: true }
+        )
+    );
     peer.answer_request(reply_to, reply);
     let limits = fixtures::limits().wire;
     let w::KeyedAnswer::FinalAnswer(record) =
@@ -55,7 +61,7 @@ fn lift_and_lifted_cross_the_native_boundary_without_losing_the_count() {
 #[test]
 fn both_hold_owners_and_the_independent_moved_revision_cross_the_native_boundary() {
     for owner in [p::HoldOwner::Party { person: u64::MAX }, p::HoldOwner::Task { task: u64::MAX }] {
-        let w::Final::Refused(refused) = answer(p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Authority {
+        let w::Final::Refused(refused) = answer(p::Reply::Outcome(p::Outcome::refused(p::Refusal::Authority {
             lacking: p::Lack::HoldOwner { hold: u64::MAX, owner },
             proposable: None,
         }))) else {
@@ -71,7 +77,7 @@ fn both_hold_owners_and_the_independent_moved_revision_cross_the_native_boundary
             _ => panic!("owner kind preserved"),
         }
     }
-    let w::Final::Refused(refused) = answer(p::Reply::Outcome(p::Outcome::Refused(p::Refusal::Moved {
+    let w::Final::Refused(refused) = answer(p::Reply::Outcome(p::Outcome::refused(p::Refusal::Moved {
         now: p::Moved::PlacedHold { revision: u64::MAX },
     }))) else {
         panic!("refused")

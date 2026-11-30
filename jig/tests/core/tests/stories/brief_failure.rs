@@ -118,7 +118,14 @@ fn a_release_counts_again_and_runs() {
     held(&mut world, task);
     // A release starts the class's allowance afresh even if the system still refuses.
     let revision = live_row(&world, task).revisions.hold;
-    ask(&mut world, 92, people::Ask::Release { project: 1, task, revision, again: None });
+    ask(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        ),
+    );
     logged(&mut world, task, permanent());
     assert!(matches!(
         live_row(&world, task).retry_notice,

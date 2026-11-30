@@ -121,7 +121,10 @@ pub(super) fn visibility(core: &mut Core, limits: &Limits, public: bool) {
         person: 1,
         project: 1,
         role: Some(people::Role::Owner),
-        ask: Box::new(people::Ask::SetVisibility { project: 1, public }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetVisibility { public },
+        )),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();

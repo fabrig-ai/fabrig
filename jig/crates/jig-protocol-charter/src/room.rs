@@ -276,25 +276,30 @@ impl Room {
         current: &settings::Current,
         event: core::Event,
     ) -> Result<core::Event, (ReplyTo, u32, settings::Setting, Unfit)> {
-        if let core::Event::ChangeModel { act: settings::catalogue::ModelAct::Add { name, .. }, .. } = &event
-            && let Err(failure) = self.kept(current, &settings::catalogue::entries(current), &[], Some(name))
-        {
-            let core::Event::ChangeModel { reply_to, .. } = event else { unreachable!("refusing a model addition") };
-            return Err((reply_to, 0, settings::Setting::Charter(failure.charter), failure));
+        let core::Event::Act { act, carrying, models } = event else { return Ok(event) };
+        let refusal = match &carrying {
+            Some(core::Carrying::Settings(change)) => self.settings_refusal(current, &change.items),
+            Some(core::Carrying::Proposed(change)) => self.settings_refusal(current, &change.items),
+            Some(core::Carrying::Model(settings::catalogue::ModelAct::Add { name, .. })) => {
+                match self.kept(current, &settings::catalogue::entries(current), &[], Some(name)) {
+                    Ok(()) => None,
+                    Err(failure) => Some((0, settings::Setting::Charter(failure.charter), failure)),
+                }
+            }
+            Some(
+                core::Carrying::Model(settings::catalogue::ModelAct::Picker { .. })
+                | core::Carrying::Key(_)
+                | core::Carrying::Application { .. },
+            )
+            | None => None,
+        };
+        if let Some((at, setting, failure)) = refusal {
+            let core::Actor::Party { reply, .. } = act.by else {
+                return Ok(core::Event::Act { act, carrying, models });
+            };
+            return Err((reply, at, setting, failure));
         }
-        let items = if let core::Event::ChangeSettings { change, .. } = &event {
-            &change.items
-        } else if let core::Event::ProposeSettings { change, .. } = &event {
-            &change.items
-        } else {
-            return Ok(event);
-        };
-        let Some((at, setting, failure)) = self.settings_refusal(current, items) else { return Ok(event) };
-        let (core::Event::ChangeSettings { reply_to, .. } | core::Event::ProposeSettings { reply_to, .. }) = event
-        else {
-            unreachable!("only settings entrances have items to check")
-        };
-        Err((reply_to, at, setting, failure))
+        Ok(core::Event::Act { act, carrying, models })
     }
 
     fn settings_refusal(

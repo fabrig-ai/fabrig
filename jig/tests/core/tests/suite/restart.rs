@@ -208,16 +208,18 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
     };
     let revision = row.revisions.hold;
     let sign_in = world.sign_in.expect("restored sign-in");
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7001)), sign_in, key: [80; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(7001)),
-        sign_in,
-        key: [80; 16],
-        ask: people::Ask::Release { project: 1, task, revision, again: None },
-    })));
+    }));
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Authority {
             proposable: None,
             lacking: people::Lack::Again { required: true }
         })))
@@ -225,13 +227,15 @@ fn an_uncertain_effect_released_without_making_it_again_tells_its_executor() {
     let made = world.systems[0].observed().iter().filter(|row| row.applied).count();
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let answers = world.people_answers.len();
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(7002)), sign_in, key: [81; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: Some(false) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(7002)),
-        sign_in,
-        key: [81; 16],
-        ask: people::Ask::Release { project: 1, task, revision, again: Some(false) },
-    })));
+    }));
     assert_eq!(world.people_answers.len(), answers, "release answer waits for the outbox decision");
     world.release_commits();
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Released { task })));
@@ -654,7 +658,10 @@ fn census_mark_results(world: &mut World, through: u64, key: u8) {
     crate::read_support::request(
         world,
         key,
-        jig_domain_people::Ask::MarkSeen { seen: jig_domain_people::Seen::Results { through } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: jig_domain_people::Seen::Results { through } },
+        ),
     );
 }
 #[test]
@@ -666,7 +673,12 @@ fn a_restart_reads_no_ended_task_whose_result_was_read() {
     crate::read_support::request(
         &mut world,
         99,
-        jig_domain_people::Ask::MarkSeen { seen: jig_domain_people::Seen::Conversation { task: chat, through: 1 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen {
+                seen: jig_domain_people::Seen::Conversation { task: chat, through: 1 },
+            },
+        ),
     );
     let through = census_result(&world, chat).result_position;
     census_mark_results(&mut world, through, 100);
@@ -839,7 +851,10 @@ fn a_durable_placed_stop_restores_with_its_task_and_releases_after_restart() {
     let mut world = World::new(Setup { seed: 2210, ..Setup::default() });
     let (task, attempt) = world.assignments[0];
     let sign_in = world.sign_in.expect("signed in requester");
-    let stop = people::Ask::Stop { project: 1, task, reason: b"Parking the task".as_slice().into() };
+    let stop = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Stop { task, reason: b"Parking the task".as_slice().into() },
+    );
     ask_as(&mut world, sign_in, 71, stop.clone());
     world.park_for_message(0);
     let hold = live_row(&world, task).placed.expect("placed stop");
@@ -861,12 +876,23 @@ fn a_durable_placed_stop_restores_with_its_task_and_releases_after_restart() {
         &mut world,
         sign_in,
         71,
-        people::Ask::Stop { project: 1, task, reason: b"Different reason".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task, reason: b"Different reason".as_slice().into() },
+        ),
     );
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Refused(people::Refusal::KeyConflict)));
     hello(&mut world, Box::new([]));
     account(&mut world);
-    ask_as(&mut world, sign_in, 72, people::Ask::Release { project: 1, task, revision, again: None });
+    ask_as(
+        &mut world,
+        sign_in,
+        72,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        ),
+    );
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Released { task })));
     assert!(!world.store.rows.contains_key(&key));
     assert_eq!(live_row(&world, task).placed, None);

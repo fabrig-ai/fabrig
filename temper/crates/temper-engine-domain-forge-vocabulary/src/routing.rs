@@ -45,16 +45,19 @@ pub fn saved_tags(resources: &[tasks::SavedResource], connector: u16) -> Option<
     Some(tags.into_boxed())
 }
 
-/// Build a generic people request from temper's forge repository options.
+/// Build a scoped adoption operation from the forge repository options.
 /// The people child retains only the resource name, role and opaque options.
 #[must_use]
-pub fn adopt_repository_ask(
+pub fn adopt_repository_part(
     adoption: forge::Adoption,
     repository: skein_forge::api::Repository,
     connector: u16,
-) -> Option<people::Ask> {
+) -> Option<people::PartyIntent> {
     let (project, adoption) = adoption_parts(adoption, repository, connector)?;
-    Some(people::Ask::Adopt { project, adoption })
+    Some(jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Adopt { adoption },
+    ))
 }
 
 pub fn adoption_parts(
@@ -676,16 +679,16 @@ pub fn adoption_failure(error: skein_forge::api::Error) -> people::Outcome {
         | skein_forge::api::Error::Timeout
         | skein_forge::api::Error::RateLimited { .. } => people::Outcome::Again(people::Again::Busy),
         skein_forge::api::Error::TooLarge(_) | skein_forge::api::Error::Full => {
-            people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Resource })
+            people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Resource })
         }
         skein_forge::api::Error::NotInstalled
         | skein_forge::api::Error::Forbidden
         | skein_forge::api::Error::Protected
-        | skein_forge::api::Error::Refused => people::Outcome::Refused(people::Refusal::Authority {
+        | skein_forge::api::Error::Refused => people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::ResourceAccess,
             proposable: None,
         }),
-        skein_forge::api::Error::Missing => people::Outcome::Refused(people::Refusal::Authority {
+        skein_forge::api::Error::Missing => people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::ResourceUnavailable,
             proposable: None,
         }),
@@ -697,7 +700,7 @@ pub fn adoption_failure(error: skein_forge::api::Error) -> people::Outcome {
         | skein_forge::api::Error::Stale
         | skein_forge::api::Error::BaseMoved { .. }
         | skein_forge::api::Error::Conflict
-        | skein_forge::api::Error::InvalidAnswer => people::Outcome::Refused(people::Refusal::Unknown),
+        | skein_forge::api::Error::InvalidAnswer => people::Outcome::refused(people::Refusal::Unknown),
     }
 }
 

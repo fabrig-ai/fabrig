@@ -8,12 +8,28 @@ fn ended_conversation() -> Store {
         turn(&mut driver, &assignment, number, u64::from(number));
         driver.settle();
         if number == 1 {
-            driver.send(engine::Event::Party(engine::PartyInput::Ask {
+            driver.send(engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new({
+                    let intent = jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        jig_domain_contract::ops::Op::Seen {
+                            seen: people::Seen::Conversation { task: assignment.task, through: 1 },
+                        },
+                    );
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(MARK),
+                            sign_in: driver.session(),
+                            key: [32; 16],
+                        },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(MARK),
-                sign_in: driver.session(),
-                key: [32; 16],
-                ask: people::Ask::MarkSeen { seen: people::Seen::Conversation { task: assignment.task, through: 1 } },
+                kinds: Box::new([]),
             }));
             driver.settle();
         }

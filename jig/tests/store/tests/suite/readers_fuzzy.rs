@@ -265,7 +265,10 @@ fn joined_answer(
     engine::step(
         stand.domain.engine_mut(),
         &env,
-        In::Core(core::Event::Read { reply: skein_lib::ReplyTo::new(Token::new(900)), sign_in, read }),
+        In::Core(core::Event::Read {
+            reader: core::reads::Reader::Party { reply: skein_lib::ReplyTo::new(Token::new(900)), sign_in },
+            read,
+        }),
         &mut output,
     );
     let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(mut range) }))) =
