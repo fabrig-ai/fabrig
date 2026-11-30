@@ -4051,8 +4051,32 @@ pub fn wait_bound_to_domain(record: jig_client_protocol_wire::v44::WaitBound) ->
     }
 }
 
+#[must_use]
+pub fn wait_until_to_domain(record: jig_client_protocol_wire::v44::WaitUntil) -> jig_client_domain::contract::DeferUntil {
+    match record {
+        jig_client_protocol_wire::v44::WaitUntil::Answer(held) => {
+            let jig_client_protocol_wire::v44::WaitUntilAnswer { question: field_000000 } = held;
+            jig_client_domain::contract::DeferUntil::Answer {
+                question: field_000000
+            }
+        },
+        jig_client_protocol_wire::v44::WaitUntil::Task(held) => {
+            let jig_client_protocol_wire::v44::WaitUntilTask { task: field_000000 } = held;
+            jig_client_domain::contract::DeferUntil::Task {
+                task: field_000000
+            }
+        },
+        jig_client_protocol_wire::v44::WaitUntil::At(held) => {
+            let jig_client_protocol_wire::v44::WaitUntilAt { at: field_000000 } = held;
+            jig_client_domain::contract::DeferUntil::At {
+                at: skein_codec::convert::wall_to_domain(field_000000)
+            }
+        },
+    }
+}
+
 pub fn wait_to_domain(record: jig_client_protocol_wire::v44::Wait, context: &crate::Limits) -> Result<jig_client_domain::contract::Wait, jig_client_protocol_wire::v44::Problem> {
-    let jig_client_protocol_wire::v44::Wait { task: field_000000, kind: field_000001, object: field_000002, since: field_000003, bound: field_000004, hears: field_000005 } = record;
+    let jig_client_protocol_wire::v44::Wait { task: field_000000, kind: field_000001, object: field_000002, since: field_000003, bound: field_000004, hears: field_000005, deferral: field_000006 } = record;
     Ok(jig_client_domain::contract::Wait {
         task: field_000000,
         kind: wait_kind_to_domain(field_000001),
@@ -4062,6 +4086,13 @@ pub fn wait_to_domain(record: jig_client_protocol_wire::v44::Wait, context: &cra
         hears: match field_000005 {
             Some(item) => {
                 let converted = escalation_holder_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        deferral: match field_000006 {
+            Some(item) => {
+                let converted = crate::translate::client::wait_deferral_to_domain(item, context)?;
                 Some(converted)
             }
             None => None,

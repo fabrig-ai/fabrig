@@ -668,6 +668,7 @@ const OWNER_SUBJECT: u64 = 7;
 const LAST_ROLE: u32 = 0;
 const QUESTION_TEXT: &[u8] = b"Which result should I use?";
 const ANSWER_TEXT: &[u8] = b"Use the first result.";
+const DEFER_TEXT: &[u8] = b"waiting on the result";
 
 struct QuestionTree {
     world: World,
@@ -771,6 +772,7 @@ fn at_party(tree: &QuestionTree, at: tasks::EscalationHolder, since: Wall, then:
         core::WaitObject::Entry { kind: people::EntryKind::Question { message: tree.question }, at }
     );
     assert_eq!(wait.kind, core::WaitKind::Party);
+    assert_eq!(wait.deferral, None, "a party holding keeps no deferral");
     assert_eq!(wait.since, since);
     assert_eq!(wait.bound, core::Bound::At { at: plus(since, PERSON_SPAN), then });
 }
@@ -913,12 +915,7 @@ fn defer_in_turn(
     tree.world.send(tree.world.run_act(
         key,
         ReplyTo::new(Token::new(19_900 + u64::from(completion))),
-        ops::Op::Defer {
-            task: tree.asker,
-            question: tree.question,
-            until,
-            words: b"waiting on the result".as_slice().into(),
-        },
+        ops::Op::Defer { task: tree.asker, question: tree.question, until, words: DEFER_TEXT.into() },
         None,
     ));
     let (_, answered, part) = tree.world.answers.last().expect("defer call answered");
@@ -952,6 +949,95 @@ fn a_deferrals_at_time_is_checked_against_the_askers_deadline_capped_wait() {
 }
 
 #[test]
+fn a_deferral_changes_only_the_current_questions_wait_member() {
+    use core::reads;
+    use jig_core_world::reads::{Parties, ask, latest};
+    let mut tree = question_tree(17246, None);
+    let first = tree.first;
+    let covering = tree.covering;
+    let asker = tree.asker;
+    let run = run_for(&tree.world, asker);
+    jig_core_world::stories::per_wake::park_on_wakes(&mut tree.world, run, None);
+    let at = plus(T, 60);
+    fire_at(&mut tree.world, at);
+    question_call(&mut tree.world, first, covering.0, tasks::MessageKind::Question, QUESTION_TEXT, 2);
+    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = tree.world.answers.last() else {
+        panic!("requester's question refused: {:?}", tree.world.answers.last());
+    };
+    let until = tasks::DeferUntil::Answer { question: *message };
+    let mut expected = question_wait(&tree);
+    assert_eq!(expected.deferral, None);
+    assert_eq!(defer_call(&mut tree, first, until, 3), core::CallPart::Sent { message: tree.question, deferred: true });
+    expected.deferral = Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at });
+
+    tree.world.send(jig_core_world::fixtures::sign_in(
+        Token::new(19_901),
+        0,
+        &OWNER_SUBJECT.to_be_bytes(),
+        b"person",
+        b"Person",
+    ));
+    tree.world.reads = Some(Parties::new(tree.world.store.applied));
+
+    ask(&mut tree.world, 1, reads::Read::Task { task: asker });
+    let reads::Answer::Document(document) = latest(&tree.world) else {
+        panic!("task document: {:?}", latest(&tree.world))
+    };
+    let core::documents::Document::Task(document) = &**document else { panic!("asker's task") };
+    assert_eq!(document.waits.as_slice().first(), Some(&expected));
+    assert_eq!(document.wait.as_ref(), Some(&expected));
+
+    let query = core::documents::TaskQuery {
+        project: Some(QUESTION_PROJECT),
+        requester: Some(tasks::Party::Task(first.0)),
+        ..jig_test_profile::fixtures::own_tasks()
+    };
+    ask(&mut tree.world, 2, reads::Read::Tasks { query, live: None, ended: None });
+    let reads::Answer::Tasks(page) = latest(&tree.world) else { panic!("tasks page") };
+    let line = page.live.iter().find(|line| line.chip.number == asker).expect("asker's line");
+    assert_eq!(line.wait.as_ref(), Some(&expected));
+
+    let query =
+        reads::WaitQuery { project: QUESTION_PROJECT, kind: Some(core::WaitKind::Question), party: None, due: None };
+    ask(&mut tree.world, 3, reads::Read::Waits { query, after: None });
+    let reads::Answer::Waits(page) = latest(&tree.world) else { panic!("waits page") };
+    let row = page.rows.iter().find(|row| row.wait.task == asker).expect("asker's row");
+    assert_eq!(row.wait, expected);
+
+    let at = plus(at, 60);
+    fire_at(&mut tree.world, at);
+    let until = tasks::DeferUntil::Task { task: covering.0 };
+    assert_eq!(defer_call(&mut tree, first, until, 4), core::CallPart::Sent { message: tree.question, deferred: true });
+    expected.deferral = Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at });
+    assert_eq!(question_wait(&tree), expected);
+    let [watch] = live_row(&tree.world, first.0).subscriptions.as_ref() else { panic!("one deferral watch") };
+    let subscription = watch.number;
+    tree.world.send(tree.world.run_act(
+        core::CallKey { task: first.0, attempt: first.1, completion: 5, position: 0 },
+        ReplyTo::new(Token::new(19_905)),
+        ops::Op::Unsubscribe { subscription },
+        None,
+    ));
+    assert!(matches!(tree.world.answers.last(), Some((_, _, core::CallPart::Unsubscribed))));
+    expected.deferral = None;
+    assert_eq!(question_wait(&tree), expected);
+
+    question_call(
+        &mut tree.world,
+        first,
+        asker,
+        tasks::MessageKind::Answer { question: tree.question },
+        ANSWER_TEXT,
+        6,
+    );
+    let waits = tree.world.domain.core().waits(asker);
+    assert!(waits.own.iter().all(|wait| !matches!(
+        wait.object,
+        core::WaitObject::Question { .. } | core::WaitObject::Entry { kind: people::EntryKind::Question { .. }, .. }
+    )));
+}
+
+#[test]
 fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_reference() {
     let mut tree = question_tree(17247, None);
     let first = tree.first;
@@ -977,6 +1063,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
     at_task(&tree, first.0, T);
     fire_at(&mut tree.world, bound);
     at_task(&tree, covering.0, bound);
+    assert_eq!(question_wait(&tree).deferral, None, "pass-up context is not the holding");
     assert!(live_row(&tree.world, first.0).subscriptions.is_empty());
     let offer = || live_row(&tree.world, tree.asker).questions[0].offer.as_ref().unwrap();
     assert_eq!(offer().context, Some(tasks::QuestionDeferral { condition: None, met: None, ..old }));
@@ -997,6 +1084,13 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
     let held = live_row(&tree.world, tree.asker).questions[0].offer.as_ref().unwrap().holding.as_ref().unwrap();
     assert_eq!(held.deferral.as_ref().unwrap().condition, Some(timer.number));
     assert_eq!(held.deferral.as_ref().unwrap().since, bound);
+    assert_eq!(
+        question_wait(&tree).deferral,
+        Some(core::WaitDeferral { until: tasks::DeferUntil::At { at }, words: DEFER_TEXT.into(), since: bound })
+    );
+    let person_bound = plus(bound, QUESTION_SPAN);
+    fire_at(&mut tree.world, person_bound);
+    at_party(&tree, tasks::EscalationHolder::Person(QUESTION_PERSON), person_bound, core::AtBound::PassUp);
 }
 
 fn defer_to_timer(tree: &mut QuestionTree, at: Wall, call: (u32, u32)) {
@@ -1074,6 +1168,7 @@ fn the_question_bound_wins_over_a_meeting_at_equality() {
 fn a_live_runs_untaken_met_entry_starts_its_next_run() {
     use jig_core_world::stories::per_wake;
     let mut tree = question_tree(17250, None);
+    let original = question_wait(&tree);
     let at = plus(T, HOUR);
     defer_to_timer(&mut tree, at, (1, 1));
     let question = tree.question;
@@ -1086,11 +1181,29 @@ fn a_live_runs_untaken_met_entry_starts_its_next_run() {
         .find(|word| word.kind == tasks::MessageKind::DeferralMet { question })
         .expect("the live run receives the met entry")
         .clone();
+    assert_eq!(
+        question_wait(&tree).deferral,
+        Some(core::WaitDeferral { until: tasks::DeferUntil::At { at }, words: DEFER_TEXT.into(), since: T }),
+        "a met deferral is still held until its entry is taken"
+    );
     per_wake::park_on_wakes(&mut tree.world, tree.first, Some(question));
     let next = tree.world.assignment();
     assert_eq!(next.task, tree.first.0);
     assert!(next.attempt > tree.first.1);
-    assert_eq!(next.messages.as_ref(), &[met]);
+    assert_eq!(next.messages.as_ref(), std::slice::from_ref(&met));
+    let (task, attempt) = (next.task, next.attempt);
+    tree.world.send(root::Event::Turn {
+        channel: CHANNEL,
+        task,
+        attempt,
+        turn: 1,
+        cumulative: 0,
+        read: Some(met.number),
+        transcript: b"read the met entry".as_slice().into(),
+        opens_window: true,
+        refused: Box::new([]),
+    });
+    assert_eq!(question_wait(&tree), original, "taking the met entry clears only the deferral");
 }
 
 #[test]

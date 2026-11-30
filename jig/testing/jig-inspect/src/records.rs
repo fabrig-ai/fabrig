@@ -3,7 +3,7 @@
 
 use jig_domain_core::{AtBound, Bound, Core, Timer, Wait as Record, WaitKind, WaitObject};
 use jig_domain_people::EntryKind;
-use jig_domain_tasks::{Escalation, Phase};
+use jig_domain_tasks::{Escalation, EscalationHolder, Party, Phase, QuestionDeferral, TaskRecord};
 use skein_lib::Wall;
 use skein_world::inspect::{Inspection, Moment, Wait, Wake};
 
@@ -23,6 +23,9 @@ pub fn records(core: &Core, moment: Moment, wall: Wall) -> Result<(), String> {
         let held_at_holder = matches!(row.escalation, Escalation::Waiting { .. });
         let facts = core.inspection_wait_facts(row);
         check_records(row.number, adapter.waits(), &facts, held_at_holder, moment, wall, |kind| core.wait_floor(kind))?;
+        for fact in &facts {
+            check_deferral(core, row, fact, moment)?;
+        }
         if !withheld {
             check_due_outcomes(row.number, &facts, outcome_wall, moment, || {
                 matches!(row.phase, Phase::Held { .. }) || core.inspection_wait_hold_pending(row.number)
@@ -30,6 +33,44 @@ pub fn records(core: &Core, moment: Moment, wall: Wall) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn check_deferral(core: &Core, row: &TaskRecord, wait: &Record, moment: Moment) -> Result<(), String> {
+    let number = match wait.object {
+        WaitObject::Question { number, .. }
+        | WaitObject::Entry { kind: EntryKind::Question { message: number }, .. } => Some(number),
+        _ => None,
+    };
+    let expected = number.and_then(|number| held_deferral(core, row, number));
+    let actual = wait.deferral.as_ref().map(|deferral| (deferral.until, &*deferral.words, deferral.since));
+    let expected = expected.map(|deferral| (deferral.until, &*deferral.words, deferral.since));
+    if actual != expected {
+        return Err(finding(
+            row.number,
+            moment,
+            &format!("{} {:?}: deferral {actual:?}, holding has {expected:?}", name(wait.kind), wait.object),
+        ));
+    }
+    Ok(())
+}
+
+// Use the holding, not the wait projection or the offer's context.
+fn held_deferral<'a>(core: &'a Core, row: &'a TaskRecord, number: u64) -> Option<&'a QuestionDeferral> {
+    let credit = row.questions.iter().find(|credit| credit.number == number)?;
+    let holding = if let Some(offer) = &credit.offer {
+        let EscalationHolder::Task(_) = offer.holder else { return None };
+        offer.holding.as_ref()
+    } else {
+        let Party::Task(holder) = credit.answerer else { return None };
+        core.tasks
+            .task(holder)?
+            .question_lines
+            .iter()
+            .find(|line| line.message == number && line.answer.is_none())?
+            .holding
+            .as_ref()
+    }?;
+    holding.deferral.as_ref()
 }
 
 /// Judge one task's snapshot. Closing and batch waits are not inputs; they

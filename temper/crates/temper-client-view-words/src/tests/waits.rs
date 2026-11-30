@@ -28,7 +28,7 @@ const TIMER: Wall = Wall::from_nanos(150 * MINUTE);
 const NO_DEADLINE: Bound = Bound::None(Unbounded::NoDeadline);
 
 fn wait(kind: Kind, object: Object, bound: Bound, hears: Option<Holder>) -> c::Wait {
-    c::Wait { task: TASK, kind, object, since: SINCE, bound, hears }
+    c::Wait { task: TASK, kind, object, since: SINCE, bound, hears, deferral: None }
 }
 fn question(at: Holder) -> Object {
     Object::Entry { kind: c::WaitedFor::Question, number: QUESTION, at }

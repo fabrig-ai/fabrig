@@ -24,6 +24,7 @@ fn row(order: u32) -> reads::WaitRow {
         since: Wall::from_nanos(3),
         bound: waits::Bound::At { at: Wall::from_nanos(97), then: waits::AtBound::Hold },
         hears: Some(jig_domain_tasks::EscalationHolder::Person(3)),
+        deferral: None,
     };
     reads::WaitRow { chip, position: reads::WaitPosition::of(&wait, NOW, order), wait }
 }
@@ -104,6 +105,7 @@ fn a_full_waits_page_round_trips_through_the_read_exchange() {
                 since: row.wait.since,
                 bound: c::waits::Bound::At { at: Wall::from_nanos(97), then: c::AtBound::Hold },
                 hears: Some(c::EscalationHolder::Person(3)),
+                deferral: None,
             }
         );
     }
@@ -116,11 +118,11 @@ fn a_wire_byte_cut_resumes_after_the_last_row_sent() {
     let after = after(FILTERED, first.position);
     let one =
         reads::WaitPage { now: NOW, rows: List::from_boxed(Box::new([first.clone()])), after: Some(after.clone()) };
-    let w::ReadValue::Waits(one) = wire_page(one, &limits) else { panic!("waits page") };
+    let w::ReadValue::Waits(one) = wire_page(one, FILTERED, &limits) else { panic!("waits page") };
     let bytes = w::ReadValue::Waits(one.clone()).measure(&limits).unwrap();
     let limits = w::Limits { owned_record: bytes, ..limits };
     let both = reads::WaitPage { now: NOW, rows: List::from_boxed(Box::new([first, row(1)])), after: None };
-    let wire = wire_page(both, &limits);
+    let wire = wire_page(both, FILTERED, &limits);
     assert_eq!(wire, w::ReadValue::Waits(one));
     assert_eq!(wire.measure(&limits).unwrap(), bytes);
     let next = w::Read::Waits(w::ReadWaits {
@@ -136,9 +138,74 @@ fn a_wire_byte_cut_resumes_after_the_last_row_sent() {
     );
 }
 
-fn wire_page(page: reads::WaitPage, limits: &w::Limits) -> w::ReadValue {
+fn deferred_row(order: u32) -> reads::WaitRow {
+    let mut row = row(order);
+    row.wait.kind = waits::WaitKind::Question;
+    row.wait.object = waits::WaitObject::Question { number: 11 + u64::from(order), answerer: 3 };
+    row.wait.bound = waits::Bound::At { at: Wall::from_nanos(97), then: waits::AtBound::PassUp };
+    row.wait.deferral = Some(waits::WaitDeferral {
+        until: jig_domain_tasks::DeferUntil::At { at: Wall::from_nanos(81) },
+        words: Box::new([b'x'; 200]),
+        since: Wall::from_nanos(7),
+    });
+    row.position = reads::WaitPosition::of(&row.wait, NOW, order);
+    row
+}
+
+#[test]
+fn a_page_of_deferred_questions_resumes_after_the_last_row_that_fits() {
+    let query = reads::WaitQuery { kind: Some(waits::WaitKind::Question), ..QUERY };
+    let source = [deferred_row(0), deferred_row(1), deferred_row(2), deferred_row(3)];
+    let [first, last, ..] = &source;
+    let next = after(query, last.position);
+    let prefix = reads::WaitPage {
+        now: NOW,
+        rows: List::from_boxed(Box::new([first.clone(), last.clone()])),
+        after: Some(next.clone()),
+    };
+    let limits = fixtures::wire_limits();
+    let prefix = wire_page(prefix, query, &limits);
+    let limits = w::Limits { owned_record: prefix.measure(&limits).unwrap(), ..limits };
+    let page = reads::WaitPage { now: NOW, rows: List::from_boxed(Box::new(source.clone())), after: None };
+    let first = wire_page(page, query, &limits);
+    assert_eq!(first, prefix);
+    let w::ReadValue::Waits(first) = first else { panic!("waits page") };
+    let cursor = first.after.expect("continuation");
+    assert_eq!(cursor::decode(&cursor.value), Some(next));
+    let request = w::Read::Waits(w::ReadWaits {
+        project: query.project,
+        kind: Some(w::WaitKind::Question),
+        party: None,
+        due: None,
+        after: Some(cursor),
+    });
+    let reads::Read::Waits { after: Some(reads::Cursor::Waits { after: position, .. }), .. } =
+        translate::decode(&fixtures::encoded_read(&request), &limits).unwrap()
+    else {
+        panic!("continued request")
+    };
+    // The core searches strictly beyond the cursor's position.
+    let mut rows = List::with_capacity(4);
+    for row in source {
+        if row.position > position {
+            rows.push(row).expect("at most four rows");
+        }
+    }
+    let page = reads::WaitPage { now: NOW, rows, after: None };
+    let w::ReadValue::Waits(second) = wire_page(page, query, &limits) else { panic!("waits page") };
+    assert!(second.after.is_none());
+    let mut seen = List::with_capacity(4);
+    for row in first.rows.iter().chain(second.rows.iter()) {
+        assert_eq!(row.wait.deferral.as_ref().expect("deferral carried").words.as_ref(), &[b'x'; 200]);
+        let w::WaitObject::Question(question) = &row.wait.object else { panic!("question wait") };
+        seen.push(question.number).expect("at most four questions across both pages");
+    }
+    assert_eq!(seen.as_slice(), &[11, 12, 13, 14]);
+}
+
+fn wire_page(page: reads::WaitPage, query: reads::WaitQuery, limits: &w::Limits) -> w::ReadValue {
     let w::ReadAnswer::Value(answer) = translate::answer(
-        &reads::Read::Waits { query: FILTERED, after: None },
+        &reads::Read::Waits { query, after: None },
         &reads::Answer::Waits(Box::new(page)),
         &fixtures::models(),
         &crate::Private::none(),

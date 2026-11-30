@@ -127,5 +127,5 @@ pub fn reported_wait(task: u64, wait: &Reported, since: Wall, figures: Figures, 
         }
     };
     let bound = super::own::not_before(bound, since);
-    Wait { task, kind: wait.kind, object: wait.object.clone(), since, bound, hears: None }
+    Wait { task, kind: wait.kind, object: wait.object.clone(), since, bound, hears: None, deferral: None }
 }

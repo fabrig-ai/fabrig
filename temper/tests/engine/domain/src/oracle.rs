@@ -630,6 +630,7 @@ mod tests {
             since: Wall::EPOCH,
             bound: Bound::At { at, then },
             hears: None,
+            deferral: None,
         };
         let mut waiting = cold.clone();
         waiting.run_wait = Some(run_wait);
@@ -687,6 +688,7 @@ mod tests {
             since: Wall::from_nanos(20),
             bound: Bound::At { at, then: AtBound::Hold },
             hears: None,
+            deferral: None,
         };
         let mut waiting = cold.clone();
         waiting.wait = Some(room.clone());

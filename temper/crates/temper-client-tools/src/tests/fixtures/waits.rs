@@ -97,6 +97,7 @@ pub(crate) fn descendant_question() -> c::Wait {
         since: QUESTION_SINCE,
         bound: c::waits::Bound::At { at: QUESTION_BOUND, then: c::AtBound::PassUp },
         hears: Some(c::EscalationHolder::Person(PARTY)),
+        deferral: None,
     }
 }
 pub(crate) fn descendant_bound() -> c::Nearest {

@@ -145,6 +145,7 @@ fn task_show_names_the_held_answer_and_its_blocker() {
         since: f::QUESTION_SINCE,
         bound: Bound::None(reason),
         hears: None,
+        deferral: None,
     };
     let dependency = c::Wait {
         task: CHANGE,
@@ -194,6 +195,7 @@ pub(super) fn refused_train_wait(task: u64) -> c::Wait {
         since: f::QUESTION_SINCE,
         bound: Bound::None(Unbounded::NoDeadline),
         hears: None,
+        deferral: None,
     }
 }
 
@@ -406,7 +408,7 @@ fn thing(owner: Option<u64>) -> Object {
     Object::Procedure { step: 5, things: list([c::Thing { what: 7, number: 51, owner }]) }
 }
 fn wait(kind: Kind, object: Object, bound: Bound, hears: Option<Holder>) -> c::Wait {
-    c::Wait { task: f::TASK, kind, object, since: f::QUESTION_SINCE, bound, hears }
+    c::Wait { task: f::TASK, kind, object, since: f::QUESTION_SINCE, bound, hears, deferral: None }
 }
 fn list<T, const N: usize>(rows: [T; N]) -> List<T> {
     let mut list = List::with_capacity(u32::try_from(N).expect("fixture size"));

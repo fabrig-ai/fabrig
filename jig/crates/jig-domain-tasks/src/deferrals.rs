@@ -198,6 +198,14 @@ fn first_holding_mut(domain: &mut Domain, holder: u64, question: u64) -> Option<
     None
 }
 
+impl Domain {
+    /// The deferral in the question's current holding, not its pass-up context.
+    #[must_use]
+    pub fn question_deferral(&self, asker: u64, question: u64) -> Option<&QuestionDeferral> {
+        current_deferral(self, asker, credit(self, asker, question)?)
+    }
+}
+
 fn current_deferral<'a>(domain: &'a Domain, asker: u64, credit: &'a QuestionCredit) -> Option<&'a QuestionDeferral> {
     let task = credit.ticket(asker).current_task()?;
     if let Some(offer) = &credit.offer {

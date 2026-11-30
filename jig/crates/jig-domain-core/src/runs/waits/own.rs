@@ -1,6 +1,9 @@
 //! The facts and clocks of a task's own waits (jig/docs/design/domain/engine/waits.md, 3 and 5).
 
-use crate::{AtBound, Bound, Core, Limits, Unbounded, Wait, WaitKind, WaitObject, admission::escalation::wait_holder};
+use crate::{
+    AtBound, Bound, Core, Limits, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject,
+    admission::escalation::wait_holder,
+};
 use alloc::{boxed::Box, collections::BTreeMap};
 use jig_domain_people::{DEPLOYMENT, Entry, EntryKind, Proposer, Role, Whom};
 use jig_domain_tasks::{self as tasks, Escalation, EscalationHolder as Holder, Party, Phase, TaskRecord};
@@ -120,7 +123,15 @@ impl Own {
     }
 
     fn push(&mut self, task: u64, kind: WaitKind, object: WaitObject, since: Wall, bound: Bound) {
-        self.records.insert(Wait { task, kind, object, since, bound: not_before(bound, since), hears: None });
+        self.records.insert(Wait {
+            task,
+            kind,
+            object,
+            since,
+            bound: not_before(bound, since),
+            hears: None,
+            deferral: None,
+        });
     }
 
     pub(super) fn finish(
@@ -392,7 +403,13 @@ pub(super) fn task_question(
         since,
         bound: not_before(bound, since),
         hears: None,
+        deferral: question_deferral(core, row.number, credit.number),
     })
+}
+
+fn question_deferral(core: &Core, asker: u64, question: u64) -> Option<WaitDeferral> {
+    let deferral = core.tasks.question_deferral(asker, question)?;
+    Some(WaitDeferral { until: deferral.until, words: deferral.words.clone(), since: deferral.since })
 }
 
 pub(super) fn deferral_bound(core: &Core, limits: &Limits, asker: u64, question: u64) -> Option<Wall> {
@@ -575,7 +592,16 @@ fn entry(
         }
         EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => unreachable!("a reply is not a wait"),
     };
-    Wait { task: row.number, kind: WaitKind::Party, object: WaitObject::Entry { kind, at }, since, bound, hears }
+    // A question waits here only at a person or role, neither of which defers.
+    Wait {
+        task: row.number,
+        kind: WaitKind::Party,
+        object: WaitObject::Entry { kind, at },
+        since,
+        bound,
+        hears,
+        deferral: None,
+    }
 }
 
 pub(super) fn proposal_clock(core: &Core, limits: &Limits, since: Wall, then: AtBound) -> (Wall, Bound) {

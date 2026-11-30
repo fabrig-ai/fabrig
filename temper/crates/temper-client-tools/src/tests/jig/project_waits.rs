@@ -144,6 +144,7 @@ fn project_waits_name_what_holds_an_answer_and_keep_the_numeric_things_in_json()
             since: NOW,
             bound: Bound::None(reason),
             hears: None,
+            deferral: None,
         };
         rows.push(c::WaitRow { chip, wait }).expect("two held answers");
     }
@@ -262,7 +263,8 @@ fn example_rows() -> List<c::WaitRow> {
         let mut chip = f::goal(task, c::WaitsOn::Nothing).chip;
         chip.title = f::document_text(title);
         chip.details.details.project = PROJECT_NUMBER;
-        rows.push(c::WaitRow { chip, wait: c::Wait { task, kind, object, since, bound, hears } }).expect("example row");
+        rows.push(c::WaitRow { chip, wait: c::Wait { task, kind, object, since, bound, hears, deferral: None } })
+            .expect("example row");
     }
     rows
 }
