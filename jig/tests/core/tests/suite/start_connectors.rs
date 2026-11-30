@@ -209,7 +209,19 @@ impl Harness {
                     }
                     connector::Out::System(call) => {
                         assert!(self.wires, "connectors reach their systems only after Wires resumes");
-                        pending.push_back(connector::Event::System(self.system.answer(call, Fault::None)));
+                        let reply = self.system.answer(call, Fault::None);
+                        let drift =
+                            if let connector::SystemEvent::Fact { resource, origin: connector::Origin::Other, .. } =
+                                &reply
+                            {
+                                Some(connector::SystemEvent::Drift { resource: resource.clone() })
+                            } else {
+                                None
+                            };
+                        pending.push_back(connector::Event::System(reply));
+                        if let Some(drift) = drift {
+                            pending.push_back(connector::Event::System(drift));
+                        }
                     }
                     connector::Out::Up(up) => {
                         if let jig::Up::Effects(jig::effects::Up::Outbox { outcome, .. }) = &up {

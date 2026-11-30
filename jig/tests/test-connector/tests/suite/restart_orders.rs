@@ -121,7 +121,7 @@ fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
                 }
                 jig_test_connector::SystemEvent::Looked { .. } => looked = Some(reply),
                 _ => {
-                    world.event(Event::System(reply));
+                    world.system_event(reply);
                 }
             }
         }
@@ -138,12 +138,12 @@ fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
         assert!(!world.trace().contains(&Request::ReadAfreshDone));
     }
     let fact = held.expect("the effect resource's fact is held");
-    world.event(Event::System(fact.clone()));
+    world.system_event(fact.clone());
     assert!(core.ready(), "the engine is open before either report");
     assert!(world.trace().contains(&Request::ReadAfreshDone));
     core.catch_up_done(1, jig_domain_core::effects::connector::RestartStage::ReadAfresh);
     assert!(!core.caught_up(1));
-    world.event(Event::System(fact));
+    world.system_event(fact);
     assert!(!world.trace().contains(&Request::RestartDone));
     assert!(!world.trace().contains(&Request::Closed { task: EFFECT_OWNER }));
     let reply = looked.expect("the restored effect's lookup is held");

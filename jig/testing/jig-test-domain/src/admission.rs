@@ -2,7 +2,6 @@
 use crate::{Domain, Event, Limits, step};
 use alloc::boxed::Box;
 use jig_domain_core::engine::{In, party};
-use jig_test_connector as connector;
 use skein_lib::Env;
 
 pub use jig_domain_link::Class;
@@ -19,17 +18,6 @@ pub fn class(event: &Event) -> Class {
             Some(class) => class,
             None => unreachable!("settings routing: apps-world"),
         },
-        Event::WriterRead { event, .. } => match event {
-            connector::SystemEvent::Fact { origin: connector::Origin::Other, .. } => Class::Mixed,
-            connector::SystemEvent::Fact { origin: connector::Origin::Own, .. }
-            | connector::SystemEvent::Settle { .. }
-            | connector::SystemEvent::Drift { .. }
-            | connector::SystemEvent::Applied { .. }
-            | connector::SystemEvent::Looked { .. }
-            | connector::SystemEvent::News { .. }
-            | connector::SystemEvent::Unavailable { .. }
-            | connector::SystemEvent::Pool { .. } => Class::Admitted,
-        },
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
@@ -39,6 +27,7 @@ pub fn class(event: &Event) -> Class {
         | Event::TopicCall { .. }
         | Event::EffectCall { .. } => Class::New,
         Event::Store(_)
+        | Event::WriterRead { .. }
         | Event::Stop
         | Event::ConnectorTimer { .. }
         | Event::ConnectorPage { .. }
@@ -97,94 +86,13 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
         | Event::EffectCall { .. }
         | Event::CallAnswered { .. }
         | Event::Turn { .. }
-        | Event::Answer { .. }) => match class(&event) {
-            Class::Admitted => {
-                step(domain, env, event);
-                Ok(())
+        | Event::Answer { .. }) => {
+            if class(&event) == Class::New && !admits(domain, &env.limits) {
+                return Err(event);
             }
-            Class::New => {
-                if !admits(domain, &env.limits) {
-                    return Err(event);
-                }
-                step(domain, env, event);
-                Ok(())
-            }
-            Class::Mixed => {
-                if admits(domain, &env.limits) {
-                    step(domain, env, event);
-                    return Ok(());
-                }
-                let (admitted, rest) = split(domain, event);
-                step(domain, env, admitted);
-                match rest {
-                    Some(rest) => Err(rest),
-                    None => Ok(()),
-                }
-            }
-        },
-    }
-}
-
-fn split(domain: &mut Domain, event: Event) -> (Event, Option<Event>) {
-    match event {
-        Event::Connector {
-            number,
-            event: connector::Event::System(connector::SystemEvent::Fact { resource, fact, origin }),
-        } => {
-            let (settle, drift) = connector::split(crate::numbered(domain, number), resource, fact, origin);
-            let rest = match drift {
-                Some(event) => Some(Event::Connector { number, event: connector::Event::System(event) }),
-                None => None,
-            };
-            (Event::Connector { number, event: connector::Event::System(settle) }, rest)
+            step(domain, env, event);
+            Ok(())
         }
-        Event::WriterRead {
-            connector: number,
-            resource,
-            event: connector::SystemEvent::Fact { resource: observed, fact, origin },
-        } => {
-            // A read the existing route would ignore has no work to defer either.
-            if fact.pending || observed.segments() != resource.path.as_ref() {
-                return (
-                    Event::WriterRead {
-                        connector: number,
-                        resource,
-                        event: connector::SystemEvent::Fact { resource: observed, fact, origin },
-                    },
-                    None,
-                );
-            }
-            let (settle, drift) = connector::split(crate::numbered(domain, number), observed, fact, origin);
-            let rest = match drift {
-                Some(event) => Some(Event::Connector { number, event: connector::Event::System(event) }),
-                None => None,
-            };
-            (Event::WriterRead { connector: number, resource, event: settle }, rest)
-        }
-        Event::Link { .. }
-        | Event::Stop
-        | Event::WatchApplication { .. }
-        | Event::ReadApplication { .. }
-        | Event::Application { .. }
-        | Event::WriterRead { .. }
-        | Event::ConnectorTimer { .. }
-        | Event::ConnectorPage { .. }
-        | Event::StartPageRefused { .. }
-        | Event::StartBegin { .. }
-        | Event::Timer(..)
-        | Event::Store(_)
-        | Event::Engine(..)
-        | Event::CoreForTest(..)
-        | Event::Credential { .. }
-        | Event::Connector { .. }
-        | Event::ProjectionEffect { .. }
-        | Event::TopicCall { .. }
-        | Event::EffectCall { .. }
-        | Event::CallAnswered { .. }
-        | Event::Turn { .. }
-        | Event::Answer { .. }
-        | Event::Committed { .. }
-        | Event::Failed { .. } => unreachable!("only a mixed fact is split"),
     }
 }
 

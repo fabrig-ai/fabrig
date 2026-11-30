@@ -1,4 +1,3 @@
-#![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 //! The testing application's root. It owns two numbered test connectors and
 //! one commit door; the core owns every cross-child decision. The root only
 //! translates connector values and wraps records (`domain/root.md`, 3–4).

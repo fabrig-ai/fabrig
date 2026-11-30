@@ -550,12 +550,10 @@ pub enum Origin {
 /// An event from the fake system beneath the connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SystemEvent {
-    /// A fresh system read or hint for one resource.
+    /// Settle a fresh system observation for one resource.
     Fact { resource: Path, fact: Fact, origin: Origin },
-    /// A split fact's admitted part: keep it, answer judges and mark subjects.
-    Settle { resource: Path, fact: Fact },
-    /// Report drift if the resource's kept state still differs from this prior state.
-    Drift { resource: Path, from: Option<u64> },
+    /// Judge drift against the connector's observation for this resource.
+    Drift { resource: Path },
     /// The system withdrew access; re-adoption is required to restore it.
     Unavailable { project: u32, resource: Path },
     /// A pool changed size; named allocations no longer present drift.
@@ -848,7 +846,7 @@ pub enum Event {
 }
 
 impl Event {
-    /// Whether this input finishes admitted work, offers new work, or mixes the two.
+    /// Whether this input finishes admitted work or offers new work.
     /// Settings routing belongs to the settings application, not this test root.
     #[must_use]
     pub const fn admission_class(&self) -> Option<jig_domain_link::Class> {
@@ -864,11 +862,9 @@ impl Event {
             | Self::SaveSettingsDefaults { .. }
             | Self::ReadSetting { .. } => None,
             Self::System(event) => match event {
-                SystemEvent::Fact { origin: Origin::Other, .. } => Some(Admission::Mixed),
-                SystemEvent::Fact { origin: Origin::Own, .. }
-                | SystemEvent::Settle { .. }
-                | SystemEvent::Applied { .. }
-                | SystemEvent::Looked { .. } => Some(Admission::Admitted),
+                SystemEvent::Fact { .. } | SystemEvent::Applied { .. } | SystemEvent::Looked { .. } => {
+                    Some(Admission::Admitted)
+                }
                 SystemEvent::Drift { .. }
                 | SystemEvent::News { .. }
                 | SystemEvent::Unavailable { .. }
@@ -1179,20 +1175,4 @@ pub enum StepRejected {
     Kept { pending: Box<[u64]> },
     Moved { revision: u64 },
     Refused,
-}
-
-/// Split a fact into its admitted settlement and, only for another hand's
-/// change of a previously kept state, its new drift (programming-model.md, 7.1).
-#[must_use]
-pub fn split(domain: &crate::Domain, resource: Path, fact: Fact, origin: Origin) -> (SystemEvent, Option<SystemEvent>) {
-    let drift = match origin {
-        Origin::Own => None,
-        Origin::Other => match crate::requirements::current(domain, &resource) {
-            Some(previous) if previous.state != fact.state => {
-                Some(SystemEvent::Drift { resource: resource.clone(), from: previous.state })
-            }
-            Some(_) | None => None,
-        },
-    };
-    (SystemEvent::Settle { resource, fact }, drift)
 }
