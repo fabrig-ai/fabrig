@@ -20,6 +20,8 @@ one account.
 
 ## Gaps and departures
 
+- **Not yet:** 6, *Effective authority*, *a narrowing*: there is no `Core::handed_down`. temper composes a delegate from a live task's stored delegation, so an executor an owner narrowed out of the rules or the project's policy refuses the task's catch-up from main and its closer's steps at the ceiling check (`temper-engine-domain/src/route/work/members.rs`, `parent_authority`; `route/forge_route/closer_route.rs`, `delegate`) [in flight: change 27734]
+- **Not yet:** 5, *Narrowing*: an application composing a delegate from its creator's own authority reads it as stored, not as the current ceilings hold it [in flight: change 27734]
 - **Not yet:** 6, *Effective authority*, *a widening*: no start brings a release's executors to a live task, so a goal started before the release is refused the jobs its landing delegates [in flight: change 27630]
 - **Not yet:** `ui-ask-m1`'s `proposal-read` part was never designed,
   according to the retirement brief. Its landed run proposal read needs

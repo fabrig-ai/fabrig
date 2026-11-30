@@ -1,6 +1,6 @@
 # tools-change: status
 
-2026-11-27. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
+2026-11-30. Where the tree's code lags or departs from [tools-change.md](tools-change.md).
 
 
 
@@ -20,4 +20,4 @@ real-model or browser outcome.
   refused, because `temper-engine-smith/src/answers.rs` renders
   `model outside the charter` without that detail although the typed
   refusal retains it. No reason is recorded.
-
+- **Not yet:** 1: the change's authority copies the run's delegation kinds as stored, not as the current ceilings hold them, so a run holding an executor since narrowed out of the rules or the project's policy is refused its change, a catch-up from main among them (`temper-engine-domain/src/route/work/members.rs`, `parent_authority`; `temper-engine-domain-translate/src/change_plan.rs`, `prepare_recipe`, `build_change`) [in flight: change 27734]
