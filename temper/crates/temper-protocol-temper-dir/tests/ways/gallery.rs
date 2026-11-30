@@ -5,9 +5,9 @@ use temper_protocol_ways::{GalleryEntry, GalleryKind, gallery, read_way};
 
 fn stock_charter(name: &[u8]) -> Option<&'static [u8]> {
     match name {
-        b"implementer" => Some(include_bytes!("../../../../docs/examples/formats/ways/1/charters/implementer.md")),
-        b"reviewer" => Some(include_bytes!("../../../../docs/examples/formats/ways/1/charters/reviewer.md")),
-        b"goal" => Some(include_bytes!("../../../../docs/examples/formats/ways/1/charters/goal.md")),
+        b"implementer" => Some(include_bytes!("../../formats/ways/1/charters/implementer.md")),
+        b"reviewer" => Some(include_bytes!("../../formats/ways/1/charters/reviewer.md")),
+        b"goal" => Some(include_bytes!("../../formats/ways/1/charters/goal.md")),
         _ => None,
     }
 }

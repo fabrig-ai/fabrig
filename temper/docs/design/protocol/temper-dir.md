@@ -203,12 +203,12 @@ this judgement's, at its line. Missing, it is silent.
   temper has no say, so a format reads for as long as temper ships
   (`../draft/ways-temper-dir.md`, 8).
 - **Frozen fixtures** (`configuration/file-formats.md`, 7):
-  `temper/docs/examples/formats/temper-dir/1/` holds a `.temper/` at
+  `temper/crates/temper-protocol-temper-dir/formats/temper-dir/1/` holds a `.temper/` at
   format 1, with `ways.toml`, two ways' files, two charters' files and
   `hooks/config.toml`, none naming `format`, written before a way's
   members were read: its reader's test reads it to the faults
   `way-file.md` names for its ways, their words pinned, and to none
-  else. `temper/docs/examples/formats/ways/1/` holds a `.temper/` whose
+  else. `temper/crates/temper-protocol-temper-dir/formats/ways/1/` holds a `.temper/` whose
   ways and defaults read with no fault (`way-file.md`, 10).
 
 ## 8. The judgement

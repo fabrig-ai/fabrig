@@ -489,7 +489,7 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **A copy's members:** `holds = ["copy"]`, `offers` and `producer =
   "handed"` read as written, each contradiction of 3.2 refused with its
   line, and a handed change's text written and read back.
-- **The fixtures:** `../../examples/formats/ways/1/` reads with no
+- **The fixtures:** `../../../crates/temper-protocol-temper-dir/formats/ways/1/` reads with no
   fault; `temper-dir/1/`, written before a way's members were read,
   reads with the faults this reader names for it, its words pinned
   (`temper-dir.md`, 7).
