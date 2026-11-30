@@ -10,10 +10,6 @@
   empty, `landing` and the `default_branch` flag mean the forge's
   default branch rather than the repository's landing branch [in flight:
   change 8087].
-- **Not yet:** *A project's changes*: `attending` keeps a forge-held
-  change's row for its requester alone, and for no reader where its task's
-  requester is no person (`temper-engine-domain-views`'s
-  `changes_from.rs`, `fill`) [in flight: change 27256].
 
 
 - **Not yet:** *A project's ways, the subject `ways`*: `WaysPanel`'s
