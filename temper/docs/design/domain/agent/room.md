@@ -203,10 +203,12 @@ the same wakes, the same costs, the charter as its runs carry it.
 
 ### 4.2 The rendered room
 
-temper sums each charter's offered tools, its instructions with every one
-of its parts joined to them, the most any of its runs can select, and the
-fixed parts, and refuses one that leaves its brief less than 2,048 bytes,
-naming the charter and both figures (`../../protocol/configuration/limits.md`).
+On each wake the fixed part's check judges (4.3), temper sums the
+charter's offered tools, its instructions with the parts that wake
+selects joined to them, and the fixed parts, and refuses one that leaves
+its brief less than 2,048 bytes on some wake, naming the charter, the
+wake and both figures (`../../protocol/configuration/limits.md`), the
+first wake before the later where both do.
 The bound is the engine's size profile's, the one its workers are
 configured from (51,717 in the small one, for a window of 177,523 tokens;
 in `standard`, the room of luna's window, `charter.md`, 5). An engine
@@ -220,13 +222,25 @@ A charter is refused where its fixed part, on some wake, passes the
 allowance (2), in decoded ownership or in encoded bytes: the comparison
 `fitted_charter` makes before it fits a brief (3), made at apply.
 
-- **On each wake.** jig joins a charter's text and the parts whose `on`
-  meets a run's reasons (jig's `domain/tasks/messages.md`, 6). The check
-  judges each of the fourteen reasons alone, `first` to `words` (jig's
-  `Reasons`), on the instructions a run woken by it reads: the charter's
-  text, then each part whose `on` names it, each joined by a blank line. A
-  charter that resumes is judged with its parts too, as a standing session
-  reads them. A charter with no parts reads the same on every wake.
+- **On each wake a run can have.** jig joins a charter's text and the
+  parts whose `on` meets a run's reasons (jig's `domain/tasks/messages.md`,
+  6), and a run's reasons are a set: `first` lasts through a kept park
+  and a retry, so a first run carries `first` with whatever woke it or
+  waited, and a later run any of the kinds that choose parts together.
+  Only `first` and `nothing_awaited` never meet, the notice being issued
+  after a park that leaves the task idle. A reason more never selects a
+  part less, so the largest sets bound every other, and the check judges
+  two wakes: the **first**, every reason but `nothing_awaited`, and the
+  **later**, every reason but `first`. On each, the instructions a run
+  woken so reads: the charter's text, then each part whose `on` meets
+  it, each joined by a blank line. So a charter's parts are summed but
+  where no run reads them together: a part for `first` alone and one
+  for `nothing_awaited` alone are judged apart. A charter that resumes
+  is judged with its parts too, as a standing session reads them; a
+  charter with no parts reads the same on both. This is the requester's
+  rule (2026-11-30): a check that passes never lets a run be refused at
+  its start for its fixed part. Judging each reason alone, as before,
+  passed charters a run joining reasons could not carry.
 - **What it counts,** on that wake, beside those instructions:
   - its main model's name and effort, and each alternative model's name,
     effort and fixed cost, the models resolved (4.1);
@@ -241,12 +255,9 @@ allowance (2), in decoded ownership or in encoded bytes: the comparison
   smaller of `hub.charter_bytes` and 65,536 (2), rather than being
   skipped.
 - **Its refusal** names the charter, the wake, the measure and both
-  figures, and says what to trim (4.5). Where several wakes pass, it names
+  figures, and says what to trim (4.5). Where both wakes pass, it names
   the one whose fixed part is largest in the measure that failed, the
-  first in `Reasons`' order among equals; ownership is checked first.
-- **A run woken by several reasons at once** joins every part any of them
-  meets, which can pass where each alone doesn't; such a run is refused at
-  its start, naming the field (3), and section 5 keeps it open.
+  first among equals; ownership is checked first.
 - **The brief's floor:** a fixed part that fits its allowance but leaves
   the brief less than its floor, on some wake and in either measure, is
   refused the same way (`../../draft/archive/tools-by-role.md`, 6). The floor is
@@ -314,8 +325,8 @@ pub struct HostPart {
   effort, plus each alternative model's `model` and its name and effort,
   plus `always` and the cost of each family its `tools` names, or, for an
   asking charter, `asking` and, with settings, `asking_settings`. The
-  rendered room's sum keeps its own rules (4.2): every part joined, smith's
-  closing blank line and the alternative-model offer's words.
+  rendered room's sum keeps its own rules (4.2): the wake's parts joined,
+  smith's closing blank line and the alternative-model offer's words.
 - **The offer fills the slots** (`declarations.md`, 1): `always` holds
   `read_docs` alone, the one tool declared to a charter that isn't asking
   whatever its families; each family's slot holds its tools at the widest
@@ -348,14 +359,15 @@ pub struct HostPart {
 
 ### 4.5 The refusals' words
 
-- **The rendered room:** `charter N leaves its brief R bytes of its host
-  part's B; it needs at least 2,048`, with thousands' commas in the
-  figures and room zero when the non-brief part consumes the bound.
+- **The rendered room:** `charter N on a W wake leaves its brief R bytes
+  of its host part's B; it needs at least 2,048`, with thousands' commas
+  in the figures and room zero when the non-brief part consumes the
+  bound: `charter 1 on a first wake leaves its brief 998 bytes of its
+  host part's 5,001; it needs at least 2,048`.
 - **The fixed part past its allowance:** `charter N on a W wake is F bytes
   M before its brief, past its allowance of A; trim its text, parts or
   tool families`, where
-  `W` is the wake as a part's `on` spells it (`first`,
-  `question_answered`) and `M` is `owned` or `encoded`, with thousands'
+  `W` is the wake, `first` or `later` (4.3), and `M` is `owned` or `encoded`, with thousands'
   commas in the figures: `charter 5 on a first wake is 66,012 bytes owned
   before its brief, past its allowance of 65,536; trim its text, parts or
   tool families`.
@@ -414,9 +426,8 @@ every run of it can carry:
   engine's document could name it in `hosts.workers`, and the request
   `landing-behind-main` of 2026-11-08 asks it be sized as that bound is.
   Default: the smaller of the two defaults.
-- **A run woken by several reasons at once** (4.3). The check judges each
-  reason alone; judging every part joined would refuse charters whose runs
-  never join them all. Whether jig's wakes ever join parts a single reason
-  doesn't, and so whether the check should judge their union, is open.
-  Default: each reason alone, and a start past the allowance refused
-  naming its field.
+- **Wakes narrower than jig's sets.** The check judges the largest sets
+  of reasons jig lets a run carry (4.3). A charter whose runs never in
+  fact join some reasons still pays for their parts together; jig names
+  no narrower set per charter, so none is judged. Default: the two
+  largest sets.
