@@ -1,5 +1,5 @@
 //! Hand an area to a role, or give its named areas back (client/pages/team.md, 1).
-use super::{Facts, Role};
+use super::{Area, Facts, Role};
 use crate::pages::{Root, Routing};
 use crate::{
     Address, Limits,
@@ -184,16 +184,29 @@ impl Open {
             None => Some(&self.chosen_role()?.name),
         }
     }
+    #[must_use]
+    pub fn can_add_area(&self) -> bool {
+        if let Some(areas) = &self.facts.areas { areas.source.is_none() && areas.rows.len() < 16 } else { false }
+    }
+    fn file_held(&self) -> bool {
+        if let Some(areas) = &self.facts.areas { areas.source.is_some() } else { false }
+    }
+    #[expect(clippy::manual_find, reason = "step code uses explicit loops, not closures")]
+    fn area_row(&self, name: &[u8]) -> Option<&Area> {
+        for area in &self.facts.areas.as_ref()?.rows {
+            if area.name.as_ref() == name {
+                return Some(area);
+            }
+        }
+        None
+    }
     fn chosen(&self) -> Option<(&[u8], &[u8])> {
         match &self.area {
-            None => Some((&self.name, &self.words)),
+            None if self.can_add_area() => Some((&self.name, &self.words)),
+            None => None,
             Some(name) => {
-                for area in &self.facts.areas.as_ref()?.rows {
-                    if &area.name == name {
-                        return Some((&area.name, &area.words));
-                    }
-                }
-                None
+                let area = self.area_row(name)?;
+                Some((&area.name, &area.words))
             }
         }
     }
@@ -281,7 +294,7 @@ fn open(root: &mut dyn Routing, give: bool) {
                 && holder.number == task
             {
                 names.push(area.name.clone()).expect("one name per area");
-                if let w::AreaOwner::Charter(charter) = &area.owner {
+                if let Some(w::AreaOwner::Charter(charter)) = &area.owner {
                     charters.push(charter.number).expect("at most one charter per area");
                 }
             }
@@ -305,11 +318,10 @@ pub fn act(root: &mut dyn Routing, env: &Env<Limits>, act: Act) {
                 && open.give.is_none()
                 && open.settings_toast.is_none()
             {
-                let Some(areas) = &open.facts.areas else { return };
-                let mut valid = area.is_none() && areas.rows.len() < 16;
-                for row in &areas.rows {
-                    valid |= Some(&row.name) == area.as_ref();
-                }
+                let valid = match &area {
+                    Some(name) => open.area_row(name).is_some(),
+                    None => open.can_add_area(),
+                };
                 if valid {
                     open.area = area;
                     open.failure = None;
@@ -417,7 +429,7 @@ fn submit(root: &mut dyn Routing, env: &Env<Limits>) {
     if open.give.is_none()
         && ((open.chosen_role().is_none() && open.stock.is_none())
             || (open.stock.is_some() && open.budget_value().is_none())
-            || (open.area.is_none() && (open.name_problem().is_some() || !open.words_valid())))
+            || (open.area.is_none() && (!open.can_add_area() || open.name_problem().is_some() || !open.words_valid())))
     {
         return;
     }
@@ -482,20 +494,29 @@ fn record(page: &Readout, project: u32, revision: u32, bounds: &w::Limits) -> Op
 }
 fn changed(open: &Open, record: w::ProjectAreas, bounds: &w::Limits) -> Option<w::ProjectAreas> {
     let mut rows = List::with_capacity(record.areas.len().saturating_add(1));
+    let file_held = open.file_held();
     let mut found = false;
-    for row in record.areas.into_boxed() {
-        let mut row = row;
+    for mut row in record.areas.into_boxed() {
         if let Some(give) = &open.give {
-            let held = match &row.owner {
-                w::AreaOwner::Task(task) => task.number == give.task,
-                w::AreaOwner::Charter(charter) => give.charters.as_slice().contains(&charter.number),
-                w::AreaOwner::Party(_) | w::AreaOwner::Role(_) | w::AreaOwner::CharterNamed(_) => false,
-            };
-            if held {
+            if file_held {
+                // A stored entry the file lacks owns nothing. Keep it as stored.
+                if let Some(area) = open.area_row(&row.name)
+                    && area.holder == Some(w::Holder::Task(w::HolderTask { number: give.task }))
+                    && area.owner.as_ref() == Some(&row.owner)
+                {
+                    row.words.clone_from(&area.words);
+                    row.owner = w::AreaOwner::Party(w::AreaParty { number: give.party });
+                    found = true;
+                }
+            } else if held_by(&row.owner, give) {
                 row.owner = w::AreaOwner::Party(w::AreaParty { number: give.party });
                 found = true;
             }
         } else if Some(&row.name) == open.area.as_ref() {
+            if file_held {
+                let (_, words) = open.chosen()?;
+                row.words = words.into();
+            }
             row.owner = chosen_owner(open)?;
             found = true;
         } else if open.area.is_none() && row.name == open.name {
@@ -503,18 +524,27 @@ fn changed(open: &Open, record: w::ProjectAreas, bounds: &w::Limits) -> Option<w
         }
         rows.push(row).ok()?;
     }
-    if open.give.is_none() && open.area.is_none() {
-        if rows.len() >= 16 || !valid_name(&open.name) || !valid_words(&open.words) {
+    if !found {
+        if open.give.is_some() || rows.len() >= 16 || (!file_held && open.area.is_some()) {
             return None;
         }
-        rows.push(w::Area { name: open.name.clone(), words: open.words.clone(), owner: chosen_owner(open)? }).ok()?;
-    } else if !found {
-        return None;
+        let (name, words) = open.chosen()?;
+        if !valid_name(name) || !valid_words(words) {
+            return None;
+        }
+        rows.push(w::Area { name: name.into(), words: words.into(), owner: chosen_owner(open)? }).ok()?;
     }
     {
         let value = w::ProjectAreas { areas: rows };
         value.measure(bounds).ok()?;
         Some(value)
+    }
+}
+fn held_by(owner: &w::AreaOwner, give: &GiveBack) -> bool {
+    match owner {
+        w::AreaOwner::Task(task) => task.number == give.task,
+        w::AreaOwner::Charter(charter) => give.charters.as_slice().contains(&charter.number),
+        w::AreaOwner::Party(_) | w::AreaOwner::Role(_) | w::AreaOwner::CharterNamed(_) => false,
     }
 }
 fn chosen_owner(open: &Open) -> Option<w::AreaOwner> {

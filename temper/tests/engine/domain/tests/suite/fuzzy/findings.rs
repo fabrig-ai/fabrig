@@ -1,5 +1,6 @@
 //! A seed replays owner changes, standing, filings, hand-offs and triage (domain/areas.md, 8).
 use crate::findings as f;
+use f::home;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Rng, Token};
@@ -90,7 +91,8 @@ fn stands(driver: &Driver, owner: &s::AreaOwner) -> Option<forge::Holder> {
 }
 fn expected(driver: &Driver, finding: &forge::Finding, doc: &forge::Findings) -> forge::Holder {
     let area = doc.areas.iter().find(|area| finding.area.as_deref() == Some(area.name.as_ref()));
-    area.and_then(|area| stands(driver, &area.owner))
+    area.and_then(|area| area.owner.as_ref())
+        .and_then(|owner| stands(driver, owner))
         .or_else(|| doc.triager.as_ref().and_then(|owner| stands(driver, owner)))
         .unwrap_or(forge::Holder::Role(0))
 }
@@ -126,7 +128,7 @@ fn check(
             let text = std::str::from_utf8(&word.words).expect("news is UTF-8");
             if let Some(numbers) = text.strip_prefix("Findings on project 1 are yours now: ") {
                 let before = before_save.expect("owner news only follows a save");
-                let gained: Vec<_> = doc
+                let mut gained: Vec<_> = doc
                     .rows
                     .iter()
                     .filter(|row| {
@@ -136,6 +138,7 @@ fn check(
                     })
                     .map(|row| row.number)
                     .collect();
+                gained.sort_unstable();
                 assert!(!gained.is_empty(), "news after a save needs a newly held finding");
                 assert!(saved_news.insert(task.number), "one news per new task holder");
                 let mut named = Vec::new();
@@ -217,6 +220,12 @@ pub(super) fn scenario() -> (Driver, engine::Assignment, u64, u64) {
     let goal = driver.root.tasks().view_tasks().iter().find(|task| task.number != run.task).expect("goal").number;
     (driver, run, goal, party)
 }
+fn move_areas(driver: &mut Driver, has_tests: &mut bool) {
+    *has_tests = !*has_tests;
+    home::change_file(driver, if *has_tests { home::TESTS } else { home::CORE });
+    let doc = engine::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false });
+    assert_eq!(doc.areas[0].name.as_ref(), if *has_tests { b"tests".as_slice() } else { b"core" });
+}
 fn run(seed: u64) -> Replay {
     let (mut driver, run, goal, party) = scenario();
     let mut rng = Rng::new(seed);
@@ -225,7 +234,10 @@ fn run(seed: u64) -> Replay {
     f::settings(&mut driver, Some(f::area(s::AreaOwner::Task(run.task))), Some(s::AreaOwner::Role(0)));
     f::application(&mut driver, Application::FileFinding(f::file(Some(b"tests"))));
     check(&driver, &mut heard, &mut sent, None);
+    home::adopt(&mut driver, home::TESTS);
+    check(&driver, &mut heard, &mut sent, None);
     let mut ended = false;
+    let mut has_tests = true;
     for _ in 0..80 {
         let draw = rng.below(5);
         let owner = match draw {
@@ -235,8 +247,8 @@ fn run(seed: u64) -> Replay {
             3 => s::AreaOwner::Role(2),
             _ => s::AreaOwner::Charter(1),
         };
-        let step = rng.below(9);
-        let before_save = (step == 0 || step == 1).then(|| {
+        let step = rng.below(10);
+        let before_save = (step == 0 || step == 1 || step == 9).then(|| {
             engine::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state: None, mine: false })
         });
         match step {
@@ -263,6 +275,7 @@ fn run(seed: u64) -> Replay {
                 );
                 ended = true;
             }
+            9 => move_areas(&mut driver, &mut has_tests),
             4 | 5 => {
                 f::application(
                     &mut driver,

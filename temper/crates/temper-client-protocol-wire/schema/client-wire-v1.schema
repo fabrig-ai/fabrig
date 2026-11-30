@@ -267,7 +267,10 @@ record FileRevision { number: u64 commit: text 64 }
 record FileRefusal { commit: option text 64 words: text 1024 }
 enum FileState { unread, absent: FileRevision, held: FileRevision }
 record RepositoryFile { forge: u16 repository: u32 name: text 256 stored: FileState taken: option FileRevision refused: option FileRefusal }
-versioned record SettingAnswer { value: option bytes 1048576 revision: option u32 files: list 16 RepositoryFile = [] }
+record HeldAreas { home: text 256 revision: FileRevision names: list 16 text 32 }
+enum SettingsCombine { merge, squash }
+record HeldCombine { home: text 256 revision: FileRevision main: SettingsCombine other: SettingsCombine }
+versioned record SettingAnswer { value: option bytes 1048576 revision: option u32 files: list 16 RepositoryFile = [] areas_from: option HeldAreas = none combine_from: option HeldCombine = none }
 record SettingValue { value: bytes 1048576 }
 enum SettingEdit { set: SettingValue, removed, reset }
 record ProposalItem { kind: u32 scope: u32 number: u32 edit: SettingEdit }
@@ -618,7 +621,6 @@ enum SettingsLandingWay { queue, turn }
 enum SettingsLandingWait { cleared, landed }
 record SettingsFlakeRerun { processes: u32 }
 enum SettingsFlakes { never, rerun: SettingsFlakeRerun }
-enum SettingsCombine { merge, squash }
 record NamedModel { model: bytes 4096 effort: option bytes 32 speed: option bytes 32 = none }
 record NamedLater { main: NamedModel subagents: list 64 NamedModel }
 record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }
@@ -686,8 +688,8 @@ record ProjectAreas { areas: list 16 Area }
 record ProjectTriager { owner: AreaOwner }
 record Welcome { shown: bool }
 
-record AreaRow { name: text 32 words: text 480 owner: AreaOwner holder: option Holder }
-versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool }
+record AreaRow { name: text 32 words: text 480 owner: option AreaOwner holder: option Holder }
+versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none }
 
 # The agents setting (protocol/configuration/figures.md, 5).
 record AgentFigure { name: text 64 value: u64 }

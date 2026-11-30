@@ -205,6 +205,21 @@ impl ForgeStand {
         self.domain.reclaim();
     }
 
+    /// Move a branch outside the engine with a new version of one file.
+    pub fn advance_file(&mut self, repository: u32, branch: &[u8], path: &[u8], words: &[u8]) -> api::Commit {
+        assert!(self.quiescent(), "external push between forge calls");
+        let name = self.repositories.get(&repository).expect("repository").clone();
+        self.next_push();
+        let head = fake::advance(&mut self.domain, &self.env, &name, branch, path, words, 1)
+            .expect("external push moves the branch");
+        while self.domain.is_due(self.env.now) {
+            fake::fire(&mut self.domain, &self.env, &mut self.out);
+        }
+        assert!(self.quiescent(), "push emits no unrelated replies or hooks");
+        self.domain.reclaim();
+        fake::commit_bytes(head)
+    }
+
     /// Move a branch outside the engine, then publish its CI status.
     pub fn push_checked(&mut self, repository: u32, branch: &[u8], first: bool, passing: bool) {
         if first {

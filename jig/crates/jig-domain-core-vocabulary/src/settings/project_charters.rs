@@ -7,6 +7,7 @@ use jig_domain_people::settings::{NAME_BYTES, is_name};
 use skein_lib::{Map, Set, bytes, len_u64, usize_of};
 
 pub const SOURCE_BYTES: u32 = 256;
+const FOLLOWERS: u32 = 8;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ProjectCharters {
@@ -47,9 +48,23 @@ pub enum ProjectChartersFault {
     Parts { charter: Box<[u8]>, bound: u32 },
     Reasons { charter: Box<[u8]> },
     Bytes { charter: Box<[u8]>, bound: u32 },
+    FollowerCount { follower: Box<[u8]>, bound: u32 },
+    FollowerName { follower: Box<[u8]>, bound: u32 },
+    DuplicateFollower { follower: Box<[u8]> },
 }
 
 impl ProjectCharters {
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]
+    pub fn named(&self, name: &[u8]) -> Option<&ProjectCharter> {
+        for charter in &self.charters {
+            if charter.name.as_ref() == name {
+                return Some(charter);
+            }
+        }
+        None
+    }
+
     #[must_use]
     #[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]
     pub fn composed_named(&self, way: &[u8], recipe: &[u8]) -> Option<&ComposedCharter> {
@@ -132,6 +147,24 @@ impl ProjectCharters {
         }
         Ok(())
     }
+}
+
+/// Followers belong to the entrance, not to the retained set.
+pub fn check_followers(followers: &[Box<[u8]>]) -> Result<(), ProjectChartersFault> {
+    use ProjectChartersFault as Fault;
+    if let Some(extra) = followers.get(usize_of(FOLLOWERS)) {
+        return Err(Fault::FollowerCount { follower: named(extra), bound: FOLLOWERS });
+    }
+    let mut names = Set::with_capacity(FOLLOWERS);
+    for name in followers {
+        if !is_name(name) {
+            return Err(Fault::FollowerName { follower: named(name), bound: NAME_BYTES });
+        }
+        if !names.insert(name.as_ref()).expect("follower count checked") {
+            return Err(Fault::DuplicateFollower { follower: name.clone() });
+        }
+    }
+    Ok(())
 }
 
 fn charter_fault(fault: WordsFault, charter: Box<[u8]>, limits: &Limits) -> ProjectChartersFault {

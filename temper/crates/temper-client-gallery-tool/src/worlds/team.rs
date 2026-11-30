@@ -231,7 +231,7 @@ fn areas(reader: u64) -> w::Findings {
     .map(|(name, words, owner, holder)| w::AreaRow {
         name: name.into(),
         words: words.into(),
-        owner,
+        owner: Some(owner),
         holder: Some(holder),
     });
     w::Findings {
@@ -241,6 +241,7 @@ fn areas(reader: u64) -> w::Findings {
         triager: Some(owner),
         holder,
         cut: false,
+        areas_from: None,
     }
 }
 

@@ -328,6 +328,7 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
         triager: None,
         holder: f::Holder::Task(40),
         cut: false,
+        areas_from: None,
     }))));
     assert!(!listed.error());
     assert_eq!(listed.text(), "triager (-, task 40)\n3/12 new red high tests task 40: boot flaké · tier nightly, no longer run\n3/11 new red high tests task 40: boot flaké".as_bytes());
@@ -372,12 +373,13 @@ fn finding_list_prints_a_named_charter_owner_as_written() {
         areas: Box::new([f::AreaRow {
             name: b"tests".as_slice().into(),
             words: b"Suite".as_slice().into(),
-            owner: owner.clone(),
+            owner: Some(owner.clone()),
             holder: Some(f::Holder::Task(40)),
         }]),
         triager: Some(owner),
         holder: f::Holder::Task(40),
         cut: false,
+        areas_from: None,
     })));
     let rendered = crate::answer(&answer);
     assert!(!rendered.error());
@@ -393,12 +395,13 @@ fn finding_list_fits_whole_lines_and_counts_every_omitted_entry() {
         areas: Box::new([f::AreaRow {
             name: b"tests".as_slice().into(),
             words: b"Suite".as_slice().into(),
-            owner: f::settings::AreaOwner::Charter(13),
+            owner: Some(f::settings::AreaOwner::Charter(13)),
             holder: Some(f::Holder::Task(40)),
         }]),
         triager: Some(f::settings::AreaOwner::Task(40)),
         holder: f::Holder::Task(40),
         cut: false,
+        areas_from: None,
     };
     let answer = engine::CallAnswer::Finding(Box::new(Answer::List(doc)));
     let first = "tests (charter 13, task 40): Suite\ntriager (task 40, task 40)\n3/12 new red high tests task 40: boot flaké\nand 2 more";
@@ -481,4 +484,28 @@ fn repair_reads_the_number_of_the_answered_question() {
         panic!("repair triage");
     };
     assert_eq!(act.answered, Some(99));
+}
+
+#[test]
+fn finding_tool_list_names_a_file_area_without_an_owner() {
+    let answer = engine::CallAnswer::Finding(Box::new(Answer::List(f::Findings {
+        project: 3,
+        rows: Box::default(),
+        areas: Box::new([f::AreaRow {
+            name: b"store".as_slice().into(),
+            words: b"The store".as_slice().into(),
+            owner: None,
+            holder: None,
+        }]),
+        triager: None,
+        holder: f::Holder::Role(0),
+        cut: false,
+        areas_from: Some(f::AreaRevision { number: 7, commit: [0xab; 32] }),
+    })));
+    let rendered = crate::answer(&answer);
+    assert!(!rendered.error());
+    assert_eq!(
+        rendered.text(),
+        b"areas from .temper/areas.toml at abababababab\nstore no owner: The store\ntriager (-, role 0)"
+    );
 }

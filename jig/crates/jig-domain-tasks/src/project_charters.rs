@@ -1,8 +1,10 @@
 //! The set stamped at task creation, and the live agents that hold it
 //! (jig/docs/design/domain/engine/project-charters.md, 3 and 4).
 
-use crate::{Domain, Executor, Request, TaskRecord};
-use skein_lib::{Map, Queue};
+use crate::domain::{record, task_mut};
+use crate::{CharterRef, Domain, EndedBy, Executor, Request, SessionEnd, Stored, TaskRecord};
+use alloc::boxed::Box;
+use skein_lib::{List, Map, Queue, Wall};
 
 impl Domain {
     /// Size the parent-supplied newest-set index at construction.
@@ -27,11 +29,58 @@ impl Domain {
         self.project_charters.get(&project).copied().unwrap_or(0)
     }
 
-    /// Whether an agent task still records the named revision.
+    /// Live standing agents that record the project's set rather than a work's.
+    #[must_use]
+    pub fn standing_project_agents(&self, project: u32) -> Box<[u64]> {
+        let mut numbers = List::with_capacity(self.names.len());
+        for (&number, _) in &self.names {
+            let row = record(self, number).expect("live name");
+            if follows_project(row, project) {
+                numbers.push(number).expect("one identity per live task");
+            }
+        }
+        numbers.into_boxed()
+    }
+
+    /// Move an eligible follower to the newly installed set and end its open session.
+    pub fn follow_project_charters(
+        &mut self,
+        number: u64,
+        scope: Option<Box<[u8]>>,
+        wall: Wall,
+        out: &mut Queue<Request>,
+    ) {
+        let row = record(self, number).expect("live follower");
+        let project = row.project;
+        let old = row.charters;
+        let newest = self.newest_project_charters(project);
+        assert!(follows_project(row, project) && newest > old, "eligible follower of a new set");
+        let task = task_mut(self, number).expect("live follower");
+        crate::session::end(&mut task.record, wall, SessionEnd::Rules, out);
+        task.record.charters = newest;
+        task.record.scope = match scope {
+            Some(name) => Some(CharterRef::Project(name)),
+            None => None,
+        };
+        crate::changed::observe(task, wall);
+        out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
+        forget(self, project, old, out);
+        retain(self, project, newest);
+    }
+
+    /// Whether an agent task or work still records the named revision.
     #[must_use]
     pub fn holds_project_charters(&self, project: u32, revision: u64) -> bool {
         self.project_charter_holders.contains_key(&(project, revision))
     }
+}
+
+fn follows_project(task: &TaskRecord, project: u32) -> bool {
+    let agent = match task.executor {
+        Executor::Agent { .. } => true,
+        Executor::Person(_) | Executor::Procedure { .. } | Executor::Job { .. } => false,
+    };
+    task.project == project && task.work == 0 && task.flags.ended_by == EndedBy::Standing && agent
 }
 
 fn held_by(task: &TaskRecord) -> Option<(u32, u64)> {

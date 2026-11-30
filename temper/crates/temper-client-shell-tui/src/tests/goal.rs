@@ -106,6 +106,8 @@ fn one(
                 );
                 value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
                 let record = wire::setting_answer(&f::SettingAnswer {
+                    areas_from: None,
+                    combine_from: None,
                     files: skein_lib::List::with_capacity(0),
                     revision: None,
                     value: Some(writer.finish()),

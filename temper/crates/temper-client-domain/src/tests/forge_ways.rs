@@ -163,7 +163,13 @@ fn value_at(asked: Asked, revision: Option<u32>) -> Box<[u8]> {
     };
     // A whole typed setting, inside the forge's setting envelope.
     let bytes = writer.finish();
-    wire::setting_answer(&w::SettingAnswer { files: List::with_capacity(0), value: Some(bytes), revision })
+    wire::setting_answer(&w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
+        files: List::with_capacity(0),
+        value: Some(bytes),
+        revision,
+    })
 }
 fn page(root: &mut Domain, read: Token, record: Option<Box<[u8]>>) -> Queue<Request> {
     up(root, Up::ReadDone { read, result: Readout::Family { family: wire::FORGE, record } })
@@ -172,7 +178,13 @@ fn none() -> Box<[u8]> {
     none_at(None)
 }
 fn none_at(revision: Option<u32>) -> Box<[u8]> {
-    wire::setting_answer(&w::SettingAnswer { files: List::with_capacity(0), value: None, revision })
+    wire::setting_answer(&w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
+        files: List::with_capacity(0),
+        value: None,
+        revision,
+    })
 }
 fn set(root: &mut Domain, asked: Asked) -> Queue<forge::Request> {
     let mut out = Queue::uncapped();
@@ -379,6 +391,8 @@ fn no_value_is_the_stock() {
 #[test]
 fn a_refused_read_hides_and_a_malformed_value_too() {
     let malformed = wire::setting_answer(&w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
         files: List::with_capacity(0),
         revision: None,
         value: Some(b"bad".as_slice().into()),

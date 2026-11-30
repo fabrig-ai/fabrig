@@ -89,6 +89,16 @@ fn me(asking: bool, tracked: bool, several: bool) -> c::Me {
     }
     me
 }
+fn setting_answer(value: Option<Box<[u8]>>) -> Box<[u8]> {
+    wire::setting_answer(&w::SettingAnswer {
+        value,
+        revision: None,
+        files: List::with_capacity(0),
+        areas_from: None,
+        combine_from: None,
+    })
+}
+
 fn fixture(
     asking: bool,
     tracked: bool,
@@ -115,11 +125,7 @@ fn fixture(
                 .unwrap(),
         );
         record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-        let bytes = wire::setting_answer(&w::SettingAnswer {
-            files: List::with_capacity(0),
-            revision: None,
-            value: Some(writer.finish()),
-        });
+        let bytes = setting_answer(Some(writer.finish()));
         up(
             &mut root,
             Up::ReadDone {
@@ -148,7 +154,7 @@ fn fixture(
             }
             None => None,
         };
-        let answer = wire::setting_answer(&w::SettingAnswer { files: List::with_capacity(0), revision: None, value });
+        let answer = setting_answer(value);
         up(
             &mut root,
             Up::ReadDone {

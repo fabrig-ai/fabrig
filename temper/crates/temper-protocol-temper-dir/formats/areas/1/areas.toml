@@ -1,0 +1,7 @@
+[[areas]]
+name = "store"
+words = "The \"journal\" and its café index."
+
+[[areas]]
+name = "build"
+words = "Helpers under scripts\\build."

@@ -103,7 +103,8 @@ fn team_draws_areas_owners_and_card_links() {
             Role::Paragraph,
             "Each area has one owner. Prover hands each finding and red to its area's owner. An owner that can't decide asks you, as How work runs says."
         ));
-        facts.areas = Some(team::Areas { rows: List::with_capacity(0), triager: None, holder: holder_role(0) });
+        facts.areas =
+            Some(team::Areas { rows: List::with_capacity(0), triager: None, holder: holder_role(0), source: None });
         let mut b = Builder::new(&f::tree_limits());
         draw(
             &mut b,
@@ -238,7 +239,7 @@ fn team_names_routing_holders_and_owners_that_do_not_stand() {
         ] {
             let mut facts = facts();
             let row = facts.areas.as_mut().unwrap().rows.get_mut(0).unwrap();
-            row.owner = owner;
+            row.owner = Some(owner);
             row.holder = None;
             let mut b = Builder::new(&f::tree_limits());
             draw(
@@ -263,3 +264,36 @@ fn team_names_routing_holders_and_owners_that_do_not_stand() {
 }
 
 use super::f::team::{READER, SAM};
+
+#[test]
+fn team_names_the_home_file_and_the_unassigned_area() {
+    let mut facts = facts();
+    let areas = facts.areas.as_mut().expect("areas answered");
+    areas.source = Some(Box::new(w::FileRevision {
+        number: 8,
+        commit: b"ab01ab02ab03ab04ab05ab06ab07ab08ab09ab10".as_slice().into(),
+    }));
+    let row = areas.rows.get_mut(0).expect("an area");
+    row.owner = None;
+    row.holder = None;
+    for words in [f::browser_words(), f::words()] {
+        let mut b = Builder::new(&f::tree_limits());
+        draw(
+            &mut b,
+            &words,
+            b"vsr",
+            &Shown::Read(facts.clone()),
+            3,
+            &mut Bindings::new(f::tree_limits().bindings),
+            &mut Times::new(MADE),
+        );
+        let tree = b.finish();
+        let table = subtree(tree.nodes(), look::HOW_TABLE);
+        assert!(named(table, Role::Paragraph, "No owner: the triager's"));
+        assert!(named(
+            tree.nodes(),
+            Role::Paragraph,
+            "These areas come from .temper/areas.toml at ab01ab02ab03: a landing changes them."
+        ));
+    }
+}

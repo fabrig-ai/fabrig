@@ -216,9 +216,9 @@ Next: settings · revisions · help settings-fields
 
 ## settings project-areas
 
-This project's areas, or that it has none.
+This project's areas and their source, or that it has none.
 
-Next: settings · revisions · help settings-fields
+Next: settings
 
 ## settings agents
 
