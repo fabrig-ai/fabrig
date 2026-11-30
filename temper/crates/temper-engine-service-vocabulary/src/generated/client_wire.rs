@@ -1163,12 +1163,30 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge::LandRefusal) -
 }
 
 #[must_use]
+pub fn forge_table_to_record(value: &temper_engine_domain_forge::ForgeTable) -> temper_client_protocol_wire::v1::ForgeTable {
+    match value {
+        temper_engine_domain_forge::ForgeTable::Forges => temper_client_protocol_wire::v1::ForgeTable::Forges,
+        temper_engine_domain_forge::ForgeTable::SetupRuns => temper_client_protocol_wire::v1::ForgeTable::SetupRuns,
+    }
+}
+
+#[must_use]
+pub fn forge_full_to_record(value: &temper_engine_domain_forge::ForgeFull) -> temper_client_protocol_wire::v1::ForgeFull {
+    let temper_engine_domain_forge::ForgeFull { table: field_000000, figure: field_000001 } = value;
+    temper_client_protocol_wire::v1::ForgeFull {
+        table: forge_table_to_record(field_000000),
+        figure: *field_000001
+    }
+}
+
+#[must_use]
 pub fn set_up_refusal_to_record(value: &temper_engine_domain_forge::SetUpRefusal) -> temper_client_protocol_wire::v1::SetUpRefusal {
     match value {
         temper_engine_domain_forge::SetUpRefusal::NotOffered => temper_client_protocol_wire::v1::SetUpRefusal::NotOffered,
         temper_engine_domain_forge::SetUpRefusal::NotUnderTheBox => temper_client_protocol_wire::v1::SetUpRefusal::NotUnderTheBox,
         temper_engine_domain_forge::SetUpRefusal::Busy => temper_client_protocol_wire::v1::SetUpRefusal::Busy,
         temper_engine_domain_forge::SetUpRefusal::Invalid => temper_client_protocol_wire::v1::SetUpRefusal::Invalid,
+        temper_engine_domain_forge::SetUpRefusal::Full(held) => temper_client_protocol_wire::v1::SetUpRefusal::Full(forge_full_to_record(held)),
     }
 }
 
@@ -3572,6 +3590,7 @@ pub fn forge_refusal_to_record(value: &temper_engine_domain_forge::ForgeRefusal)
         temper_engine_domain_forge::ForgeRefusal::Busy => temper_client_protocol_wire::v1::ForgeRefusal::Busy,
         temper_engine_domain_forge::ForgeRefusal::NoKey => temper_client_protocol_wire::v1::ForgeRefusal::NoKey,
         temper_engine_domain_forge::ForgeRefusal::FirstIsBot => temper_client_protocol_wire::v1::ForgeRefusal::FirstIsBot,
+        temper_engine_domain_forge::ForgeRefusal::Full(held) => temper_client_protocol_wire::v1::ForgeRefusal::Full(forge_full_to_record(held)),
     }
 }
 

@@ -317,12 +317,30 @@ pub fn device_row_to_domain(record: temper_client_protocol_wire::v1::DeviceRow) 
 }
 
 #[must_use]
+pub fn forge_table_to_domain(record: temper_client_protocol_wire::v1::ForgeTable) -> crate::forge::forges::ForgeTable {
+    match record {
+        temper_client_protocol_wire::v1::ForgeTable::Forges => crate::forge::forges::ForgeTable::Forges,
+        temper_client_protocol_wire::v1::ForgeTable::SetupRuns => crate::forge::forges::ForgeTable::SetupRuns,
+    }
+}
+
+#[must_use]
+pub fn forge_full_to_domain(record: temper_client_protocol_wire::v1::ForgeFull) -> crate::forge::forges::ForgeFull {
+    let temper_client_protocol_wire::v1::ForgeFull { table: field_000000, figure: field_000001 } = record;
+    crate::forge::forges::ForgeFull {
+        table: forge_table_to_domain(field_000000),
+        figure: field_000001
+    }
+}
+
+#[must_use]
 pub fn set_up_refusal_to_domain(record: temper_client_protocol_wire::v1::SetUpRefusal) -> crate::forge::forges::SetUpRefusal {
     match record {
         temper_client_protocol_wire::v1::SetUpRefusal::NotOffered => crate::forge::forges::SetUpRefusal::NotOffered,
         temper_client_protocol_wire::v1::SetUpRefusal::NotUnderTheBox => crate::forge::forges::SetUpRefusal::NotUnderTheBox,
         temper_client_protocol_wire::v1::SetUpRefusal::Busy => crate::forge::forges::SetUpRefusal::Busy,
         temper_client_protocol_wire::v1::SetUpRefusal::Invalid => crate::forge::forges::SetUpRefusal::Invalid,
+        temper_client_protocol_wire::v1::SetUpRefusal::Full(held) => crate::forge::forges::SetUpRefusal::Full(forge_full_to_domain(held)),
     }
 }
 

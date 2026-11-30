@@ -249,6 +249,9 @@ fn make(
         }
         crate::ForgeAsk::Owned => return Err(ForgeRefusal::NotTaken),
     };
+    if let Some(full) = crate::forges::full(d) {
+        return Err(ForgeRefusal::Full(full));
+    }
     if d.connect.pending.len() == d.connect.pending.capacity()
         || d.connect.running.len() == d.connect.running.capacity()
     {

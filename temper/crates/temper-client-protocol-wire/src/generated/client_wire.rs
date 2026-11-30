@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xc1, 0x43, 0x0c, 0x00, 0xfc, 0xdf, 0xa7, 0x1f, 0x0b, 0x8e, 0x98, 0x63, 0xb8, 0xdb, 0x7a, 0xe0, 0x6e, 0x3e, 0x10,
-    0xc2, 0x00, 0x46, 0x91, 0x2b, 0x25, 0x3a, 0x51, 0xb3, 0xf6, 0x50, 0xde, 0x84,
+    0x8e, 0xb5, 0x54, 0x9a, 0x57, 0xb5, 0xba, 0xa8, 0x67, 0xd4, 0x8c, 0xe5, 0xd5, 0xbb, 0xb0, 0xfa, 0xc9, 0x04, 0x70,
+    0xec, 0xc0, 0xb2, 0xe1, 0x76, 0x26, 0x2f, 0x90, 0xae, 0x2d, 0xeb, 0xc5, 0x31,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2995,6 +2995,10 @@ pub mod paths {
     pub const REQUESTING_REQUEST: Path = Path::new("Requesting.request");
     pub const REQUESTING_VERSION: Path = Path::new("Requesting (version)");
     pub const REQUESTING_TAIL: Path = Path::new("Requesting (tail)");
+    pub const FORGE_TABLE_TAG: Path = Path::new("ForgeTable (tag)");
+    pub const FORGE_FULL_TABLE: Path = Path::new("ForgeFull.table");
+    pub const FORGE_FULL_FIGURE: Path = Path::new("ForgeFull.figure");
+    pub const FORGE_FULL_TAIL: Path = Path::new("ForgeFull (tail)");
     pub const SET_UP_REFUSAL_TAG: Path = Path::new("SetUpRefusal (tag)");
     pub const SET_UP_REFUSED_WHY: Path = Path::new("SetUpRefused.why");
     pub const SET_UP_REFUSED_TAIL: Path = Path::new("SetUpRefused (tail)");
@@ -14939,6 +14943,117 @@ impl Record for Requesting {
     }
 }
 
+// Type: ForgeTable.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ForgeTable {
+    Forges,
+    SetupRuns,
+}
+
+// Record: ForgeTable.
+impl ForgeTable {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ForgeTable {
+    type Limits = Limits;
+    const TAIL: Path = paths::FORGE_TABLE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ForgeTable")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ForgeTable")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Forges => field::put(out, &[0], paths::FORGE_TABLE_TAG),
+            Self::SetupRuns => field::put(out, &[1], paths::FORGE_TABLE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::FORGE_TABLE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Forges),
+            1 => Ok(Self::SetupRuns),
+            2..=u8::MAX => Err(Problem { path: paths::FORGE_TABLE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: ForgeFull.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ForgeFull {
+    pub table: ForgeTable,
+    pub figure: u32,
+}
+
+// Record: ForgeFull.
+impl ForgeFull {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ForgeTable"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for ForgeFull {
+    type Limits = Limits;
+    const TAIL: Path = paths::FORGE_FULL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ForgeFull")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ForgeFull")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.table, limits, out, paths::FORGE_FULL_TABLE)?;
+        field::write(field::U32, &self.figure, limits, out, paths::FORGE_FULL_FIGURE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            table: field::read(field::Nested, limits, reader, paths::FORGE_FULL_TABLE)?,
+            figure: field::read(field::U32, limits, reader, paths::FORGE_FULL_FIGURE)?,
+        })
+    }
+}
+
 // Type: SetUpRefusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SetUpRefusal {
@@ -14946,6 +15061,7 @@ pub enum SetUpRefusal {
     NotUnderTheBox,
     Busy,
     Invalid,
+    Full(ForgeFull),
 }
 
 // Record: SetUpRefusal.
@@ -14955,11 +15071,12 @@ impl SetUpRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Named("ForgeFull"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for SetUpRefusal {
@@ -14983,23 +15100,25 @@ impl Record for SetUpRefusal {
         Ok(value)
     }
 
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         match self {
             Self::NotOffered => field::put(out, &[0], paths::SET_UP_REFUSAL_TAG),
             Self::NotUnderTheBox => field::put(out, &[1], paths::SET_UP_REFUSAL_TAG),
             Self::Busy => field::put(out, &[2], paths::SET_UP_REFUSAL_TAG),
             Self::Invalid => field::put(out, &[3], paths::SET_UP_REFUSAL_TAG),
+            Self::Full(value) => { field::put(out, &[4], paths::SET_UP_REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         let tag = reader.u8().ok_or(Problem { path: paths::SET_UP_REFUSAL_TAG, reason: skein_codec::Reason::Short })?;
         match tag {
             0 => Ok(Self::NotOffered),
             1 => Ok(Self::NotUnderTheBox),
             2 => Ok(Self::Busy),
             3 => Ok(Self::Invalid),
-            4..=u8::MAX => Err(Problem { path: paths::SET_UP_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Full(ForgeFull::read(limits, reader)?)),
+            5..=u8::MAX => Err(Problem { path: paths::SET_UP_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -15018,7 +15137,7 @@ impl SetUpRefused {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for SetUpRefused {
@@ -34799,6 +34918,7 @@ pub enum ForgeRefusal {
     Busy,
     NoKey,
     FirstIsBot,
+    Full(ForgeFull),
 }
 
 // Record: ForgeRefusal.
@@ -34812,11 +34932,12 @@ impl ForgeRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
+        skein_codec::bounds::Node::Named("ForgeFull"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for ForgeRefusal {
@@ -34840,7 +34961,7 @@ impl Record for ForgeRefusal {
         Ok(value)
     }
 
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         match self {
             Self::Role => field::put(out, &[0], paths::FORGE_REFUSAL_TAG),
             Self::NoSuchForge => field::put(out, &[1], paths::FORGE_REFUSAL_TAG),
@@ -34850,10 +34971,11 @@ impl Record for ForgeRefusal {
             Self::Busy => field::put(out, &[5], paths::FORGE_REFUSAL_TAG),
             Self::NoKey => field::put(out, &[6], paths::FORGE_REFUSAL_TAG),
             Self::FirstIsBot => field::put(out, &[7], paths::FORGE_REFUSAL_TAG),
+            Self::Full(value) => { field::put(out, &[8], paths::FORGE_REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         let tag = reader.u8().ok_or(Problem { path: paths::FORGE_REFUSAL_TAG, reason: skein_codec::Reason::Short })?;
         match tag {
             0 => Ok(Self::Role),
@@ -34864,7 +34986,8 @@ impl Record for ForgeRefusal {
             5 => Ok(Self::Busy),
             6 => Ok(Self::NoKey),
             7 => Ok(Self::FirstIsBot),
-            8..=u8::MAX => Err(Problem { path: paths::FORGE_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            8 => Ok(Self::Full(ForgeFull::read(limits, reader)?)),
+            9..=u8::MAX => Err(Problem { path: paths::FORGE_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -34883,7 +35006,7 @@ impl ConnectRefused {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for ConnectRefused {
@@ -35253,7 +35376,7 @@ impl RemoveRefused {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
+    pub const ENCODED_AT_ZERO: u64 = 6;
 }
 
 impl Record for RemoveRefused {
@@ -40777,10 +40900,12 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FollowsSubject", nodes: FollowsSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgeAsk", nodes: ForgeAsk::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgeCharter", nodes: ForgeCharter::SHAPE },
+    skein_codec::bounds::Declaration { name: "ForgeFull", nodes: ForgeFull::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgeReason", nodes: ForgeReason::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgeRefusal", nodes: ForgeRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgeRefused", nodes: ForgeRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgeRow", nodes: ForgeRow::SHAPE },
+    skein_codec::bounds::Declaration { name: "ForgeTable", nodes: ForgeTable::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgejoAdmin", nodes: ForgejoAdmin::SHAPE },
     skein_codec::bounds::Declaration { name: "ForgejoTokens", nodes: ForgejoTokens::SHAPE },
     skein_codec::bounds::Declaration { name: "Forges", nodes: Forges::SHAPE },

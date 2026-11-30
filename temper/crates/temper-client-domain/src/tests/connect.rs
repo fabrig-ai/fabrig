@@ -674,7 +674,7 @@ fn invalid_refusals_say_their_words() {
         panic!("refusal")
     };
     assert_eq!(
-        forge::words::set_up_refusal(why),
+        forge::words::set_up_refusal(why).as_ref(),
         b"invalid: the organization, repository or project name is empty or too long"
     );
 }
@@ -1287,11 +1287,11 @@ fn pasted_tokens_respect_the_aggregate_bundle_bound() {
 fn connection_refusals_offer_replace_or_connect_in_words() {
     assert_eq!(
         forges::connect_refusal(&w::ForgeRefusal::Connected),
-        (b"connected".as_slice(), b"connected already: forge replace replaces its key or tokens".as_slice())
+        (b"connected".as_slice(), b"connected already: forge replace replaces its key or tokens".as_slice().into())
     );
     assert_eq!(
         forges::connect_refusal(&w::ForgeRefusal::NotConnected),
-        (b"not_connected".as_slice(), b"not connected: connect it first".as_slice())
+        (b"not_connected".as_slice(), b"not connected: connect it first".as_slice().into())
     );
 }
 

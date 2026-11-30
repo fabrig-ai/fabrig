@@ -160,7 +160,9 @@ enum LandRefusal = f::LandRefusal
 enum Request by hand
 record Requesting by hand
 
-enum SetUpRefusal = f::SetUpRefusal
+enum ForgeTable = f::ForgeTable
+record ForgeFull = f::ForgeFull
+enum SetUpRefusal = f::SetUpRefusal { full tuple }
 record GroupFailed
 enum StartFailure = f::StartFailure
 enum Mode = f::Mode
@@ -401,7 +403,7 @@ enum Protection = f::Protection { rule tuple }
 record Adopted by hand
 record CoreRefused by hand
 enum ForgeReason by hand
-enum ForgeRefusal = f::ForgeRefusal
+enum ForgeRefusal = f::ForgeRefusal { full tuple }
 record Reached by hand
 record Page = f::Page { rows slice }
 enum MakeRefusal = f::MakeRefusal

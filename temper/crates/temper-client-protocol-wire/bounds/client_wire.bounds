@@ -76,7 +76,7 @@ Cleared: ceilings encoded=262309 decoded=262656; at_most(3) encoded=58 decoded=5
 Combined: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Command: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Connect: ceilings encoded=10855 decoded=10814; at_most(3) encoded=65 decoded=24
-ConnectRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+ConnectRefused: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 Connected: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Connection: ceilings encoded=1037 decoded=1024; at_most(3) encoded=22 decoded=3
@@ -202,10 +202,12 @@ FollowsPanel: ceilings encoded=1106292750 decoded=1109633024; at_most(3) encoded
 FollowsSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ForgeAsk: ceilings encoded=8728 decoded=8702; at_most(3) encoded=41 decoded=15
 ForgeCharter: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
+ForgeFull: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 ForgeReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-ForgeRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+ForgeRefusal: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 ForgeRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ForgeRow: ceilings encoded=347901 decoded=353088; at_most(3) encoded=446 decoded=654
+ForgeTable: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ForgejoAdmin: ceilings encoded=2125 decoded=2112; at_most(3) encoded=22 decoded=9
 ForgejoTokens: ceilings encoded=0 decoded=0; at_most(3) encoded=0 decoded=0
 Forges: ceilings encoded=5568501 decoded=5657664; at_most(3) encoded=1381 decoded=3184
@@ -459,7 +461,7 @@ RefusedTrainJig: ceilings encoded=276 decoded=256; at_most(3) encoded=23 decoded
 RefusedTrainLandings: ceilings encoded=32 decoded=24; at_most(3) encoded=32 decoded=24
 RemoveDevice: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 RemoveForge: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
-RemoveRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+RemoveRefused: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 RepairGoalSettings: ceilings encoded=542651 decoded=546944; at_most(3) encoded=215 decoded=360
 RepairSettings: ceilings encoded=542661 decoded=546944; at_most(3) encoded=225 decoded=360
 Repairing: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -491,8 +493,8 @@ SetUpBinary: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SetUpFailed: ceilings encoded=262 decoded=256; at_most(3) encoded=9 decoded=3
 SetUpFetched: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 SetUpFirst: ceilings encoded=8261 decoded=8448; at_most(3) encoded=26 decoded=57
-SetUpRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-SetUpRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+SetUpRefusal: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
+SetUpRefused: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 SetUpStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SettingAnswer: ceilings encoded=1072880 decoded=1073920; at_most(3) encoded=202 decoded=384
 SettingEdit: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3

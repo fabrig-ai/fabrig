@@ -6,8 +6,8 @@ use super::fixtures;
 use crate::forge::{
     self, family,
     forges::{
-        Binary, Connection, Fetched, Kind, Mode, Offer, Row, SetUpAnswer, SetUpOutcome, SetUpRefusal, Step, ask, rows,
-        watch,
+        Binary, Connection, Fetched, ForgeFull, ForgeTable, Kind, Mode, Offer, Row, SetUpAnswer, SetUpOutcome,
+        SetUpRefusal, Step, ask, rows, watch,
     },
     words,
 };
@@ -291,9 +291,17 @@ fn the_offer_drives_the_manual_words_and_setup_actions() {
         (SetUpOutcome::Refused(SetUpRefusal::NotOffered), b"not offered"),
         (SetUpOutcome::Refused(SetUpRefusal::NotUnderTheBox), b"not under the box"),
         (SetUpOutcome::Refused(SetUpRefusal::Busy), b"busy"),
+        (
+            SetUpOutcome::Refused(SetUpRefusal::Full(ForgeFull { table: ForgeTable::Forges, figure: 4 })),
+            b"temper keeps at most 4 forges: remove one before adding another.",
+        ),
+        (
+            SetUpOutcome::Refused(SetUpRefusal::Full(ForgeFull { table: ForgeTable::SetupRuns, figure: 2 })),
+            b"temper is setting up at most 2 forges at once: try again when one ends.",
+        ),
         (SetUpOutcome::Unknown, b"unknown"),
     ] {
-        assert_eq!(words::set_up_outcome(outcome), text);
+        assert_eq!(words::set_up_outcome(outcome).as_ref(), text);
     }
     row.connection = Connection::Stopped { reason: Box::from([255u8]) };
     assert_eq!(words::forge_connection(&row).as_ref(), "Stopped: �".as_bytes());

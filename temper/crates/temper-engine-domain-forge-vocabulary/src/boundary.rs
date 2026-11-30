@@ -351,7 +351,21 @@ pub enum ForgeRefusal {
     /// A first repository's organization named as the bot's login: Forgejo's users and organizations
     /// share names (protocol/setup/reconcile.md, 5).
     FirstIsBot,
+    Full(ForgeFull),
 }
+
+/// The configured capacity of a forge admission table (temper/docs/design/client/forge/records-requests.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ForgeFull {
+    pub table: ForgeTable,
+    pub figure: u32,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ForgeTable {
+    Forges,
+    SetupRuns,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ConnectAnswer {
     Connecting,
@@ -2566,6 +2580,7 @@ pub enum SetUpRefusal {
     NotUnderTheBox,
     Busy,
     Invalid,
+    Full(ForgeFull),
 }
 /// Installation information for the deployment's page (protocol/forge/engine.md, 4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

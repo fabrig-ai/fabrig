@@ -810,6 +810,30 @@ fn connect_outcomes_round_trip() {
     }
 }
 
+#[test]
+fn full_forge_and_setup_refusals_round_trip_without_moving_old_tags() {
+    // Answer version (u16), outcome tag, refusal tag, table tag, configured figure (u32).
+    let version = v1::VERSION.to_be_bytes();
+    let limits = fixtures::limits();
+    for (tag, table, figure) in [(0, v1::ForgeTable::Forges, 4), (1, v1::ForgeTable::SetupRuns, 2)] {
+        let full = v1::ForgeFull { table, figure };
+        let connect = v1::Outcome::ConnectRefused(v1::ConnectRefused { why: v1::ForgeRefusal::Full(full.clone()) });
+        let setup = v1::Outcome::SetUpRefused(v1::SetUpRefused { why: v1::SetUpRefusal::Full(full) });
+        for (outcome, tail) in [(connect, [11, 8, tag]), (setup, [5, 4, tag])] {
+            let mut bytes = skein_lib::Writer::new(9);
+            bytes.put(&version).unwrap();
+            bytes.put(&tail).unwrap();
+            bytes.put(&figure.to_be_bytes()).unwrap();
+            let bytes = bytes.finish();
+            let mut reader = Reader::new(&bytes);
+            let answer = v1::Answer::decode(&limits, &mut reader).expect("full refusal decodes");
+            assert!(reader.is_empty());
+            assert_eq!(answer, v1::Answer { outcome });
+            assert_eq!(crate::answer(&answer), bytes);
+        }
+    }
+}
+
 // client/forge/records.md: at most 64 installations and a 256-byte end.
 const INSTALLATIONS: u32 = 64;
 const CONNECT_WHY: usize = 256;

@@ -32,7 +32,9 @@ record KeepAsking { at via s::wall }
 enum PersonFact = f::dismissed::PersonFact both ways
 record AwayRow = f::away::AwayRow { since via s::wall, until via s::wall, off via s::wall }
 record DeviceRow = f::devices::Row { at via s::wall }
-enum SetUpRefusal = g::SetUpRefusal
+enum ForgeTable = g::ForgeTable
+record ForgeFull = g::ForgeFull
+enum SetUpRefusal = g::SetUpRefusal { full tuple }
 record GroupFailed stands for why
 enum StartFailure = f::playground::StartFailure { group tuple }
 enum Mode = g::Mode
