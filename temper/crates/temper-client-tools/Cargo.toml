@@ -26,6 +26,8 @@ skein-json.workspace = true
 skein-ui.workspace = true
 
 [dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
 serde_json.workspace = true
 temper-test-env.workspace = true
 temper-fixtures.workspace = true

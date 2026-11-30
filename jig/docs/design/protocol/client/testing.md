@@ -13,11 +13,13 @@ Each within jig's suites' budgets.
   wire are written by hand, with values built from schema text or public
   fields, as skein's `data/codec/golden.md`, section 1 says; the fixed
   envelope read across versions among them. No tests are generated.
-- **The client's wire world,** `jig-client-wire-world`: the client
-  side's generated codecs (jig's wire, the reference UI's records,
-  `ops`'s wire and jig's test family's) checked for drift against their
-  schemas, and jig's wire's decoders run over arbitrary and mutated
-  bytes in the fuzzy suite (skein's `data/codec/golden.md`, section 1).
+- **Drift** in each crate holding generated code: the client side's
+  codecs (jig's wire, the reference UI's records, `ops`'s wire and jig's
+  test family's) and each translation of them match their schemas, and
+  their maps for a translation (skein's `data/codec/golden.md`, section 1).
+- **The client's wire world,** `jig-client-wire-world`: jig's wire's
+  decoders run over arbitrary and mutated bytes in the fuzzy suite
+  (skein's `data/codec/golden.md`, section 1).
 - **The template preview** in the client-protocol carriage tests and
   wire tests built from schema text or public fields: both configured
   intent and `resolved_default`, including

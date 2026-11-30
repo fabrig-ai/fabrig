@@ -7,10 +7,7 @@ use serde_json::{Value, json};
 use skein_fake_forge_domain::{Observation, api};
 use skein_io::kernel::ServiceSignal;
 use smith_fake_claude::{Seen, Selection};
-
-#[path = "../../../../testing/landing_story.rs"]
-mod story;
-use story::{
+use temper_fixtures::landing_story::{
     CODING_WORDS, ChangeAuthority, EDIT, LANDED, README, REQUESTED, REVIEW_WORDS, change_result, delegate_input,
     readme_text, verdict,
 };

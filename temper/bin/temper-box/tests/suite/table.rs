@@ -1,7 +1,7 @@
 //! The box binary's table and dispatch (temper/docs/design/protocol/binaries.md, 2).
 use std::process::{Command, Stdio};
 use temper_box_shell::TABLE;
-#[path = "../../../temper-engine/tests/support/upgrade.rs"]
+#[path = "../support/upgrade.rs"]
 mod upgrade;
 #[test]
 fn upgrade_refuses_an_empty_deployment_directory() {

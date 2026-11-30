@@ -901,6 +901,7 @@ dependencies = [
  "jig-client-protocol-http",
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
+ "jig-client-test-shell-web",
  "jig-client-view-words",
  "jig-domain-core",
  "jig-protocol-config",
@@ -979,8 +980,10 @@ version = "0.0.0"
 dependencies = [
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
+ "skein-codegen",
  "skein-http",
  "skein-lib",
+ "skein-scratch",
  "skein-world",
 ]
 
@@ -1038,11 +1041,13 @@ dependencies = [
  "jig-client-domain",
  "jig-client-protocol-wire",
  "jig-client-test-records",
+ "jig-client-test-values",
  "jig-protocol-transcript",
  "skein-codec",
  "skein-codegen",
  "skein-lib",
  "skein-rows",
+ "skein-scratch",
  "skein-ui-web",
  "smith-transcript",
 ]
@@ -1184,7 +1189,9 @@ name = "jig-client-test-protocol-wire-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -1218,6 +1225,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "jig-client-test-values"
+version = "0.0.0"
+dependencies = [
+ "jig-client-protocol-wire",
+ "skein-codegen",
+]
+
+[[package]]
 name = "jig-client-test-view"
 version = "0.0.0"
 dependencies = [
@@ -1238,6 +1253,7 @@ dependencies = [
  "jig-client-view-codec",
  "jig-client-view-words",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
  "skein-scratch",
  "skein-ui",
@@ -1249,7 +1265,9 @@ name = "jig-client-view-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -1279,20 +1297,13 @@ dependencies = [
  "jig-client-test-domain",
  "jig-client-test-protocol-wire",
  "jig-client-test-records",
- "jig-client-view-codec",
- "jig-ops-client-protocol-wire",
- "jig-protocol-accounts",
- "jig-protocol-engine-clients",
- "jig-protocol-store",
- "jig-protocol-worker-wire",
+ "jig-client-test-values",
  "jig-test-profile",
- "jig-test-store",
  "skein-codec",
  "skein-codec-memory",
  "skein-codegen",
  "skein-heap",
  "skein-lib",
- "skein-scratch",
  "skein-world",
 ]
 
@@ -1359,6 +1370,7 @@ dependencies = [
  "jig-client-scripted-engine",
  "jig-client-test-domain",
  "jig-client-test-records",
+ "jig-client-test-values",
  "jig-conformance",
  "jig-core-kit",
  "jig-domain-accounts",
@@ -1383,7 +1395,6 @@ dependencies = [
  "jig-test-store-files",
  "jig-test-system",
  "sha2",
- "skein-codegen",
  "skein-fork",
  "skein-lib",
  "skein-world",
@@ -1819,7 +1830,9 @@ name = "jig-ops-client-protocol-wire"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -1999,6 +2012,7 @@ dependencies = [
  "skein-oauth-accounts",
  "skein-tls",
  "skein-tls-fixtures",
+ "skein-tls-kit",
 ]
 
 [[package]]
@@ -2006,7 +2020,9 @@ name = "jig-protocol-accounts-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2045,7 +2061,6 @@ dependencies = [
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
  "skein-codec-memory",
- "skein-codegen",
  "skein-fake-peers",
  "skein-heap",
  "skein-io",
@@ -2053,7 +2068,6 @@ dependencies = [
  "skein-lib",
  "skein-oauth",
  "skein-oauth-accounts",
- "skein-scratch",
  "skein-sim",
  "skein-world",
 ]
@@ -2070,7 +2084,9 @@ dependencies = [
  "jig-domain-tasks",
  "jig-protocol-tools",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
  "smith-channel",
  "smith-charter",
  "smith-domain-run",
@@ -2165,6 +2181,7 @@ dependencies = [
  "skein-lib",
  "skein-oauth-issuer",
  "skein-rows",
+ "skein-scratch",
  "smith-transcript",
 ]
 
@@ -2173,7 +2190,9 @@ name = "jig-protocol-engine-clients-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2199,9 +2218,11 @@ dependencies = [
  "jig-protocol-worker-wire",
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-fake-channel",
  "skein-io",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2233,6 +2254,7 @@ dependencies = [
  "skein-lib",
  "skein-oauth",
  "skein-rows",
+ "skein-scratch",
  "skein-sim",
  "smith-transcript",
 ]
@@ -2242,7 +2264,9 @@ name = "jig-protocol-store-core"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2250,7 +2274,9 @@ name = "jig-protocol-store-families"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2276,7 +2302,9 @@ name = "jig-protocol-store-people"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2299,8 +2327,10 @@ dependencies = [
  "jig-protocol-store-settings",
  "jig-protocol-store-tasks",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
  "skein-rows",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2308,7 +2338,9 @@ name = "jig-protocol-store-settings"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2316,7 +2348,9 @@ name = "jig-protocol-store-tasks"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2353,8 +2387,10 @@ dependencies = [
  "jig-domain-link",
  "jig-protocol-charter",
  "skein-codec",
+ "skein-codegen",
  "skein-io",
  "skein-lib",
+ "skein-scratch",
  "smith-agent-profile",
  "smith-agent-profile-fixtures",
  "smith-channel",
@@ -2379,7 +2415,9 @@ dependencies = [
  "jig-protocol-worker-wire",
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2388,8 +2426,11 @@ version = "0.0.0"
 dependencies = [
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-heap",
  "skein-lib",
+ "skein-scratch",
+ "skein-world",
  "smith-channel",
  "smith-charter",
  "smith-transcript",
@@ -2400,19 +2441,13 @@ name = "jig-store-codecs-world"
 version = "0.0.0"
 dependencies = [
  "jig-client-protocol-wire",
- "jig-client-test-protocol-wire",
- "jig-client-view-codec",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-people",
  "jig-domain-tasks",
- "jig-ops-client-protocol-wire",
- "jig-protocol-accounts",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
- "jig-protocol-engine-clients",
  "jig-protocol-store",
- "jig-protocol-worker-wire",
  "jig-test-store",
  "skein-codec",
  "skein-codec-memory",
@@ -2421,7 +2456,6 @@ dependencies = [
  "skein-kv",
  "skein-lib",
  "skein-oauth",
- "skein-scratch",
  "skein-world",
 ]
 
@@ -2719,7 +2753,9 @@ name = "jig-test-store-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2804,15 +2840,10 @@ name = "jig-worker-wire-world"
 version = "0.0.0"
 dependencies = [
  "jig-protocol-worker-wire",
- "skein-codec",
  "skein-codec-memory",
- "skein-codegen",
  "skein-heap",
  "skein-lib",
- "skein-scratch",
  "skein-world",
- "smith-channel",
- "smith-charter",
 ]
 
 [[package]]
@@ -5921,7 +5952,9 @@ dependencies = [
  "temper-init",
  "temper-limits-fixtures",
  "temper-playground",
+ "temper-qa-tool",
  "temper-real-loop-world",
+ "temper-recordings",
  "temper-service",
  "temper-service-core",
  "temper-service-shell",
@@ -6002,7 +6035,9 @@ dependencies = [
  "temper-limits-fixtures",
  "temper-playground",
  "temper-process-guard",
+ "temper-qa-tool",
  "temper-real-loop-world",
+ "temper-recordings",
  "temper-service",
  "temper-service-core",
  "temper-service-shell",
@@ -6216,11 +6251,14 @@ dependencies = [
  "jig-client-protocol-wire",
  "jig-client-test-records",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
  "skein-ui",
  "temper-client-protocol-wire",
  "temper-protocol-reaches",
  "temper-protocol-records",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -6231,12 +6269,15 @@ dependencies = [
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
  "jig-client-test-records",
+ "skein-codegen",
  "skein-json",
  "skein-lib",
+ "skein-scratch",
  "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-fixtures",
  "temper-protocol-reaches",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -6337,6 +6378,7 @@ dependencies = [
  "temper-config-shell",
  "temper-engine-service-startup",
  "temper-fake",
+ "temper-qa-tool",
  "temper-shell",
  "temper-worker-service",
 ]
@@ -6507,9 +6549,11 @@ dependencies = [
  "jig-protocol-engine-clients",
  "jig-test-profile",
  "serde_json",
+ "skein-codegen",
  "skein-json",
  "skein-lib",
  "skein-push",
+ "skein-scratch",
  "skein-ui",
  "temper-charter-set",
  "temper-client-domain-forge",
@@ -6839,8 +6883,6 @@ dependencies = [
  "skein-heap",
  "skein-io",
  "skein-lib",
- "skein-scratch",
- "smith-channel",
  "temper-client-protocol-wire",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-issues",
@@ -6852,7 +6894,6 @@ dependencies = [
  "temper-protocol-records-forge",
  "temper-protocol-store",
  "temper-protocol-worker-wire",
- "temper-test-env",
 ]
 
 [[package]]
@@ -7056,6 +7097,7 @@ dependencies = [
  "jig-domain-tasks",
  "jig-tasks-kit",
  "skein-codec",
+ "skein-codegen",
  "skein-fake-forge-domain",
  "skein-forge",
  "skein-forge-client",
@@ -7064,6 +7106,7 @@ dependencies = [
  "skein-lib",
  "skein-push",
  "skein-rows",
+ "skein-scratch",
  "skein-world",
  "temper-client-protocol-wire",
  "temper-engine-domain-forge-change",
@@ -7079,6 +7122,7 @@ dependencies = [
  "temper-protocol-store",
  "temper-protocol-temper-dir",
  "temper-protocol-worker-wire",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -7131,9 +7175,11 @@ dependencies = [
  "jig-domain-tasks",
  "jig-protocol-engine-clients",
  "skein-codec",
+ "skein-codegen",
  "skein-forge",
  "skein-forge-client",
  "skein-lib",
+ "skein-scratch",
  "temper-client-protocol-wire",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-closer",
@@ -7141,6 +7187,7 @@ dependencies = [
  "temper-engine-domain-forge-landing",
  "temper-engine-domain-forge-tiers",
  "temper-protocol-reaches",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -7479,6 +7526,7 @@ dependencies = [
  "serde_json",
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-fake-forge-domain",
  "skein-fake-forge-forgejo",
  "skein-fake-forge-github",
@@ -7672,6 +7720,7 @@ dependencies = [
  "jig-protocol-transcript",
  "jig-protocol-worker-wire",
  "skein-codec",
+ "skein-codegen",
  "skein-forge",
  "skein-forge-client",
  "skein-forge-connection",
@@ -7681,6 +7730,7 @@ dependencies = [
  "skein-lib",
  "skein-oauth",
  "skein-push",
+ "skein-scratch",
  "skein-tls",
  "skein-world",
  "smith-channel",
@@ -7712,6 +7762,7 @@ dependencies = [
  "temper-protocol-store",
  "temper-protocol-worker-wire",
  "temper-service-core",
+ "temper-test-env",
  "temper-worker-service-fixtures",
 ]
 
@@ -7798,6 +7849,7 @@ dependencies = [
  "jig-protocol-transcript",
  "serde_json",
  "skein-codec",
+ "skein-codegen",
  "skein-forge",
  "skein-forge-client",
  "skein-json",
@@ -7824,6 +7876,7 @@ dependencies = [
  "temper-protocol-brief",
  "temper-protocol-reaches",
  "temper-settings-form",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -7977,6 +8030,7 @@ dependencies = [
  "jig-client",
  "jig-client-protocol-wire",
  "jig-client-test-records",
+ "serde_json",
  "skein-io",
  "skein-lib",
  "temper-client-protocol-wire",
@@ -8227,6 +8281,7 @@ dependencies = [
  "temper-protocol-records-forge",
  "temper-protocol-store",
  "temper-protocol-worker-wire",
+ "temper-qa-tool",
  "temper-service",
  "temper-service-shell",
  "temper-shell",
@@ -8406,8 +8461,11 @@ name = "temper-protocol-reaches"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
  "temper-client-protocol-wire",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8415,7 +8473,10 @@ name = "temper-protocol-records"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8466,6 +8527,7 @@ dependencies = [
  "temper-protocol-reaches",
  "temper-protocol-records",
  "temper-protocol-store-codec",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8473,7 +8535,10 @@ name = "temper-protocol-store-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8511,7 +8576,10 @@ version = "0.0.0"
 dependencies = [
  "jig-protocol-worker-wire",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8612,6 +8680,10 @@ dependencies = [
  "temper-worker-service",
  "temper-worker-shell",
 ]
+
+[[package]]
+name = "temper-recordings"
+version = "0.0.0"
 
 [[package]]
 name = "temper-reference-settings"
@@ -8809,11 +8881,14 @@ version = "0.0.0"
 dependencies = [
  "jig-client-protocol-wire",
  "skein-codec",
+ "skein-codegen",
  "skein-json",
  "skein-lib",
+ "skein-scratch",
  "temper-charter-set",
  "temper-client-protocol-wire",
  "temper-protocol-reaches",
+ "temper-test-env",
 ]
 
 [[package]]
@@ -8921,6 +8996,7 @@ dependencies = [
  "temper-landing-fixtures",
  "temper-limits-fixtures",
  "temper-protocol-worker-wire",
+ "temper-recordings",
  "temper-service-core",
  "temper-worker-checkout-world",
  "temper-worker-domain",
@@ -9090,7 +9166,6 @@ dependencies = [
  "skein-checks",
  "skein-io",
  "skein-lib",
- "skein-scratch",
  "skein-world",
  "temper-worker-domain-checkout",
  "temper-worker-inspect",
@@ -9113,6 +9188,7 @@ dependencies = [
  "serde_json",
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-io",
  "skein-json",
  "skein-lib",
@@ -9137,6 +9213,7 @@ dependencies = [
  "temper-protocol-brief",
  "temper-protocol-worker-wire",
  "temper-service-core",
+ "temper-test-env",
  "temper-worker-domain",
  "temper-worker-domain-checkout",
  "temper-worker-protocol-git",

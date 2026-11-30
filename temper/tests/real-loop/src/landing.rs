@@ -1,13 +1,10 @@
 //! Shared landing configuration and scripted turns (testing/real-loop.md).
 use serde_json::{Value, json};
 use std::net::SocketAddr;
+use temper_fixtures::landing_story::{CODING_WORDS, REVIEW_WORDS, change_result, delegate_input, readme_text, verdict};
+pub use temper_fixtures::landing_story::{ChangeAuthority, EDIT, LANDED, README, REQUESTED};
 
 pub mod kept;
-
-#[path = "../../../testing/landing_story.rs"]
-mod story;
-use story::{CODING_WORDS, REVIEW_WORDS, change_result, delegate_input, readme_text, verdict};
-pub use story::{ChangeAuthority, EDIT, LANDED, README, REQUESTED};
 
 // A created member owns all ten grants, their segment boxes and executor kinds.
 const MEMBER_BYTES: u32 = 2048;

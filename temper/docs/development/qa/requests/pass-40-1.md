@@ -39,4 +39,4 @@ Earlier goals: none
 
 ## Recipes
 
-- temper/docs/development/qa/setups/waits-hello/
+- temper/crates/temper-qa-tool/setups/waits-hello/

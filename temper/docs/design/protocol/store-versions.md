@@ -16,14 +16,14 @@ This document holds the store's records and version changes, split from [`store.
   `temper-protocol-store-codec`, which depends on skein-lib and
   skein-codec alone (skein's `data/codec/README.md`, section 2), so that
   it compiles beside the forge's domain crates rather than after them.
-  It holds only the current version's code, `src/generated/store.rs`,
+  It holds the current schema and its generated records, `src/generated/store.rs`,
   module `v25`, re-exported at `temper-protocol-store`'s root under
   the same name. Registered values convert at read
   from stored layouts into that codec's layout
   (`floor.md`, 2); no older map codec or patch history is kept.
-  `temper-protocol-store` keeps the current schema, owner set and
-  translations. `temper-codecs-world`'s drift test compares generated
-  records with the codec crate's code. Tests build values, without
+  `temper-protocol-store` keeps the owner set, which takes its current
+  text from the codec crate, and the translations. Each crate's drift
+  test checks its own generated file. Tests build values, without
   family goldens or generated tests; skein's `every` pins the bytes
   (`skein/docs/design/data/codec/golden.md`, 1).
 - **Collections** are pieces or counted lists by jig's rule (jig's

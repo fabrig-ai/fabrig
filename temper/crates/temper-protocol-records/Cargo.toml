@@ -14,5 +14,10 @@ test = false
 skein-codec.workspace = true
 skein-lib.workspace = true
 
+[dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
+temper-test-env.workspace = true
+
 [lints]
 workspace = true

@@ -687,7 +687,7 @@ documents.
 | `TEMPER_E4_CAPTURE`, `TEMPER_E4_LIFE`, `TEMPER_E4_RESTART` | `temper-box`'s Forgejo-elsewhere support |
 | `TEMPER_FORGE_PARENT_HELPER` | `temper-box`'s startup suite |
 | `TEMPER_FORGEJO`, `TEMPER_FORGEJO_RUNNER` | `temper-box`'s owned-forge support, the checkout world's real delivery and the git transcripts tool; CI sets them |
-| `TEMPER_LIVE_ACCOUNT`, `TEMPER_LIVE_CLAUDE`, `TEMPER_LIVE_KEEP`, `TEMPER_LIVE_NOTICE`, `TEMPER_LIVE_STORE` | the live tier's stories and `temper/scripts/proof-live.sh` |
+| `TEMPER_LIVE_ACCOUNT`, `TEMPER_LIVE_CLAUDE`, `TEMPER_LIVE_KEEP`, `TEMPER_LIVE_NOTICE`, `TEMPER_LIVE_STORE` | the live tier's stories and `temper/bin/temper-box/proof-live.sh` |
 | `TEMPER_LIVE_GITHUB_FIXTURES`, `TEMPER_LIVE_GITHUB_KEEP`, `TEMPER_LIVE_GITHUB_OWNER` | the live GitHub story and `temper/scripts/proof-live-github.sh` |
 | `TEMPER_MANAGED_CLIENT`, `TEMPER_MANAGED_EVIDENCE`, `TEMPER_MANAGED_MODE`, `TEMPER_MANAGED_PERSON`, `TEMPER_MANAGED_PREFIX`, `TEMPER_MANAGED_SCRATCH`, `TEMPER_MANAGED_UPSTREAM` | the managed sitting's relay and fake client, which the sitting and `temper/scripts/proof-live-github-managed.py` set |
 | `TEMPER_RATE` | the forge protocol's rate suite |

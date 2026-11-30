@@ -5,7 +5,7 @@ extern crate alloc;
 
 /// The current view records schema text (skein/docs/design/data/codec/golden.md, section 1).
 #[expect(clippy::disallowed_macros, reason = "the codec exposes its owner's schema without the UI")]
-pub const SCHEMA: &str = include_str!("../../jig-client-view/schema/records-v1.schema");
+pub const SCHEMA: &str = include_str!("../schema/records-v1.schema");
 
 #[rustfmt::skip]
 #[path = "generated/records.rs"]

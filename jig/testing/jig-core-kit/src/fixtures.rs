@@ -475,7 +475,6 @@ pub fn chat_for(
     )
 }
 
-#[path = "../../../tests/core/src/fixtures/deadlines.rs"]
 pub mod deadlines;
 
 /// A lower-world story supplies the exact durable source it will grant later.

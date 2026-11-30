@@ -4,14 +4,10 @@
 #![forbid(unsafe_code)]
 extern crate alloc;
 
-/// The current family schema text (skein/docs/design/data/codec/golden.md, section 1).
-#[expect(clippy::disallowed_macros, reason = "the owner embeds its current schema text once")]
-pub const SCHEMA: &str = include_str!("../schema/moved-v1.schema");
-
 mod owner_set;
 pub use owner_set::JIG_SET;
 
-pub use jig_protocol_accounts_codec::v1;
+pub use jig_protocol_accounts_codec::{SCHEMA, v1};
 pub mod finishes;
 pub mod installation;
 pub mod keys;

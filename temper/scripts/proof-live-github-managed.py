@@ -369,7 +369,7 @@ class Sitting:
         return address
 
     def configure(self, git, web):
-        template = (self.root/'bin/temper-box/tests/fixtures/github/engine/temper.toml').read_text()
+        template = (self.root/'testing/temper-box-kit/fixtures/github/engine/temper.toml').read_text()
         for name, value in {'proc.forge.ready.address': self.api, 'proc.llm.ready.address': '127.0.0.1:9',
                             'story.clients': '127.0.0.1:' + str(self.port)}.items():
             template = template.replace('{' + name + '}', value)

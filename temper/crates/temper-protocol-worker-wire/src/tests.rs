@@ -1,5 +1,6 @@
 //! Domain bounds and identity field rules (protocol/channel.md, sections 6 and 8).
 mod application;
+mod drift;
 mod fixtures;
 mod reds;
 mod results;

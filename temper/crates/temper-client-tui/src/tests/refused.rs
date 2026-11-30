@@ -42,7 +42,8 @@ fn a_build_refused_replaces_every_page_without_bindings_or_a_tick() {
                 },
             );
             if family {
-                assert_ne!(root.client().link().not_served, []);
+                let empty: [u16; 0] = [];
+                assert_ne!(root.client().link().not_served, empty);
                 assert_ne!(root.client().link().state, Link::OutOfDate);
             } else {
                 assert_eq!(root.client().link().state, Link::OutOfDate);

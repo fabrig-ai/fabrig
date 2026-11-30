@@ -21,8 +21,7 @@ use skein_codec::{
 };
 use skein_lib::{Buffer, Queue, Reader, Token};
 
-// Verbatim from 13efa774615022299aea9ed57b2577df517494ad, under
-// jig/crates/jig-protocol-store/schema/ and smith/crates/smith-transcript/schema/.
+// Verbatim schema texts of the build at 13efa774615022299aea9ed57b2577df517494ad.
 pub(super) const CORE_SCHEMA: &str = include_str!("fixtures/dev-core-v6.schema");
 const TEXTS: [(&str, &str); 10] = [
     ("jig-store-component", include_str!("fixtures/dev-component-v3.schema")),
@@ -418,10 +417,10 @@ fn first_frame_commit(disk: &mut Disk) -> Store {
 fn the_first_commit_registers_only_binary_frame_layouts() {
     let mut disk = Disk::new(&[]);
     let mut store = first_frame_commit(&mut disk);
-    let core = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-core").expect("core family");
-    for (family, root, number, text) in
-        [("jig-store-core", "TurnRecord", 9, core.current), ("smith-transcript", "Turn", 0, smith_transcript::SCHEMA)]
-    {
+    for (family, root, number, text) in [
+        ("jig-store-core", "TurnRecord", 9, jig_protocol_store_core::SCHEMA),
+        ("smith-transcript", "Turn", 0, smith_transcript::SCHEMA),
+    ] {
         let [text, row] = fixtures::frame_layout(family, root, number, text);
         for op in [text, row] {
             let skein_kv::Op::Put { key, value } = op else { panic!("registry put") };

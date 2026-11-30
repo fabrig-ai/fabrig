@@ -137,7 +137,7 @@ fn finish_relay(relay: &mut Process, evidence: &Path) {
 }
 
 fn configure(root: &Path, api: SocketAddr, git: SocketAddr, upstream: SocketAddr, clients: SocketAddr) {
-    let fixtures = paths::package().join("tests/fixtures/github");
+    let fixtures = temper_box_kit::github::fixture();
     let mut template =
         fs::read_to_string(fixtures.join("engine").join(temper_config_shell::FILE)).expect("engine template");
     for (name, value) in [

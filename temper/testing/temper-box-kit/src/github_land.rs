@@ -24,8 +24,7 @@ pub fn restart() {
     let clock = Clock::new();
     let began = clock.now().now;
     let scratch = Scratch::new("github_land");
-    let directory = skein_scratch::paths::tree().join("bin/temper-box/tests/fixtures/github");
-    let mut description = cluster::Cluster::read_from(scratch.path(), &directory);
+    let mut description = cluster::Cluster::read_from(scratch.path(), &github::fixture());
     let [clients, workers] = super::free_addresses(&[]);
     description.bind("story.clients", &clients.to_string());
     description.prepare("forge");

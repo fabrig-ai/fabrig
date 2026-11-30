@@ -1,4 +1,5 @@
-//! Loaded golden deployments for the simulated world and shell command tests.
+//! Loaded golden deployments for the simulated world and shell command tests
+//! (temper/docs/design/protocol/floor.md, 5).
 mod frame_registry;
 pub mod log;
 
@@ -6,7 +7,7 @@ pub use frame_registry::frame_registry_commit;
 use std::{
     io::Write as _,
     os::unix::{ffi::OsStrExt, fs::PermissionsExt},
-    path::Path,
+    path::{Path, PathBuf},
 };
 use temper_shell::directories::Directories;
 
@@ -25,6 +26,12 @@ pub fn copy(source: &Path, target: &Path) {
     }
 }
 
+/// The kept deployment at the store floor.
+#[must_use]
+pub fn floor() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("floor")
+}
+
 #[must_use]
 pub fn deployment() -> (skein_scratch::Scratch, Directories) {
     let scratch = skein_scratch::Scratch::new_in(&skein_scratch::paths::target_tmp(), "upgrade-deployment");
@@ -35,7 +42,7 @@ pub fn deployment() -> (skein_scratch::Scratch, Directories) {
         std::fs::create_dir(directory).expect("tool directory");
         std::fs::set_permissions(directory, std::fs::Permissions::from_mode(0o700)).expect("private directory");
     }
-    let floor = skein_scratch::paths::tree().join("tests/one-process/golden/floor");
+    let floor = floor();
     let state = data.join("state");
     copy(&floor.join("state"), &state);
     // Git omits empty directories; the manifest keeps the deployment's transcripts root.

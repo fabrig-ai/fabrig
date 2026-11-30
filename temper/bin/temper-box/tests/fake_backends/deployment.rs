@@ -55,7 +55,7 @@ impl Place {
     }
 
     fn fixture(&self) {
-        let source = skein_scratch::paths::tree().join("docs/development/qa/setups/turn-landing");
+        let source = temper_qa_tool::setup("turn-landing");
         let target = self.setups.join("turn-landing");
         let mut pending = vec![(source, target.clone())];
         while let Some((source, target)) = pending.pop() {

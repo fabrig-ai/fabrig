@@ -366,6 +366,7 @@ default-filter = """
   | binary_id(=jig-ops-world::suite)
   | binary_id(=jig-people-world::suite)
   | binary_id(=jig-protocol-accounts-world::suite)
+  | binary_id(=jig-protocol-worker-wire::layouts)
   | binary_id(=jig-store-codecs-world::suite)
   | binary_id(=jig-store-world::frame_limits)
   | binary_id(=jig-store-world::suite)

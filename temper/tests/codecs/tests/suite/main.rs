@@ -9,7 +9,6 @@ mod fixture;
 mod protection;
 
 mod client_wire;
-mod drift;
 mod records;
 mod store_protection;
 mod store_queue;
