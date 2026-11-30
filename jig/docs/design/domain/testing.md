@@ -321,9 +321,11 @@ no application writes an arm for one:
   order; a resumed run continues past what its transcript holds; a run
   may wait for any message or for a delegated task's result. It ends with
   the kit's own report, a failure or a park, or with an outcome only the
-  application's protocol reads (a verdict, a change, the application's
-  parts), which the stand reads into the root's ending, the kit recording
-  the ending's evidence from that reading first.
+  application's protocol reads (a verdict, a change). The kit makes every
+  scripted run's typed ending itself, in its one worker loop; the
+  application's stand may add its parts to it (a pushed head, a typed
+  result) before the kit records the ending's evidence and the root takes
+  it. A story gives no ending of its own.
 - **What the engine asks its application to put together or render** for
   a host (`Peer::Hosting`) the kit observes, then gives to the
   application's protocol's stand, whose answer comes back as the root's
@@ -400,8 +402,9 @@ fakes; the kit answers jig's peers itself:
   configuration and the seed for every run and every rehearsal, never
   copied, since a fake's pending calls hold reply capabilities no copy
   may duplicate: they take the application's own outputs, decode a
-  scripted worker's opaque call and read its run's opaque outcome, with
-  the root's state read as its service reads it, render what the engine asks of its
+  scripted worker's opaque call and add the application's parts to a
+  scripted run's ending, with the root's state read as its service reads
+  it, render what the engine asks of its
   protocol, say what their systems say unasked, report what they saw,
   and keep it across a cold start.
 - **Its scenario's data:** its store's starting rows, its policy, its

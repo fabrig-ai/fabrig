@@ -80,13 +80,19 @@ pub enum Played<A: Application + ?Sized> {
   `Systems::hosting`. `Peer::Connector` is the root's own: an adapter gives
   it back as `Back`; the kit panics on one, naming the adapter's mistake.
 - A root that keeps the engine's resumption inside its own continuation
-  (temper's start resume) gives it as `Back`, its own event; the kit then
-  never gives it `Event::Resume`. `Application::event` may panic, naming
-  the variant, on an engine input the kit never gives that world
-  (`Resume`, `Hosting` and `Connector` there); a story needing one sends
-  the root's own event.
+  (temper's start resume) gives it as `Back`, its own event; root-owned
+  continuations and rendering stay on the root's own paths.
+- An engine input the root has no event for (temper's: the resume
+  token, `Hosting`, `Connector`, application inputs with no root
+  equivalent) goes through a narrow test-only route in the adapter's
+  `Application::event`, never a panic (the requester's ruling,
+  2026-11-30).
 - A root that answers the engine's switch itself where no generation is
   pending releases nothing then; one it releases is `Peer(Store(Switch))`.
+- `ops`'s root keeps its typed host outputs at its release boundary, for
+  conformance, so they reach `Application::peer` as `Peer::Host`;
+  production's release and wire stay unchanged (the requester's ruling,
+  2026-11-30).
 - An application whose world plays a party another way (`ops`'s joint
   world, a client over its bytes) gives that party's outputs as `Own`.
 
@@ -232,15 +238,22 @@ names no task type), and the kit translates:
   delegated task's result (the word's kind), not any message; on a
   resumed run, a result among the messages its start carries releases it.
 - **An outcome the application reads:** a step ending the run with
-  opaque bytes. The kit makes the typed `host::Ended` with those bytes as
-  the run answer's outcome and `end: None`, and gives it to the
-  application's stand:
+  opaque bytes (`ops`'s verdicts and results). The kit makes the typed
+  `host::Ended` with those bytes as the run answer's outcome and
+  `end: None`.
+- **The terminal is the kit's; the application adds its parts** (the
+  requester's ruling, 2026-11-30): every scripted run's terminal, of any
+  ending, is made by the kit's one scripted worker loop as a typed
+  `host::Ended`, then given to an optional hook of the application's
+  stand, which adds the application's parts (temper's: the forge fake's
+  pushed head, a typed `Change` result as `end`):
 
 ```rust
-// In Systems<A>:
-/// A scripted run's outcome, which the application's protocol reads.
-/// Its event carries the ending into the root; `end` is the protocol's
-/// reading of it, for the kit's evidence.
+// In Systems<A>, optional:
+/// Add the application's parts to a scripted run's terminal the kit made.
+/// Its event carries the terminal, with those parts, into the root; `end`
+/// and `invalid` are the terminal's as the root takes it, for the kit's
+/// evidence. Default: no parts, the terminal through `Application::event`.
 fn ended(&mut self, domain: &A::Domain, store: &A::Store, clock: Clock,
     channel: host::Channel, ended: Box<host::Ended>)
     -> Result<Reading<A>, Violation>;
@@ -253,7 +266,6 @@ pub struct Reading<A: Application + ?Sized> {
 ```
 
   The kit records the ending's evidence (its completion, its terminal
-  intents, from `end`) before the root steps `event`. `domain` is read
-  only: temper's protocol reads its root's state as its service does.
-  A world whose scripts give no outcome leaves `ended` to a default
-  answering a violation that names the application.
+  intents, from `end`) through its typed intake before the root steps
+  `event`. `domain` is read only: temper's protocol reads its root's
+  state as its service does. A story never gives a terminal itself.
