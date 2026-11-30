@@ -939,7 +939,6 @@ dependencies = [
  "jig-core-kit",
  "jig-domain-accounts",
  "jig-domain-authority",
- "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-link",
@@ -7180,8 +7179,10 @@ dependencies = [
  "temper-engine-domain-forge-change",
  "temper-engine-domain-room",
  "temper-engine-domain-store",
+ "temper-engine-domain-ways",
  "temper-engine-forge-world",
  "temper-protocol-member-message",
+ "temper-protocol-reaches",
  "temper-protocol-ways",
  "temper-protocol-worker-wire",
 ]

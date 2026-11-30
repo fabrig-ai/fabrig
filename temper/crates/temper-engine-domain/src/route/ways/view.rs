@@ -7,10 +7,10 @@ use jig_domain_people::Proposer;
 use skein_lib::{Decimal, Env, List, ReplyTo, bytes};
 use temper_engine_domain_forge::settings;
 
+use temper_engine_domain_translate::project_ways::{self, not_drawn};
+
 mod address;
-mod charter;
 mod roles;
-mod rule;
 use address::Address;
 
 #[derive(Hash, Debug)]
@@ -39,10 +39,25 @@ pub(crate) fn read(
         },
         Address::Charter { number, revision } => match old_revision(domain, revision) {
             Some(view) => view,
-            None => charter::draw(domain, project, party, number),
+            None => project_ways::charter_card(
+                domain.engine.core(),
+                &domain.forge,
+                domain.config.forge_connector,
+                project,
+                party,
+                number,
+            ),
         },
         Address::Roles => roles::draw(domain, project, party),
-        Address::Rule { kind, number } => rule::draw(domain, project, party, kind, number),
+        Address::Rule { kind, number } => project_ways::rule_card(
+            domain.engine.core(),
+            &domain.forge,
+            domain.config.forge_connector,
+            project,
+            party,
+            kind,
+            number,
+        ),
         Address::Proposal { proposer, number } => {
             let token = reply.into_token();
             let reply = ReplyTo::new(token);
@@ -215,28 +230,4 @@ fn deliver(env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, view: way
         &env.limits,
         crate::Delivery::ForgeRead { reply, answer: ForgeReadAnswer::View(Box::new(view)) },
     );
-}
-
-fn text(bytes: &[u8], limit: usize) -> Box<[u8]> {
-    let mut end = bytes.len().min(limit);
-    for _ in 0_u8..4 {
-        if end == bytes.len() || bytes.get(end).expect("clipped byte") & 0xc0 != 0x80 {
-            break;
-        }
-        end = end.saturating_sub(1);
-    }
-    bytes.get(..end).expect("bounded text").into()
-}
-
-fn fact(label: &[u8], value: &[u8]) -> ways::Fact {
-    ways::Fact { label: label.into(), value: ways::cut_on_word(value, ways::VALUE) }
-}
-fn not_drawn(parts: &[&[u8]]) -> ways::View {
-    let mut words = bytes::concat(parts);
-    for byte in &mut words {
-        if *byte == b'\n' || *byte == b'\r' {
-            *byte = b' ';
-        }
-    }
-    ways::View::NotDrawn(text(&words, 512))
 }

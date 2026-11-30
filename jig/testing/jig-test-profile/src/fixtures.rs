@@ -210,6 +210,22 @@ pub struct Goal {
 
 #[must_use]
 pub fn create_chat(creating: &Creating, project: u32, role: u32, words: Box<[u8]>) -> jig_domain_people::PartyIntent {
+    create_report_task(creating, project, role, words, true)
+}
+
+/// Create a judged report task instead of a conversation.
+#[must_use]
+pub fn create_report(creating: &Creating, project: u32, role: u32, words: Box<[u8]>) -> jig_domain_people::PartyIntent {
+    create_report_task(creating, project, role, words, false)
+}
+
+fn create_report_task(
+    creating: &Creating,
+    project: u32,
+    role: u32,
+    words: Box<[u8]>,
+    conversation: bool,
+) -> jig_domain_people::PartyIntent {
     let role =
         creating.roles.get(&(project, role)).or_else(|| creating.roles.get(&(project, 0))).expect("fixture role");
     let mut member = people_member(&[], 0);
@@ -221,7 +237,7 @@ pub fn create_chat(creating: &Creating, project: u32, role: u32, words: Box<[u8]
     member.budget = people::Budget::AsAllowed { cap: None };
     member.flags = people::Flags {
         ended_by: people::EndedBy::Result,
-        conversation: true,
+        conversation,
         listed: false,
         retention: people::Retention::Kept,
     };

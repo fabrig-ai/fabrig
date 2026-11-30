@@ -74,13 +74,7 @@ fn start_report(world: &mut World<Test, Joint>, party: usize, words: &[u8]) {
     let creating = peers.creating.as_ref().expect("creating authority");
     let role = u32::try_from(party).expect("fixture role");
     let sign_in = peers.parties[party].sign_in.expect("signed-in role");
-    let mut intent = jig_test_profile::fixtures::create_chat(creating, 1, role, words.into());
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        intent.ops.get_mut(0)
-    else {
-        unreachable!("one report task")
-    };
-    batch[0].flags.conversation = false;
+    let intent = jig_test_profile::fixtures::create_report(creating, 1, role, words.into());
     driver.send(now, clock(now), jig_core_kit::fixtures::party_ask(9800, sign_in, 1, intent));
 }
 

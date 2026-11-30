@@ -850,20 +850,29 @@ fn a_milestones_later_goal_does_not_take_start_overrides() {
 #[test]
 fn priority_is_refused_for_an_untracked_start_and_used_for_a_tracked_start() {
     const START_PRIORITY: u32 = 7;
-    let mut world = sharing_method(unadopted());
     let task_rows =
         |world: &World| world.store.rows.keys().filter(|key| matches!(key, Key::Core(core::Key::Tasks(_)))).count();
-    let before = task_rows(&world);
-    let mut request = call(Command::Chat, Some(b"talk"));
-    request.values.priority = Some(START_PRIORITY);
-    let answer = start(&mut world, 151, request);
-    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
-    assert_eq!(
-        words.as_ref(),
-        b"--priority: `talk`, the start of way `talk`, isn't tracked; only tracked work has a priority"
+    let assert_untracked = |mut world: World, mut request: StartWork, expected: &[u8]| {
+        let before = task_rows(&world);
+        request.values.priority = Some(START_PRIORITY);
+        let answer = start(&mut world, 151, request);
+        let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
+        assert_eq!(words.as_ref(), expected);
+        assert_eq!(task_rows(&world), before);
+        world.close();
+    };
+    assert_untracked(
+        self::world(),
+        call(Command::Chat, None),
+        b"--priority: the chat isn't tracked; only tracked work has a priority",
     );
-    assert_eq!(task_rows(&world), before);
+    assert_untracked(
+        method_world(unadopted(), super::temper_dir::METHOD),
+        call(Command::Goal, Some(b"pair")),
+        b"--priority: `plan`, the start of way `pair`, isn't tracked; only tracked work has a priority",
+    );
 
+    let mut world = sharing_method(unadopted());
     let task = start_sharing_change(&mut world, 152, b"Use the flag", Some(START_PRIORITY));
     let row = recorded_change(&mut world, task);
     assert_eq!(row.way_policy.expect("recorded change's way").priority, Some(START_PRIORITY));
