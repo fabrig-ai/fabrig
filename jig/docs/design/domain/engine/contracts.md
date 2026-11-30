@@ -137,7 +137,58 @@ pub enum In { /* Hello, Up, Call, Ask, Ended, Mismatch, Lost */ Guides { run: To
 | accounts (25619) | `In::Account` and `Peer::Account` |
 | hosting (25620) | section 4's `Assemble`, `Hosting::Act`, `Read`, `Decided`, `Subscribe`, `host::In::Guides`, `Timer::Answers`, and the test root's scripted run text as a host's pieces |
 | connectors (25621) | peers.md, 5's first point: `Marked`, `EffectStart`, `ProjectionSettled`, `Waits`, `WakeProcedure`, `Notice` as `In::Connector` |
-| connector operations | peers.md, 5's second point, its cases written here when it is cut |
+| holds and topics | section 7's `resources` and `topics` cases |
+| controls and makes | section 7's `procedures` cases and `RequestRefused` |
+| parts and adoptions | section 7's `requests` and `lifecycle` cases |
 | pass-through gone | `In::Core`, `Out::Core` and the rest of the old vocabulary into `jig-domain-core` (peers.md, 7), after every other |
 
 Each change moves every root, protocol layer, kit and test that makes or reads what it moves, and leaves the rest to the change that owns it.
+
+## 7. A connector's operations on jig's tasks
+
+What temper's forge and `ops`'s observability make in their roots today as the core's children's events or the core's own (peers.md, 5), as `Up` cases of `jig-domain-contract`. A case's engine handling makes exactly today's event from it and routes it where that event went, through the same entrance, its stopping gate and deletion advance included, so its checks, replies and outputs are today's. `In::new_work` gives each the class today's event has. `reply` is the `ReplyTo` the root gives today (an internal one, a raw number or a reserved flight's), carried whole.
+
+```rust
+// jig-domain-contract: resources
+pub enum Up { /* today's */
+    Hold { task: u64, why: ops::Hold, source: Option<Box<ops::HoldSource>> },  // tasks Hold (none) or HoldFrom (some); new
+    Retained { task: u64, root: u64, holding: Holding },                       // tasks Retained; finishing
+    Writer { reply: ReplyTo, task: u64, resource: Name, entry: u64 },          // tasks EffectInFlight; finishing
+    WriterFreed { resource: Name, entry: u64 },                                // tasks EffectSettled; finishing
+}
+// jig-domain-contract: topics
+pub enum Up { /* today's */
+    Subscribe { reply: ReplyTo, task: u64, subscription: Subscription },       // tasks SubscribeTopic; new
+    Unsubscribe { reply: ReplyTo, task: u64, subscription: u64 },              // tasks Unsubscribe; new
+}
+// jig-domain-contract: procedures
+pub enum Up { /* today's */
+    Control { reply: ReplyTo, by: ops::Party, control: Control },             // new
+    Make { reply: ReplyTo, reads_project: bool, maker: Option<u64>,
+           places: Box<[DependencyPlace]>, creator: ops::Party, batch: Box<[ops::New]> },  // tasks Make; new
+    Repair(Box<Repair>),                                                       // core ConnectorRepair; finishing
+}
+pub enum Control {
+    Cancel(ops::Cancel),                                                       // tasks Cancel
+    Fail(Fail),                                                                // tasks Fail
+    Release(Release),                                                          // tasks Release
+    Compound { project: u32, operations: List<Operation>, period: u64, pool_budget: u64, period_budget: u64 },  // tasks Compound
+}
+pub struct Repair { pub seed: RepairSeed, pub executor: ops::Executor, pub spec: ops::Spec,
+                    pub contract: ops::Contract, pub holdings: Box<[Holding]> }
+// jig-domain-contract: requests
+pub enum Up { /* today's */ Part { request: Token, intent: PartyIntent } }   // core ApplicationPart; finishing
+// jig-domain-contract: lifecycle
+pub enum Up { /* today's */
+    Decided { request: Token, outcome: ops::party::Outcome },                  // people Decided, answering Ask::Adopt; finishing
+    Collaborators { project: u32, collaborators: Box<[Collaborator]> },        // people Seed; new
+}
+// jig-domain-core-vocabulary: engine::application
+pub enum Out { /* section 3's */ RequestRefused { request: Token, problem: ops::Problem } }  // N, Now::RequestRefused
+```
+
+- **Types moved down:** the tasks child's `Subscription`, `Fail`, `Release`, `DependencyPlace` and `Operation` (with the `Move` it holds), and the people child's `Seed` (as `Collaborator`), `IdentityKey` and `PartyIntent`, move into the contract module above, and each child re-exports them under its own names, as the operations moved (`../operations.md`, 6). A name the contract already uses for something else takes another, said in the change's report.
+- **`RepairSeed`** moves from `jig-domain-core-vocabulary`'s `effects::connector` into `procedures`, its opens carried as the contract's own values (a period's open and a pool's carve, today's `OpenPeriod` and `CarvePool` fields), from which the engine makes the tasks child's events; `RepairSeed::{goal, delegate}` and the core's `repair_seed`, `procedure_seed` and `pool_seed` keep their meaning.
+- **`Now::RequestRefused`** is the application's: its root made the request for the connector it translates, and routes the refusal as today.
+- **Where a root steps the engine inline** and reads the core back in the same step (temper's holds, limit holds, findings' subscriptions, an effect's writer), it steps it inline with the connector's input instead, so what it reads back is today's.
+- ops's `Tasks(SubscribeTopic)` for its observability connector's `WatchInterest` is `topics::Up::Subscribe` by that connector's number.
