@@ -407,12 +407,12 @@ fn the_clusters_documents_check_as_their_shapes() {
                 )
                 .unwrap_or_else(|| {
                     panic!(
-                        "testing/temper-box-kit/fixtures/cluster/{process}/temper.toml: workers[0].graces stop_bound overflows"
+                        "testing/temper-box-kit/fixtures/cluster/{process}/{FILE}: workers[0].graces stop_bound overflows"
                     )
                 });
                 assert!(
                     stop < skein_lib::Duration::from_millis(support::cluster::fleet_grace_ms()),
-                    "testing/temper-box-kit/fixtures/cluster/{process}/temper.toml: workers[0].graces stop_bound must be below engine/temper.toml: engine.limits.overrides.fleet.grace_ms"
+                    "testing/temper-box-kit/fixtures/cluster/{process}/{FILE}: workers[0].graces stop_bound must be below engine/{FILE}: engine.limits.overrides.fleet.grace_ms"
                 );
             }
             Shape::Standalone => panic!("cluster members are separate"),
