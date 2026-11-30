@@ -257,6 +257,8 @@ pub(crate) fn git_done(domain: &mut Domain, env: &Env<Limits>, owner: Token, don
             return git_failed(domain, env, owner, fault, diagnostic.output());
         }
         Done::ParentUnreachable { .. }
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Looked { .. }
         | Done::IsAncestor { .. }

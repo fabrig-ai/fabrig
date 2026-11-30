@@ -31,6 +31,7 @@ impl Plan {
             | State::PullFor { .. }
             | State::Pulls { .. }
             | State::Status { .. }
+            | State::Ref { .. }
             | State::Branch { .. }
             | State::ProtectionBranch { .. }
             | State::Protection
@@ -209,6 +210,10 @@ impl Plan {
                 listed(document)?;
                 api::Answer::Item { item, comments: rows.into_boxed(), more }
             }
+            State::Ref { tip, .. } => {
+                listed(document)?;
+                api::Answer::Commit(tip.ok_or(api::Error::Missing)?)
+            }
             State::Branches { rows, .. } => {
                 listed(document)?;
                 api::Answer::Branches(rows.into_boxed())
@@ -327,6 +332,7 @@ fn check_repository(state: &State, document: &d::Document, expected: u32) -> Res
         | State::PullFor { .. }
         | State::Pulls { .. }
         | State::Status { .. }
+        | State::Ref { .. }
         | State::Branch { .. }
         | State::ProtectionBranch { .. }
         | State::Protection

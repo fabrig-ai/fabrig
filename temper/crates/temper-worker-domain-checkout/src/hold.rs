@@ -142,6 +142,7 @@ mod candidate;
 mod catch_up;
 mod design;
 mod detail;
+mod documents;
 mod head;
 mod offer;
 pub(crate) mod pre_merge;
@@ -241,6 +242,7 @@ impl Hold {
 
 /// What a hold holds in every state.
 #[derive(Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "workspace reuse, recovery and kept-file decisions are independent")]
 struct Holding {
     /// The client's token, echoed on every record back to it.
     client: Token,
@@ -258,6 +260,8 @@ struct Holding {
     arrived: Time,
     admitted: Time,
     stores: Box<[crate::cache::Borrowed]>,
+    documents: Option<Box<documents::Held>>,
+    reuse: bool,
     /// The spec's repositories, in its order.
     repositories: Box<[Repository]>,
     /// Where each repository checked out so far stands, in the same order.
@@ -349,6 +353,7 @@ enum State {
 /// place in the spec.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum PrepareStep {
+    Documents,
     Unkeep,
     Mark,
     Marked,
@@ -517,6 +522,7 @@ struct Push {
     message: Message,
     /// What came of each repository so far, in the spec's order.
     landings: List<Landing>,
+    documents: Option<Box<crate::documents::Saved>>,
 }
 
 /// Where a push goes: each writable repository's push branch, or its
@@ -538,6 +544,7 @@ fn unchecked_head(to: &To) -> bool {
 /// The operation or dependency answer a pushing hold waits for.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 enum PushStep {
+    Documents(documents::Step),
     Offer {
         repository: u32,
         step: offer::Step,
@@ -626,9 +633,9 @@ pub(crate) fn prepare(
         refuse_prepare(&mut domain.facts, client, Refusal::Invalid, out);
         return;
     }
-    let Spec { key, rerun, repositories } = spec;
+    let Spec { key, rerun, repositories, documents } = spec;
     let crate::cache::Granted { workspace, cached, stores, token: disk, kept } =
-        match domain.cache.hold(key.clone(), &repositories) {
+        match domain.cache.hold(key.clone(), &repositories, documents.as_deref()) {
             Ok(holding) => holding,
             Err(refusal) => {
                 refuse_prepare(&mut domain.facts, client, refusal, out);
@@ -658,6 +665,8 @@ pub(crate) fn prepare(
         arrived: env.now,
         admitted: env.now,
         stores,
+        documents: if let Some(item) = documents { Some(Box::new(documents::Held::new(item))) } else { None },
+        reuse: false,
         repositories,
         tips,
         conflicts,
@@ -699,7 +708,12 @@ fn admit(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, cached: Cached, o
     } else {
         match cached {
             Cached::Reused | Cached::Kept => {
-                prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Fetch { repository: 0 }, env, out)
+                hold.holding.reuse = true;
+                if hold.holding.documents.is_some() {
+                    stores_step(&hold.holding, &mut domain.cache, id, 0, false, env, out)
+                } else {
+                    prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Fetch { repository: 0 }, env, out)
+                }
             }
             Cached::Looking | Cached::Rebuilt | Cached::Evicted | Cached::New => {
                 stores_step(&hold.holding, &mut domain.cache, id, 0, cached == Cached::Looking, env, out)
@@ -766,7 +780,12 @@ fn start(domain: &mut Domain, env: &Env<Limits>, hold: Token, to: To, message: M
     let state = mem::replace(&mut hold.state, State::Closed);
     hold.state = match state {
         State::Ready if hold.cut => {
-            let push = Push { to, message, landings: List::with_capacity(count(hold.holding.repositories.len())) };
+            let push = Push {
+                to,
+                message,
+                landings: List::with_capacity(count(hold.holding.repositories.len())),
+                documents: None,
+            };
             end_push(&hold.holding, push, Asked::Abort, out)
         }
         State::Ready => begin(&hold.holding, id, to, message, env, out),
@@ -836,6 +855,9 @@ pub(crate) fn push_admission(
     let mark = out.len();
     let was_active = active(&hold.state) || hold.holding.recovering;
     hold.state = match mem::replace(&mut hold.state, State::Closed) {
+        State::Pushing { push, step: PushStep::Documents(step @ documents::Step::Admit { .. }), asked } => {
+            documents::answer(&hold.holding, id, push, step, asked, answer, env, out)
+        }
         State::Pushing { push, step: PushStep::AdmitPush { target, commit, expected }, asked } => {
             let holding = &hold.holding;
             let repository = target.repository();
@@ -896,10 +918,46 @@ pub(crate) fn push_admission(
     admissions(domain, env, out);
 }
 
+pub(crate) fn documents_told(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    hold: Token,
+    answer: Result<(), Box<[u8]>>,
+    out: &mut Queue<Request>,
+) {
+    let Some(id) = addressed(&domain.holds, hold) else { return };
+    let entry = domain.holds.get_mut(id).expect("addressed hold");
+    let mark = out.len();
+    entry.state = match mem::replace(&mut entry.state, State::Closed) {
+        State::Pushing { push, step: PushStep::Documents(documents::Step::Tell { files }), asked } => {
+            documents::told(&mut entry.holding, id, push, files, asked, answer, env, out)
+        }
+        other @ (State::Queued { .. }
+        | State::Preparing { .. }
+        | State::Waiting { .. }
+        | State::Ready
+        | State::Reds(_)
+        | State::Unprepared
+        | State::Pushing { .. }
+        | State::Keeping { .. }
+        | State::Closed) => other,
+    };
+    saved_or_recover(entry, &mut domain.cache, id, Asked::Nothing, env, out, mark);
+    conclude(domain, env, id, false, out, mark);
+}
+
 fn waiting_for_answer(step: &PushStep) -> bool {
     match step {
-        PushStep::Dependency { .. } | PushStep::AdmitPush { .. } => true,
-        PushStep::ReadPush { .. }
+        PushStep::Dependency { .. }
+        | PushStep::AdmitPush { .. }
+        | PushStep::Documents(documents::Step::Admit { .. } | documents::Step::Tell { .. }) => true,
+        PushStep::Documents(
+            documents::Step::Scan
+            | documents::Step::Commit { .. }
+            | documents::Step::Push { .. }
+            | documents::Step::Verify { .. },
+        )
+        | PushStep::ReadPush { .. }
         | PushStep::CatchUp { .. }
         | PushStep::Prefix { .. }
         | PushStep::VerifyPrefix { .. }
@@ -1001,8 +1059,11 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, hold: Token, now: Asked, out: &mu
         }
         State::Pushing { push, step, asked } => {
             let asked = outranking(asked, now);
-            if waiting_for_answer(&step) {
-                if let PushStep::AdmitPush { .. } = step {
+            if let PushStep::Documents(documents::Step::Tell { .. }) = step {
+                // A push, once attempted, must be told even while its hold is winding down.
+                State::Pushing { push, step, asked }
+            } else if waiting_for_answer(&step) {
+                if let PushStep::AdmitPush { .. } | PushStep::Documents(documents::Step::Admit { .. }) = step {
                     out.push(Request::WithdrawAdmission { client: hold.holding.client });
                 }
                 end_push(&hold.holding, push, asked, out)
@@ -1134,6 +1195,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 | PrepareStep::Candidate { .. }
                 | PrepareStep::Head { .. }
                 | PrepareStep::Look { .. }
+                | PrepareStep::Documents
                 | PrepareStep::Make
                 | PrepareStep::Clone { .. }
                 | PrepareStep::Fetch { .. }
@@ -1318,6 +1380,7 @@ fn sent(facts: &mut Facts, cache: &mut Cache, holding: &Holding, out: &Queue<Req
             Request::DependencyLanded { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
+            | Request::TellDocuments { .. }
             | Request::Held { .. }
             | Request::Results { .. }
             | Request::PreMerge { .. }
@@ -1341,7 +1404,7 @@ fn sent(facts: &mut Facts, cache: &mut Cache, holding: &Holding, out: &Queue<Req
 
 fn pushed_fact(client: Token, to: Target, outcome: &Outcome) -> Fact {
     match outcome {
-        Outcome::Pushed { landings } => Fact::Pushed { client, to, tally: tally(landings) },
+        Outcome::Pushed { landings, .. } => Fact::Pushed { client, to, tally: tally(landings) },
         Outcome::Refused { refusal } => Fact::Refused { client, refusal: *refusal },
     }
 }
@@ -1353,7 +1416,12 @@ fn ending(done: &Done) -> Ending {
         Done::Looked { holds } => Ending::Looked { holds: *holds },
         Done::IsAncestor { contains } => Ending::IsAncestor { contains: *contains },
         Done::Brings { brings } => Ending::Brings { brings: *brings },
-        Done::Results { .. } | Done::Message { .. } | Done::FinishHook { .. } | Done::Succeeded => Ending::Succeeded,
+        Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
+        | Done::Results { .. }
+        | Done::Message { .. }
+        | Done::FinishHook { .. }
+        | Done::Succeeded => Ending::Succeeded,
         Done::Fetched { commit } => Ending::Fetched { commit: *commit },
         Done::Committed { commit } | Done::Replayed { commit } => Ending::Committed { commit: *commit },
         Done::Unchanged => Ending::Unchanged,
@@ -1432,7 +1500,9 @@ fn bounded_done(done: Done, limits: &Limits, state: &State) -> Done {
                 Done::Failed { fault: Fault::Broken }
             }
         }
-        other @ (Done::Results { .. }
+        other @ (Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
+        | Done::Results { .. }
         | Done::Succeeded
         | Done::Fetched { .. }
         | Done::Committed { .. }
@@ -1484,6 +1554,9 @@ fn follow(holds: &mut Slab<Hold>, cache: &mut Cache, id: Id<Hold>) {
     reason = "the preparation transition table handles every terminal workspace outcome together"
 )]
 fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: Done, limits: &Limits) -> Next {
+    if step == PrepareStep::Documents {
+        return documents::prepared(holding, done);
+    }
     if step == PrepareStep::Mark {
         return Next::Step(PrepareStep::Marked);
     }
@@ -1508,6 +1581,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         | Done::Unchanged
         | Done::Exists
         | Done::Rejected
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
@@ -1520,8 +1595,9 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         | Done::Merged
         | Done::Conflicted { .. } => {}
     }
-    let last = count(holding.repositories.len()).checked_sub(1).expect("a spec names a repository");
+    let last = count(holding.repositories.len()).saturating_sub(1);
     match step {
+        PrepareStep::Documents => unreachable!("documents have their own preparation terminal"),
         PrepareStep::Unkeep => {
             if done != Done::Succeeded {
                 return Next::Failed(Failure::Transient);
@@ -1554,6 +1630,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 | Done::Unchanged
                 | Done::Exists
                 | Done::Rejected
+                | Done::DocumentFiles { .. }
+                | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::ParentUnreachable { .. }
@@ -1600,7 +1678,9 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         PrepareStep::Store { repository, look } => match done {
             Done::Succeeded => Next::Stores { from: after(repository), look },
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
-            Done::Results { .. }
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
@@ -1619,7 +1699,9 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         },
         PrepareStep::Look { repository } => match done {
             Done::ParentUnreachable { .. } => unreachable!("a look has no snapshot"),
-            Done::Results { .. } | Done::Paths { .. } => unreachable!("a look has its own terminals"),
+            Done::DocumentFiles { .. } | Done::InvalidDocuments(_) | Done::Results { .. } | Done::Paths { .. } => {
+                unreachable!("a look has its own terminals")
+            }
             Done::Looked { holds: true } if repository < last => {
                 Next::Step(PrepareStep::Look { repository: after(repository) })
             }
@@ -1644,6 +1726,10 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Conflicted { .. } => unreachable!("io ends a look with its own terminals"),
         },
         PrepareStep::Make => match done {
+            Done::Succeeded if holding.repositories.is_empty() => {
+                cache.cloned(holding.workspace, &holding.repositories, &holding.stores);
+                Next::Ready { pack_from: 0 }
+            }
             Done::Succeeded => Next::Step(PrepareStep::Clone { repository: 0 }),
             Done::Failed { fault: _ } | Done::FailedWithOutput { .. } => Next::Failed(Failure::Transient),
             Done::Fetched { .. }
@@ -1651,6 +1737,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1677,6 +1765,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1705,6 +1795,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1733,6 +1825,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1759,6 +1853,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1782,6 +1878,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Committed { .. }
             | Done::Unchanged
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1807,6 +1905,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1829,6 +1929,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             }),
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::Succeeded
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1853,6 +1955,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             }),
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::Fetched { .. }
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1875,6 +1979,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             }
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::Fetched { .. }
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1899,7 +2005,9 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 AfterPin::Replaced { pushed } => after_replaced_pin(holding, repository, ours, pushed),
             },
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
-            Done::Results { .. }
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
@@ -1925,6 +2033,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             }
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::Succeeded
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -1973,6 +2083,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2016,6 +2128,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2032,6 +2146,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             Done::Succeeded => fetched_merge_base(holding, repository, ours, base, head),
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::Fetched { .. }
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2056,6 +2172,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2098,6 +2216,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Committed { .. }
             | Done::Unchanged
             | Done::Exists
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2126,6 +2246,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Exists
             | Done::Rejected
             | Done::Merged
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2152,6 +2274,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Exists
             | Done::Rejected
             | Done::Merged
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2176,6 +2300,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2202,6 +2328,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2221,6 +2349,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2241,6 +2371,8 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -2263,6 +2395,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
         | PrepareStep::Head { .. }
         | PrepareStep::Store { .. }
         | PrepareStep::Look { .. }
+        | PrepareStep::Documents
         | PrepareStep::Make
         | PrepareStep::Clone { .. }
         | PrepareStep::Fetch { .. }
@@ -2350,6 +2483,7 @@ fn remember_fetch(holding: &mut Holding, step: PrepareStep, commit: Commit) {
         | PrepareStep::Head { .. }
         | PrepareStep::Store { .. }
         | PrepareStep::Look { .. }
+        | PrepareStep::Documents
         | PrepareStep::Make
         | PrepareStep::Clone { .. }
         | PrepareStep::AdmitCreate { .. }
@@ -2671,6 +2805,11 @@ fn prepare_next(
             }
             Next::Stores { from, look } => stores_step(holding, cache, id, from, look, env, out),
             Next::Ready { pack_from } => {
+                if let Some(documents) = &holding.documents
+                    && !documents.prepared
+                {
+                    return prepare_step(holding, cache, id, PrepareStep::Documents, env, out);
+                }
                 if let Some(step) = next_pack(holding, cache, pack_from) {
                     return prepare_step(holding, cache, id, step, env, out);
                 }
@@ -2722,6 +2861,7 @@ fn prepare_step(
 ) -> State {
     let workspace = holding.disk;
     let op = match step {
+        PrepareStep::Documents => documents::prepare(holding),
         PrepareStep::Unkeep => Op::Keep { workspace, mark: None },
         PrepareStep::Mark => Op::Keep { workspace, mark: held_mark(holding, env) },
         PrepareStep::Marked => unreachable!("completed mark has no operation"),
@@ -2762,14 +2902,20 @@ fn prepare_step(
         }
         PrepareStep::Store { repository, .. } => {
             let store = borrowed(holding, repository);
-            let spec = nth(holding, repository);
+            let (remote, identity, account, git) =
+                if let Some(spec) = holding.repositories.get(skein_lib::usize_of(repository)) {
+                    (&spec.remote, spec.identity, spec.account, &spec.git)
+                } else {
+                    let item = &holding.documents.as_deref().expect("documents store").item;
+                    (&item.remote, item.identity, item.account, &item.git)
+                };
             Op::Store {
                 store: store.token,
                 aside: store.aside,
-                remote: spec.remote.clone(),
-                identity: spec.identity,
-                account: spec.account,
-                git: spec.git.clone(),
+                remote: remote.clone(),
+                identity,
+                account,
+                git: git.clone(),
             }
         }
         PrepareStep::Make => {
@@ -2984,7 +3130,7 @@ fn begin(
         return State::Ready;
     }
     let landings = List::with_capacity(count(holding.repositories.len()));
-    push_from(holding, id, Push { to, message, landings }, 0, env, out)
+    documents::begin(holding, id, Push { to, message, landings, documents: None }, env, out)
 }
 
 /// Pushing, from the repository at `from`: commits the next writable one, a
@@ -3057,7 +3203,12 @@ fn push_from(
         );
         return State::Pushing { push, step: PushStep::Commit { repository }, asked: Asked::Nothing };
     }
-    answer(holding.client, &push.to, Outcome::Pushed { landings: push.landings.into_boxed() }, out);
+    answer(
+        holding.client,
+        &push.to,
+        Outcome::Pushed { landings: push.landings.into_boxed(), documents: push.documents },
+        out,
+    );
     State::Ready
 }
 
@@ -3076,6 +3227,7 @@ fn pushed(
     out: &mut Queue<Request>,
 ) -> State {
     let (repository, landing) = match step {
+        PushStep::Documents(step) => return documents::pushed(holding, id, push, step, asked, done, env, out),
         PushStep::Dependency { .. } | PushStep::AdmitPush { .. } => {
             unreachable!("an application answer has no IO terminal")
         }
@@ -3199,6 +3351,8 @@ fn pushed(
                 | Done::Exists
                 | Done::Rejected
                 | Done::Merged
+                | Done::DocumentFiles { .. }
+                | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::ParentUnreachable { .. }
@@ -3277,6 +3431,8 @@ fn committed(holding: &mut Holding, repository: u32, done: Done, to: &To) -> Res
         | Done::Fetched { .. }
         | Done::Exists
         | Done::Rejected
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::Looked { .. }
@@ -3397,6 +3553,8 @@ fn pushed_to(holding: &mut Holding, to: &To, repository: u32, done: Done) -> Res
         Done::Fetched { .. }
         | Done::Committed { .. }
         | Done::Unchanged
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
@@ -3460,6 +3618,8 @@ fn verified(holding: &mut Holding, to: &To, repository: u32, done: Done, failure
         | Done::Unchanged
         | Done::Exists
         | Done::Rejected
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
@@ -3512,7 +3672,12 @@ fn end_push(holding: &Holding, mut push: Push, asked: Asked, out: &mut Queue<Req
     for _ in push.landings.len()..count(holding.repositories.len()) {
         push.landings.push(Landing::Aborted).expect("room for each repository's landing");
     }
-    answer(holding.client, &push.to, Outcome::Pushed { landings: push.landings.into_boxed() }, out);
+    answer(
+        holding.client,
+        &push.to,
+        Outcome::Pushed { landings: push.landings.into_boxed(), documents: push.documents },
+        out,
+    );
     match asked {
         Asked::Abort => State::Ready,
         Asked::Release => released(holding.client, out),
@@ -3574,6 +3739,8 @@ const fn damages(done: &Done) -> bool {
         | Done::Unchanged
         | Done::Exists
         | Done::Rejected
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
@@ -3611,6 +3778,8 @@ fn failed_landing(done: Done) -> Landing {
         | Done::Unchanged
         | Done::Exists
         | Done::Rejected
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::Looked { .. }
@@ -3659,7 +3828,13 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
     let Ok(repositories) = u32::try_from(spec.repositories.len()) else {
         return false;
     };
-    if !named(&spec.key, limits) || !(1..=limits.repositories).contains(&repositories) {
+    if !named(&spec.key, limits)
+        || repositories > limits.repositories
+        || (repositories == 0 && spec.documents.is_none())
+    {
+        return false;
+    }
+    if !documents_fit(spec, limits) {
         return false;
     }
     for (place, repository) in spec.repositories.iter().enumerate() {
@@ -3737,6 +3912,25 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
         }
         for earlier in spec.repositories.iter().take(place) {
             if earlier.name == repository.name {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn documents_fit(spec: &Spec, limits: &Limits) -> bool {
+    if let Some(item) = &spec.documents {
+        if !named(&item.name, limits)
+            || !component(&item.name)
+            || !named(&item.remote, limits)
+            || !named(&item.reference, limits)
+            || !crate::documents::valid_reference(&item.reference)
+        {
+            return false;
+        }
+        for repo in &spec.repositories {
+            if repo.name == item.name {
                 return false;
             }
         }
@@ -3873,7 +4067,13 @@ fn stores_step(
             Claim::Waiting => return State::Waiting { repository, look },
         }
     }
-    let step = if look { PrepareStep::Look { repository: 0 } } else { PrepareStep::Make };
+    let step = if holding.reuse {
+        if holding.repositories.is_empty() { PrepareStep::Documents } else { PrepareStep::Fetch { repository: 0 } }
+    } else if look {
+        PrepareStep::Look { repository: 0 }
+    } else {
+        PrepareStep::Make
+    };
     prepare_step(holding, cache, id, step, env, out)
 }
 
@@ -3908,7 +4108,7 @@ pub(crate) fn reds(
 /// Keep only a completed save: each unchanged repository names its start.
 fn saved_repositories(holding: &Holding, outcome: &Outcome) -> Option<Box<[crate::git::KeptRepository]>> {
     let landings = match outcome {
-        Outcome::Pushed { landings } => landings,
+        Outcome::Pushed { landings, .. } => landings,
         Outcome::Refused { .. } => return None,
     };
     let mut repositories = List::with_capacity(count(holding.repositories.len()));
@@ -4037,6 +4237,7 @@ fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Re
             | Request::DependencyLanded { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
+            | Request::TellDocuments { .. }
             | Request::Results { .. }
             | Request::PreMerge { .. }
             | Request::PreMergeNote { .. }

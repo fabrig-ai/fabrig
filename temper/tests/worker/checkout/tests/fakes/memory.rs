@@ -83,7 +83,12 @@ fn full_spec(limits: &Limits, n: u32) -> Spec {
             push: Some(bytes(limits.name_bytes)),
         });
     }
-    Spec { rerun: None, key: name(limits.name_bytes, n), repositories: repositories.into_boxed_slice() }
+    Spec {
+        documents: None,
+        rerun: None,
+        key: name(limits.name_bytes, n),
+        repositories: repositories.into_boxed_slice(),
+    }
 }
 
 fn message(limits: &Limits) -> Message {
@@ -119,7 +124,10 @@ impl Fill {
         let mut asked = Vec::new();
         while let Some(request) = self.out.pop() {
             asked.push(match request {
-                Request::DependencyLanded { .. } | Request::AdmitPush { .. } | Request::WithdrawAdmission { .. } => {
+                Request::DependencyLanded { .. }
+                | Request::AdmitPush { .. }
+                | Request::WithdrawAdmission { .. }
+                | Request::TellDocuments { .. } => {
                     panic!("this fixture starts on one branch")
                 }
                 Request::Results { .. } | Request::ResultsEnd { .. } => panic!("this memory scenario has no checks"),

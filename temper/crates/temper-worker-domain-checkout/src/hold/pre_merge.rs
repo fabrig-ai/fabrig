@@ -110,6 +110,8 @@ pub(super) fn git_done(holding: &Holding, repository: u32, phase: Phase, done: D
         | Done::Unchanged
         | Done::Exists
         | Done::Rejected
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }

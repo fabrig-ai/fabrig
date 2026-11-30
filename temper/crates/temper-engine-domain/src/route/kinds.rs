@@ -602,6 +602,11 @@ pub(super) fn read(
     query: crate::ForgeRead,
 ) {
     use jig_domain_core::reads::Answer;
+    if let crate::ForgeRead::Documents { task, query } = query {
+        let admission = super::documents_read::Admission { sign_in, scope, task, query };
+        super::documents_read::start(domain, env, decision, reply, admission);
+        return;
+    }
     let why = read_refusal(domain, env, sign_in, scope, &query);
     if why.is_none()
         && let crate::ForgeRead::RevisionSetting { .. } = query
@@ -619,6 +624,7 @@ pub(super) fn read(
                 super::ways::view::read(domain, env, decision, reply, sign_in, project, address);
                 return;
             }
+            crate::ForgeRead::Documents { .. } => unreachable!("documents reads apply task visibility"),
             crate::ForgeRead::Copy { .. }
             | crate::ForgeRead::Limits { .. }
             | crate::ForgeRead::LimitHolds { .. }
@@ -638,6 +644,7 @@ pub(super) fn read(
                 crate::ForgeRead::Copy { task } => {
                     crate::ForgeReadAnswer::Copy(super::copy_read::read(domain, env, sign_in, scope, task))
                 }
+                crate::ForgeRead::Documents { .. } => unreachable!("documents reads have their own answer"),
                 crate::ForgeRead::History(_) => unreachable!("history reads have their own answer"),
                 crate::ForgeRead::View { .. } => unreachable!("view reads have their own answer"),
                 crate::ForgeRead::Ways { project } => {
@@ -716,7 +723,9 @@ fn read_refusal(
         Some(party) => {
             let permitted = match scope {
                 ApplicationScope::Deployment => match query {
-                    crate::ForgeRead::Copy { .. } => unreachable!("copy reads apply task visibility"),
+                    crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => {
+                        unreachable!("work reads apply task visibility")
+                    }
                     crate::ForgeRead::History(query) => read_role(domain, party, query.project).is_some(),
                     crate::ForgeRead::View { project, .. }
                     | crate::ForgeRead::Finding { project, .. }
@@ -735,7 +744,9 @@ fn read_refusal(
                 },
                 ApplicationScope::Project(project) => {
                     let own_kind = match query {
-                        crate::ForgeRead::Copy { .. } => unreachable!("copy reads apply task visibility"),
+                        crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => {
+                            unreachable!("work reads apply task visibility")
+                        }
                         crate::ForgeRead::History(query) => query.project == project,
                         crate::ForgeRead::View { project: requested, .. }
                         | crate::ForgeRead::Finding { project: requested, .. }
@@ -865,6 +876,10 @@ pub(super) fn revision_answer(
 ) {
     let token = reply.into_token();
     let reply = skein_lib::ReplyTo::new(token);
+    if let Some(admission) = domain.documents_admitting.remove(&token) {
+        super::documents_read::admitted(domain, env, decision, reply, admission, answer);
+        return;
+    }
     if domain.view_reads.contains_key(&token) {
         super::ways::view::answered(domain, env, decision, reply, answer);
         return;

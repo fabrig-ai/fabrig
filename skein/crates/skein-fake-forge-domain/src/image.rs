@@ -9,6 +9,7 @@ mod codec;
 mod fields;
 mod job_state;
 mod operations;
+mod refs;
 mod repositories;
 mod validate;
 
@@ -147,6 +148,7 @@ impl Domain {
         if commit_cancellations {
             get_commit_cancellations(&mut input, &mut domain, limits)?;
         }
+        refs::get(&mut input, &mut domain, limits)?;
         require(input.is_empty(), "trailing bytes")?;
         for index in 0..domain.repositories.len() {
             let (id, _) = domain.repositories.iter().nth(skein_lib::usize_of(index)).expect("retained repository");
@@ -216,6 +218,7 @@ fn put(out: &mut Sink, domain: &Domain) {
         }
     }
     put_commit_cancellations(out, domain);
+    refs::put(out, domain);
 }
 fn get_commit_cancellations(
     input: &mut Reader<'_>,
@@ -301,7 +304,7 @@ fn get_object(input: &mut Reader<'_>, limits: &crate::Limits) -> Result<Object, 
         bytes(input, limits.title_bytes.saturating_add(limits.body_bytes).saturating_add(2), "commit message")?;
     let author = fields::get_optional_signature(input, limits)?;
     let committer = fields::get_optional_signature(input, limits)?;
-    Ok(Object { parent, merge_parent, tree, message, author, committer })
+    Ok(Object { parent, merge_parent, tree, message, author, committer, time: 0 })
 }
 fn put_alarm(out: &mut Sink, domain: &Domain, alarm: Alarm) {
     match alarm {

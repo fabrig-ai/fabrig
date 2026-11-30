@@ -250,9 +250,14 @@ fn the_recorded_range_keeps_commit_messages_and_parents() {
     assert_eq!(decoded.document, Ok(Document::Compare(skein_forge::forgejo::document::Compare { total_commits: 3 })));
     // The recorded wire order is newest first: each row's parent is the next row.
     let mut expected = skein_lib::List::with_capacity(COMMITS);
-    for (id, parent, message) in [(4, 11, b"file-2.txt\n"), (11, 8, b"file-1.txt\n"), (8, 6, b"file-0.txt\n")] {
+    for (id, parent, message, time) in [
+        (4, 11, b"file-2.txt\n", 1_577_817_006),
+        (11, 8, b"file-1.txt\n", 1_577_817_011),
+        (8, 6, b"file-0.txt\n", 1_577_817_011),
+    ] {
         expected
             .push(Row::CommitMessage(CommitMessage {
+                time,
                 id: forgejo::sha(id),
                 parents: Box::new([forgejo::sha(parent)]),
                 message: Box::from(message.as_slice()),

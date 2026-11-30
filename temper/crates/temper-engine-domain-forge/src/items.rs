@@ -28,6 +28,41 @@ impl Domain {
                 || self.goal_branch_read_waiting(row.repository, &row.base))
     }
 
+    /// Select the project's home identity and the work's settled documents head.
+    #[must_use]
+    pub fn documents_item(
+        &self,
+        home: &crate::Repository,
+        work: u64,
+        reference: Box<[u8]>,
+        name: Box<[u8]>,
+        writable: bool,
+    ) -> Option<crate::workspace::DocumentsItem> {
+        let provider = home.provider;
+        let start = match self.documents(work) {
+            Some(row) if row.repository == provider && row.reference == reference => row.head,
+            Some(_) | None => None,
+        };
+        if !writable && start.is_none() {
+            return None;
+        }
+        let identity = match self.records.get(&provider.forge) {
+            Some(record) => u32::from(record.number),
+            None => *self.identities.get(&provider.forge)?,
+        };
+        Some(crate::workspace::DocumentsItem {
+            tag: crate::tag(provider.forge, provider.repository),
+            name,
+            provider,
+            owner: home.owner.clone(),
+            repository: home.name.clone(),
+            identity,
+            reference,
+            start,
+            writable,
+        })
+    }
+
     /// One landing job's repository and new writable branch (temper/docs/design/domain/worker/jobs.md).
     #[must_use]
     pub fn prepare_item(

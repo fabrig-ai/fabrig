@@ -54,6 +54,7 @@ pub enum Route {
     CombinedStatus,
     Reviews,
     ReviewComments,
+    Ref,
     Branch,
     Branches,
     Protection,
@@ -65,6 +66,7 @@ pub enum Route {
     Artifacts,
     ArtifactZip,
     Commits,
+    History,
     Contents,
     Raw,
     Tree,
@@ -135,6 +137,7 @@ impl Route {
             | Self::CombinedStatus
             | Self::Reviews
             | Self::ReviewComments
+            | Self::Ref
             | Self::Branch
             | Self::Branches
             | Self::Protection
@@ -145,6 +148,7 @@ impl Route {
             | Self::Artifacts
             | Self::ArtifactZip
             | Self::Commits
+            | Self::History
             | Self::Compare
             | Self::Contents
             | Self::Raw
@@ -218,6 +222,7 @@ pub fn route(request: &Request) -> Route {
         Request::CombinedStatus { .. } => Route::CombinedStatus,
         Request::Reviews { .. } => Route::Reviews,
         Request::ReviewComments { .. } => Route::ReviewComments,
+        Request::Ref { .. } => Route::Ref,
         Request::Branch { .. } => Route::Branch,
         Request::Branches { .. } => Route::Branches,
         Request::Protection { .. } => Route::Protection,
@@ -227,6 +232,7 @@ pub fn route(request: &Request) -> Route {
         Request::PullFiles { .. } => Route::PullFiles,
         Request::Artifacts { .. } => Route::Artifacts,
         Request::ArtifactZip { .. } => Route::ArtifactZip,
+        Request::History { .. } => Route::History,
         Request::Commits { .. } | Request::Compare { files: false, .. } => Route::Commits,
         Request::Compare { files: true, .. } => Route::Compare,
         Request::Contents { .. } => Route::Contents,

@@ -111,6 +111,7 @@ mod delegates;
 mod branch_reads;
 #[path = "forge_routes/change_tool.rs"]
 pub(super) mod change_tool;
+mod document_reads;
 mod read_contracts;
 
 #[path = "forge_routes/light_rules.rs"]
@@ -213,6 +214,7 @@ pub(super) mod goal_landing;
 mod goal_plan_close;
 #[path = "forge_routes/prepared_landing.rs"]
 mod prepared_landing;
+mod work_documents;
 
 #[path = "forge_routes/goal_landing_held.rs"]
 mod goal_landing_held;
@@ -4264,6 +4266,7 @@ fn a_tracked_goals_changes_install_their_landing_topic_alone_without_agent_calls
             cancel_delegates: false,
         },
         engine::Parts {
+            documents: None,
             copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed {

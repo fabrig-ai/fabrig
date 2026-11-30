@@ -111,7 +111,7 @@ fn unknown_closer_checks_double_their_wait_to_poll_max_and_known_resets() {
             let commits: Box<[_]> = if contained {
                 Box::new([])
             } else {
-                Box::new([CommitMessage { id: fixtures::HEAD, parents: Box::new([]), message: Box::new([]) }])
+                Box::new([CommitMessage { time: 0, id: fixtures::HEAD, parents: Box::new([]), message: Box::new([]) }])
             };
             fixtures::answer_next(&mut d, Ok(Answer::Commits { commits, more: false }));
             assert_eq!(
@@ -390,7 +390,12 @@ fn not_contained(d: &mut Domain, step: u64) {
     fixtures::answer_next(
         d,
         Ok(Answer::Commits {
-            commits: Box::new([CommitMessage { id: fixtures::HEAD, parents: Box::new([]), message: Box::new([]) }]),
+            commits: Box::new([CommitMessage {
+                time: 0,
+                id: fixtures::HEAD,
+                parents: Box::new([]),
+                message: Box::new([]),
+            }]),
             more: false,
         }),
     );

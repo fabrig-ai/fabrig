@@ -723,6 +723,7 @@ fn a_failed_early_producer_waits_and_the_next_merges_the_landing_tip() {
             cancel_delegates: false,
         },
         engine::Parts {
+            documents: None,
             copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed {

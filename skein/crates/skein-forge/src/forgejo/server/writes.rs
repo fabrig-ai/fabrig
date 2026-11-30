@@ -542,6 +542,7 @@ impl BodyDecoder {
                 | Request::CombinedStatus { .. }
                 | Request::Reviews { .. }
                 | Request::ReviewComments { .. }
+                | Request::Ref { .. }
                 | Request::Branch { .. }
                 | Request::Branches { .. }
                 | Request::Protection { .. }
@@ -554,6 +555,7 @@ impl BodyDecoder {
                 | Request::Artifacts { .. }
                 | Request::ArtifactZip { .. }
                 | Request::Commits { .. }
+                | Request::History { .. }
                 | Request::Raw { .. }
                 | Request::Tree { .. }
                 | Request::WorkflowRuns { .. }
@@ -763,6 +765,7 @@ impl BodyDecoder {
             | Request::CombinedStatus { .. }
             | Request::Reviews { .. }
             | Request::ReviewComments { .. }
+            | Request::Ref { .. }
             | Request::Branch { .. }
             | Request::Branches { .. }
             | Request::Protection { .. }
@@ -774,6 +777,7 @@ impl BodyDecoder {
             | Request::Artifacts { .. }
             | Request::ArtifactZip { .. }
             | Request::Commits { .. }
+            | Request::History { .. }
             | Request::Contents { .. }
             | Request::Raw { .. }
             | Request::Tree { .. }
@@ -835,6 +839,7 @@ impl BodyDecoder {
             | Request::CombinedStatus { .. }
             | Request::Reviews { .. }
             | Request::ReviewComments { .. }
+            | Request::Ref { .. }
             | Request::Branch { .. }
             | Request::Branches { .. }
             | Request::Protection { .. }
@@ -846,6 +851,7 @@ impl BodyDecoder {
             | Request::Artifacts { .. }
             | Request::ArtifactZip { .. }
             | Request::Commits { .. }
+            | Request::History { .. }
             | Request::Contents { .. }
             | Request::Raw { .. }
             | Request::Tree { .. }

@@ -105,15 +105,56 @@ pub enum Change {
 /// Retained fields; action details with identical hints are discarded except on pulls and CI.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Delivery {
-    Issue { repository: u64, number: u64, body: Body },
-    Comment { repository: u64, number: u64, body: Body },
-    Pull { repository: u64, number: u64, action: Pull },
-    Review { repository: u64, number: u64, body: Body },
-    Remark { repository: u64, number: u64 },
-    Push { repository: u64, branch: Box<[u8]>, after: api::Commit, deleted: bool, sender: u64 },
-    Ref { repository: u64, branch: Box<[u8]>, created: bool },
-    Ci { repository: u64, commit: api::Commit, event: Ci },
-    Installation { installation: u64, account: Account, change: Change },
+    Issue {
+        repository: u64,
+        number: u64,
+        body: Body,
+    },
+    Comment {
+        repository: u64,
+        number: u64,
+        body: Body,
+    },
+    Pull {
+        repository: u64,
+        number: u64,
+        action: Pull,
+    },
+    Review {
+        repository: u64,
+        number: u64,
+        body: Body,
+    },
+    Remark {
+        repository: u64,
+        number: u64,
+    },
+    Push {
+        repository: u64,
+        branch: Box<[u8]>,
+        after: api::Commit,
+        deleted: bool,
+        sender: u64,
+    },
+    Ref {
+        repository: u64,
+        branch: Box<[u8]>,
+        created: bool,
+    },
+    Ci {
+        repository: u64,
+        commit: api::Commit,
+        event: Ci,
+    },
+    Installation {
+        installation: u64,
+        account: Account,
+        change: Change,
+    },
+    /// A non-branch, non-tag push: report it without making a hint.
+    IgnoredPush {
+        repository: u64,
+    },
     Other,
 }
 /// The key belongs to the retained body; an oversized repository never hints.
@@ -137,7 +178,7 @@ pub fn hint(forge: u16, word: &[u8], delivery: &Delivery) -> Option<api::Hint> {
         }
         Delivery::Ref { repository, branch, .. } => (*repository, api::Change::Branch(bytes::copy_of(branch)), None),
         Delivery::Ci { repository, commit, .. } => (*repository, api::Change::Commit(*commit), None),
-        Delivery::Installation { .. } | Delivery::Other => return None,
+        Delivery::Installation { .. } | Delivery::IgnoredPush { .. } | Delivery::Other => return None,
     };
     let key = match body {
         Some(Body::Kept(text)) => marker::decode(word, text),

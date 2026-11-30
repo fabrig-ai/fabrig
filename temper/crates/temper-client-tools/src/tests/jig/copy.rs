@@ -26,6 +26,7 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
         saved: Some(w::CopySaved { at: AT, outcome }),
         conflicts: List::from_boxed(Box::new([b"src/button.rs".as_slice().into()])),
         offer: Some(w::StandingOffer {
+            documents: Some([0x75; 32]),
             number: OFFER,
             commit: head,
             title: b"Add the export button".as_slice().into(),
@@ -47,11 +48,15 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
 }
 
 fn page(copy: Option<&w::CopyAnswer>) -> Readout {
-    let record = match copy {
-        Some(copy) => Some(encode_copy(copy)),
-        None => None,
-    };
-    Readout::Family { family: wire::FORGE, record }
+    match copy {
+        Some(copy) => details(Some(copy.clone()), None),
+        None => Readout::Family { family: wire::FORGE, record: None },
+    }
+}
+
+fn details(copy: Option<w::CopyAnswer>, documents: Option<w::DocumentsSummary>) -> Readout {
+    let value = w::TaskDetailsAnswer { copy, documents };
+    Readout::Family { family: wire::FORGE, record: Some(value.encode(&w::CEILINGS).unwrap()) }
 }
 
 fn encode_copy(copy: &w::CopyAnswer) -> Box<[u8]> {
@@ -59,7 +64,7 @@ fn encode_copy(copy: &w::CopyAnswer) -> Box<[u8]> {
 }
 
 fn copy_page(outcome: w::CopySaveOutcome) -> Readout {
-    page(Some(&copy_record(outcome)))
+    details(Some(copy_record(outcome)), None)
 }
 
 fn task_show(page: Readout, json: bool) -> f::Harness {
@@ -75,7 +80,7 @@ fn task_show(page: Readout, json: bool) -> f::Harness {
 
 fn serve_copy(root: &mut f::Harness, call: u32, task: c::Task, page: Readout) {
     let scope = c::Scope::Project(task.project);
-    let request = w::Reading { read: w::Read::Copy(w::CopyRead { task: task.chip.task }) };
+    let request = w::Reading { read: w::Read::TaskDetails(w::TaskDetailsRead { task: task.chip.task }) };
     assert!(!root.family_reads.contains_key(&call), "wait for the readable task");
     root.serve(call, f::task_result(task));
     let (_, Readable::Family { scope: read_scope, record, .. }) = &root.family_reads[&call] else {
@@ -94,11 +99,12 @@ fn task_show_appends_copy_exits_and_standing_offers() {
     let printed = root.answer(root.next).expect("one joined answer");
     let lines = "copy: temper/7/p7 at 1a2b3c4 on 9f8e7d6, saved 10:02\n\
         exit: land (landing), Land it\n  Use the queue.\n  takes: diff\n\
-        offer 2 for land: 1a2b3c4 \"Add the export button\", 1 save after it, Land this? It lands after CI, once up to date.\n\
+        offer 2 for land: 1a2b3c4 \"Add the export button\", 1 save after it, Land this? It lands after CI, once up to date.; documents: 7575757575757575757575757575757575757575757575757575757575757575\n\
         change: task 31, landing\n\
         asks: task 31 hold 3: 2 checks failed at 1a2b3c4: task 7 repairs it\n\
         conflicts: src/button.rs\n\
-        state: asks you\n";
+        state: asks you\n\
+        documents: none\n";
     assert_eq!(printed.status, 0);
     let document = printed.stdout.strip_suffix(lines.as_bytes()).expect("copy follows the task document");
     f::check_golden("task_goal_waiting", document);
@@ -117,10 +123,10 @@ fn task_show_names_the_time_of_a_failed_save_and_preserves_the_original_without_
         .is_some()
     );
 
-    let mut root = task_show(Readout::Family { family: wire::FORGE, record: None }, false);
+    let mut root = task_show(details(None, None), false);
     let printed = root.answer(root.next).expect("one unchanged task answer");
     assert_eq!(printed.status, 0);
-    f::check_golden("task_goal_waiting", &printed.stdout);
+    f::check_golden("task_goal_waiting", printed.stdout.strip_suffix(b"documents: none\n").unwrap());
 }
 
 #[test]
@@ -135,6 +141,33 @@ fn task_show_json_joins_exits_and_offers_to_the_task() {
         br#""title":"Add the export button","saves_after":1,"prompt":"Land this? It lands after CI, once up to date.""#,
     ] {
         assert!(skein_lib::bytes::find(&printed.stdout, fragment).is_some(), "{printed:?}");
+    }
+}
+
+#[test]
+fn task_show_adds_the_settled_documents_summary() {
+    let head = [0x4a; 32];
+    let summary = w::DocumentsSummary {
+        reference: b"refs/temper/temper/41/d41".as_slice().into(),
+        head: Some(head),
+        saved: Some(w::CopySaved { at: AT, outcome: w::CopySaveOutcome::Moved }),
+    };
+    for json in [false, true] {
+        let mut root = task_show(details(None, Some(summary.clone())), json);
+        let printed = root.answer(root.next).expect("goal's documents");
+        assert_eq!(printed.status, 0);
+        let prefix = if json {
+            br#""documents":{"ref":"refs/temper/temper/41/d41","head":""#.as_slice()
+        } else {
+            b"documents: refs/temper/temper/41/d41 at ".as_slice()
+        };
+        let suffix = if json {
+            br#"","saved":{"at":36120000000000,"outcome":"moved"}}"#.as_slice()
+        } else {
+            b", last save moved at 1970-01-01T10:02:00Z\n".as_slice()
+        };
+        let words = skein_lib::bytes::concat(&[prefix, &crate::documents::commit(&head), suffix]);
+        assert!(skein_lib::bytes::find(&printed.stdout, &words).is_some(), "{printed:?}");
     }
 }
 
@@ -182,7 +215,12 @@ fn deliver_copy(root: &mut f::Harness, copy: Option<&w::CopyAnswer>) {
 fn parked_copy_read(copy: Option<&w::CopyAnswer>) -> Box<[u8]> {
     let (mut root, call) = f::read_call(f::TASK_CALL);
     serve_copy(&mut root, call, f::parked_task(), page(copy));
-    root.answer(call).expect("ordinary task show").stdout
+    let ordinary = root.answer(call).expect("ordinary task show").stdout;
+    // The Copy watch supplies the copy but not a documents summary.
+    match copy {
+        Some(_) => ordinary.strip_suffix(b"documents: none\n").expect("documents follow the copy").into(),
+        None => ordinary,
+    }
 }
 
 #[test]

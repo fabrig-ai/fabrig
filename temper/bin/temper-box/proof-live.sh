@@ -13,13 +13,14 @@ if [ "${1-}" = rung-b0-offline ]; then
 fi
 case ${1-} in
     '') test_name=a_real_model_answers_a_chat_and_pushes_a_small_change ;;
+    documents-refs) test_name=documents_refs_on_owned_forgejo ;;
     forge-land) test_name=a_person_asks_chatgpt_to_land_a_change_on_the_owned_forge ;;
     rung-b0) test_name=rung_b0_a_person_agrees_a_plan_before_the_change_lands ;;
     forge-land-claude-key) test_name=a_person_asks_claude_on_an_api_key_to_land_a_change_on_the_owned_forge ;;
     forge-land-claude) test_name=a_person_asks_claude_code_to_land_a_change_on_the_owned_forge ;;
-    *) printf '%s\n' 'usage: bin/temper-box/proof-live.sh [forge-land|forge-land-claude|forge-land-claude-key|rung-b0]' >&2; exit 2 ;;
+    *) printf '%s\n' 'usage: bin/temper-box/proof-live.sh [forge-land|forge-land-claude|forge-land-claude-key|rung-b0|documents-refs]' >&2; exit 2 ;;
 esac
-[ "$#" -le 1 ] || { printf '%s\n' 'usage: bin/temper-box/proof-live.sh [forge-land|forge-land-claude|forge-land-claude-key|rung-b0]' >&2; exit 2; }
+[ "$#" -le 1 ] || { printf '%s\n' 'usage: bin/temper-box/proof-live.sh [forge-land|forge-land-claude|forge-land-claude-key|rung-b0|documents-refs]' >&2; exit 2; }
 # Resolve paths even when the last name (a fresh story's store) is absent.
 resolved() {
     python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1"

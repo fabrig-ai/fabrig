@@ -371,9 +371,15 @@ const MERGE: api::Commit = {
 };
 fn range_values() -> [api::CommitMessage; 3] {
     [
-        api::CommitMessage { id: BASE, parents: Box::new([]), message: Box::from(*b"first\n\nTrailer: first\n") },
-        api::CommitMessage { id: HEAD, parents: Box::new([BASE]), message: Box::from(*b"second\n") },
         api::CommitMessage {
+            time: 9,
+            id: BASE,
+            parents: Box::new([]),
+            message: Box::from(*b"first\n\nTrailer: first\n"),
+        },
+        api::CommitMessage { time: 12, id: HEAD, parents: Box::new([BASE]), message: Box::from(*b"second\n") },
+        api::CommitMessage {
+            time: 13,
             id: MERGE,
             parents: Box::new([HEAD, BASE]),
             message: Box::from(*b"merge\n\nTrailer: merged\n"),
@@ -430,11 +436,13 @@ fn commits_reverse_before_paging_and_keep_merge_parents() {
 const RANGE_COMMITS: u32 = 24;
 const RANGE_PAGE: u32 = 8;
 const LONG_RANGE_BOUNDS: Bounds = Bounds { page_size: RANGE_PAGE, rows: RANGE_PAGE, ..BOUNDS };
-// The 24 wire rows, each under 150 bytes except for the merge's extra parent.
-const LONG_RANGE_DOCUMENT_BYTES: u32 = 4096;
+// The 24 wire rows include their RFC 3339 dates and the merge's extra parent.
+const LONG_RANGE_DOCUMENT_BYTES: u32 = 5120;
 const RANGE_MESSAGE: &[u8] = b"commit\n";
+// A native commit slot includes the eight-byte committer time.
+const NATIVE_COMMIT_BYTES: u32 = 72;
 // Eight native commit slots, nine parents and eight whole messages.
-const NEWEST_PAGE_BYTES: u32 = 8 * 64 + 9 * 32 + 8 * 7;
+const NEWEST_PAGE_BYTES: u32 = 8 * NATIVE_COMMIT_BYTES + 9 * 32 + 8 * 7;
 
 fn long_range_id(ordinal: u32) -> api::Commit {
     let mut id = [0; 32];
@@ -446,7 +454,7 @@ fn long_range_value(ordinal: u32) -> api::CommitMessage {
     let parent = if ordinal == 1 { BASE } else { long_range_id(ordinal.saturating_sub(1)) };
     let parents: Box<[api::Commit]> =
         if ordinal == RANGE_COMMITS { Box::new([BASE, parent]) } else { Box::new([parent]) };
-    api::CommitMessage { id: long_range_id(ordinal), parents, message: Box::from(RANGE_MESSAGE) }
+    api::CommitMessage { time: 0, id: long_range_id(ordinal), parents, message: Box::from(RANGE_MESSAGE) }
 }
 
 fn long_range_limits() -> crate::forgejo::limits::Limits {
@@ -467,7 +475,7 @@ fn wire_commit(value: api::CommitMessage) -> d::CommitMessage {
     for id in &value.parents {
         parents.push(wire_id(*id)).expect("fixture parents");
     }
-    d::CommitMessage { id: wire_id(value.id), parents: parents.into_boxed(), message: value.message }
+    d::CommitMessage { time: value.time, id: wire_id(value.id), parents: parents.into_boxed(), message: value.message }
 }
 
 fn long_range_document() -> Box<[u8]> {
@@ -563,7 +571,7 @@ fn the_two_commit_passes_must_agree_on_the_total() {
 #[test]
 fn later_commit_pages_skip_both_sides_of_their_window() {
     // Only the middle wire row fits the decoder's message bound. The count follows the rows.
-    const DOCUMENT: &[u8] = br#"{"commits":[{"sha":"0200000000000000000000000000000000000000","parents":[],"commit":{"message":"newer message past the body cap"}},{"sha":"0100000000000000000000000000000000000000","parents":[{"sha":"0300000000000000000000000000000000000000"}],"commit":{"message":"second\n"}},{"sha":"0300000000000000000000000000000000000000","parents":[],"commit":{"message":"older message past the body cap"}}],"total_commits":3,"files":[]}"#;
+    const DOCUMENT: &[u8] = br#"{"commits":[{"sha":"0200000000000000000000000000000000000000","parents":[],"commit":{"message":"newer message past the body cap"}},{"sha":"0100000000000000000000000000000000000000","parents":[{"sha":"0300000000000000000000000000000000000000"}],"commit":{"message":"second\n","committer":{"date":"1970-01-01T00:00:12Z"}}},{"sha":"0300000000000000000000000000000000000000","parents":[],"commit":{"message":"older message past the body cap"}}],"total_commits":3,"files":[]}"#;
     let [_, middle, _] = range_values();
     let bounds = Bounds { page_size: 1, ..BOUNDS };
     let mut run =
@@ -574,11 +582,11 @@ fn later_commit_pages_skip_both_sides_of_their_window() {
     );
 }
 // Three native commit slots, three parent ids, and these whole messages.
-const RANGE_BYTES: u32 = 192 + 96 + 22 + 7 + 23;
+const RANGE_BYTES: u32 = 3 * NATIVE_COMMIT_BYTES + 96 + 22 + 7 + 23;
 // Two native slots, second's parent, and first and second's whole messages.
-const OLDEST_TWO_BYTES: u32 = 128 + 32 + 22 + 7;
+const OLDEST_TWO_BYTES: u32 = 2 * NATIVE_COMMIT_BYTES + 32 + 22 + 7;
 // First's native slot and whole message, with no parents.
-const OLDEST_BYTES: u32 = 64 + 22;
+const OLDEST_BYTES: u32 = NATIVE_COMMIT_BYTES + 22;
 #[test]
 fn a_range_past_the_answer_keeps_its_oldest_commits() {
     let oldest_page = || {
@@ -637,4 +645,36 @@ fn a_range_past_the_answer_keeps_its_oldest_commits() {
             assert_eq!(read_commit_page(&mut run, count, &document), expected);
         },
     );
+}
+
+#[test]
+fn forgejo_history_keeps_newest_first_and_marks_a_full_page() {
+    let [first, second, merge] = range_values();
+    let pages: [(u32, Box<[api::CommitMessage]>, bool, &str); 2] = [
+        (
+            1,
+            Box::new([merge, second]),
+            true,
+            "GET /api/v1/repos/fixture/specimen/commits?sha=0200000000000000000000000000000000000000&page=1&limit=2&stat=false&verification=false&files=false",
+        ),
+        (
+            2,
+            Box::new([first]),
+            false,
+            "GET /api/v1/repos/fixture/specimen/commits?sha=0200000000000000000000000000000000000000&page=2&limit=2&stat=false&verification=false&files=false",
+        ),
+    ];
+    for (page, rows, more, target) in pages {
+        let mut run = Run::with_limits(range_limits(), BOUNDS, Op::Read(Read::History { head: MERGE, page }));
+        let Step::Send(_) = run.begin() else { panic!("history request") };
+        run.assert_sent(&[target]);
+        let mut wire = List::with_capacity(2);
+        for row in &rows {
+            wire.push(wire_commit(row.clone())).unwrap();
+        }
+        assert_eq!(
+            run.answer(200, &server_answer(&server::Answer::History(wire.into_boxed()))),
+            Step::Done(Ok(Answer::Commits { commits: rows, more }))
+        );
+    }
 }

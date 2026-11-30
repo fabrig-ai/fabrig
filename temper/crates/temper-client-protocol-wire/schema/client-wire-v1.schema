@@ -392,7 +392,10 @@ record OfferedWay { name: text 32 = "" command: option Command = none headline: 
 versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] ignored: list 8 text 480 = [] }
 
 record CopyRead { task: u64 }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead }
+record TaskDetailsRead { task: u64 }
+record DocumentsShowRead { task: u64 at: option bytes 64 = none }
+record DocumentsVersionsRead { task: u64 page: u32 = 1 }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
@@ -402,10 +405,23 @@ record CopySaved { at: u64 outcome: CopySaveOutcome }
 enum ExitKind { landing, delegate }
 enum ExitTake { diff, branch, words, documents }
 record ChatExit { name: text 32 kind: ExitKind headline: text 120 line: option text 480 takes: list 4 ExitTake }
-record StandingOffer { number: u32 commit: fixed 32 title: text 240 saves_after: u32 prompt was waits: option text 1024 way: option text 32 = none }
+record StandingOffer { number: u32 commit: fixed 32 title: text 240 saves_after: u32 prompt was waits: option text 1024 way: option text 32 = none documents: option fixed 32 = none }
 record CopyChange { task: u64 state: text 16 }
 record CopyAsk { task: u64 revision: u64 words: text 1024 }
 versioned record CopyAnswer { branch: bytes 1024 head: fixed 32 base: fixed 32 saved: option CopySaved conflicts: list 64 bytes 4096 offer: option StandingOffer change: option CopyChange asks: list 2 CopyAsk state: CopyState exits: list 64 ChatExit = [] }
+
+# temper/docs/design/domain/documents/README.md, 8.
+record DocumentsSummary { reference: bytes 1024 head: option fixed 32 = none saved: option CopySaved = none }
+versioned record TaskDetailsAnswer { copy: option CopyAnswer = none documents: option DocumentsSummary = none }
+record LinkedDocument { name: bytes 128 bytes: bytes 65536 link: bytes 12288 }
+record DocumentsVersion { commit: fixed 32 kept: bool = false files: list 32 LinkedDocument = [] }
+record DocumentsCommit { commit: fixed 32 time: u64 subject: bytes 16384 }
+record DocumentsVersionsPage { commits: list 50 DocumentsCommit = [] more: bool = false }
+record DocumentsRefusal { words: bytes 1024 }
+enum DocumentsShown { version: DocumentsVersion, refused: DocumentsRefusal }
+enum DocumentsListed { page: DocumentsVersionsPage, refused: DocumentsRefusal }
+versioned record DocumentsShowAnswer { result: DocumentsShown }
+versioned record DocumentsVersionsAnswer { result: DocumentsListed }
 
 # temper/docs/design/client/forge/records.md: no playground is no record.
 enum PlaygroundState { starting, running, resetting }

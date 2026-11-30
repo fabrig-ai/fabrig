@@ -122,18 +122,70 @@ pub fn name(target: &[u8]) -> Option<Result<Name, Unrouted>> {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Call {
-    Clone { repository: Box<[u8]> },
-    Fetch { repository: Box<[u8]>, want: api::Want },
-    Create { repository: Box<[u8]>, branch: Box<[u8]>, commit: u64 },
-    Push { repository: Box<[u8]>, branch: Box<[u8]>, commit: u64, expected: Option<u64> },
-    PushWithLease { repository: Box<[u8]>, branch: Box<[u8]>, commit: u64, expected: u64 },
-    Branch { repository: Box<[u8]>, branch: Box<[u8]> },
-    Objects { commits: Box<[u64]> },
-    Commit { parent: u64, tree: Box<[api::File]>, message: Box<[u8]> },
-    Merge { parent: u64, merge_parent: u64, tree: Box<[api::File]>, message: Box<[u8]> },
-    CommitTree { parent: u64, merging: Option<u64>, tree: Box<[api::File]>, message: Box<[u8]> },
-    Ancestor { ancestor: u64, commit: u64 },
-    PushNew { repository: Box<[u8]>, branch: Box<[u8]>, commit: u64 },
+    Clone {
+        repository: Box<[u8]>,
+    },
+    Fetch {
+        repository: Box<[u8]>,
+        want: api::Want,
+    },
+    Create {
+        repository: Box<[u8]>,
+        branch: Box<[u8]>,
+        commit: u64,
+    },
+    Push {
+        repository: Box<[u8]>,
+        branch: Box<[u8]>,
+        commit: u64,
+        expected: Option<u64>,
+    },
+    PushWithLease {
+        repository: Box<[u8]>,
+        branch: Box<[u8]>,
+        commit: u64,
+        expected: u64,
+    },
+    /// Pushes a full ref under a lease; absent `expected` means an empty lease.
+    PushRef {
+        repository: Box<[u8]>,
+        reference: Box<[u8]>,
+        commit: u64,
+        expected: Option<u64>,
+    },
+    Branch {
+        repository: Box<[u8]>,
+        branch: Box<[u8]>,
+    },
+    Objects {
+        commits: Box<[u64]>,
+    },
+    Commit {
+        parent: u64,
+        tree: Box<[api::File]>,
+        message: Box<[u8]>,
+    },
+    Merge {
+        parent: u64,
+        merge_parent: u64,
+        tree: Box<[api::File]>,
+        message: Box<[u8]>,
+    },
+    CommitTree {
+        parent: u64,
+        merging: Option<u64>,
+        tree: Box<[api::File]>,
+        message: Box<[u8]>,
+    },
+    Ancestor {
+        ancestor: u64,
+        commit: u64,
+    },
+    PushNew {
+        repository: Box<[u8]>,
+        branch: Box<[u8]>,
+        commit: u64,
+    },
 }
 impl Call {
     #[must_use]
@@ -142,7 +194,7 @@ impl Call {
             Self::Clone { .. } => Name::Clone,
             Self::Fetch { .. } => Name::Fetch,
             Self::Create { .. } => Name::Create,
-            Self::Push { .. } | Self::PushWithLease { .. } => Name::Push,
+            Self::Push { .. } | Self::PushRef { .. } | Self::PushWithLease { .. } => Name::Push,
             Self::Branch { .. } => Name::Branch,
             Self::Objects { .. } => Name::Objects,
             Self::Commit { .. } => Name::Commit,

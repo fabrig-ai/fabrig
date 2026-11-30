@@ -86,7 +86,7 @@ fn fuzzy_each_repository_keeps_its_latest_taken_observation() {
                 let mut stored: Vec<Stored> =
                     REPOSITORIES.into_iter().map(|r| Stored::Repository(adopted_row(r, false))).collect();
                 stored.extend(kept.iter().flatten().cloned().map(Stored::RepositoryRevision));
-                w.restart_rows(stored);
+                w.restart_repository_rows(stored);
                 delayed.clear(); // The old client belongs to the stopped engine.
                 w.settle();
                 assert_eq!(w.saved_repositories.len(), REPOSITORIES.len(), "seed {seed}");

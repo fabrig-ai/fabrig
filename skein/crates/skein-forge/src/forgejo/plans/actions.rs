@@ -61,6 +61,7 @@ impl Plan {
             | api::Read::Tree { .. }
             | api::Read::Artifact { .. }
             | api::Read::Commits { .. }
+            | api::Read::History { .. }
             | api::Read::Locate { .. }
             | api::Read::Items { .. }
             | api::Read::Item { .. }
@@ -68,6 +69,7 @@ impl Plan {
             | api::Read::PullFor { .. }
             | api::Read::Reviews { .. }
             | api::Read::Remarks { .. }
+            | api::Read::Ref { .. }
             | api::Read::Branch { .. }
             | api::Read::Branches { .. }
             | api::Read::Protection { .. }

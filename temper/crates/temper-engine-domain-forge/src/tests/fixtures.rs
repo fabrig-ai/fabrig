@@ -516,7 +516,7 @@ pub fn ancestry_cases()
 -> [(Result<skein_forge::api::Answer, skein_forge::api::Error>, temper_engine_domain_forge_change::Status); 8] {
     use skein_forge::api::{Answer, CommitMessage, Error};
     use temper_engine_domain_forge_change::Status;
-    let listed = CommitMessage { id: BASE, parents: Box::new([]), message: Box::new([]) };
+    let listed = CommitMessage { time: 0, id: BASE, parents: Box::new([]), message: Box::new([]) };
     [
         (Ok(Answer::Commits { commits: Box::new([]), more: false }), Status::Passed),
         (Ok(Answer::Commits { commits: Box::new([listed.clone()]), more: false }), Status::Failed),

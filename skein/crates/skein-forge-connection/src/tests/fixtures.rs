@@ -407,6 +407,7 @@ pub struct HookHarness {
     wire: skein_world::stream::Wire,
     closed: bool,
     hints: u32,
+    ignored_pushes: List<(u16, u64)>,
     body_demands: u32,
 }
 pub fn hook() -> HookHarness {
@@ -424,6 +425,7 @@ pub fn hook() -> HookHarness {
         wire: skein_world::stream::Wire::new(1),
         closed: false,
         hints: 0,
+        ignored_pushes: List::with_capacity(16),
         body_demands: 0,
     }
 }
@@ -434,6 +436,9 @@ impl HookHarness {
     }
     pub fn body_demands(&self) -> u32 {
         self.body_demands
+    }
+    pub fn ignored_pushes(&self) -> &[(u16, u64)] {
+        self.ignored_pushes.as_slice()
     }
     pub fn hints(&self) -> u32 {
         self.hints
@@ -485,6 +490,9 @@ impl HookHarness {
             for _ in 0..up.len() {
                 match up.pop().expect("queued event") {
                     Event::Hint(_) => self.hints = self.hints.saturating_add(1),
+                    Event::Fact { forge, fact: crate::Fact::IgnoredPush { repository } } => {
+                        self.ignored_pushes.push((forge, repository)).unwrap();
+                    }
                     Event::Installation { .. }
                     | Event::Fact { .. }
                     | Event::GitToken { .. }

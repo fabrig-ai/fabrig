@@ -196,6 +196,7 @@ impl Turn {
                     .into_vec()
                     .into_iter()
                     .map(|c| api::CommitMessage {
+                        time: 0,
                         id: commit_bytes(c.id),
                         parents: c.parents.into_vec().into_iter().map(commit_bytes).collect(),
                         message: c.message,

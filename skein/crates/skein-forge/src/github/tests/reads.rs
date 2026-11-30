@@ -43,11 +43,11 @@ fn github_document_length_is_a_forge_bound() {
 #[test]
 fn github_commit_ranges_are_paged_without_files() {
     let head = fixtures::branch().commit;
-    let message = api::CommitMessage { id: head, parents: Box::new([head]), message: Box::from(*b"work") };
+    let message = api::CommitMessage { time: 61, id: head, parents: Box::new([head]), message: Box::from(*b"work") };
     for (wire, next, expected) in [
         (br#"{"total_commits":0,"commits":[],"files":[{"filename":null}],"behind_by":false}"#.as_slice(), false,
             Ok(api::Answer::Commits { commits: Box::new([]), more: false })),
-        (br#"{"total_commits":1,"commits":[{"sha":"0123456789abcdef0123456789abcdef01234567","parents":[{"sha":"0123456789abcdef0123456789abcdef01234567"}],"commit":{"message":"work"}}],"files":[{"filename":null}]}"#, false,
+        (br#"{"total_commits":1,"commits":[{"sha":"0123456789abcdef0123456789abcdef01234567","parents":[{"sha":"0123456789abcdef0123456789abcdef01234567"}],"commit":{"message":"work","author":{"date":"1970-01-01T00:00:00Z"},"committer":{"date":"1970-01-01T00:01:01Z"}}}],"files":[{"filename":null}]}"#, false,
             Ok(api::Answer::Commits { commits: Box::new([message.clone()]), more: false })),
         (br#"{"total_commits":1,"commits":[]}"#, false, Err(api::Error::InvalidAnswer)),
         (br#"{"total_commits":1,"commits":[]}"#, true,
@@ -1571,4 +1571,64 @@ fn github_directory_entries_fill_the_byte_bound_or_are_cut() {
             );
         }
     }
+}
+
+#[test]
+fn github_history_keeps_server_order_and_the_next_link() {
+    const DOCUMENT: &[u8] = br#"[{"commit":{"message":"new\n\nTrailer: kept\n","committer":{"date":"1970-01-01T00:03:02Z"}},"parents":[{"sha":"abcdef0123456789abcdef0123456789abcdef01"}],"sha":"0123456789abcdef0123456789abcdef01234567"},{"sha":"abcdef0123456789abcdef0123456789abcdef01","parents":[],"commit":{"message":"old","committer":{"date":"1970-01-01T00:03:01Z"}}}]"#;
+    let [head, parent] =
+        [fixtures::branch().commit, crate::github::id::commit(b"abcdef0123456789abcdef0123456789abcdef01").unwrap()];
+    let rows = [
+        api::CommitMessage {
+            id: head,
+            time: 182,
+            parents: Box::new([parent]),
+            message: Box::from(*b"new\n\nTrailer: kept\n"),
+        },
+        api::CommitMessage { id: parent, time: 181, parents: Box::new([]), message: Box::from(*b"old") },
+    ];
+    let mut call = Call::new(api::Read::History { head, page: 2 }, Bounds { page_size: 2, ..bounds() }, true);
+    let Step::Send(exchange) = call.begin().unwrap() else { panic!("history request") };
+    let request = request::encode(&exchange.request, &limits()).unwrap();
+    assert_eq!(
+        request.target.as_ref(),
+        b"/repos/acme/widgets/commits?sha=0123456789abcdef0123456789abcdef01234567&page=2&per_page=2"
+    );
+    let (found, document) = fixtures::decode_with(exchange.decoder(&limits()).unwrap(), DOCUMENT, 1, &limits());
+    call.head(true);
+    for row in found.into_boxed() {
+        assert_eq!(call.heard(Heard::Row(row)), Ok(None));
+    }
+    assert_eq!(call.done(document.unwrap()), ended(Ok(api::Answer::Commits { commits: Box::new(rows), more: true })));
+}
+
+#[test]
+fn github_ref_reads_only_the_exact_full_name() {
+    const REF: &[u8] = b"refs/temper/temper/1/d2";
+    const TARGET: &[u8] = b"/repos/acme/widgets/git/ref/temper/temper/1/d2";
+    let request = Request::Ref { owner: owner(), name: name(), reference: Box::from(REF) };
+    golden(&request, TARGET, Some(Kind::Ref), Accept::Json);
+    assert_eq!(server::route(request::Method::Get, TARGET, &limits()), Some(request.clone()));
+    assert_eq!(
+        request::encode(&request, &crate::github::limits::Limits { string_bytes: 16, ..limits() }),
+        Err(request::Refusal::TooLong)
+    );
+    for (returned, expected) in [
+        (REF, ended(Ok(api::Answer::Commit(crate::github::id::commit(fixtures::SHA).unwrap())))),
+        (b"refs/temper/temper/1/d20", ended(Err(api::Error::Missing))),
+    ] {
+        let wire =
+            skein_lib::bytes::concat(&[br#"{"ref":""#, returned, br#"","object":{"sha":""#, fixtures::SHA, br#""}}"#]);
+        let mut call = Call::new(api::Read::Ref { name: Box::from(REF) }, bounds(), true);
+        assert_eq!(call.begin(), Ok(Step::send(request.clone())));
+        call.head(false);
+        let (_, decoded) = decode(Kind::Ref, &wire, 1, &limits());
+        assert_eq!(call.done(decoded.unwrap()), expected);
+    }
+    let mut absent = Call::new(api::Read::Ref { name: Box::from(REF) }, bounds(), true);
+    assert_eq!(absent.begin(), Ok(Step::send(request)));
+    assert_eq!(absent.heard(Heard::Head { status: 404, head: Head::new() }), ended(Err(api::Error::Missing)));
+
+    let mut invalid = Call::new(api::Read::Ref { name: Box::from(*b"heads/main") }, bounds(), false);
+    assert_eq!(invalid.begin(), Err(api::Error::Empty), "even the repository lookup must not be sent");
 }

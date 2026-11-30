@@ -1185,7 +1185,12 @@ fn design_ancestry(forward: bool) -> Answer {
     let commits: Box<[_]> = if forward {
         Box::new([])
     } else {
-        Box::new([skein_forge::api::CommitMessage { id: fixtures::HEAD, parents: Box::new([]), message: Box::new([]) }])
+        Box::new([skein_forge::api::CommitMessage {
+            time: 0,
+            id: fixtures::HEAD,
+            parents: Box::new([]),
+            message: Box::new([]),
+        }])
     };
     Answer::Commits { commits, more: false }
 }

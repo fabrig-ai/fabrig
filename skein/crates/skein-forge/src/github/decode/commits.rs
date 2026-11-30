@@ -14,6 +14,7 @@ pub(super) enum Node {
     Rows,
     Commit,
     Message,
+    Committer,
     Parents,
     Parent,
 }
@@ -24,12 +25,21 @@ pub(super) struct State {
     count: u32,
     inner: u32,
     id: api::Commit,
+    time: u64,
     parents: List<api::Commit>,
     message: Box<[u8]>,
 }
 impl State {
     pub(super) fn new(inner: u32) -> Self {
-        Self { total: 0, count: 0, inner, id: [0; 32], parents: List::with_capacity(inner), message: Box::from([]) }
+        Self {
+            total: 0,
+            count: 0,
+            inner,
+            id: [0; 32],
+            time: 0,
+            parents: List::with_capacity(inner),
+            message: Box::from([]),
+        }
     }
     pub(super) fn document(&self) -> document::Compare {
         document::Compare { total_commits: self.total, ahead_by: 0, behind_by: 0, merge_base: None }
@@ -44,6 +54,7 @@ impl State {
         }
         Ok(Some(document::Row::CommitMessage(api::CommitMessage {
             id: self.id,
+            time: self.time,
             parents: core::mem::replace(&mut self.parents, List::with_capacity(self.inner)).into_boxed(),
             message: core::mem::replace(&mut self.message, Box::from([])),
         })))
@@ -56,6 +67,8 @@ impl State {
             Token::String(text) => {
                 if node == Node::Message {
                     self.message = text;
+                } else if node == Node::Committer {
+                    self.time = crate::time::read(&text).ok_or(Malformed::Time { field: key })?.as_secs();
                 } else {
                     let commit = id::commit(&text).ok_or(Malformed::Id { field: key })?;
                     if node == Node::Parent {

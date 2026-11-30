@@ -61,6 +61,7 @@ fn gather(d: &mut Domain, base: Commit, contains_base: Status) -> Box<[Request]>
                 Box::new([])
             } else {
                 Box::new([CommitMessage {
+                    time: 0,
                     id: if before == HEAD { base } else { HEAD },
                     parents: Box::new([]),
                     message: Box::new([]),

@@ -412,8 +412,14 @@ fn commit_ranges_exclude_the_old_history_and_keep_both_merge_parents() {
         h.inspect(&Read::Commits { before: left, after: merge }),
         Ok(Answer::Commits {
             commits: Box::new([
-                crate::api::CommitMessage { id: right, parents: Box::new([FIRST]), message: copy_of(b"right\n") },
                 crate::api::CommitMessage {
+                    time: 0,
+                    id: right,
+                    parents: Box::new([FIRST]),
+                    message: copy_of(b"right\n")
+                },
+                crate::api::CommitMessage {
+                    time: 0,
                     id: merge,
                     parents: Box::new([left, right]),
                     message: copy_of(b"merge\n\nTrailer: kept\n")

@@ -45,7 +45,8 @@ fn prepare_done(op: &Op) -> Done {
         | Op::Commit { .. }
         | Op::Push { .. }
         | Op::Tracked { .. }
-        | Op::PushLeased { .. } => panic!("read-only prepare does not ask this operation"),
+        | Op::PushLeased { .. }
+        | Op::Documents { .. } => panic!("read-only prepare does not ask this operation"),
     }
 }
 

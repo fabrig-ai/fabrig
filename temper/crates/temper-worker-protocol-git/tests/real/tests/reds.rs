@@ -185,6 +185,7 @@ fn perform(root: &Path, at: &git::Place, action: git::Reds, fail: bool) -> git::
             Next::Reds { directory, content, marker, rerun } => {
                 return file_steps(root, Task::reds(directory, content, marker, rerun), fail);
             }
+            Next::ReadDocuments | Next::WriteDocuments { .. } => unreachable!("a reds check does not read documents"),
             Next::Results { directory } => return file_steps(root, Task::results(directory), fail),
             Next::End(done) => return done,
             Next::Snapshot { .. }

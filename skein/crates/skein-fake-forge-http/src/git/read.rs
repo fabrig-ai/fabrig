@@ -165,16 +165,7 @@ pub(super) fn call(doc: &Document, name: Name, limits: &Limits) -> Result<Call, 
             let m = object(doc, 0, &[b"repository"], &[])?;
             Ok(Call::Clone { repository: string(doc, m.at(0)?, strings)? })
         }
-        Name::Fetch => {
-            let m = object(doc, 0, &[b"repository"], &[b"branch", b"commit"])?;
-            let want = match (m.find(1), m.find(2)) {
-                (None, None) => api::Want::Default,
-                (Some(at), None) => api::Want::Branch(string(doc, at, strings)?),
-                (None, Some(at)) => api::Want::Commit(number(doc, at)?),
-                (Some(_), Some(_)) => return Err(()),
-            };
-            Ok(Call::Fetch { repository: string(doc, m.at(0)?, strings)?, want })
-        }
+        Name::Fetch => fetch(doc, strings),
         Name::PushNew => {
             let m = object(doc, 0, &[b"repository", b"branch", b"commit"], &[])?;
             Ok(Call::PushNew {
@@ -183,32 +174,15 @@ pub(super) fn call(doc: &Document, name: Name, limits: &Limits) -> Result<Call, 
                 commit: number(doc, m.at(2)?)?,
             })
         }
-        Name::Create | Name::Push => {
-            let optional: &[&[u8]] = if name == Name::Push { &[b"expected", b"lease"] } else { &[] };
-            let m = object(doc, 0, &[b"repository", b"branch", b"commit"], optional)?;
-            let repository = string(doc, m.at(0)?, strings)?;
-            let branch = string(doc, m.at(1)?, strings)?;
-            let commit = number(doc, m.at(2)?)?;
-            if name == Name::Create {
-                Ok(Call::Create { repository, branch, commit })
-            } else {
-                match (m.find(3), m.find(4)) {
-                    (None, Some(at)) => {
-                        Ok(Call::PushWithLease { repository, branch, commit, expected: number(doc, at)? })
-                    }
-                    (expected, None) => Ok(Call::Push {
-                        repository,
-                        branch,
-                        commit,
-                        expected: match expected {
-                            Some(at) => Some(number(doc, at)?),
-                            None => None,
-                        },
-                    }),
-                    (Some(_), Some(_)) => Err(()),
-                }
-            }
+        Name::Create => {
+            let m = object(doc, 0, &[b"repository", b"branch", b"commit"], &[])?;
+            Ok(Call::Create {
+                repository: string(doc, m.at(0)?, strings)?,
+                branch: string(doc, m.at(1)?, strings)?,
+                commit: number(doc, m.at(2)?)?,
+            })
         }
+        Name::Push => push(doc, strings),
         Name::Branch => {
             let m = object(doc, 0, &[b"repository", b"branch"], &[])?;
             Ok(Call::Branch { repository: string(doc, m.at(0)?, strings)?, branch: string(doc, m.at(1)?, strings)? })
@@ -253,6 +227,44 @@ pub(super) fn call(doc: &Document, name: Name, limits: &Limits) -> Result<Call, 
         }
     }
 }
+fn fetch(doc: &Document, strings: u32) -> Result<Call, ()> {
+    let m = object(doc, 0, &[b"repository"], &[b"branch", b"commit", b"ref"])?;
+    let want = match (m.find(1), m.find(2), m.find(3)) {
+        (None, None, None) => api::Want::Default,
+        (Some(at), None, None) => api::Want::Branch(string(doc, at, strings)?),
+        (None, Some(at), None) => api::Want::Commit(number(doc, at)?),
+        (None, None, Some(at)) => api::Want::Ref(string(doc, at, strings)?),
+        (Some(_), Some(_), None | Some(_)) | (Some(_), None, Some(_)) | (None, Some(_), Some(_)) => return Err(()),
+    };
+    Ok(Call::Fetch { repository: string(doc, m.at(0)?, strings)?, want })
+}
+
+fn push(doc: &Document, strings: u32) -> Result<Call, ()> {
+    let m = object(doc, 0, &[b"repository", b"commit"], &[b"branch", b"ref", b"expected", b"lease"])?;
+    let repository = string(doc, m.at(0)?, strings)?;
+    let commit = number(doc, m.at(1)?)?;
+    let expected = match m.find(4) {
+        Some(at) => Some(number(doc, at)?),
+        None => None,
+    };
+    match (m.find(2), m.find(3), m.find(5)) {
+        (Some(at), None, None) => Ok(Call::Push { repository, branch: string(doc, at, strings)?, commit, expected }),
+        (None, Some(at), None) => {
+            Ok(Call::PushRef { repository, reference: string(doc, at, strings)?, commit, expected })
+        }
+        (Some(at), None, Some(lease)) if expected.is_none() => Ok(Call::PushWithLease {
+            repository,
+            branch: string(doc, at, strings)?,
+            commit,
+            expected: number(doc, lease)?,
+        }),
+        (Some(_), Some(_), None | Some(_))
+        | (None, None, None | Some(_))
+        | (None, Some(_), Some(_))
+        | (Some(_), None, Some(_)) => Err(()),
+    }
+}
+
 fn objects_call(doc: &Document, max_commits: u32) -> Result<Call, ()> {
     let m = object(doc, 0, &[b"commits"], &[])?;
     let entries = array(doc, m.at(0)?, max_commits)?;

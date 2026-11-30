@@ -35,7 +35,7 @@ enum DriftChange { branch: BranchDrift, pull_closed: Number, retargeted: Retarge
 record Drift { at: u64 change: DriftChange }
 record DesignWriter { task: u64 attempt: u64 rereading: bool }
 record HeadBeside { head: fixed 32 waiting: option fixed 32 }
-enum DotGoal { unrecorded, goal, project }
+enum DotGoal { unrecorded, goal, project, documents }
 record Hold { beside: option HeadBeside = none name: Name task: u64 writer: option Writer design_writers: list 65536 DesignWriter drift: option Drift caught_up: option fixed 32 = none dot_goal: DotGoal = unrecorded }
 # 04.2: family 4, Names.
 record Names { task: u64 resources: list 1024 Name }
@@ -51,7 +51,8 @@ record CopySave { at: u64 outcome: CopyLanding }
 enum FinishHook { same, other, none }
 record CopyRepair { change: u64 head: fixed 32 }
 enum CopyOfferState { standing, superseded, landed, retired }
-record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState way: option bytes 32 = none revision: u64 = 0 recipe: bytes 232000 = 0x spend: option u64 = none prompt: bytes 512 = 0x hook: option bytes 64 = none }
+record Documents { work: u64 repository: Repository reference: bytes 1024 head: option fixed 32 = none saved: option CopySave = none }
+record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState way: option bytes 32 = none revision: u64 = 0 recipe: bytes 232000 = 0x spend: option u64 = none prompt: bytes 512 = 0x hook: option bytes 64 = none documents: option fixed 32 = none }
 record CopyChange { task: u64 offer: u32 landed: bool = false onto: option fixed 32 commit: option fixed 32 = none }
 record CopyReplay { from: fixed 32 onto: fixed 32 }
 enum CopyDue { replay: CopyReplay, repair: CopyRepair }
@@ -626,7 +627,8 @@ record TaskRelease { revision: u64 at: u64 measured: bool = false }
 
 record FindingsTopic { project: u32 }
 record CopyTopic { holder: u64 }
-enum Topic { landings: LandingsTopic, ci: CiTopic, pull: NumberTopic, participation: NumberTopic, findings: FindingsTopic, copy: CopyTopic }
+record DocumentsTopic { goal: u64 }
+enum Topic { landings: LandingsTopic, ci: CiTopic, pull: NumberTopic, participation: NumberTopic, findings: FindingsTopic, copy: CopyTopic, documents: DocumentsTopic }
 record ChangeSource { branch: bytes 4096 at: option fixed 32 finish: option fixed 32 = none }
 record WayDeployment { number: u32 }
 record WayProject { name: bytes 64 }
@@ -761,6 +763,11 @@ record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: o
 record OfferExit { way: bytes 32 revision: u64 recipe: bytes 232000 spend: option u64 prompt: bytes 512 }
 record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair exit: option OfferExit = none }
 enum CopyWrite { offer: CopyWriteOffer, rewind: CopyReplay }
+enum DocumentEdit { added, changed, removed }
+record EditedDocument { name: bytes 128 edit: DocumentEdit }
+record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u64 }
+record PendingOfferDocuments { name: Name order: u64 commit: fixed 32 }
+record PendingDocumentsChange { work: u64 order: u64 change: DocumentsChange }
 record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState copy: option CopyWrite = none }
 record Writes { name: Name head: option fixed 32 next: u64 entries: list 32 Written }
 
@@ -772,12 +779,12 @@ record DotTemperRevision was TemperRevision { project: u32 number: u64 home: Rep
 
 record RepositoryRevision { repository: Repository project: u32 number: u64 commit: option fixed 32 files: list 64 DotTemperFile observed: u64 refused: option DotTemperRefusal }
 
-record GoalPlanFile { name: bytes 128 bytes: bytes 65536 }
+record DocumentFile was GoalPlanFile { name: bytes 128 bytes: bytes 65536 }
 # 262144 body bytes plus 32 names with up to 128 bytes and three u32 lengths each.
-record KeptGoalPlan { files: bytes 266624 pieces GoalPlanFile left: u64 }
-enum GoalPlanState { reading, kept: KeptGoalPlan }
-record GoalPlan { goal: u64 repository: Repository commit: fixed 32 state: GoalPlanState }
+record KeptFiles was KeptGoalPlan { files: bytes 266624 pieces DocumentFile left: u64 }
+enum KeptState was GoalPlanState { reading, kept: KeptFiles }
+record KeptDocuments was GoalPlan { work was goal: u64 repository: Repository commit: fixed 32 state: KeptState }
 
-enum Value { call: Call, proposed_effect: ProposedEffect, repository: Adopted, hold: Hold, names: Names, subscription: Subscriber, branch_head: BranchHead, pull_state: PullState, ci: CiState, landed: Landed, entry: EntryRow, client: ClientRow, issue: boxed IssueRow, release: ReleaseRow, application: Application, writer: ForgeWriter, binding: Binding, flight: Flight, landing: boxed LandingRow, receipt: ReceiptRow, forge: Forge, forge_number: ForgeNumber, playground: Playground, tier: boxed TierRow, verification: Verification, setting: SettingRow, dismissed: Dismissed, making: RepositoryMaking, landing_log: LandingLog, project_facts: ProjectFacts, looked: Looked, away: Away, decided: Decided, closer: Closer, landed_draft: LandedDraft, follow: boxed FollowRow, device: Device, finding: Finding, history_project: HistoryProject, history_event: HistoryEvent, history_change: HistoryChange, history_landing: HistoryLanding, history_last: HistoryLast, red: Red, red_number: RedNumber, red_pass: RedPass, change_cold: boxed ChangeCold, change_hot: boxed ChangeHot, milestone: MilestoneRow, person_brief: PersonBrief, limit_hold: LimitHold, writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision, copy: boxed CopyRecord, goal_plan: GoalPlan, repository_revision: RepositoryRevision }
+enum Value { call: Call, proposed_effect: ProposedEffect, repository: Adopted, hold: Hold, names: Names, subscription: Subscriber, branch_head: BranchHead, pull_state: PullState, ci: CiState, landed: Landed, entry: EntryRow, client: ClientRow, issue: boxed IssueRow, release: ReleaseRow, application: Application, writer: ForgeWriter, binding: Binding, flight: Flight, landing: boxed LandingRow, receipt: ReceiptRow, forge: Forge, forge_number: ForgeNumber, playground: Playground, tier: boxed TierRow, verification: Verification, setting: SettingRow, dismissed: Dismissed, making: RepositoryMaking, landing_log: LandingLog, project_facts: ProjectFacts, looked: Looked, away: Away, decided: Decided, closer: Closer, landed_draft: LandedDraft, follow: boxed FollowRow, device: Device, finding: Finding, history_project: HistoryProject, history_event: HistoryEvent, history_change: HistoryChange, history_landing: HistoryLanding, history_last: HistoryLast, red: Red, red_number: RedNumber, red_pass: RedPass, change_cold: boxed ChangeCold, change_hot: boxed ChangeHot, milestone: MilestoneRow, person_brief: PersonBrief, limit_hold: LimitHold, writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision, copy: boxed CopyRecord, kept_documents was goal_plan: KeptDocuments, documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments, repository_revision: RepositoryRevision }
 
 versioned record Row { value: Value }

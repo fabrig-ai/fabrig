@@ -39,6 +39,7 @@ impl Plan {
                 Read::Checks { .. } => self.checks_combined_done(),
                 Read::Locate { .. }
                 | Read::Settings
+                | Read::Ref { .. }
                 | Read::Branch { .. }
                 | Read::Branches { .. }
                 | Read::Items { .. }
@@ -53,12 +54,19 @@ impl Plan {
                 | Read::File { .. }
                 | Read::Compare { .. }
                 | Read::Commits { .. }
+                | Read::History { .. }
                 | Read::PullFiles { .. }
                 | Read::Protection { .. }
                 | Read::Job { .. } => self.combined_done(combined, bounds),
             },
             document::Document::Issue(issue) => self.issue_done(issue, bounds, word),
-            document::Document::Rows => self.rows_document(bounds),
+            document::Document::Rows => {
+                if let Read::History { .. } = self.read {
+                    self.history_done(bounds)
+                } else {
+                    self.rows_document(bounds)
+                }
+            }
             document::Document::Error(_)
             | document::Document::Delivery(_)
             | document::Document::Installation(_)
@@ -80,8 +88,9 @@ impl Plan {
         if self.stage != Stage::Read {
             return Err(api::Error::InvalidAnswer);
         }
-        match self.read {
-            Read::Branch { .. } => self.terminal(api::Answer::Commit(branch.commit), bounds),
+        match &self.read {
+            Read::Ref { name } if *name != branch.name => Err(api::Error::Missing),
+            Read::Ref { .. } | Read::Branch { .. } => self.terminal(api::Answer::Commit(branch.commit), bounds),
             Read::Items { .. }
             | Read::Item { .. }
             | Read::Locate { .. }
@@ -98,6 +107,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => Err(api::Error::InvalidAnswer),
@@ -116,11 +126,13 @@ impl Plan {
             Read::Pull { .. } | Read::PullFor { .. } | Read::Statuses { .. } => self.pull_rows_done(bounds),
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Permission { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::Job { .. } => self.branches_done(bounds),
         }
     }
@@ -146,6 +158,7 @@ impl Plan {
             })),
             Read::Items { .. }
             | Read::Item { .. }
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -159,6 +172,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. }
@@ -168,6 +182,7 @@ impl Plan {
             }
             Read::Items { .. }
             | Read::Item { .. }
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -181,6 +196,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => {

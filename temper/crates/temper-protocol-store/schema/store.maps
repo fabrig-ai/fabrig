@@ -94,6 +94,7 @@ record CopySave = d::CopySave { at via s::wall }
 enum FinishHook = d::FinishHook
 record CopyRepair = d::CopyRepair
 enum CopyOfferState = d::CopyOfferState
+record Documents = d::Documents
 record CopyOffer = d::CopyOffer
 record CopyChange = d::CopyChange
 record CopyReplay
@@ -610,6 +611,7 @@ record HistoryLast = h::Last { at via s::wall }
 record TaskRelease = d::TaskRelease { at via s::wall, measured = measure }
 record FindingsTopic
 record CopyTopic
+record DocumentsTopic
 enum Topic = d::Topic
 record ChangeSource = d::ChangeSource
 record WayDeployment stands for number
@@ -714,12 +716,17 @@ record OfferFacts = d::OfferFacts
 record OfferExit = d::OfferExit
 record CopyWriteOffer
 enum CopyWrite = d::CopyWrite
+enum DocumentEdit = d::DocumentEdit
+record EditedDocument = d::EditedDocument
+record DocumentsChange = d::DocumentsChange { files slice }
+record PendingOfferDocuments = d::PendingOfferDocuments
+record PendingDocumentsChange = d::PendingDocumentsChange
 record Written = wr::Written { copy boxed }
 record Writes = wr::Writes { entries slice }
 record DotTemperFile = d::DotTemperFile
 record DotTemperRefusal = d::DotTemperRefusal
 record DotTemperRevision = d::DotTemperRevision { files slice }
 record RepositoryRevision = d::RepositoryRevision { files slice }
-record GoalPlanFile = d::GoalPlanFile
+record DocumentFile = d::DocumentFile
 enum Value by hand
 record Row by hand

@@ -75,7 +75,7 @@ pub(crate) fn accepts(op: &Op, answer: &Answer) -> bool {
             Read::Runs { .. } => Shape::Runs,
             Read::Run { .. } => Shape::Run,
             Read::Tree { .. } => Shape::Tree,
-            Read::Commits { .. } => Shape::Commits,
+            Read::Commits { .. } | Read::History { .. } => Shape::Commits,
             Read::Artifact { .. } | Read::File { .. } => Shape::File,
             Read::Locate { .. } => Shape::Located,
             Read::Items { .. } => Shape::Items,
@@ -84,7 +84,7 @@ pub(crate) fn accepts(op: &Op, answer: &Answer) -> bool {
             Read::Reviews { .. } => Shape::Reviews,
             Read::Statuses { .. } => Shape::Statuses,
             Read::Remarks { .. } => Shape::Remarks,
-            Read::Branch { .. } => Shape::Commit,
+            Read::Branch { .. } | Read::Ref { .. } => Shape::Commit,
             Read::Branches { .. } => Shape::Branches,
             Read::PullFiles { .. } => Shape::PullFiles,
             Read::Compare { .. } => Shape::Compare,
@@ -147,7 +147,7 @@ fn read_accepts(read: &Read, answer: &Answer) -> bool {
             value.id == *run
         }
         Read::Artifact { max_bytes, .. } => artifact_fits(answer, *max_bytes),
-        Read::Commits { .. } => commits_unique(answer),
+        Read::Commits { .. } | Read::History { .. } => commits_unique(answer),
         Read::Tree { .. } => {
             let Answer::Tree { entries, .. } = answer else {
                 return false;
@@ -233,6 +233,7 @@ fn read_accepts(read: &Read, answer: &Answer) -> bool {
         Read::Branches { prefix } => branch_names_match(answer, prefix),
         Read::Statuses { .. }
         | Read::Remarks { .. }
+        | Read::Ref { .. }
         | Read::Branch { .. }
         | Read::Protection { .. }
         | Read::Settings

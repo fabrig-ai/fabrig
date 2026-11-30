@@ -45,7 +45,7 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         git::set_directory(checkout, at, directory);
     }
     match &checked.command {
-        Command::Contents(_) | Command::TreeMerge(_) => Answer::local_failure(),
+        Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) => Answer::local_failure(),
         Command::Copy(CopyCommand::Clean) => clean_copy(checkout, at),
         Command::Copy(
             command @ (CopyCommand::HookDirectory { .. }

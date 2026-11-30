@@ -343,17 +343,15 @@ pub(crate) fn merge(
                 return Err(Error::NothingToMerge);
             }
             let tree = merged(domain, limits, head, onto)?;
-            git::store(
-                domain,
-                Object {
-                    parent: Some(onto),
-                    merge_parent: None,
-                    tree,
-                    message: Box::new([]),
-                    author: None,
-                    committer: None,
-                },
-            )?
+            domain.store(Object {
+                time: domain.wall.as_secs(),
+                parent: Some(onto),
+                merge_parent: None,
+                tree,
+                message: Box::new([]),
+                author: None,
+                committer: None,
+            })?
         }
     };
     crate::lag::start(domain, env, id, number, Some(onto), commit, crate::Fault::MergeLate);

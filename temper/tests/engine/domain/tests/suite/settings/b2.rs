@@ -407,6 +407,7 @@ fn push_checked(driver: &mut Driver, worker: &engine::Assignment, branch: &[u8],
     let (ask, event) = driver.protocol.admit(
         (CHANNEL, worker.task, worker.attempt),
         Admit {
+            documents: None,
             offer: None,
             rewind: false,
             tag: item.tag,

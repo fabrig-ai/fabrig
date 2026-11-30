@@ -12,6 +12,7 @@ pub fn answer(domain: &Domain, task: u64, attempt: u64, ask: Ask) -> Answer {
         Ask::Reds => Answer::Reds { reds: reds_for_run(domain, task, attempt) },
         Ask::Results(_) => Answer::Kept,
         Ask::Admit { .. } => Answer::Unadmitted { words: b"push admission requires a decision".as_slice().into() },
+        Ask::Documents(_) => Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
         Ask::Landed { head } => {
             if landed_for_run(domain, task, attempt, &head) {
                 Answer::Landed
