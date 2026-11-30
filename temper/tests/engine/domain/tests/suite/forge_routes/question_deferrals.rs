@@ -116,7 +116,7 @@ fn a_goal_defers_a_relayed_question_until_its_requester_answers() {
             words: b"Should we use the measurements as given?".as_slice().into(),
         },
     );
-    let engine::CallAnswer::Sent { message: question, deferred: false } = answer else {
+    let engine::CallAnswer::Sent { message: question, deferred: false, .. } = answer else {
         panic!("the goal asks its requester: {answer:?}");
     };
     let requester_question = WaitObject::Entry {

@@ -913,7 +913,7 @@ fn a_stock_goal_defers_a_passed_up_question_until_a_time() {
             words: DEFER_REASON.as_bytes().into(),
         },
     );
-    assert_eq!(answer, engine::CallAnswer::Sent { message: up, deferred: true });
+    assert_eq!(answer, engine::CallAnswer::Sent { message: up, deferred: true, passed: None });
     park(&mut world, &first);
     world.until(Until::Ready);
     while world.env.now.saturating_add(world.tick_interval) < due {
