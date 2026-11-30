@@ -80,6 +80,10 @@ Every request has one answer, of one of these kinds:
   - *judged:* an application's connector refused an item of its kind of
     settings, naming the item and with its reason, in its own words
     (`../../../domain/engine/settings-application.md`, 1);
+  - *not a person:* an application's root refused a roster an owner set,
+    since one of its holdings gives a role, new or another, to a party
+    the root holds no person there, naming that party
+    (`../../../domain/people/acts.md`, 2);
   - *full:* the settings' revisions or charter versions held would pass
     their limits, naming the oldest revision held and its live tasks,
     cut at their limit, which a `MoveToNewest` may move

@@ -1444,6 +1444,8 @@ fn goal_plan_and_hold_from_the_previous_layout_keep_their_keys_and_values() {
         .replace(", documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments", "")
         .replace(", escalation: Escalation", "")
         .replace(", repository_revision: RepositoryRevision", "")
+        .replace(", person_link: PersonLink", "")
+        .replace(" link_client: option bytes 255 = none", "")
         .replace("kept_documents was goal_plan: KeptDocuments", "goal_plan: GoalPlan")
         .replace("KeptDocuments was GoalPlan", "GoalPlan")
         .replace("work was goal: u64", "goal: u64")

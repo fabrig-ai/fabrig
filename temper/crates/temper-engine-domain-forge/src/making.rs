@@ -80,6 +80,7 @@ pub(crate) fn admit(
         | Ask::EndPlayground
         | Ask::Connect { .. }
         | Ask::Install { .. }
+        | Ask::LinkClient { .. }
         | Ask::Accept { .. }
         | Ask::Reachable { .. }
         | Ask::Replace { .. } => unreachable!("making dispatcher"),

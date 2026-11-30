@@ -758,6 +758,8 @@ pub fn resume(journal: &mut Journal, out: &mut Queue<Output>) {
             | crate::Output::AdoptAccess { .. }
             | crate::Output::Reachable { .. }
             | crate::Output::Install { .. }
+            | crate::Output::LinkStart { .. }
+            | crate::Output::LinkFinish { .. }
             | crate::Output::Accept { .. }
             | crate::Output::EraseCarried { .. }
             | crate::Output::Unsettled(_)

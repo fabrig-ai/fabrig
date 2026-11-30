@@ -21,7 +21,7 @@ fn enqueue_peer(clients: &mut Clients, call: Token, peer: Option<::core::net::Ip
         version: skein_http::Version::Http11,
     };
     clients.server_out.push(crate::server::Routed::Call { call, head, peer });
-    clients.server_requests();
+    clients.server_requests(&crate::forges::Forges::with_capacity(0));
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn a_call_past_the_room_waits_without_reading_and_a_closed_waiter_is_forgotten()
     assert!(!clients.admit_waiting(), "a full mapping takes no fifth call");
     assert!(clients.replies.is_empty(), "ordinary pressure is not a 503");
     clients.server_out.push(crate::server::Routed::Http { call: closed, event: server::Event::Closed });
-    clients.server_requests();
+    clients.server_requests(&crate::forges::Forges::with_capacity(0));
     assert!(clients.waiting.is_empty(), "a dead page's waiting head is forgotten");
 
     let waiting = Token::new(u64::from(capacity).checked_add(1).expect("next connection"));

@@ -308,6 +308,8 @@ fn outputs(
             | Request::Connect { .. }
             | Request::Manifest { .. }
             | Request::Accept { .. }
+            | Request::LinkStart { .. }
+            | Request::LinkFinish { .. }
             | Request::Install { .. }
             | Request::AdoptAccess { .. }
             | Request::Reachable { .. }
@@ -365,7 +367,8 @@ fn outputs(
             | Request::LandingRead(_)
             | Request::StartupWarning { .. }
             | Request::HoldDropped { .. }
-            | Request::LinkNoted { .. }) => emit(out, other),
+            | Request::LinkNoted { .. }
+            | Request::PersonLinkNoted { .. }) => emit(out, other),
         }
     }
     saves

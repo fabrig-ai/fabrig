@@ -2,7 +2,7 @@
 
 Kind: reference
 
-Projects: make or delete one, read periods and pools, set spend and visibility.
+Projects: make or delete one, read periods and pools, set spend, visibility and roles.
 
 ## project show
 
@@ -65,4 +65,18 @@ Prints: `deleted: project 3, fabrig`, the answer's number and the name me gave a
 --json: the record project_removed.
 Key: --key KEY, required.
 Only an owner deletes a project, a fresh store's default project among them. Live tasks refuse it in jig's words, naming the live roots: end them first, then use a new key. No confirmation. A number is sent as given, in me or not; a name is resolved through me, and one not there sends nothing, exit 2, unknown project. The ask has no grace and uses no chat template. A member who is not its owner, an unknown project, or one already being deleted under another key is refused, exit 2. A key replay prints the same deletion after it ends as while it lasts, within the engine's retention. A restored request prints kept: remove-project, deleted: project N, with no name. project show PROJECT then says project N was deleted, exit 2.
+```
+
+## project role
+
+```
+project role PROJECT PARTY owner|maintainer|member|observer --key KEY
+  PROJECT (project): a project's name or number; required. The project, by name or number
+  PARTY (party): a number; required. The party's number as project show prints it
+  owner|maintainer|member|observer (role): one of owner, maintainer, member or observer; required. The role to give
+Give a person a role in a project, owner included
+Prints: `party N: ROLE in project P`, even if the party held that role already
+--json: the record roles_set.
+Key: --key KEY, required.
+Only a project's owner gives a role. Reads the roster as project show does and sends it whole with that one holding set. An unknown role sends nothing, exit 1. A service or the forge's writer account is refused in jig's words, as are a member who isn't the owner and an unknown party or project, exit 2. A cut roster or a result past 32 holdings is refused without sending a roster, exit 2.
 ```

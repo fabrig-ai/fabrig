@@ -61,6 +61,7 @@ fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
 #[path = "forge_routes/approval_identity.rs"]
 pub(super) mod approval_identity;
 mod gallery;
+mod person_links;
 mod rules_by_path;
 mod temper_dir;
 mod temper_dir_goal;

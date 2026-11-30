@@ -131,6 +131,18 @@ pub struct CallError {
     pub text: Box<[u8]>,
 }
 
+/// Scripted service exchange, only installed by the person's link stories.
+pub type LinkEvidence = BTreeMap<(u64, Box<[u8]>), (u64, Box<[u8]>)>;
+
+pub struct LinkExchange {
+    pub forge: u16,
+    pub client: Box<[u8]>,
+    pub place: forge_top::Place,
+    pub address: Box<[u8]>,
+    pub starts: Vec<u64>,
+    pub evidence: LinkEvidence,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "independent outside fault and observation switches remain explicit")]
 pub struct World {
     /// Seeded engine faults; absent in all existing stories.
@@ -189,6 +201,8 @@ pub struct World {
     /// Attempt times for persistent scripted read faults, when a story observes retry spacing.
     pub scripted_forge_attempts: Option<Vec<(Time, skein_forge::api::Read)>>,
     pub adopted: Vec<forge_top::ApplicationOutcome>,
+    pub link_exchange: Option<LinkExchange>,
+    pub link_answers: Vec<(Token, forge_top::LinkAccountAnswer)>,
     pub work_answers: Option<Vec<(Token, engine::ApplicationAnswer)>>,
     pub ways_reads: Vec<engine::WorkWays>,
     /// Durable limit-setting words at the service face.
@@ -1972,6 +1986,8 @@ impl World {
             scripted_forge_reads: Vec::new(),
             scripted_forge_attempts: None,
             adopted: Vec::new(),
+            link_exchange: None,
+            link_answers: Vec::new(),
             work_answers: None,
             ways_reads: Vec::new(),
             limit_settings: Vec::new(),
@@ -2164,6 +2180,7 @@ impl World {
         self.store.seed(
             Box::new([Record::Forge {
                 row: Box::new(forge_top::Stored::Forge(forge_top::ForgeRecord {
+                    link_client: None,
                     number: 1,
                     kind: forge_top::Kind::Forgejo,
                     mode: forge_top::Mode::Owned,
@@ -3452,6 +3469,9 @@ impl World {
                     {
                         answers.push((to.into_token(), answer));
                     }
+                    Delivery::Application { to, outcome: Some(engine::ApplicationAnswer::LinkAccount(answer)) } => {
+                        self.link_answers.push((to.into_token(), answer));
+                    }
                     Delivery::Application { outcome, .. } => match outcome {
                         Some(engine::ApplicationAnswer::Adopt(outcome)) => self.adopted.push(outcome),
                         Some(engine::ApplicationAnswer::Follow(outcome)) => self.follow_answers.push(outcome),
@@ -3496,6 +3516,30 @@ impl World {
                 | engine::Request::Party(_)
                 | engine::Request::Store(_)
                 | engine::Request::Busy(_) => {}
+                engine::Request::LinkStart { forge, person, request, client, place } => {
+                    let Some(exchange) = &mut self.link_exchange else { panic!("unexpected link start") };
+                    assert_eq!((forge, &client, &place), (exchange.forge, &exchange.client, &exchange.place));
+                    exchange.starts.push(person);
+                    let answer = forge_top::LinkStart::Address(exchange.address.clone());
+                    self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::LinkStarted {
+                        forge,
+                        request,
+                        answer,
+                    })));
+                }
+                engine::Request::LinkFinish { forge, person, request, code } => {
+                    let Some(exchange) = &mut self.link_exchange else { panic!("unexpected link finish") };
+                    assert_eq!(forge, exchange.forge);
+                    let answer = match exchange.evidence.remove(&(person, code)) {
+                        Some((user, login)) => forge_top::LinkEvidence::User { person, user, login },
+                        None => forge_top::LinkEvidence::Unknown,
+                    };
+                    self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::LinkFinished {
+                        forge,
+                        request,
+                        answer,
+                    })));
+                }
                 engine::Request::Unsettled(write) => {
                     assert!(self.drained.is_none(), "unfinished entries precede Drained");
                     self.unsettled.push(write);

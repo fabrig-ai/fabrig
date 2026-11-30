@@ -59,6 +59,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             changes: Box::new([]),
             tiers: Box::new([]),
         }),
+        RecordKind::PersonLink => Stored::PersonLink(PersonLink { forge: 1, person: n, user: n, at: 0 }),
         RecordKind::Forge => Stored::Forge(records::record(u16::try_from(number).expect("fixture forge"))),
         RecordKind::Landing => Stored::Landing(LandingRow {
             read_hold: None,

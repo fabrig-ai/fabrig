@@ -40,6 +40,7 @@ fn configured_with_makings(under_box: bool, makings: Option<u32>) -> ClientWorld
                 row: Box::new(forge::Stored::Forge(forge::ForgeRecord {
                     person: None,
                     git_program: None,
+                    link_client: None,
                     number: FORGE,
                     kind: forge::Kind::Forgejo,
                     mode: forge::Mode::Owned,

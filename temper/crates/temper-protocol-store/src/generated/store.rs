@@ -6688,7 +6688,7 @@ pub fn forge_state_to_domain(record: crate::v25::ForgeState) -> temper_engine_do
 }
 
 pub fn forge_to_record(value: &temper_engine_domain_forge_vocabulary::ForgeRecord) -> Result<crate::v25::Forge, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::ForgeRecord { number: field_000000, kind: field_000001, mode: field_000002, state: field_000003, place: field_000004, git_program: field_000005, read_only: field_000006, bot: field_000007, asked: field_000008, first: field_000009, person: field_000010 } = value;
+    let temper_engine_domain_forge_vocabulary::ForgeRecord { number: field_000000, kind: field_000001, mode: field_000002, state: field_000003, place: field_000004, git_program: field_000005, read_only: field_000006, bot: field_000007, asked: field_000008, first: field_000009, person: field_000010, link_client: field_000011 } = value;
     Ok(crate::v25::Forge {
         number: *field_000000,
         kind: forge_kind_to_record(field_000001),
@@ -6718,12 +6718,19 @@ pub fn forge_to_record(value: &temper_engine_domain_forge_vocabulary::ForgeRecor
                 Some(converted)
             }
             None => None,
+        },
+        link_client: match field_000011 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 pub fn forge_to_domain(record: crate::v25::Forge) -> Result<temper_engine_domain_forge_vocabulary::ForgeRecord, crate::v25::Problem> {
-    let crate::v25::Forge { number: field_000000, kind: field_000001, mode: field_000002, state: field_000003, place: field_000004, git_program: field_000005, read_only: field_000006, bot: field_000007, asked: field_000008, first: field_000009, person: field_000010 } = record;
+    let crate::v25::Forge { number: field_000000, kind: field_000001, mode: field_000002, state: field_000003, place: field_000004, git_program: field_000005, read_only: field_000006, bot: field_000007, asked: field_000008, first: field_000009, person: field_000010, link_client: field_000011 } = record;
     Ok(temper_engine_domain_forge_vocabulary::ForgeRecord {
         number: field_000000,
         kind: forge_kind_to_domain(field_000001),
@@ -6750,6 +6757,13 @@ pub fn forge_to_domain(record: crate::v25::Forge) -> Result<temper_engine_domain
         person: match field_000010 {
             Some(item) => {
                 let converted = crate::records::by_hand::forge_link_to_domain(item)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        link_client: match field_000011 {
+            Some(item) => {
+                let converted = item;
                 Some(converted)
             }
             None => None,
@@ -13418,6 +13432,28 @@ pub fn document_file_to_domain(record: crate::v25::DocumentFile) -> temper_engin
     temper_engine_domain_forge_vocabulary::DocumentFile {
         name: field_000000,
         bytes: field_000001
+    }
+}
+
+#[must_use]
+pub fn person_link_to_record(value: &temper_engine_domain_forge_vocabulary::PersonLink) -> crate::v25::PersonLink {
+    let temper_engine_domain_forge_vocabulary::PersonLink { forge: field_000000, person: field_000001, user: field_000002, at: field_000003 } = value;
+    crate::v25::PersonLink {
+        forge: *field_000000,
+        person: *field_000001,
+        user: *field_000002,
+        at: *field_000003
+    }
+}
+
+#[must_use]
+pub fn person_link_to_domain(record: crate::v25::PersonLink) -> temper_engine_domain_forge_vocabulary::PersonLink {
+    let crate::v25::PersonLink { forge: field_000000, person: field_000001, user: field_000002, at: field_000003 } = record;
+    temper_engine_domain_forge_vocabulary::PersonLink {
+        forge: field_000000,
+        person: field_000001,
+        user: field_000002,
+        at: field_000003
     }
 }
 
