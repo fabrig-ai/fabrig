@@ -1,50 +1,12 @@
 //! Join the row's attention from memory (temper/docs/design/client/forge/parts.md, 4).
 use super::{Core, List, Map, Memory, Queue, Set, TaskLine, Wall, d, encode, forge, tasks};
+use crate::changes_from;
+use encode::{ChangeFact, fact};
 use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge_change as change;
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-enum ChangeFact {
-    Held { since: Wall, cause: change::Cause },
-    Repairing { since: Wall, why: change::Repair },
-}
-
-fn fact(row: &change::Change) -> Option<ChangeFact> {
-    match &row.state {
-        change::State::Held { hold, .. } => Some(ChangeFact::Held { since: hold.since, cause: hold.cause }),
-        change::State::Repairing { why, .. } => {
-            if let change::Repair::TemperDir { .. } = why {
-                None // The change panel calls this gating.
-            } else {
-                Some(ChangeFact::Repairing { since: row.since, why: *why })
-            }
-        }
-        change::State::Taking { .. }
-        | change::State::Producing { .. }
-        | change::State::Opening { .. }
-        | change::State::Recreating { .. }
-        | change::State::Reopening { .. }
-        | change::State::Checking { .. }
-        | change::State::Gating { .. }
-        | change::State::Ready { .. }
-        | change::State::Preparing { .. }
-        | change::State::CancellingGates { .. }
-        | change::State::Queued { .. }
-        | change::State::First { .. }
-        | change::State::Updating { .. }
-        | change::State::WaitingProducer { .. }
-        | change::State::Resolving { .. }
-        | change::State::WaitingCopy { .. }
-        | change::State::Landing { .. }
-        | change::State::Landed { .. }
-        | change::State::NoChange { .. }
-        | change::State::Ended
-        | change::State::Red { .. }
-        | change::State::Cleared { .. }
-        | change::State::Uncleared { .. }
-        | change::State::Judging { .. } => None,
-    }
-}
+#[cfg(test)]
+mod chat_tests;
 
 #[derive(Clone, Copy)]
 enum Hold {
@@ -93,10 +55,7 @@ impl Joined {
         match self.held {
             Some(((since, task), Hold::Task(reason))) => return encode::held(task, since, reason),
             Some(((since, _), Hold::Forge(cause))) => {
-                return Some(w::Attention::ForgeHeld(w::AttentionForgeHeld {
-                    since: since.as_nanos(),
-                    hold: encode::panel_hold(Some(cause)).expect("a forge hold has its panel cause"),
-                }));
+                return Some(encode::forge_held(since, cause));
             }
             None => {}
         }
@@ -104,17 +63,15 @@ impl Joined {
             return Some(w::Attention::Failed(failed));
         }
         if let Some((_, why)) = self.repairing {
-            return Some(w::Attention::Repairing(w::AttentionRepairing { why: encode::reason_to_record(&why) }));
+            return Some(encode::repairing(why));
         }
         (reds != 0).then_some(w::Attention::Reds(w::AttentionReds { owed: reds }))
     }
 }
 
-#[derive(Clone, Copy)]
-enum Piece {
+enum Retained {
     Goal,
     Milestone,
-    Change,
 }
 
 fn project(forge: &forge::Domain, row: &forge::ChangeRow) -> Option<u32> {
@@ -126,7 +83,7 @@ fn change_in(forge: &forge::Domain, task: u64, within: u32) -> Option<&forge::Ch
     if project(forge, row) == Some(within) { Some(row) } else { None }
 }
 
-fn join(core: &Core, forge: &forge::Domain, row: &TaskLine, piece: Piece, depth: u32) -> Joined {
+fn join(core: &Core, forge: &forge::Domain, row: &TaskLine, retained: Option<Retained>, depth: u32) -> Joined {
     let mut joined = Joined::new();
     let root = row.chip.number;
     let within = row.project;
@@ -145,11 +102,10 @@ fn join(core: &Core, forge: &forge::Domain, row: &TaskLine, piece: Piece, depth:
             {
                 continue;
             }
-            let forge_held = if task == root || !is_change(piece) {
-                joined.change(task, change_fact(forge, task, within))
-            } else {
-                false
-            };
+            if task != root && live.is_none() && retained.is_none() {
+                continue;
+            }
+            let forge_held = joined.change(task, change_fact(forge, task, within));
             let Some(live) = live else { continue };
             if !forge_held && let tasks::Phase::Held { why, .. } = &live.phase {
                 joined.held(live.held_since.unwrap_or(live.phase_since), task, Hold::Task(*why));
@@ -161,15 +117,14 @@ fn join(core: &Core, forge: &forge::Domain, row: &TaskLine, piece: Piece, depth:
     }
     // A retained change can name a goal that is no longer in the live tree.
     // It need not fit among the lines displayed by the milestone part.
-    if !is_change(piece) {
+    if let Some(retained) = retained {
         for (task, change) in forge.changes() {
             if *task == root {
                 continue;
             }
-            let belongs = match piece {
-                Piece::Goal => change.goal == Some(root),
-                Piece::Milestone => change.milestone == Some(root),
-                Piece::Change => false,
+            let belongs = match retained {
+                Retained::Goal => change.goal == Some(root),
+                Retained::Milestone => change.milestone == Some(root),
             };
             if belongs && project(forge, change) == Some(within) && core.tasks.task(*task).is_none() {
                 joined.change(*task, fact(&change.change));
@@ -177,13 +132,6 @@ fn join(core: &Core, forge: &forge::Domain, row: &TaskLine, piece: Piece, depth:
         }
     }
     joined
-}
-
-fn is_change(piece: Piece) -> bool {
-    match piece {
-        Piece::Goal | Piece::Milestone => false,
-        Piece::Change => true,
-    }
 }
 
 fn change_fact(forge: &forge::Domain, task: u64, within: u32) -> Option<ChangeFact> {
@@ -199,7 +147,7 @@ pub(super) fn failed(line: &TaskLine) -> Option<(Wall, u64)> {
 }
 
 pub(super) fn goal(core: &Core, forge: &forge::Domain, row: &TaskLine, depth: u32) -> Option<w::Attention> {
-    let joined = join(core, forge, row, Piece::Goal, depth);
+    let joined = join(core, forge, row, Some(Retained::Goal), depth);
     let failed =
         if let Some((at, _)) = failed(row) { Some(w::AttentionFailed { at: Some(at.as_nanos()) }) } else { None };
     joined.attention(failed, forge.goal_reds_owed(row.project, row.chip.number))
@@ -223,12 +171,11 @@ pub(super) fn milestone(
     } else {
         None
     };
-    join(core, forge, row, Piece::Milestone, depth).attention(failed, totals.reds)
+    join(core, forge, row, Some(Retained::Milestone), depth).attention(failed, totals.reds)
 }
 
 pub(super) fn change(core: &Core, forge: &forge::Domain, row: &TaskLine, depth: u32) -> Option<w::Attention> {
-    change_in(forge, row.chip.number, row.project)?;
-    join(core, forge, row, Piece::Change, depth).attention(None, 0)
+    join(core, forge, row, None, depth).attention(None, 0)
 }
 
 /// The last saved forge input, for marking transitions even out of attention.
@@ -239,6 +186,7 @@ struct Saved {
     project: u32,
     goal: Option<u64>,
     milestone: Option<u64>,
+    chat: Option<u64>,
 }
 
 #[derive(Hash, Debug)]
@@ -252,16 +200,18 @@ impl Marks {
     }
 }
 
-fn saved(forge: &forge::Domain, task: u64, change: &change::Change) -> Option<Saved> {
+fn saved(core: &Core, forge: &forge::Domain, task: u64, change: &change::Change) -> Option<Saved> {
     let fact = fact(change)?;
     let row = forge.change(task)?;
-    Some(Saved { fact, project: project(forge, row)?, goal: row.goal, milestone: row.milestone })
+    let project = project(forge, row)?;
+    let chat = changes_from::live_chat(core, project, task);
+    Some(Saved { fact, project, goal: row.goal, milestone: row.milestone, chat })
 }
 
-pub fn restored(memory: &mut Memory, forge: &forge::Domain) {
+pub fn restored(memory: &mut Memory, core: &Core, forge: &forge::Domain) {
     let mut marks = Marks::new();
     for (task, row) in forge.changes() {
-        if let Some(kept) = saved(forge, *task, &row.change) {
+        if let Some(kept) = saved(core, forge, *task, &row.change) {
             marks.saved.insert(*task, kept).expect("retained change attention");
         }
     }
@@ -276,7 +226,7 @@ pub fn change_saved(
     depth: u32,
     hot: &forge::ChangeHot,
 ) -> Option<List<u64>> {
-    let next = saved(forge, hot.task, &hot.change);
+    let next = saved(core, forge, hot.task, &hot.change);
     changed(&mut memory.attention, core, depth, hot.task, next)
 }
 
@@ -285,8 +235,16 @@ pub fn change_erased(memory: &mut Memory, core: &Core, depth: u32, task: u64) ->
     changed(&mut memory.attention, core, depth, task, None)
 }
 
-fn changed(marks: &mut Marks, core: &Core, depth: u32, task: u64, next: Option<Saved>) -> Option<List<u64>> {
+fn changed(marks: &mut Marks, core: &Core, depth: u32, task: u64, mut next: Option<Saved>) -> Option<List<u64>> {
     let old = marks.saved.get(&task).copied();
+    // Jig can drop the task before the forge finishes saving the step's progress.
+    if let Some(next) = &mut next
+        && let Some(old) = old
+        && next.project == old.project
+        && core.tasks.task(task).is_none()
+    {
+        next.chat = old.chat;
+    }
     if old == next {
         return None;
     }
@@ -298,12 +256,12 @@ fn changed(marks: &mut Marks, core: &Core, depth: u32, task: u64, next: Option<S
             marks.saved.remove(&task);
         }
     }
-    // The change, and the old and new goal and milestone and their lineages.
-    let capacity = depth.checked_mul(2).expect("bounded depths").checked_add(5).expect("bounded change lineage");
+    // The change, its old and new provenance, and its live ancestors.
+    let capacity = depth.checked_mul(2).expect("bounded depths").checked_add(7).expect("bounded change lineage");
     let mut names = Set::with_capacity(capacity);
     names.insert(task).expect("change mark");
     for saved in [old, next].into_iter().flatten() {
-        for number in [saved.goal, saved.milestone].into_iter().flatten() {
+        for number in [saved.goal, saved.milestone, saved.chat].into_iter().flatten() {
             names.insert(number).expect("change's piece mark");
         }
         let mut number = task;

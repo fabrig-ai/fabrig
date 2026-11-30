@@ -1951,6 +1951,79 @@ fn a_forge_save_marks_the_changes_piece_when_repair_starts_or_clears() {
 }
 
 #[test]
+fn a_forge_hold_save_and_clear_mark_the_changes_chat() {
+    use super::{Decision, Work, forge, forge_change as change, tasks};
+    use crate::tests::resume_fixture as fixture;
+    use jig_domain_contract::parts;
+    use jig_domain_core as core;
+    use skein_lib::Queue;
+
+    const CHANGE: u64 = 3;
+    let (source, _, chat) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
+    let source = &source.engine.core().tasks;
+    let mut chat = source.task(chat).expect("live chat").clone();
+    let ledger = *source.funding(chat.funder).expect("fixture period");
+    let mut child = chat.clone();
+    child.number = CHANGE;
+    child.executor = tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE };
+    child.requester = tasks::Party::Task(chat.number);
+    child.depth = 1;
+    chat.delegates = Box::new([CHANGE]);
+    let mut config = fixture::config(7);
+    config.core.defaults.templates = jig_test_profile::fixtures::templates();
+    let (mut domain, env) = fixture::root_with_records(
+        config,
+        &fixture::limits(),
+        &[
+            crate::Record::Core(core::Record::Tasks(tasks::Stored::Ledger(ledger))),
+            crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(chat.clone())))),
+            crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
+        ],
+    );
+    let mut row = task_change_row(CHANGE, None);
+    let mut repository = adopted(1);
+    repository.project = chat.project;
+    row.repository = repository.provider;
+    domain.forge.restore_begin(env.wall);
+    restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
+    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row.clone())));
+    let mut out = Queue::uncapped();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let chat_number = chat.number;
+    let mut save = |domain: &mut super::Domain, state| {
+        row.change.state = state;
+        let (_, hot) = row.clone().split();
+        out.push(forge::Request::Save {
+            record: forge::Stored::ChangeHot(Box::new(hot)),
+            release: None,
+            read_afresh: None,
+        });
+        super::outputs(domain, &env, &mut decision, &mut out);
+        let Some(Work::Connector(Connector(connector), Up::Parts(parts::Up::Marked { tasks }))) = domain.work.pop()
+        else {
+            panic!("a forge hold transition marks the change and its chat")
+        };
+        assert_eq!(connector, domain.config.forge_connector);
+        assert_eq!(tasks.as_slice(), &[chat_number, CHANGE]);
+        assert!(domain.work.is_empty());
+    };
+    save(
+        &mut domain,
+        change::State::Held {
+            hold: change::Hold::new(change::Cause::Repairs, env.wall),
+            was: Box::new(change::State::Producing { requested: false }),
+        },
+    );
+    // The terminal save can arrive after jig has taken the change out of the live tree.
+    reset_tasks_for_restore(&mut domain, &env, 7);
+    chat.delegates = Box::new([]);
+    task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(chat)) });
+    assert!(domain.engine.core().tasks.task(chat_number).is_some());
+    assert!(domain.engine.core().tasks.task(CHANGE).is_none());
+    save(&mut domain, change::State::Producing { requested: false });
+}
+
+#[test]
 fn an_ended_changes_pull_wake_names_nothing() {
     use super::{Decision, Work, forge};
     // Its release unnamed it: the change row stays, its names row does not.

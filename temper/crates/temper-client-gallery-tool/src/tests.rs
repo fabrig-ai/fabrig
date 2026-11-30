@@ -765,20 +765,28 @@ fn the_chat_log_follows_its_end_until_the_person_scrolls_away() {
 #[test]
 fn home_away_deliveries_draw_the_mock_words_and_off_span() {
     use temper_client_view::look;
-    for (name, count, headline, expected_kicker, overturns, landed, overturned) in [
-        ("home-decided", 2, "57 changes landed. One thing needs you.", "Tuesday, 08:04", 2, false, false),
+    for (name, clocks, headline, expected_kicker, overturns, landed, overturned) in [
+        (
+            "home-decided",
+            &["01:05", "06:15"][..],
+            "57 pieces of work landed since you last looked. One thing needs you.",
+            "Tuesday, 08:04",
+            2,
+            false,
+            false,
+        ),
         (
             "home-away",
-            4,
+            &["02:40", "05:40", "06:15"],
             "57 pieces of work landed. Four things were decided for you.",
             "While you were away · Mon 23:10 to now",
-            4,
+            3,
             false,
             false,
         ),
         (
             "home-away-one",
-            1,
+            &["01:05"],
             "57 pieces of work landed. One thing was decided for you.",
             "While you were away · Mon 23:10 to 08:03",
             0,
@@ -787,10 +795,10 @@ fn home_away_deliveries_draw_the_mock_words_and_off_span() {
         ),
         (
             "home-away-overturned",
-            4,
+            &["02:40", "05:40", "06:15"],
             "57 pieces of work landed. Four things were decided for you.",
             "While you were away · Mon 23:10 to now",
-            2,
+            1,
             true,
             true,
         ),
@@ -803,23 +811,40 @@ fn home_away_deliveries_draw_the_mock_words_and_off_span() {
                 .iter()
                 .any(|n| n.role == (Role::Heading { level: 1 }) && n.name.as_deref() == Some(headline.as_bytes()))
         );
-        assert_eq!(tree.nodes().iter().filter(|n| n.styles.as_slice().contains(&look::DECISION)).count(), count);
-        assert!(
-            tree.nodes().iter().any(|n| n.name.as_deref() == Some("welcome-stall · 01:05".as_bytes())),
-            "the decision task read supplies its title"
-        );
-        if landed {
-            assert!(tree.nodes().iter().any(|n| n.styles.as_slice().contains(&look::DECISION_LATE)
-                && n.styles.as_slice().contains(&look::DECISION_LANDED)
-                && n.name.as_deref() == Some(b"landed 03:12")));
+        let mut lines = Vec::new();
+        for (index, line) in tree.nodes().iter().enumerate() {
+            if !line.styles.as_slice().contains(&look::HOME_DECIDED_LINE) {
+                continue;
+            }
+            let end = index + usize::try_from(line.size).expect("decision line span");
+            let nodes = &tree.nodes()[index..end];
+            let styled = |style| nodes.iter().find(|n| n.styles.as_slice().contains(&style)).expect("decision part");
+            lines.push((
+                styled(look::HOME_LINE_AGE).name.as_deref().expect("decision time"),
+                styled(look::DECISION_TOOK).name.as_deref().expect("choice taken"),
+                styled(look::HOME_DECIDED_WORK).name.as_deref().expect("work name"),
+            ));
+            assert!(nodes.iter().any(|n| n.role == Role::Disclosure), "{name}: detail opens in place");
         }
+        assert_eq!(
+            lines.iter().map(|line| line.0).collect::<Vec<_>>(),
+            clocks.iter().map(|s| s.as_bytes()).collect::<Vec<_>>(),
+            "{name}: newest decisions in order"
+        );
+        assert_eq!(
+            lines[0],
+            if clocks[0] == "01:05" {
+                (b"01:05".as_slice(), b"In temper serve".as_slice(), " · welcome-stall".as_bytes())
+            } else {
+                (b"02:40".as_slice(), b"Link the GitHub page".as_slice(), " · forge-cards".as_bytes())
+            },
+            "{name}: a compact line names its decision and piece of work"
+        );
+        assert_eq!(has_text(tree, "Its work landed 03:12."), landed, "{name}: landing detail");
         let kicker =
             tree.nodes().iter().find(|n| n.styles.as_slice().contains(&look::HOME_KICKER)).expect("away kicker");
         assert_eq!(kicker.name.as_deref(), Some(expected_kicker.as_bytes()));
-        assert!(tree.nodes().iter().any(|n| n.styles.as_slice().contains(&look::DECISION_ALLOWED)
-            && n.name.as_deref() == Some("Allowed: implementation choices.".as_bytes())));
-        assert!(tree.nodes().iter().any(|n| n.styles.as_slice().contains(&look::DECISION_TOOK)
-            && n.name.as_deref() == Some(b"In temper serve".as_slice())));
+        assert!(has_text(tree, "Allowed: implementation choices."), "{name}: allowed detail is kept");
         assert_eq!(
             tree.nodes()
                 .iter()
@@ -828,12 +853,8 @@ fn home_away_deliveries_draw_the_mock_words_and_off_span() {
             overturns
         );
         if overturned {
-            assert!(tree.nodes().iter().any(|n| n.styles.as_slice().contains(&look::DECISION_LATE)
-                && n.name.as_deref() == Some(b"Overturned: it asks you again".as_slice())));
+            assert!(has_text(tree, "Overturned: it asks you again."));
             assert!(tree.nodes().iter().any(|n| n.styles.as_slice().contains(&look::DECISION_OVERTURNED)));
-            assert!(tree.nodes().iter().any(|n| n.styles.as_slice().contains(&look::DECISION_LATE)
-                && n.styles.as_slice().contains(&look::DECISION_LANDED)
-                && n.name.as_deref() == Some(b"landed 03:12")));
         }
     }
 }

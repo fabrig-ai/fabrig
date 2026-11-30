@@ -44,7 +44,8 @@ pub struct ChatFixture {
 }
 
 pub struct StatusFixture {
-    pub document: w::ProjectStatus,
+    pub document: Option<w::ProjectStatus>,
+    pub changes: Option<w::ChangesPanel>,
     pub answered: bool,
     pub goals: bool,
     pub shown: bool,
@@ -65,8 +66,25 @@ pub fn home_documents_with_status(
     status: Option<&StatusFixture>,
 ) -> (d::Domain, Token) {
     let (root, accounts, _) =
-        home_documents(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
+        home_documents_with_changes_watch(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
     (root, accounts)
+}
+
+#[must_use]
+#[expect(clippy::too_many_arguments, reason = "the same Home fixture, with its changes watch for repeated delivery")]
+pub fn home_documents_with_changes_watch(
+    rows: List<w::ForgeRow>,
+    configured: bool,
+    chat: bool,
+    needs: Option<NeedsFixture<'_>>,
+    chats: Option<ChatFixture>,
+    dismissed: Option<&[u32]>,
+    settings_delivered: bool,
+    status: Option<&StatusFixture>,
+) -> (d::Domain, Token, Option<Token>) {
+    let (root, accounts, traffic) =
+        home_documents(rows, configured, chat, needs, chats, dismissed, settings_delivered, status);
+    (root, accounts, traffic.changes)
 }
 
 #[must_use]
@@ -374,8 +392,44 @@ pub fn settle_home(
 }
 
 struct StatusTraffic {
+    changes: Option<Token>,
     watch: Option<Token>,
     look: Option<Token>,
+}
+
+/// A project with no queued or landed changes held by its watch.
+#[must_use]
+pub fn empty_changes() -> w::ChangesPanel {
+    w::ChangesPanel {
+        project: f::PROJECT,
+        landing: b"main".as_slice().into(),
+        queues: List::with_capacity(0),
+        more: 0,
+        landed: List::with_capacity(0),
+        landed_more: 0,
+        landed_default: List::with_capacity(0),
+        landed_default_more: 0,
+        catching_up: None,
+        attending: List::with_capacity(0),
+        attending_more: 0,
+    }
+}
+
+pub fn deliver_changes(root: &mut d::Domain, watch: Token, changes: &w::ChangesPanel) -> Queue<d::Request> {
+    let bytes = wire::changes_panel(changes);
+    let digest = skein_lib::sha256::digest(&bytes);
+    drive(
+        root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::FamilyDelivered {
+                    watch,
+                    record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest,
+                },
+            },
+        },
+    )
 }
 
 pub fn deliver_status(root: &mut d::Domain, watch: Token, status: &w::ProjectStatus) -> Queue<d::Request> {
@@ -428,7 +482,7 @@ fn settle_home_traffic(
     chats: Option<&ChatFixture>,
     status: Option<&StatusFixture>,
 ) -> StatusTraffic {
-    let mut traffic = StatusTraffic { watch: None, look: None };
+    let mut traffic = StatusTraffic { changes: None, watch: None, look: None };
     while let Some(request) = out.pop() {
         let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let mut more = match down {
@@ -500,8 +554,17 @@ fn settle_home_traffic(
                 if Some(&subject) == d::forge::status::watch(f::PROJECT, &home_limits().forge).as_ref() =>
             {
                 traffic.watch = Some(watch);
-                let Some(status) = status else { continue };
-                deliver_status(root, watch, &status.document)
+                let Some(document) = status.and_then(|status| status.document.as_ref()) else { continue };
+                deliver_status(root, watch, document)
+            }
+            jig_client::Down::Open { watch, subject, .. }
+                if Some(&subject) == d::forge::changes::watch(f::PROJECT, &home_limits().forge).as_ref() =>
+            {
+                traffic.changes = Some(watch);
+                match status.and_then(|s| s.changes.as_ref()) {
+                    Some(changes) => deliver_changes(root, watch, changes),
+                    None => deliver_changes(root, watch, &empty_changes()),
+                }
             }
             jig_client::Down::Send { attempt, request, .. }
                 if Some(&request) == d::forge::status::ask(f::PROJECT, &home_limits().forge).as_ref() =>
@@ -794,7 +857,8 @@ pub fn away_home_with_needs(
     parts: w::ProjectStatus,
 ) -> d::Domain {
     let fixture = StatusFixture {
-        document: parts,
+        document: Some(parts),
+        changes: None,
         answered: true,
         goals: false,
         shown: false,

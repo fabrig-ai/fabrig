@@ -131,13 +131,10 @@
     until then its line is held, empty and named nothing, at the
     heading's height in the browser, so that nothing below it moves when
     it comes (`../../draft/page-round-trips.md`, section 6); the terminal
-    prints no line for it. The kicker, the lede and the filters draw at
-    once. Then the lede: "Everything on PROJECT, in the
-    words of the agent doing it. A goal opens to its tasks and changes; a
-    chat that started work sits with what it started; a draft waits for its
-    goal.", its second sentence beginning "A milestone opens to its goals,
-    and a goal to its tasks and changes;" while the project lists a
-    milestone. Then, in `small`, the landing's line, *Changes*' one function,
+    prints no line for it. The kicker and the filters draw at
+    once. No lede (`../../draft/home-at-a-glance.md`, 8): the heading, the
+    landing's line and the filters are the client's intro, on every filter.
+    Then, in `small`, the landing's line, *Changes*' one function,
     "3 queued · last landed 6 min ago", a branch's "main red" in the signal's
     colour; nothing while the changes' watch hasn't answered.
   - **Its filters:** a navigation named "Work's filters", chips as the
@@ -190,9 +187,14 @@
     through a delivery whose parts are not made, and reads answering again
     in any order, with nothing changed in the store, draw the same text
     (`README.md`'s opening).
-    - "In flight · N", "newest activity first": a card for each live
+    - "In flight · N", "what needs attention first, then newest
+      activity": a card for each live
       milestone drawn (`milestone.md`, 1) and for each live goal in none;
-      for each change on its way to landing that no listed goal or chat holds;
+      for each change on its way to landing that no listed goal or chat holds,
+      and each change of no goal and no chat held or repairing, by the
+      changes' `attending` rows (`../forge/records.md`, *A project's
+      changes*), one card a change, its attention that row's
+      (`../forge/parts.md`, 5);
       and for each chat with a change on its way, by the rules below; a
       milestone's card counts once in N and in the heading's "in flight";
     - "Drafts · N", "a goal starts from each": a card for each draft being
@@ -247,10 +249,19 @@
       way, a chat with one, a draft being written and a landed draft listed,
       is placed exactly once in each section it belongs to, and at least
       once, a goal's line on its milestone's card being its place;
-    - In flight's order is the newest activity first: a goal's or a chat's
+    - each In flight card carries what needs attention in its piece of
+      work, as the reader sees it (`../forge/parts.md`, 5, *What needs
+      attention, joined*), none where nothing does;
+    - In flight's order is what needs attention first
+      (`../../draft/home-at-a-glance.md`, 7): the cards that need it, by
+      their fact in its order, held, failed, repairing, waits on you, reds,
+      within a fact the oldest first where the fact has a time (a hold's
+      `since`, a failed goal's `at`, the oldest need's), then as the rest;
+      then the rest by newest activity: a goal's or a chat's
       `last_activity`, a milestone's the newest of its own and its goals',
-      as Home orders its rows (`home.md`, 1, *Goals*), a change's
-      `ready_since`; Drafts' the newest first, a
+      a change's `ready_since`, a change no queue holds its `attending`
+      row's `since`. Home's Where things stand draws the same
+      order (`home.md`, 1, *Where things stand*); Drafts' the newest first, a
       draft being written by its chat's `last_activity`, a landed draft by its
       `at`; a tie the lower task number first, drafts being written before
       landed ones, and landed ones by forge, owner, name, then path.
@@ -263,6 +274,16 @@
       quiet line counts the `landed` rows in the same window, each once by
       its task, whose `default_branch` is false and that belong to a goal,
       whether the goal is listed or not.
+  - **What needs attention first** (`../../draft/home-at-a-glance.md`,
+    8), as the mockup `../web/home-at-a-glance/work.html` draws it: an In
+    flight card that needs attention is outlined in the signal colour,
+    `temper-work-attention`, and its reason is the first line under its
+    from line, above its headline, `temper-work-attention-line`: "!", a
+    space, then the reason in `../forge/parts.md`, 5, *What needs
+    attention, in words*, 14 px, 500, in the signal colour: "! Repairing:
+    CI failed at its updated head." The terminal prints that line under
+    the card's numbered link. A card says it once: a milestone's headline
+    leaves out the reds its line says (*A milestone's card*).
   - **A goal's card:** its from line: the tag "goal" in the agents' colour,
     the mockup's `.who.a`; its title, its chip's, a link to its `Task`; its
     way's name (1, *Ways*); and "31 of 50 spent", its task line's
@@ -274,17 +295,30 @@
     "checking" or "queued 2nd", in *Changes*' words. Then, while it has a
     report, its byline: "Written by the goal at CLOCK", its report's `at`.
   - **A milestone's card** (`../../draft/milestones.md`, 5.2), as the mockup
-    `../web/home-for-a-person/work.html` draws it, `temper-work-card` and
-    `temper-ms-card`:
+    `../web/home-at-a-glance/work.html` draws it, `temper-work-card` and
+    `temper-ms-card`, saying each thing once
+    (`../../draft/home-at-a-glance.md`, 8):
     - *its from line:* the tag "milestone", `temper-work-milestone`, on the
       ink ground in the paper's colour; its name, its chip's title, a link to
-      its `Task`; in the way's place, "8 goals · whole" once its document
-      says whole, else "6 goals so far", N its count's total (`milestone.md`,
-      2), "1 goal"; and "212 spent of 400", its totals' `spent` and its
-      line's `budget`, left out with no budget or before its totals are
-      read; before its document is read, no "whole" or "so far";
-    - *its headline,* `temper-work-quote`, and *its strip,* as on Home
-      (`milestone.md`, 2);
+      its `Task`; in the way's place its count and its state, "4 of 23
+      goals · whole" once its document says whole, else "4 of 23 goals ·
+      so far", D of N its count (`milestone.md`, 2, *Its count*), "goal"
+      for an N of one, " · whole" and " · so far" in the faint colour; and
+      "212 spent of 400", its totals' `spent` and its line's `budget`, left
+      out with no budget or before its totals are read; before its document
+      is read, no "whole" or "so far";
+    - *its headline,* `temper-work-quote`: the milestone's headline
+      (`milestone.md`, 2, *Its headline*) without its count's sentence,
+      which its from line says: live with a goal started, "NAME: HEADLINE"
+      with its ", and N more running."; ended, "NAME failed." or "2
+      failed."; closed, "Closed by you."; open with no goal live, "More may
+      join."; with no goals at all, "No goals yet."; its reds owed, "Two
+      reds after landing owed.", a sentence of its own before the rest,
+      left out where the card's attention line says them. Where nothing is
+      left, complete, done or live with none started, no headline is drawn.
+      A milestone's page, the Goals filter's group and Needs you keep the
+      whole headline;
+    - *its strip,* as on Home (`milestone.md`, 2);
     - *a line per goal started and live,* not waiting, in the order they
       joined, `temper-work-row` and `temper-ms-live`: the mark "▸"; its
       title, a link to its goal's `Task`; at its right, in the byline's
@@ -292,15 +326,15 @@
       says them (*Goals*); then each change of that goal on its way, a
       goal's card's change row (`temper-ms-change`), indented;
     - *the goals waiting,* live and in `ChipPhase::Waiting`, in a
-      `Role::Disclosure` `temper-ms-fold` named "3 wait", "1 waits",
+      `Role::Disclosure` `temper-ms-fold` named "11 wait their turn", "1
+      waits its turn",
       folded, each a line `temper-ms-waits`: the mark "·", its title a
       link to its goal, and its wait's words, "waits on C4" (*Goals*);
     - *the goals ended,* in one disclosure, folded, named by their counts
       joined by " · ", the parts at zero left out: "N done" and, with one
-      done, ", the last NAME at CLOCK", NAME the id or title of the one
-      ended done last (`milestone.md`, 2, *Its headline*) and CLOCK its end
-      in the clock form; "N failed"; "N closed": "7 done, the last S8 at Sat
-      21:40 · 1 failed". It opens to their lines, newest end first, each
+      done, ", the last at CLOCK", CLOCK the end of the one ended done
+      last, in the clock form; "N failed"; "N closed": "4 done, the last
+      at 14:58 · 1 failed". It opens to their lines, newest end first, each
       `temper-ms-landed`: "✓" for done, "×" failed, "–" closed; its title,
       a link; its state's word, "landed Sat 21:40", "failed", "closed".
       Its counts are of the goals the milestone's read holds.
@@ -418,8 +452,16 @@
     heading's numbers keep counting the rows read before it.
   - **Its milestones** (`../../draft/milestones.md`, 5.2, *Its filters*): a
     goal in a drawn milestone (`Milestones::of`, `milestone.md`, 1) is drawn
-    in its milestone's group, `temper-goals-group`: the milestone's row as
-    Home draws it (`home.md`, 1, *Goals*), then the rows of its goals that the
+    in its milestone's group, `temper-goals-group`: the milestone's row,
+    one link to its `Task`, `temper-goals-row` and `temper-ms-row`, as the
+    mockup `../web/home-for-a-person/home.html` draws it: its top line,
+    `temper-goals-top`, at the left its tag and its name, its chip's title,
+    and at the right, in `temper-goals-progress`, its count, "7 / 8 done ·
+    ", and its state's word in its state's token; then its strip; then its
+    headline, `temper-goals-line` (`milestone.md`, 2), not drawn under 760
+    px; an ended row marked as a goal's is; in the terminal one link,
+    "milestone · Store shape · 7 / 8 done · running", then the strip's
+    line, then the headline. Then the rows of its goals that the
     filter shows, in the list's order, inset 16 px with a rule at their left
     in the line's colour. The group stands where the first of those rows
     would; a milestone none of whose goals the filter shows is not drawn, and

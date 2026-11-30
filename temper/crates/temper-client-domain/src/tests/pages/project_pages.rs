@@ -376,9 +376,10 @@ fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
         order: c::QueryOrder::Priority,
     };
     let chat_query = c::TaskQuery {
-        parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(
-            temper_client_protocol_wire::CHAT_PART,
-        )])),
+        parts: List::from_boxed(Box::new([
+            temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHAT_PART),
+            temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHANGE_PART),
+        ])),
         requester: Some(c::Requester::Person(fixtures::PARTY)),
         tracked: None,
         order: c::QueryOrder::Activity,

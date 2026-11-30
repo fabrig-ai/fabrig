@@ -36,6 +36,17 @@ fn subject(open: &w::Open) -> Option<w::Subject> {
         .then(|| w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap())
 }
 
+fn is_changes(open: &w::Open) -> bool {
+    if open.subject.owner == w::Owner::Jig {
+        return false;
+    }
+    let owned = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
+    if let f::Watch::Changes(_) = wire::decode_watching(&owned.record, &f::CEILINGS).unwrap().watch {
+        return true;
+    }
+    false
+}
+
 fn inbox(page: &Page, project: Option<u32>) -> w::Open {
     watches(page)
         .find(|open| if let Some(w::Subject::Inbox(inbox)) = subject(open) { inbox.project == project } else { false })
@@ -64,6 +75,9 @@ fn equal_deliveries_on_open_pages_send_nothing() {
         let rail = inbox(page, None);
         let opens = watches(page).cloned().collect::<Vec<_>>();
         assert!(opens.contains(&rail));
+        if *address == home::address() {
+            assert!(opens.iter().any(is_changes), "Home also receives equal changes deliveries");
+        }
         for open in opens {
             deliver(page, project, &open);
             quiet(page, (address, subject(&open)));
@@ -100,19 +114,7 @@ fn changed_list_rows_draw_with_at_most_one_exchange() {
         let fresh = "The replacement row";
         let open = if let Address::Changes { .. } = address {
             project.changes.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().title = fresh.as_bytes().into();
-            watches(page)
-                .find(|open| {
-                    if open.subject.owner == w::Owner::Jig {
-                        return false;
-                    }
-                    let owned = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
-                    if let f::Watch::Changes(_) = wire::decode_watching(&owned.record, &f::CEILINGS).unwrap().watch {
-                        return true;
-                    }
-                    false
-                })
-                .unwrap()
-                .clone()
+            watches(page).find(|open| is_changes(open)).unwrap().clone()
         } else {
             project.goals[0].chip.title = kit::task::document_words(fresh.as_bytes());
             project.ended[0].chip.title = kit::task::document_words(b"A revised ended goal");

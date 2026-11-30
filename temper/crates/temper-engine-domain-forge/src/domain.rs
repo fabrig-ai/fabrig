@@ -389,6 +389,8 @@ pub struct Domain {
     pub(crate) sequence: u64,
     pub(crate) closing: crate::closer::State,
     pub(crate) changes: Map<u64, ChangeRow>,
+    /// Last saved held or repairing step; callers can update the change row before saving.
+    pub(crate) change_steps: Map<u64, crate::parts::ChangeFact>,
     task_holds: Map<u64, TaskHold>,
     /// The cold part last put, also held while restart collects the two parts.
     pub(crate) change_cold: Map<u64, crate::ChangeCold>,
@@ -1260,6 +1262,7 @@ impl Domain {
             sequence: 0,
             closing: crate::closer::State::new(l.tasks),
             changes: Map::with_capacity(l.changes),
+            change_steps: Map::with_capacity(l.changes),
             task_holds: Map::with_capacity(l.changes),
             change_cold: Map::with_capacity(l.changes),
             change_hot: Map::with_capacity(l.changes),
@@ -11692,6 +11695,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
             d.change_cold.insert(row.task, cold).expect("restored change room checked");
             // Volatile waits are rebuilt by stepping every restored change (domain/forge/effects.md, 2).
             d.change_due.insert(row.task, env.wall).expect("a wake per restored change");
+            d.remember_change_step(&row);
             d.changes.insert(row.task, *row).expect("restored change within limits");
         }
         Stored::Issue(row) => {
@@ -12204,8 +12208,27 @@ fn retain_terminal_ci(d: &mut Domain, row: &mut ChangeRow) {
     d.changes.get_mut(&row.task).expect("saved change is retained").ci = row.ci;
 }
 
-/// Remember the cold part last put: callers may already have replaced the in-memory row.
-pub(crate) fn save_change_parts(d: &mut Domain, out: &mut Queue<Request>, mut row: ChangeRow) {
+impl Domain {
+    pub(crate) fn remember_change_step(&mut self, row: &ChangeRow) -> bool {
+        let step = crate::parts::change_step(&row.change);
+        if self.change_steps.get(&row.task).copied() == step {
+            return false;
+        }
+        if let Some(step) = step {
+            self.change_steps.insert(row.task, step).expect("one saved step per change");
+        } else {
+            self.change_steps.remove(&row.task);
+        }
+        true
+    }
+}
+
+pub(crate) fn save_change_parts(d: &mut Domain, out: &mut Queue<Request>, row: ChangeRow) {
+    save_change_parts_marking(d, out, row, false);
+}
+
+/// Remember the parts last put: callers may already have replaced the in-memory row.
+fn save_change_parts_marking(d: &mut Domain, out: &mut Queue<Request>, mut row: ChangeRow, changes_marked: bool) {
     if row.settling && crate::settling::settling_head(d.landing_of(row.task), &row).is_none() {
         row.settling = false;
         d.changes.get_mut(&row.task).expect("saved change").settling = false;
@@ -12230,12 +12253,20 @@ pub(crate) fn save_change_parts(d: &mut Domain, out: &mut Queue<Request>, mut ro
         row.behind_wait = None;
         d.changes.get_mut(&row.task).expect("saved change").behind_wait = None;
     }
+    let changes = if d.remember_change_step(&row) && !changes_marked {
+        crate::views::changes_mark(d, row.repository)
+    } else {
+        None
+    };
     let (cold, hot) = row.split();
     if d.change_cold.get(&cold.task) != Some(&cold) {
         d.change_cold.insert(cold.task, cold.clone()).expect("one cold part per change");
         emit(out, Request::Save { read_afresh: None, release: None, record: Stored::ChangeCold(Box::new(cold)) });
     }
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::ChangeHot(Box::new(hot)) });
+    if let Some([subject, _]) = changes {
+        emit(out, Request::Marked { tasks: Box::new([subject]) });
+    }
 }
 
 /// Every saved record invalidates its own panel (domain/forge/change/panel.md, 1).
@@ -12254,19 +12285,23 @@ pub(crate) fn save_change(d: &mut Domain, out: &mut Queue<Request>, mut row: Cha
         tasks.push(landing).expect("member landing subject");
     }
     // A retained ready time keeps the queue fresh after a member leaves.
-    if (row.change.owns_turn
+    let changes = if row.change.owns_turn
         || row.change.ready_since.is_some()
         || crate::panel::ready(&row).is_some()
         || (row.change.way == change::Way::Turn && crate::landing::ready_state(&row.change.state))
-        || row.base_repair)
-        && let Some(subject) = crate::views::changes_mark(d, row.repository)
+        || row.base_repair
     {
-        for subject in subject {
-            tasks.push(subject).expect("project changes and status subjects");
+        crate::views::changes_mark(d, row.repository)
+    } else {
+        None
+    };
+    if let Some(subjects) = changes {
+        for subject in subjects {
+            tasks.push(subject).expect("project changes and approvals subjects");
         }
     }
     let tasks = tasks.into_boxed();
-    save_change_parts(d, out, row);
+    save_change_parts_marking(d, out, row, changes.is_some());
     emit(out, Request::Marked { tasks });
 }
 
@@ -12359,7 +12394,7 @@ fn save_queue_panel(
         }
     }
     retain_terminal_ci(d, &mut row);
-    save_change_parts(d, out, row);
+    save_change_parts_marking(d, out, row, true);
     emit(out, Request::Marked { tasks: tasks.into_boxed() });
 }
 

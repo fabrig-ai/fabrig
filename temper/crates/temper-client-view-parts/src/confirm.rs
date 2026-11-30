@@ -82,14 +82,34 @@ pub(crate) fn controls(b: &mut Builder, root: &Domain, card: &Card, words: &Word
     }
 }
 pub fn card_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
-    controls_at(b, root, card, words, bindings, false);
+    controls_at(b, root, card, words, bindings, Controls::Card);
 }
 
 /// Browser card acts share the terminal's admissions, reasons and outcomes (client/pages/README.md).
 pub fn needs_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
-    controls_at(b, root, card, words, bindings, true);
+    controls_at(b, root, card, words, bindings, Controls::Needs);
 }
-fn controls_at(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings, needs: bool) {
+/// Draw Release on Home's line and the remaining controls in its disclosure.
+pub fn needs_release(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings, only: bool) {
+    controls_at(b, root, card, words, bindings, if only { Controls::Release } else { Controls::ExceptRelease });
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Controls {
+    Card,
+    Needs,
+    Release,
+    ExceptRelease,
+}
+fn controls_at(
+    b: &mut Builder,
+    root: &Domain,
+    card: &Card,
+    words: &Words,
+    bindings: &mut Bindings,
+    controls: Controls,
+) {
+    let needs = controls != Controls::Card;
     let sheet = showing(root, card.object);
     if !sheet && let Some(outcome) = &card.outcome {
         outcome_words(b, words, outcome);
@@ -104,6 +124,11 @@ fn controls_at(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindi
     }
     let mut first = true;
     for (act, word) in ACTIONS {
+        if (controls == Controls::Release && act != ActKind::Release)
+            || (controls == Controls::ExceptRelease && act == ActKind::Release)
+        {
+            continue;
+        }
         if root.pages().task().is_some() && root.pages().inbox().is_none() && act != ActKind::Release {
             continue;
         }

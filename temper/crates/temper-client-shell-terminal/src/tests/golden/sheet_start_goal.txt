@@ -20,7 +20,6 @@ demo:
   [14] Deployment
   * Pat
 demo · Work
-Everything on demo, in the words of the agent doing it. A goal opens to its tasks and changes; a chat that started work sits with what it started; a draft waits for its goal.
 Work's filters:
   [15] All
   [16] Goals (current)

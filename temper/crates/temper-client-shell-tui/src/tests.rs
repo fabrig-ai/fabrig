@@ -3615,7 +3615,7 @@ pub(crate) fn home_tasks(running: bool) -> w::Tasks {
             row.waits_on = w::WaitsOn::Nothing;
         }
         row.project = 3;
-        row.parts = skein_lib::List::from_boxed(Box::new([w::RowPart::Unknown]));
+        row.parts = skein_lib::List::from_boxed(Box::new([w::RowPart::Unknown, w::RowPart::Unknown]));
         row.last_activity = activity;
         row.ended_at = None;
         let row = row;

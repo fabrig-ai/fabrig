@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x2c, 0xb9, 0xbc, 0x06, 0x51, 0x97, 0xfd, 0xe0, 0xe7, 0x42, 0x52, 0xa5, 0x19, 0x41, 0x39, 0x17, 0xf6, 0x7f, 0xbf,
-    0x7b, 0x8c, 0x74, 0x10, 0x65, 0x39, 0x67, 0x6d, 0x86, 0x11, 0x28, 0xd1, 0x6e,
+    0x42, 0xc9, 0x74, 0x60, 0x6d, 0xb3, 0xb5, 0x01, 0x94, 0x93, 0x5c, 0x65, 0x89, 0x88, 0x3d, 0x77, 0xd1, 0x1b, 0x99,
+    0x02, 0x9b, 0xcf, 0xd0, 0x7e, 0xc3, 0x1c, 0x92, 0x2b, 0x08, 0xfc, 0xf3, 0x30,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -272,10 +272,6 @@ pub struct Limits {
     pub changes_signed_name_some: u32,
     pub changes_landed_signed: u32,
     pub changes_landed_title: u32,
-    pub changes_panel_landing: u32,
-    pub changes_panel_queues: u32,
-    pub changes_panel_landed: u32,
-    pub changes_panel_landed_default: u32,
     pub status_brief_sentence: u32,
     pub status_brief_lede: u32,
     pub project_status_branch: u32,
@@ -293,6 +289,12 @@ pub struct Limits {
     pub milestone_goal_line: u32,
     pub milestone_goal_headline_some: u32,
     pub milestone_part_goals: u32,
+    pub changes_attending_title: u32,
+    pub changes_panel_landing: u32,
+    pub changes_panel_queues: u32,
+    pub changes_panel_landed: u32,
+    pub changes_panel_landed_default: u32,
+    pub changes_panel_attending: u32,
     pub question_line: u32,
     pub questions_open: u32,
     pub approval_counted: u32,
@@ -649,10 +651,6 @@ pub const CEILINGS: Limits = Limits {
     changes_signed_name_some: 256,
     changes_landed_signed: 8,
     changes_landed_title: 256,
-    changes_panel_landing: 1_024,
-    changes_panel_queues: 32,
-    changes_panel_landed: 32,
-    changes_panel_landed_default: 32,
     status_brief_sentence: 200,
     status_brief_lede: 600,
     project_status_branch: 1_024,
@@ -670,6 +668,12 @@ pub const CEILINGS: Limits = Limits {
     milestone_goal_line: 16_384,
     milestone_goal_headline_some: 512,
     milestone_part_goals: 16,
+    changes_attending_title: 256,
+    changes_panel_landing: 1_024,
+    changes_panel_queues: 32,
+    changes_panel_landed: 32,
+    changes_panel_landed_default: 32,
+    changes_panel_attending: 32,
     question_line: 256,
     questions_open: 8,
     approval_counted: 256,
@@ -1026,10 +1030,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "changes_signed_name_some",
     "changes_landed_signed",
     "changes_landed_title",
-    "changes_panel_landing",
-    "changes_panel_queues",
-    "changes_panel_landed",
-    "changes_panel_landed_default",
     "status_brief_sentence",
     "status_brief_lede",
     "project_status_branch",
@@ -1047,6 +1047,12 @@ pub const LIMIT_NAMES: &[&str] = &[
     "milestone_goal_line",
     "milestone_goal_headline_some",
     "milestone_part_goals",
+    "changes_attending_title",
+    "changes_panel_landing",
+    "changes_panel_queues",
+    "changes_panel_landed",
+    "changes_panel_landed_default",
+    "changes_panel_attending",
     "question_line",
     "questions_open",
     "approval_counted",
@@ -1407,10 +1413,6 @@ impl Limits {
             self.changes_signed_name_some,
             self.changes_landed_signed,
             self.changes_landed_title,
-            self.changes_panel_landing,
-            self.changes_panel_queues,
-            self.changes_panel_landed,
-            self.changes_panel_landed_default,
             self.status_brief_sentence,
             self.status_brief_lede,
             self.project_status_branch,
@@ -1428,6 +1430,12 @@ impl Limits {
             self.milestone_goal_line,
             self.milestone_goal_headline_some,
             self.milestone_part_goals,
+            self.changes_attending_title,
+            self.changes_panel_landing,
+            self.changes_panel_queues,
+            self.changes_panel_landed,
+            self.changes_panel_landed_default,
+            self.changes_panel_attending,
             self.question_line,
             self.questions_open,
             self.approval_counted,
@@ -1789,10 +1797,6 @@ impl Limits {
             changes_signed_name_some: self.changes_signed_name_some.min(most),
             changes_landed_signed: self.changes_landed_signed.min(most),
             changes_landed_title: self.changes_landed_title.min(most),
-            changes_panel_landing: self.changes_panel_landing.min(most),
-            changes_panel_queues: self.changes_panel_queues.min(most),
-            changes_panel_landed: self.changes_panel_landed.min(most),
-            changes_panel_landed_default: self.changes_panel_landed_default.min(most),
             status_brief_sentence: self.status_brief_sentence.min(most),
             status_brief_lede: self.status_brief_lede.min(most),
             project_status_branch: self.project_status_branch.min(most),
@@ -1810,6 +1814,12 @@ impl Limits {
             milestone_goal_line: self.milestone_goal_line.min(most),
             milestone_goal_headline_some: self.milestone_goal_headline_some.min(most),
             milestone_part_goals: self.milestone_part_goals.min(most),
+            changes_attending_title: self.changes_attending_title.min(most),
+            changes_panel_landing: self.changes_panel_landing.min(most),
+            changes_panel_queues: self.changes_panel_queues.min(most),
+            changes_panel_landed: self.changes_panel_landed.min(most),
+            changes_panel_landed_default: self.changes_panel_landed_default.min(most),
+            changes_panel_attending: self.changes_panel_attending.min(most),
             question_line: self.question_line.min(most),
             questions_open: self.questions_open.min(most),
             approval_counted: self.approval_counted.min(most),
@@ -2168,10 +2178,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGES_SIGNED_NAME,
     paths::CHANGES_LANDED_SIGNED,
     paths::CHANGES_LANDED_TITLE,
-    paths::CHANGES_PANEL_LANDING,
-    paths::CHANGES_PANEL_QUEUES,
-    paths::CHANGES_PANEL_LANDED,
-    paths::CHANGES_PANEL_LANDED_DEFAULT,
     paths::STATUS_BRIEF_SENTENCE,
     paths::STATUS_BRIEF_LEDE,
     paths::PROJECT_STATUS_BRANCH,
@@ -2189,6 +2195,12 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MILESTONE_GOAL_LINE,
     paths::MILESTONE_GOAL_HEADLINE,
     paths::MILESTONE_PART_GOALS,
+    paths::CHANGES_ATTENDING_TITLE,
+    paths::CHANGES_PANEL_LANDING,
+    paths::CHANGES_PANEL_QUEUES,
+    paths::CHANGES_PANEL_LANDED,
+    paths::CHANGES_PANEL_LANDED_DEFAULT,
+    paths::CHANGES_PANEL_ATTENDING,
     paths::QUESTION_LINE,
     paths::QUESTIONS_OPEN,
     paths::APPROVAL_COUNTED,
@@ -3602,17 +3614,6 @@ pub mod paths {
     pub const CHANGES_LANDED_CHAT: Path = Path::new("ChangesLanded.chat");
     pub const CHANGES_LANDED_MILESTONE: Path = Path::new("ChangesLanded.milestone");
     pub const CHANGES_LANDED_TAIL: Path = Path::new("ChangesLanded (tail)");
-    pub const CHANGES_PANEL_PROJECT: Path = Path::new("ChangesPanel.project");
-    pub const CHANGES_PANEL_LANDING: Path = Path::new("ChangesPanel.landing");
-    pub const CHANGES_PANEL_QUEUES: Path = Path::new("ChangesPanel.queues");
-    pub const CHANGES_PANEL_MORE: Path = Path::new("ChangesPanel.more");
-    pub const CHANGES_PANEL_LANDED: Path = Path::new("ChangesPanel.landed");
-    pub const CHANGES_PANEL_LANDED_MORE: Path = Path::new("ChangesPanel.landed_more");
-    pub const CHANGES_PANEL_LANDED_DEFAULT: Path = Path::new("ChangesPanel.landed_default");
-    pub const CHANGES_PANEL_LANDED_DEFAULT_MORE: Path = Path::new("ChangesPanel.landed_default_more");
-    pub const CHANGES_PANEL_CATCHING_UP: Path = Path::new("ChangesPanel.catching_up");
-    pub const CHANGES_PANEL_VERSION: Path = Path::new("ChangesPanel (version)");
-    pub const CHANGES_PANEL_TAIL: Path = Path::new("ChangesPanel (tail)");
     pub const STATUS_BRIEF_SENTENCE: Path = Path::new("StatusBrief.sentence");
     pub const STATUS_BRIEF_LEDE: Path = Path::new("StatusBrief.lede");
     pub const STATUS_BRIEF_AT: Path = Path::new("StatusBrief.at");
@@ -3708,6 +3709,24 @@ pub mod paths {
     pub const NEED_PART_GOAL: Path = Path::new("NeedPart.goal");
     pub const NEED_PART_VERSION: Path = Path::new("NeedPart (version)");
     pub const NEED_PART_TAIL: Path = Path::new("NeedPart (tail)");
+    pub const CHANGES_ATTENDING_TASK: Path = Path::new("ChangesAttending.task");
+    pub const CHANGES_ATTENDING_TITLE: Path = Path::new("ChangesAttending.title");
+    pub const CHANGES_ATTENDING_SINCE: Path = Path::new("ChangesAttending.since");
+    pub const CHANGES_ATTENDING_ATTENTION: Path = Path::new("ChangesAttending.attention");
+    pub const CHANGES_ATTENDING_TAIL: Path = Path::new("ChangesAttending (tail)");
+    pub const CHANGES_PANEL_PROJECT: Path = Path::new("ChangesPanel.project");
+    pub const CHANGES_PANEL_LANDING: Path = Path::new("ChangesPanel.landing");
+    pub const CHANGES_PANEL_QUEUES: Path = Path::new("ChangesPanel.queues");
+    pub const CHANGES_PANEL_MORE: Path = Path::new("ChangesPanel.more");
+    pub const CHANGES_PANEL_LANDED: Path = Path::new("ChangesPanel.landed");
+    pub const CHANGES_PANEL_LANDED_MORE: Path = Path::new("ChangesPanel.landed_more");
+    pub const CHANGES_PANEL_LANDED_DEFAULT: Path = Path::new("ChangesPanel.landed_default");
+    pub const CHANGES_PANEL_LANDED_DEFAULT_MORE: Path = Path::new("ChangesPanel.landed_default_more");
+    pub const CHANGES_PANEL_CATCHING_UP: Path = Path::new("ChangesPanel.catching_up");
+    pub const CHANGES_PANEL_ATTENDING: Path = Path::new("ChangesPanel.attending");
+    pub const CHANGES_PANEL_ATTENDING_MORE: Path = Path::new("ChangesPanel.attending_more");
+    pub const CHANGES_PANEL_VERSION: Path = Path::new("ChangesPanel (version)");
+    pub const CHANGES_PANEL_TAIL: Path = Path::new("ChangesPanel (tail)");
     pub const GATE_KIND_TAG: Path = Path::new("GateKind (tag)");
     pub const VERDICT_TAG: Path = Path::new("Verdict (tag)");
     pub const GATE_NUMBER: Path = Path::new("Gate.number");
@@ -29773,94 +29792,6 @@ impl Record for ChangesLanded {
     }
 }
 
-// Type: ChangesPanel.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ChangesPanel {
-    pub project: u32,
-    pub landing: Box<[u8]>,
-    pub queues: List<ChangesQueue>,
-    pub more: u32,
-    pub landed: List<ChangesLanded>,
-    pub landed_more: u32,
-    pub landed_default: List<ChangesLanded>,
-    pub landed_default_more: u32,
-    pub catching_up: Option<CatchingUp>,
-}
-
-// Record: ChangesPanel.
-impl ChangesPanel {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, changes_panel_landing) },
-        skein_codec::bounds::Node::Named("ChangesQueue"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_panel_queues), item: 2, size: size_of::<ChangesQueue>() },
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Named("ChangesLanded"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_panel_landed), item: 5, size: size_of::<ChangesLanded>() },
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Named("ChangesLanded"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_panel_landed_default), item: 8, size: size_of::<ChangesLanded>() },
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Named("CatchingUp"),
-        skein_codec::bounds::Node::Option { item: 11 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 4, 6, 7, 9, 10, 12] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 63;
-}
-
-impl Record for ChangesPanel {
-    type Limits = Limits;
-    const TAIL: Path = paths::CHANGES_PANEL_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesPanel")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesPanel")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::put(out, &VERSION.to_be_bytes(), paths::CHANGES_PANEL_VERSION)?;
-        field::write(field::U32, &self.project, limits, out, paths::CHANGES_PANEL_PROJECT)?;
-        field::write(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, &self.landing, limits, out, paths::CHANGES_PANEL_LANDING)?;
-        field::write(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 15, item: field::Nested }, &self.queues, limits, out, paths::CHANGES_PANEL_QUEUES)?;
-        field::write(field::U32, &self.more, limits, out, paths::CHANGES_PANEL_MORE)?;
-        field::write(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 60, item: field::Nested }, &self.landed, limits, out, paths::CHANGES_PANEL_LANDED)?;
-        field::write(field::U32, &self.landed_more, limits, out, paths::CHANGES_PANEL_LANDED_MORE)?;
-        field::write(field::Sequence { limit: limits.changes_panel_landed_default.min(CEILINGS.changes_panel_landed_default), minimum: 60, item: field::Nested }, &self.landed_default, limits, out, paths::CHANGES_PANEL_LANDED_DEFAULT)?;
-        field::write(field::U32, &self.landed_default_more, limits, out, paths::CHANGES_PANEL_LANDED_DEFAULT_MORE)?;
-        field::write(field::Optional { item: field::Nested }, &self.catching_up, limits, out, paths::CHANGES_PANEL_CATCHING_UP)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        field::version(reader, VERSION, paths::CHANGES_PANEL_VERSION)?;
-        Ok(Self {
-            project: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_PROJECT)?,
-            landing: field::read(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, limits, reader, paths::CHANGES_PANEL_LANDING)?,
-            queues: field::read(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_QUEUES)?,
-            more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_MORE)?,
-            landed: field::read(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 60, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED)?,
-            landed_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_LANDED_MORE)?,
-            landed_default: field::read(field::Sequence { limit: limits.changes_panel_landed_default.min(CEILINGS.changes_panel_landed_default), minimum: 60, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED_DEFAULT)?,
-            landed_default_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_LANDED_DEFAULT_MORE)?,
-            catching_up: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_PANEL_CATCHING_UP)?,
-        })
-    }
-}
-
 // Type: StatusBrief.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct StatusBrief {
@@ -31658,6 +31589,165 @@ impl Record for NeedPart {
             requester: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_REQUESTER)?,
             milestone: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_MILESTONE)?,
             goal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_GOAL)?,
+        })
+    }
+}
+
+// Type: ChangesAttending.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChangesAttending {
+    pub task: u64,
+    pub title: Box<[u8]>,
+    pub since: u64,
+    pub attention: Attention,
+}
+
+// Record: ChangesAttending.
+impl ChangesAttending {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, changes_attending_title) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("Attention"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 41;
+}
+
+impl Record for ChangesAttending {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHANGES_ATTENDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesAttending")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesAttending")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::CHANGES_ATTENDING_TASK)?;
+        field::write(field::Bytes { limit: limits.changes_attending_title.min(CEILINGS.changes_attending_title) }, &self.title, limits, out, paths::CHANGES_ATTENDING_TITLE)?;
+        field::write(field::U64, &self.since, limits, out, paths::CHANGES_ATTENDING_SINCE)?;
+        field::write(field::Nested, &self.attention, limits, out, paths::CHANGES_ATTENDING_ATTENTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::CHANGES_ATTENDING_TASK)?,
+            title: field::read(field::Bytes { limit: limits.changes_attending_title.min(CEILINGS.changes_attending_title) }, limits, reader, paths::CHANGES_ATTENDING_TITLE)?,
+            since: field::read(field::U64, limits, reader, paths::CHANGES_ATTENDING_SINCE)?,
+            attention: field::read(field::Nested, limits, reader, paths::CHANGES_ATTENDING_ATTENTION)?,
+        })
+    }
+}
+
+// Type: ChangesPanel.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChangesPanel {
+    pub project: u32,
+    pub landing: Box<[u8]>,
+    pub queues: List<ChangesQueue>,
+    pub more: u32,
+    pub landed: List<ChangesLanded>,
+    pub landed_more: u32,
+    pub landed_default: List<ChangesLanded>,
+    pub landed_default_more: u32,
+    pub catching_up: Option<CatchingUp>,
+    pub attending: List<ChangesAttending>,
+    pub attending_more: u32,
+}
+
+// Record: ChangesPanel.
+impl ChangesPanel {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, changes_panel_landing) },
+        skein_codec::bounds::Node::Named("ChangesQueue"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_panel_queues), item: 2, size: size_of::<ChangesQueue>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("ChangesLanded"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_panel_landed), item: 5, size: size_of::<ChangesLanded>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("ChangesLanded"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_panel_landed_default), item: 8, size: size_of::<ChangesLanded>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("CatchingUp"),
+        skein_codec::bounds::Node::Option { item: 11 },
+        skein_codec::bounds::Node::Named("ChangesAttending"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_panel_attending), item: 13, size: size_of::<ChangesAttending>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 3, 4, 6, 7, 9, 10, 12, 14, 15] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 71;
+}
+
+impl Record for ChangesPanel {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHANGES_PANEL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesPanel")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangesPanel")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::CHANGES_PANEL_VERSION)?;
+        field::write(field::U32, &self.project, limits, out, paths::CHANGES_PANEL_PROJECT)?;
+        field::write(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, &self.landing, limits, out, paths::CHANGES_PANEL_LANDING)?;
+        field::write(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 15, item: field::Nested }, &self.queues, limits, out, paths::CHANGES_PANEL_QUEUES)?;
+        field::write(field::U32, &self.more, limits, out, paths::CHANGES_PANEL_MORE)?;
+        field::write(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 60, item: field::Nested }, &self.landed, limits, out, paths::CHANGES_PANEL_LANDED)?;
+        field::write(field::U32, &self.landed_more, limits, out, paths::CHANGES_PANEL_LANDED_MORE)?;
+        field::write(field::Sequence { limit: limits.changes_panel_landed_default.min(CEILINGS.changes_panel_landed_default), minimum: 60, item: field::Nested }, &self.landed_default, limits, out, paths::CHANGES_PANEL_LANDED_DEFAULT)?;
+        field::write(field::U32, &self.landed_default_more, limits, out, paths::CHANGES_PANEL_LANDED_DEFAULT_MORE)?;
+        field::write(field::Optional { item: field::Nested }, &self.catching_up, limits, out, paths::CHANGES_PANEL_CATCHING_UP)?;
+        field::write(field::Sequence { limit: limits.changes_panel_attending.min(CEILINGS.changes_panel_attending), minimum: 22, item: field::Nested }, &self.attending, limits, out, paths::CHANGES_PANEL_ATTENDING)?;
+        field::write(field::U32, &self.attending_more, limits, out, paths::CHANGES_PANEL_ATTENDING_MORE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::CHANGES_PANEL_VERSION)?;
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_PROJECT)?,
+            landing: field::read(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, limits, reader, paths::CHANGES_PANEL_LANDING)?,
+            queues: field::read(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_QUEUES)?,
+            more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_MORE)?,
+            landed: field::read(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 60, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED)?,
+            landed_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_LANDED_MORE)?,
+            landed_default: field::read(field::Sequence { limit: limits.changes_panel_landed_default.min(CEILINGS.changes_panel_landed_default), minimum: 60, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED_DEFAULT)?,
+            landed_default_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_LANDED_DEFAULT_MORE)?,
+            catching_up: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_PANEL_CATCHING_UP)?,
+            attending: field::read(field::Sequence { limit: limits.changes_panel_attending.min(CEILINGS.changes_panel_attending), minimum: 22, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_ATTENDING)?,
+            attending_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_ATTENDING_MORE)?,
         })
     }
 }
@@ -38994,6 +39084,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangePart", nodes: ChangePart::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeSubject", nodes: ChangeSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeWait", nodes: ChangeWait::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChangesAttending", nodes: ChangesAttending::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangesLanded", nodes: ChangesLanded::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangesPanel", nodes: ChangesPanel::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangesQueue", nodes: ChangesQueue::SHAPE },
@@ -39764,10 +39855,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.changes_signed_name_some,
     CEILINGS.changes_landed_signed,
     CEILINGS.changes_landed_title,
-    CEILINGS.changes_panel_landing,
-    CEILINGS.changes_panel_queues,
-    CEILINGS.changes_panel_landed,
-    CEILINGS.changes_panel_landed_default,
     CEILINGS.status_brief_sentence,
     CEILINGS.status_brief_lede,
     CEILINGS.project_status_branch,
@@ -39785,6 +39872,12 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.milestone_goal_line,
     CEILINGS.milestone_goal_headline_some,
     CEILINGS.milestone_part_goals,
+    CEILINGS.changes_attending_title,
+    CEILINGS.changes_panel_landing,
+    CEILINGS.changes_panel_queues,
+    CEILINGS.changes_panel_landed,
+    CEILINGS.changes_panel_landed_default,
+    CEILINGS.changes_panel_attending,
     CEILINGS.question_line,
     CEILINGS.questions_open,
     CEILINGS.approval_counted,

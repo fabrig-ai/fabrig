@@ -2986,54 +2986,6 @@ pub fn changes_landed_to_record(value: &temper_engine_domain_forge::ChangesLande
     })
 }
 
-pub fn changes_panel_to_record(value: &temper_engine_domain_forge::ChangesView) -> Result<temper_client_protocol_wire::v1::ChangesPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::ChangesView { project: field_000000, landing: field_000001, queues: field_000002, more: field_000003, landed: field_000004, landed_more: field_000005, landed_default: field_000006, landed_default_more: field_000007, catching_up: field_000008 } = value;
-    Ok(temper_client_protocol_wire::v1::ChangesPanel {
-        project: *field_000000,
-        landing: field_000001.clone(),
-        queues: {
-            let source = field_000002;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_PANEL_QUEUES.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = changes_queue_to_record(item)?;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        },
-        more: *field_000003,
-        landed: {
-            let source = field_000004;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_PANEL_LANDED.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = changes_landed_to_record(item)?;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        },
-        landed_more: *field_000005,
-        landed_default: {
-            let source = field_000006;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_PANEL_LANDED_DEFAULT.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = changes_landed_to_record(item)?;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        },
-        landed_default_more: *field_000007,
-        catching_up: match field_000008 {
-            Some(item) => {
-                let converted = catching_up_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        }
-    })
-}
-
 #[must_use]
 pub fn project_status_to_record(value: &temper_engine_domain_forge::StatusView) -> temper_client_protocol_wire::v1::ProjectStatus {
     let temper_engine_domain_forge::StatusView { project: field_000000, landed: field_000001, last_landed: field_000002, brief: field_000003, previous: field_000004, seen: field_000005, queued: field_000006, red: field_000007, branch: field_000008, unpaid: field_000009, main: field_000010, last_main: field_000011, seen_main: field_000012 } = value;
@@ -3175,6 +3127,76 @@ pub fn change_wait_to_record(value: &temper_engine_domain_forge::PanelWait) -> t
     match value {
         temper_engine_domain_forge::PanelWait::OutboxRoom => temper_client_protocol_wire::v1::ChangeWait::OutboxRoom,
     }
+}
+
+#[must_use]
+pub fn changes_attending_to_record(value: &temper_engine_domain_forge::ChangesAttending) -> temper_client_protocol_wire::v1::ChangesAttending {
+    let temper_engine_domain_forge::ChangesAttending { task: field_000000, title: field_000001, since: field_000002, attention: field_000003 } = value;
+    temper_client_protocol_wire::v1::ChangesAttending {
+        task: *field_000000,
+        title: field_000001.clone(),
+        since: skein_codec::convert::wall_to_record(field_000002),
+        attention: crate::family::attention_to_record(field_000003)
+    }
+}
+
+pub fn changes_panel_to_record(value: &temper_engine_domain_forge::ChangesView) -> Result<temper_client_protocol_wire::v1::ChangesPanel, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::ChangesView { project: field_000000, landing: field_000001, queues: field_000002, more: field_000003, landed: field_000004, landed_more: field_000005, landed_default: field_000006, landed_default_more: field_000007, catching_up: field_000008, attending: field_000009, attending_more: field_000010 } = value;
+    Ok(temper_client_protocol_wire::v1::ChangesPanel {
+        project: *field_000000,
+        landing: field_000001.clone(),
+        queues: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_PANEL_QUEUES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = changes_queue_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        more: *field_000003,
+        landed: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_PANEL_LANDED.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = changes_landed_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        landed_more: *field_000005,
+        landed_default: {
+            let source = field_000006;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_PANEL_LANDED_DEFAULT.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = changes_landed_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        landed_default_more: *field_000007,
+        catching_up: match field_000008 {
+            Some(item) => {
+                let converted = catching_up_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        attending: {
+            let source = field_000009;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_PANEL_ATTENDING.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = changes_attending_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        attending_more: *field_000010
+    })
 }
 
 #[must_use]

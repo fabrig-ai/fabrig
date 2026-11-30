@@ -1,6 +1,7 @@
 //! A project's whole queues and retained titles (temper/docs/design/domain/forge/queues.md;
 //! temper/docs/design/client/forge/records.md; temper/docs/design/client/forge/README.md, 3).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+use crate::parts::{self, ChangeFact};
 use crate::{ChangeRow, Domain, LandingRed, Limits};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
@@ -102,9 +103,37 @@ impl Domain {
             landed_more: 0,
             landed_default: Box::new([]),
             landed_default_more: 0,
+            attending: self.changes_attending(project, limits)?,
+            attending_more: 0,
         };
         self.changes_history(&mut view, limits)?;
         Some(view)
+    }
+
+    fn changes_attending(&self, project: u32, limits: &Limits) -> Option<Box<[ChangesAttending]>> {
+        let mut ordered = Map::with_capacity(limits.changes);
+        for (task, row) in &self.changes {
+            if self.repositories.get(&row.repository)?.project != project {
+                continue;
+            }
+            let Some(fact) = parts::fact(&row.change) else { continue };
+            ordered.insert((fact.since(), *task), (row, fact)).ok()?;
+        }
+        let mut rows = List::with_capacity(ordered.len());
+        for ((since, task), (row, fact)) in &ordered {
+            let attention = match *fact {
+                ChangeFact::Held { since, cause } => parts::forge_held(since, cause),
+                ChangeFact::Repairing { why, .. } => parts::repairing(why),
+            };
+            rows.push(ChangesAttending {
+                task: *task,
+                title: crate::text::fit(&row.title, crate::LOGGED_TITLE_BYTES, "…".as_bytes()),
+                since: *since,
+                attention,
+            })
+            .ok()?;
+        }
+        Some(rows.into_boxed())
     }
 
     fn queue_branches(&self, project: u32, limits: &Limits) -> Option<Branches> {

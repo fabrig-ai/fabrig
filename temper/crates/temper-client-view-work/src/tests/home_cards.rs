@@ -950,6 +950,109 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
     assert!(tree.nodes().iter().any(|n| n.text.iter().any(|run| run.text.as_ref() == b"in store")));
 }
 
+fn draw_project_lines(root: &d::Domain, open: &[d::pages::findings::Need<'_>], w: &Words) -> (Tree, Bindings) {
+    let mut b = Builder::new(&f::tree_limits());
+    let mut bindings = Bindings::new(256);
+    b.open(Role::Main);
+    crate::pages::home_cards::compact(
+        &mut b,
+        root,
+        open,
+        u32::try_from(open.len()).unwrap(),
+        w,
+        &mut bindings,
+        &mut Times::new(skein_lib::Wall::from_nanos(86_400_000_000_000)),
+    );
+    b.close();
+    (b.finish(), bindings)
+}
+
+#[test]
+fn compact_lines_share_a_reason_but_leave_the_featured_card_and_different_line_theirs() {
+    use d::pages::{self, findings::Need as N, stop_asking::Act as Stop};
+    use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
+    let classes = Classes {
+        items: Box::new([Item { subject: Subject::Kind(Kind::Findings), words: Box::default(), class: Class::Ask }]),
+        sets: Box::default(),
+    };
+    let (mut root, _, watch) = f::needs::fixture_classes_role(
+        "Start goals?",
+        false,
+        3,
+        false,
+        d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
+        None,
+        Some(&classes),
+        true,
+        1,
+    );
+    f::needs::deliver_asked(
+        &mut root,
+        watch,
+        Some(Reach {
+            kind: Kind::Findings,
+            class: Class::Ask,
+            reason: Reason::Kind,
+            under: 0,
+            sets: 0,
+            matched: 0,
+            away: false,
+        }),
+    );
+    let first = root.pages().inbox().unwrap().cards.get(0).unwrap();
+    let mut questions = [first.clone(), first.clone(), first.clone(), first.clone()];
+    for (card, message) in questions.iter_mut().zip([1, 2, 3, 4]) {
+        card.object = c::ObjectKey::Question { task: f::INBOX_TASK, message };
+    }
+    let Some(c::ReadValue::Question(other)) = &mut questions[3].page else { panic!("question fixture") };
+    other.from = Some(c::Requester::Task(f::INBOX_TASK + 1));
+    let open = questions.each_ref().map(|card| N::Existing(Need::Card(card)));
+    let (tree, bindings) = draw_project_lines(&root, &open, &f::browser_words());
+    let card = styled_nodes(&tree, look::NEED_CARD);
+    assert!(text(card).contains("Reached you because it starts work on findings"));
+    let lines = styled_nodes(&tree, look::HOME_LINES);
+    let line_reasons: Vec<_> = lines.iter().filter(|node| node.styles.as_slice().contains(&look::WHY)).collect();
+    assert_eq!(line_reasons.len(), 1);
+    assert_eq!(line_reasons[0].name.as_deref(), Some(b"Reached you because it was asked of you directly.".as_slice()));
+    let why = tree
+        .nodes()
+        .iter()
+        .enumerate()
+        .find_map(|(at, node)| {
+            let words = "These reached you because they start work on findings, which asks you unless you’re away.";
+            (node.name.as_deref() == Some(words.as_bytes())).then_some(at)
+        })
+        .unwrap();
+    assert!(why > tree.nodes().iter().position(|n| n.styles.as_slice().contains(&look::HOME_LINES)).unwrap());
+    let stop =
+        super::inbox::subtree(&tree, why).iter().find(|node| node.name.as_deref() == Some(b"Stop asking")).unwrap();
+    assert_eq!(
+        bindings.decode(stop.binding.unwrap().token, skein_ui::Act::Press),
+        Some(d::Action::Pages(pages::Act::StopAsking(Stop::Open { object: questions[1].object }),))
+    );
+}
+
+#[test]
+fn a_compact_finding_has_a_glyph_and_the_terminal_names_its_severity() {
+    use d::pages::findings::{Act as F, Need as N};
+    let root = finding_root(2);
+    let cards = root.pages().needs().findings().cards();
+    let open = [N::Finding(cards[0]), N::Finding(cards[1])];
+    let (tree, bindings) = draw_project_lines(&root, &open, &f::browser_words());
+    let line = styled_nodes(&tree, look::HOME_LINE);
+    assert!(line.iter().any(|node| node.styles.as_slice().contains(&look::SEVERITY_HIGH)));
+    assert_eq!(
+        control(&tree, &bindings, "Answer"),
+        d::Action::Pages(d::pages::Act::Finding(F::Open { id: cards[1].id }))
+    );
+    let (tree, _) = draw_project_lines(&root, &open, &f::words());
+    let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
+    skein_ui_text::render(&tree, b"temper", None, &mut print);
+    let text = core::str::from_utf8(print.text.as_slice()).unwrap();
+    assert!(text.lines().any(|line| line.starts_with("high · [") && line.ends_with("] T · 1 d")));
+    assert!(!text.contains("Answer"));
+}
+
 #[test]
 fn plural_reason_words_cover_the_domains_reasons() {
     use d::pages::needs::{Holds, Why};

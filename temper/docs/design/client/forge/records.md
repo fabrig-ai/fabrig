@@ -266,7 +266,33 @@
     set, at most `forge.changes_landed`, newest first, so that landings
     into goal branches never push them out (`../pages/work.md`, 1, *Work*);
     a landing with no change, a push from outside temper, gives no row;
-  - `landed_default_more`, what `landed_default` cut.
+  - `landed_default_more`, what `landed_default` cut;
+  - `attending`, at most 32, each change of the project in its held or
+    repairing step whose row names no goal and no chat (*Where each row
+    came from*), the step begun first first, then the lower task, each a
+    `ChangesAttending`: `task`; `title`, as `ChangesQueued`'s; `since`,
+    when its held or repairing step began, nanoseconds since the epoch,
+    which a repairing `Attention` doesn't carry, the card's activity time
+    while the change isn't queued (`../pages/work.md`, 1); and
+    `attention`, an `Attention` (`parts.md`, 3) from the change's own
+    record alone: `forge_held`, its hold's cause in the change panel's
+    `Hold` and its hold's `since`, or `repairing`, its reason in the
+    panel's `Reason`, as `parts.md`, 4 makes a change's facts, a repair
+    the panel calls gating none, a task's hold below it not joined. So a
+    change outside any goal or chat, which no list holds as a task row,
+    says what needs attention on Work and Home
+    (`../../draft/home-at-a-glance.md`, 6 and 7). The forge lists every
+    such change of the project; the engine's root, filling provenance,
+    drops each whose row names a goal or a chat and cuts the rest to 32.
+    A change both queued and here is one card, its attention this row's;
+  - `attending_more`, what `attending` cut.
+
+  On the wire, appended with their defaults, so the layout moves by its
+  fingerprint, no version moving and nothing stored:
+  `record ChangesAttending { task: u64 title: bytes 256 since: u64 attention: Attention }`,
+  declared after `Attention`,
+  and `ChangesPanel`'s `attending: list 32 ChangesAttending = []` and
+  `attending_more: u32 = 0`.
 
   *Where each row came from* (`../../draft/page-round-trips.md`, section
   4), from version 29: `ChangesQueued`, the in-flight `TrainLanding` (of
@@ -291,8 +317,10 @@
   document, so a member renamed shows at the subject's next mark.
 
   It is marked as a change enters, leaves or moves in a queue, as the step
-  of the change that owns one changes, as a branch's red changes and at each
-  merge.
+  of the change that owns one changes, as a branch's red changes, at each
+  merge, and wherever the forge saves a change into or out of its held or
+  repairing step, or its hold's cause or its repair's reason changes, so
+  that `attending` marks a change as it starts and clears.
 ## 10. Landed drafts
 - **A project's landed drafts, the subject `drafts`:** of the project's
   scope, for a party with a role there, its window unused

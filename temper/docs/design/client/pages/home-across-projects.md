@@ -79,10 +79,27 @@ This document holds home on All projects, split from [`home.md`](home.md).
     Until a project's status is shown it counts nothing; while none is,
     the intro has its kicker's day and time and its needs sentence alone,
     the needs sentence once the inbox has answered.
-  - *Needs you,* as a project's Home's (`home.md`, 1, *The cards*) across
-    projects: the open cards of the unfiltered inbox with every
-    `approvals` row, each card's from line with its project's chip; "All
-    needs" and "N more" open `Inbox` unfiltered.
+  - *Needs you,* across projects: the open cards of the unfiltered inbox
+    with every `approvals` row, each card's from line with its project's
+    chip; "All needs" and "N more" open `Inbox` unfiltered. A project's
+    Home is compact (`home.md`, 1, *Its lines*); this one keeps its cards
+    (`../../draft/home-at-a-glance.md`, 2): its first three open cards in
+    Needs you's order, each drawn whole as a project's Home draws its
+    first need (`home.md`, 1, *The first need*); then, with more than
+    three open, `temper-home-more`, 13.5 px and muted: with four open, "One
+    more", a link, then on the same line the fourth card's severity glyph
+    where it is a finding's (`home-findings.md`, 1), and its short line: a
+    finding's "TITLE · KIND · AGE", any other card's SHORT
+    (`needs-you.md`, 1, *SHORT*), then " · ", its kind and age as its from
+    line words them, "Keep the old rows for one release? · a question · 16
+    min"; with more, "N more" alone, the link, N in number words to
+    "Nine", digits after. The terminal prints the line's words, a
+    finding's severity word after its title: "One more: TITLE · high ·
+    review · 1 d". Where two cards or more are drawn and every one of them
+    has the same reason line, it is said once, under the cards and the
+    *More* line, in its plural form, as `home.md`, 1, *One why* words it,
+    with its Stop asking by the first card's object, and no card draws its
+    own; otherwise each card says its own.
   - *Decided for you,* a region named "Decided for you", drawn while a
     row shows (`shared-behaviour.md`, 1, *Away*: a row shows for 24 hours from its `at`): its
     head the level-2 heading "Decided for you · N", N every row showing

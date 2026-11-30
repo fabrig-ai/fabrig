@@ -6,6 +6,39 @@ mod command;
 mod fixtures;
 
 #[test]
+fn only_marked_paragraphs_number_inline_links_and_buttons() {
+    let tree = fixtures::page(|b| {
+        for marked in [false, true] {
+            b.open(Role::Paragraph);
+            if marked {
+                b.state(skein_ui::State::InlineActs);
+            }
+            b.text(Run::Plain, b"high: ");
+            b.open(Role::Link);
+            b.bind(fixtures::binding());
+            b.text(Run::Plain, b"A finding");
+            b.close();
+            b.text(Run::Plain, " · 4 h ".as_bytes());
+            b.open(Role::Button);
+            b.name(b"Release");
+            b.bind(fixtures::binding());
+            b.close();
+            b.close();
+        }
+    });
+    let mut print = Print::new(&fixtures::LIMITS).unwrap();
+    render(&tree, b"ops", None, &mut print);
+    assert_eq!(
+        print.text.as_slice(),
+        "== ops == \nhigh: A finding · 4 h \nhigh: [1] A finding · 4 h [2] Release\n".as_bytes()
+    );
+    assert_eq!(print.numbers.len(), 2);
+    for (id, role) in print.numbers.iter().zip([Role::Link, Role::Button]) {
+        assert_eq!(tree.find(*id).unwrap().role, role);
+    }
+}
+
+#[test]
 fn a_menus_button_is_not_printed() {
     fn menu(b: &mut skein_ui::Builder, button: bool) {
         b.open(Role::Menu);
