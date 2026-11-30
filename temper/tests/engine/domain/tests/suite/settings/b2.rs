@@ -656,7 +656,7 @@ pub(super) fn story() {
         CHAT_INSTRUCTIONS.as_bytes(),
         "the goal reports a landed change as its result says it"
     );
-    let engine::CallAnswer::Sent { message: question } = call(
+    let engine::CallAnswer::Sent { message: question, deferred: false } = call(
         &mut driver,
         &first,
         44,

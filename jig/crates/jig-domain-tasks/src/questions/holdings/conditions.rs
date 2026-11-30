@@ -1,0 +1,116 @@
+//! Arrivals and losses at current holdings (jig/docs/design/domain/tasks/deferrals.md, 3–5).
+use super::{Location, credit_for, first_asker, slot};
+use crate::domain::record;
+use crate::{DeferUntil, Domain, HoldingEntry, HoldingEntryKind, Limits, QuestionHolding, Request};
+use skein_lib::{List, Map, Queue};
+
+#[derive(Clone, Copy)]
+enum Condition {
+    Answer(u64),
+    Subscription(u64),
+}
+
+impl Condition {
+    fn matches(self, holding: Option<&QuestionHolding>) -> bool {
+        let Some(holding) = holding else { return false };
+        let Some(deferral) = &holding.deferral else { return false };
+        if deferral.met.is_some() {
+            return false;
+        }
+        match self {
+            Self::Answer(number) => deferral.until == (DeferUntil::Answer { question: number }),
+            Self::Subscription(number) => deferral.condition == Some(number),
+        }
+    }
+}
+
+#[derive(Debug)]
+struct Place {
+    owner: u64,
+    location: Location,
+}
+
+impl Domain {
+    /// The asker owns the wait clock, even when the current holding is on another task.
+    #[must_use]
+    pub fn held_question_asker(&self, holder: u64, question: u64) -> Option<u64> {
+        if let Some(&asker) = self.passed_questions.get(&(holder, question)) {
+            Some(asker)
+        } else {
+            first_asker(self, holder, question)
+        }
+    }
+}
+
+fn matching(domain: &Domain, holder: u64, condition: Condition) -> Map<u64, Place> {
+    let mut found = Map::uncapped();
+    let Some(row) = record(domain, holder) else { return found };
+    for position in &row.question_lines {
+        if position.answer.is_none()
+            && condition.matches(position.holding.as_ref())
+            && first_asker(domain, holder, position.message).is_some()
+        {
+            found
+                .insert(position.message, Place { owner: holder, location: Location::First })
+                .expect("one first holding per question");
+        }
+    }
+    for (&(_, question), &asker) in domain.passed_questions.range((holder, 0)..=(holder, u64::MAX)) {
+        let credit = credit_for(domain, asker, question).expect("indexed passed question");
+        let offer = credit.offer.as_ref().expect("passed question retains offer");
+        if condition.matches(offer.holding.as_ref()) {
+            found
+                .insert(question, Place { owner: asker, location: Location::Passed })
+                .expect("one current holding per question");
+        }
+    }
+    found
+}
+
+fn meet(holder: u64, found: &Map<u64, Place>, out: &mut Queue<Request>) {
+    if found.is_empty() {
+        return;
+    }
+    let mut entries = List::with_capacity(found.len());
+    for (&question, _) in found {
+        entries.push(HoldingEntry { question, kind: HoldingEntryKind::Met }).expect("one entry per match");
+    }
+    out.push(Request::HoldingEntriesDue { task: holder, entries: entries.into_boxed() });
+}
+
+fn end(domain: &mut Domain, limits: &Limits, holder: u64, found: &Map<u64, Place>) {
+    for (&question, place) in found {
+        let holding = slot(domain, place.owner, question, place.location).expect("matching holding still in place");
+        let holding = holding.as_mut().expect("matching deferral has a holding");
+        let deferral = holding.deferral.take().expect("matching condition still deferred");
+        holding.seen = true;
+        if let Some(subscription) = deferral.condition {
+            crate::deferrals::disarm(domain, limits, holder, subscription);
+        }
+        super::changed(domain, place.owner);
+    }
+    if !found.is_empty() {
+        crate::stuck::deferral_ended(domain, holder);
+    }
+}
+
+pub(crate) fn answer_met(domain: &Domain, holder: u64, question: u64, out: &mut Queue<Request>) {
+    meet(holder, &matching(domain, holder, Condition::Answer(question)), out);
+}
+
+pub(crate) fn answer_ended(domain: &mut Domain, limits: &Limits, holder: u64, question: u64) {
+    let found = matching(domain, holder, Condition::Answer(question));
+    end(domain, limits, holder, &found);
+}
+
+pub(crate) fn subscription_met(domain: &Domain, holder: u64, subscription: u64, out: &mut Queue<Request>) -> bool {
+    let found = matching(domain, holder, Condition::Subscription(subscription));
+    meet(holder, &found, out);
+    !found.is_empty()
+}
+
+pub(crate) fn subscription_ended(domain: &mut Domain, limits: &Limits, holder: u64, subscription: u64) -> bool {
+    let found = matching(domain, holder, Condition::Subscription(subscription));
+    end(domain, limits, holder, &found);
+    !found.is_empty()
+}

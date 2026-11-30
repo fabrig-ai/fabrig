@@ -12,12 +12,16 @@ The goals that carry [own-files.md](own-files.md) into the design and the code, 
 | O2, skein's shared test code: `codec-memory.rs` a test-support crate its 13 users depend on; the process fixture a library with a one-line binary in each user; skein-oauth's drift check beside its generated code and schema | 3.4, 3.5 | none | done |
 | O3, temper's files with their owners: help pages and the reference example into temper-docs; story A's recording into temper-playground; the exports of 3.3; the journeys tests run the binary, the wrappers go; temper-box-machine reads its own manifest | 3.2, 3.3, 3.6, 3.7 | none | done |
 | O4, hearth's goldens: render-world's goldens and the shared test repository into `hearth-test-render`, or exported, the builder world depending on them | 3.2 | none | done |
-| O5, the CLI references beside their tables, in every tree, temper-qa-tool's among them, and `cli.md`, section 8, with them; `common-env.md` as the draft's open question settles ([own-files.md](own-files.md), section 10) | 3.5 | none | done |
+| O5, the CLI references beside their tables, in every tree, temper-qa-tool's among them, and `../cli.md`, section 8, with them; the common env page as the draft's open question settles: it went | 3.5 | none | done |
 | O6, the lists: `always.txt` deleted; the entries of `read-by-tests.txt` and `fixture-readers.toml` its lines needed go; `.config/gate/README.md` and `tools/pre-pr/design.md`, 3, with them | 6 | O1 to O5 | done |
 
 ### 1.2 The second milestone: every other read
 
 One goal per tree, each taking its tree's reads from the survey of 2026-11-29 and the guard's counts, by the fixes of [own-files.md](own-files.md), section 3, until the tree's counts are zero and its run-time reads are gone, with the lists' entries they needed: hearth (33 sites or groups, 8 packages), jig (93, 20), skein (64, 28), smith (105, 12) and temper (338, 56, which may split by area). It needs the first milestone. Done, 2026-11-30: one goal each for hearth, jig, skein and smith, and temper's split in two, its crates and its worlds and kits. The guard counts one read, a recorded departure, and what the goals left is in [own-files.status.md](own-files.status.md).
+
+### 1.3 Later: the box's dependency rule
+
+One goal, on the user's approval of 2026-11-30, for what [own-files.md](own-files.md), section 9, held for later: temper-box-machine's rule that the box depends on no temper crate but the setup joins the repository step's `temper` family, over the dependency graph that `cargo metadata` gives, and the box's manifest scan goes (`tools/repository-step/design.md`, 3). It needs the first milestone. Done.
 
 ## 2. Order
 

@@ -242,6 +242,7 @@ fn op(key: &Key, limits: &Limits, value: &Op) -> Result<(), RestoreCause> {
         | Op::Amend { change: Amending::Tasks { .. }, .. }
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -286,6 +287,7 @@ pub(super) fn act(key: &Key, limits: &Limits, value: &DeploymentIntent) -> Resul
         | Op::TakePerson { .. }
         | Op::HandBackPerson { .. }
         | Op::AnswerPerson { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

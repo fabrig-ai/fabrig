@@ -410,7 +410,7 @@ fn gathering_question(world: &mut World) -> u64 {
         ops::Op::Message { task: G, kind: tasks::MessageKind::Question, words: b"proceed?".as_slice().into() },
         None,
     ));
-    let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = world.answers.last() else {
         panic!("question admitted: {:?}", world.answers.last())
     };
     *message
@@ -647,6 +647,8 @@ fn a_gatherings_question_passes_from_its_person_at_eight_hours() {
             holder: tasks::EscalationHolder::Role { project: PROJECT, role: ESCALATION_ROLE },
             since: bound,
             relay: None,
+            holding: None,
+            context: None,
         })
     );
 }

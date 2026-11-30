@@ -520,7 +520,7 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
         tool: b"unavailable".as_slice().into(),
         answer: core::SettledAnswer::Host { error: true, body: b"kept host answer".as_slice().into() },
     };
-    let pending = core::CallPart::Sent { message: 7 };
+    let pending = core::CallPart::Sent { message: 7, deferred: false };
     let core = domain.engine.core_mut();
     core.call_parts.insert(rendered, core::CallPart::Unavailable).unwrap();
     core.call_parts.insert(unrendered, pending.clone()).unwrap();
@@ -534,7 +534,11 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
     assert_eq!(
         assignment.answered.as_ref(),
         &[
-            crate::CallRecord { key: unrendered, answer: crate::CallAnswer::Sent { message: 7 }, settled: None },
+            crate::CallRecord {
+                key: unrendered,
+                answer: crate::CallAnswer::Sent { message: 7, deferred: false },
+                settled: None
+            },
             crate::CallRecord { key: rendered, answer: crate::CallAnswer::Unavailable, settled: Some(call.clone()) },
         ]
     );

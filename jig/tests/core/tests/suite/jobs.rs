@@ -90,6 +90,7 @@ fn refused(why: &jig_domain_contract::ops::Refused, task: u64, expected: tasks::
                 blocked_by: None,
                 recipe: None,
                 capacity: None,
+                deferral: None,
             })
         }
     );
@@ -186,6 +187,7 @@ fn an_agents_delegate_naming_a_job_is_refused() {
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         })
     );
     assert_eq!(live_row(&world, run.0).delegates, before);

@@ -143,7 +143,7 @@ fn head_with_plan(
 ) -> u64 {
     assert_eq!(job.kind.0, temper_engine_domain_forge::HEAD_KIND);
     let files = Box::new([raw::File { path: SHARED.into(), content: shared.into() }]);
-    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, before, merging, files, b"prepared")
+    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(before), merging, files, b"prepared")
         .expect("prepared tree");
     world.job_push(Token::new(7), job, own, head, 1);
     prepared::ended(world, job);

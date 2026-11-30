@@ -21,6 +21,8 @@ use skein_codec::{
 };
 use skein_lib::{Buffer, Queue, Reader, Token};
 
+mod holdings;
+
 // Verbatim schema texts of the build at 13efa774615022299aea9ed57b2577df517494ad.
 pub(super) const CORE_SCHEMA: &str = include_str!("fixtures/dev-core-v6.schema");
 const TEXTS: [(&str, &str); 10] = [
@@ -47,6 +49,7 @@ fn old_sets() -> OwnerSets {
         // Keep only the types registered by the dev binary.
         types: match family.name {
             "jig-store-core" => &family.types[..8],
+            "jig-store-tasks" => fixtures::types_before_work(&family),
             "jig-store-settings" => &family.types[..7],
             _ => family.types,
         },

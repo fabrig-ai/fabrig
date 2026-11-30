@@ -159,6 +159,4 @@ fn calendar(domain: &mut Domain, env: &Env<Limits>) {
 }
 
 #[cfg(test)]
-// The private routing seam is tested beside the root's world.
-#[path = "../../../../tests/engine/domain/src/catalogue.rs"]
 mod catalogue_tests;

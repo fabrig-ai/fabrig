@@ -269,9 +269,11 @@ temper-box
   insertion point, the playground's included, follows that prefix.
   An empty prefix leaves the ordinary order unchanged. Stopping or
   removing an asked group never stops these peers.
-- **Checked:** a boundary test fails the gate when `temper-box-machine` depends
-  on a crate named `temper-*` but `temper-forge-setup`, or names an item
-  of it but `steps`, `Steps`, `Group`, `Stage`, `Step` and its `Kind`,
+- **Checked:** the repository step fails the gate when `temper-box-machine`
+  depends on a crate named `temper-*` but `temper-forge-setup`, by a normal
+  or target-specific dependency (`tools/repository-step/design.md`, 3), and
+  the box's boundary test when it names an item
+  of `temper-forge-setup` but `steps`, `Steps`, `Group`, `Stage`, `Step` and its `Kind`,
   `FORGE_ARGUMENT`, and of its kinds and group's files `BoxKind`,
   `group_path`, `group_file` and `parse_group_file`.
 

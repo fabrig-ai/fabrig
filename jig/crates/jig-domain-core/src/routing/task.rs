@@ -599,6 +599,7 @@ fn tag_tasks(
         tasks::Request::ResolveUncertain { task: _, entry, again } => {
             terminals::resolve_uncertain(core, entry, again, out);
         }
+        tasks::Request::Deferred { reply_to, question } => terminals::deferred(core, reply_to, question, out),
         tasks::Request::Sent { reply_to, task, word, .. } => terminals::sent(core, env, reply_to, task, word, out),
         tasks::Request::RecurringDue { task, period, members } => {
             lifecycle::recurring_due(core, env, task, period, members, pending);
@@ -671,8 +672,8 @@ fn tag_tasks(
         tasks::Request::QuestionOwedDue { task } => notices::question_owed_due(core, env, task, pending),
         tasks::Request::NothingAwaitedDue { task } => notices::nothing_awaited_due(core, env, task, pending),
         tasks::Request::RecheckStuck => super::step::step_tasks(core, env, tasks::Event::RecheckStuck, pending),
-        tasks::Request::QuestionParked { task, question, chain } => {
-            notices::question_parked(core, env, task, question, &chain, pending);
+        tasks::Request::HoldingEntriesDue { task, entries } => {
+            notices::holding_entries_due(core, env, task, entries, pending);
         }
         tasks::Request::CloserDue { task } => lifecycle::closer_due(core, env, task, pending),
         tasks::Request::QuestionEndedDue { task, questions } => {

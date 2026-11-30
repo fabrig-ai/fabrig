@@ -81,6 +81,7 @@ fn valid_scope(scope: ApplicationScope, op: &Op) -> bool {
         },
         Op::Introduce { .. }
         | Op::MarkRead { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -297,6 +298,7 @@ fn valid_op(limits: &Limits, scope: ApplicationScope, op: &Op) -> bool {
         }
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -397,6 +399,7 @@ fn invalid_op(limits: &Limits, op: &Op) -> Refusal {
         }
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

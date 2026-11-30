@@ -23,7 +23,7 @@ fn push_long_history(world: &mut World, producer: &engine::Assignment, branch: &
         .iter()
         .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
         .collect();
-    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, head, None, files, HEAD_MESSAGE)
+    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(head), None, files, HEAD_MESSAGE)
         .expect("head with trailers");
     world.run_push(producer, branch, head, 1);
     status(world, head, raw::Check::Passed);

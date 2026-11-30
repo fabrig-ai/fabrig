@@ -21,7 +21,7 @@ pub const FIELDS: &[(&[u8], &[&[u8]])] = &[
     (b"settings", &[b"kind", b"setting", b"revision", b"number", b"before"]),
     (b"propose_settings", &[b"against", b"set", b"reason"]),
     (b"delegate", &[b"batch"]),
-    (b"message", &[b"target", b"form", b"words", b"question"]),
+    (b"message", &[b"target", b"form", b"words", b"question", b"until"]),
     (b"cancel", &[b"target", b"reason", b"grace"]),
     (b"release", &[b"target", b"revision", b"again"]),
     (b"introduce", &[b"left", b"right"]),

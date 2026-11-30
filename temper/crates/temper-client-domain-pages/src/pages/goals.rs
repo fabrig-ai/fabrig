@@ -5,7 +5,7 @@ pub use rows::{GroupRow, goal, groups};
 use super::{Request, ended::EndedRead, report};
 use crate::{GoalsFilter, Limits, owner::Owner};
 use jig_client::{Client, Handle, Latest, Readable, Readout, Told, Watchable, contract as c};
-use skein_lib::{List, Map, Queue, Wall};
+use skein_lib::{List, Map, Queue, Set, Wall};
 use temper_client_domain_forge::parts;
 
 /// The open project's goal fact, taking held lists (temper/docs/design/client/pages/milestone.md, 1).
@@ -337,11 +337,32 @@ impl Goals {
             }));
         }
     }
-    pub(super) fn project_needs(&mut self, answered: bool, selection: Option<&List<c::InboxSelection>>) {
-        self.needs_answered = answered;
-        if self.selection.as_ref() != selection {
-            self.selection = selection.cloned();
+    pub(super) fn project_needs(&mut self, ended: bool, inbox: Option<&c::Inbox>) {
+        self.needs_answered = ended || inbox.is_some();
+        let Some(inbox) = inbox else {
+            self.selection = None;
+            return;
+        };
+        let Some(selection) = &inbox.selection else {
+            self.selection = None;
+            return;
+        };
+        if inbox.needs.is_empty() {
+            self.selection = None;
+            return;
         }
+        // The watch supplies selection for both needs and updates. Only need cursors count here.
+        let mut cursors = Set::with_capacity(inbox.needs.len());
+        for row in &inbox.needs {
+            cursors.insert(row.cursor).expect("one cursor per need row");
+        }
+        let mut needs = List::with_capacity(selection.len());
+        for row in selection {
+            if cursors.contains(&row.cursor) {
+                needs.push(row.clone()).expect("at most one copy per selection row");
+            }
+        }
+        self.selection = Some(needs);
     }
     pub(crate) fn older(&mut self, out: &mut Queue<Request>) {
         if !self.ended_read.reading()
@@ -582,21 +603,9 @@ pub enum State {
     Closed,
     Failed,
 }
-/// First match wins (temper/docs/design/client/pages/README.md, Goals).
+/// First match wins (temper/docs/design/client/pages/work.md, 1, Goals).
 #[must_use]
 pub fn state(chip: &c::Chip, needs: bool, report: bool, delegates_total: u32) -> State {
-    if needs {
-        let funds = match chip.details.phase {
-            c::ChipPhase::Held { reason: c::HoldCategory::Exceeded(_), .. } => true,
-            c::ChipPhase::Waiting { .. }
-            | c::ChipPhase::Active(_)
-            | c::ChipPhase::Person { .. }
-            | c::ChipPhase::Closing(_)
-            | c::ChipPhase::Held { .. }
-            | c::ChipPhase::Ended => false,
-        };
-        return State::Needs { funds };
-    }
     match &chip.details.phase {
         c::ChipPhase::Ended => {
             return match &chip.details.details.ending {
@@ -604,6 +613,18 @@ pub fn state(chip: &c::Chip, needs: bool, report: bool, delegates_total: u32) ->
                 Some(c::ChipEnding::Cancelled { .. }) => State::Closed,
                 Some(c::ChipEnding::Failed(_)) | None => State::Failed,
             };
+        }
+        c::ChipPhase::Held { reason: c::HoldCategory::Exceeded(_), .. } if needs => {
+            return State::Needs { funds: true };
+        }
+        c::ChipPhase::Waiting { .. }
+        | c::ChipPhase::Active(_)
+        | c::ChipPhase::Person { .. }
+        | c::ChipPhase::Closing(_)
+        | c::ChipPhase::Held { .. }
+            if needs =>
+        {
+            return State::Needs { funds: false };
         }
         c::ChipPhase::Held { .. } => {
             if let Some(hold) = &chip.details.details.hold

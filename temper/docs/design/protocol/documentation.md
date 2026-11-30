@@ -232,7 +232,7 @@ on.
   example stays out of every binary, as its README says.
 - **What it holds is its own:** its tests read only its directory, and
   another package reads a page or the example through this API, never by
-  path (`../draft/own-files.md`, 2).
+  path (`../draft/archive/own-files.md`, 2).
 
 ## 4. `temper help`
 

@@ -486,6 +486,18 @@ git commit-tree <tree> -p <parent> -p <m> -F -
   paths, nothing staged in the index; every way out removes the copy. So
   a merge job's or a resolution's commit scans every file its merge left,
   whatever the run staged in its own index.
+- **Its merge kept.** A snapshot recording a second parent `m`, or none
+  on a HEAD that is a merge (`m` HEAD's second parent, HEAD's first its
+  `parent`), first lists, by trees alone, each path `m` changed since its
+  one merge base `b` with `parent` that the tree to commit holds as `b`
+  does, a file `m` added and the tree lacks among them. It stages in a
+  scratch index of its own, removed on every way out, so the worker's
+  index keeps its unmerged entries; the listing is a kept prefix, as
+  1.6's. A listed path refuses, nothing committed: `delivery drops what
+  merging <m> brings: <path> is as their merge base <b> has it`, the
+  first path, then `, as are others` where more are listed, then `; take
+  <m>'s side of each and deliver again`, ids in full. No merge base, or
+  several, lists nothing (`../domain/worker/checkouts-push.md`, 1).
 - **Why plumbing.** The domain always records both parents of a merge,
   also when git found `theirs` already merged and wrote no `MERGE_HEAD`,
   and git refuses to write that pseudo-reference through `update-ref`.

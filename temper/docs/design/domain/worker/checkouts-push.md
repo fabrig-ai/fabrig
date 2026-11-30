@@ -28,6 +28,21 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
   branch since the run started goes unseen. Saved starts use the fetched
   delivery head when none was supplied; for other starts without one,
   a rewind of the branch to an ancestor goes unseen (`README.md`, section 10).
+- **A merge is delivered only as kept.** A second parent says the tree
+  holds its changes, and a landing takes a head that holds its branch's
+  tip by the head's tree alone (`../landing-prepare.md`, 1.2). So a
+  delivery or a save is refused, nothing committed, where its tree holds,
+  as their merge base has it, a path the merge's second parent changed:
+  the merge in progress, the one the hold names where its state was lost,
+  or HEAD's, where HEAD is a merge and nothing else is merged
+  (`../../protocol/git-operations.md`, 1.7). The run takes that parent's
+  side of each such path and delivers again. Why: a run that undoes a
+  merge in its own directory leaves the worker's MERGE_HEAD as it was,
+  and a merge whose state is lost leaves the hold naming it; either
+  recorded the branch's tip as merged with its changes dropped, and the
+  landing then took them off the branch. The worker's own merges and a
+  prepare's stack commit git's merge as it left it, and are not listed;
+  saved work is, at the next delivery on it, as HEAD's merge.
 - **Admitted first** (`../forge/writes.md`, 2). In a repository whose
   item asks admission (`../../protocol/channel.md`, 4), every push the
   hold makes waits for the engine's admission: a delivery's, a design

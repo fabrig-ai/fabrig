@@ -33,9 +33,15 @@ fn prepare_three(world: &mut World, job: &host::JobAssignment, conflicted: u64) 
         let head = fake::commit_count(&member.head.expect("head")).expect("fake head");
         let files = forge_world::landings::stack_files(&world.fake, base, head, world.fake_env.limits.limits.commits);
         let message = request["members"][index]["message"].as_str().expect("merge message");
-        let candidate =
-            fake::commit_tree(&mut world.fake, &world.fake_env.limits, base, Some(head), files, message.as_bytes())
-                .expect("clean prefix");
+        let candidate = fake::commit_tree(
+            &mut world.fake,
+            &world.fake_env.limits,
+            Some(base),
+            Some(head),
+            files,
+            message.as_bytes(),
+        )
+        .expect("clean prefix");
         assert!(world.fake.branch(b"org/repo", &member.branch).is_none(), "new prefix branch");
         world.job_push(Token::new(7), job, &member.branch, candidate, 1);
         base = candidate;
@@ -188,9 +194,15 @@ fn drill_16_a_batch_four_conflict_is_settled_by_the_merge_job_without_an_agent()
         .collect();
     tree.insert(b"file".as_slice().into(), b"settled".as_slice().into());
     let files = tree.into_iter().map(|(path, content)| raw::File { path, content }).collect();
-    let resolved =
-        fake::commit_tree(&mut world.fake, &world.fake_env.limits, head, Some(base), files, b"Settle the conflict")
-            .expect("merge job resolves");
+    let resolved = fake::commit_tree(
+        &mut world.fake,
+        &world.fake_env.limits,
+        Some(head),
+        Some(base),
+        files,
+        b"Settle the conflict",
+    )
+    .expect("merge job resolves");
     world.job_push(Token::new(7), &merge, &branch, resolved, 1);
     let event = world.protocol.answer_job(
         Token::new(7),

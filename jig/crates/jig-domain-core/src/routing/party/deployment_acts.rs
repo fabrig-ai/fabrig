@@ -208,6 +208,7 @@ pub(crate) fn route(
         | Op::TakePerson { .. }
         | Op::HandBackPerson { .. }
         | Op::AnswerPerson { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

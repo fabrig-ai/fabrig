@@ -69,6 +69,7 @@ fn a_tool_heavy_chat_keeps_its_conversation_words() {
             let (mut root, call) = fixtures::read_call(argv.as_slice());
             root.serve(call, fixtures::settings_conversation(payloads));
             root.end(call, &fixtures::run_watch(), jig_client::contract::WatchEnd::SubjectEnded);
+            root.omit_chat_request(call);
             let answer = root.answer(call).expect("conversation answered");
             assert_eq!(answer.status, 0);
             assert!(answer.stderr.is_empty());
@@ -127,6 +128,7 @@ fn conversation_continuation(json: bool) {
     let (mut root, call) = fixtures::read_call(argv.as_slice());
     root.serve(call, ReadResult::Value(c::ReadValue::Activity(page)));
     root.end(call, &fixtures::run_watch(), c::WatchEnd::SubjectEnded);
+    root.omit_chat_request(call);
     let answer = root.answer(call).expect("paged conversation");
     assert_eq!(answer.status, 0);
     assert!(skein_lib::bytes::find(&answer.stdout, b"task turn 41 1.1 --part 4 --from 65536").is_some());
@@ -157,6 +159,7 @@ fn a_closed_chat_reads_its_kept_conversation() {
                 assert!(root.answer(call).is_none(), "run slot still pending");
                 root.end(call, &fixtures::run_watch(), c::WatchEnd::SubjectEnded);
             }
+            root.omit_chat_request(call);
             let answer = root.answer(call).expect("kept conversation answered");
             assert_eq!(answer.status, 0);
             assert!(answer.stderr.is_empty());
@@ -190,6 +193,7 @@ fn an_inbox_answer_is_acknowledged_in_the_chat_conversation() {
     let (mut root, call) = fixtures::read_call(fixtures::CHAT_CALL);
     root.serve(call, fixtures::answered_question());
     root.end(call, &fixtures::run_watch(), jig_client::contract::WatchEnd::SubjectEnded);
+    root.omit_chat_request(call);
     let answer = root.answer(call).expect("conversation answered");
     assert_eq!(answer.status, 0);
     assert!(skein_lib::bytes::find(&answer.stdout, b"10 \xc2\xb7 You answered question 2 in your inbox\n").is_some());
@@ -897,7 +901,11 @@ fn a_closed_chat_fills_its_conversation_across_activity_pages() {
                     assert!(root.answer(call).is_none(), "older activity still pending");
                 }
             }
+            let task = fixtures::goal(fixtures::TASK, fixtures::waiting_on_me());
+            let words = task.spec.specification.words.clone();
+            root.serve(call, fixtures::task_result(task));
             let answer = root.answer(call).expect("whole conversation window answered");
+            assert!(skein_lib::bytes::find(&answer.stdout, words.bytes()).is_some(), "the joined page holds the start");
             assert_eq!(answer.status, 0);
             let mut previous = None;
             for words in fixtures::KEPT_TURNS {

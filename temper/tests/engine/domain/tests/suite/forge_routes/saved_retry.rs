@@ -95,7 +95,7 @@ impl Remote for Git<'_> {
             tree.into_iter().map(|(path, content)| raw::File { path: path.into(), content: content.into() }).collect();
         if always {
             return Some(
-                fake::commit_tree(&mut self.0.fake, &self.0.fake_env.limits, parent, merging, files, message)
+                fake::commit_tree(&mut self.0.fake, &self.0.fake_env.limits, Some(parent), merging, files, message)
                     .expect("commit-tree store"),
             );
         }

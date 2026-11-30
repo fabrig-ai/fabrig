@@ -225,11 +225,7 @@ fn suspension_layouts(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u
     use jig_protocol_store::registry_v1 as wire;
     use skein_lib::Reader;
     let families: Vec<_> = CURRENT_SETS.sets.iter().flat_map(|set| set.families).collect();
-    let schemas: Vec<_> = families
-        .iter()
-        .map(|family| skein_codec::schema::parse(family.current.as_bytes()).expect("current registered schema"))
-        .collect();
-    let held: Vec<_> = schemas.iter().collect();
+    let held: Vec<_> = families.iter().map(|family| current_schema(family)).collect();
     let mut changed = BTreeSet::new();
     let mut replaced = BTreeSet::new();
     for (key, value) in &after.store {
@@ -242,7 +238,7 @@ fn suspension_layouts(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u
             {
                 let family = families.iter().find(|family| family.name == name.as_ref()).expect("affected family");
                 let ty = family.types.iter().find(|ty| ty.number == number).expect("registered value type");
-                let schema = skein_codec::schema::parse(family.current.as_bytes()).expect("current schema");
+                let schema = current_schema(family);
                 let root = schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).expect("registered root");
                 let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(value)).expect("new layout");
                 assert_eq!(layout.root.as_ref(), ty.root.as_bytes());
@@ -321,7 +317,7 @@ fn registry_upgrade(before: &maps::Maps, after: &maps::Maps) -> BTreeSet<Vec<u8>
     };
     let (old_key, old) = layout(before);
     let (new_key, new) = layout(after);
-    let schema = skein_codec::schema::parse(family.current.as_bytes()).expect("production text");
+    let schema = current_schema(family);
     let root = schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).expect("receipt root");
     assert_eq!(new.layout, schema.layout(root, &[]).expect("receipt fingerprint").digest());
     assert_ne!(old.layout, new.layout, "second build registers a new layout");
@@ -458,17 +454,28 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "pending_offer_documents"),
 ];
 
-/// Check the named layout changes, retiring earlier layouts only for unused types.
-fn current_registry_layouts(before: &maps::Maps, after: &maps::Maps, temper_text: [u8; 32]) -> BTreeSet<Vec<u8>> {
-    use jig_protocol_store::registry_v1 as wire;
-    use skein_lib::Reader;
-    let schema_for = |family: &jig_protocol_store::KeptFamily| {
-        crate::schemas::current_schemas()
-            .iter()
-            .copied()
-            .find(|schema| schema.text() == family.current.as_bytes())
-            .expect("current family schema")
-    };
+struct RegistryType {
+    owner: Owner,
+    family: &'static jig_protocol_store::KeptFamily,
+    ty: &'static jig_protocol_store::ValueType,
+    digest: [u8; 32],
+}
+
+// These fingerprints depend only on the binary schemas, not on the observed generations.
+fn registry_types() -> &'static [RegistryType] {
+    static TYPES: std::sync::OnceLock<Box<[RegistryType]>> = std::sync::OnceLock::new();
+    TYPES.get_or_init(build_registry_types)
+}
+
+fn current_schema(family: &jig_protocol_store::KeptFamily) -> &'static skein_codec::schema::Schema {
+    crate::schemas::current_schemas()
+        .iter()
+        .copied()
+        .find(|schema| schema.text() == family.current.as_bytes())
+        .expect("current family schema")
+}
+
+fn build_registry_types() -> Box<[RegistryType]> {
     let family = CURRENT_SETS
         .sets
         .iter()
@@ -478,26 +485,38 @@ fn current_registry_layouts(before: &maps::Maps, after: &maps::Maps, temper_text
         .iter()
         .find(|family| family.name == "jig-store-people")
         .expect("people family");
-    let people = schema_for(family);
+    let people = current_schema(family);
+    CURRENT_REGISTRY_TYPES
+        .iter()
+        .map(|&(owner, name, root_or_variant)| {
+            let family = CURRENT_SETS
+                .sets
+                .iter()
+                .find(|set| set.owner == owner)
+                .expect("owner")
+                .families
+                .iter()
+                .find(|family| family.name == name)
+                .expect("family");
+            let schema = current_schema(family);
+            let ty = family
+                .types
+                .iter()
+                .find(|ty| ty.variant.unwrap_or(ty.root) == root_or_variant)
+                .unwrap_or_else(|| panic!("retained type {name}/{root_or_variant}"));
+            let root = schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).expect("root");
+            let digest = schema.layout(root, &[people]).expect("fingerprint").digest();
+            RegistryType { owner, family, ty, digest }
+        })
+        .collect()
+}
+
+/// Check the named layout changes, retiring earlier layouts only for unused types.
+fn current_registry_layouts(before: &maps::Maps, after: &maps::Maps, temper_text: [u8; 32]) -> BTreeSet<Vec<u8>> {
+    use jig_protocol_store::registry_v1 as wire;
+    use skein_lib::Reader;
     let mut changed = BTreeSet::new();
-    for &(owner, name, root_or_variant) in CURRENT_REGISTRY_TYPES {
-        let family = CURRENT_SETS
-            .sets
-            .iter()
-            .find(|set| set.owner == owner)
-            .expect("owner")
-            .families
-            .iter()
-            .find(|family| family.name == name)
-            .expect("family");
-        let schema = schema_for(family);
-        let ty = family
-            .types
-            .iter()
-            .find(|ty| ty.variant.unwrap_or(ty.root) == root_or_variant)
-            .unwrap_or_else(|| panic!("retained type {name}/{root_or_variant}"));
-        let root = schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).expect("root");
-        let digest = schema.layout(root, &[people]).expect("fingerprint").digest();
+    for &RegistryType { owner, family, ty, digest } in registry_types() {
         for (key, value) in &before.store {
             if matches!(keys::decode_own(key), Some(keys::Own::Layout { family: ref name, number, .. })
                 if name.as_ref() == family.name && number == ty.number)

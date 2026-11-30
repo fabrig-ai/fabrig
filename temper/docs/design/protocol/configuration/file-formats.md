@@ -163,7 +163,7 @@ In order, for every file of section 2:
 
 - **Where:** beside the tests that read them, in the reading package's
   `formats/` directory, a directory per kind of file and format
-  (`../../draft/own-files.md`, 3.2): temper-config-shell's
+  (`../../draft/archive/own-files.md`, 3.2): temper-config-shell's
   `temper-toml/1/`; temper-client-tools' `settings/1/` and
   `charters/1/`, side by side, since a settings overlay names its
   charters as `../../charters/F`; temper-protocol-temper-dir's

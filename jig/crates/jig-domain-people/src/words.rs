@@ -72,6 +72,7 @@ pub(crate) fn valid(op: &Op) -> bool {
         }
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

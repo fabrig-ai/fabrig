@@ -329,15 +329,16 @@ fn delivery_refuses_a_marker_on_the_last_private_index_page() {
     let git::Op::Commit { snapshot, .. } = &mut scenario.op else { panic!("merge commit fixture") };
     *snapshot = Some(git::Snapshot { remote: remote.clone(), account: None });
     let (head, second) = (fixtures::ONE, fixtures::TWO);
+    let parents = invocation::MergeParents { first: head, second };
     let head_line = [invocation::hex(head).as_ref(), b" \n"].concat();
     let second_line = [invocation::hex(second).as_ref(), b"\n"].concat();
     let unmerged = [FIRST_PAGE, LAST_PAGE].concat();
     scenario.script.read_stdin_to_end = true;
     scenario.script.invocations = [
         reply(&scenario.op, &Command::SnapshotHead, &head_line),
-        reply(&scenario.op, &Command::SnapshotMerge { head, second: None }, &second_line),
-        reply(&scenario.op, &Command::SnapshotFetch { remote, head, merging: Some(second), second }, b""),
-        reply(&scenario.op, &Command::SnapshotReachable { head, merging: Some(second), second }, &second_line),
+        reply(&scenario.op, &Command::SnapshotMerge { head, committed: None }, &second_line),
+        reply(&scenario.op, &Command::SnapshotFetch { remote, head, merging: Some(second), parents }, b""),
+        reply(&scenario.op, &Command::SnapshotReachable { head, merging: Some(second), parents }, &second_line),
         reply(&scenario.op, &Command::Unmerged, &unmerged),
         reply(&scenario.op, &Command::UpdateIndex { paths: FIRST_PAGE.into() }, b""),
         reply(&scenario.op, &Command::Unmerged, LAST_PAGE),

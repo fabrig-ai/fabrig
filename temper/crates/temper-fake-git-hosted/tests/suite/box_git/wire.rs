@@ -123,6 +123,13 @@ impl Hosted {
         assert_eq!(commit.message.as_ref(), message);
     }
 
+    pub(super) fn check_documents(&self) {
+        let forge = self.shared.borrow();
+        super::documents::check_commits(&forge.domain, 2);
+        assert_eq!(forge.domain.branch(b"fake/widget", b"main"), Some(1));
+        assert_eq!(forge.domain.branches(b"fake/widget").len(), 1);
+    }
+
     pub(super) fn run(&mut self, endpoint: Endpoint, input: &[u8], invocation: impl FnOnce(Fd) -> Spawn) -> Answer {
         let pid = self.sim.spawn_process();
         let worker = Handle::new(self.machine.reopen_root(0).raw());

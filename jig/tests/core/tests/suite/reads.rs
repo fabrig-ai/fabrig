@@ -319,7 +319,7 @@ fn message(
         None,
     ));
     match world.answers.last() {
-        Some((_, _, core::CallPart::Sent { message })) => *message,
+        Some((_, _, core::CallPart::Sent { message, deferred: false })) => *message,
         other => panic!("message admitted: {other:?}"),
     }
 }

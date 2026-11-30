@@ -225,7 +225,7 @@ impl ForgeStand {
         let expected = self.domain.branch(name, branch);
         let parent = expected.unwrap_or_else(|| self.domain.branch(name, b"main").expect("repository's main head"));
         let files = Box::new([raw::File { path: b"file".as_slice().into(), content: checked_content(passing).into() }]);
-        let commit = fake::commit_tree(&mut self.domain, &self.env.limits, parent, None, files, b"")
+        let commit = fake::commit_tree(&mut self.domain, &self.env.limits, Some(parent), None, files, b"")
             .expect("scripted worker commit fits");
         (expected, commit)
     }

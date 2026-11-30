@@ -3067,6 +3067,12 @@ pub fn message_kind_to_record(value: &jig_domain_tasks::MessageKind, context: &c
         jig_domain_tasks::MessageKind::PassedAnswer { question: field_000000 } => crate::tasks_v13::MessageKind::PassedAnswer(crate::tasks_v13::AnswerMessage {
             question: *field_000000
         }),
+        jig_domain_tasks::MessageKind::DeferralMet { question: field_000000 } => crate::tasks_v13::MessageKind::DeferralMet(crate::tasks_v13::AnswerMessage {
+            question: *field_000000
+        }),
+        jig_domain_tasks::MessageKind::QuestionReminder { question: field_000000 } => crate::tasks_v13::MessageKind::QuestionReminder(crate::tasks_v13::AnswerMessage {
+            question: *field_000000
+        }),
     })
 }
 
@@ -3189,6 +3195,18 @@ pub fn message_kind_to_domain(record: crate::tasks_v13::MessageKind, context: &c
         crate::tasks_v13::MessageKind::PassedAnswer(held) => {
             let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
             jig_domain_tasks::MessageKind::PassedAnswer {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::MessageKind::DeferralMet(held) => {
+            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
+            jig_domain_tasks::MessageKind::DeferralMet {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::MessageKind::QuestionReminder(held) => {
+            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
+            jig_domain_tasks::MessageKind::QuestionReminder {
                 question: field_000000
             }
         },
@@ -4183,8 +4201,143 @@ pub fn question_relay_to_domain(record: crate::tasks_v13::QuestionRelay) -> jig_
 }
 
 #[must_use]
+pub fn defer_until_to_record(value: &jig_domain_tasks::DeferUntil) -> crate::tasks_v13::DeferUntil {
+    match value {
+        jig_domain_tasks::DeferUntil::Answer { question: field_000000 } => crate::tasks_v13::DeferUntil::Answer(crate::tasks_v13::AnswerMessage {
+            question: *field_000000
+        }),
+        jig_domain_tasks::DeferUntil::Task { task: field_000000 } => crate::tasks_v13::DeferUntil::Task(crate::tasks_v13::DeferTask {
+            task: *field_000000
+        }),
+        jig_domain_tasks::DeferUntil::At { at: field_000000 } => crate::tasks_v13::DeferUntil::At(crate::tasks_v13::DeferAt {
+            at: skein_codec::convert::wall_to_record(field_000000)
+        }),
+    }
+}
+
+#[must_use]
+pub fn defer_until_to_domain(record: crate::tasks_v13::DeferUntil) -> jig_domain_tasks::DeferUntil {
+    match record {
+        crate::tasks_v13::DeferUntil::Answer(held) => {
+            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
+            jig_domain_tasks::DeferUntil::Answer {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::DeferUntil::Task(held) => {
+            let crate::tasks_v13::DeferTask { task: field_000000 } = held;
+            jig_domain_tasks::DeferUntil::Task {
+                task: field_000000
+            }
+        },
+        crate::tasks_v13::DeferUntil::At(held) => {
+            let crate::tasks_v13::DeferAt { at: field_000000 } = held;
+            jig_domain_tasks::DeferUntil::At {
+                at: skein_codec::convert::wall_to_domain(field_000000)
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn question_deferral_to_record(value: &jig_domain_tasks::QuestionDeferral) -> crate::tasks_v13::QuestionDeferral {
+    let jig_domain_tasks::QuestionDeferral { until: field_000000, words: field_000001, since: field_000002, attempt: field_000003, condition: field_000004, met: field_000005 } = value;
+    crate::tasks_v13::QuestionDeferral {
+        until: defer_until_to_record(field_000000),
+        words: field_000001.clone(),
+        since: skein_codec::convert::wall_to_record(field_000002),
+        attempt: *field_000003,
+        condition: match field_000004 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        met: match field_000005 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn question_deferral_to_domain(record: crate::tasks_v13::QuestionDeferral) -> jig_domain_tasks::QuestionDeferral {
+    let crate::tasks_v13::QuestionDeferral { until: field_000000, words: field_000001, since: field_000002, attempt: field_000003, condition: field_000004, met: field_000005 } = record;
+    jig_domain_tasks::QuestionDeferral {
+        until: defer_until_to_domain(field_000000),
+        words: field_000001,
+        since: skein_codec::convert::wall_to_domain(field_000002),
+        attempt: field_000003,
+        condition: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        met: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn question_holding_to_record(value: &jig_domain_tasks::QuestionHolding) -> crate::tasks_v13::QuestionHolding {
+    let jig_domain_tasks::QuestionHolding { seen: field_000000, reminder: field_000001, reminded: field_000002, deferral: field_000003 } = value;
+    crate::tasks_v13::QuestionHolding {
+        seen: *field_000000,
+        reminder: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        reminded: *field_000002,
+        deferral: match field_000003 {
+            Some(item) => {
+                let converted = question_deferral_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn question_holding_to_domain(record: crate::tasks_v13::QuestionHolding) -> jig_domain_tasks::QuestionHolding {
+    let crate::tasks_v13::QuestionHolding { seen: field_000000, reminder: field_000001, reminded: field_000002, deferral: field_000003 } = record;
+    jig_domain_tasks::QuestionHolding {
+        seen: field_000000,
+        reminder: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        reminded: field_000002,
+        deferral: match field_000003 {
+            Some(item) => {
+                let converted = question_deferral_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
 pub fn question_offer_to_record(value: &jig_domain_tasks::QuestionOffer) -> crate::tasks_v13::QuestionOffer {
-    let jig_domain_tasks::QuestionOffer { holder: field_000000, since: field_000001, relay: field_000002 } = value;
+    let jig_domain_tasks::QuestionOffer { holder: field_000000, since: field_000001, relay: field_000002, holding: field_000003, context: field_000004 } = value;
     crate::tasks_v13::QuestionOffer {
         holder: escalation_holder_to_record(field_000000),
         since: skein_codec::convert::wall_to_record(field_000001),
@@ -4194,19 +4347,47 @@ pub fn question_offer_to_record(value: &jig_domain_tasks::QuestionOffer) -> crat
                 Some(converted)
             }
             None => None,
+        },
+        holding: match field_000003 {
+            Some(item) => {
+                let converted = question_holding_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        context: match field_000004 {
+            Some(item) => {
+                let converted = question_deferral_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
 
 #[must_use]
 pub fn question_offer_to_domain(record: crate::tasks_v13::QuestionOffer) -> jig_domain_tasks::QuestionOffer {
-    let crate::tasks_v13::QuestionOffer { holder: field_000000, since: field_000001, relay: field_000002 } = record;
+    let crate::tasks_v13::QuestionOffer { holder: field_000000, since: field_000001, relay: field_000002, holding: field_000003, context: field_000004 } = record;
     jig_domain_tasks::QuestionOffer {
         holder: escalation_holder_to_domain(field_000000),
         since: skein_codec::convert::wall_to_domain(field_000001),
         relay: match field_000002 {
             Some(item) => {
                 let converted = question_relay_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        holding: match field_000003 {
+            Some(item) => {
+                let converted = question_holding_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        context: match field_000004 {
+            Some(item) => {
+                let converted = question_deferral_to_domain(item);
                 Some(converted)
             }
             None => None,
@@ -4453,7 +4634,7 @@ pub fn question_resolution_to_domain(record: crate::tasks_v13::QuestionResolutio
 
 #[must_use]
 pub fn question_line_to_record(value: &jig_domain_tasks::QuestionLine) -> crate::tasks_v13::QuestionLine {
-    let jig_domain_tasks::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003 } = value;
+    let jig_domain_tasks::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004 } = value;
     crate::tasks_v13::QuestionLine {
         message: *field_000000,
         line: *field_000001,
@@ -4470,13 +4651,20 @@ pub fn question_line_to_record(value: &jig_domain_tasks::QuestionLine) -> crate:
                 Some(converted)
             }
             None => None,
+        },
+        holding: match field_000004 {
+            Some(item) => {
+                let converted = question_holding_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
 
 #[must_use]
 pub fn question_line_to_domain(record: crate::tasks_v13::QuestionLine) -> jig_domain_tasks::QuestionLine {
-    let crate::tasks_v13::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003 } = record;
+    let crate::tasks_v13::QuestionLine { message: field_000000, line: field_000001, answer: field_000002, resolution: field_000003, holding: field_000004 } = record;
     jig_domain_tasks::QuestionLine {
         message: field_000000,
         line: field_000001,
@@ -4490,6 +4678,13 @@ pub fn question_line_to_domain(record: crate::tasks_v13::QuestionLine) -> jig_do
         resolution: match field_000003 {
             Some(item) => {
                 let converted = question_resolution_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        holding: match field_000004 {
+            Some(item) => {
+                let converted = question_holding_to_domain(item);
                 Some(converted)
             }
             None => None,
@@ -5631,8 +5826,89 @@ pub fn refusal_to_domain(record: crate::tasks_v13::Refusal) -> jig_domain_tasks:
     }
 }
 
+#[must_use]
+pub fn deferral_refusal_to_record(value: &jig_domain_tasks::DeferralRefusal) -> crate::tasks_v13::DeferralRefusal {
+    match value {
+        jig_domain_tasks::DeferralRefusal::NotOpen { question: field_000000 } => crate::tasks_v13::DeferralRefusal::NotOpen(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
+        }),
+        jig_domain_tasks::DeferralRefusal::NotHeld { question: field_000000 } => crate::tasks_v13::DeferralRefusal::NotHeld(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
+        }),
+        jig_domain_tasks::DeferralRefusal::NoBound { question: field_000000 } => crate::tasks_v13::DeferralRefusal::NoBound(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
+        }),
+        jig_domain_tasks::DeferralRefusal::Words => crate::tasks_v13::DeferralRefusal::Words,
+        jig_domain_tasks::DeferralRefusal::Answer { question: field_000000 } => crate::tasks_v13::DeferralRefusal::Answer(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
+        }),
+        jig_domain_tasks::DeferralRefusal::Task { task: field_000000 } => crate::tasks_v13::DeferralRefusal::Task(crate::tasks_v13::DeferralTask {
+            task: *field_000000
+        }),
+        jig_domain_tasks::DeferralRefusal::AtPast => crate::tasks_v13::DeferralRefusal::AtPast,
+        jig_domain_tasks::DeferralRefusal::AtBound { question: field_000000, bound: field_000001 } => crate::tasks_v13::DeferralRefusal::AtBound(crate::tasks_v13::DeferralAtBound {
+            question: *field_000000,
+            bound: skein_codec::convert::wall_to_record(field_000001)
+        }),
+        jig_domain_tasks::DeferralRefusal::Circle { question: field_000000 } => crate::tasks_v13::DeferralRefusal::Circle(crate::tasks_v13::DeferralQuestion {
+            question: *field_000000
+        }),
+    }
+}
+
+#[must_use]
+pub fn deferral_refusal_to_domain(record: crate::tasks_v13::DeferralRefusal) -> jig_domain_tasks::DeferralRefusal {
+    match record {
+        crate::tasks_v13::DeferralRefusal::NotOpen(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::NotOpen {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::NotHeld(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::NotHeld {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::NoBound(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::NoBound {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::Words => jig_domain_tasks::DeferralRefusal::Words,
+        crate::tasks_v13::DeferralRefusal::Answer(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::Answer {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::Task(held) => {
+            let crate::tasks_v13::DeferralTask { task: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::Task {
+                task: field_000000
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::AtPast => jig_domain_tasks::DeferralRefusal::AtPast,
+        crate::tasks_v13::DeferralRefusal::AtBound(held) => {
+            let crate::tasks_v13::DeferralAtBound { question: field_000000, bound: field_000001 } = held;
+            jig_domain_tasks::DeferralRefusal::AtBound {
+                question: field_000000,
+                bound: skein_codec::convert::wall_to_domain(field_000001)
+            }
+        },
+        crate::tasks_v13::DeferralRefusal::Circle(held) => {
+            let crate::tasks_v13::DeferralQuestion { question: field_000000 } = held;
+            jig_domain_tasks::DeferralRefusal::Circle {
+                question: field_000000
+            }
+        },
+    }
+}
+
 pub fn task_problem_to_record(value: &jig_domain_tasks::Problem) -> Result<crate::tasks_v13::TaskProblem, crate::tasks_v13::Problem> {
-    let jig_domain_tasks::Problem { task: field_000000, why: field_000001, blocked_by: field_000002, capacity: field_000003, recipe: field_000004 } = value;
+    let jig_domain_tasks::Problem { task: field_000000, why: field_000001, blocked_by: field_000002, capacity: field_000003, recipe: field_000004, deferral: field_000005 } = value;
     Ok(crate::tasks_v13::TaskProblem {
         task: match field_000000 {
             Some(item) => {
@@ -5671,13 +5947,20 @@ pub fn task_problem_to_record(value: &jig_domain_tasks::Problem) -> Result<crate
                 Some(converted)
             }
             None => None,
+        },
+        deferral: match field_000005 {
+            Some(item) => {
+                let converted = deferral_refusal_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 #[must_use]
 pub fn task_problem_to_domain(record: crate::tasks_v13::TaskProblem) -> jig_domain_tasks::Problem {
-    let crate::tasks_v13::TaskProblem { task: field_000000, why: field_000001, blocked_by: field_000002, capacity: field_000003, recipe: field_000004 } = record;
+    let crate::tasks_v13::TaskProblem { task: field_000000, why: field_000001, blocked_by: field_000002, capacity: field_000003, recipe: field_000004, deferral: field_000005 } = record;
     jig_domain_tasks::Problem {
         task: match field_000000 {
             Some(item) => {
@@ -5716,6 +5999,13 @@ pub fn task_problem_to_domain(record: crate::tasks_v13::TaskProblem) -> jig_doma
         recipe: match field_000004 {
             Some(item) => {
                 let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        deferral: match field_000005 {
+            Some(item) => {
+                let converted = deferral_refusal_to_domain(item);
                 Some(converted)
             }
             None => None,

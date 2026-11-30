@@ -25,6 +25,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v14.txt"),
     include_str!("../contract/host-tools-v15.txt"),
     include_str!("../contract/host-tools-v16.txt"),
+    include_str!("../contract/host-tools-v17.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     Adapter { version: 10, tool: b"note", map: identity },
@@ -42,6 +43,7 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 13, tool: b"finding", map: identity },
     Adapter { version: 14, tool: b"finding", map: identity },
     Adapter { version: 15, tool: b"finding", map: identity },
+    Adapter { version: 16, tool: b"finding", map: identity },
     Adapter { version: 6, tool: b"read_forge", map: identity },
     Adapter { version: 6, tool: b"read_issues", map: identity },
     Adapter { version: 6, tool: b"read_ci", map: identity },
@@ -130,7 +132,7 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 1, tool: b"decided", map: identity },
     Adapter { version: 1, tool: b"delegate", map: identity },
     Adapter { version: 1, tool: b"introduce", map: identity },
-    Adapter { version: 1, tool: b"message", map: identity },
+    Adapter { version: 1, tool: b"message", map: legacy_message },
     Adapter { version: 1, tool: b"note", map: identity },
     Adapter { version: 1, tool: b"propose", map: identity },
     Adapter { version: 1, tool: b"propose_settings", map: identity },
@@ -141,7 +143,7 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 2, tool: b"decided", map: identity },
     Adapter { version: 2, tool: b"delegate", map: identity },
     Adapter { version: 2, tool: b"introduce", map: identity },
-    Adapter { version: 2, tool: b"message", map: identity },
+    Adapter { version: 2, tool: b"message", map: legacy_message },
     Adapter { version: 2, tool: b"note", map: identity },
     Adapter { version: 2, tool: b"propose", map: identity },
     Adapter { version: 2, tool: b"propose_settings", map: identity },
@@ -152,7 +154,7 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 3, tool: b"decided", map: identity },
     Adapter { version: 3, tool: b"delegate", map: identity },
     Adapter { version: 3, tool: b"introduce", map: identity },
-    Adapter { version: 3, tool: b"message", map: identity },
+    Adapter { version: 3, tool: b"message", map: legacy_message },
     Adapter { version: 3, tool: b"note", map: identity },
     Adapter { version: 3, tool: b"propose", map: identity },
     Adapter { version: 3, tool: b"propose_settings", map: identity },
@@ -187,7 +189,7 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 4, tool: b"decided", map: identity },
     Adapter { version: 4, tool: b"delegate", map: identity },
     Adapter { version: 4, tool: b"introduce", map: identity },
-    Adapter { version: 4, tool: b"message", map: identity },
+    Adapter { version: 4, tool: b"message", map: legacy_message },
     Adapter { version: 4, tool: b"note", map: identity },
     Adapter { version: 4, tool: b"propose", map: identity },
     Adapter { version: 4, tool: b"propose_settings", map: identity },
@@ -207,7 +209,7 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 5, tool: b"follow", map: identity },
     Adapter { version: 5, tool: b"goal", map: identity },
     Adapter { version: 5, tool: b"introduce", map: identity },
-    Adapter { version: 5, tool: b"message", map: identity },
+    Adapter { version: 5, tool: b"message", map: legacy_message },
     Adapter { version: 5, tool: b"note", map: identity },
     Adapter { version: 5, tool: b"propose", map: identity },
     Adapter { version: 5, tool: b"propose_settings", map: identity },
@@ -280,6 +282,16 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 11, tool: b"decided", map: identity },
     Adapter { version: 12, tool: b"decided", map: identity },
     Adapter { version: 13, tool: b"decided", map: identity },
+    Adapter { version: 6, tool: b"message", map: legacy_message },
+    Adapter { version: 7, tool: b"message", map: legacy_message },
+    Adapter { version: 8, tool: b"message", map: legacy_message },
+    Adapter { version: 9, tool: b"message", map: legacy_message },
+    Adapter { version: 10, tool: b"message", map: legacy_message },
+    Adapter { version: 11, tool: b"message", map: legacy_message },
+    Adapter { version: 12, tool: b"message", map: legacy_message },
+    Adapter { version: 13, tool: b"message", map: legacy_message },
+    Adapter { version: 14, tool: b"message", map: legacy_message },
+    Adapter { version: 15, tool: b"message", map: legacy_message },
 ];
 const CONTRACT: Contract =
     Contract { floor: crate::wire::FLOOR, current: crate::wire::VERSION, kept: KEPT, adapters: ADAPTERS };
@@ -319,6 +331,17 @@ struct Mapped {
 #[expect(clippy::unnecessary_wraps, reason = "adapters share a fallible mapping signature")]
 fn identity(tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem> {
     Ok(Mapped { tool: tool.into(), input: input.clone() })
+}
+
+// Contracts before v16 did not offer the defer form.
+fn legacy_message(tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem> {
+    let value = crate::json::parse(input.bytes())?;
+    if let Some(crate::json::Value::String(form)) = value.field(b"form")?
+        && form.as_ref() == b"defer"
+    {
+        return Err(Problem::Range(b"form"));
+    }
+    identity(tool, input)
 }
 
 impl Contract {

@@ -38,6 +38,9 @@ pub(crate) fn stepped(
         }
     };
     crate::inbox::keep_refusals(domain, number, &[]);
+    if let Some(read) = read {
+        crate::questions::holdings::take(domain, number, read, None);
+    }
     let live = task_mut(domain, number).expect("procedure step preflighted");
     if let Some(started_from) = checked.started_from {
         live.record.started_from = started_from;
@@ -110,7 +113,7 @@ fn fence(domain: &Domain, number: u64, step: u64, read: Option<u64>) -> Result<(
 }
 
 fn problem(task: u64, why: Refusal) -> crate::Problem {
-    crate::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None }
+    crate::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None, deferral: None }
 }
 
 struct Checked {

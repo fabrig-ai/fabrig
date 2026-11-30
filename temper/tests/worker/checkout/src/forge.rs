@@ -471,7 +471,7 @@ impl temper_fake_git::counts::Remote for Forge {
             tree.into_iter().map(|(path, content)| api::File { path: path.into(), content: content.into() }).collect();
         let config = self.config();
         if let Some(parent) = parent {
-            skein_fake_forge_domain::commit_tree(&mut self.domain, &config, parent, None, files, title).ok()
+            skein_fake_forge_domain::commit_tree(&mut self.domain, &config, Some(parent), None, files, title).ok()
         } else {
             skein_fake_forge_domain::root_commit(&mut self.domain, &config, files).ok()
         }
@@ -560,8 +560,15 @@ impl Remote for Forge {
         let config = self.configuration();
         if always {
             return Some(
-                skein_fake_forge_domain::commit_tree(&mut self.domain, &config, parent, merging, files(tree), message)
-                    .expect("the forge has room"),
+                skein_fake_forge_domain::commit_tree(
+                    &mut self.domain,
+                    &config,
+                    Some(parent),
+                    merging,
+                    files(tree),
+                    message,
+                )
+                .expect("the forge has room"),
             );
         }
         match merging {

@@ -24,7 +24,7 @@ pub struct Waits {
     pub since: Wall,
 }
 
-/// One open need and the work it names, independent of whether its card was read.
+/// One open need and the work it names from its row and any held card.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Need {
     pub tasks: List<u64>,
@@ -157,6 +157,11 @@ pub(super) fn needs(root: &dyn Root, project: u32) -> List<Need> {
                     add_task(need, *task);
                 }
             }
+            if let c::ObjectKey::Question { .. } = key
+                && let Some(task) = question_asker(root, row)
+            {
+                add_task(need, task);
+            }
         }
     }
     for row in root.forge().approvals().rows() {
@@ -190,6 +195,32 @@ fn add_task(need: &mut Need, task: u64) {
     if !need.tasks.as_slice().contains(&task) {
         need.tasks.push(task).expect("routed tasks fit");
     }
+}
+
+fn question_asker(root: &dyn Root, row: &c::InboxEntry) -> Option<u64> {
+    // The asked task keeps the question, but its asker is the work waiting on the answer.
+    let from = if let Some(c::Card::Question(question)) = &row.card {
+        question.from
+    } else if row.card == Some(c::Card::LeftOff) {
+        held_question(root, row.card_key())?.from
+    } else {
+        None
+    };
+    match from {
+        Some(c::Requester::Task(task)) => Some(task),
+        Some(c::Requester::Person(_) | c::Requester::Deployment { .. }) | None => None,
+    }
+}
+
+fn held_question(root: &dyn Root, key: c::ObjectKey) -> Option<&c::Question> {
+    for card in root.pages().inbox()?.needs() {
+        if card.object == key
+            && let Some(c::ReadValue::Question(question)) = &card.page
+        {
+            return Some(question);
+        }
+    }
+    None
 }
 
 fn is_question(root: &dyn Root, row: &c::InboxEntry) -> bool {

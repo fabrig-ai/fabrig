@@ -2342,7 +2342,7 @@ impl World {
             let candidate = fake::commit_tree(
                 &mut self.fake,
                 &self.fake_env.limits,
-                base,
+                Some(base),
                 if squash { None } else { Some(head) },
                 files,
                 message.as_bytes(),
@@ -2489,7 +2489,7 @@ impl World {
             .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
             .collect();
         files.push(raw::File { path: path.into(), content: content.into() });
-        fake::commit_tree(&mut self.fake, &self.fake_env.limits, parent, None, files.into_boxed_slice(), b"added")
+        fake::commit_tree(&mut self.fake, &self.fake_env.limits, Some(parent), None, files.into_boxed_slice(), b"added")
             .expect("worker commit fits")
     }
 
@@ -3651,7 +3651,7 @@ impl World {
             panic!("live producer")
         };
         let tasks::Party::Task(target) = row.requester else { panic!("producer's change") };
-        let engine::CallAnswer::Sent { message } = self.scripted_call(
+        let engine::CallAnswer::Sent { message, deferred: false } = self.scripted_call(
             producer,
             number,
             engine::Tool::Message { target, form: engine::MessageForm::Question, words: words.into() },

@@ -73,6 +73,14 @@ with `jig_core_kit::open`'s `AMENDS_A_PASSED_DEADLINE`,
 | `STUCK_IN_A_CIRCLE` | `a circle of questions and watches` |
 | `PARKS_ON_NOTHING` | `a run parks with nothing to await` |
 | `WATCHES_A_TASK_THAT_CAN_ANSWER` | `a watch that can still bring the answer` |
+| `REMINDER` | `an unanswered holding wakes its holder by reminder` |
+| `MET_BY_ANSWER` | `an answer meets a deferral` |
+| `MET_BY_TASK_END` | `a task's end meets a deferral` |
+| `MET_BY_TIME` | `a time meets a deferral` |
+| `DEAD_BY_QUESTION_END` | `an unanswered question ends a deferral` |
+| `DEAD_BY_UNREADABLE_WATCH` | `an unreadable watch ends a deferral` |
+| `DEAD_BY_UNSUBSCRIBE` | `unsubscribing ends a deferral` |
+| `DEFERRED_PASS_UP` | `a deferred question passes up` |
 
 `PARKS_WITH_A_QUESTION_OPEN` was `jig_core_kit::open`'s while P43 was
 open, its name unchanged (`testing-fakes.md`, 1.3).
@@ -138,16 +146,17 @@ again once another goal ends, so every drawn goal runs.
 pub enum Expect {
     /// Ends, done, failed or cancelled, within its bound past the last act and fault.
     Ends,
-    /// A party holds it, or never answers it: it may stay held or waiting.
+    /// May stay held or waiting.
     Waits,
-    /// Stuck: held past its run tries, its hold's words naming what it waits on.
+    /// Held past its run tries, with the words the draw expects.
     Stuck,
 }
 ```
 
   `Waits` for a task held and never released, or whose question is never
-  answered, and for its ancestors waiting on it; `Stuck` for the task a
-  circle or a park on nothing holds (section 4); `Ends` for every other.
+  answered, for its ancestors waiting on it, and for the circle's goals
+  and delegates (section 4); `Stuck` for the delegate that parks on
+  nothing; `Ends` for every other.
   The bound is explicit and nonzero: simulated minutes and drain
   iterations, the run's own. A task past its bound, or ended otherwise
   than its expectation allows (a cancelled task held, a released task
@@ -189,13 +198,11 @@ over the same workload, recorded as it is set up:
   the next goal's asking delegate: its own in a circle of one, which is
   P43's shape, and another goal's by reading in a longer circle, since
   both parties hold roles in the project (`tasks/messages.md`, 5). Each
-  goal's run reads its question and parks without answering. The goal
-  whose park closes the circle takes `Stuck`: it is held past its run
-  tries for `Failures` of the run's class, and its words name its
-  delegate's question and the circle's other tasks
-  (`tasks/stuck.md`, 5). The circle's other goals and their delegates
-  take `Waits`. They stay idle behind that hold, and none is held by
-  it.
+  goal's run reads its question and parks without answering. The last
+  park closes the circle and starts the reminders (`tasks/stuck.md`, 5).
+  Each goal takes its one reminder through a fence (`tasks/deferrals.md`,
+  5) and parks again. The goals and their delegates take `Waits`: the
+  driver checks that all settle idle, with no run try spent and no hold.
 - **`PARKS_ON_NOTHING`:** a delegate with no child whose run parks at
   each wake with nothing left to await. It takes `Stuck`: held past its
   run tries, with Nothing left to await's words (`tasks/lifecycle.md`, 2).
@@ -223,6 +230,21 @@ two delegates, 704. A seed that draws `STUCK_IN_A_CIRCLE` or
 before the world is made; every other bound, the task and walk bounds
 among them, stays the planning fixture's, and a seed that draws neither
 keeps 512.
+
+- **Deferrals:** `Faults`, part `deferrals`, draws acts the driver runs
+  on a seen, unanswered holding once the circle has settled. It checks
+  that each met condition brings an entry that a fence takes, and each dead
+  condition leaves neither a deferral nor its subscription
+  (`tasks/deferrals.md`, 4 and 5). The pass-up case also checks that the
+  pending deferral survives a cold restart and passes up at the
+  question's bound as context, not as an armed condition
+  (`tasks/deferrals.md`, 6).
+- **The holding wake ledger** records wakes from committed rows, not
+  from entries merely offered to a run. At each quiet point it checks
+  that no holding wakes its holder by reminder twice or wakes it while
+  its deferral is pending. An untaken met entry must have its holder
+  due, preparing, claimed or running. The ledger records reminder wakes
+  in the sweep's fault ledger as `REMINDER`.
 
 ## 5. Tables and funds at their bounds
 
@@ -270,7 +292,7 @@ and `check_fell` after the last.
 | Sweep | World | Family | Configures | Exclusions |
 |---|---|---|---|---|
 | `people_act_on_tasks_at_any_step` | core | people and parties | section 2's `people` kinds, `AMENDS_A_PASSED_DEADLINE`, `WIDENS_GOAL_AUTHORITY`, `NEW_SERVICE_RUNS_ON_AN_ACCOUNT` | S15, P77, P76 |
-| `runs_park_resume_and_move_at_any_step` | core | runs that park, resume and move | section 2's `parks` kinds, `PARKS_WITH_A_QUESTION_OPEN` and the stuck kinds among them | none |
+| `runs_park_resume_and_move_at_any_step` | core | runs that park, resume and move | section 2's `parks` kinds | none |
 | `the_cores_tables_and_funds_reach_their_bounds` | core | the engine's own bounds | `SUBSCRIPTIONS`, `CREATION_REPORTS`, `KEPT_ANSWERS`, `START_WITH_NO_BUDGET`, `NEW_PARTY_ASKS_FOR_FUNDS`, `DELEGATING_RUN_AT_ITS_MINIMUM` | P93, P98, P82 |
 | `sign_ins_resend_and_fill_at_any_step` | engine-clients | people and parties; the engine's own bounds | `RESENDS_A_PENDING_REQUEST`, `PENDING_EXCHANGES` | none |
 
@@ -365,9 +387,11 @@ Focused and fuzzy suites only.
   moment allows, and a release only after its hold.
 - **The expectation:** a task held to `Ends` that ends passes, and one
   left held past its bound is a finding naming it; `Waits` passes a task
-  left held; `Stuck` passes a task held past its run tries for `Failures`
-  of the run's class with its words (`tasks/stuck.md`, 5), and a task
-  idle, held otherwise or ended in its place is a finding.
+  left held, with the circle's separate checks in section 4. `Stuck`
+  passes a delegate held past its run tries for
+  `Failures` of the run's class with Nothing left to await's words
+  (`tasks/stuck.md`, 5), and a task idle past the bound, held otherwise
+  or ended in its place is a finding.
 - **Each sweep,** in its world's fuzzy suite: at the gate's seeds every
   configured kind fell, and in every case the world's checks and the
   tasks' expectations held.

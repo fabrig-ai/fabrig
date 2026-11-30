@@ -121,7 +121,7 @@ impl Domain {
 }
 
 fn problem(task: Option<u64>, why: Refusal) -> Problem {
-    Problem { task, why, blocked_by: None, recipe: None, capacity: None }
+    Problem { task, why, blocked_by: None, recipe: None, capacity: None, deferral: None }
 }
 
 pub(crate) fn check(
