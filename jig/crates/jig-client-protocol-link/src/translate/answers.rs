@@ -259,6 +259,7 @@ pub(crate) fn refusal(value: &w::Refusal, limits: &Limits) -> Result<c::Refusal,
         w::Refusal::NoEscalationHolder => c::Refusal::NoEscalationHolder,
         w::Refusal::Llm(row) => super::llm::refusal(row, limits)?,
         w::Refusal::NotRequester(row) => c::Refusal::NotRequester { person: row.person },
+        w::Refusal::NotAPerson(row) => c::Refusal::NotAPerson { party: row.party },
         w::Refusal::Recipe(row) => c::Refusal::Recipe { words: row.words.clone() },
         w::Refusal::Judged(row) => c::Refusal::Judged {
             at: row.at,

@@ -98,7 +98,7 @@ configuration/limits.md).
 
   | Byte | Family | Key | What a row holds | Bounded by |
   |---|---|---|---|---|
-  | 25 | `Forge` | `Forge(forge)`: the forge's number | a forge, a record of the forge connector's (forge/engine.md, 1): its kind, Forgejo or GitHub; its mode, connected, managed, owned or fake; its place, the API's host, port and TLS name, the remotes' base and the pages; its git program; whether a pasted App is read-only; its bot's login, name and email; whether its start waits to be asked, an owned forge's; a first set up's intent, and no project (setup/owned-repositories.md, 1): empty, its organization, repository, runner label and whether it is the playground's; copies, its addresses; or nothing; its link to a box's person, the forge's user and the person's party, or none (`../domain/forge/adoption-person.md`, 1); and its state, kept or ended with whether its secrets are erased and its box group removed. Written by the act that makes the forge and at each change, erased once its removal is whole (forge/engine.md, 3) | `forges` |
+  | 25 | `Forge` | `Forge(forge)`: the forge's number | a forge, a record of the forge connector's (forge/engine.md, 1): its kind, Forgejo or GitHub; its mode, connected, managed, owned or fake; its place, the API's host, port and TLS name, the remotes' base and the pages; its git program; whether a pasted App is read-only; its bot's login, name and email; whether its start waits to be asked, an owned forge's; a first set up's intent, and no project (setup/owned-repositories.md, 1): empty, its organization, repository, runner label and whether it is the playground's; copies, its addresses; or nothing; its link to a box's person, the forge's user and the person's party, or none (`../domain/forge/adoption-person.md`, 1); its link client, the client ID of its OAuth2 application for people's own links, or none (`../domain/forge/adoption-person.md`, 4); and its state, kept or ended with whether its secrets are erased and its box group removed. Written by the act that makes the forge and at each change, erased once its removal is whole (forge/engine.md, 3) | `forges` |
   | 26 | `ForgeNumber` | `ForgeNumber`: one row | the last forge number given, `{ last }`, so a number is never given twice (forge/engine.md, 1). Written as each forge is made, never erased | one row |
   | 27 | `Playground` | `Playground`: one row | the playground's state, starting, running, or resetting at its step, the project's, the forge's or the account's; its fake forge's number; and its project's and scripted account's numbers once its start has made them (setup/playground.md). Written at its start, at each act its start makes, and at each step of its reset; erased when the reset ends; no row is no playground | one row |
 
@@ -321,6 +321,22 @@ configuration/limits.md).
   `goal_base_released`, and its hold causes `GoalBase`
   (`../domain/forge/goal-plan.md`, 4 and 5), each added with its default
   or appended.
+- **People's own links** (`../domain/forge/adoption-person.md`, 2): at
+  the next free byte, 59, `PersonLink`, keyed `PersonLink { forge,
+  person }`, the forge's number, then the party; its record `{ forge,
+  person, user, at }`, `user` the forge's user, never 0, and `at` the
+  wall of the decision that made it. Its record is the schema's `Value`
+  variant `person_link`, appended after the last, value type 59 over
+  its byte, named `temper.person-links` for the census. Written in the
+  decision that makes a person's link; erased in the decision that
+  makes another of the same person on that forge or of the same user
+  for another person, and with its forge's removal
+  (`forge/engine.md`, 3); never with a party, as `Binding`. A family of
+  the forge connector's though it is people's, as `Binding` is.
+  Bounded by `forge.bindings` per forge. Beside it, family 25's `Forge`
+  gains `link_client`, the client ID of the forge's OAuth2 application
+  for people's links (`../domain/forge/adoption-person.md`, 4), none or
+  1 to 255 printable bytes, added with its default, none.
 - **The landing history** (`../domain/landing-history.md`, 4.1): 127
   `HistoryProject`, keyed by the project, its next event's number, the
   events kept, `whole_since`, its hours' marks, the change being swept
@@ -438,11 +454,6 @@ Within the suites' budgets (`../testing/tiers.md`, section 1):
 
 ## 7. Open questions
 
-- **Links for several members** (section 2, family 25): one optional link
-  belongs to a box's one person. A deployment with several members needs
-  a family and evidence of each account (`../draft/forge-identity.md`,
-  section 12). Default: the forge's one link and adoption's party seeds;
-  no party merge or compatibility migration.
 - **`Landed` grows with history.** A merge temper made is kept for
   own-change news, and no row is erased; once the forge's `landings`
   limit is reached, later merges are not recorded, and news of them reads

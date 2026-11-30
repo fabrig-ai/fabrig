@@ -61,6 +61,7 @@ mod restart_wait;
 mod restore;
 mod room;
 pub(crate) mod temper_dir;
+pub(crate) use restore::room as restore_room;
 pub use restore::{RestoreFit, RestoreRow, RestoreSet, StartLink, adoption_up};
 #[path = "design.rs"]
 mod design;
@@ -429,6 +430,7 @@ pub struct Domain {
     pub(crate) adoptions: Map<Token, adoption::PendingAdoption>,
     pub(crate) application: adoption::State,
     pub(crate) writers: Map<u16, u64>,
+    pub(crate) person_links: crate::link::PersonLinks,
     /// Each forge's git identity, the application credential its runs push
     /// and fetch with (protocol/credentials.md).
     pub(crate) identities: Map<u16, u32>,
@@ -1316,6 +1318,7 @@ impl Domain {
             repository_revisions: crate::repository_revision::State::new(l),
             goal_plans: crate::goal_plan::State::new(l.tasks),
             writers,
+            person_links: crate::link::PersonLinks::new(l.forges, l.bindings),
             identities: credentials,
             stopping: false,
             landing: crate::landing::State::new(l),
@@ -2319,6 +2322,12 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::InstallAnswered { forge, request, answer, stopped } => {
             crate::connect::installed(d, forge, request, answer, stopped, out);
         }
+        Event::LinkStarted { forge, request, answer } => {
+            crate::link_account::started(d, forge, request, answer, out);
+        }
+        Event::LinkFinished { forge, request, answer } => {
+            crate::link_account::finished(d, env.wall, forge, request, answer, out);
+        }
         Event::WayEnded { forge, why } => crate::connect::way_ended(d, forge, &why, out),
         Event::Owner { party } => crate::link::owner(d, party, out),
         Event::PersonOf { forge, answer } => crate::link::person_of(d, forge, answer, out),
@@ -2454,7 +2463,16 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             d.owned_people.insert(forge, login).expect("kept owned person");
         }
         Event::PlaceChosen { request, place, git_program } => make::chosen(d, env, request, place, git_program, out),
+        Event::LinkAccount { request, token, person, call } => {
+            crate::link_account::asked(d, request, token, person, call, out);
+        }
         Event::Application { request, token, retention, ask, role, carried } => match ask {
+            crate::Ask::LinkClient { forge, client } => {
+                if let Some(value) = carried {
+                    out.push(Request::CarriedUnused { number: value.number });
+                }
+                crate::link_account::keep(d, request, token, role, forge, client, out);
+            }
             crate::Ask::RemoveForge { forge } => {
                 if let Some(value) = carried {
                     out.push(Request::CarriedUnused { number: value.number });
@@ -11747,6 +11765,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
             };
             d.repository_makings.insert(row.key.clone(), row).expect("restored making within limits");
         }
+        Stored::PersonLink(row) => d.person_links.restore(row),
         Stored::Forge(record) => {
             make::restore_first(d, &record);
             d.identities.insert(record.number, u32::from(record.number)).expect("restored forge credential fits");
@@ -13025,6 +13044,7 @@ impl Domain {
             }
             RecordKind::RedNumber
             | RecordKind::Forge
+            | RecordKind::PersonLink
             | RecordKind::Landed
             | RecordKind::Binding
             | RecordKind::Setting

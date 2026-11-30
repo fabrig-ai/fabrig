@@ -7,7 +7,24 @@ pub(super) fn encode(row: &d::ForgeRecord) -> w::Forge {
 }
 
 pub(super) fn decode(row: w::Forge) -> Result<d::ForgeRecord, Undecodable> {
+    if let Some(client) = &row.link_client {
+        if client.is_empty() {
+            return Err(Undecodable::Malformed);
+        }
+        for byte in client {
+            if !byte.is_ascii_graphic() {
+                return Err(Undecodable::Malformed);
+            }
+        }
+    }
     crate::generated::store::forge_to_domain(row).or(Err(Undecodable::Malformed))
+}
+
+pub(super) fn decode_person_link(row: w::PersonLink) -> Result<d::PersonLink, Undecodable> {
+    if row.person == 0 || row.user == 0 {
+        return Err(Undecodable::Malformed);
+    }
+    Ok(crate::generated::store::person_link_to_domain(row))
 }
 
 pub(super) fn encode_playground(row: &d::Playground) -> w::Playground {

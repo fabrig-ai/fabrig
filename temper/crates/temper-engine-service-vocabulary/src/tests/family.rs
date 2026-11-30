@@ -1582,6 +1582,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::Looked { .. }
                         | root::Application::SetAway { .. }
                         | root::Application::AddDevice(_)
+                        | root::Application::LinkAccount(_)
                         | root::Application::RemoveDevice { .. }
                         | root::Application::Overturn { .. }
                         | root::Application::FileFinding(_)

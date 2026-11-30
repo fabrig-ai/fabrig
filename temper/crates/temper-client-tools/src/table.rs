@@ -59,7 +59,10 @@ pub const GROUPS: &[Group] = &[
     },
     Group { name: b"revision", line: b"Settings revisions: read one or the history, move running work to the newest" },
     Group { name: b"party", line: b"Parties: make a service and reissue its credential" },
-    Group { name: b"project", line: b"Projects: make or delete one, read periods and pools, set spend and visibility" },
+    Group {
+        name: b"project",
+        line: b"Projects: make or delete one, read periods and pools, set spend, visibility and roles",
+    },
     Group { name: b"push", line: b"Push devices: list, add or remove your subscriptions" },
     Group { name: b"playground", line: b"The playground: start it, or end it and set up temper" },
     Group { name: b"deployment", line: b"Read the deployment's store census or take a checkpoint" },
@@ -201,6 +204,9 @@ pub const TOOLS: &[&Tool] = &[
     &crate::documents::VERSIONS,
     &crate::documents::CHANGE,
     &rows::FINDING_ESCALATE,
+    &rows::PROJECT_ROLE,
+    &crate::forges::LINK_CLIENT,
+    &crate::forges::LINK,
     &crate::attention::ATTEND,
     &crate::attention::OFFERS,
 ];

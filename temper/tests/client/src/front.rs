@@ -265,6 +265,7 @@ fn restored_forges(store: Store, bootstrap: engine::Config, config: &engine::Con
         let row = temper_engine_domain_forge::ForgeRecord {
             person: None,
             git_program: None,
+            link_client: None,
             number: forge.number,
             kind: forge.kind,
             mode: forge.mode,

@@ -580,7 +580,7 @@ pub static PAGES: [Page; 83] = [
         name: "ctl-project",
         kind: Kind::Reference,
         title: "temper ctl project",
-        summary: "Projects: make or delete one, read periods and pools, set spend and visibility.",
+        summary: "Projects: make or delete one, read periods and pools, set spend, visibility and roles.",
         text: include_str!("../help/reference/ctl-project.md"),
     },
     Page {

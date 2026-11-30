@@ -334,6 +334,12 @@ pub enum Fact {
         forge: u16,
         note: forge::LinkNote,
     },
+    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    PersonLink {
+        forge: u16,
+        person: u64,
+        note: forge::PersonLinkNote,
+    },
     /// A train's task make was refused (domain/landing-forming.md, 3).
     LandingRefused {
         task: u64,
@@ -480,6 +486,7 @@ pub enum Application {
     SetAway { project: u32, on: bool, until: Option<Wall> },
     Overturn { project: u32, number: u32 },
     AddDevice(forge::AddDevice),
+    LinkAccount(forge::LinkAccount),
     RemoveDevice { number: u32 },
     FileFinding(forge::FileFinding),
     HandFinding(forge::HandFinding),
@@ -504,6 +511,7 @@ pub enum ApplicationAnswer {
     EndPlayground(forge::EndAnswer),
     Connect(forge::ConnectAnswer),
     Install(forge::InstallAnswer),
+    LinkAccount(forge::LinkAccountAnswer),
     Accept(forge::AcceptAnswer),
     Reachable(forge::ReachableAnswer),
     Try(TryAnswer),
@@ -823,6 +831,19 @@ pub enum Request {
         forge: u16,
         request: Token,
         back: Option<Box<[u8]>>,
+    },
+    LinkStart {
+        forge: u16,
+        person: u64,
+        request: Token,
+        client: Box<[u8]>,
+        place: forge::Place,
+    },
+    LinkFinish {
+        forge: u16,
+        person: u64,
+        request: Token,
+        code: Box<[u8]>,
     },
     EraseCarried {
         number: u64,

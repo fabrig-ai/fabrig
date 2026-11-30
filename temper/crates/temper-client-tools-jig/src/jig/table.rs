@@ -217,6 +217,8 @@ pub const PLACEHOLDERS: &[&[u8]] = &[
     b"OFFER",
     b"PROJECT",
     b"FORGE",
+    b"CLIENT",
+    b"CODE",
     b"INSTALLATION",
     b"ACCOUNT",
     b"PROVIDER",

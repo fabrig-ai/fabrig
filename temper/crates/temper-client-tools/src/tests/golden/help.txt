@@ -31,7 +31,7 @@ charter  Charters: copy a deployment charter's words into a project file
 way  Ways: list a project's ways, copy a gallery way, or move work to the newest revision
 revision  Settings revisions: read one or the history, move running work to the newest
 party  Parties: make a service and reissue its credential
-project  Projects: make or delete one, read periods and pools, set spend and visibility
+project  Projects: make or delete one, read periods and pools, set spend, visibility and roles
 push  Push devices: list, add or remove your subscriptions
 playground  The playground: start it, or end it and set up temper
 deployment  Read the deployment's store census or take a checkpoint

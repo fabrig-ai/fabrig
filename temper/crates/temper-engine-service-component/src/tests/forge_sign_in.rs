@@ -381,7 +381,7 @@ fn a_box_document_starts_and_its_printed_link_supplies_the_persons_verified_clai
         &config.jig,
         &config.clients,
         &seeds,
-        &config.limits.root.journal,
+        &config.limits,
         None,
         None,
         &configuration.files,

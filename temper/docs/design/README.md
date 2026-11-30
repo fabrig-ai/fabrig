@@ -211,7 +211,7 @@ forge, temper adds:
   - `domain/forge/updates.md`: lazy, mechanical updates.
   - `domain/forge/adoption.md`: adopting repositories, rules, workflows and landing branches.
   - `domain/forge/adoption-connection.md`: a forge's connection, access state and removal.
-  - `domain/forge/adoption-person.md`: a box's person on its forges.
+  - `domain/forge/adoption-person.md`: who a person is on each forge: a box's link, a person's own, and which answers.
   - `domain/forge/change/README.md`: the change procedure and its documents.
   - `domain/forge/change/drift.md`: a change's drift and its own writes.
   - `domain/forge/change/panel.md`: a change's panel.

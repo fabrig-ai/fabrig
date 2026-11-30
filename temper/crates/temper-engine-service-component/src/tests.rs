@@ -36,6 +36,7 @@ mod forge_sign_in;
 mod bundle;
 mod server;
 
+mod person_link;
 pub(crate) mod sign_in;
 
 mod sign_in_configuration;

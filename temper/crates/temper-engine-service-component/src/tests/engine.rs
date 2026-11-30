@@ -677,6 +677,8 @@ fn startup_locate(engine: &mut crate::engine::Engine) -> (skein_forge::api::Repo
                 | root::Request::AdoptAccess { .. }
                 | root::Request::Reachable { .. }
                 | root::Request::Accept { .. }
+                | root::Request::LinkStart { .. }
+                | root::Request::LinkFinish { .. }
                 | root::Request::Install { .. }
                 | root::Request::EraseCarried { .. }
                 | root::Request::Setup { .. }
@@ -963,7 +965,7 @@ fn a_root_productive_past_one_quantum_lets_a_waiting_answer_in() {
         &settings.jig,
         &settings.clients,
         &fixtures::seeds(),
-        &settings.limits.root.journal,
+        &settings.limits,
         None,
         None,
         &[],

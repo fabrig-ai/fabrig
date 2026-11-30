@@ -498,6 +498,7 @@ fn refusal_words(why: &people::Refusal) -> Box<[u8]> {
         people::Refusal::Concluded { .. } => b"concluded".as_slice().into(),
         people::Refusal::NotWellFormed { .. } => b"not well formed".as_slice().into(),
         people::Refusal::NotRequester { .. } => b"not the requester".as_slice().into(),
+        people::Refusal::NotAPerson { .. } => b"not a person".as_slice().into(),
         people::Refusal::Circle { .. } => b"these tasks would wait for one another".as_slice().into(),
         people::Refusal::Account { .. } => b"no usable account".as_slice().into(),
         people::Refusal::Llm { .. } => b"the model choice was refused".as_slice().into(),

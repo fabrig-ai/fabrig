@@ -227,6 +227,8 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::Adopt(_)
                 | w::Request::SetUp(_)
                 | w::Request::Connect(_)
+                | w::Request::LinkClient(_)
+                | w::Request::LinkAccount(_)
                 | w::Request::Install(_)
                 | w::Request::Reachable(_)
                 | w::Request::Accept(_)
@@ -390,6 +392,9 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_)
         | w::Outcome::Dismissed

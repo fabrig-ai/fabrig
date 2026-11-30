@@ -580,6 +580,8 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::Manifest { .. }
                 | top::Request::AdoptAccess { .. }
                 | top::Request::Reachable { .. }
+                | top::Request::LinkStart { .. }
+                | top::Request::LinkFinish { .. }
                 | top::Request::Install { .. }
                 | top::Request::Accept { .. }
                 | top::Request::CarriedUnused { .. }
@@ -657,6 +659,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::StartupWarning { .. }
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
+                | top::Request::PersonLinkNoted { .. }
                 | top::Request::Decided { .. }
                 | top::Request::LoadHistory { .. }
                 | top::Request::HistoryPage { .. }

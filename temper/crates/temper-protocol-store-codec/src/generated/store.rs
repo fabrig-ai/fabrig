@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x03, 0xae, 0xfc, 0xde, 0x93, 0x86, 0x2e, 0xb5, 0xf9, 0x9f, 0xa6, 0x5a, 0x77, 0x8e, 0x2d, 0xdf, 0xed, 0xee, 0x38,
-    0x7c, 0x82, 0x2f, 0xdb, 0x49, 0x67, 0x1a, 0xc6, 0x5a, 0xcb, 0xac, 0xbd, 0x97,
+    0xe7, 0x13, 0x98, 0x5b, 0x36, 0x4a, 0x6d, 0x0f, 0x80, 0x25, 0xbb, 0xde, 0xdb, 0x9c, 0x1f, 0x7d, 0xdc, 0x16, 0x18,
+    0x86, 0x0a, 0x95, 0x50, 0xd2, 0x3a, 0x36, 0x4c, 0xd8, 0xd5, 0x72, 0x05, 0xb7,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -278,6 +278,7 @@ pub struct Limits {
     pub copy_intent_addresses: u32,
     pub copy_intent_addresses_item: u32,
     pub forge_git_program_some: u32,
+    pub forge_link_client_some: u32,
     pub rule_pattern_segments: u32,
     pub landing_rule_gates: u32,
     pub landing_rule_approvals: u32,
@@ -758,6 +759,7 @@ pub const CEILINGS: Limits = Limits {
     copy_intent_addresses: 16,
     copy_intent_addresses_item: 512,
     forge_git_program_some: 4_096,
+    forge_link_client_some: 255,
     rule_pattern_segments: 65_536,
     landing_rule_gates: 64,
     landing_rule_approvals: 64,
@@ -1238,6 +1240,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_intent_addresses",
     "copy_intent_addresses_item",
     "forge_git_program_some",
+    "forge_link_client_some",
     "rule_pattern_segments",
     "landing_rule_gates",
     "landing_rule_approvals",
@@ -1722,6 +1725,7 @@ impl Limits {
             self.copy_intent_addresses,
             self.copy_intent_addresses_item,
             self.forge_git_program_some,
+            self.forge_link_client_some,
             self.rule_pattern_segments,
             self.landing_rule_gates,
             self.landing_rule_approvals,
@@ -2207,6 +2211,7 @@ impl Limits {
             copy_intent_addresses: self.copy_intent_addresses.min(most),
             copy_intent_addresses_item: self.copy_intent_addresses_item.min(most),
             forge_git_program_some: self.forge_git_program_some.min(most),
+            forge_link_client_some: self.forge_link_client_some.min(most),
             rule_pattern_segments: self.rule_pattern_segments.min(most),
             landing_rule_gates: self.landing_rule_gates.min(most),
             landing_rule_approvals: self.landing_rule_approvals.min(most),
@@ -2689,6 +2694,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_INTENT_ADDRESSES,
     paths::COPY_INTENT_ADDRESSES,
     paths::FORGE_GIT_PROGRAM,
+    paths::FORGE_LINK_CLIENT,
     paths::RULE_PATTERN_SEGMENTS,
     paths::LANDING_RULE_GATES,
     paths::LANDING_RULE_APPROVALS,
@@ -4369,6 +4375,7 @@ pub mod paths {
     pub const FORGE_ASKED: Path = Path::new("Forge.asked");
     pub const FORGE_FIRST: Path = Path::new("Forge.first");
     pub const FORGE_PERSON: Path = Path::new("Forge.person");
+    pub const FORGE_LINK_CLIENT: Path = Path::new("Forge.link_client");
     pub const FORGE_TAIL: Path = Path::new("Forge (tail)");
     pub const FORGE_NUMBER_LAST: Path = Path::new("ForgeNumber.last");
     pub const FORGE_NUMBER_TAIL: Path = Path::new("ForgeNumber (tail)");
@@ -5485,6 +5492,11 @@ pub mod paths {
     pub const KEPT_DOCUMENTS_COMMIT: Path = Path::new("KeptDocuments.commit");
     pub const KEPT_DOCUMENTS_STATE: Path = Path::new("KeptDocuments.state");
     pub const KEPT_DOCUMENTS_TAIL: Path = Path::new("KeptDocuments (tail)");
+    pub const PERSON_LINK_FORGE: Path = Path::new("PersonLink.forge");
+    pub const PERSON_LINK_PERSON: Path = Path::new("PersonLink.person");
+    pub const PERSON_LINK_USER: Path = Path::new("PersonLink.user");
+    pub const PERSON_LINK_AT: Path = Path::new("PersonLink.at");
+    pub const PERSON_LINK_TAIL: Path = Path::new("PersonLink (tail)");
     pub const VALUE_TAG: Path = Path::new("Value (tag)");
     pub const ROW_VALUE: Path = Path::new("Row.value");
     pub const ROW_VERSION: Path = Path::new("Row (version)");
@@ -31270,6 +31282,7 @@ pub struct Forge {
     pub asked: bool,
     pub first: Option<FirstIntent>,
     pub person: Option<ForgeLink>,
+    pub link_client: Option<Box<[u8]>>,
 }
 
 // Record: Forge.
@@ -31289,11 +31302,13 @@ impl Forge {
         skein_codec::bounds::Node::Option { item: 10 },
         skein_codec::bounds::Node::Named("ForgeLink"),
         skein_codec::bounds::Node::Option { item: 12 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 13] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, forge_link_client_some) },
+        skein_codec::bounds::Node::Option { item: 14 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 13, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 79;
+    pub const ENCODED_AT_ZERO: u64 = 84;
 }
 
 impl Record for Forge {
@@ -31329,6 +31344,7 @@ impl Record for Forge {
         field::write(field::Boolean, &self.asked, limits, out, paths::FORGE_ASKED)?;
         field::write(field::Optional { item: field::Nested }, &self.first, limits, out, paths::FORGE_FIRST)?;
         field::write(field::Optional { item: field::Nested }, &self.person, limits, out, paths::FORGE_PERSON)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.forge_link_client_some.min(CEILINGS.forge_link_client_some) } }, &self.link_client, limits, out, paths::FORGE_LINK_CLIENT)?;
         Ok(())
     }
 
@@ -31345,6 +31361,7 @@ impl Record for Forge {
             asked: field::read(field::Boolean, limits, reader, paths::FORGE_ASKED)?,
             first: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FORGE_FIRST)?,
             person: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FORGE_PERSON)?,
+            link_client: field::read(field::Optional { item: field::Bytes { limit: limits.forge_link_client_some.min(CEILINGS.forge_link_client_some) } }, limits, reader, paths::FORGE_LINK_CLIENT)?,
         })
     }
 }
@@ -49592,6 +49609,68 @@ impl Record for KeptDocuments {
     }
 }
 
+// Type: PersonLink.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PersonLink {
+    pub forge: u16,
+    pub person: u64,
+    pub user: u64,
+    pub at: u64,
+}
+
+// Record: PersonLink.
+impl PersonLink {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 26;
+}
+
+impl Record for PersonLink {
+    type Limits = Limits;
+    const TAIL: Path = paths::PERSON_LINK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PersonLink")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PersonLink")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U16, &self.forge, limits, out, paths::PERSON_LINK_FORGE)?;
+        field::write(field::U64, &self.person, limits, out, paths::PERSON_LINK_PERSON)?;
+        field::write(field::U64, &self.user, limits, out, paths::PERSON_LINK_USER)?;
+        field::write(field::U64, &self.at, limits, out, paths::PERSON_LINK_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            forge: field::read(field::U16, limits, reader, paths::PERSON_LINK_FORGE)?,
+            person: field::read(field::U64, limits, reader, paths::PERSON_LINK_PERSON)?,
+            user: field::read(field::U64, limits, reader, paths::PERSON_LINK_USER)?,
+            at: field::read(field::U64, limits, reader, paths::PERSON_LINK_AT)?,
+        })
+    }
+}
+
 // Type: Value.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Value {
@@ -49655,6 +49734,7 @@ pub enum Value {
     PendingOfferDocuments(PendingOfferDocuments),
     Escalation(Escalation),
     RepositoryRevision(RepositoryRevision),
+    PersonLink(PersonLink),
 }
 
 // Record: Value.
@@ -49727,7 +49807,8 @@ impl Value {
         skein_codec::bounds::Node::Named("PendingOfferDocuments"),
         skein_codec::bounds::Node::Named("Escalation"),
         skein_codec::bounds::Node::Named("RepositoryRevision"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66] },
+        skein_codec::bounds::Node::Named("PersonLink"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -49817,6 +49898,7 @@ impl Record for Value {
             Self::PendingOfferDocuments(value) => { field::put(out, &[57], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Escalation(value) => { field::put(out, &[58], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::RepositoryRevision(value) => { field::put(out, &[59], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::PersonLink(value) => { field::put(out, &[60], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -49883,7 +49965,8 @@ impl Record for Value {
             57 => Ok(Self::PendingOfferDocuments(PendingOfferDocuments::read(limits, reader)?)),
             58 => Ok(Self::Escalation(Escalation::read(limits, reader)?)),
             59 => Ok(Self::RepositoryRevision(RepositoryRevision::read(limits, reader)?)),
-            60..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            60 => Ok(Self::PersonLink(PersonLink::read(limits, reader)?)),
+            61..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -50425,6 +50508,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "PermissionValue", nodes: PermissionValue::SHAPE },
     skein_codec::bounds::Declaration { name: "PersonBrief", nodes: PersonBrief::SHAPE },
     skein_codec::bounds::Declaration { name: "PersonFact", nodes: PersonFact::SHAPE },
+    skein_codec::bounds::Declaration { name: "PersonLink", nodes: PersonLink::SHAPE },
     skein_codec::bounds::Declaration { name: "Phase", nodes: Phase::SHAPE },
     skein_codec::bounds::Declaration { name: "Place", nodes: Place::SHAPE },
     skein_codec::bounds::Declaration { name: "PlanItem", nodes: PlanItem::SHAPE },
@@ -50909,6 +50993,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_intent_addresses,
     CEILINGS.copy_intent_addresses_item,
     CEILINGS.forge_git_program_some,
+    CEILINGS.forge_link_client_some,
     CEILINGS.rule_pattern_segments,
     CEILINGS.landing_rule_gates,
     CEILINGS.landing_rule_approvals,

@@ -153,6 +153,7 @@ pub use landing_log::LOGGED_TITLE_BYTES;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::limits;
 mod link;
+mod link_account;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod making;
 pub use making::{

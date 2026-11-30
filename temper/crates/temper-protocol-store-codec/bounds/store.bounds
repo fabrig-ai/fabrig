@@ -237,7 +237,7 @@ FollowStart: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FollowState: ceilings encoded=8197 decoded=8192; at_most(3) encoded=9 decoded=3
 FollowTarget: ceilings encoded=4106 decoded=4096; at_most(3) encoded=13 decoded=3
 FollowVerdict: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
-Forge: ceilings encoded=17802 decoded=17915; at_most(3) encoded=114 decoded=81
+Forge: ceilings encoded=18062 decoded=18170; at_most(3) encoded=122 decoded=84
 ForgeKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ForgeLink: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 ForgeMode: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -481,6 +481,7 @@ Permission: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 PermissionValue: ceilings encoded=1048589 decoded=1048576; at_most(3) encoded=16 decoded=3
 PersonBrief: ceilings encoded=954 decoded=800; at_most(3) encoded=160 decoded=6
 PersonFact: ceilings encoded=29 decoded=0; at_most(3) encoded=29 decoded=0
+PersonLink: ceilings encoded=26 decoded=0; at_most(3) encoded=26 decoded=0
 Phase: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Place: ceilings encoded=4626 decoded=4606; at_most(3) encoded=32 decoded=12
 PlanItem: ceilings encoded=65541 decoded=65536; at_most(3) encoded=8 decoded=3

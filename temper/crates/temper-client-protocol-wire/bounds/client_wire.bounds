@@ -354,6 +354,11 @@ LimitUnit: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LimitsAnswer: ceilings encoded=11503 decoded=13632; at_most(3) encoded=204 decoded=390
 LimitsRead: ceilings encoded=69 decoded=64; at_most(3) encoded=8 decoded=3
 Link: ceilings encoded=2052 decoded=2048; at_most(3) encoded=7 decoded=3
+LinkAccount: ceilings encoded=262 decoded=255; at_most(3) encoded=10 decoded=3
+LinkClient: ceilings encoded=2055 decoded=2048; at_most(3) encoded=10 decoded=3
+LinkRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+LinkRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+Linked: ceilings encoded=2339 decoded=2303; at_most(3) encoded=42 decoded=6
 LinkedDocument: ceilings encoded=77964 decoded=77952; at_most(3) encoded=21 decoded=9
 Looked: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Made: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0

@@ -37,7 +37,7 @@ pub struct Operation {
     /// The live worker shorthand's name; the durable request remains a settings change.
     pub worker: Option<Box<[u8]>>,
 }
-/// Facts read for explaining an engine refusal, not for admitting the request.
+/// Context retained from preparing an act, for printing its answer.
 #[derive(Debug)]
 pub enum ActRead {
     Answer(Asked),
@@ -46,6 +46,7 @@ pub enum ActRead {
     CopyClose(skein_lib::List<u64>),
     /// A fresh close cannot reconstruct the original compound once the chat has ended.
     EndedCopyChat,
+    ProjectRole(c::Holding),
 }
 /// A person task's contract (client/ctl/areas.md).
 #[derive(Debug)]
@@ -533,6 +534,17 @@ fn done_text(done: &c::Outcome, operation: &Operation, out: &mut Text) {
     }
     if let c::Outcome::Document(c::DocumentOutcome::ProjectMade { project }) = done {
         out.put(b"project ");
+        out.number(u64::from(*project));
+        return;
+    }
+    if let c::Outcome::Document(c::DocumentOutcome::RolesSet { project }) = done
+        && let Some(ActRead::ProjectRole(holding)) = &operation.read
+    {
+        out.put(b"party ");
+        out.number(holding.party);
+        out.put(b": ");
+        document::role(holding.role, out);
+        out.put(b" in project ");
         out.number(u64::from(*project));
         return;
     }
@@ -1034,6 +1046,7 @@ pub(crate) fn act_tool(tool: u8) -> &'static crate::jig::table::Tool {
         rows::PROJECT_FUND_AT => &rows::PROJECT_FUND,
         rows::PROJECT_AMEND_AT => &rows::PROJECT_AMEND,
         rows::PROJECT_DELETE_AT => &rows::PROJECT_DELETE,
+        rows::PROJECT_ROLE_AT => &rows::PROJECT_ROLE,
         _ => unreachable!("act tool"),
     }
 }
@@ -1357,6 +1370,7 @@ fn worker_refusal(operation: &Operation, refusal: &c::Refusal, out: &mut Text) -
         | c::Refusal::Judged { .. }
         | c::Refusal::Recipe { .. }
         | c::Refusal::NotRequester { .. }
+        | c::Refusal::NotAPerson { .. }
         | c::Refusal::SignInRedirect { .. }
         | c::Refusal::Forgotten { .. }
         | c::Refusal::Full(_)
@@ -1668,6 +1682,7 @@ fn ended_refusal(refusal: &c::Refusal, archived: bool) -> bool {
         | c::Refusal::Judged { .. }
         | c::Refusal::Recipe { .. }
         | c::Refusal::NotRequester { .. }
+        | c::Refusal::NotAPerson { .. }
         | c::Refusal::Stale(_)
         | c::Refusal::Full(_)
         | c::Refusal::AccountMove { .. }
@@ -1719,5 +1734,42 @@ fn creation_word(tasks: &skein_lib::List<c::NewTask>) -> &'static [u8] {
         Some(c::NewTask { executor: c::Executor::Person(_), .. }) => b"need",
         Some(task) if !task.flags.conversation => b"goal",
         Some(_) | None => b"chat",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_lib::{Duration, List};
+
+    #[test]
+    fn a_roster_refusal_reports_the_party_on_stderr_and_exits_two() {
+        let limits = Limits {
+            rows: 4,
+            settings: jig_client_protocol_wire::CEILINGS,
+            program_login: b"program-login",
+            application: b"example",
+            ask_bytes: 128,
+            result_bytes: 512,
+            text: 128,
+            words: 128,
+            part: 128,
+            wait: Duration::from_secs(1),
+            wait_most: Duration::from_secs(1),
+        };
+        let ask = Ask::Jig(Box::new(c::Ask::SetRoles { project: 5, holdings: List::with_capacity(0) }));
+        let refused = Outcome::Answered(Answered::Jig(c::Answer::Refused {
+            refusal: c::Refusal::NotAPerson { party: 9 },
+            at: None,
+        }));
+        for (json, expected) in [
+            (false, b"set-roles: party 9 isn't a person who can hold a role here\n".as_slice()),
+            (true, br#"{"operation":"set-roles","outcome":{"refused":{"refusal":{"not_a_person":{"party":9}},"at":null}},"task":null,"to":null}"#.as_slice()),
+        ] {
+            let printed = print(&Operation::of(&ask), &refused, json, None, &limits, b"example ctl");
+            assert_eq!(printed.status, 2);
+            assert!(printed.stdout.is_empty());
+            assert_eq!(printed.stderr.as_ref(), expected);
+        }
     }
 }

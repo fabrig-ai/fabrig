@@ -314,6 +314,11 @@ fn forge_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng,
             Some(forge::Link { user: rng.next_u64().max(1), person: rng.next_u64().max(1) })
         },
         git_program: if rng.below(2) == 0 { None } else { Some(drawn_field(rng)) },
+        link_client: match rng.below(3) {
+            0 => None,
+            1 => Some(b"client-7".as_slice().into()),
+            _ => Some(Box::new([b'!'; 255])),
+        },
         number,
         kind,
         mode,
@@ -341,6 +346,13 @@ fn forge_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng,
     });
     row_and_key(mutations, &row, rng, bounds);
     tier_rows(mutations, rng, bounds);
+    let link = forge::PersonLink {
+        forge: number,
+        person: rng.next_u64().max(1),
+        user: rng.next_u64().max(1),
+        at: rng.next_u64(),
+    };
+    row_and_key(mutations, &forge::Stored::PersonLink(link), rng, bounds);
 }
 
 #[expect(clippy::too_many_lines, reason = "one drawn tier row covers its policy, flight and independent hold")]

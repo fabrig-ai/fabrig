@@ -1600,6 +1600,23 @@ pub const PROJECT_DELETE: Tool = Tool {
     notes: b"Only an owner deletes a project, a fresh store's default project among them. Live tasks refuse it in jig's words, naming the live roots: end them first, then use a new key. No confirmation. A number is sent as given, in me or not; a name is resolved through me, and one not there sends nothing, exit 2, unknown project. The ask has no grace and uses no chat template. A member who is not its owner, an unknown project, or one already being deleted under another key is refused, exit 2. A key replay prints the same deletion after it ends as while it lasts, within the engine's retention. A restored request prints kept: remove-project, deleted: project N, with no name. project show PROJECT then says project N was deleted, exit 2.\n",
 };
 
+/// Appended position for setting one holding in a project's roster (client/ctl/tools-acts.md, 1).
+pub const PROJECT_ROLE_AT: u8 = 135;
+pub const PROJECT_ROLE: Tool = Tool {
+    name: b"project role",
+    line: b"Give a person a role in a project, owner included",
+    prints: b"`party N: ROLE in project P`, even if the party held that role already",
+    result: b"roles_set",
+    forms: &[&[
+        positional(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project, by name or number"),
+        positional(b"party", b"PARTY", Kind::Number, Required, b"The party's number as project show prints it"),
+        positional(b"role", b"owner|maintainer|member|observer", Kind::Word { set: &[b"owner", b"maintainer", b"member", b"observer"] }, Required, b"The role to give"),
+    ]],
+    keyed: Keyed::Required,
+    area: 1,
+    notes: b"Only a project's owner gives a role. Reads the roster as project show does and sends it whole with that one holding set. An unknown role sends nothing, exit 1. A service or the forge's writer account is refused in jig's words, as are a member who isn't the owner and an unknown party or project, exit 2. A cut roster or a result past 32 holdings is refused without sending a roster, exit 2.\n",
+};
+
 /// Appended host position for claiming role-addressed person work.
 pub const TAKE_AT: u8 = 67;
 /// Appended host position for returning person work to its role.

@@ -206,6 +206,8 @@ fn restored(request: &Ask) -> bool {
         w::Request::Adopt(_)
         | w::Request::SetUp(_)
         | w::Request::Connect(_)
+        | w::Request::LinkClient(_)
+        | w::Request::LinkAccount(_)
         | w::Request::Install(_)
         | w::Request::Reachable(_)
         | w::Request::Accept(_)

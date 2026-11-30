@@ -1,7 +1,7 @@
 //! Per-client and transport bounds (protocol/sign-in.md, 6).
 use crate::limits::SignIn;
 use skein_lib::Duration;
-pub(super) fn client(limits: SignIn) -> skein_oauth::ClientLimits {
+pub(in crate::clients) fn client(limits: SignIn) -> skein_oauth::ClientLimits {
     skein_oauth::ClientLimits {
         document: skein_oauth::Limits {
             document_bytes: limits.body_bytes,
@@ -38,7 +38,7 @@ pub(super) fn client(limits: SignIn) -> skein_oauth::ClientLimits {
         max_attempts: 1,
     }
 }
-pub(super) fn fetch(limits: SignIn) -> super::super::fetch::Limits {
+pub(in crate::clients) fn fetch(limits: SignIn) -> super::super::fetch::Limits {
     super::super::fetch::Limits {
         body: limits.body_bytes,
         http: skein_http::client::Limits { request: 8192, head: 8192, headers: 32, read: 16_384, send: 16_384 },

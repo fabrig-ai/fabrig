@@ -75,7 +75,7 @@ impl engine::Engine {
             &settings.jig,
             &settings.clients,
             seeds,
-            &limits.journal,
+            &settings.limits,
             settings.sign_in.as_ref(),
             None,
             settings.files.entries.as_slice(),

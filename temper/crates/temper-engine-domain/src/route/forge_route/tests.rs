@@ -691,6 +691,7 @@ fn two_forges_with_link(link: Option<super::forge::Link>) -> (super::Domain, ske
             forge::Stored::Forge(forge::ForgeRecord {
                 person: if number == 1 { link } else { None },
                 git_program: None,
+                link_client: None,
                 number,
                 kind: forge::Kind::Forgejo,
                 mode: forge::Mode::Connected,
@@ -719,25 +720,68 @@ fn forge_party_with_link(
     key: jig_domain_people::IdentityKey,
     link: Option<super::forge::Link>,
 ) -> (super::Domain, skein_lib::Env<super::Limits>) {
+    forge_people_with_link(key, link, None)
+}
+
+fn forge_people_with_link(
+    key: jig_domain_people::IdentityKey,
+    link: Option<super::forge::Link>,
+    second: Option<jig_domain_people::IdentityKey>,
+) -> (super::Domain, skein_lib::Env<super::Limits>) {
     use jig_domain_people as people;
     let (mut domain, env) = two_forges_with_link(link);
-    crate::tests::restore_people(
+    let holding = people::Holding { person: 1, role: people::Role::Maintainer };
+    let (second, holdings): (_, Box<[_]>) = if let Some(key) = second {
+        let record = people::Stored::Person {
+            number: 2,
+            identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
+        };
+        (Some(record), Box::new([holding, people::Holding { person: 2, role: people::Role::Owner }]))
+    } else {
+        (None, Box::new([holding]))
+    };
+    let records = [
+        second,
+        Some(people::Stored::Person {
+            number: 1,
+            identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
+        }),
+        Some(people::Stored::SignIn { number: 10, person: 1, expires: skein_lib::Wall::from_nanos(100) }),
+        Some(people::Stored::Roles { project: 5, holdings }),
+    ];
+    crate::tests::restore_people(&mut domain, &env, records.into_iter().flatten(), None);
+    (domain, env)
+}
+
+#[test]
+fn a_persons_link_shadows_the_seed_in_both_forge_lookups_without_moving_roles() {
+    use super::forge;
+    use jig_domain_people as people;
+    let (mut domain, env) = forge_people_with_link(
+        forge::user_key(1, 7),
+        None,
+        Some(people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() }),
+    );
+    assert_eq!(
+        super::forge_people::forge_person(&domain.core().people, &domain.forge, 5, 1, 7),
+        Some((1, people::Role::Maintainer))
+    );
+    assert_eq!(super::forge_people::person_forge_user(&domain.core().people, &domain.forge, 5, 1, 1), Some(7));
+    restore_forge(
         &mut domain,
         &env,
-        [
-            people::Stored::Person {
-                number: 1,
-                identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
-            },
-            people::Stored::SignIn { number: 10, person: 1, expires: skein_lib::Wall::from_nanos(100) },
-            people::Stored::Roles {
-                project: 5,
-                holdings: Box::new([people::Holding { person: 1, role: people::Role::Maintainer }]),
-            },
-        ],
-        None,
+        forge::Stored::PersonLink(forge::PersonLink { forge: 1, person: 2, user: 7, at: 11 }),
     );
-    (domain, env)
+    assert_eq!(
+        super::forge_people::forge_person(&domain.core().people, &domain.forge, 5, 1, 7),
+        Some((2, people::Role::Owner))
+    );
+    assert_eq!(super::forge_people::person_forge_user(&domain.core().people, &domain.forge, 5, 1, 2), Some(7));
+    assert!(super::forge_people::forge_human(&domain.core().people, &domain.forge, 5, 1, 2));
+    assert_eq!(super::forge_people::person_forge_user(&domain.core().people, &domain.forge, 5, 1, 1), None);
+    assert!(!super::forge_people::forge_human(&domain.core().people, &domain.forge, 5, 1, 1));
+    assert_eq!(domain.core().people.role(1, 5), Some(people::Role::Maintainer));
+    assert_eq!(super::forge_people::forge_person(&domain.core().people, &domain.forge, 5, 3, 7), None);
 }
 
 #[test]
@@ -4723,6 +4767,7 @@ fn result_pull_address(domain: &mut super::Domain, env: &skein_lib::Env<super::L
     let web = web.finish();
     let row = forge::ForgeRecord {
         person: None,
+        link_client: None,
         number: change_row(Some(7)).repository.forge,
         kind: forge::Kind::Forgejo,
         mode: forge::Mode::Connected,

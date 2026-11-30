@@ -1163,6 +1163,7 @@ pub fn forge_record() -> top::ForgeRecord {
     top::ForgeRecord {
         person: None,
         git_program: Some(b"/data/bin/git".as_slice().into()),
+        link_client: None,
         number: u16::MAX,
         kind: top::Kind::Forgejo,
         mode: top::Mode::Connected,

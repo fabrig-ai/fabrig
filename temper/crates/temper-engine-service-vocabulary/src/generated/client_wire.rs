@@ -3783,6 +3783,21 @@ pub fn forge_refusal_to_record(value: &temper_engine_domain_forge::ForgeRefusal)
     }
 }
 
+#[must_use]
+pub fn link_refusal_to_record(value: &temper_engine_domain_forge::LinkRefusal) -> temper_client_protocol_wire::v1::LinkRefusal {
+    match value {
+        temper_engine_domain_forge::LinkRefusal::NotAPerson => temper_client_protocol_wire::v1::LinkRefusal::NotAPerson,
+        temper_engine_domain_forge::LinkRefusal::NotOffered => temper_client_protocol_wire::v1::LinkRefusal::NotOffered,
+        temper_engine_domain_forge::LinkRefusal::InvalidClient => temper_client_protocol_wire::v1::LinkRefusal::InvalidClient,
+        temper_engine_domain_forge::LinkRefusal::NoClient => temper_client_protocol_wire::v1::LinkRefusal::NoClient,
+        temper_engine_domain_forge::LinkRefusal::NoWeb => temper_client_protocol_wire::v1::LinkRefusal::NoWeb,
+        temper_engine_domain_forge::LinkRefusal::Busy => temper_client_protocol_wire::v1::LinkRefusal::Busy,
+        temper_engine_domain_forge::LinkRefusal::UnknownCode => temper_client_protocol_wire::v1::LinkRefusal::UnknownCode,
+        temper_engine_domain_forge::LinkRefusal::Writer => temper_client_protocol_wire::v1::LinkRefusal::Writer,
+        temper_engine_domain_forge::LinkRefusal::Full => temper_client_protocol_wire::v1::LinkRefusal::Full,
+    }
+}
+
 pub fn page_to_record(value: &temper_engine_domain_forge::Page) -> Result<temper_client_protocol_wire::v1::Page, temper_client_protocol_wire::v1::Problem> {
     let temper_engine_domain_forge::Page { rows: field_000000, more: field_000001 } = value;
     Ok(temper_client_protocol_wire::v1::Page {

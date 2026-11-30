@@ -285,6 +285,7 @@ pub(crate) fn adopted(domain: &mut Domain, token: Token, outcome: Option<forge::
             | forge::Answered::EndPlayground(_)
             | forge::Answered::Connect(_)
             | forge::Answered::Install(_)
+            | forge::Answered::LinkAccount(_)
             | forge::Answered::Accept(_)
             | forge::Answered::Reachable(_)
             | forge::Answered::Work(_),

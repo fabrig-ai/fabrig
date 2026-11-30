@@ -1,12 +1,12 @@
 use crate::jig::key::Name;
 use skein_lib::List;
+use temper_fixtures::tool_documents as documents;
+pub(crate) use temper_fixtures::tool_documents::{EMPTY, OTHER_TASK, PARTY, PROJECT, RESOURCES, TASK, WORDS};
 mod json;
 pub(crate) use json::unique_keys;
 pub(crate) fn name(bytes: &[u8]) -> Name {
     Name::new(bytes).expect("a fixture key name")
 }
-/// Enough words for every published call, including repeated checks and moves.
-const WORDS: u32 = 128;
 pub(crate) fn parse(words: &[&str]) -> Result<crate::jig::call::Parsed, crate::jig::argv::Usage> {
     let mut bytes = List::with_capacity(WORDS);
     for word in words {
@@ -148,14 +148,7 @@ use crate::root;
 use alloc::collections::BTreeMap;
 use jig_client::{self as client, contract as c};
 use skein_lib::{Env, Queue, Time, Token, Wall};
-/// Distinct from the other party in recovery tests.
-pub(crate) const PARTY: u64 = 73;
 pub(crate) const SERVICE_PARTY: u64 = 9;
-
-/// The first goal read throughout this session.
-pub(crate) const TASK: u64 = 41;
-/// A second task makes call correlation observable out of order.
-pub(crate) const OTHER_TASK: u64 = TASK + 1;
 /// Shared argv keeps the first task's identity in one fixture.
 pub(crate) const TASK_CALL: &[&str] = &["task", "show", "41"];
 /// A second concurrent read must have another document identity.
@@ -164,16 +157,8 @@ pub(crate) const OTHER_TASK_CALL: &[&str] = &["task", "show", "42"];
 pub(crate) const ME_CALL: &[&str] = &["me"];
 /// A fixed deterministic client seed, independent of every call's prefix.
 pub(crate) const SEED: u64 = 11;
-/// One project suffices to resolve its supplied name.
-pub(crate) const PROJECT: u32 = 1;
-/// One project is required to resolve its supplied name.
-pub(crate) const PROJECTS: u32 = 1;
-/// Empty projections have no entries to exercise; growing this adds unrelated data.
-pub(crate) const EMPTY: u32 = 0;
 /// The wait arguments nest one object inside the result object.
 const WAIT_JSON_DEPTH: u32 = 2;
-/// Two offers establish preserved document order.
-pub(crate) const OFFERS: u32 = 2;
 /// Root and client effects plus one answer per admitted call.
 pub(crate) const OUTPUTS: u32 = 256;
 /// An older prefix must be skipped when new work starts.
@@ -190,51 +175,10 @@ pub(crate) fn limits_root() -> root::Limits {
     root::Limits::new(crate::limits::client(), crate::limits::tools())
 }
 pub(crate) fn me(party: u64) -> c::Me {
-    let mut projects = List::with_capacity(PROJECTS);
-    projects
-        .push(c::MeProject {
-            left_out: 0,
-            members: 0,
-            defaults: List::with_capacity(0),
-            public: None,
-            project: PROJECT,
-            name: document_text(b"shop"),
-            role: c::HeldRole::Owner,
-            pool: None,
-            templates: List::with_capacity(EMPTY),
-            creating: None,
-            models: List::with_capacity(EMPTY),
-        })
-        .expect("one project");
-    c::Me {
-        charters: List::with_capacity(0),
-        providers: List::with_capacity(0),
-        providers_cut: false,
-        key_bytes: 256,
-        redirect_bytes: 256,
-        words_bytes: 8192,
-        sign_in_expires: Wall::from_nanos(1_800_000_000_000_000_000),
-        party: c::MeParty {
-            number: party,
-            kind: c::PartyKind::Service,
-            login: document_text(b"pat"),
-            name: document_text(b"Pat"),
-        },
-        projects,
-        needs: c::Needs { questions: 1, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
-        needs_total: 1,
-        updates: c::Count { value: 0, limited: false },
-        results_seen: 0,
-        cut: false,
-        retention: skein_lib::Duration::from_secs(1000),
-        deployment_role: None,
-    }
+    documents::me(party, LONG_WORDS)
 }
 pub(crate) fn document_text(bytes: &[u8]) -> c::DocumentText {
-    c::DocumentText::complete(c::Text::new(Box::from(bytes), LONG_WORDS).expect("fixture text fits"))
-}
-pub(crate) fn waiting_on_me() -> c::WaitsOn {
-    c::WaitsOn::Party { whom: c::Whom::Person(PARTY), entries: 1, task: OTHER_TASK, kind: c::WaitedFor::Question }
+    documents::document_text(bytes, LONG_WORDS)
 }
 pub(crate) fn goal(number: u64, waits_on: c::WaitsOn) -> c::Task {
     let record = jig_client_test_records::task_record();
@@ -243,46 +187,13 @@ pub(crate) fn goal(number: u64, waits_on: c::WaitsOn) -> c::Task {
         crate::limits::client().client.exchanges,
     )
     .expect("shipped link limits");
-    let mut task = jig_client_protocol_link::translate::documents::task(record, &limits).expect("document fixture");
-    task.chip.task = number;
-    task.goal = Some(number);
-    task.flags.conversation = false;
-    task.chip.phase = c::Phase::Running;
-    task.priority = Some(2);
-    task.project = PROJECT;
-    task.chip.details.details.project = PROJECT;
-    task.requester = c::Requester::Person(PARTY);
-    task.spec.specification.words = document_text(b"Add a /health endpoint that reports the store's state");
-    task.budget.numbers.spent = 120;
-    task.budget.numbers.budget = 500;
-    task.budget.deadline = None;
-    task.waits_on = waits_on;
-    task.context = None;
-    task.acts = List::with_capacity(OFFERS);
-    for act in [c::ActKind::Stop, c::ActKind::Cancel] {
-        task.acts.push(c::Offered { act, admission: c::Admission::Allowed, effect: None }).expect("two ordered offers");
-    }
-    task
-}
-pub(crate) fn task_result(task: c::Task) -> c::ReadResult {
-    c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))
+    let task = jig_client_protocol_link::translate::documents::task(record, &limits).expect("document fixture");
+    documents::goal(task, number, waits_on, LONG_WORDS)
 }
 pub(crate) fn ended_task_result(task: c::Task, ending: c::Ending) -> c::ReadResult {
-    let result = c::Result {
-        task: task.chip.clone(),
-        ending,
-        value: Some(c::ResultValue::Report(document_text(b"Final task report"))),
-        at: None,
-        details: None,
-        acts: List::with_capacity(EMPTY),
-    };
-    c::ReadResult::Value(c::ReadValue::Ended(Box::new(c::Ended {
-        key: c::ObjectKey::Task(task.chip.task),
-        value: c::EndedValue::Task { document: Box::new(task), result: Box::new(result) },
-        at: None,
-        by: None,
-    })))
+    documents::ended_task_result(task, ending, LONG_WORDS)
 }
+pub(crate) use temper_fixtures::tool_documents::{task_result, waiting_on_me};
 pub(crate) fn golden(name: &str) -> Box<[u8]> {
     let path = std::path::Path::new("src/tests/golden").join(name).with_extension("txt");
     std::fs::read(path).expect("checked golden").into_boxed_slice()
@@ -544,7 +455,8 @@ impl Harness {
                 | crate::jig::rows::FINDING_HAND_AT
                 | crate::jig::rows::FINDING_SHOW_AT
                 | crate::jig::rows::ROLE_TALK_AT
-                | crate::jig::rows::PROJECT_SHOW_AT => SINGLE_READ,
+                | crate::jig::rows::PROJECT_SHOW_AT
+                | crate::jig::rows::PROJECT_ROLE_AT => SINGLE_READ,
                 3 => {
                     if crate::jig::call::number(&call, 2).is_some() {
                         COMPOSITE_READS
@@ -629,73 +541,13 @@ pub(crate) fn kept(prefix: u32) -> List<skein_lib::RequestRecord<client::Held>> 
     kept
 }
 
-/// A nonzero delegation depth makes that authority field observable.
-const AUTHORITY_DEPTH: u32 = 1;
-/// One entry exercises each independently bounded authority collection.
-const AUTHORITY_ENTRIES: u32 = 1;
-pub(crate) fn bounded_offer(beyond: c::Beyond) -> c::Admission {
-    let authority = c::AuthorityDocument::complete(c::Authority {
-        models: None,
-        tools: 5,
-        grants: List::with_capacity(EMPTY),
-        delegation: c::Delegation { kinds: List::with_capacity(EMPTY), tasks: 3, depth: AUTHORITY_DEPTH },
-        spend: 17,
-        deadline: None,
-        notes: 2,
-        note_resources: List::with_capacity(EMPTY),
-    });
-    let mut grants = List::with_capacity(AUTHORITY_ENTRIES);
-    grants
-        .push(c::Grant {
-            connector: 4,
-            kind: 2,
-            pattern: c::Pattern {
-                segments: List::with_capacity(EMPTY),
-                last: c::PatternEnd::Open(Box::from(b"src".as_slice())),
-            },
-        })
-        .expect("one held grant");
-    c::Admission::Bounded {
-        within: c::Bounds::Amend {
-            budget_left: 19,
-            grants,
-            implications: List::with_capacity(EMPTY),
-            authority: Box::new(authority.clone()),
-            ceiling: Box::new(authority),
-        },
-        beyond,
-    }
-}
-
-/// Two path segments are needed to exercise joining without cutting either.
-const PATH_SEGMENTS: u32 = 2;
-/// One resource suffices to route an owner part through the application's words.
-const RESOURCES: u32 = 1;
 pub(crate) fn long_resource(task: &mut c::Task) {
-    let path = long_path();
-    task.resources = List::with_capacity(RESOURCES);
-    task.resources
-        .push(c::ResourceLine {
-            part: c::Part { connector: 4, kind: c::PartKind::Resource, key: c::PartKey::Path(path) },
-            kind: 2,
-            taken: false,
-            holder: None,
-            writer: None,
-            writer_lost: false,
-        })
-        .expect("one owner resource");
+    documents::long_resource(task, LONG_WORDS);
 }
-
 pub(crate) fn long_path() -> List<Box<[u8]>> {
-    let mut words = skein_lib::Writer::new(usize::try_from(LONG_WORDS).expect("fixture size"));
-    for _ in 0..LONG_WORDS {
-        words.put(b"x").expect("fixture length");
-    }
-    let mut path = List::with_capacity(PATH_SEGMENTS);
-    path.push(Box::from(b"src".as_slice())).expect("first segment");
-    path.push(words.finish()).expect("long segment");
-    path
+    documents::long_path(LONG_WORDS)
 }
+pub(crate) use temper_fixtures::tool_documents::bounded_offer;
 
 /// Start one read of the common waiting goal before its answer is supplied.
 pub(crate) fn task_read() -> (Harness, u32, c::Task) {

@@ -66,6 +66,8 @@ impl Frame {
             | f::Request::Install(_)
             | f::Request::Replace(_)
             | f::Request::Connect(_)
+            | f::Request::LinkClient(_)
+            | f::Request::LinkAccount(_)
             | f::Request::Accept(_)
             | f::Request::MakeRepository(_)
             | f::Request::Reachable(_)

@@ -1739,6 +1739,9 @@ pub fn sheet_outcome(outcome: &temper_client_protocol_wire::v1::Outcome) -> Box<
         | Outcome::WorkRefused(_)
         | Outcome::Unread
         | Outcome::WorkMoved(_)
+        | Outcome::LinkClientKept
+        | Outcome::Linked(_)
+        | Outcome::LinkRefused(_)
         | Outcome::Tier(_)
         | Outcome::NotTheirs => b"The forge did not answer the request.",
     })

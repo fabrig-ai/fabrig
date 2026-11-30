@@ -195,6 +195,32 @@ pub const INSTALL: Tool = Tool {
     area: 6,
     notes: b"An installation made through this link is accepted. One made on\nGitHub without it is accepted with forge accept.\n",
 };
+pub const LINK_CLIENT: Tool = Tool {
+    name: b"forge link-client",
+    line: b"Keep or clear a Forgejo's public OAuth2 client ID",
+    prints: b"`link client kept on forge F; its redirect address: ADDRESS`, or `cleared`",
+    result: b"forge-link-client",
+    forms: &[&[
+        positional(b"forge", b"FORGE", Kind::NumberRange { min: 1, max: 65535 }, Required, b"The Forgejo's forge number"),
+        positional(b"client", b"CLIENT", Kind::Literal, Optional, b"The public OAuth2 application's client ID; omit to clear it"),
+    ]],
+    keyed: Keyed::Never,
+    area: 6,
+    notes: b"A deployment owner sets this on a kept Forgejo. Register the\nredirect with Forgejo as PUBLIC/forges/FORGE/link, substituting\ntemper's public address for PUBLIC, or its listener address if\nno public address is configured. Leave Confidential client off.\n",
+};
+pub const LINK: Tool = Tool {
+    name: b"forge link",
+    line: b"Link your own Forgejo account",
+    prints: b"An address to open without CODE; `linked: LOGIN (user U) on HOST` with CODE",
+    result: b"forge-link",
+    forms: &[&[
+        positional(b"forge", b"FORGE", Kind::NumberRange { min: 1, max: 65535 }, Required, b"The Forgejo's forge number"),
+        positional(b"code", b"CODE", Kind::Literal, Optional, b"The finishing code shown in the browser"),
+    ]],
+    keyed: Keyed::Never,
+    area: 6,
+    notes: b"Open the address in a browser signed in to Forgejo as yourself.\nThen run forge link FORGE CODE from the same temper sign-in.\nThe owner sets the client ID with forge link-client first.\n",
+};
 pub const ACCEPT: Tool = Tool {
     name: b"forge accept",
     line: b"Accept a GitHub App installation made already",
@@ -235,6 +261,7 @@ pub const REPOSITORIES: Tool = Tool {
     notes: b"On GitHub, name the installation whose repositories you want: forge\nlist prints its id.\n",
 };
 mod connection;
+mod link_account;
 mod repositories;
 pub(crate) mod tokens;
 pub const DEMO_START: Tool = Tool {
@@ -309,6 +336,7 @@ pub(crate) struct Forges {
     starting: BTreeMap<Key, Starting>,
     json: bool,
     connections: BTreeMap<Key, connection::Pending>,
+    links: BTreeMap<Key, link_account::Pending>,
     pages: BTreeMap<Key, repositories::Pending>,
     lifecycle: BTreeMap<Key, lifecycle::Pending>,
 }
@@ -354,6 +382,7 @@ impl Forges {
             starting: BTreeMap::new(),
             json: false,
             connections: BTreeMap::new(),
+            links: BTreeMap::new(),
             pages: BTreeMap::new(),
             lifecycle: BTreeMap::new(),
         }
@@ -361,6 +390,8 @@ impl Forges {
     pub(crate) fn calls(&self) -> usize {
         self.connections
             .len()
+            .checked_add(self.links.len())
+            .expect("bounded calls")
             .checked_add(self.lifecycle.len())
             .expect("bounded calls")
             .checked_add(self.pages.len())
@@ -403,6 +434,7 @@ pub(crate) fn owns(call: &jig::call::Call) -> bool {
         || name == CONNECT.name
         || name == REPLACE.name
         || name == INSTALL.name
+        || link_account::owns(name)
         || name == ACCEPT.name
         || name == REPOSITORIES.name
 }
@@ -431,6 +463,11 @@ pub(crate) fn ready(state: &mut Forges, client: &Client, env: &Env<Limits>, out:
     }
 }
 fn send(state: &mut Forges, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
+    let tool = crate::table::TOOLS.get(usize::from(called.call.tool)).expect("parsed tool").name;
+    if link_account::owns(tool) {
+        link_account::send(state, env, called, tool, out);
+        return;
+    }
     if lifecycle::owns(&called.call) {
         lifecycle::send(state, env, called, out);
         return;
@@ -526,6 +563,9 @@ fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
     out.push(Out::Printed { number: called.number, printed });
 }
 pub(crate) fn told(state: &mut Forges, client: &Client, env: &Env<Limits>, told: &Told, out: &mut Queue<Out>) {
+    if link_account::told(state, env, told, out) {
+        return;
+    }
     if lifecycle::told(state, env, told, out) {
         return;
     }
@@ -662,7 +702,9 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
         | temper_client_protocol_wire::v1::Request::RemoveDevice(_)
         | temper_client_protocol_wire::v1::Request::StartWork(_)
         | temper_client_protocol_wire::v1::Request::MoveWork(_)
-        | temper_client_protocol_wire::v1::Request::Install(_) => return,
+        | temper_client_protocol_wire::v1::Request::Install(_)
+        | temper_client_protocol_wire::v1::Request::LinkClient(_)
+        | temper_client_protocol_wire::v1::Request::LinkAccount(_) => return,
     };
     state.pending.insert(key, SettingUp { intent, called: None });
 }

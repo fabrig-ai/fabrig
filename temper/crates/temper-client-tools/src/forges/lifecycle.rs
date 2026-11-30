@@ -98,6 +98,8 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 | w::Request::Dismiss(_)
                 | w::Request::Replace(_)
                 | w::Request::Connect(_)
+                | w::Request::LinkClient(_)
+                | w::Request::LinkAccount(_)
                 | w::Request::Install(_)
                 | w::Request::Reachable(_)
                 | w::Request::Accept(_)
@@ -312,6 +314,9 @@ fn answer_words(answer: w::Outcome, end: bool) -> Option<AnswerWords> {
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_)
         | w::Outcome::MakeKept

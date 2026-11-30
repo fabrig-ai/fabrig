@@ -15,6 +15,7 @@ mod adopt;
 mod forges;
 
 mod forge_connection;
+mod forge_link;
 
 mod repositories;
 

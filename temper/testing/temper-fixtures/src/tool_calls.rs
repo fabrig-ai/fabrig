@@ -249,6 +249,8 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["forge", "remove", "3"],
     &["playground", "end"],
     &["forge", "install", "3"],
+    LINK_CLIENT_CALL,
+    LINK_FORGE_CALL,
     &["forge", "repositories", "3"],
     &["change", "show", "2"],
     &["account", "export", "43", "record"],
@@ -286,6 +288,7 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["revision", "advance", "7", "--key", "move-7"],
     &["project", "show", "1"],
     &["project", "fund", "1", "2.00", "--key", "fund"],
+    PROJECT_ROLE_CALL,
     &["landing", "show", "41"],
     &["landing", "list", "--project", "1"],
     &["landing", "history", "--project", "1"],
@@ -357,3 +360,7 @@ pub const KEYED_WAYS: &[&[&str]] = &[
     &["change", "start", "Store shape", "--project", "shop", "--way", WAY_NAME, "--as-allowed", "--key", "start-work"],
     &["way", "update", "812", "--key", "move-work"],
 ];
+
+pub const LINK_CLIENT_CALL: &[&str] = &["forge", "link-client", "3", "forgejo-client"];
+pub const LINK_FORGE_CALL: &[&str] = &["forge", "link", "3"];
+pub const PROJECT_ROLE_CALL: &[&str] = &["project", "role", "5", "12", "owner", "--key", "give-role"];
