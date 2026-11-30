@@ -40,6 +40,9 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
         v1::Ask::Reds => engine::wire::Ask::Reds,
         v1::Ask::Results(results) => engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?),
         v1::Ask::Landed(v1::Head { head }) => engine::wire::Ask::Landed { head },
+        v1::Ask::Documents(v1::DocumentsEnd { landing }) => {
+            engine::wire::Ask::Documents(worker_wire::documents_landing_to_domain(landing))
+        }
         v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents }) => {
             let offer = match offer {
                 Some(facts) => Some(forge::OfferFacts {
@@ -367,34 +370,12 @@ pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Opti
 fn copy_landing(value: v1::Landing) -> forge::CopyLanding {
     match value {
         v1::Landing::Conflicted(files) => forge::CopyLanding::Conflicted { files: files.files.into_boxed() },
-        v1::Landing::Explained(failure) => forge::CopyLanding::Explained(forge::CopyPushFailure {
-            repository: failure.repository,
-            reason: copy_push_reason(failure.reason),
-            diagnostic: forge::CopyDiagnostic { output: failure.diagnostic.output, cut: failure.diagnostic.cut },
-        }),
+        v1::Landing::Explained(failure) => forge::CopyLanding::Explained(worker_wire::push_failure_to_domain(failure)),
         v1::Landing::Landed(value) => forge::CopyLanding::Landed { commit: value.commit },
         v1::Landing::Moved => forge::CopyLanding::Moved,
         v1::Landing::Failed => forge::CopyLanding::Failed,
         v1::Landing::Refused => forge::CopyLanding::Refused,
         v1::Landing::Unchanged => forge::CopyLanding::Unchanged,
-    }
-}
-
-const fn copy_push_reason(reason: v1::PushReason) -> forge::CopyPushReason {
-    match reason {
-        v1::PushReason::MissingRepository => forge::CopyPushReason::MissingRepository,
-        v1::PushReason::MissingBranch => forge::CopyPushReason::MissingBranch,
-        v1::PushReason::MissingCommit => forge::CopyPushReason::MissingCommit,
-        v1::PushReason::Refused => forge::CopyPushReason::Refused,
-        v1::PushReason::Unreachable => forge::CopyPushReason::Unreachable,
-        v1::PushReason::Broken => forge::CopyPushReason::Broken,
-        v1::PushReason::TimedOut => forge::CopyPushReason::TimedOut,
-        v1::PushReason::Cancelled => forge::CopyPushReason::Cancelled,
-        v1::PushReason::Unavailable => forge::CopyPushReason::Unavailable,
-        v1::PushReason::Busy => forge::CopyPushReason::Busy,
-        v1::PushReason::TooLarge => forge::CopyPushReason::TooLarge,
-        v1::PushReason::Nothing => forge::CopyPushReason::Nothing,
-        v1::PushReason::Unknown => forge::CopyPushReason::Unknown,
     }
 }
 
@@ -512,6 +493,25 @@ mod tests {
                 way,
                 hook,
             })
+        );
+    }
+
+    #[test]
+    fn documents_end_decodes_the_push_failure_into_the_engine_ask() {
+        let bytes = wire::ask(&v1::Ask::Documents(v1::DocumentsEnd {
+            landing: v1::DocumentsLanding::Explained(v1::PushFailure {
+                repository: None,
+                reason: v1::PushReason::Unreachable,
+                diagnostic: v1::Diagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
+            }),
+        }));
+        assert_eq!(
+            ask(&bytes, &v1::CEILINGS),
+            Some(engine::wire::Ask::Documents(forge::CopyLanding::Explained(forge::CopyPushFailure {
+                repository: None,
+                reason: forge::CopyPushReason::Unreachable,
+                diagnostic: forge::CopyDiagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
+            })))
         );
     }
 

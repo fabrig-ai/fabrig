@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0xf7, 0xb9, 0x2d, 0xa3, 0x68, 0x48, 0x39, 0x3d, 0x4a, 0x5c, 0xe4, 0x78, 0x23, 0xcf, 0xfa, 0x41, 0x45, 0x46, 0x56,
-    0x7e, 0x15, 0x1c, 0x08, 0xc4, 0xc4, 0x32, 0xbd, 0xb0, 0x37, 0xcd, 0x6b, 0x1f,
+    0xee, 0x06, 0x03, 0x59, 0x8f, 0x15, 0x8e, 0xcc, 0x09, 0x90, 0x1e, 0xad, 0x85, 0x63, 0xb1, 0x3b, 0xfb, 0xd5, 0xcc,
+    0x4c, 0x52, 0xa5, 0xc6, 0x30, 0x0a, 0x97, 0x92, 0x64, 0x0f, 0xff, 0x30, 0x57,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -578,6 +578,9 @@ pub mod paths {
     pub const ADMIT_REWIND: Path = Path::new("Admit.rewind");
     pub const ADMIT_DOCUMENTS: Path = Path::new("Admit.documents");
     pub const ADMIT_TAIL: Path = Path::new("Admit (tail)");
+    pub const DOCUMENTS_LANDING_TAG: Path = Path::new("DocumentsLanding (tag)");
+    pub const DOCUMENTS_END_LANDING: Path = Path::new("DocumentsEnd.landing");
+    pub const DOCUMENTS_END_TAIL: Path = Path::new("DocumentsEnd (tail)");
     pub const ASK_TAG: Path = Path::new("Ask (tag)");
     pub const RED_KEY: Path = Path::new("Red.key");
     pub const RED_HEAD: Path = Path::new("Red.head");
@@ -3430,6 +3433,121 @@ impl Record for Admit {
     }
 }
 
+// Type: DocumentsLanding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum DocumentsLanding {
+    Landed(Commit),
+    Moved,
+    Explained(PushFailure),
+    Failed,
+}
+
+// Record: DocumentsLanding.
+impl DocumentsLanding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Commit"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("PushFailure"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 33;
+}
+
+impl Record for DocumentsLanding {
+    type Limits = Limits;
+    const TAIL: Path = paths::DOCUMENTS_LANDING_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DocumentsLanding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DocumentsLanding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Landed(value) => { field::put(out, &[0], paths::DOCUMENTS_LANDING_TAG)?; value.write(limits, out) },
+            Self::Moved => field::put(out, &[1], paths::DOCUMENTS_LANDING_TAG),
+            Self::Explained(value) => { field::put(out, &[2], paths::DOCUMENTS_LANDING_TAG)?; value.write(limits, out) },
+            Self::Failed => field::put(out, &[3], paths::DOCUMENTS_LANDING_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::DOCUMENTS_LANDING_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Landed(Commit::read(limits, reader)?)),
+            1 => Ok(Self::Moved),
+            2 => Ok(Self::Explained(PushFailure::read(limits, reader)?)),
+            3 => Ok(Self::Failed),
+            4..=u8::MAX => Err(Problem { path: paths::DOCUMENTS_LANDING_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: DocumentsEnd.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DocumentsEnd {
+    pub landing: DocumentsLanding,
+}
+
+// Record: DocumentsEnd.
+impl DocumentsEnd {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("DocumentsLanding"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 33;
+}
+
+impl Record for DocumentsEnd {
+    type Limits = Limits;
+    const TAIL: Path = paths::DOCUMENTS_END_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DocumentsEnd")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DocumentsEnd")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.landing, limits, out, paths::DOCUMENTS_END_LANDING)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            landing: field::read(field::Nested, limits, reader, paths::DOCUMENTS_END_LANDING)?,
+        })
+    }
+}
+
 // Type: Ask.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Ask {
@@ -3437,6 +3555,7 @@ pub enum Ask {
     Results(CheckResults),
     Landed(Head),
     Admit(Admit),
+    Documents(DocumentsEnd),
 }
 
 // Record: Ask.
@@ -3446,7 +3565,8 @@ impl Ask {
         skein_codec::bounds::Node::Named("CheckResults"),
         skein_codec::bounds::Node::Named("Head"),
         skein_codec::bounds::Node::Named("Admit"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Named("DocumentsEnd"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -3480,6 +3600,7 @@ impl Record for Ask {
             Self::Results(value) => { field::put(out, &[1], paths::ASK_TAG)?; value.write(limits, out) },
             Self::Landed(value) => { field::put(out, &[2], paths::ASK_TAG)?; value.write(limits, out) },
             Self::Admit(value) => { field::put(out, &[3], paths::ASK_TAG)?; value.write(limits, out) },
+            Self::Documents(value) => { field::put(out, &[4], paths::ASK_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -3490,7 +3611,8 @@ impl Record for Ask {
             1 => Ok(Self::Results(CheckResults::read(limits, reader)?)),
             2 => Ok(Self::Landed(Head::read(limits, reader)?)),
             3 => Ok(Self::Admit(Admit::read(limits, reader)?)),
-            4..=u8::MAX => Err(Problem { path: paths::ASK_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Documents(DocumentsEnd::read(limits, reader)?)),
+            5..=u8::MAX => Err(Problem { path: paths::ASK_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -3906,7 +4028,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Diagnostic", nodes: Diagnostic::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentEdit", nodes: DocumentEdit::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentsChange", nodes: DocumentsChange::SHAPE },
+    skein_codec::bounds::Declaration { name: "DocumentsEnd", nodes: DocumentsEnd::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentsItem", nodes: DocumentsItem::SHAPE },
+    skein_codec::bounds::Declaration { name: "DocumentsLanding", nodes: DocumentsLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "EditedDocument", nodes: EditedDocument::SHAPE },
     skein_codec::bounds::Declaration { name: "Entries", nodes: Entries::SHAPE },
     skein_codec::bounds::Declaration { name: "Entry", nodes: Entry::SHAPE },

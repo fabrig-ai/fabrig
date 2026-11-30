@@ -63,7 +63,9 @@ enum DocumentEdit { added, changed, removed }
 record EditedDocument { name: bytes 128 edit: DocumentEdit }
 record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u64 }
 record Admit { tag: u64 branch: bytes 1024 expected: option fixed 32 commit: fixed 32 offer: option OfferFacts = none rewind: bool = false documents: option DocumentsChange = none }
-enum Ask { reds, results: CheckResults, landed: Head, admit: Admit }
+enum DocumentsLanding { landed: Commit, moved, explained: PushFailure, failed }
+record DocumentsEnd { landing: DocumentsLanding }
+enum Ask { reds, results: CheckResults, landed: Head, admit: Admit, documents: DocumentsEnd }
 record Red { key: bytes 512 head: bytes 32 }
 record Reds { reds: list 256 Red }
 record Unadmitted { words: bytes 512 }

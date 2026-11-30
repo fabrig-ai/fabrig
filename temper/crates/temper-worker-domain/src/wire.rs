@@ -37,6 +37,7 @@ pub enum Verdict {
 }
 
 #[derive(PartialEq, Eq, Debug)]
+#[expect(clippy::large_enum_variant, reason = "the documents outcome keeps its bounded diagnostics inline")]
 pub enum Ask {
     Reds,
     Results(CheckResults),
@@ -53,6 +54,7 @@ pub enum Ask {
     Landed {
         head: [u8; 32],
     },
+    Documents(Landing),
 }
 
 #[derive(PartialEq, Eq, Debug)]

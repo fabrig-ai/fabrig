@@ -9,7 +9,9 @@ Conflicted: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 Diagnostic: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 DocumentEdit: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DocumentsChange: ceilings encoded=24912 decoded=26112; at_most(3) encoded=43 decoded=84
+DocumentsEnd: ceilings encoded=531 decoded=512; at_most(3) encoded=33 decoded=3
 DocumentsItem: ceilings encoded=7240 decoded=7168; at_most(3) encoded=84 decoded=12
+DocumentsLanding: ceilings encoded=531 decoded=512; at_most(3) encoded=33 decoded=3
 EditedDocument: ceilings encoded=133 decoded=128; at_most(3) encoded=8 decoded=3
 Entries: ceilings encoded=1118212 decoded=1124352; at_most(3) encoded=70 decoded=138
 Entry: ceilings encoded=4368 decoded=4352; at_most(3) encoded=22 decoded=6

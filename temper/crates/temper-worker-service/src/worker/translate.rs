@@ -209,6 +209,20 @@ pub fn guides(read: Box<[worker::Guide]>) -> Box<[u8]> {
     temper_protocol_worker_wire::guides(&v1::Guides { guides })
 }
 
+pub(crate) fn documents_landing_to_record(landing: &worker::Landing) -> v1::DocumentsLanding {
+    match landing {
+        worker::Landing::Landed { commit } => v1::DocumentsLanding::Landed(v1::Commit { commit: *commit }),
+        worker::Landing::Moved => v1::DocumentsLanding::Moved,
+        worker::Landing::Explained { failure } => {
+            v1::DocumentsLanding::Explained(worker_wire::push_failure_to_record(failure))
+        }
+        worker::Landing::Failed => v1::DocumentsLanding::Failed,
+        worker::Landing::Conflicted { .. } | worker::Landing::Refused | worker::Landing::Unchanged => {
+            unreachable!("a documents push ends only as landed, moved, explained, or failed")
+        }
+    }
+}
+
 pub(crate) fn landing_to_record(landing: &worker::Landing) -> v1::Landing {
     match landing {
         worker::Landing::Conflicted { files } => {
@@ -311,6 +325,29 @@ mod tests {
         assert_eq!((first.tag, second.tag), (17, 28));
         assert_eq!(first.conflicts.files.as_slice(), &work.replayed[0].conflicts[..FIT]);
         assert!(second.conflicts.files.is_empty());
+    }
+
+    #[test]
+    fn documents_end_encodes_the_workers_push_failure() {
+        let bytes = ask(worker::Ask::Documents(worker::Landing::Explained {
+            failure: worker::PushFailure {
+                repository: None,
+                reason: worker::PushReason::Unreachable,
+                diagnostic: worker::PushDiagnostic::new(b"connection lost", 8),
+            },
+        }));
+        let mut reader = skein_lib::Reader::new(&bytes);
+        assert_eq!(
+            v1::Ask::decode(&v1::CEILINGS, &mut reader).unwrap(),
+            v1::Ask::Documents(v1::DocumentsEnd {
+                landing: v1::DocumentsLanding::Explained(v1::PushFailure {
+                    repository: None,
+                    reason: v1::PushReason::Unreachable,
+                    diagnostic: v1::Diagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
+                }),
+            })
+        );
+        assert!(reader.is_empty());
     }
 
     #[test]

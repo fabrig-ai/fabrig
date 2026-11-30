@@ -604,10 +604,20 @@ fn the_guides_layouts_open_in_both_orders_and_leave_answers_unchanged() {
     }
 }
 
-// The preceding layout is the current text without the three optional members
-// and the declarations that only those members reach.
+fn before_documents_end() -> Box<str> {
+    let mut text = wire::TEXT.replace(", documents: DocumentsEnd", "");
+    for line in wire::TEXT.split_inclusive('\n') {
+        if line.starts_with("enum DocumentsLanding ") || line.starts_with("record DocumentsEnd ") {
+            text = text.replace(line, "");
+        }
+    }
+    text.into_boxed_str()
+}
+
+// The layout before documents lacks the three optional members and the
+// declarations that only those members reach.
 fn before_documents() -> skein_codec::schema::Schema {
-    let mut text = wire::TEXT
+    let mut text = before_documents_end()
         .replace(" droppable documents: option DocumentsItem = none", "")
         .replace(" documents: option Landing = none", "")
         .replace(" documents: option DocumentsChange = none", "");
@@ -682,4 +692,49 @@ fn older_saved_and_admit_read_with_no_documents() {
         peer.up(Nested::Carried(carried), &old, &mut out).unwrap();
         assert_eq!(out.as_slice(), &*current, "{declaration} restores the none default");
     }
+}
+
+#[test]
+fn documents_end_asks_round_trip_all_four_outcomes() {
+    for landing in [
+        v1::DocumentsLanding::Landed(v1::Commit { commit: [5; 32] }),
+        v1::DocumentsLanding::Moved,
+        v1::DocumentsLanding::Explained(v1::PushFailure {
+            repository: None,
+            reason: v1::PushReason::Unreachable,
+            diagnostic: v1::Diagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
+        }),
+        v1::DocumentsLanding::Failed,
+    ] {
+        let ask = v1::Ask::Documents(v1::DocumentsEnd { landing });
+        let bytes = crate::ask(&ask);
+        let mut reader = skein_lib::Reader::new(&bytes);
+        assert_eq!(v1::Ask::decode(&fixtures::limits(), &mut reader).unwrap(), ask);
+        assert!(reader.is_empty());
+    }
+}
+
+#[test]
+fn a_documents_admission_ask_reads_from_the_previous_layout() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let worker = parse(before_documents_end().as_bytes()).unwrap();
+    let ask = v1::Ask::Admit(v1::Admit {
+        tag: 7,
+        branch: b"refs/temper/7/d7".as_slice().into(),
+        expected: Some([4; 32]),
+        commit: [5; 32],
+        offer: None,
+        rewind: false,
+        documents: Some(v1::DocumentsChange { files: List::with_capacity(0), patch: Box::new([]), cut: 0 }),
+    });
+    let bytes = crate::ask(&ask);
+    let old = transcode(Mode::Keep, &engine, &worker, "Ask", &bytes);
+    assert_eq!(old, bytes, "adding the end ask leaves the admission encoding unchanged");
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    peer(&worker).up(Nested::Carried(Carried::Ask), &old, &mut out).expect("the old admission converts");
+    let mut reader = skein_lib::Reader::new(out.as_slice());
+    assert_eq!(v1::Ask::decode(&fixtures::limits(), &mut reader).unwrap(), ask);
+    assert!(reader.is_empty());
 }

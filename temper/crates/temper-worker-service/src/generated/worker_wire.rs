@@ -425,6 +425,7 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
                 None => None,
             }
         }),
+        temper_worker_domain::wire::Ask::Documents(held) => temper_protocol_worker_wire::v1::Ask::Documents(temper_protocol_worker_wire::v1::DocumentsEnd { landing: crate::translate::documents_landing_to_record(held) }),
     })
 }
 
