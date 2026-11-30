@@ -195,7 +195,7 @@ page over scenes as SVG, each usable without it.
 | the inbox, `Inbox<R>` | the application's turn function, at start; reports, each wrapped into `R` | the reports, in order; it calls the turn when one waits and no turn runs, within the callback that raised it |
 | the page | a mount element, the look, the mapping (skein's table, the application's elements and components), the primary modifier, its words for the states it says; patches and the tree | elements kept in place; acts on node ids; a drawing's box resized; the link nodes it holds |
 | scenes as SVG | a scene, the look's names | SVG elements: the page's default for a drawing |
-| fetch | exchanges (a path on the origin, the method, headers and body the application gives, a bound on the answer's body, and whether it reads that body in pieces, with a bound on a piece), abandons; the stream opened (a path, its headers, a bound on a piece) and closed; the exchanges it may hold in flight | an exchange answered (its status and its body) or failed; one read in pieces opened (its status), a piece, its end, or failed; the stream opened, refused (a status other than 200), a piece, its end; one read outstanding per body read in pieces, the next asked by the loop |
+| fetch | exchanges (a path on the origin, the method, headers and body the application gives, a bound on the answer's body, and whether it reads that body in pieces, with a bound on a piece), abandons; the stream opened (a path, its headers, a bound on a piece) and closed; the exchanges it may hold in flight | an exchange answered (its status and its body) or failed; one read in pieces opened (its status), a piece, its end, or failed; the stream opened, refused (a status other than 200), a piece, its end, or let go by the hidden tab (`effects.md`, section 1); one read outstanding per body read in pieces, the next asked by the loop |
 | the small store | records by key, the application's prefix, its own bound | the records read at start; a write done or failed, synchronously |
 | the transport | a step's writes, exchanges, the stream opened or closed, and a navigation away, whole | the store's writes first, their outcome reported; then exchanges and the stream through fetch (an opening while hidden, through the hidden tab), or every exchange of the step failed when a write failed; the navigation only after the step's writes, none when one failed |
 | history | a path to show, as a new entry or in place | the path and query the page opened at; a place gone to by back or forward, as a path; the scroll kept per entry, given back after patches |
@@ -204,7 +204,7 @@ page over scenes as SVG, each usable without it.
 | the platform's facts | nothing | the monotonic clock, wall time, a seed from the cryptographic generator, the person's offset and languages, the primary modifier |
 | title and closing | a title, the language; whether closing loses requests | the document's title and `lang`; `beforeunload` registered only while it would, as the window's `onbeforeunload` |
 | restart | the words for "the application failed"; its limit, three reloads in a minute by default; its key | the panic hook: the window's `onbeforeunload` cleared; a reload within the limit; past it, the page says so and starts nothing |
-| the hidden tab | its delay, a minute by default; the tab hidden or shown; an opening of the stream while hidden | a deadline, past which fetch closes the stream; the opening held until shown, then made through fetch |
+| the hidden tab | its delay, a minute by default; the tab hidden or shown; the protocol the browser names for the page's load; an opening of the stream while hidden; the function wrapping its reports, if any | over HTTP/2 or later, the stream kept; otherwise a deadline, past which fetch lets the stream go, reported let go; the opening held until shown, then made through fetch; hidden and shown, as reports (`effects.md`, section 1) |
 
 - **A report** is one platform happening, as data, in the type of the
   part that raised it (the table's "Gives"), or an effect's (`effects.md`, section 2).
@@ -237,13 +237,14 @@ the turn, which the inbox calls when a report waits and no turn runs:
   now, wall ← the platform's facts                  once per turn
   while the inbox holds a report:                   raised meanwhile too
     a drawing resized: to the page part, no step
-    the tab hidden or shown: to the hidden tab part, no step
+    the tab hidden or shown: to the hidden tab part, which reports it, a step as any report
     the timer due: to the hidden tab part, then a step as any report
     step ← the state machine steps with the report, now and wall
     the transport carries the step's writes, requests, navigation (5.3)
     fetch reads the stream on, after a piece of it, and an exchange read in pieces on, after a piece of it
     history shows the step's address, printed by its codec
     the step's effects, to their parts or the shell's own code (11)
+  while the tab is hidden, the next five lines are skipped; the turn that takes shown runs them (`effects.md`, section 1)
   patches ← the state machine builds                into the queue reserved at start
   the page applies them, a focus request too        an unknown node: a panic
   a new entry: its top, its heading focused, unless a focus request moved
@@ -384,7 +385,8 @@ loop breaks them; the reference documents the rest.
 - **The parts' own:** one timer; one stream, with one read of it
   outstanding; the inbox's reports raised during a turn, only those the
   turn's own calls raise; three reloads in a minute, by default; a
-  minute hidden before the stream goes, by default.
+  minute hidden before the stream goes, by default, where its
+  connection isn't shared (`effects.md`, section 1).
 - **The bundle's size,** a guide (`bundle.md`, 2).
 
 ## 12. Later
@@ -423,9 +425,11 @@ the application that needs it.
   opener policy may sever the hold anyway.
 - **The vocabulary that waits** (../tree.md, 2.2), each with its row in
   `elements.md` when the light path brings it.
-- **Tabs of one person sharing one stream,** so that many tabs hold one
-  connection, and HTTP/2: wait for HTTP/2 in skein's HTTP, or for people
-  keeping many tabs open.
+- **Tabs of one person sharing one stream over HTTP/1.1,** so that many
+  tabs hold one connection where the browser gives an origin about six
+  (`effects.md`, section 1, where a tab over HTTP/2 or later keeps its
+  own): waits for people keeping many tabs open on an origin served
+  over HTTP/1.1.
 - **Brotli beside gzip:** it saves more, and browsers offer it on https
   alone. It waits for an application served over https whose wait still
   matters with gzip.
@@ -522,7 +526,8 @@ unchanged.
 - **A hidden tab pauses the world** and the shown tab resumes it at the
   speed it had, through the bridge's pace; the stream is kept, since the
   world is the server and holds no connection of the browser's (`effects.md`, section 1
-  's hidden tab is the browser's platform's alone).
+  's hidden tab is the browser's platform's alone), and nothing reports
+  hidden or shown, so its page draws as before.
 - **No navigation away:** the platform holds no other origin. A
   navigation to a path on the page's own origin shows it in the address
   bar, and anything else is not followed, as `effects.md`, section 1's rule refuses

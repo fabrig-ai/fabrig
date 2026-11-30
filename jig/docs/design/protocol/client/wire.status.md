@@ -1,5 +1,5 @@
 # wire: status
 
-2026-11-27. Where the tree's code lags or departs from [wire.md](wire.md).
+2026-11-30. Where the tree's code lags or departs from [wire.md](wire.md).
 
-No gap.
+- **Not yet:** 2.3: the link hears no `StreamLetGo` or `StreamResume`.

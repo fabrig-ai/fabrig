@@ -122,7 +122,10 @@ prefix; jig's test application mounts it at `/jig`.
   stream refused signed out, the engine end's `StreamEnded` signed out
   before the stream opened (`wire.md`, 2.2); a `409` whose body names a bound is
   the stream refused full (`wire.md`, section 2), told to its caller; any other
-  status but `200`, the body's end, or a failure, is `StreamGone`.
+  status but `200`, the body's end, or a failure, is `StreamGone`. A
+  stream its transport let go itself, a browser's hidden tab (skein's
+  `ui/web/effects.md`, section 1), is `StreamLetGo`, and nothing it read
+  after counts.
   The full body's record is `StreamsFull { bound, size }`, with bound
   `component` or `transport` and size a `u32`; it is read within its
   fixed encoded bound before being told. A missing, malformed or trailing
