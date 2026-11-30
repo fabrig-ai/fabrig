@@ -37,11 +37,12 @@ pub struct Operation {
     /// The live worker shorthand's name; the durable request remains a settings change.
     pub worker: Option<Box<[u8]>>,
 }
-/// Facts read for explaining an engine refusal, not for admitting the request.
+/// Context retained from preparing an act, for printing its answer.
 #[derive(Debug)]
 pub enum ActRead {
     Answer(Asked),
     Measure(MeasureRecovery),
+    ProjectRole(c::Holding),
 }
 /// A person task's contract (client/ctl/areas.md).
 #[derive(Debug)]
@@ -519,6 +520,17 @@ fn done_text(done: &c::Outcome, operation: &Operation, out: &mut Text) {
     }
     if let c::Outcome::Document(c::DocumentOutcome::ProjectMade { project }) = done {
         out.put(b"project ");
+        out.number(u64::from(*project));
+        return;
+    }
+    if let c::Outcome::Document(c::DocumentOutcome::RolesSet { project }) = done
+        && let Some(ActRead::ProjectRole(holding)) = &operation.read
+    {
+        out.put(b"party ");
+        out.number(holding.party);
+        out.put(b": ");
+        document::role(holding.role, out);
+        out.put(b" in project ");
         out.number(u64::from(*project));
         return;
     }
@@ -1011,6 +1023,7 @@ pub(crate) fn act_tool(tool: u8) -> &'static crate::jig::table::Tool {
         rows::PROJECT_FUND_AT => &rows::PROJECT_FUND,
         rows::PROJECT_AMEND_AT => &rows::PROJECT_AMEND,
         rows::PROJECT_DELETE_AT => &rows::PROJECT_DELETE,
+        rows::PROJECT_ROLE_AT => &rows::PROJECT_ROLE,
         _ => unreachable!("act tool"),
     }
 }

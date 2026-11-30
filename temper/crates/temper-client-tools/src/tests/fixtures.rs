@@ -292,6 +292,7 @@ pub(crate) const EVERY_TOOL: &[&[&str]] = &[
     &["revision", "advance", "7", "--key", "move-7"],
     &["project", "show", "1"],
     &["project", "fund", "1", "2.00", "--key", "fund"],
+    super::jig::project_role::GIVE,
     &["landing", "show", "41"],
     &["landing", "list", "--project", "1"],
     &["landing", "history", "--project", "1"],
@@ -852,7 +853,8 @@ impl Harness {
                 | crate::jig::rows::FINDING_HAND_AT
                 | crate::jig::rows::FINDING_SHOW_AT
                 | crate::jig::rows::ROLE_TALK_AT
-                | crate::jig::rows::PROJECT_SHOW_AT => SINGLE_READ,
+                | crate::jig::rows::PROJECT_SHOW_AT
+                | crate::jig::rows::PROJECT_ROLE_AT => SINGLE_READ,
                 3 => {
                     if crate::jig::call::number(&call, 2).is_some() {
                         COMPOSITE_READS

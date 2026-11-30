@@ -304,7 +304,7 @@ fn creating_text(creating: &jig_client::contract::Creating, me: &Me, book: &Phra
     out.put(b"\n    creating delegation: tasks = min(role tasks, deployment tree tasks) - 1; depth = role depth - 1");
     out.put(b"; the root task consumes one task and one depth level\n");
 }
-fn role(role: HeldRole, out: &mut Text) {
+pub(super) fn role(role: HeldRole, out: &mut Text) {
     match role {
         HeldRole::Owner => out.put(b"owner"),
         HeldRole::Maintainer => out.put(b"maintainer"),
