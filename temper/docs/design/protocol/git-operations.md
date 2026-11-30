@@ -825,6 +825,10 @@ git -c remote.origin.promisor=true fetch origin --filter=blob:none --stdin     e
 - **Exit 0 from each:** `Succeeded`, nothing missing left; any other
   exit, but the fetch's, is `Broken`. It writes no view: the run's git
   reads what it fetched through the alternates the view already holds.
+- **A prepared head's tree too.** The head kind commits a tree it never
+  checks out (`../domain/worker/jobs.md`, section 2), so before its push
+  the worker runs the last two invocations on that commit's tree alone:
+  the push's pack reads contents of that tree a blob-less store lacks.
 
 ## 2. Open questions
 
