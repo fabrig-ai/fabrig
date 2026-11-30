@@ -59,6 +59,14 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
             crate::setup::public::accept(engine, forge, request, installation);
         }
         root::Request::Install { forge, request, back } => crate::setup::public::install(engine, forge, request, back),
+        root::Request::LinkStart { forge, person, request, client, place } => {
+            let endpoint = engine.setup.link_endpoint(forge, &place.api);
+            let begin = crate::clients::person_link::Begin { forge, person, client, place, endpoint };
+            engine.clients.link_start(request, begin, &mut engine.events);
+        }
+        root::Request::LinkFinish { forge, person, request, code } => {
+            engine.clients.link_finish(forge, person, request, code, &mut engine.events);
+        }
         root::Request::EraseCarried { number } => crate::setup::public::erase(engine, number),
         root::Request::Setup { run } => crate::setup::request(engine, run),
         root::Request::Store(request) => store(engine, request),
@@ -117,6 +125,8 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                 | Event::BoxClosed
                 | Event::ConnectAnswered { .. }
                 | Event::InstallAnswered { .. }
+                | Event::LinkStarted { .. }
+                | Event::LinkFinished { .. }
                 | Event::WayEnded { .. }
                 | Event::ConnectEnded { .. }
                 | Event::SetUpAnswered { .. }

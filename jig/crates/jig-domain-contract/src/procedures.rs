@@ -163,6 +163,10 @@ pub enum SeedAsk {
         project: u32,
         person: u64,
     },
+    /// A zero-budget delegate charged through the named task.
+    ApplicationDelegate {
+        task: u64,
+    },
 }
 
 /// What the engine asks of a procedure connector.
@@ -206,6 +210,8 @@ pub enum Ask {
         /// New tasks whose run waits for an account and names none, in `tasks` order.
         no_account: Box<[u64]>,
         questions: Box<[QuestionContext]>,
+        /// Positions and readers of ordinary messages passed up to a task that can read them.
+        passed: Box<[(u32, Party)]>,
         revisions: Box<[(u64, u64)]>,
         /// The stepping task after the decision, if it still exists.
         context: Option<Box<RunContext>>,
@@ -286,15 +292,26 @@ pub enum Up {
         creator: Party,
         batch: Box<[New]>,
     },
-    /// Make a procedure delegate chosen by the application, without an agent-selectable kind.
+    /// Make a procedure or person delegate chosen by the application.
     MakeApplicationDelegate {
         /// As with Make, the reply may be left to the engine's admission route.
         reply: Option<ReplyTo>,
         task: u64,
         batch: Box<[New]>,
     },
+    /// Apply a party's preflighted question, opening its funding before the making.
+    MakePartyPerson(Box<PartyPerson>),
     /// Make connector work with a seed allocated by the core.
     Repair(Box<Repair>),
+}
+
+/// A party's zero-spend person task, admitted with the opens its creation needs.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct PartyPerson {
+    pub reply: ReplyTo,
+    pub person: u64,
+    pub member: New,
+    pub opens: (Option<OpenPeriod>, Option<CarvePool>),
 }
 
 /// A connector's control on jig's tasks (`jig/docs/design/domain/engine/peers.md`, 5).
@@ -497,6 +514,62 @@ impl RepairSeed {
                 wake: WakePolicy::DEFAULT,
                 recurring: None,
                 tracked: goal.tracked,
+            }]),
+        })
+    }
+
+    /// Ask a person as an application-made delegate (jig/docs/design/domain/authority.md, 6.3).
+    pub fn person(
+        self,
+        task: u64,
+        context: &DelegationContext,
+        person: crate::ops::PersonAddress,
+        spec: Spec,
+        contract: Contract,
+    ) -> Result<Up, TaskRefusal> {
+        if context.tasks_left == 0 {
+            return Err(TaskRefusal::Tree);
+        }
+        if context.authority.delegation.depth == 0 {
+            return Err(TaskRefusal::Depth);
+        }
+        if self.project != context.project {
+            return Err(TaskRefusal::Project);
+        }
+        Ok(Up::MakeApplicationDelegate {
+            reply: None,
+            task,
+            batch: Box::new([New {
+                recipe: None,
+                recipes: None,
+                symbols: Box::new([]),
+                charter: None,
+                charter_scope: CharterScope::Project,
+                number: self.number,
+                project: self.project,
+                executor: Executor::Person(person),
+                spec,
+                contract,
+                numbers: Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 },
+                authority: Authority {
+                    tools: crate::ops::Tools(0),
+                    models: Models::Named(0),
+                    grants: Box::new([]),
+                    delegation: crate::ops::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
+                    budget: crate::ops::Budget { spend: 0, deadline: context.authority.budget.deadline },
+                    notes: crate::ops::Scopes(0),
+                    note_resources: Box::new([]),
+                },
+                funder: Funder::Task(task),
+                deadline: Deadline::Named,
+                label: 0,
+                flags: Flags::PLAIN,
+                llm: None,
+                dependencies: Box::new([]),
+                holdings: Box::new([]),
+                wake: WakePolicy::DEFAULT,
+                recurring: None,
+                tracked: None,
             }]),
         })
     }

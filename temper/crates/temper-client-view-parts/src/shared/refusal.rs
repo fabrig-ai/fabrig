@@ -92,6 +92,7 @@ fn refused(value: &c::Refusal, words: &Words, answer: bool) -> Feedback {
         c::Refusal::Recipe { words } => Some(Hole::Name(words.clone())),
         c::Refusal::Account { account, .. } => Some(Hole::Number(u64::from(*account))),
         c::Refusal::NotRequester { person } => Some(Hole::Number(*person)),
+        c::Refusal::NotAPerson { party } => Some(Hole::Number(*party)),
         c::Refusal::Taken { by } => Some(Hole::Number(*by)),
         c::Refusal::Llm { model, .. } => Some(Hole::Name(words.model_name(model.bytes()))),
         c::Refusal::Stale(stale) => Some(Hole::Number(u64::from(stale.newest))),

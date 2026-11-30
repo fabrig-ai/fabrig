@@ -132,7 +132,13 @@ fn assert_party_refused(mut out: Queue<Request>, expected: Refusal) {
 }
 
 fn rendered_short(charter: u32, least_brief: u64, room: u64) -> Refusal {
-    Refusal::Rendered(Rendered { charter, room, bound: RENDERED, least_brief })
+    Refusal::Rendered(Rendered {
+        charter,
+        wake: tasks::Reasons(tasks::Reasons::ALL.0 & !tasks::Reasons::NOTHING_AWAITED.0),
+        room,
+        bound: RENDERED,
+        least_brief,
+    })
 }
 
 #[test]
@@ -165,7 +171,7 @@ fn fixed_case(measure: Measure, floor: u64) -> (HostPart, Refusal) {
         HostPart { bound: None, allowance, fixed, floor: floors, ..SIZING },
         Refusal::Fixed(Fixed {
             charter: CHARTER,
-            wake: tasks::Reasons::FIRST,
+            wake: tasks::Reasons(tasks::Reasons::ALL.0 & !tasks::Reasons::NOTHING_AWAITED.0),
             measure,
             bytes: FIXED + FRAME + 1,
             allowance,

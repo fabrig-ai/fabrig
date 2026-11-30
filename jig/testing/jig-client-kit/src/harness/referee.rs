@@ -446,6 +446,7 @@ impl Checks {
             | ReadValue::Tasks(_)
             | ReadValue::Waits(_)
             | ReadValue::EndedPage(_)
+            | ReadValue::Words(_)
             | ReadValue::Question(_)
             | ReadValue::Result(_)
             | ReadValue::History(_)
@@ -486,6 +487,7 @@ impl Checks {
             ObjectKey::Task(task) => self.documents.get(&ObjectKey::Escalation(task)),
             ObjectKey::Proposal(_)
             | ObjectKey::Escalation(_)
+            | ObjectKey::Words { .. }
             | ObjectKey::Question { .. }
             | ObjectKey::PersonTask(_)
             | ObjectKey::Result(_)

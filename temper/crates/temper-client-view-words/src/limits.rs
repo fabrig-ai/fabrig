@@ -24,9 +24,11 @@ impl Limits {
         let follows_boxes = temper_client_protocol_wire::v1::CEILINGS.follows_panel_follows.checked_add(1)?;
         let follows_nodes = follows_boxes.checked_mul(24)?.checked_add(receiving.rows.checked_mul(7)?)?;
         let follows_text = follows_boxes.checked_mul(8)?.checked_mul(follows_phrase)?;
+        let wire = temper_client_protocol_wire::v1::CEILINGS;
+        // A file row can show its name, source, pending revision and refusal, with text leaves.
+        let file_nodes = wire.ways_panel_files.checked_mul(9)?.checked_add(6)?;
         // Home draws every follow and dependency of its first four answered panels
         // (client/pages/home.md, 1). Its boxes compose no paths or tier lists.
-        let wire = temper_client_protocol_wire::v1::CEILINGS;
         let home_boxes = wire
             .follows_panel_follows
             .checked_add(wire.follows_panel_dependencies)?
@@ -178,6 +180,7 @@ impl Limits {
             .checked_add(28)?
             .checked_add(findings)?
             .checked_add(follows_nodes)?
+            .checked_add(file_nodes)?
             .checked_add(turns)?
             .checked_add(delegated)?
             .checked_add(goal)?
@@ -248,9 +251,9 @@ impl Limits {
         // Landing boxes occur on Settings, not alongside a full conversation.
         // Price their page separately: the shared frame and path, reaches and
         // role cards fit 4096 structural nodes, plus the watch's budget rows.
-        let settings_text = follows_text
-            .checked_add(classes_text)?
-            .checked_add(receiving.rows.checked_mul(7)?.checked_add(4096)?.checked_mul(text)?)?;
+        let settings_text = follows_text.checked_add(classes_text)?.checked_add(
+            receiving.rows.checked_mul(7)?.checked_add(4096)?.checked_add(file_nodes)?.checked_mul(text)?,
+        )?;
         let text_bytes = text_bytes.max(settings_text).checked_add(home_text)?;
         let nodes = choices
             .checked_add(structural)?

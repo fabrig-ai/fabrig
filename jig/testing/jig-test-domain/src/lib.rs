@@ -499,6 +499,18 @@ impl Domain {
         }
     }
 
+    /// The first connector's last step receipt, including passed messages.
+    #[must_use]
+    pub fn step_passed(&self) -> Option<(u64, &[(u32, jig::ops::Party)])> {
+        self.first.step_passed()
+    }
+
+    /// The first connector's last refused step.
+    #[must_use]
+    pub const fn step_refused(&self) -> Option<(u64, Option<u64>, jig::ops::Refusal)> {
+        self.first.step_refused()
+    }
+
     /// Hold workspace completions for deterministic preparation interleavings.
     pub fn script_workspaces(&mut self) {
         self.first.script_plans();
@@ -720,7 +732,7 @@ impl Domain {
             core::Event::Application(application::In::Settling) => self.settling = true,
             core::Event::Application(
                 application::In::Act { .. }
-                | application::In::Charters(_)
+                | application::In::Charters { .. }
                 | application::In::MoveRecipes { .. }
                 | application::In::StartRecurring { .. }
                 | application::In::PersonTask { .. }

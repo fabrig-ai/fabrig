@@ -53,9 +53,13 @@ fn commit(bytes: &[u8]) -> Option<checkout::git::Commit> {
     super::commit(bytes)
 }
 
-pub(super) fn check(items: &wire::Workspace, request: &Request, limits: &crate::Limits) -> bool {
-    let [repository] = items.repositories.as_ref() else { return false };
-    let wire::Access::Writable { push, expected: Some(expected), .. } = &repository.access else { return false };
+pub(super) fn check(items: &wire::Workspace, request: &Request, limits: &crate::Limits) -> Result<(), &'static [u8]> {
+    let [repository] = items.repositories.as_ref() else { return Err(b"head repository count") };
+    let (push, expected) = match &repository.access {
+        wire::Access::Writable { push, expected, .. } => (push, expected),
+        wire::Access::ReadOnly | wire::Access::Prefixes { .. } => return Err(b"head repository must be writable"),
+    };
+    let Some(expected) = expected else { return Err(b"head expected tip is missing") };
     let starts = match &repository.start {
         wire::Start::Commit { commit } => commit == expected,
         wire::Start::Branch { branch } => branch == push,
@@ -65,5 +69,11 @@ pub(super) fn check(items: &wire::Workspace, request: &Request, limits: &crate::
         | wire::Start::Merge { .. }
         | wire::Start::Merged { .. } => false,
     };
-    starts && skein_lib::len_u64(request.title.len()) <= u64::from(limits.checkout.message_bytes)
+    if !starts {
+        return Err(b"head start does not match lease");
+    }
+    if skein_lib::len_u64(request.title.len()) > u64::from(limits.checkout.message_bytes) {
+        return Err(b"head title exceeds message bound");
+    }
+    Ok(())
 }

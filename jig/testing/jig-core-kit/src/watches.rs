@@ -353,6 +353,7 @@ impl Parties {
                     | Document::Run(_)
                     | Document::Settings(_)
                     | Document::Deployment(_)
+                    | Document::Words(_)
                     | Document::Question(_)
                     | Document::PersonTask(_)
                     | Document::Result(_)

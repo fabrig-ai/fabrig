@@ -40,11 +40,13 @@ pub(super) fn hand_answer(value: forge::HandFindingAnswer) -> Option<w::Outcome>
     }
 }
 pub(super) fn triage_answer(value: forge::TriageFindingAnswer) -> Option<w::Outcome> {
-    match value {
-        forge::TriageFindingAnswer::Triaged => Some(w::Outcome::Triaged(w::Triaged { goal: None })),
-        forge::TriageFindingAnswer::Repaired(goal) => Some(w::Outcome::Triaged(w::Triaged { goal: Some(goal) })),
-        forge::TriageFindingAnswer::Refused(value) => refused(&value),
-    }
+    let (goal, escalation) = match value {
+        forge::TriageFindingAnswer::Triaged => (None, None),
+        forge::TriageFindingAnswer::Repaired(goal) => (Some(goal), None),
+        forge::TriageFindingAnswer::Escalated(task) => (None, Some(task)),
+        forge::TriageFindingAnswer::Refused(value) => return refused(&value),
+    };
+    Some(w::Outcome::Triaged(w::Triaged { goal, escalation }))
 }
 
 pub(super) fn document(value: &forge::Findings, limits: &w::Limits) -> Option<Box<[u8]>> {

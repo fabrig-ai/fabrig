@@ -7,7 +7,7 @@ mod lines;
 pub use lines::{
     Bound, BudgetLine, Chip, ChipDetails, ChipObservation, ChipWork, ConversationRead, Count, Dependency, Ending,
     EscalationState, ExecutorKind, HoldPhaseLine, Nearest, PhaseCounts, PhaseLine, PlacedLine, PriorPhase,
-    ResourceLine, ResultValue, TaskLine, Text, Wait, WaitsOn,
+    ResourceLine, ResultValue, TaskLine, Text, Wait, WaitDeferral, WaitsOn,
 };
 
 use crate::ops::party::Proposer;
@@ -82,6 +82,7 @@ pub enum InboxObject {
     PersonTask,
     Reply { message: u64 },
     Result { position: u64 },
+    Words { message: u64 },
 }
 
 /// Why a watch ended.

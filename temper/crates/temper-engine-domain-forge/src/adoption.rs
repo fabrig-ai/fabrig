@@ -868,6 +868,9 @@ fn finish_adoption(
         if row.home || (was_home && !stored.home) {
             crate::temper_revision::provisional(d, row.provider, owner);
         }
+        if row.project == stored.project {
+            crate::repository_revision::provisional(d, row.provider, owner);
+        }
         let project = stored.project;
         d.repositories.insert(row.provider, Box::new(stored.clone())).expect("adoption capacity checked");
         d.tier_ops.dirty |= !crate::tiers::configured_all(d, row.provider).is_empty();
@@ -985,6 +988,7 @@ pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut
     crate::dismissed::erase_project(d, project, out_project);
     crate::status::erase_project(d, project, out_project);
     crate::temper_revision::erase_project(d, project, out_project);
+    crate::repository_revision::erase_project(d, project, out_project);
     crate::away::erase_project(d, project, out_project);
     crate::findings::erase_project(d, project, out_project);
     crate::drafts::erase_project(d, project, out_project);
@@ -1071,12 +1075,8 @@ impl Domain {
 
 fn human_collaborators(d: &Domain, forge: u16, collaborators: List<api::Collaborator>) -> Box<[api::Collaborator]> {
     let mut humans = List::with_capacity(collaborators.len());
-    let linked = match d.link(forge) {
-        Some(link) => Some(link.user),
-        None => None,
-    };
     for collaborator in &collaborators {
-        if !d.is_writer(forge, collaborator.user) && linked != Some(collaborator.user) {
+        if !d.is_writer(forge, collaborator.user) && d.linked_person(forge, collaborator.user).is_none() {
             humans.push(collaborator.clone()).expect("bounded adoption collaborators");
         }
     }

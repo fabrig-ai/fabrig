@@ -1,11 +1,12 @@
 # A task's waits
 
-Provisional, 2026-11-24. What a task waits for, as records: each wait's
+Provisional, 2026-11-30. What a task waits for, as records: each wait's
 kind, what it waits for, since when, until when and what happens then,
-and who hears; how the core computes them, how a connector's procedure
-reports its own, and how they read across a restart and an upgrade.
-Written from `temper/docs/design/draft/bounded-waits.md`, 3, 4.1, 5.2
-and 9.
+who hears, and why a question it waits on is deferred; how the core
+computes them, how a connector's procedure reports its own, and how they
+read across a restart and an upgrade. Written from
+`temper/docs/design/draft/bounded-waits.md`, 3, 4.1, 5.2 and 9, and its
+deferrals from `temper/docs/design/draft/deferred-questions.md`, 8.
 What happens when a bound comes is the tasks' design for jig's kinds,
 and the application's for a procedure's (the draft, 4.2): this document
 gives every wait its bound and names what happens at it.
@@ -14,13 +15,15 @@ gives every wait its bound and names what happens at it.
 
 - **A wait is a record** (2): the task it waits at, its kind, its object
   by number, its *since*, its bound with what happens at it or the reason
-  it has none, and who hears.
+  it has none, who hears, and, on a wait for a question, its holder's
+  deferral of it.
 - **The kinds are one closed set** (3): jig's eight, which the core
   computes, and a procedure's four, which its connector reports.
 - **Computed, never stored** (4): the core computes a task's waits as it
   makes a line or a document, from the facts it keeps, in one order. A
   line carries the first and the nearest bound; a document those two and
-  every one of its own.
+  every one of its own, and, apart, its askers' waits for the questions
+  it holds.
 - **Every wait has a bound or a reason** (5): its own clock where it has
   one, else its kind's figure from the `waits` table of the core's
   limits, else one of five reasons for none.
@@ -39,15 +42,30 @@ gives every wait its bound and names what happens at it.
 | since | when this wait began (3), never when its task began, and never before its kind's floor (7) |
 | bound | the instant it ends if nothing moves it first, with what happens then: *hold*, *pass up*, *overdue* or *give up* (the draft, 4.2); or none, with its reason (5) |
 | hears | the task's escalation holder, as an escalation of the task would name it now (`../people/README.md`, 4): a task, a person or a project's role; none where nothing would hold it |
+| deferral | on a wait for a question, its `question` wait or its `party` wait, the deferral its current holding keeps (`../tasks/deferrals.md`, 2 and 3): its `until` (the answer to question Q, task T's end, or an instant), its reason, and its *since*, the act's instant; none where that holding keeps none, as a party's, which defers nothing, and none on every other wait |
 
 - **One wait, one episode:** a wait's identity is its task, kind, object
   and *since*. A wait whose object or *since* moves is another wait, and
   a step that changes nothing it waits on keeps the wait it was in.
+- **A deferral is no part of the episode**
+  (`temper/docs/design/draft/deferred-questions.md`, 8): a holder deferring
+  the question, deferring it again, or its deferral being met or ending
+  dead changes the member alone. The wait keeps its identity, its
+  *since* and its bound, which no deferral moves
+  (`../tasks/deferrals.md`, 6). It is computed from the holding as the
+  rest of the record is, so nothing is kept for it; a holding the
+  previous build kept reads as none (`../tasks/deferrals.md`, 7). Met,
+  it stays until a fence takes its entry (`../tasks/deferrals.md`, 5),
+  as the holding keeps it.
 - **Whose vocabulary:** the record is the core's, beside the documents
   that carry it (`vocabulary.md`). It names the owners' values: the
   tasks' holders and resources, the people's entry kinds, the next run's
-  wait as the task's document gives it. An application's connector names
-  it for its procedures (6), and the client contract carries it as it is
+  wait as the task's document gives it, a deferral's `until` as the
+  `defer` form names it (`../tasks/deferrals.md`, 3). Its deferral is
+  the holding's projected for those who wait: its attempt, its
+  condition's identity and its met entry stay the holder's. An
+  application's connector names it for its procedures (6), and the
+  client contract carries it as it is
   (`../../client/domain/contract/documents.md`, 1).
 
 ## 3. The kinds
@@ -174,6 +192,21 @@ A closed set, so that every view, test and tool reads the same names.
 - **A document's waits** are its line's first wait and nearest bound,
   the same two its line carries, then every wait of the task's own, in
   order, within the document's lines, and their count.
+- **A holder's received questions**
+  (`temper/docs/design/draft/deferred-questions.md`, 8): a task's
+  document lists, apart from its own waits, each question whose current
+  holding is the task's (`../tasks/deferrals.md`, 2), at its first
+  holding or passed up to it, seen or not, as its asker's wait for it:
+  the same `question` record its asker's document lists, its deferral
+  among it. They are oldest first by *since*, then by number, within the
+  document's lines, with their count. None of them is a wait of the
+  holder's own: none is in its line, its nearest bound or what it waits
+  on. A question asked of a task other than its asker's requester is no
+  wait of its asker's (3), has no bound and can't be deferred
+  (`../tasks/deferrals.md`, 3), so it is not among them; the holder's
+  brief still shows it (`briefs.md`, 1.2). A question a party holds is
+  in that party's inbox (`../people/README.md`, 4). A run's `read_task`
+  of the task lists the same (`executors-tools.md`, 1).
 - **What a task waits on** (`views.md`, 3) is a line's summary of these:
   its values are those that section gives, computed from the records,
   so the two never disagree.
@@ -300,7 +333,17 @@ A closed set, so that every view, test and tool reads the same names.
 ## 8. Who reads them
 
 - **A task's line and its document** (`views.md`, 3), and through them the
-  client contract's (`../../client/domain/contract/documents.md`, 1).
+  client contract's (`../../client/domain/contract/documents.md`, 1),
+  each wait with its deferral; a holder's document its received
+  questions (4).
+- **A run's `read_task`** of a task: its received questions, with their
+  deferrals, apart from the credits of its own questions
+  (`executors-tools.md`, 1), so a coordinator reading its own task sees
+  what it deferred.
+- **An application's views of a procedure** read its task's waits as
+  every client does: temper's `change show` names the deferral of the
+  question its change asked of its requester from the change task's own
+  wait (temper's `domain/forge/waits.md`, 4).
 - **A project's waits,** every live task's own, a page, nearest bound
   first (`../../client/domain/contract/reads.md`, 1.2), and a need's
   bound on its inbox entry (`../../client/domain/contract/documents.md`,

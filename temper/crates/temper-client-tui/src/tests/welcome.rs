@@ -87,21 +87,25 @@ enum Expect {
     Elsewhere { words: &'static str },
 }
 #[test]
-fn welcome_commands_wait_until_the_sign_in_lands() {
+fn welcome_commands_before_the_sign_in_lands() {
     let signed_out = f::signed_out();
     let (starting, _) = f::starting();
     let (live, _) = f::live(Some(f::me(&[])));
     let mut tui = front(None);
     tui.step(Told::Local { local: Local::Signing });
     tui.step(Told::CommandWords { value: Box::from(*b"/") });
-    for (root, listed) in [(&signed_out, false), (&starting, false), (&live, true)] {
+    for (root, before_landing) in [(&signed_out, true), (&starting, true), (&live, false)] {
         let view = build(root, &tui);
-        assert_eq!(
-            f::count(view.tree(), Role::Menu),
-            usize::from(listed),
-            "link {:?}, list expected {listed}",
-            root.client().link().state
-        );
+        let link = root.client().link().state;
+        assert_eq!(f::count(view.tree(), Role::Menu), 1, "link {link:?}");
+        if before_landing {
+            let list = crate::view::foot::read(root, &tui, view.words(), f::NOW).list.expect("command list");
+            let expected = ["/theme", "/help", "/log", "/quit"];
+            assert_eq!(list.items.len(), expected.len(), "link {link:?}");
+            for (item, name) in list.items.iter().zip(expected) {
+                assert_eq!(item.name.as_ref(), name.as_bytes(), "link {link:?}");
+            }
+        }
     }
 }
 

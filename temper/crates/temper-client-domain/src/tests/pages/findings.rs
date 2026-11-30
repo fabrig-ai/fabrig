@@ -4,13 +4,16 @@ use crate::{
     pages::{
         self,
         findings::{Act, Id, Mode, Need},
+        needs as n,
     },
     tests::fixtures as f,
 };
 use jig_client::{Down, Up, contract as c};
-use skein_lib::{List, Queue, Token, Wall};
+use skein_lib::{Duration, List, Queue, Time, Token, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 const ID: Id = Id { project: f::PROJECT, number: 7 };
+const SUBJECT: n::Subject = n::Subject::Finding(ID);
+const TITLE: &[u8] = b"The phone card is clipped";
 fn event(root: &mut Domain, event: Event) -> Queue<Request> {
     super::welcome::event(root, event)
 }
@@ -102,13 +105,14 @@ fn row(number: u32, at: u64) -> w::FindingRow {
         severity: w::Severity::High,
         area: None,
         state: w::FindingState::New,
-        title: b"The phone card is clipped".as_slice().into(),
+        title: TITLE.into(),
         holder: w::Holder::Party(w::HolderParty { number: f::PARTY }),
         why: Some(b"Your area owns the view".as_slice().into()),
         hander: Some(w::Filer::Task(w::HolderTask { number: 55 })),
         goal: None,
         reason: None,
         cleared: None,
+        no_longer_run: None,
     }
 }
 fn document(project: u32, rows: Box<[w::FindingRow]>, cut: bool) -> w::Findings {
@@ -119,12 +123,13 @@ fn document(project: u32, rows: Box<[w::FindingRow]>, cut: bool) -> w::Findings 
         areas: List::from_boxed(Box::new([w::AreaRow {
             name: b"view".as_slice().into(),
             words: b"What the person sees".as_slice().into(),
-            owner: w::AreaOwner::Party(w::AreaParty { number: f::PARTY }),
+            owner: Some(w::AreaOwner::Party(w::AreaParty { number: f::PARTY })),
             holder: Some(holder.clone()),
         }])),
         triager: None,
         holder,
         cut,
+        areas_from: None,
     }
 }
 fn deliver(root: &mut Domain, watch: Token, document: w::Findings) -> Queue<Request> {
@@ -207,7 +212,7 @@ fn team_areas_read_the_findings_document_and_its_triager() {
             .push(w::AreaRow {
                 name: name.into(),
                 words: name.into(),
-                owner: w::AreaOwner::Task(w::AreaTask { number: 40 }),
+                owner: Some(w::AreaOwner::Task(w::AreaTask { number: 40 })),
                 holder,
             })
             .unwrap();
@@ -312,22 +317,116 @@ fn sent(out: Queue<Request>) -> w::Request {
     assert_eq!(sent.len(), 1);
     sent.swap_remove(0).unwrap()
 }
+fn finding_outcome(outcome: w::Outcome) -> jig_client::Outcome {
+    jig_client::Outcome::Answered(jig_client::Answered::Family(jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: wire::answer(&w::Answer { outcome }),
+    }))
+}
 fn answer(root: &mut Domain, outcome: w::Outcome) {
+    outcome_for_finding(root, finding_outcome(outcome));
+}
+fn outcome_for_finding(root: &mut Domain, outcome: jig_client::Outcome) {
     let key = root.pages().needs().findings().cards()[0].pending.unwrap();
-    let answer = w::Answer { outcome };
     crate::route::told(
         root,
         &f::env(&f::limits()),
-        jig_client::Told::Answered {
-            key,
-            outcome: jig_client::Outcome::Answered(jig_client::Answered::Family(jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::answer(&answer),
-            })),
-        },
+        jig_client::Told::Answered { key, outcome },
         &mut Queue::uncapped(),
     );
+}
+fn fire(root: &mut Domain, elapsed: Duration) -> Queue<Request> {
+    let mut env = f::env(&f::limits());
+    env.now = Time::ZERO.saturating_add(elapsed);
+    let mut out = Queue::uncapped();
+    crate::fire(root, &env, &mut out);
+    out
+}
+fn lines(root: &Domain) -> Box<[&n::Answered]> {
+    root.pages().needs().answered(f::env(&f::limits()).wall, n::ANSWERED_ON_NEEDS, Some(ID.project))
+}
+fn backlog_act(root: &mut Domain) -> Queue<Request> {
+    act(root, Act::Backlog { id: ID })
+}
+fn assert_backlog_request(out: Queue<Request>) {
+    let w::Request::TriageFinding(value) = sent(out) else { panic!("triage") };
+    assert_eq!((value.project, value.number, value.act), (ID.project, ID.number, w::Triage::Backlog));
+}
+fn assert_open_needs(root: &Domain, open: bool) {
+    let session = root.pages().needs();
+    let inbox = root.pages().inbox().unwrap();
+    let approvals = root.forge().approvals();
+    let count = u32::from(open);
+    assert_eq!(session.all(inbox, approvals).len(), usize::from(open));
+    let pages::home::Needs::Count { count: actual, .. } = session.counted(inbox, approvals) else {
+        panic!("known inbox")
+    };
+    assert_eq!(actual, count);
+    assert_eq!(session.shown_all(inbox, approvals).is_some(), open);
+    assert_eq!(session.count(root.client(), approvals, ID.project).count, count);
+    assert_eq!(session.count_across(root.client(), approvals).count, count);
+}
+fn backlog_root() -> Domain {
+    let (mut root, _, watches) = setup(1);
+    deliver(&mut root, watches[0].1, document(ID.project, Box::new([row(ID.number, 20)]), false));
+    root
+}
+#[test]
+fn undoing_held_backlog_restores_the_finding_without_sending() {
+    let mut root = backlog_root();
+    assert!(backlog_act(&mut root).is_empty());
+    assert_open_needs(&root, false);
+    let lines_before_undo = lines(&root);
+    let [line] = lines_before_undo.as_ref() else { panic!("one answered finding") };
+    assert_eq!(
+        (line.subject, line.title.as_ref(), &line.label, line.held()),
+        (SUBJECT, TITLE, &n::Label::Backlog, true)
+    );
+    assert_eq!(pages::next_deadline(root.pages()), Some(Time::ZERO.saturating_add(n::HOLD)));
+    assert_eq!(
+        root.pages().needs().toast(),
+        Some(&n::Toasted::Answered { subject: SUBJECT, label: n::Label::Backlog })
+    );
+
+    let mut out = Queue::uncapped();
+    let mut env = f::env(&f::limits());
+    env.now = Time::ZERO.saturating_add(Duration::from_millis(4999));
+    crate::step(
+        &mut root,
+        &env,
+        Event::Act { action: Action::Pages(pages::Act::Needs(n::Act::Undo { subject: SUBJECT })) },
+        &mut out,
+    );
+    assert!(out.is_empty());
+    assert_open_needs(&root, true);
+    assert!(root.pages().needs().findings().cards()[0].pending.is_none());
+    assert!(lines(&root).is_empty());
+    assert_eq!(root.pages().needs().toast(), None);
+    assert!(fire(&mut root, n::HOLD).is_empty());
+}
+#[test]
+fn sent_backlog_reopens_on_refusal_or_unconfirmed_outcome() {
+    let refused = w::FindingRefusal::NoGoal;
+    for (outcome, refusal) in [
+        (finding_outcome(w::Outcome::FindingRefused(w::FindingRefused { reason: refused.clone() })), Some(refused)),
+        (jig_client::Outcome::Unconfirmed, None),
+    ] {
+        let mut root = backlog_root();
+        assert!(backlog_act(&mut root).is_empty());
+        assert!(fire(&mut root, Duration::from_millis(4999)).is_empty());
+        assert_backlog_request(fire(&mut root, n::HOLD));
+        assert!(!lines(&root)[0].held());
+        assert_open_needs(&root, false);
+
+        outcome_for_finding(&mut root, outcome);
+        assert!(lines(&root).is_empty());
+        assert_open_needs(&root, true);
+        let cards = root.pages().needs().findings().cards();
+        assert_eq!(cards[0].pending, None);
+        assert_eq!(cards[0].unconfirmed, refusal.is_none());
+        assert_eq!(cards[0].refusal, refusal);
+    }
 }
 #[test]
 fn finding_acts_send_the_forge_requests_and_keep_the_card_until_refresh() {
@@ -374,20 +473,24 @@ fn finding_acts_send_the_forge_requests_and_keep_the_card_until_refresh() {
     let w::Request::TriageFinding(route) = sent(act(&mut root, Act::Route { id: ID })) else { panic!("triage") };
     let w::Triage::Route(goal) = &route.act else { panic!("route") };
     assert_eq!(goal.task, 41);
-    answer(&mut root, w::Outcome::Triaged(w::Triaged { goal: None }));
+    answer(&mut root, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));
     assert_eq!(ids(&root).as_ref(), [ID], "the answer never removes the card before the subject");
-    let w::Request::TriageFinding(backlog) = sent(act(&mut root, Act::Backlog { id: ID })) else { panic!("triage") };
-    assert_eq!(&backlog.act, &w::Triage::Backlog);
-    answer(&mut root, w::Outcome::Triaged(w::Triaged { goal: None }));
     act(&mut root, Act::Reason { id: ID, words: Box::new([b'x'; 401]) });
     assert!(act(&mut root, Act::Drop { id: ID }).is_empty(), "a drop reason fits the forge's bound");
     act(&mut root, Act::Reason { id: ID, words: b"Duplicate of the same report".as_slice().into() });
     let w::Request::TriageFinding(drop) = sent(act(&mut root, Act::Drop { id: ID })) else { panic!("triage") };
     let w::Triage::Drop(reason) = &drop.act else { panic!("drop") };
     assert_eq!(reason.reason.as_ref(), b"Duplicate of the same report");
-    answer(&mut root, w::Outcome::Triaged(w::Triaged { goal: None }));
+    answer(&mut root, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));
+    assert_eq!(ids(&root).as_ref(), [ID]);
+
+    assert!(backlog_act(&mut root).is_empty());
+    assert_backlog_request(fire(&mut root, n::HOLD));
+    assert!(fire(&mut root, n::HOLD).is_empty(), "Backlog sends once");
+    answer(&mut root, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));
     deliver(&mut root, watch, document(ID.project, Box::new([]), false));
     assert!(ids(&root).is_empty());
+    assert_eq!(lines(&root)[0].label, n::Label::Backlog);
 }
 
 #[test]

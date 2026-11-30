@@ -141,7 +141,12 @@ pub(super) fn build(
     let delegate = match forge_route::chat_change(domain, env, &origin, &change, repository, base, None, spend) {
         Ok(delegate) => delegate,
         Err(why) => {
-            return Err(forge::ApplicationOutcome::CoreRefused(refusal(domain, &origin, spend, why.task_refusal())));
+            return Err(forge::ApplicationOutcome::CoreRefused(refusal(
+                domain,
+                &origin,
+                spend,
+                forge_route::task_refusal(why),
+            )));
         }
     };
     let mut parameters = List::with_capacity(env.limits.tasks.parameters);

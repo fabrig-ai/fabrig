@@ -92,6 +92,7 @@ fn preparation_offers_person_words_and_keeps_an_uncovered_question() {
                         at: Wall::EPOCH,
                         hits: 1,
                         eligible: true,
+                        passed: None,
                     },
                 },
             },
@@ -213,6 +214,7 @@ fn sent_words_follow_prepared_parts_and_always_complete_their_route() {
             at: Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         };
         let request = Token::new(11);
         let key = CallKey { task: 2, attempt: 1, completion: 1, position: 0 };
@@ -249,6 +251,7 @@ fn arrive(core: &mut Core, limits: &Limits, from: tasks::Party, kind: tasks::Mes
                     at: Wall::EPOCH,
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         }),
@@ -447,6 +450,7 @@ fn overlay_run_preparation_selects_default_then_overlay_parts() {
                         at: Wall::EPOCH,
                         hits: 1,
                         eligible: true,
+                        passed: None,
                     },
                 },
             },

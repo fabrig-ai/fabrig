@@ -13,9 +13,9 @@ use crate::{HoldKind, ResourceKind};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::{
     Active, Bound, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline, End, Ending, Exceeded, Executor,
-    FieldRule, Hold, HoldSource, JobSpec, Message, MessageKind, New, NoticeState, Parameter, Party, PersonAddress,
-    Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultFollowups, ResultKind, ResultsWake, Spec, Stage,
-    SubscriptionKind, SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
+    FieldRule, Hold, HoldSource, JobSpec, Message, MessageKind, New, NoticeState, Parameter, Party, Passed,
+    PersonAddress, Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultFollowups, ResultKind, ResultsWake,
+    Spec, Stage, SubscriptionKind, SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
 };
 pub use jig_domain_contract::procedures::{DelegationContext, ProcedureDecision, ProcedureMessage, StepEnd};
 pub use jig_domain_contract::resources::{Holding, IdleBound, Name};
@@ -28,6 +28,15 @@ use skein_lib::{List, ReplyTo, Wall};
 pub struct KeptStart {
     pub connector: u16,
     pub code: u32,
+}
+
+/// What a connector's procedure reads (jig/docs/design/domain/connectors-procedures.md, 1.1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ProcedureTakes {
+    pub connector: u16,
+    pub code: u32,
+    pub words: bool,
+    pub questions: bool,
 }
 
 /// The shared inbox classification (domain/tasks/messages.md, sections 1–3).
@@ -88,6 +97,8 @@ pub struct QuestionCredit {
     /// Position of the question activity in the owning task record.
     pub line: u64,
     pub offer: Option<QuestionOffer>,
+    /// The addressed task before admission passed the question to its reader.
+    pub passed: Option<Passed>,
 }
 
 /// The current holder and its new waiting interval. Only a task needs a relay word.
@@ -396,7 +407,7 @@ pub struct TaskRecord {
     pub last_message: u64,
     /// Whole unread words in increasing root message order.
     pub inbox: Box<[Word]>,
-    /// Directing words taken by a run but not recorded, in increasing message order
+    /// Directing words and answers taken by a run but not recorded, in increasing message order
     /// (jig/docs/design/domain/tasks/messages.md, 2).
     pub unrecorded: Box<[Word]>,
     /// Resource names with saved state, ordered and unique.
@@ -423,7 +434,7 @@ pub struct TaskRecord {
     pub room_wait: Option<crate::RoomWait>,
     /// A question-form message to its requester has been admitted; never cleared.
     pub asked_requester: bool,
-    /// Newest unrecorded words that woke an idle park; 0 for none, never lowered
+    /// Newest unrecorded message that woke an idle park; 0 for none, never lowered
     /// (jig/docs/design/domain/tasks/lifecycle.md, 2).
     pub words_woken: u64,
     /// Current attempt (domain/tasks/lifecycle.md, 12.1).
@@ -678,6 +689,11 @@ pub enum Event {
         /// Last message in the prefix offered to this step, or none for an empty inbox.
         read: Option<u64>,
         decision: ProcedureDecision,
+    },
+    /// Take a checked prefix of the words held for a person.
+    TakeWords {
+        task: u64,
+        through: u64,
     },
     /// Root-authenticated role holder takes an active person task from every role inbox.
     TakePerson {
@@ -1283,7 +1299,7 @@ pub enum Event {
 /// saves/erases with effects and delays outward replies until durability. (domain/tasks/lifecycle.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
-    /// Numbers recorded, and numbers naming none of this task's unrecorded words
+    /// Numbers recorded, and numbers naming none of this task's unrecorded words or answers
     /// (jig/docs/design/domain/tasks/messages.md, 2).
     WordsRecorded {
         reply_to: ReplyTo,

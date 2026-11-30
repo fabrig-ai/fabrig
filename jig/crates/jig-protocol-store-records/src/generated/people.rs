@@ -514,6 +514,10 @@ pub fn seen_to_record(value: &jig_domain_core_vocabulary::people::Seen) -> crate
             task: *field_000000,
             through: *field_000001
         }),
+        jig_domain_core_vocabulary::people::Seen::Words { task: field_000000, through: field_000001 } => crate::people_v17::Seen::Words(crate::people_v17::SeenWords {
+            task: *field_000000,
+            through: *field_000001
+        }),
     }
 }
 
@@ -529,6 +533,13 @@ pub fn seen_to_domain(record: crate::people_v17::Seen) -> jig_domain_core_vocabu
         crate::people_v17::Seen::Conversation(held) => {
             let crate::people_v17::SeenConversation { task: field_000000, through: field_000001 } = held;
             jig_domain_core_vocabulary::people::Seen::Conversation {
+                task: field_000000,
+                through: field_000001
+            }
+        },
+        crate::people_v17::Seen::Words(held) => {
+            let crate::people_v17::SeenWords { task: field_000000, through: field_000001 } = held;
+            jig_domain_core_vocabulary::people::Seen::Words {
                 task: field_000000,
                 through: field_000001
             }
@@ -2875,6 +2886,9 @@ pub fn refusal_to_record(value: &jig_domain_core_vocabulary::people::Refusal) ->
         jig_domain_core_vocabulary::people::Refusal::NotRequester { person: field_000000 } => crate::people_v17::Refusal::NotRequester(crate::people_v17::RefusalNotRequester {
             person: *field_000000
         }),
+        jig_domain_core_vocabulary::people::Refusal::NotAPerson { party: field_000000 } => crate::people_v17::Refusal::NotAPerson(crate::people_v17::RefusalNotAPerson {
+            party: *field_000000
+        }),
     })
 }
 
@@ -3096,6 +3110,12 @@ pub fn refusal_to_domain(record: crate::people_v17::Refusal) -> jig_domain_core_
             let crate::people_v17::RefusalNotRequester { person: field_000000 } = held;
             jig_domain_core_vocabulary::people::Refusal::NotRequester {
                 person: field_000000
+            }
+        },
+        crate::people_v17::Refusal::NotAPerson(held) => {
+            let crate::people_v17::RefusalNotAPerson { party: field_000000 } = held;
+            jig_domain_core_vocabulary::people::Refusal::NotAPerson {
+                party: field_000000
             }
         },
     }

@@ -201,6 +201,7 @@ pub(crate) fn scope(read: &Read) -> Option<Scope> {
         }
         Read::Spend { project, .. } => Some(Scope::Spend { project: *project }),
         Read::RunText { .. }
+        | Read::Words { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::Frame
@@ -237,6 +238,7 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -269,6 +271,7 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         Read::Inbox { .. } => Some(Subject::Inbox { party, project: None, parts: List::with_capacity(0) }),
         Read::Tasks { query, .. } => Some(Subject::Query { query: query.clone() }),
         Read::RunText { .. }
+        | Read::Words { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -312,7 +315,8 @@ fn backwards(scope: &Scope) -> bool {
         | Scope::EndedDelegates { .. }
         | Scope::History { .. }
         | Scope::Inbox {
-            group: Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks,
+            group:
+                Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks | Group::Words,
             ..
         }
         | Scope::Inbox { group: Group::Updates | Group::Results | Group::Replies, .. }
@@ -345,6 +349,7 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -493,6 +498,7 @@ fn start_run(
             | Read::TaskText { .. }
             | Read::Task { .. }
             | Read::Escalation { .. }
+            | Read::Words { .. }
             | Read::Question { .. }
             | Read::PersonTask { .. }
             | Read::Result { .. }
@@ -615,6 +621,7 @@ fn start_for_party(
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -650,6 +657,7 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -706,6 +714,7 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -785,6 +794,14 @@ fn start_jig(
         && let Some(row) = core.tasks.task(*task)
     {
         return answer(destination, task_text::answer(core, &env.limits, party, row, *field, *from));
+    }
+    if let Read::Words { task, message } = read {
+        let value = match documents::words(core, &env.limits, party, task, message) {
+            Ok(words) => Answer::Document(Box::new(documents::Document::Words(words))),
+            Err(Missing::TooLarge) => Answer::None(Why::Busy),
+            Err(Missing::NotAllowed | Missing::Unknown | Missing::Ended) => Answer::None(Why::Unknown),
+        };
+        return answer(destination, value);
     }
     let target = scope(&read);
     let Some(start) = read_start(&read, party) else {
@@ -879,6 +896,7 @@ fn start_jig(
             | Read::Task { .. }
             | Read::Proposal { .. }
             | Read::Escalation { .. }
+            | Read::Words { .. }
             | Read::Question { .. }
             | Read::PersonTask { .. }
             | Read::Result { .. }

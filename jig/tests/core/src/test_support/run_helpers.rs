@@ -9,6 +9,10 @@ pub fn hello(world: &mut World) {
 }
 
 pub fn hello_hosting(world: &mut World, hosting: Box<[Hosting]>) {
+    hello_with_slots(world, hosting, 1);
+}
+
+pub fn hello_with_slots(world: &mut World, hosting: Box<[Hosting]>, slots: u32) {
     world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
@@ -19,7 +23,7 @@ pub fn hello_hosting(world: &mut World, hosting: Box<[Hosting]>) {
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(100),
-                slots: 1,
+                slots,
                 workstreams: Box::new([]),
                 hosting,
             },

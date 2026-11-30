@@ -83,6 +83,7 @@ pub struct Fixed {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Rendered {
     pub charter: u32,
+    pub wake: Reasons,
     pub room: u64,
     pub bound: u64,
     pub least_brief: u64,
@@ -105,14 +106,17 @@ impl HostPart {
             return Err(Refusal::Fixed(failure));
         }
         if let Some(bound) = self.bound {
-            let room = bound.saturating_sub(self.non_brief(charter, declarations.rendered));
-            if room < self.least_brief {
-                return Err(Refusal::Rendered(Rendered {
-                    charter: charter.number,
-                    room,
-                    bound,
-                    least_brief: self.least_brief,
-                }));
+            for wake in WAKES {
+                let room = bound.saturating_sub(self.non_brief(charter, declarations.rendered, wake));
+                if room < self.least_brief {
+                    return Err(Refusal::Rendered(Rendered {
+                        charter: charter.number,
+                        wake,
+                        room,
+                        bound,
+                        least_brief: self.least_brief,
+                    }));
+                }
             }
         }
         Ok(())
@@ -135,14 +139,16 @@ impl HostPart {
         cost
     }
 
-    fn non_brief(&self, charter: &Charter, declarations: u64) -> u64 {
+    fn non_brief(&self, charter: &Charter, declarations: u64, wake: Reasons) -> u64 {
         let policy = &charter.policy;
         let mut bytes = self.fixed.rendered.saturating_add(declarations);
         let mut instructions = len_u64(policy.instructions.len());
         let mut newline = policy.instructions.ends_with(b"\n");
         for part in &charter.parts {
-            instructions = instructions.saturating_add(part_bytes(&part.instructions));
-            newline = part.instructions.is_empty() || part.instructions.ends_with(b"\n");
+            if part.on.meets(wake) {
+                instructions = instructions.saturating_add(part_bytes(&part.instructions));
+                newline = part.instructions.is_empty() || part.instructions.ends_with(b"\n");
+            }
         }
         if instructions != 0 {
             let end = if newline { self.text.instructions_end_after_newline } else { self.text.instructions_end };
@@ -232,14 +238,15 @@ fn part_bytes(instructions: &[u8]) -> u64 {
     len_u64(instructions.len()).saturating_add(2)
 }
 
+/// The first and later envelopes of reasons that can select parts.
+const WAKES: [Reasons; 2] =
+    [Reasons(Reasons::ALL.0 & !Reasons::NOTHING_AWAITED.0), Reasons(Reasons::ALL.0 & !Reasons::FIRST.0)];
+
 fn largest_wakes(charter: &Charter, common: Cost) -> [(Reasons, u64); 2] {
-    let mut owned = (Reasons::FIRST, common.owned);
-    let mut encoded = (Reasons::FIRST, common.encoded);
-    if charter.parts.is_empty() {
-        return [owned, encoded];
-    }
-    for bit in 0..Reasons::ALL.0.count_ones() {
-        let wake = Reasons(1_u32.checked_shl(bit).expect("known reason bits fit"));
+    let [first, _] = WAKES;
+    let mut owned = (first, common.owned);
+    let mut encoded = (first, common.encoded);
+    for wake in WAKES {
         let mut bytes = 0_u64;
         for part in &charter.parts {
             if part.on.meets(wake) {

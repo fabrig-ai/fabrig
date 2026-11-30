@@ -6,6 +6,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Queue, Wall};
 pub use temper_engine_domain_forge_vocabulary::findings::*;
+mod escalating;
 pub(crate) mod judging;
 mod repairing;
 static NO_FINDINGS: Map<(u32, u32), Finding> = Map::with_capacity(0);
@@ -22,14 +23,62 @@ impl Domain {
         }
         self.findings.as_deref_mut().expect("finding table opened")
     }
+    /// The areas used by every finding decision and read (domain/areas.md, 2).
     #[must_use]
-    pub fn project_areas(&self, project: u32) -> ProjectAreas {
-        if let Some(crate::settings::SizedValue { value: crate::settings::Value::ProjectAreas(areas), .. }) =
-            self.setting(14, project, 1)
+    pub fn project_areas(&self, project: u32) -> AreasInForce {
+        self.areas_at(project, self.temper_revision(project))
+    }
+
+    pub(crate) fn areas_at(&self, project: u32, revision: Option<&crate::DotTemperRevision>) -> AreasInForce {
+        let stored = self.project_area_owners(project);
+        let mut areas = List::with_capacity(16);
+        if let Some(revision) = revision
+            && let Some(home) = self.home(project)
+            && home.provider == revision.home
+            && revision.number != 0
+            && let Some(commit) = revision.commit
+            && let Some(file) = areas_bytes(revision)
+            && let Ok(file) = temper_protocol_temper_dir::read_areas(file)
         {
-            return areas.clone();
+            for area in file.areas {
+                let mut owner = None;
+                for entry in stored {
+                    if entry.name == area.name {
+                        owner = Some(entry.owner.clone());
+                        break;
+                    }
+                }
+                areas.push(AreaInForce { name: area.name, words: area.words, owner }).expect("judged area count");
+            }
+            let revision = AreaRevision { number: revision.number, commit };
+            return AreasInForce {
+                areas: areas.into_boxed(),
+                source: Some(AreasSource { home: home.provider, revision }),
+            };
         }
-        ProjectAreas { areas: Box::default() }
+        for entry in stored {
+            areas
+                .push(AreaInForce {
+                    name: entry.name.clone(),
+                    words: entry.words.clone(),
+                    owner: Some(entry.owner.clone()),
+                })
+                .expect("judged area count");
+        }
+        AreasInForce { areas: areas.into_boxed(), source: None }
+    }
+
+    /// Kind 14 as stored, used for judging edits, not for finding routing.
+    #[must_use]
+    pub fn project_area_owners(&self, project: u32) -> &[crate::settings::Area] {
+        if let Some(crate::settings::SizedValue {
+            value: crate::settings::Value::ProjectAreas(ProjectAreas { areas }),
+            ..
+        }) = self.setting(14, project, 1)
+        {
+            return areas;
+        }
+        &[]
     }
     #[must_use]
     pub fn project_triager(&self, project: u32) -> Option<&AreaOwner> {
@@ -64,6 +113,19 @@ impl Domain {
         None
     }
 
+    /// Project the finding against the tiers in force (after-landing-runs.md, 1).
+    #[must_use]
+    pub fn finding_row(&self, finding: &Finding, holder: Holder) -> FindingRow {
+        let mut row = finding.row(holder);
+        if row.cleared.is_none()
+            && let Some(signature) = &finding.signature
+            && crate::tiers::filing::filed_by_tier(finding, signature)
+            && crate::tiers::setting(self, signature.repository, &signature.source).is_none()
+        {
+            row.no_longer_run = Some(signature.source.clone());
+        }
+        row
+    }
     /// Count uncleared reds once per finding, whatever its triage state (red-findings.md, 10).
     #[must_use]
     pub fn reds_owed(&self, project: u32, milestone: u64) -> u32 {
@@ -213,6 +275,7 @@ impl Domain {
                 seen: None,
                 blame: None,
                 repair: None,
+                escalation: None,
                 cleared: None,
             },
             erase,
@@ -310,6 +373,7 @@ impl Domain {
         row.area = Some(call.area);
         row.why = Some(call.why);
         row.hander = Some(filer);
+        row.escalation = None;
         row.state = FindingState::New;
         Ok(FindingWrite { row, erase: None })
     }
@@ -322,7 +386,7 @@ impl Domain {
                     return Err(FindingRefusal::Ended);
                 }
             }
-            Triage::Repair(_) | Triage::Blame(_) => {}
+            Triage::Repair(_) | Triage::Blame(_) | Triage::Escalate(_) => {}
         }
         match call.act {
             Triage::Route(goal) => {
@@ -337,9 +401,10 @@ impl Domain {
                 row.state = FindingState::Dropped;
                 row.reason = Some(reason);
             }
-            Triage::Repair(_) => return Err(FindingRefusal::NoGoal),
+            Triage::Repair(_) | Triage::Escalate(_) => return Err(FindingRefusal::NoGoal),
             Triage::Blame(act) => row.blame = Some(self.moved_blame(&row, by, act)?),
         }
+        row.escalation = None;
         Ok(FindingWrite { row, erase: None })
     }
     /// A move reads only today's tier settings and the retained log (domain/red-repairs.md, 3).
@@ -405,7 +470,22 @@ impl Domain {
         Ok(FindingBlame { strength: BlameStrength::Moved, landings, moved: Some(BlameMove { by, why: act.why }) })
     }
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
-        let FindingWrite { row, erase } = write;
+        let FindingWrite { mut row, erase } = write;
+        if row.state != FindingState::New || row.cleared.is_some() {
+            row.escalation = None;
+        }
+        if let Some(previous) = self.finding(row.project, row.number)
+            && let Some(task) = previous.escalation
+            && row.escalation != Some(task)
+        {
+            self.remove_escalation_member(task, row.number, out);
+        }
+        if let Some(number) = erase
+            && let Some(previous) = self.finding(row.project, number)
+            && let Some(task) = previous.escalation
+        {
+            self.remove_escalation_member(task, number, out);
+        }
         let mut subjects = Map::uncapped();
         let mut part_tasks = Map::uncapped();
         if let Some(previous) = self.finding(row.project, row.number) {
@@ -441,15 +521,6 @@ impl Domain {
         for (task, ()) in &part_tasks {
             out.push(Request::PartMarked { task: *task });
         }
-    }
-    pub fn answer_finding(
-        &mut self,
-        request: skein_lib::Token,
-        token: skein_lib::Token,
-        answer: crate::Answered,
-        out: &mut Queue<Request>,
-    ) {
-        self.connect.answer(request, token, answer, out);
     }
 }
 /// Filing and moves retain each goal once in member order (domain/red-findings.md, 3).
@@ -492,6 +563,7 @@ fn blame_marks(row: &Finding, subjects: &mut Map<u64, ()>, part_tasks: &mut Map<
 }
 
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
+    d.erase_project_escalations(project, out);
     let mut numbers = List::with_capacity(d.finding_rows().len());
     for (_, row) in d.findings(project) {
         numbers.push(row.number).expect("bounded findings");
@@ -507,4 +579,13 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
         d.findings = None;
     }
     mark_findings(project, out);
+}
+
+pub(crate) fn areas_bytes(revision: &crate::DotTemperRevision) -> Option<&[u8]> {
+    for file in &revision.files {
+        if file.path.as_ref() == temper_protocol_temper_dir::AREAS_TOML {
+            return Some(&file.bytes);
+        }
+    }
+    None
 }

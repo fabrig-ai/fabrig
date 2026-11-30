@@ -138,6 +138,7 @@ pub(crate) fn waited_for_to_record(
 ) -> Result<w::WaitedFor, w::Problem> {
     use jig_domain_core_vocabulary::people::EntryKind;
     match value {
+        EntryKind::Words { .. } => Ok(w::WaitedFor::Words),
         EntryKind::Question { .. } => Ok(w::WaitedFor::Question),
         EntryKind::Proposal { .. } => Ok(w::WaitedFor::Proposal),
         EntryKind::Escalation { .. } => Ok(w::WaitedFor::Escalation),

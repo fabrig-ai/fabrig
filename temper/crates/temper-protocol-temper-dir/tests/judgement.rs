@@ -8,14 +8,20 @@
 
 extern crate alloc;
 
+#[path = "judgement/areas.rs"]
+mod areas;
+#[path = "judgement/ci_tree.rs"]
+mod ci_tree;
 mod support;
 
 use skein_forge::api::{EntryKind, Error};
 use skein_lib::Writer;
 use std::path::Path;
 use support::*;
+use temper_engine_domain_room::{Measure, WAKES, Wake, WakeRoom};
 use temper_protocol_temper_dir::{
-    CharterRoom, DeploymentCharters, Fault, Home, Reading, Touch, Unread, Verdict, touched,
+    CharterRoom, DeploymentCharters, Fault, Home, Reading, Signers, Touch, Unread, Verdict, Workflows, judge_files,
+    touched,
 };
 
 const GOOD_WAY: &[u8] = b"headline = 'A way'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n";
@@ -30,13 +36,24 @@ const UNKNOWN_FRONT_KEY: &str =
 const IMPLEMENTER_WORDS: u64 = 52_000;
 const BAD_NAME: &str = "is no name: 1 to 32 lowercase letters, digits and `-`, from a letter";
 const CHARTER: &str = ".temper/charters/pair.md";
+const CI: &str = ".temper/ci.toml";
 
 fn deployment() -> DeploymentCharters {
     DeploymentCharters {
         reviewer: None,
         offered: Box::new([
-            CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
-            CharterRoom { name: b"reviewer".as_slice().into(), bytes: Some(1024), parts: 1 },
+            CharterRoom {
+                name: b"implementer".as_slice().into(),
+                bytes: Some(IMPLEMENTER_WORDS),
+                parts: 8,
+                wakes: WakeRoom::UNBOUNDED,
+            },
+            CharterRoom {
+                name: b"reviewer".as_slice().into(),
+                bytes: Some(1024),
+                parts: 1,
+                wakes: WakeRoom::UNBOUNDED,
+            },
         ]),
         limit: 32,
     }
@@ -246,11 +263,98 @@ fn faults_name_the_entry_or_file_and_line() {
             Home::None => Home::None,
             Home::Elsewhere { name } => Home::Elsewhere { name: name.clone() },
         };
-        let verdict = reading.judge(home, &deployment());
+        let verdict = reading.judge(home, &deployment(), &Signers::Owners);
         let expected_fault = Fault { path: path.as_bytes().into(), line: *line, why: why.as_bytes().into() };
         assert_eq!(verdict.faults.as_ref(), [expected_fault], "{path}: {why}");
         assert_eq!(verdict.more, 0);
     }
+}
+
+#[test]
+fn a_non_home_ci_file_at_the_bound_is_not_method() {
+    let body = ci_comment(0);
+    let (reading, paths) = tree(&[At::File(CI, &body)]).read(FILE_BYTES);
+    let verdict =
+        reading.judge(Home::Elsewhere { name: b"org/home".as_slice().into() }, &deployment(), &Signers::Owners);
+    assert_eq!(verdict, Verdict { method: false, ci: true, faults: Box::new([]), more: 0 });
+    assert_eq!(paths, [ROOT, CI, ".forgejo/workflows", ".github/workflows"]);
+    assert_eq!(reading.ci(), Some(body.as_slice()));
+    assert!(reading.method_files().is_empty());
+}
+
+#[test]
+fn only_a_tree_with_ci_requires_an_owner_who_can_sign() {
+    let (with_ci, _) = tree(&[At::File(CI, b"format = 1\n")]).read(FILE_BYTES);
+    let (without_ci, _) = tree(&[]).read(FILE_BYTES);
+    let deployment = deployment();
+    let no_ci = without_ci.judge(Home::None, &deployment, &Signers::Owners);
+    for (signers, faults) in [
+        (Signers::Owners, &[][..]),
+        (
+            Signers::Playground,
+            &[
+                ".temper/ci.toml: the playground's forge has no accounts, so no owner can sign a change of it; its gates and tiers stay the project's settings",
+            ][..],
+        ),
+        (
+            Signers::NoOwner(b"forge.example".as_slice().into()),
+            &[
+                ".temper/ci.toml: no owner of the project has an account on forge forge.example, so no owner can sign a change of it; its gates and tiers stay the project's settings",
+            ][..],
+        ),
+    ] {
+        let verdict = with_ci.judge(Home::None, &deployment, &signers);
+        assert!(verdict.ci && !verdict.method);
+        assert_eq!(verdict.faults.iter().map(shown).collect::<Vec<_>>(), faults);
+        assert_eq!(without_ci.judge(Home::None, &deployment, &signers), no_ci);
+    }
+}
+
+#[test]
+fn ci_of_the_wrong_entry_kind_is_present_but_not_read() {
+    for (kind, words) in [(EntryKind::Directory, "a directory"), (EntryKind::Link, "a symbolic link")] {
+        let (reading, paths) = tree(&[At::Entry(CI, kind)]).read(FILE_BYTES);
+        let verdict = reading.judge(Home::None, &deployment(), &Signers::Owners);
+        let why = format!("{words}; temper reads a regular file here");
+        let faults =
+            Box::new([Fault { path: CI.as_bytes().into(), line: 0, why: why.into_bytes().into_boxed_slice() }]);
+        assert_eq!(verdict, Verdict { method: false, ci: true, faults, more: 0 });
+        assert_eq!(paths, [ROOT]);
+        assert_eq!(reading.ci(), None);
+    }
+}
+
+#[test]
+fn ci_form_faults_join_file_faults_in_path_order() {
+    let (reading, _) = tree(&[
+        At::Listing(CHARTERS),
+        At::File(CHARTER, b"+++\nformat = 0\n+++\n"),
+        At::File(CI, b"unknown = true\n\nformat = 0\n"),
+        At::File(OFFERS, b"format = 0\n"),
+    ])
+    .read(FILE_BYTES);
+    let verdict = reading.judge(Home::Here, &deployment(), &Signers::Owners);
+    let faults = Box::new([(CHARTER, 2), (CI, 3), (OFFERS, 1)].map(|(path, line)| Fault {
+        path: path.as_bytes().into(),
+        line,
+        why: BAD_FORMAT.as_bytes().into(),
+    }));
+    assert_eq!(verdict, Verdict { method: true, ci: true, faults, more: 0 });
+}
+
+#[test]
+fn a_ci_file_past_the_byte_bound_is_cut() {
+    let (reading, _) = tree(&[At::File(CI, &ci_comment(1))]).read(FILE_BYTES);
+    let verdict = reading.judge(Home::Here, &deployment(), &Signers::Owners);
+    let faults = Box::new([Fault { path: CI.as_bytes().into(), line: 0, why: CUT.as_bytes().into() }]);
+    assert_eq!(verdict, Verdict { method: false, ci: true, faults, more: 0 });
+    assert_eq!(reading.ci(), None);
+}
+
+fn ci_comment(past: usize) -> Vec<u8> {
+    // A whole comment at the bound, or that many bytes past it.
+    let bytes = usize::try_from(FILE_BYTES).expect("file limit fits usize");
+    vec![b'#'; bytes.checked_add(past).expect("bounded fixture")]
 }
 
 #[test]
@@ -290,7 +394,7 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
     ];
     for &(body, line, why) in cases {
         let (reading, _) = tree(&[At::Listing(CHARTERS), At::File(CAREFUL, body)]).read(FILE_BYTES);
-        let verdict = reading.judge(Home::Here, &deployment);
+        let verdict = reading.judge(Home::Here, &deployment, &Signers::Owners);
         assert_eq!(
             verdict.faults.as_ref(),
             &[Fault { path: CAREFUL.as_bytes().into(), line, why: why.as_bytes().into() }]
@@ -310,7 +414,10 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
         At::File(REVIEWER, b"+++\nsettings = 'reviewer'\nformat = 1\n+++\n## part, on: first, result\nOne\n"),
     ])
     .read(FILE_BYTES);
-    assert_eq!(at.judge(Home::Here, &deployment), Verdict { method: true, faults: Box::new([]), more: 0 });
+    assert_eq!(
+        at.judge(Home::Here, &deployment, &Signers::Owners),
+        Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
+    );
     let (reading, _) = tree(&[
         At::Listing(CHARTERS),
         At::File(REVIEWER, reviewers_parts),
@@ -318,7 +425,7 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
         At::File(CAREFUL, b"+++\nsettings = 'careful-impl'\n+++\n"),
     ])
     .read(FILE_BYTES);
-    let verdict = reading.judge(Home::None, &deployment);
+    let verdict = reading.judge(Home::None, &deployment, &Signers::Owners);
     assert_eq!(verdict.more, 0);
     let part_words = 2_usize.checked_mul(size_of::<jig_domain_core_vocabulary::CharterPart>() + 2 + 3).unwrap();
     assert_eq!(
@@ -326,10 +433,10 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
         [
             format!("{CAREFUL}:2: `settings` names `careful-impl`, which this deployment's settings don't offer"),
             format!(
-                "{IMPLEMENTER}: its words take 52,001 bytes and 0 parts; charter `implementer` leaves them 52,000 bytes and 8 parts"
+                "{IMPLEMENTER}: its words take 52,001 bytes and 0 parts on every wake, as jig counts a run's; charter `implementer` leaves them 52,000 bytes and 8 parts"
             ),
             format!(
-                "{REVIEWER}: its words take {part_words} bytes and 2 parts; charter `reviewer` leaves them 1,024 bytes and 1 parts"
+                "{REVIEWER}: its words take {part_words} bytes and 2 parts on every wake, as jig counts a run's; charter `reviewer` leaves them 1,024 bytes and 1 parts"
             ),
             ".temper/charters/: 3 charters; this deployment's tasks hold at most 2".to_owned(),
             ".temper/charters: a project's ways live in its home repository, and it has none".to_owned(),
@@ -337,11 +444,86 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
     );
 }
 
+fn charter_room(whole: u64, first: u64, later: u64) -> CharterRoom {
+    CharterRoom {
+        name: b"goal".as_slice().into(),
+        bytes: Some(whole),
+        parts: 8,
+        wakes: [
+            WakeRoom { wake: Wake::First, bytes: Some(first), measure: Measure::Owned },
+            WakeRoom { wake: Wake::Later, bytes: Some(later), measure: Measure::Encoded },
+        ],
+    }
+}
+
+const GOAL: &str = ".temper/charters/goal.md";
+
+#[test]
+fn charter_words_are_judged_whole_then_on_each_wake() {
+    const WHOLE: usize = 60_112;
+    let mut room = charter_room(65_536, 25_081, 25_081);
+    let disjoint =
+        format!("## part, on: first\n{}\n## part, on: nothing_awaited\n{}", "a".repeat(14_000), "b".repeat(14_000));
+    let overlap = format!("{disjoint}\n## part, on: words, first\n{}", "c".repeat(13_574));
+    let judge = |file: &str, room| {
+        let tree = tree(&[At::Listing(CHARTERS), At::File(GOAL, file.as_bytes())]);
+        let read = tree.read(FILE_BYTES).0;
+        let verdict = read.judge(
+            Home::Here,
+            &DeploymentCharters { reviewer: None, offered: Box::new([room]), limit: 1 },
+            &Signers::Owners,
+        );
+        assert_eq!(verdict.more, 0);
+        verdict.faults.iter().map(shown).collect::<Vec<_>>()
+    };
+    assert_eq!(judge(&disjoint, charter_room(65_536, 25_081, 25_081)), Vec::<String>::new());
+    assert_eq!(
+        judge(&overlap, charter_room(65_536, 25_081, 25_081)),
+        [
+            ".temper/charters/goal.md: on a first wake its words take 27,578 bytes owned; charter `goal` leaves them 25,081",
+        ]
+    );
+    assert_eq!(
+        judge(&overlap, charter_room(65_536, 27_578, 25_081)),
+        [
+            ".temper/charters/goal.md: on a later wake its words take 27,578 bytes encoded; charter `goal` leaves them 25,081",
+        ]
+    );
+    room.wakes[0].bytes = None;
+    assert_eq!(
+        judge("", room),
+        [".temper/charters/goal.md: on a first wake its words take 0 bytes owned; charter `goal` leaves them 0"]
+    );
+
+    // Stay within the file's read bound; jig also charges each part's allocation.
+    let overhead = 3 * (size_of::<jig_domain_core_vocabulary::CharterPart>() + 2);
+    let whole = format!("{}\n{overlap}", "x".repeat(WHOLE - overhead - 14_000 - 14_000 - 13_574));
+    let mut room = charter_room(IMPLEMENTER_WORDS, 25_081, 25_081);
+    room.name = b"implementer".as_slice().into();
+    let path = ".temper/charters/implementer.md";
+    let (read, _) = tree(&[At::Listing(CHARTERS), At::File(path, whole.as_bytes())]).read(FILE_BYTES);
+    let verdict = read.judge(
+        Home::Here,
+        &DeploymentCharters { reviewer: None, offered: Box::new([room]), limit: 1 },
+        &Signers::Owners,
+    );
+    assert_eq!(
+        verdict.faults.iter().map(shown).collect::<Vec<_>>(),
+        [
+            ".temper/charters/implementer.md: its words take 60,112 bytes and 3 parts on every wake, as jig counts a run's; charter `implementer` leaves them 52,000 bytes and 8 parts",
+        ]
+    );
+    assert_eq!(verdict.more, 0);
+}
+
 #[test]
 fn accepts_pre_merge_hook_times_in_format_one() {
     const CONFIG_WITH_PRE_MERGE: &[u8] = b"format = 1\n[pre-merge]\ntimeout_seconds = 300\n";
     let (reading, _) = tree(&[At::Listing(HOOKS), At::File(CONFIG, CONFIG_WITH_PRE_MERGE)]).read(FILE_BYTES);
-    assert_eq!(reading.judge(Home::Here, &deployment()), Verdict { method: false, faults: Box::new([]), more: 0 });
+    assert_eq!(
+        reading.judge(Home::Here, &deployment(), &Signers::Owners),
+        Verdict { method: false, ci: false, faults: Box::new([]), more: 0 }
+    );
 }
 
 #[test]
@@ -359,7 +541,7 @@ fn method_means_any_listed_method_entry_not_hooks() {
     ];
     for (parts, method) in cases {
         let (reading, _) = tree(parts).read(FILE_BYTES);
-        let verdict = reading.judge(Home::Here, &deployment());
+        let verdict = reading.judge(Home::Here, &deployment(), &Signers::Owners);
         assert_eq!(verdict.method, *method);
         if !method {
             assert!(verdict.faults.is_empty() && verdict.more == 0, "{verdict:?}");
@@ -385,7 +567,7 @@ fn reading_requests_sorted_listings_then_sorted_regular_files() {
         Entry(".temper/ignored", EntryKind::Directory),
     ]);
     for budget in [HOOK_BYTES / 2, ANSWER_BUDGET, FILE_BYTES + 1] {
-        let mut reading = Reading::new(HEAD, budget);
+        let mut reading = Reading::new(HEAD, budget, Workflows::Forgejo);
         for (path, limit) in [
             (ROOT, FILE_BYTES),
             (CHARTERS, FILE_BYTES),
@@ -420,7 +602,7 @@ fn reading_requests_sorted_listings_then_sorted_regular_files() {
 #[test]
 fn wrong_answer_does_not_advance_the_pending_read() {
     const OTHER_HEAD: [u8; 32] = [0x37; 32];
-    let mut reading = Reading::new(HEAD, FILE_BYTES);
+    let mut reading = Reading::new(HEAD, FILE_BYTES, Workflows::Forgejo);
     let initial = reading.next();
     for response in [
         Ok(directory(OTHER_HEAD, ROOT, &[], false)),
@@ -458,7 +640,8 @@ fn exact_file_count_holds_and_next_does_not_overread() {
         let (reading, paths) = tree.read(FILE_BYTES);
         assert_eq!(paths.len(), MAX_FILES + 2, "64 files and two listings");
         assert_eq!(paths.last().expect("last requested file"), ".temper/ways/way-63.toml");
-        let faults: Vec<_> = reading.judge(Home::Here, &deployment()).faults.iter().map(shown).collect();
+        let faults: Vec<_> =
+            reading.judge(Home::Here, &deployment(), &Signers::Owners).faults.iter().map(shown).collect();
         assert_eq!(faults, expected);
     }
 }
@@ -494,6 +677,7 @@ fn total_bytes_hold_at_the_bound_but_not_past() {
                 name: name.into_bytes().into(),
                 bytes: Some(skein_lib::len_u64(FULL_FILE)),
                 parts: 0,
+                wakes: WakeRoom::UNBOUNDED,
             })
             .collect();
         let deployment = DeploymentCharters {
@@ -501,7 +685,8 @@ fn total_bytes_hold_at_the_bound_but_not_past() {
             offered,
             limit: u32::try_from(MAX_FILES).expect("fixture file count"),
         };
-        let faults: Vec<_> = reading.judge(Home::Here, &deployment).faults.iter().map(shown).collect();
+        let faults: Vec<_> =
+            reading.judge(Home::Here, &deployment, &Signers::Owners).faults.iter().map(shown).collect();
         assert_eq!(faults, expected);
     }
 }
@@ -519,7 +704,7 @@ fn first_sixteen_faults_are_kept_in_judgement_order() {
         tree.file(&format!("{CHARTERS}/a-{index}.md"), b"+++\nformat = 0\n+++\n");
     }
     let (reading, _) = tree.read(FILE_BYTES);
-    let verdict = reading.judge(Home::None, &deployment());
+    let verdict = reading.judge(Home::None, &deployment(), &Signers::Owners);
     let expected: Vec<_> = (0..NAME_FAULTS)
         .map(|i| format!("{WAYS}/Not-{i:02}.toml: `Not-{i:02}` {BAD_NAME}"))
         .chain((0..MAX_FAULTS - NAME_FAULTS).map(|i| format!("{CHARTERS}/a-{i}.md:2: {BAD_FORMAT}")))
@@ -536,7 +721,7 @@ fn faults_within_offers_follow_lines_then_home_is_last() {
         File(OFFERS, b"unknown = true\noffer = [\n  \"pair\",\n  \"Wrong\",\n]\n[default]\nchange = \"x\"\n"),
     ])
     .read(FILE_BYTES);
-    let verdict = reading.judge(Home::None, &deployment());
+    let verdict = reading.judge(Home::None, &deployment(), &Signers::Owners);
     assert_eq!(
         verdict.faults.iter().map(shown).collect::<Vec<_>>(),
         [
@@ -554,6 +739,7 @@ fn faults_within_offers_follow_lines_then_home_is_last() {
 fn touched_uses_paths_and_the_comparisons_completeness() {
     for (paths, whole, want) in [
         (&[CONFIG, OFFERS][..], false, Touch::Method),
+        (&[OFFERS, CI][..], false, Touch::Ci),
         (&[PAIR][..], true, Touch::Method),
         (&[CHARTER][..], false, Touch::Method),
         (&[CONFIG][..], true, Touch::Temper),
@@ -591,13 +777,28 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
     let deployment = DeploymentCharters {
         reviewer: None,
         offered: Box::new([
-            CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
-            CharterRoom { name: b"chat".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
-            CharterRoom { name: b"pair".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
+            CharterRoom {
+                name: b"implementer".as_slice().into(),
+                bytes: Some(IMPLEMENTER_WORDS),
+                parts: 8,
+                wakes: WakeRoom::UNBOUNDED,
+            },
+            CharterRoom {
+                name: b"chat".as_slice().into(),
+                bytes: Some(IMPLEMENTER_WORDS),
+                parts: 8,
+                wakes: WakeRoom::UNBOUNDED,
+            },
+            CharterRoom {
+                name: b"pair".as_slice().into(),
+                bytes: Some(IMPLEMENTER_WORDS),
+                parts: 8,
+                wakes: WakeRoom::UNBOUNDED,
+            },
         ]),
         limit: 32,
     };
-    let judged = reading.judge(Home::Here, &deployment);
+    let judged = reading.judge(Home::Here, &deployment, &Signers::Owners);
     assert!(judged.method);
     assert_eq!(judged.more, 0);
     assert_eq!(
@@ -611,6 +812,37 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
             ".temper/ways/pair.toml:8: `offers`: a chat's exits are the ways `offer` names that have `takes`"
         ]
     );
+}
+
+#[test]
+fn retained_files_and_forge_read_give_the_same_judgement() {
+    let deployment = deployment();
+    for (settings, expected) in [
+        ("implementer", None),
+        (
+            "retired",
+            Some(
+                ".temper/charters/pair.md:2: `settings` names `retired`, which this deployment's settings don't offer",
+            ),
+        ),
+    ] {
+        let charter = format!("+++\nsettings = '{settings}'\n+++\nRead the brief.\n");
+        let files =
+            [(PAIR.as_bytes(), GOOD_WAY), (OFFERS.as_bytes(), GOOD_OFFERS), (CHARTER.as_bytes(), charter.as_bytes())];
+        let (reading, _) = tree(&[
+            At::Listing(CHARTERS),
+            At::Listing(WAYS),
+            At::File(PAIR, GOOD_WAY),
+            At::File(OFFERS, GOOD_OFFERS),
+            At::File(CHARTER, charter.as_bytes()),
+        ])
+        .read(FILE_BYTES);
+        let verdict = judge_files(&files, &deployment, &[]);
+        assert_eq!(verdict, reading.judge(Home::Here, &deployment, &Signers::Owners));
+        assert!(verdict.method);
+        assert_eq!(verdict.more, 0);
+        assert_eq!(verdict.faults.iter().map(shown).collect::<Vec<_>>(), expected.into_iter().collect::<Vec<_>>());
+    }
 }
 
 #[path = "ways/mod.rs"]
@@ -629,6 +861,48 @@ mod fuzzy {
     fn pick<T: Copy>(rng: &mut Rng, items: &[T]) -> T {
         let count = u64::try_from(items.len()).expect("small fixture table");
         items[usize::try_from(rng.below(count)).expect("index in fixture table")]
+    }
+
+    #[test]
+    fn area_values_round_trip_without_their_source_lines() {
+        use temper_protocol_temper_dir::{AreasFile, FileArea, read_areas, write_areas};
+
+        const CODEPOINTS: u64 = 0x11_0000;
+        const MAX_AREAS: u64 = 16;
+        const MAX_NAME_BYTES: u64 = 32;
+        const MAX_WORD_BYTES: u64 = 480;
+        for seed in 0..SEEDS {
+            let mut rng = Rng::new(seed);
+            let count = rng.below(MAX_AREAS + 1);
+            let mut areas = Vec::new();
+            for index in (0..count).rev() {
+                // The final base-16 digit makes each name unique without sorting the areas.
+                let mut name = String::from(pick(&mut rng, &["a", "d", "x"]));
+                for _ in 0..rng.below(MAX_NAME_BYTES - 1) {
+                    name.push(pick(&mut rng, &['a', 'z', '5', '-']));
+                }
+                write!(name, "{index:x}").expect("append the area's digit");
+                let length = usize::try_from(1 + rng.below(MAX_WORD_BYTES)).expect("bounded word length");
+                let mut words = String::new();
+                while words.len() < length {
+                    let point = u32::try_from(rng.below(CODEPOINTS)).expect("Unicode code point");
+                    let character = char::from_u32(point).filter(|c| !c.is_control());
+                    if let Some(character) = character.filter(|c| c.len_utf8() <= length - words.len()) {
+                        words.push(character);
+                    } else {
+                        words.push(pick(&mut rng, &['"', '\\', 'x', ' ']));
+                    }
+                }
+                areas.push(FileArea { name: name.into_bytes().into(), words: words.into_bytes().into(), line: 0 });
+            }
+            let file = AreasFile { areas: areas.into() };
+            let read = read_areas(&write_areas(&file)).unwrap_or_else(|faults| panic!("seed {seed}: {faults:?}"));
+            assert_eq!(read.areas.len(), file.areas.len(), "seed {seed}");
+            for (actual, expected) in read.areas.iter().zip(&file.areas) {
+                assert_eq!(actual.name, expected.name, "seed {seed}");
+                assert_eq!(actual.words, expected.words, "seed {seed}");
+            }
+        }
     }
 
     fn random_tree(seed: u64) -> Tree {
@@ -660,6 +934,23 @@ mod fuzzy {
             tree.file(OFFERS, &random_body(&mut rng));
         }
         tree
+    }
+
+    fn regular_files(seed: u64) -> Vec<(String, Vec<u8>)> {
+        let mut rng = Rng::new(seed);
+        let mut files = Vec::new();
+        for (directory, suffix) in [(CHARTERS, "md"), (WAYS, "toml")] {
+            for index in 0..rng.below(6) {
+                let name = pick(&mut rng, NAMES);
+                let suffix = if rng.chance(900) { suffix } else { "txt" };
+                let body = if directory == CHARTERS { charter_body(&mut rng) } else { random_body(&mut rng) };
+                files.push((format!("{directory}/{name}-{index}.{suffix}"), body));
+            }
+        }
+        if rng.chance(500) {
+            files.push((OFFERS.to_owned(), random_body(&mut rng)));
+        }
+        files
     }
 
     fn random_body(rng: &mut Rng) -> Vec<u8> {
@@ -711,6 +1002,11 @@ mod fuzzy {
                     name: name.as_bytes().into(),
                     bytes,
                     parts: u32::try_from(rng.below(5)).unwrap(),
+                    wakes: WAKES.map(|wake| WakeRoom {
+                        wake,
+                        bytes: rng.chance(900).then(|| rng.below(200)),
+                        measure: pick(&mut rng, &[Measure::Owned, Measure::Encoded, Measure::Rendered]),
+                    }),
                 });
             }
         }
@@ -727,15 +1023,87 @@ mod fuzzy {
             let (reading, reads) = random_tree(seed).read(FILE_BYTES);
             let (again, read_again) = random_tree(seed).read(FILE_BYTES);
             let deployment = random_deployment(seed);
-            let verdict = reading.judge(Home::None, &deployment);
+            let verdict = reading.judge(Home::None, &deployment, &Signers::Owners);
             assert_eq!(reads, read_again, "seed {seed}");
-            assert_eq!(verdict, reading.judge(Home::None, &deployment), "seed {seed}: judgement changed");
-            assert_eq!(verdict, again.judge(Home::None, &random_deployment(seed)), "seed {seed}: tree did not replay");
+            assert_eq!(
+                verdict,
+                reading.judge(Home::None, &deployment, &Signers::Owners),
+                "seed {seed}: judgement changed"
+            );
+            assert_eq!(
+                verdict,
+                again.judge(Home::None, &random_deployment(seed), &Signers::Owners),
+                "seed {seed}: tree did not replay"
+            );
             assert!(verdict.faults.len() <= MAX_FAULTS, "seed {seed}: too many faults");
             assert!(reads.len() <= MAX_FILES + 4, "seed {seed}: too many reads");
             let files = reading.method_files();
             let retained: usize = files.iter().map(|file| file.bytes.len()).sum();
             assert!(retained <= MAX_TOTAL, "seed {seed}: retained too many bytes");
+
+            let files = regular_files(seed);
+            let mut regular = Tree::default();
+            for dir in [CHARTERS, WAYS] {
+                if files.iter().any(|(path, _)| path.starts_with(dir) && path != OFFERS) {
+                    regular.dir(dir);
+                }
+            }
+            for (path, body) in &files {
+                regular.file(path, body);
+            }
+            let (regular, _) = regular.read(FILE_BYTES);
+            let files: Vec<_> = files.iter().rev().map(|(path, body)| (path.as_bytes(), body.as_slice())).collect();
+            assert_eq!(
+                judge_files(&files, &deployment, &[]),
+                regular.judge(Home::Here, &deployment, &Signers::Owners),
+                "seed {seed}"
+            );
+        }
+    }
+
+    #[test]
+    fn charter_room_admits_each_exact_bound_and_refuses_a_byte_past_it() {
+        for seed in 0..SEEDS {
+            let mut rng = Rng::new(seed);
+            let words = |n: u64| "x".repeat(usize::try_from(n).unwrap());
+            // Positive instructions let each failing case be exactly one byte over.
+            let instructions = 1 + rng.below(150);
+            let mut file = words(instructions);
+            let mut wake_bytes = [instructions; 2];
+            let mut whole = instructions;
+            for (heading, first, later) in
+                [("first", true, false), ("nothing_awaited", false, true), ("words, news", true, true)]
+            {
+                // Draw both the selected kinds and the lengths, including an empty part.
+                if !rng.chance(750) {
+                    continue;
+                }
+                let bytes = rng.below(BODY_BYTES);
+                write!(file, "\n## part, on: {heading}\n{}", words(bytes)).unwrap();
+                let joined = bytes + 2;
+                whole += joined + u64::try_from(size_of::<jig_domain_core_vocabulary::CharterPart>()).unwrap();
+                wake_bytes[0] += u64::from(first) * joined;
+                wake_bytes[1] += u64::from(later) * joined;
+            }
+            let [first, later] = wake_bytes;
+            let (read, _) = tree(&[At::Listing(CHARTERS), At::File(GOAL, file.as_bytes())]).read(FILE_BYTES);
+            for (whole, first, later, fault_start) in [
+                (whole, first, later, None),
+                (whole - 1, first, later, Some(b"its words take ".as_slice())),
+                (whole, first - 1, later, Some(b"on a first wake ".as_slice())),
+                (whole, first, later - 1, Some(b"on a later wake ".as_slice())),
+            ] {
+                let room = charter_room(whole, first, later);
+                let deployment = DeploymentCharters { reviewer: None, offered: Box::new([room]), limit: 1 };
+                let verdict = read.judge(Home::Here, &deployment, &Signers::Owners);
+                assert_eq!(verdict.more, 0, "seed {seed}");
+                if let Some(prefix) = fault_start {
+                    let [fault] = verdict.faults.as_ref() else { panic!("seed {seed}: {verdict:?}") };
+                    assert!(fault.why.starts_with(prefix), "seed {seed}: {verdict:?}");
+                } else {
+                    assert!(verdict.faults.is_empty(), "seed {seed}: {verdict:?}");
+                }
+            }
         }
     }
 
@@ -757,8 +1125,8 @@ mod fuzzy {
             let (good, _) = good_tree_with_way(seed, EntryKind::File);
             let (reading, _) = good.read(FILE_BYTES);
             assert_eq!(
-                reading.judge(Home::Here, &deployment()),
-                Verdict { method: true, faults: Box::new([]), more: 0 }
+                reading.judge(Home::Here, &deployment(), &Signers::Owners),
+                Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
             );
 
             let (kind, why) = pick(
@@ -771,7 +1139,7 @@ mod fuzzy {
             );
             let (bad, path) = good_tree_with_way(seed, kind);
             let (reading, _) = bad.read(FILE_BYTES);
-            let verdict = reading.judge(Home::Here, &deployment());
+            let verdict = reading.judge(Home::Here, &deployment(), &Signers::Owners);
             assert_eq!(verdict.faults.iter().map(shown).collect::<Vec<_>>(), [format!("{path}: {why}")], "seed {seed}");
             assert_eq!(verdict.more, 0);
         }
@@ -812,11 +1180,11 @@ mod fuzzy {
             );
             let deployment = deployment();
             let (before, _) = ways::project(format!("{base}{good}\n").as_bytes()).read(FILE_BYTES);
-            let verdict = before.judge(Home::Here, &deployment);
-            assert_eq!(verdict, Verdict { method: true, faults: Box::new([]), more: 0 }, "seed {seed}");
-            assert_eq!(verdict, before.judge(Home::Here, &deployment), "seed {seed}");
+            let verdict = before.judge(Home::Here, &deployment, &Signers::Owners);
+            assert_eq!(verdict, Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }, "seed {seed}");
+            assert_eq!(verdict, before.judge(Home::Here, &deployment, &Signers::Owners), "seed {seed}");
             let (after, _) = ways::project(format!("{base}{changed}\n").as_bytes()).read(FILE_BYTES);
-            let verdict = after.judge(Home::Here, &deployment);
+            let verdict = after.judge(Home::Here, &deployment, &Signers::Owners);
             assert_eq!(
                 verdict.faults.iter().map(shown).collect::<Vec<_>>(),
                 [format!(".temper/ways/fast.toml:6: {why}")],
@@ -835,9 +1203,9 @@ mod fuzzy {
             let body: Vec<_> = (0..len).map(|_| rng.next_u64().to_le_bytes()[0]).collect();
             let (reading, _) = ways::project(&body).read(FILE_BYTES);
             let deployment = deployment();
-            let judged = reading.judge(Home::Here, &deployment);
+            let judged = reading.judge(Home::Here, &deployment, &Signers::Owners);
             assert!(judged.faults.len() <= MAX_FAULTS, "seed {seed}");
-            assert_eq!(judged, reading.judge(Home::Here, &deployment), "seed {seed}");
+            assert_eq!(judged, reading.judge(Home::Here, &deployment, &Signers::Owners), "seed {seed}");
         }
         // A valid TOML file with many unknown keys exercises the bounded semantic pass too.
         let mut source = ways::BASE.to_owned();
@@ -845,7 +1213,7 @@ mod fuzzy {
             writeln!(&mut source, "unknown-{i} = 0").expect("writing into memory");
         }
         let (reading, _) = ways::project(source.as_bytes()).read(FILE_BYTES);
-        let judged = reading.judge(Home::Here, &deployment());
+        let judged = reading.judge(Home::Here, &deployment(), &Signers::Owners);
         assert_eq!(judged.faults.len(), MAX_FAULTS);
         assert_eq!(judged.more, 8);
         assert_eq!(judged.faults[0].why.as_ref(), b"unknown key `unknown-0`");
@@ -925,14 +1293,18 @@ mod fuzzy {
                 (land.as_str(), None, take_member),
             ] {
                 let (reading, _) = project_with_defaults(way, defaults).read(FILE_BYTES);
-                let judged = reading.judge(Home::Here, &deployment);
-                assert_eq!(judged, Verdict { method: true, faults: Box::new([]), more: 0 }, "seed {seed}: original");
-                assert_eq!(judged, reading.judge(Home::Here, &deployment), "seed {seed}: replay");
+                let judged = reading.judge(Home::Here, &deployment, &Signers::Owners);
+                assert_eq!(
+                    judged,
+                    Verdict { method: true, ci: false, faults: Box::new([]), more: 0 },
+                    "seed {seed}: original"
+                );
+                assert_eq!(judged, reading.judge(Home::Here, &deployment, &Signers::Owners), "seed {seed}: replay");
 
                 let changed = way.replace(from, to);
                 let changed_defaults = defaults.map(|text| text.replace(from, to));
                 let (reading, _) = project_with_defaults(&changed, changed_defaults.as_deref()).read(FILE_BYTES);
-                let judged = reading.judge(Home::Here, &deployment);
+                let judged = reading.judge(Home::Here, &deployment, &Signers::Owners);
                 assert_eq!(judged.faults.len(), 1, "seed {seed}: {judged:?}");
                 assert_eq!(
                     (judged.faults[0].line, judged.faults[0].why.as_ref()),

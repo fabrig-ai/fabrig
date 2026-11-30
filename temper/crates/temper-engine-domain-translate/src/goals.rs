@@ -77,7 +77,13 @@ pub fn repair_goal_spec(
     Ok(tasks::Spec { job: None, asks: false, words, parameters: Box::new([]), inputs: Box::new([]) })
 }
 
-pub fn stamp_repair(writes: &mut [forge::FindingWrite], goal: u64, wall: skein_lib::Wall, deadline_ms: u64) {
+pub fn stamp_repair(
+    writes: &mut [forge::FindingWrite],
+    goal: u64,
+    wall: skein_lib::Wall,
+    deadline_ms: u64,
+    answered: bool,
+) {
     let until = skein_lib::Wall::from_nanos(
         wall.as_nanos().saturating_add(skein_lib::Duration::from_millis(deadline_ms).as_nanos()),
     );
@@ -97,6 +103,7 @@ pub fn stamp_repair(writes: &mut [forge::FindingWrite], goal: u64, wall: skein_l
             failing,
             until: Some(until),
             judging: None,
+            answered,
         });
     }
 }

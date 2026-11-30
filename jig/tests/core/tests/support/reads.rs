@@ -288,6 +288,7 @@ pub fn result_and_reply_filters_page_their_own_retained_updates() {
                     documents::InboxObject::Reply { .. } => assert_eq!(group, reads::Group::Replies),
                     documents::InboxObject::Proposal { .. }
                     | documents::InboxObject::Escalation { .. }
+                    | documents::InboxObject::Words { .. }
                     | documents::InboxObject::Question { .. }
                     | documents::InboxObject::PersonTask => panic!("updates only"),
                 }

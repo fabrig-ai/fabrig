@@ -15,7 +15,7 @@ use crate::{
 
 use jig_client::contract as c;
 
-use skein_ui::{Builder, Role, Tree};
+use skein_ui::{Builder, Role, State, Tree};
 
 use temper_client_domain::{self as d, pages::needs::Need};
 
@@ -175,6 +175,7 @@ fn decided_rows_cut_task_and_milestone_titles_not_the_question() {
     let long = "abcd ".repeat(20).trim_end().to_owned();
     let cut = format!("{}…", vec!["abcd"; 16].join(" "));
     let row = d::pages::decided::DecisionLine {
+        goal: None,
         project: f::PROJECT,
         number: 1,
         task: 9,
@@ -639,6 +640,7 @@ fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingK
                     goal: None,
                     reason: None,
                     cleared: None,
+                    no_longer_run: None,
                 })
                 .collect::<Vec<_>>();
             let document = w::Findings {
@@ -648,6 +650,7 @@ fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingK
                 triager: None,
                 holder,
                 cut: false,
+                areas_from: None,
             };
             f::root_event(
                 &mut root,
@@ -821,7 +824,12 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
     use d::pages::{self, stop_asking::Act as Stop};
     use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
     let classes = Classes {
-        items: Box::new([Item { subject: Subject::Kind(Kind::Findings), words: Box::default(), class: Class::Ask }]),
+        items: Box::new([Item {
+            subject: Subject::Kind(Kind::Findings),
+            words: Box::default(),
+            class: Class::Ask,
+            act: None,
+        }]),
         sets: Box::default(),
     };
     let (mut root, _, watch) = f::needs::fixture_classes_role(
@@ -972,7 +980,12 @@ fn compact_lines_share_a_reason_but_leave_the_featured_card_and_different_line_t
     use d::pages::{self, findings::Need as N, stop_asking::Act as Stop};
     use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
     let classes = Classes {
-        items: Box::new([Item { subject: Subject::Kind(Kind::Findings), words: Box::default(), class: Class::Ask }]),
+        items: Box::new([Item {
+            subject: Subject::Kind(Kind::Findings),
+            words: Box::default(),
+            class: Class::Ask,
+            act: None,
+        }]),
         sets: Box::default(),
     };
     let (mut root, _, watch) = f::needs::fixture_classes_role(
@@ -1032,25 +1045,125 @@ fn compact_lines_share_a_reason_but_leave_the_featured_card_and_different_line_t
     );
 }
 
+fn line_backlog(line: &[skein_ui::Node]) -> &skein_ui::Node {
+    line.iter().find(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Backlog")).unwrap()
+}
+
 #[test]
 fn a_compact_finding_has_a_glyph_and_the_terminal_names_its_severity() {
-    use d::pages::findings::{Act as F, Need as N};
-    let root = finding_root(2);
+    use d::pages::{
+        Act,
+        findings::{Act as F, Need as N},
+    };
+    let mut root = finding_root(2);
     let cards = root.pages().needs().findings().cards();
+    let id = cards[1].id;
     let open = [N::Finding(cards[0]), N::Finding(cards[1])];
     let (tree, bindings) = draw_project_lines(&root, &open, &f::browser_words());
     let line = styled_nodes(&tree, look::HOME_LINE);
     assert!(line.iter().any(|node| node.styles.as_slice().contains(&look::SEVERITY_HIGH)));
+    assert!(!line.iter().any(|node| node.name.as_deref() == Some(b"Answer")));
+    let backlog = line_backlog(line);
+    assert!(backlog.styles.as_slice().contains(&look::ASK_QUIET));
+    assert!(!backlog.states.as_slice().contains(&State::Disabled));
     assert_eq!(
-        control(&tree, &bindings, "Answer"),
-        d::Action::Pages(d::pages::Act::Finding(F::Open { id: cards[1].id }))
+        bindings.decode(backlog.binding.unwrap().token, skein_ui::Act::Press),
+        Some(d::Action::Pages(Act::Finding(F::Backlog { id })))
     );
+    let detail = styled_nodes(&tree, look::HOME_LINE_DETAIL);
+    for name in [b"Hand on".as_slice(), b"Route to a goal", b"Drop with reason"] {
+        assert!(detail.iter().any(|node| node.role == Role::Button && node.name.as_deref() == Some(name)));
+    }
+    assert!(!detail.iter().any(|node| node.name.as_deref() == Some(b"Backlog")));
+    assert_eq!(line.iter().filter(|node| node.name.as_deref() == Some(b"Backlog")).count(), 1);
+
     let (tree, _) = draw_project_lines(&root, &open, &f::words());
     let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
     skein_ui_text::render(&tree, b"temper", None, &mut print);
     let text = core::str::from_utf8(print.text.as_slice()).unwrap();
-    assert!(text.lines().any(|line| line.starts_with("high · [") && line.ends_with("] T · 1 d")));
+    assert!(
+        text.lines()
+            .any(|line| line.starts_with("high · [") && line.contains("] T · 1 d [") && line.ends_with("] Backlog"))
+    );
     assert!(!text.contains("Answer"));
+
+    drop(cards);
+    for act in [F::Reason { id, words: b"Duplicate".as_slice().into() }, F::Drop { id }] {
+        f::root_event(&mut root, d::Event::Act { action: d::Action::Pages(Act::Finding(act)) });
+    }
+    let cards = root.pages().needs().findings().cards();
+    let (tree, _) = draw_project_lines(&root, &[N::Finding(cards[0]), N::Finding(cards[1])], &f::browser_words());
+    assert!(line_backlog(styled_nodes(&tree, look::HOME_LINE)).states.as_slice().contains(&State::Disabled));
+}
+
+fn draw_finding_home(root: &d::Domain) -> (Tree, Bindings) {
+    let mut b = Builder::new(&f::tree_limits());
+    let mut bindings = Bindings::new(256);
+    let limits = f::domain_limits();
+    let domain = limits.client.domain;
+    let mut accounts = crate::accounts::Bindings::new(domain.accounts, limits.row_uses, domain.rows);
+    crate::pages::home::main(
+        &mut b,
+        root,
+        &f::browser_words(),
+        &mut bindings,
+        &mut accounts,
+        f::groups::PROJECT,
+        &mut Times::new(f::groups::NOW),
+        domain.rows,
+        &crate::forge_sign_in::Forges::new(),
+    );
+    (b.finish(), bindings)
+}
+
+#[test]
+fn home_line_backlog_can_be_undone_or_sent() {
+    use d::pages::{
+        Act,
+        findings::{Act as F, Id},
+        needs,
+    };
+    use skein_lib::{Env, Queue, Time};
+    let rows = f::groups::bugs();
+    let mut root = f::groups::at(&[], &[], &rows[..2], false, d::Address::Home { project: f::groups::PROJECT });
+    let id = Id { project: f::groups::PROJECT, number: rows[1].number };
+    let backlog = d::Action::Pages(Act::Finding(F::Backlog { id }));
+    let undo = d::Action::Pages(Act::Needs(needs::Act::Undo { subject: needs::Subject::Finding(id) }));
+    let mut env = Env { now: Time::ZERO, wall: f::groups::NOW, limits: f::domain_limits() };
+    let mut out = Queue::uncapped();
+    for undone in [true, false] {
+        let (tree, bindings) = draw_finding_home(&root);
+        let line = line_backlog(styled_nodes(&tree, look::HOME_LINE));
+        let press = bindings.decode(line.binding.unwrap().token, skein_ui::Act::Press).unwrap();
+        assert_eq!(press, backlog);
+        d::step(&mut root, &env, d::Event::Act { action: press }, &mut out);
+        assert!(out.is_empty());
+
+        let (tree, bindings) = draw_finding_home(&root);
+        let needs = styled_nodes(&tree, look::HOME_NEEDS);
+        assert!(needs.iter().any(|node| node.name.as_deref() == Some("Needs you · 1".as_bytes())));
+        assert!(!needs.iter().any(|node| node.styles.as_slice().contains(&look::HOME_LINE)));
+        assert_eq!(text(styled_nodes(&tree, look::ANSWERED)), "A resolution ignores later files:Backlog");
+        assert_eq!(control(&tree, &bindings, "Undo"), undo);
+        if undone {
+            d::step(&mut root, &env, d::Event::Act { action: undo.clone() }, &mut out);
+            assert!(out.is_empty());
+            let (tree, _) = draw_finding_home(&root);
+            assert!(
+                styled_nodes(&tree, look::HOME_NEEDS)
+                    .iter()
+                    .any(|node| node.name.as_deref() == Some("Needs you · 2".as_bytes()))
+            );
+            assert!(!tree.nodes().iter().any(|node| node.styles.as_slice().contains(&look::ANSWERED)));
+        }
+    }
+    env.now = env.now.saturating_add(needs::HOLD);
+    d::fire(&mut root, &env, &mut out);
+    let _attempt = f::goal::sent_attempt(out);
+    let (tree, _) = draw_finding_home(&root);
+    let answered = styled_nodes(&tree, look::ANSWERED);
+    assert_eq!(text(answered), "A resolution ignores later files:Backlog");
+    assert!(!answered.iter().any(|node| node.name.as_deref() == Some(b"Undo")));
 }
 
 #[test]
@@ -1062,6 +1175,7 @@ fn plural_reason_words_cover_the_domains_reasons() {
             subject: temper_protocol_reaches::Subject::Kind(Kind::Tests),
             words: b"small repairs".as_slice().into(),
             class: Class::Ask,
+            act: None,
         }]),
         sets: Box::new([temper_protocol_reaches::PathSet {
             number: 1,

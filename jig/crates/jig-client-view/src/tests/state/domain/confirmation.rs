@@ -72,6 +72,8 @@ pub(in crate::tests) fn task() -> Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: chip(8),
         goal: None,
         priority: None,
@@ -634,6 +636,7 @@ pub(in crate::tests) fn reread(domain: &mut Fixture, body: Body, what: Read) {
 
         Body::PersonTask(document) => ReadValue::PersonTask(document),
         Body::Proposal(_)
+        | Body::Words(_)
         | Body::Question(_)
         | Body::Result(_)
         | Body::Ended(_)

@@ -62,11 +62,14 @@ use temper_engine_domain_forge_vocabulary::brief_words;
 mod capabilities;
 pub mod jobs;
 pub use jobs::CLOSE_HOOK;
+mod repository_revision;
 mod temper_revision;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod workflows;
 pub use workflows::{WORKFLOW_BYTES, WORKFLOWS};
 mod ci;
+mod ci_checks;
+pub(crate) use ci_checks::ci_checks;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod closer;
 mod execution;
@@ -100,9 +103,10 @@ pub use away::{
     OverturnAnswer, SetAwayAnswer, decided_subject,
 };
 pub use findings::{
-    AreaRow, BlameAct, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingDone, FindingKind,
-    FindingRefusal, FindingReply, FindingRow, FindingState, FindingWrite, Findings, HandFinding, HandFindingAnswer,
-    Holder, RepairAct, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
+    AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, EscalateAct, Escalation,
+    FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingDone, FindingKind, FindingRefusal,
+    FindingReply, FindingRow, FindingState, FindingWrite, Findings, HandFinding, HandFindingAnswer, Holder, RepairAct,
+    Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod dismissed;
@@ -148,6 +152,7 @@ pub use landing_log::LOGGED_TITLE_BYTES;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::limits;
 mod link;
+mod link_account;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod making;
 pub use making::{
@@ -183,7 +188,7 @@ pub use reconcile::{MissingLink, Need, RecordKind};
 pub mod resources;
 pub use settings::ForgeCharters;
 pub use temper_engine_domain_forge_vocabulary::settings;
-pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer};
+pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer, Signers, WakeRoom};
 #[cfg(test)]
 mod fuzzy;
 #[cfg(test)]

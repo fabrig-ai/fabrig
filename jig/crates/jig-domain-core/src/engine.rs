@@ -39,19 +39,93 @@ impl Engine {
     pub const fn host_pieces_dropped(&self) -> u64 {
         self.core.hosting.port.pieces_dropped()
     }
+
+    /// One live task's connector context, read within the current decision.
+    #[must_use]
+    pub fn task_context(&self, task: u64) -> Option<Box<crate::tasks::RunContext>> {
+        self.core.tasks.task_context(task)
+    }
+
+    /// Authority and accounting for a task's application-made delegate.
+    #[must_use]
+    pub fn task_delegation(&self, task: u64) -> Option<procedures::DelegationContext> {
+        self.core.tasks.delegation(task)
+    }
+
+    /// Overlay candidate values in one decision without applying them.
+    #[must_use]
+    pub const fn settings_preview(&self) -> jig_domain_core_vocabulary::settings::preview::Preview<'_> {
+        jig_domain_core_vocabulary::settings::preview::Preview::new(&self.core.current)
+    }
+
+    /// The scoped, read-only roster used by connector admission.
+    #[must_use]
+    pub fn project_roster(&self, project: u32) -> jig_domain_contract::settings::Roster {
+        crate::settings::facts::roster(&self.core, project)
+    }
+
+    #[must_use]
+    pub fn project_name(&self, project: u32) -> Option<&str> {
+        self.core.project_name(project)
+    }
+
+    #[must_use]
+    pub fn party_kind(&self, person: u64) -> Option<crate::people::Kind> {
+        self.core.people.kind(person)
+    }
+
+    #[must_use]
+    pub fn party_identity(&self, person: u64) -> Option<lifecycle::IdentityKey> {
+        Some(self.core.people.identity(person)?.key.clone())
+    }
+
+    /// Give an account picker act the same settings item as its admission would use.
+    /// # Errors
+    /// The core's normal malformed-picker refusal.
+    pub fn model_item(
+        &self,
+        act: crate::settings::catalogue::ModelAct,
+    ) -> Result<crate::settings::Item, crate::settings::Failure> {
+        crate::settings::model_item(&self.core, act)
+    }
+
+    /// Preflight an application connector's make without changing state.
+    ///
+    /// # Errors
+    /// The same admission refusal a make would return.
+    pub fn check_connector_make(&self, limits: &Limits, make: &procedures::Up) -> Result<(), crate::tasks::Refusal> {
+        self.core.check_make(limits, make)
+    }
+
+    /// Whether the engine holds the task's record.
+    #[must_use]
+    pub fn has_task(&self, task: u64) -> bool {
+        self.core.tasks.task(task).is_some()
+    }
 }
 
-fn charter_admitted(core: &Core, input: party::In, out: &mut Queue<Request>) -> Option<party::In> {
+fn charter_admitted(core: &Core, limits: &Limits, input: party::In, out: &mut Queue<Request>) -> Option<party::In> {
     let party::In::Act { act, carrying, .. } = &input else { return Some(input) };
     let contract::ops::Actor::Party { .. } = &act.by else { return Some(input) };
-    let items = match carrying {
+    let model_item;
+    let items: &[crate::settings::Item] = match carrying {
         Some(crate::Carrying::Settings(change)) => &change.items,
         Some(crate::Carrying::Proposed(change)) => &change.items,
-        Some(crate::Carrying::Key(_) | crate::Carrying::Application { .. } | crate::Carrying::Model(_)) | None => {
+        Some(crate::Carrying::Model(model @ crate::settings::catalogue::ModelAct::Add { .. })) => {
+            let Ok(item) = crate::settings::model_item(core, model.clone()) else { return Some(input) };
+            model_item = item;
+            core::slice::from_ref(&model_item)
+        }
+        Some(
+            crate::Carrying::Key(_)
+            | crate::Carrying::Application { .. }
+            | crate::Carrying::Model(crate::settings::catalogue::ModelAct::Picker { .. }),
+        )
+        | None => {
             return Some(input);
         }
     };
-    let Some((at, setting, failure)) = core.charter_room_edit(items) else { return Some(input) };
+    let Some((at, setting, failure)) = core.charter_room_edit(limits, items) else { return Some(input) };
     let party::In::Act { act, .. } = input else { unreachable!("checked party act") };
     let contract::ops::Actor::Party { reply: to, .. } = act.by else { unreachable!("checked party actor") };
     out.push(Request::Now(Peer::Party(party::Out::CharterRoom { to, at, setting, failure })));
@@ -84,7 +158,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             out.push(Request::Held(Peer::Application(application::Out::Facts { reply, facts })));
         }
         Event::Party(input) => {
-            let Some(input) = charter_admitted(&engine.core, input, out) else { return };
+            let Some(input) = charter_admitted(&engine.core, &env.limits, input, out) else { return };
             let judged = match &engine.core.charter_room {
                 Some(room) => room.settings(&engine.core.current, input),
                 None => Ok(input),
@@ -235,6 +309,7 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Que
                     (core.repair_or_procedure_seed(project), core.tasks.delegation(owner))
                 }
                 SeedAsk::Pool { project, person } => (core.pool_seed(project, person), None),
+                SeedAsk::ApplicationDelegate { task } => (core.application_delegate_seed(task), None),
             };
             let seed = match seed {
                 Some(seed) => Some(Box::new(seed)),

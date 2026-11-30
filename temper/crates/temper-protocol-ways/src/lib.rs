@@ -33,8 +33,8 @@ pub use way_stock::{STOCK_LAND, stock_chat, stock_defaults, stock_ways};
 pub use way_types::{
     AgentCharter, Approval, CatchUp, CharterScope, Combine, Command, ComposedPart, ContractKind, DefaultRule,
     DefaultSet, Defaults, Edge, Executor, Exit, ExitKind, Freshness, GateCharter, GateFrom, Holding, Into, Landing,
-    Name, Producer, Questions, Recipe, ResolvedLanding, Share, StockWay, Take, Wake, Way, WayChange, WayGate, WayLlm,
-    WayModel, WayRule, WaysToml,
+    Name, Producer, ProjectCombine, Questions, Recipe, ResolvedLanding, Share, StockWay, Take, Wake, Way, WayChange,
+    WayGate, WayLlm, WayModel, WayRule, WaysToml,
 };
 pub use ways::{read_way, read_ways_toml};
 
@@ -45,7 +45,7 @@ pub mod judgement {
     //! in the tree between parse phases, before the faults are reported.
     pub use crate::fault::Report;
     pub use crate::way_checks::find;
-    pub use crate::way_toml::{File, as_table, line, name_words};
+    pub use crate::way_toml::{File, as_table, line, name_words, open_toml};
     pub use crate::ways::{offer_names, offers, way, way_path};
 
     /// The path of the repository's offers and defaults.

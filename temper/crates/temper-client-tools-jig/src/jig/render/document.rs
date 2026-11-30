@@ -12,7 +12,7 @@ mod unread;
 pub(super) mod waits;
 mod workers;
 pub(super) use proposal::projects_text;
-pub use waits::wait_text;
+pub use waits::{deferral_text, encode_deferral, wait_text};
 pub(super) mod question;
 pub(crate) mod settings;
 use super::{Text, acts};
@@ -281,6 +281,10 @@ fn me_text(me: &Me, book: &Phrasebook, limits: &Limits, out: &mut Text) {
     out.number(u64::from(me.needs.escalations));
     out.put(b" \xc2\xb7 person tasks ");
     out.number(u64::from(me.needs.person_tasks));
+    if me.needs.words > 0 {
+        out.put(b" \xc2\xb7 words ");
+        out.number(u64::from(me.needs.words));
+    }
     out.put(b"\nupdates: ");
     out.number(u64::from(me.updates.value));
     if me.updates.limited {
@@ -304,7 +308,7 @@ fn creating_text(creating: &jig_client::contract::Creating, me: &Me, book: &Phra
     out.put(b"\n    creating delegation: tasks = min(role tasks, deployment tree tasks) - 1; depth = role depth - 1");
     out.put(b"; the root task consumes one task and one depth level\n");
 }
-fn role(role: HeldRole, out: &mut Text) {
+pub(super) fn role(role: HeldRole, out: &mut Text) {
     match role {
         HeldRole::Owner => out.put(b"owner"),
         HeldRole::Maintainer => out.put(b"maintainer"),
@@ -429,6 +433,7 @@ fn task_with_specification(
     out.put(b"\n");
     unread::text(task, me, out);
     waits::text(task, me, vocabulary, out);
+    waits::received_text(task, me, vocabulary, out);
     task_details(task, me, book, vocabulary, out);
 }
 fn task_details(
@@ -555,6 +560,17 @@ fn waiting(
     }
     waits::summary(task.wait.as_ref(), task.nearest, out);
 }
+
+fn inline_words(bytes: &[u8]) -> Box<[u8]> {
+    let mut words = skein_lib::bytes::copy_of(bytes);
+    for byte in &mut words {
+        if byte.is_ascii_control() {
+            *byte = b' ';
+        }
+    }
+    words
+}
+
 pub(super) fn utc(wall: skein_lib::Wall, out: &mut Text) {
     let minute = wall.as_secs() / 60;
     let hour = (minute / 60) % 24;

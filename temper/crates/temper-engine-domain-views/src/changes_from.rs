@@ -14,21 +14,17 @@ struct From {
     goal: Option<forge::ChangeFrom>,
     chat: Option<forge::ChangeFrom>,
     milestone: Option<forge::ChangeFrom>,
-    requester: Option<u64>,
 }
 
 impl From {
     const fn empty() -> Self {
-        Self { goal: None, chat: None, milestone: None, requester: None }
+        Self { goal: None, chat: None, milestone: None }
     }
 }
 
 fn provenance(rows: &Map<u64, TaskRow>, project: u32, task: u64, chat: Option<u32>, depth: u32) -> From {
     let Some(mut row) = next(rows, project, task) else { return From::empty() };
     let mut from = From::empty();
-    if let tasks::Party::Person(person) = row.requester {
-        from.requester = Some(person);
-    }
     let mut milestone = None;
     for _ in 0..=depth {
         if milestone == Some(row.name.task) && tasks::gathering::executor(row.executor) {
@@ -98,7 +94,6 @@ pub fn fill(
     templates: &[Template],
     members: &List<Member>,
     depth: u32,
-    party: u64,
     view: &mut forge::ChangesView,
 ) {
     let chat = chat_charter(templates);
@@ -132,11 +127,6 @@ pub fn fill(
     for row in core::mem::replace(&mut view.attending, Box::new([])) {
         let from = provenance(rows, view.project, row.task, chat, depth);
         if from.goal.is_some() || from.chat.is_some() {
-            continue;
-        }
-        if let temper_client_protocol_wire::v1::Attention::ForgeHeld(_) = &row.attention
-            && from.requester != Some(party)
-        {
             continue;
         }
         if attending.push(row).is_err() {

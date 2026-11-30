@@ -24,6 +24,8 @@ pub enum Group {
     Escalations,
     /// Unanswered questions, oldest first.
     Questions,
+    /// Words held for this person.
+    Words,
     /// Active person tasks, oldest first.
     PersonTasks,
     /// Unread results, newest first.
@@ -36,7 +38,9 @@ impl Group {
     pub fn updates(self) -> bool {
         match self {
             Self::Updates | Self::Results | Self::Replies => true,
-            Self::Needs | Self::Proposals | Self::Escalations | Self::Questions | Self::PersonTasks => false,
+            Self::Needs | Self::Proposals | Self::Escalations | Self::Questions | Self::PersonTasks | Self::Words => {
+                false
+            }
         }
     }
 
@@ -47,6 +51,7 @@ impl Group {
                 self == Self::Needs || self == Self::Proposals || self == Self::Updates
             }
             documents::InboxObject::Escalation { .. } => self == Self::Needs || self == Self::Escalations,
+            documents::InboxObject::Words { .. } => self == Self::Needs || self == Self::Words,
             documents::InboxObject::Question { .. } => self == Self::Needs || self == Self::Questions,
             documents::InboxObject::PersonTask => self == Self::Needs || self == Self::PersonTasks,
             documents::InboxObject::Result { .. } => self == Self::Updates || self == Self::Results,
@@ -254,6 +259,11 @@ pub enum Read {
     },
     /// Whole original question and any kept answer.
     Question {
+        task: u64,
+        message: u64,
+    },
+    /// One words message held for this person.
+    Words {
         task: u64,
         message: u64,
     },

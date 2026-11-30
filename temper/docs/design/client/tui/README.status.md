@@ -40,9 +40,9 @@ before the sign-in lands: a key goes to the link's field only while
 `sign_in_drawn` holds, else to the box, the welcome and "Connecting"
 among them; the link's changes keep the box's words; the host's going to
 the launchpad from the start's address carries the no-project box's
-words into Home's composer; and while `landing` holds the box opens no
-list and Enter keeps its words, sends nothing and gives the notice
-"Still signing in". The notice: `Notice`'s `Unknown`, `SigningIn` and
+words into Home's composer; and while `landing` holds Enter keeps
+words that name no command offered then, sends nothing and gives the
+notice "Still signing in". The notice: `Notice`'s `Unknown`, `SigningIn` and
 `Theme` stand alone in the quiet line's right half (`tui-signal`) over
 the box's state, "playground", "paused", the count and "/needs", and
 first, at the row's start, where the row is too narrow; the sign-in

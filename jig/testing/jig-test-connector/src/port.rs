@@ -437,11 +437,17 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 start_procedure(domain, context, step, out);
                 return;
             }
-            procedures::Ask::StepMade { task, step, first, revisions, .. } => {
+            procedures::Ask::StepMade { task, step, first, revisions, passed, .. } => {
+                domain.step_passed = Some(crate::domain::StepPass { task, passed });
                 domain.port.steps.remove(&task);
                 Event::StepMade { task, step, first, revisions }
             }
             procedures::Ask::StepRefused { task, step, why, .. } => {
+                domain.step_refused = if let ops::Why::Problem(ref problem) = why.why {
+                    Some((task, problem.task, problem.why))
+                } else {
+                    None
+                };
                 Event::StepRefused { task, step, why: crate::steps::refused(why) }
             }
             procedures::Ask::Made { .. }

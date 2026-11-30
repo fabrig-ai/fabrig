@@ -1034,7 +1034,7 @@ fn checked_start_limits(
     if let Some(agent) = &declaration {
         checks::agent(&parsed.engine, agent, &mut problems);
     }
-    checks::room(&parsed.engine, host_part, &mut problems);
+    checks::room(&parsed.engine, own.root.journal.run_bytes, host_part, &mut problems);
     if !problems.is_empty() {
         return Err(problems);
     }

@@ -1,7 +1,7 @@
 //! Landing values shared by recipes, defaults and work texts (temper/docs/design/protocol/way-file.md, 4 and 6–7).
 use crate::way_names::Place;
 use crate::way_toml::{File, line, member};
-use crate::{Approval, CatchUp, Freshness, Into, Landing, Questions};
+use crate::{Approval, CatchUp, Combine, Freshness, Into, Landing, Questions};
 use alloc::boxed::Box;
 use skein_lib::{List, Set, bytes};
 use skein_toml::{Table, Value};
@@ -96,6 +96,17 @@ pub(crate) fn into(file: &mut File, value: Value) -> Option<Into> {
         Some(b"base") => Some(Into::Base),
         Some(_) | None => {
             file.bad(value, b"into", b"`parent` or `base`");
+            None
+        }
+    }
+}
+
+pub(crate) fn combine_method(file: &mut File, value: Value, key: &[u8]) -> Option<Combine> {
+    match file.string(value) {
+        Some(b"merge") => Some(Combine::Merge),
+        Some(b"squash") => Some(Combine::Squash),
+        Some(_) | None => {
+            file.bad(value, key, b"`merge` or `squash`");
             None
         }
     }

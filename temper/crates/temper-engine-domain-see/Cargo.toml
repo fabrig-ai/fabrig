@@ -16,9 +16,14 @@ temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-store.workspace = true
 temper-engine-domain-ways.workspace = true
+temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 
 [dev-dependencies]
 jig-domain-people.workspace = true
+skein-forge-client.workspace = true
+temper-engine-domain-forge-landing.workspace = true
+temper-engine-domain-forge-tiers.workspace = true
+temper-limits-fixtures.workspace = true
 
 [lints]
 workspace = true

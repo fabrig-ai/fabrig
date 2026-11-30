@@ -62,6 +62,7 @@ fn wake(world: &mut World, previous: &engine::Assignment, kinds: &[tasks::Messag
                 at: world.env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             }
         })
         .collect();

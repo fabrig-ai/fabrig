@@ -69,7 +69,7 @@ fn question(world: &mut World, asker: u64, requester: u64) -> u64 {
         },
         None,
     ));
-    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, .. })) = world.answers.last() else {
         panic!("question was not admitted: {:?}", world.answers.last())
     };
     *message

@@ -71,6 +71,10 @@ fn number(b: &mut Builder, words: &Words, phrase: P, value: u64) {
 fn seen(b: &mut Builder, value: &SeenThrough, words: &Words) {
     match value {
         SeenThrough::Results { through } => number(b, words, P::ResultsThrough, *through),
+        SeenThrough::Words { task, through } => {
+            number(b, words, P::Task, *task);
+            number(b, words, P::RepliesThrough, *through);
+        }
         SeenThrough::Conversation { task: chat, through } => {
             number(b, words, P::Chat, *chat);
             number(b, words, P::RepliesThrough, *through);

@@ -31,6 +31,7 @@ fn a_heard_job_result_does_not_refuse_the_activity_read() {
             at: Wall::from_nanos(23),
             hits: 2,
             eligible: true,
+            passed: None,
         };
         let mut rows = List::with_capacity(3);
         for (position, line) in [
@@ -120,6 +121,7 @@ fn job_results_cross_word_lines_and_question_answers_without_bytes() {
             at: Wall::from_nanos(23),
             hits: 2,
             eligible: true,
+            passed: None,
         };
         for line in [
             t::Line::Words { message: 19, by: word.from, kind: word.kind.clone(), words: word.words.clone() },
@@ -323,6 +325,7 @@ fn kept_lines_and_met_notices_cross_both_client_translations() {
                     at: Wall::from_nanos(31),
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 }),
             ),
         ] {
@@ -410,6 +413,7 @@ fn a_line_at_the_largest_profile_bound_encodes() {
         at: Wall::from_nanos(5),
         hits: 1,
         eligible: true,
+        passed: None,
     };
     for line in [
         t::Line::Words { message: 1, by: t::Party::Person(3), kind: t::MessageKind::Words, words: words.clone() },
@@ -574,6 +578,7 @@ fn an_unreadable_watch_notice_crosses_the_client_wire() {
         at: Wall::EPOCH,
         hits: 1,
         eligible: false,
+        passed: None,
     };
     let mut rows = List::with_capacity(1);
     rows.push(reads::PageRow::Activity {

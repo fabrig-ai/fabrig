@@ -170,3 +170,19 @@ fn a_removed_tier_can_settle_its_issued_comment() {
     assert_eq!(row(&d).record.judged, judged, "the verdict was committed before removal");
     assert!(row(&d).posting.is_none());
 }
+
+#[test]
+fn a_file_that_drops_a_tier_ends_its_run() {
+    use super::super::ci_start::{EMPTY_CI, restore_ci};
+    let saved = row(&dispatched()).clone();
+    let mut d = cold(saved.clone(), Box::new([]));
+    restore_ci(
+        &mut d,
+        EMPTY_CI,
+        crate::settings::ProjectLanding::default(),
+        Box::new([browser_tier(Follows::Landing)]),
+    );
+    restart(&mut d);
+    assert_ended(&mut d, RELEASE, false);
+    assert_eq!(row(&d).record.judged, saved.record.judged);
+}

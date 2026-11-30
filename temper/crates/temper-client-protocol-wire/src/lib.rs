@@ -55,7 +55,9 @@ pub mod goals;
 pub mod source;
 pub mod waits;
 
+mod escalation;
 mod public;
+pub use escalation::check_escalation;
 pub use public::{public_bounds, public_limits};
 
 /// The visitor records' version (temper/docs/design/client/forge/README.md, 9.4).
@@ -465,6 +467,11 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
                     return None;
                 }
             }
+            v1::Triage::Escalate(act) => {
+                if escalation::malformed(value.number, act).is_some() {
+                    return None;
+                }
+            }
             v1::Triage::Drop(_) | v1::Triage::Route(_) | v1::Triage::Backlog | v1::Triage::Repair(_) => {}
         },
         v1::Request::FileFinding(_)
@@ -472,6 +479,8 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         | v1::Request::Reachable(_)
         | v1::Request::Accept(_)
         | v1::Request::Install(_)
+        | v1::Request::LinkClient(_)
+        | v1::Request::LinkAccount(_)
         | v1::Request::DismissMaking(_)
         | v1::Request::MakeRepository(_)
         | v1::Request::Adopt(_)

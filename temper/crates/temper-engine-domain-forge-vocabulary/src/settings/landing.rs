@@ -14,6 +14,7 @@ use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
 use temper_engine_domain_forge_landing::{Combine, Gate};
 
+pub const SIGN_OFF_DEFAULT: bool = true;
 pub const COPY_IDLE_ASK_SECONDS_DEFAULT: u32 = 259_200;
 pub const LIVE_COPIES_PER_PERSON_DEFAULT: u16 = 16;
 
@@ -63,7 +64,7 @@ impl Default for ProjectLanding {
             landing_attempts: 3,
             check_timeout_ms: None,
             hook_timeout_max_seconds: 3_600,
-            temper_dir_sign_off: false,
+            temper_dir_sign_off: SIGN_OFF_DEFAULT,
             flakes: None,
             gate_retries: 2,
             gate_timeout_ms: 3_600_000,
@@ -265,9 +266,7 @@ pub fn judge_landing(v: &ProjectLanding, b: &Bounds) -> Result<(), Refusal> {
     {
         return Err(refuse(b"flakes", b"rerun passes checkout.rerun_processes"));
     }
-    if !(60_000..=86_400_000).contains(&v.gate_timeout_ms) {
-        return Err(refuse(b"gate_timeout_ms", b"must be 60000 to 86400000"));
-    }
+    judge_gate_timeout(v.gate_timeout_ms)?;
     if v.landing_attempts == 0 {
         return Err(refuse(b"landing_attempts", b"must be 1 to 255"));
     }
@@ -308,7 +307,27 @@ pub fn job_path(path: &[u8]) -> bool {
     }
     segments(path, false)
 }
-fn check(name: &[u8], workflow: &[u8], ignored: &[Box<[u8]>], b: &Bounds) -> Result<(), Refusal> {
+/// Check kind 4's gate timeout, whether set by the project or its repository.
+/// # Errors
+/// The timeout is outside the permitted range.
+pub fn judge_gate_timeout(ms: u64) -> Result<(), Refusal> {
+    if !(60_000..=86_400_000).contains(&ms) {
+        return Err(refuse(b"gate_timeout_ms", b"must be 60000 to 86400000"));
+    }
+    Ok(())
+}
+
+/// Kind 5's bounds on the gates and tiers of one repository, without the
+/// settings carrier's bounds (temper/docs/design/protocol/ci-file.md, 5).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RepositoryGateBounds {
+    pub gates: u32,
+    pub tiers: u32,
+    pub ignored_paths: u32,
+    pub name_bytes: u32,
+}
+
+fn check(name: &[u8], workflow: &[u8], ignored: &[Box<[u8]>], b: &RepositoryGateBounds) -> Result<(), Refusal> {
     if name.is_empty() || name.len() > 32 {
         return Err(refuse(b"name", b"must be 1 to 32 bytes"));
     }
@@ -367,56 +386,100 @@ pub fn judge_gates(v: &ProjectGates, b: &Bounds) -> Result<(), Refusal> {
     if !super::within(v.repositories.len(), b.repositories) {
         return Err(refuse(b"repositories", b"passes forge.repositories"));
     }
+    let repository = RepositoryGateBounds {
+        gates: b.landing_gates,
+        tiers: b.tiers,
+        ignored_paths: b.ignored_paths,
+        name_bytes: b.name_bytes,
+    };
     for (i, repo) in v.repositories.iter().enumerate() {
         for previous in v.repositories.iter().take(i) {
             if previous.repository == repo.repository {
                 return Err(refuse(b"repository", b"given twice in repositories"));
             }
         }
-        if !super::within(repo.gates.len(), b.landing_gates) {
-            return Err(refuse(b"gates", b"passes forge.gates"));
-        }
-        if !super::within(repo.tiers.len(), b.tiers) {
-            return Err(refuse(b"tiers", b"passes forge.tiers.tiers"));
-        }
+        repository.gate_count(repo.gates.len())?;
+        repository.tier_count(repo.tiers.len())?;
         for (i, gate) in repo.gates.iter().enumerate() {
-            check(&gate.name, &gate.workflow, &gate.ignored, b)?;
-            for previous in repo.gates.iter().take(i) {
-                if previous.name == gate.name {
-                    return Err(refuse(b"gates.name", b"given twice"));
-                }
-            }
-            if let Some(r) = &gate.report {
-                artifact(&r.artifact)?;
-                report_text(b"report.fuzzy", r.fuzzy.as_deref())?;
-                report_text(b"report.matched", r.matched.as_deref())?;
-                report_text(b"report.rest", r.rest.as_deref())?;
-            }
+            let previous = repo.gates.get(..i).expect("the row follows the preceding gates");
+            repository.gate(gate, previous, &[])?;
         }
         for (i, tier) in repo.tiers.iter().enumerate() {
-            check(&tier.name, &tier.workflow, &tier.ignored, b)?;
-            artifact(&tier.artifact)?;
-            for previous in repo.tiers.iter().take(i) {
-                if previous.name == tier.name {
-                    return Err(refuse(b"tiers.name", b"given twice"));
-                }
-            }
-            for gate in &repo.gates {
-                if gate.name == tier.name {
-                    return Err(refuse(b"tiers.name", b"also names a gate"));
-                }
-            }
-            if !tier.description.is_empty() && !super::words_fit(&tier.description, 120) {
-                return Err(refuse(b"description", b"must be 1 to 120 bytes of UTF-8 without controls"));
-            }
-            if let Follows::Branch(branch) = &tier.follows
-                && (branch.is_empty() || branch.len() > 1_048_576)
-            {
-                return Err(refuse(b"branch", b"must be 1 to 1048576 bytes"));
-            }
+            let previous = repo.tiers.get(..i).expect("the row follows the preceding tiers");
+            repository.tier(tier, &repo.gates, previous, !tier.description.is_empty())?;
         }
     }
     Ok(())
+}
+
+impl RepositoryGateBounds {
+    /// # Errors
+    /// The count exceeds the gate limit.
+    pub fn gate_count(&self, count: usize) -> Result<(), Refusal> {
+        if !super::within(count, self.gates) {
+            return Err(refuse(b"gates", b"passes forge.gates"));
+        }
+        Ok(())
+    }
+
+    /// # Errors
+    /// The count exceeds the tier limit.
+    pub fn tier_count(&self, count: usize) -> Result<(), Refusal> {
+        if !super::within(count, self.tiers) {
+            return Err(refuse(b"tiers", b"passes forge.tiers.tiers"));
+        }
+        Ok(())
+    }
+
+    /// # Errors
+    /// The gate is invalid or repeats an earlier gate or tier's name.
+    pub fn gate(&self, gate: &Gate, gates: &[Gate], tiers: &[Tier]) -> Result<(), Refusal> {
+        check(&gate.name, &gate.workflow, &gate.ignored, self)?;
+        for previous in gates {
+            if previous.name == gate.name {
+                return Err(refuse(b"gates.name", b"given twice"));
+            }
+        }
+        // A CI file can put a tier before a gate; a settings value cannot.
+        for previous in tiers {
+            if previous.name == gate.name {
+                return Err(refuse(b"gates.name", b"given twice"));
+            }
+        }
+        if let Some(r) = &gate.report {
+            artifact(&r.artifact)?;
+            report_text(b"report.fuzzy", r.fuzzy.as_deref())?;
+            report_text(b"report.matched", r.matched.as_deref())?;
+            report_text(b"report.rest", r.rest.as_deref())?;
+        }
+        Ok(())
+    }
+
+    /// # Errors
+    /// The tier is invalid or repeats an earlier gate or tier's name.
+    pub fn tier(&self, tier: &Tier, gates: &[Gate], tiers: &[Tier], description_present: bool) -> Result<(), Refusal> {
+        check(&tier.name, &tier.workflow, &tier.ignored, self)?;
+        artifact(&tier.artifact)?;
+        for previous in tiers {
+            if previous.name == tier.name {
+                return Err(refuse(b"tiers.name", b"given twice"));
+            }
+        }
+        for gate in gates {
+            if gate.name == tier.name {
+                return Err(refuse(b"tiers.name", b"also names a gate"));
+            }
+        }
+        if description_present && (tier.description.is_empty() || !super::words_fit(&tier.description, 120)) {
+            return Err(refuse(b"description", b"must be 1 to 120 bytes of UTF-8 without controls"));
+        }
+        if let Follows::Branch(branch) = &tier.follows
+            && (branch.is_empty() || branch.len() > 1_048_576)
+        {
+            return Err(refuse(b"branch", b"must be 1 to 1048576 bytes"));
+        }
+        Ok(())
+    }
 }
 
 fn segments(value: &[u8], whole: bool) -> bool {

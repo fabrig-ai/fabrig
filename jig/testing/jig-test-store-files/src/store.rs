@@ -521,8 +521,16 @@ impl Store {
             panic!("the header has its deployment key");
         };
         let number = self.applied.checked_add(1).expect("bounded fixture commit");
+        let mut writes = Vec::with_capacity(rows.len() + 1);
+        for row in rows {
+            match row {
+                root::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(seed))) => {
+                    header = seed;
+                }
+                row => writes.push(root::Write::Save(row)),
+            }
+        }
         header.commits = number;
-        let mut writes: Vec<_> = rows.into_vec().into_iter().map(root::Write::Save).collect();
         let mut parts = Vec::new();
         for write in &writes {
             if let root::Write::Save(root::Record::Core(jig_domain_core::Record::Tasks(

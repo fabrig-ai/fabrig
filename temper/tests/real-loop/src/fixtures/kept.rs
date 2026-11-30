@@ -114,6 +114,7 @@ pub fn forgejo_record(address: SocketAddr) -> forge::ForgeRecord {
     forge::ForgeRecord {
         person: None,
         git_program: None,
+        link_client: None,
         number: 1,
         kind: forge::Kind::Forgejo,
         mode: forge::Mode::Connected,

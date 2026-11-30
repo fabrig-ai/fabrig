@@ -20,6 +20,26 @@ pub enum CallReplay {
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
+/// The reader a message passed to, and the task that did not read it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct MessagePass {
+    pub addressed: u64,
+    pub reader: jig_domain_tasks::Party,
+    pub question: bool,
+}
+
+impl MessagePass {
+    fn valid(self, deployment: &Deployment) -> bool {
+        self.addressed != 0
+            && self.addressed <= deployment.tasks
+            && match self.reader {
+                jig_domain_tasks::Party::Task(task) => task != 0 && task <= deployment.tasks && task != self.addressed,
+                jig_domain_tasks::Party::Person(person) => person != 0 && person <= deployment.people,
+                jig_domain_tasks::Party::Deployment { .. } => false,
+            }
+    }
+}
+
 /// The core's retained part of a named call answer. A connector owns its
 /// answer; the core keeps only its number, while it keeps complete
 /// answers for calls routed among its children (domain/engine/executors-tools.md, 1).
@@ -107,6 +127,7 @@ pub enum CallPart {
     Sent {
         message: u64,
         deferred: bool,
+        passed: Option<MessagePass>,
     },
     /// Directing words recorded by this task's run, and names that matched none.
     WordsRecorded {
@@ -213,7 +234,14 @@ impl CallPart {
                 *task != 0 && *task <= deployment.tasks && *revision != 0
             }
             CallPart::NoteDeleted { name } => *name != 0 && *name <= deployment.messages,
-            CallPart::Sent { message, .. } => *message != 0 && *message <= deployment.messages,
+            CallPart::Sent { message, deferred, passed } => {
+                *message != 0
+                    && *message <= deployment.messages
+                    && match passed {
+                        Some(pass) => !*deferred && pass.valid(deployment),
+                        None => true,
+                    }
+            }
             CallPart::WordsRecorded { recorded, unknown } => recording_valid(recorded, unknown),
             CallPart::NoteWritten { name, revision, lines, added, first, recorded, unknown, .. } => {
                 *name != 0

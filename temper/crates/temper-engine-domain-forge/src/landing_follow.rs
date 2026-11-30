@@ -2,14 +2,19 @@
 use super::{
     Domain, LandingEntry, LandingRow, Operation, ReceiptKey, Request, gate_key, input_commit, repository, runs,
 };
-use crate::{LandingDispatch, LandingFollow, Limits};
+use crate::{ChecksRevision, LandingDispatch, LandingFollow, Limits};
 use alloc::boxed::Box;
 use skein_forge::api;
 use skein_forge_client::Entry;
 use skein_lib::{List, Queue, Time};
 use temper_engine_domain_forge_landing as policy;
 
-fn new(entry: LandingEntry, dispatch: LandingDispatch, try_number: u16) -> LandingFollow {
+fn new(
+    entry: LandingEntry,
+    dispatch: LandingDispatch,
+    try_number: u16,
+    checks: Option<ChecksRevision>,
+) -> LandingFollow {
     LandingFollow {
         entry,
         dispatch: Some(dispatch),
@@ -19,6 +24,7 @@ fn new(entry: LandingEntry, dispatch: LandingDispatch, try_number: u16) -> Landi
         try_number,
         failed: false,
         reruns: Box::new([]),
+        checks,
     }
 }
 
@@ -59,6 +65,7 @@ pub(super) fn keep(d: &Domain, row: &mut LandingRow, item: LandingEntry, write: 
                 inputs: flight.inputs.clone(),
             },
             attempt,
+            d.checks_revision(key.repository),
         )
     };
     kept.push(follow).expect("bounded follows and marks");
@@ -295,7 +302,7 @@ fn legacy(d: &Domain, row: &LandingRow, flights: &mut List<(ReceiptKey, runs::Fo
         {
             try_number = try_;
         }
-        let mut record = new(*item, dispatch, try_number);
+        let mut record = new(*item, dispatch, try_number, None);
         progress(&mut record, &kept.entry);
         for retry in &row.entries {
             if retry.entry <= item.entry || retry.operation != Operation::Rerun || !same_position(*retry, *item) {

@@ -23,7 +23,10 @@ pub enum In {
         request: Token,
     },
     /// Install the application's new project charter set.
-    Charters(crate::ProjectCharters),
+    Charters {
+        set: crate::ProjectCharters,
+        followers: Box<[Box<[u8]>]>,
+    },
     MoveRecipes {
         root: u64,
         recipes: Box<tasks::Recipes>,
@@ -85,7 +88,7 @@ impl In {
             | Self::Index { .. }
             | Self::Recall { .. } => Class::New,
             Self::Status { .. }
-            | Self::Charters(_)
+            | Self::Charters { .. }
             | Self::MoveRecipes { .. }
             | Self::PersonTask { .. }
             | Self::Stopping

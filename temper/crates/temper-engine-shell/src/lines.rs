@@ -570,6 +570,7 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
             repository,
             branch,
             changes,
+            settled_entries,
             readback,
             landed,
             unrecorded,
@@ -582,11 +583,16 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
                 repository.forge,
                 repository.repository
             );
+            if !settled_entries.is_empty() {
+                write!(line, " after settling its outbox entries {}", numbers(&settled_entries))
+                    .expect("write to string");
+            }
             if readback {
-                line.push_str(" after reading back its merge");
-                if !landed.is_empty() {
-                    write!(line, "; changes {} landed", numbers(&landed)).expect("write to string");
-                }
+                line.push_str(if settled_entries.is_empty() { " after " } else { " and " });
+                line.push_str("reading back its merge");
+            }
+            if !landed.is_empty() {
+                write!(line, "; changes {} landed", numbers(&landed)).expect("write to string");
             }
             if !changes.is_empty() {
                 write!(line, "; its changes {} wait again", numbers(&changes)).expect("write to string");
@@ -612,12 +618,25 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
                 name.forge, name.repository
             )
         }
+        temper_engine_service::Note::PersonLink { forge, person, note } => {
+            use temper_engine_domain_forge::PersonLinkNote;
+            let words = match note {
+                PersonLinkNote::Linked { user } => format!("linked to user {user}"),
+                PersonLinkNote::Replaced { was, user } => format!("replaced user {was} with user {user}"),
+                PersonLinkNote::Taken { from, user } => format!("took user {user} from party {from}"),
+                PersonLinkNote::Writer { user } => format!("refused user {user}, temper's writer"),
+                PersonLinkNote::Full { user } => format!("refused user {user}, links full"),
+            };
+            format!("forge {forge}, party {person}: {words}\n")
+        }
         temper_engine_service::Note::ForgeLink { forge, note } => {
             let words = match note {
                 temper_engine_domain_forge::LinkNote::Gone => "their account is gone, the link kept",
                 temper_engine_domain_forge::LinkNote::Writer => "refused, temper's writer",
                 temper_engine_domain_forge::LinkNote::Replaced => "replaced",
                 temper_engine_domain_forge::LinkNote::Cleared => "cleared",
+                temper_engine_domain_forge::LinkNote::StartUnclaimed => "dropped unclaimed LinkStarted",
+                temper_engine_domain_forge::LinkNote::FinishUnclaimed => "dropped unclaimed LinkFinished",
             };
             format!("forge {forge}'s person: {words}\n")
         }
@@ -713,6 +732,10 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
             note.work,
             String::from_utf8_lossy(&note.way),
             note.why
+        ),
+        temper_engine_service::Note::UnreadableAreas { project, commit } => format!(
+            "{binary} serve: using kind 14 areas for project={project}: unreadable .temper/areas.toml at {}\n",
+            String::from_utf8_lossy(&temper_engine_domain_forge::commit_text(&commit)),
         ),
         temper_engine_service::Note::ForgeTable { words } => {
             let mut line = format!("{binary} serve: {}", String::from_utf8_lossy(&words));

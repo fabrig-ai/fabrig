@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0x94, 0xb1, 0xdb, 0x2c, 0xe0, 0x35, 0x1e, 0x61, 0x18, 0x15, 0xfe, 0xd3, 0x6b, 0xf1, 0xcf, 0xf8, 0x95, 0x2b, 0xa4,
-    0x71, 0x5c, 0x6e, 0x58, 0xff, 0x64, 0x7b, 0xd9, 0x13, 0x5e, 0x53, 0x45, 0x2d,
+    0xf5, 0xa9, 0x8b, 0xd2, 0xfa, 0xa5, 0xa5, 0x44, 0x63, 0x97, 0x91, 0x71, 0xbb, 0xd8, 0x09, 0xb0, 0xb7, 0x13, 0x66,
+    0xe0, 0x28, 0x85, 0xad, 0x7f, 0xc6, 0xd9, 0xc4, 0xee, 0x01, 0xa6, 0xe8, 0xa5,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -339,8 +339,20 @@ pub mod paths {
     pub const CALL_PART_PROPOSAL_DECIDED_TAIL: Path = Path::new("CallPartProposalDecided (tail)");
     pub const CALL_PART_CONTROL_DENIED_ANSWER: Path = Path::new("CallPartControlDenied.answer");
     pub const CALL_PART_CONTROL_DENIED_TAIL: Path = Path::new("CallPartControlDenied (tail)");
+    pub const PARTY_TASK_VALUE: Path = Path::new("PartyTask.value");
+    pub const PARTY_TASK_TAIL: Path = Path::new("PartyTask (tail)");
+    pub const PARTY_PERSON_VALUE: Path = Path::new("PartyPerson.value");
+    pub const PARTY_PERSON_TAIL: Path = Path::new("PartyPerson (tail)");
+    pub const PARTY_DEPLOYMENT_PROJECT: Path = Path::new("PartyDeployment.project");
+    pub const PARTY_DEPLOYMENT_TAIL: Path = Path::new("PartyDeployment (tail)");
+    pub const PARTY_TAG: Path = Path::new("Party (tag)");
+    pub const MESSAGE_PASS_ADDRESSED: Path = Path::new("MessagePass.addressed");
+    pub const MESSAGE_PASS_READER: Path = Path::new("MessagePass.reader");
+    pub const MESSAGE_PASS_QUESTION: Path = Path::new("MessagePass.question");
+    pub const MESSAGE_PASS_TAIL: Path = Path::new("MessagePass (tail)");
     pub const CALL_PART_SENT_MESSAGE: Path = Path::new("CallPartSent.message");
     pub const CALL_PART_SENT_DEFERRED: Path = Path::new("CallPartSent.deferred");
+    pub const CALL_PART_SENT_PASSED: Path = Path::new("CallPartSent.passed");
     pub const CALL_PART_SENT_TAIL: Path = Path::new("CallPartSent (tail)");
     pub const CALL_PART_SUBSCRIBED_SUBSCRIPTION: Path = Path::new("CallPartSubscribed.subscription");
     pub const CALL_PART_SUBSCRIBED_TAIL: Path = Path::new("CallPartSubscribed (tail)");
@@ -480,13 +492,6 @@ pub mod paths {
     pub const CHANGE_BYTES_TAIL: Path = Path::new("ChangeBytes (tail)");
     pub const END_BYTES_VALUE: Path = Path::new("EndBytes.value");
     pub const END_BYTES_TAIL: Path = Path::new("EndBytes (tail)");
-    pub const PARTY_TASK_VALUE: Path = Path::new("PartyTask.value");
-    pub const PARTY_TASK_TAIL: Path = Path::new("PartyTask (tail)");
-    pub const PARTY_PERSON_VALUE: Path = Path::new("PartyPerson.value");
-    pub const PARTY_PERSON_TAIL: Path = Path::new("PartyPerson (tail)");
-    pub const PARTY_DEPLOYMENT_PROJECT: Path = Path::new("PartyDeployment.project");
-    pub const PARTY_DEPLOYMENT_TAIL: Path = Path::new("PartyDeployment (tail)");
-    pub const PARTY_TAG: Path = Path::new("Party (tag)");
     pub const MILESTONE_LIFECYCLE_TASK: Path = Path::new("MilestoneLifecycle.task");
     pub const MILESTONE_LIFECYCLE_POSITION: Path = Path::new("MilestoneLifecycle.position");
     pub const MILESTONE_LIFECYCLE_TAIL: Path = Path::new("MilestoneLifecycle (tail)");
@@ -3539,11 +3544,281 @@ impl Record for CallPartControlDenied {
     }
 }
 
+// Type: PartyTask.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PartyTask {
+    pub value: u64,
+}
+
+// Record: PartyTask.
+impl PartyTask {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for PartyTask {
+    type Limits = Limits;
+    const TAIL: Path = paths::PARTY_TASK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyTask")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyTask")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.value, limits, out, paths::PARTY_TASK_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::U64, limits, reader, paths::PARTY_TASK_VALUE)?,
+        })
+    }
+}
+
+// Type: PartyPerson.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PartyPerson {
+    pub value: u64,
+}
+
+// Record: PartyPerson.
+impl PartyPerson {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for PartyPerson {
+    type Limits = Limits;
+    const TAIL: Path = paths::PARTY_PERSON_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyPerson")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyPerson")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.value, limits, out, paths::PARTY_PERSON_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::U64, limits, reader, paths::PARTY_PERSON_VALUE)?,
+        })
+    }
+}
+
+// Type: PartyDeployment.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PartyDeployment {
+    pub project: u32,
+}
+
+// Record: PartyDeployment.
+impl PartyDeployment {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for PartyDeployment {
+    type Limits = Limits;
+    const TAIL: Path = paths::PARTY_DEPLOYMENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyDeployment")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyDeployment")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::PARTY_DEPLOYMENT_PROJECT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::PARTY_DEPLOYMENT_PROJECT)?,
+        })
+    }
+}
+
+// Type: Party.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Party {
+    Task(PartyTask),
+    Person(PartyPerson),
+    Deployment(PartyDeployment),
+}
+
+// Record: Party.
+impl Party {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("PartyTask"),
+        skein_codec::bounds::Node::Named("PartyPerson"),
+        skein_codec::bounds::Node::Named("PartyDeployment"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for Party {
+    type Limits = Limits;
+    const TAIL: Path = paths::PARTY_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Party")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Party")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Task(value) => { field::put(out, &[0], paths::PARTY_TAG)?; value.write(limits, out) },
+            Self::Person(value) => { field::put(out, &[1], paths::PARTY_TAG)?; value.write(limits, out) },
+            Self::Deployment(value) => { field::put(out, &[2], paths::PARTY_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::PARTY_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Task(PartyTask::read(limits, reader)?)),
+            1 => Ok(Self::Person(PartyPerson::read(limits, reader)?)),
+            2 => Ok(Self::Deployment(PartyDeployment::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::PARTY_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: MessagePass.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MessagePass {
+    pub addressed: u64,
+    pub reader: Party,
+    pub question: bool,
+}
+
+// Record: MessagePass.
+impl MessagePass {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("Party"),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 18;
+}
+
+impl Record for MessagePass {
+    type Limits = Limits;
+    const TAIL: Path = paths::MESSAGE_PASS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MessagePass")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MessagePass")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.addressed, limits, out, paths::MESSAGE_PASS_ADDRESSED)?;
+        field::write(field::Nested, &self.reader, limits, out, paths::MESSAGE_PASS_READER)?;
+        field::write(field::Boolean, &self.question, limits, out, paths::MESSAGE_PASS_QUESTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            addressed: field::read(field::U64, limits, reader, paths::MESSAGE_PASS_ADDRESSED)?,
+            reader: field::read(field::Nested, limits, reader, paths::MESSAGE_PASS_READER)?,
+            question: field::read(field::Boolean, limits, reader, paths::MESSAGE_PASS_QUESTION)?,
+        })
+    }
+}
+
 // Type: CallPartSent.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CallPartSent {
     pub message: u64,
     pub deferred: bool,
+    pub passed: Option<MessagePass>,
 }
 
 // Record: CallPartSent.
@@ -3551,11 +3826,13 @@ impl CallPartSent {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Named("MessagePass"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 28;
 }
 
 impl Record for CallPartSent {
@@ -3582,6 +3859,7 @@ impl Record for CallPartSent {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.message, limits, out, paths::CALL_PART_SENT_MESSAGE)?;
         field::write(field::Boolean, &self.deferred, limits, out, paths::CALL_PART_SENT_DEFERRED)?;
+        field::write(field::Optional { item: field::Nested }, &self.passed, limits, out, paths::CALL_PART_SENT_PASSED)?;
         Ok(())
     }
 
@@ -3589,6 +3867,7 @@ impl Record for CallPartSent {
         Ok(Self {
             message: field::read(field::U64, limits, reader, paths::CALL_PART_SENT_MESSAGE)?,
             deferred: field::read(field::Boolean, limits, reader, paths::CALL_PART_SENT_DEFERRED)?,
+            passed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CALL_PART_SENT_PASSED)?,
         })
     }
 }
@@ -6799,217 +7078,6 @@ impl Record for EndBytes {
     }
 }
 
-// Type: PartyTask.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct PartyTask {
-    pub value: u64,
-}
-
-// Record: PartyTask.
-impl PartyTask {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
-}
-
-impl Record for PartyTask {
-    type Limits = Limits;
-    const TAIL: Path = paths::PARTY_TASK_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyTask")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyTask")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.value, limits, out, paths::PARTY_TASK_VALUE)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            value: field::read(field::U64, limits, reader, paths::PARTY_TASK_VALUE)?,
-        })
-    }
-}
-
-// Type: PartyPerson.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct PartyPerson {
-    pub value: u64,
-}
-
-// Record: PartyPerson.
-impl PartyPerson {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
-}
-
-impl Record for PartyPerson {
-    type Limits = Limits;
-    const TAIL: Path = paths::PARTY_PERSON_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyPerson")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyPerson")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.value, limits, out, paths::PARTY_PERSON_VALUE)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            value: field::read(field::U64, limits, reader, paths::PARTY_PERSON_VALUE)?,
-        })
-    }
-}
-
-// Type: PartyDeployment.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct PartyDeployment {
-    pub project: u32,
-}
-
-// Record: PartyDeployment.
-impl PartyDeployment {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
-}
-
-impl Record for PartyDeployment {
-    type Limits = Limits;
-    const TAIL: Path = paths::PARTY_DEPLOYMENT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyDeployment")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PartyDeployment")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.project, limits, out, paths::PARTY_DEPLOYMENT_PROJECT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            project: field::read(field::U32, limits, reader, paths::PARTY_DEPLOYMENT_PROJECT)?,
-        })
-    }
-}
-
-// Type: Party.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum Party {
-    Task(PartyTask),
-    Person(PartyPerson),
-    Deployment(PartyDeployment),
-}
-
-// Record: Party.
-impl Party {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("PartyTask"),
-        skein_codec::bounds::Node::Named("PartyPerson"),
-        skein_codec::bounds::Node::Named("PartyDeployment"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
-}
-
-impl Record for Party {
-    type Limits = Limits;
-    const TAIL: Path = paths::PARTY_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Party")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Party")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Task(value) => { field::put(out, &[0], paths::PARTY_TAG)?; value.write(limits, out) },
-            Self::Person(value) => { field::put(out, &[1], paths::PARTY_TAG)?; value.write(limits, out) },
-            Self::Deployment(value) => { field::put(out, &[2], paths::PARTY_TAG)?; value.write(limits, out) },
-        }
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::PARTY_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Task(PartyTask::read(limits, reader)?)),
-            1 => Ok(Self::Person(PartyPerson::read(limits, reader)?)),
-            2 => Ok(Self::Deployment(PartyDeployment::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::PARTY_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
 // Type: MilestoneLifecycle.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MilestoneLifecycle {
@@ -8574,6 +8642,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Judge", nodes: Judge::SHAPE },
     skein_codec::bounds::Declaration { name: "Lacks", nodes: Lacks::SHAPE },
     skein_codec::bounds::Declaration { name: "Made", nodes: Made::SHAPE },
+    skein_codec::bounds::Declaration { name: "MessagePass", nodes: MessagePass::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneId", nodes: MilestoneId::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneLifecycle", nodes: MilestoneLifecycle::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneRevision", nodes: MilestoneRevision::SHAPE },

@@ -180,15 +180,29 @@ impl Core {
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
         }
     }
-    /// The person who answers questions sent to a conversation or gathering (people/README.md, 5).
-    pub(crate) fn question_requester(&self, row: &tasks::TaskRecord) -> Option<u64> {
-        if row.executor == (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING }) {
-            match row.requester {
-                tasks::Party::Person(person) => Some(person),
-                tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
+    /// The recorded person reader, or the person who answers under the direct-answer policy.
+    pub(crate) fn question_requester(&self, row: &tasks::TaskRecord, message: u64) -> Option<u64> {
+        if let Some(ticket) = self.tasks.question_ticket(row.number, message) {
+            if let tasks::QuestionAnswerer::Person(person) = ticket.first {
+                return Some(person);
             }
-        } else {
+            if ticket.passed.is_some() {
+                return None;
+            }
+        }
+        // Keep the application's direct-answer policy for agent questions that did not pass.
+        match row.executor {
+            tasks::Executor::Agent { .. } => {}
+            tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => {
+                return None;
+            }
+        }
+        if self.person_answers {
             self.conversation_requester(row)
+        } else if let tasks::Party::Person(person) = row.requester {
+            Some(person)
+        } else {
+            None
         }
     }
     /// Keep whole committed archive facts only while the shared recent prefix may deliver them.
@@ -247,6 +261,17 @@ impl Core {
     pub fn waiting_entries(&self, limits: &Limits, row: &tasks::TaskRecord) -> Box<[people::Entry]> {
         let capacity = waiting_capacity(limits).expect("validated task inbox projection bound");
         let mut entries = List::with_capacity(capacity);
+        for word in &row.inbox {
+            if let Some(address) = tasks::words_address(row, word) {
+                add(
+                    &mut entries,
+                    row,
+                    person_whom(row.project, address),
+                    people::EntryKind::Words { message: word.number },
+                    word.at,
+                );
+            }
+        }
         match &row.phase {
             tasks::Phase::Ended(_) | tasks::Phase::Closing(_) => return entries.into_boxed(),
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
@@ -254,7 +279,7 @@ impl Core {
         match row.requester {
             tasks::Party::Person(person) => {
                 for line in &row.question_lines {
-                    if line.answer.is_some() || (self.person_answers && self.question_requester(row).is_none()) {
+                    if line.answer.is_some() || self.question_requester(row, line.message) != Some(person) {
                         continue;
                     }
                     let mut at = None;
@@ -396,6 +421,11 @@ impl Core {
         }
         entries.into_boxed()
     }
+}
+
+pub(crate) fn words_for(core: &Core, person: u64, row: &tasks::TaskRecord, address: tasks::PersonAddress) -> bool {
+    let Some(role) = core.people.role(person, row.project) else { return false };
+    core.open_project(row.project) && crate::admission::person_task::address_matches(address, person, Some(role))
 }
 
 pub(crate) fn person_whom(project: u32, address: tasks::PersonAddress) -> people::Whom {

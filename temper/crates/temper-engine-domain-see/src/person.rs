@@ -280,7 +280,7 @@ fn question(address: &Address, gathered: &Gathered) -> Option<(u64, u64)> {
             | core::reads::PageRow::Spend(_) => continue,
         };
         let message = match entry.object {
-            documents::InboxObject::Question { message } => message,
+            documents::InboxObject::Question { message } | documents::InboxObject::Words { message } => message,
             documents::InboxObject::Proposal { .. }
             | documents::InboxObject::Escalation { .. }
             | documents::InboxObject::PersonTask
@@ -334,6 +334,7 @@ fn tracked(part: &Part) -> bool {
             | documents::Document::Lines(_)
             | documents::Document::Proposal(_)
             | documents::Document::Escalation(_)
+            | documents::Document::Words(_)
             | documents::Document::Question(_)
             | documents::Document::PersonTask(_)
             | documents::Document::Result(_)

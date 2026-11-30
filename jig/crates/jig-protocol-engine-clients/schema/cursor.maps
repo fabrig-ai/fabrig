@@ -26,6 +26,7 @@ enum InboxObject = d::InboxObject {
     escalation { value = revision }
     reply { value = message }
     result { value = position }
+    words { value = message }
 }
 record InboxCursor { at via s::wall }
 enum DocumentCursor = d::Cursor { number { value = number } }

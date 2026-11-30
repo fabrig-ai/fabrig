@@ -449,7 +449,11 @@ fn claims_record_the_prepared_revision_and_the_tasks_set() {
     let (mut core, limits) = fixture(false, true);
     let set = project_charters::set(CHARTER_REVISION);
     let source = set.source.clone();
-    watch_outputs(&mut core, &limits, CoreEvent::Application(application::In::Charters(set)));
+    watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Application(application::In::Charters { set, followers: Box::new([]) }),
+    );
     make_task(&mut core, &limits, WITH_SET);
     for (task, charters, source) in [(TASK, 0, Box::from([])), (WITH_SET, CHARTER_REVISION, source)] {
         let (attempt, revision, out) = claim_run(&mut core, &limits, task, WORKSPACE_DIRS);

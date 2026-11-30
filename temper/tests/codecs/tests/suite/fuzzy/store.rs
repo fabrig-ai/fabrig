@@ -313,6 +313,11 @@ fn forge_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng,
             Some(forge::Link { user: rng.next_u64().max(1), person: rng.next_u64().max(1) })
         },
         git_program: if rng.below(2) == 0 { None } else { Some(drawn_field(rng)) },
+        link_client: match rng.below(3) {
+            0 => None,
+            1 => Some(b"client-7".as_slice().into()),
+            _ => Some(Box::new([b'!'; 255])),
+        },
         number,
         kind,
         mode,
@@ -340,6 +345,13 @@ fn forge_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng,
     });
     row_and_key(mutations, &row, rng, bounds);
     tier_rows(mutations, rng, bounds);
+    let link = forge::PersonLink {
+        forge: number,
+        person: rng.next_u64().max(1),
+        user: rng.next_u64().max(1),
+        at: rng.next_u64(),
+    };
+    row_and_key(mutations, &forge::Stored::PersonLink(link), rng, bounds);
 }
 
 #[expect(clippy::too_many_lines, reason = "one drawn tier row covers its policy, flight and independent hold")]
@@ -382,6 +394,7 @@ fn tier_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         None
     } else {
         Some(p::Run {
+            checks: None,
             number: rng.next_u64(),
             tip: [3; 32],
             key: [4; 32],
@@ -588,6 +601,7 @@ fn verification_row(
     let row = forge::Stored::LandingLog(forge::LandingLog {
         repository,
         landings: Box::new([forge::LoggedLanding {
+            checks: None,
             tiers: Box::new([]),
             commit: [7; 32],
             branch: temper_codecs_world::drawn(rng, LIMITS.name_bytes).into_boxed_slice(),
@@ -752,6 +766,7 @@ fn away_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         options.push(temper_codecs_world::drawn(rng, 120).into_boxed_slice());
     }
     let row = forge::Stored::Decided(forge::Decided {
+        goal: None,
         project,
         number: u32::try_from(rng.below(4_294_967_296)).expect("u32"),
         party: rng.next_u64(),
@@ -831,7 +846,7 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
             landings: landings.into_boxed_slice(),
         })
     };
-    let row = forge::Stored::Finding(forge::Finding {
+    let mut finding = forge::Finding {
         project: u32::try_from(rng.below(4_294_967_296)).expect("drawn field fits"),
         number: u32::try_from(rng.below(4_294_967_295) + 1).expect("drawn field fits"),
         kind: match rng.below(5) {
@@ -883,7 +898,12 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
         } else {
             Some(forge::FindingCleared { run: rng.next_u64(), at: skein_lib::Wall::from_nanos(rng.next_u64()) })
         },
-    });
+        escalation: None,
+    };
+    if finding.state == forge::FindingState::New && finding.cleared.is_none() && rng.below(2) == 0 {
+        finding.escalation = Some(rng.next_u64().max(1));
+    }
+    let row = forge::Stored::Finding(finding);
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::Subscription(forge::Subscriber {
         task: rng.next_u64(),

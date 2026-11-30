@@ -203,9 +203,10 @@ fn largest(
     // Transcript bodies are frames in files; this sizes map values only.
     let mut map_core = limits.core;
     map_core.turn_record_transcript = 0;
+    let tasks = codec::tasks::admitted_limits(&limits.tasks);
     let value = u32::try_from(
         core_v6::Row::encoded_bound(&map_core)?
-            .max(tasks_v13::Row::encoded_bound(&limits.tasks)?)
+            .max(tasks_v13::Row::encoded_bound(&tasks)?)
             .max(people_v17::Row::encoded_bound(&limits.people)?)
             .max(notes_v1::Row::encoded_bound(&limits.notes)?)
             .max(openings_v3::encoded_bound(&openings_v3::CEILINGS)?)

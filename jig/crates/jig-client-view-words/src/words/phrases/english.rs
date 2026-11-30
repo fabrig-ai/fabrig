@@ -869,7 +869,7 @@ pub fn language() -> Language {
             ]),
             JigPhrase::ResultExpected => Box::new([Segment::Text(copy_of(b"Result expected"))]),
             JigPhrase::ReportExpected => Box::new([Segment::Text(copy_of(b"A report"))]),
-            JigPhrase::WordsExpected => Box::new([Segment::Text(copy_of(b"Words"))]),
+            JigPhrase::InboxWords | JigPhrase::WordsExpected => Box::new([Segment::Text(copy_of(b"Words"))]),
             JigPhrase::ApprovalExpected => Box::new([Segment::Text(copy_of(b"Approval of the named state"))]),
             JigPhrase::Overview => Box::new([Segment::Text(copy_of(b"Overview"))]),
             JigPhrase::Activity => Box::new([Segment::Text(copy_of(b"Activity"))]),

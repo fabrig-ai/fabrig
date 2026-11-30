@@ -532,6 +532,7 @@ pub enum TemperDir {
     Update,
     Passed,
     Fault { head: Commit },
+    Inherited,
     AwaitingOwner { until: Wall },
     OwnerRequested { head: Commit },
     GoalRemake { at: Commit },
@@ -636,6 +637,8 @@ pub struct Facts {
     pub verification: Verification,
     /// The project's `verification_bound` (temper/docs/design/protocol/configuration/engine.md).
     pub verification_bound: Duration,
+    /// The step figure's instant for the red wait as it stands or begins this step.
+    pub red_until: Option<Wall>,
 }
 
 /// Whose failure the head's failed checks establish (change/README.md, 2, step 3).

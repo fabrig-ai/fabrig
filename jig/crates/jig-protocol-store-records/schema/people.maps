@@ -79,6 +79,7 @@ record PolicyChangeTemplates
 enum PolicyChange by hand
 record SeenResults
 record SeenConversation
+record SeenWords
 enum Seen = p::Seen
 record NoteScopeTask { task = goal }
 record NoteScopeResources
@@ -290,6 +291,7 @@ record RefusalConcluded { at via s::wall }
 enum QuestionAnswerer = p::QuestionAnswerer { task tuple, person tuple }
 record RefusalQuestionAnswered
 record RefusalNotRequester
+record RefusalNotAPerson
 enum Refusal = p::Refusal
 enum ProposalChoice = p::ProposalChoice
 enum EscalationChoice = p::EscalationChoice

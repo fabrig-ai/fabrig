@@ -400,6 +400,7 @@ mod tests {
             at: Wall::from_nanos(1),
             hits: 1,
             eligible: true,
+            passed: None,
         };
         assert_eq!(
             message_record(2, 3, &message),

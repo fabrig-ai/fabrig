@@ -1,6 +1,9 @@
 //! The facts and clocks of a task's own waits (jig/docs/design/domain/engine/waits.md, 3 and 5).
 
-use crate::{AtBound, Bound, Core, Limits, Unbounded, Wait, WaitKind, WaitObject, admission::escalation::wait_holder};
+use crate::{
+    AtBound, Bound, Core, Limits, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject,
+    admission::escalation::wait_holder,
+};
 use alloc::{boxed::Box, collections::BTreeMap};
 use jig_domain_people::{DEPLOYMENT, Entry, EntryKind, Proposer, Role, Whom};
 use jig_domain_tasks::{self as tasks, Escalation, EscalationHolder as Holder, Party, Phase, TaskRecord};
@@ -120,7 +123,15 @@ impl Own {
     }
 
     fn push(&mut self, task: u64, kind: WaitKind, object: WaitObject, since: Wall, bound: Bound) {
-        self.records.insert(Wait { task, kind, object, since, bound: not_before(bound, since), hears: None });
+        self.records.insert(Wait {
+            task,
+            kind,
+            object,
+            since,
+            bound: not_before(bound, since),
+            hears: None,
+            deferral: None,
+        });
     }
 
     pub(super) fn finish(
@@ -323,9 +334,10 @@ fn group(kind: WaitKind) -> u8 {
 fn object_number(wait: &Wait) -> u64 {
     match wait.object {
         WaitObject::Entry { kind, .. } => match kind {
-            EntryKind::Question { message } | EntryKind::Reply { message } | EntryKind::ChatReply { message } => {
-                message
-            }
+            EntryKind::Words { message }
+            | EntryKind::Question { message }
+            | EntryKind::Reply { message }
+            | EntryKind::ChatReply { message } => message,
             EntryKind::Proposal { number, .. } => number,
             EntryKind::Escalation { revision } => revision,
             EntryKind::PersonTask => wait.task,
@@ -366,6 +378,33 @@ pub(super) fn policy_entry(row: &TaskRecord, inbox: &[Entry]) -> Option<Entry> {
     })
 }
 
+/// The holder's received questions, as the askers' own waits (jig/docs/design/domain/engine/waits.md, 4).
+pub(crate) fn received(core: &Core, limits: &Limits, holder: u64) -> (List<Wait>, u32) {
+    let mut records = Records::new();
+    for question in &core.tasks.held_questions(holder) {
+        let row = core.tasks.task(question.asker).expect("held question retains its asker");
+        if !crate::inbox::questions_live(&row.phase) {
+            continue;
+        }
+        for credit in &row.questions {
+            if credit.number == question.number {
+                if let Some(wait) = task_question(core, limits, row, credit) {
+                    records.insert(wait);
+                }
+                break;
+            }
+        }
+    }
+    let count = u32::try_from(records.len()).expect("bounded received questions");
+    let mut lines = List::with_capacity(limits.documents.lines);
+    for mut wait in records.into_values().take(skein_lib::usize_of(limits.documents.lines)) {
+        let row = core.tasks.task(wait.task).expect("wait retains its asker");
+        wait.hears = wait_holder(core, limits, row, None);
+        lines.push(wait).expect("document received lines");
+    }
+    (lines, count)
+}
+
 /// The same clock used by the asker's wait records and alarms.
 pub(super) fn task_question(
     core: &Core,
@@ -392,7 +431,13 @@ pub(super) fn task_question(
         since,
         bound: not_before(bound, since),
         hears: None,
+        deferral: question_deferral(core, row.number, credit.number),
     })
+}
+
+fn question_deferral(core: &Core, asker: u64, question: u64) -> Option<WaitDeferral> {
+    let deferral = core.tasks.question_deferral(asker, question)?;
+    Some(WaitDeferral { until: deferral.until, words: deferral.words.clone(), since: deferral.since })
 }
 
 pub(super) fn deferral_bound(core: &Core, limits: &Limits, asker: u64, question: u64) -> Option<Wall> {
@@ -485,7 +530,7 @@ fn party_fact(row: &TaskRecord, fact: Entry) -> Option<Entry> {
             if row.taken_by.is_none() && fact.whom != current.whom { None } else { Some(current) }
         }
         EntryKind::Question { .. } | EntryKind::Escalation { .. } | EntryKind::Proposal { .. } => Some(fact),
-        EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => None,
+        EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => None,
     }
 }
 
@@ -514,7 +559,7 @@ pub(super) fn inbox_wait(core: &Core, limits: &Limits, row: &TaskRecord, fact: E
         }
         EntryKind::PersonTask => Some(party(core, limits, row, &person_place(row, fact)?, None)),
         EntryKind::Escalation { .. } | EntryKind::Proposal { .. } => Some(party(core, limits, row, &fact, None)),
-        EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => None,
+        EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => None,
     }
 }
 
@@ -561,7 +606,9 @@ fn entry(
             Some(next) => next != at,
             None => false,
         },
-        EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => unreachable!("a reply is not a wait"),
+        EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => {
+            unreachable!("a reply is not a wait")
+        }
     };
     let then = if passes { AtBound::PassUp } else { AtBound::Overdue };
     let (since, bound) = match kind {
@@ -573,9 +620,20 @@ fn entry(
         EntryKind::PersonTask => {
             party_clock(core, since, row.person_wait.expect("answerable person interval").stall, None, then)
         }
-        EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => unreachable!("a reply is not a wait"),
+        EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => {
+            unreachable!("a reply is not a wait")
+        }
     };
-    Wait { task: row.number, kind: WaitKind::Party, object: WaitObject::Entry { kind, at }, since, bound, hears }
+    // A question waits here only at a person or role, neither of which defers.
+    Wait {
+        task: row.number,
+        kind: WaitKind::Party,
+        object: WaitObject::Entry { kind, at },
+        since,
+        bound,
+        hears,
+        deferral: None,
+    }
 }
 
 pub(super) fn proposal_clock(core: &Core, limits: &Limits, since: Wall, then: AtBound) -> (Wall, Bound) {

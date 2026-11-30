@@ -961,7 +961,7 @@ fn a_call_asked_again_before_rendering_carries_the_decided_part() {
     use jig_domain_contract::requests;
     let (mut engine, env, attempt) = assigned();
     let (to, key) = admit_staged(&mut engine, &env, attempt, b"first ask");
-    let part = crate::CallPart::Sent { message: 19, deferred: false };
+    let part = crate::CallPart::Sent { message: 19, deferred: false, passed: None };
     let mut out = step(&mut engine, &env, Event::Hosting(Hosting::Decided { to, key, part: part.clone() }));
     let Some(Request::Write(_)) = out.pop() else { panic!("the decision is written") };
     let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, .. }))) = out.pop() else {
@@ -1447,6 +1447,7 @@ fn word(number: u64) -> tasks::Word {
         at: Wall::EPOCH,
         hits: 1,
         eligible: true,
+        passed: None,
     }
 }
 

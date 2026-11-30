@@ -3,6 +3,7 @@ use crate::{ChangeEvidence, Criterion, JudgeFreshness as Freshness, Reviewer, SI
 use alloc::collections::BTreeSet;
 use skein_forge::api::Verdict;
 use skein_lib::{List, Rng, Wall};
+mod repository_revision;
 mod temper_revision;
 
 #[test]
@@ -104,7 +105,7 @@ fn sign_offs_are_a_bounded_ordered_union_and_times_do_not_change_verdicts() {
         readback_owed: false,
         nearest_write: None,
         touched: crate::Touched::UNKNOWN,
-        temper_dir: crate::TemperDirEvidence::Uncovered,
+        temper_dir: crate::TemperDirEvidence::UNCOVERED,
         prior: tests::fixtures::opening_row().change,
         head: Some(head),
         base_tip: [4; 32],
@@ -510,6 +511,13 @@ fn red_repairs_replay_with_unique_ids_bounded_attempts_and_judged_ends() {
         Move::Run { many: false },
         Move::Run { many: true },
         Move::Repair,
+        Move::AnsweredRepair,
+        Move::Escalate,
+        Move::Answer { repair: true },
+        Move::Answer { repair: false },
+        Move::CancelQuestion,
+        Move::HandOff,
+        Move::SaveHolder,
         Move::Route,
         Move::Backlog,
         Move::Drop,

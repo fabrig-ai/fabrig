@@ -35,6 +35,7 @@ pub(in crate::codec) fn wire_read_value(value: &c::ReadValue, limits: &w::Limits
         c::ReadValue::Task(value) => w::ReadValue::Task(wire_task(value, limits)?),
         c::ReadValue::Proposal(value) => w::ReadValue::Proposal(wire_proposal(value, limits)?),
         c::ReadValue::Escalation(value) => w::ReadValue::Escalation(wire_escalation(value, limits)?),
+        c::ReadValue::Words(value) => w::ReadValue::Words(super::wire_words(value)),
         c::ReadValue::Question(value) => w::ReadValue::Question(wire_question(value, limits)?),
         c::ReadValue::PersonTask(value) => w::ReadValue::PersonTask(wire_person_task(value, limits)?),
         c::ReadValue::Result(value) => w::ReadValue::Result(wire_result_document(value, limits)?),

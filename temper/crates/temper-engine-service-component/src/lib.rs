@@ -200,6 +200,10 @@ pub struct SetupStep {
 pub enum Note {
     ProjectCharters(temper_engine_domain::ProjectChartersDiagnostic),
     WorkClassesUnreadable(temper_engine_domain::WorkClassesDiagnostic),
+    UnreadableAreas {
+        project: u32,
+        commit: skein_forge::api::Commit,
+    },
     ForgeTable {
         words: Box<[u8]>,
     },
@@ -225,6 +229,12 @@ pub enum Note {
     ForgeLink {
         forge: u16,
         note: temper_engine_domain_forge::LinkNote,
+    },
+    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    PersonLink {
+        forge: u16,
+        person: u64,
+        note: temper_engine_domain_forge::PersonLinkNote,
     },
     /// A train's task make was refused (domain/landing-forming.md, 3).
     LandingRefused {
@@ -258,6 +268,7 @@ pub enum Note {
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
         changes: Box<[u64]>,
+        settled_entries: Box<[u64]>,
         readback: bool,
         landed: Box<[u64]>,
         unrecorded: Box<[u64]>,

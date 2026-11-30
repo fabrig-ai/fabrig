@@ -558,11 +558,12 @@ Classes by kind and path set; absent: Agents review's table.
 - sets:[6] path-set;path sets its items may name.
 
 ## class-item
-Kind/set, optional words, class; one wordless item per subject. Money, irreversible, rules and other always wait, with no item.
+One wordless item per subject. Money, irreversible, rules and other always wait, with no item.
 - kind:`wording|retry|implementation|tests|dependency|departure|findings`;Exactly one of kind or set.
-- set:u8;Set in this table, 1..6; exactly one of kind or set.
-- words:t[120];? item wording; absent=empty.
-- class:choice;Wait is never a table class. `decide`: Agents decide and list it. `ask`: Ask the person; Away may decide. `ask-away`: Ask the person even when away.
+- set:u8;Number of a set in this table, 1..6.
+- words:t[120];? absent=empty.
+- class:choice;No wait class. `decide`: Agents decide and list it. `ask`: Ask the person; Away may decide. `ask-away`: Ask the person even when away.
+- act:`repair`;? repair's rule. Findings only, once per table.
 
 ## path-set
 Repository-relative path patterns, uniquely numbered 1 to 6.
@@ -590,7 +591,7 @@ Landing: next start. Copy bounds: live.
 - flakes:landing-flakes;? default rerun at checkout.rerun_processes.
 - check_timeout_ms:u64;? 1000..86400000; default none.
 - hook_timeout_max_seconds:u32;? 1..86400; default 3600.
-- temper_dir_sign_off:bool;? true needs an eligible owner per writable repo's forge; default false.
+- temper_dir_sign_off:bool;? default on if owners can sign; not playgrounds. Off: false.
 - copy_idle_ask_seconds:u32;? 3600..31536000 s before idle copy asks to stay; default 259200.
 - live_copies_per_person:u16;? 1..1024 live copies/person/project; default 16.
 - gate_timeout_ms:u64;? 60000..86400000; default 3600000.

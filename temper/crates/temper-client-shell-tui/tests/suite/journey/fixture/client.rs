@@ -47,7 +47,7 @@ pub(crate) fn me_bytes(_duties: &Duties) -> Box<[u8]> {
         charters: List::with_capacity(0),
         party: w::MeParty { number: 7, kind: w::PartyKind::Person, login: text(b"owner"), name: text(b"Owner") },
         projects: Box::new([]),
-        needs: w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         updates: w::Count { value: 0, limited: false },
         results_seen: 0,
@@ -199,7 +199,13 @@ fn background_single(request: &Request) -> Option<Report> {
         && matches!(temper_client_protocol_wire::decode_reading(envelope.record.as_ref(), &temper_client_protocol_wire::v1::CEILINGS).as_ref().map(|record| &record.read), Some(temper_client_protocol_wire::v1::Read::Setting(setting)) if setting.kind == 7)
     {
         use temper_client_protocol_wire::{self as wire, v1 as f};
-        let record = wire::setting_answer(&f::SettingAnswer { revision: None, value: None });
+        let record = wire::setting_answer(&f::SettingAnswer {
+            areas_from: None,
+            combine_from: None,
+            files: List::with_capacity(0),
+            revision: None,
+            value: None,
+        });
         w::ReadAnswer::Value(w::Owned { owner: owned.owner.clone(), version: wire::CLIENT_VERSION, record })
     } else {
         w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Unknown })

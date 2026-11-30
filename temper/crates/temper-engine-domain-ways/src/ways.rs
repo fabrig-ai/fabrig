@@ -78,6 +78,35 @@ pub struct WaysDocument {
     pub words: Option<temper_engine_domain_forge_vocabulary::settings::ProjectWords>,
     pub rules: crate::PathRules,
     pub may_change: bool,
+    pub files: Box<[RepositoryFile]>,
+}
+
+/// The project's train methods held by its home's `ways.toml` (temper/docs/design/domain/landing-share.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HeldCombine {
+    pub home: Box<[u8]>,
+    pub revision: temper_engine_domain_forge_vocabulary::ChecksRevision,
+    pub main: temper_engine_domain_forge_vocabulary::LandingCombine,
+    pub other: temper_engine_domain_forge_vocabulary::LandingCombine,
+}
+
+/// The saved and in-force sources of a repository's gates and tiers
+/// (temper/docs/design/client/forge/records.md, A project's ways).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RepositoryFile {
+    pub forge: u16,
+    pub repository: u32,
+    pub name: Box<[u8]>,
+    pub stored: FileState,
+    pub taken: Option<temper_engine_domain_forge_vocabulary::ChecksRevision>,
+    pub refused: Option<temper_engine_domain_forge_vocabulary::DotTemperRefusal>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum FileState {
+    Unread,
+    Absent(temper_engine_domain_forge_vocabulary::ChecksRevision),
+    Held(temper_engine_domain_forge_vocabulary::ChecksRevision),
 }
 
 /// A view's answer (client/pages/chat/conversation.md, 3).

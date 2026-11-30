@@ -82,7 +82,7 @@ impl Text {
         Ok(())
     }
 
-    // Fixed UTF-8 punctuation in the note acknowledgement is already trusted text.
+    // Add UTF-8 already validated by its producer, without escaping.
     pub(crate) fn literal(&mut self, text: &[u8]) -> Result<(), Problem> {
         if text.is_empty() {
             return Ok(());
@@ -912,11 +912,13 @@ fn rendered(
             text.add(b"Done")?;
             false
         }
-        CallAnswer::Sent { message, deferred } => {
+        CallAnswer::Sent { message, deferred, passed } => {
             if *deferred {
                 text.add(b"Question ")?;
                 text.number(*message)?;
                 text.add(b" deferred")?;
+            } else if let Some(pass) = passed {
+                passed_receipt(&mut text, *message, pass)?;
             } else {
                 text.add(b"Message ")?;
                 text.number(*message)?;
@@ -990,6 +992,27 @@ fn rendered(
         CallAnswer::Remember(remembered) => crate::remember::render(&mut text, remembered)?,
     };
     text.finish(error)
+}
+
+fn passed_receipt(text: &mut Text, message: u64, pass: &jig_domain_core::MessagePass) -> Result<(), Problem> {
+    text.add(b"Sent message ")?;
+    text.number(message)?;
+    text.add(b"; task ")?;
+    text.number(pass.addressed)?;
+    text.add(if pass.question { b" reads no questions" } else { b" reads no words" })?;
+    text.add(b", so it went to ")?;
+    match pass.reader {
+        tasks::Party::Task(task) => {
+            text.add(b"task ")?;
+            text.number(task)
+        }
+        tasks::Party::Person(person) => {
+            text.add(b"person ")?;
+            text.number(person)?;
+            text.add(b"'s inbox")
+        }
+        tasks::Party::Deployment { .. } => unreachable!("the deployment is not a reader"),
+    }
 }
 
 fn core_refused(text: &mut Text, call: &CallRefusal, tool: &[u8]) -> Result<(), Problem> {
@@ -1402,6 +1425,9 @@ fn task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<(), Problem
 #[expect(clippy::too_many_lines, reason = "the exhaustive tasks refusal vocabulary stays together")]
 fn ordinary_task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<(), Problem> {
     use tasks::Refusal;
+    if let Refusal::Unread { .. } = problem.why {
+        return text.add(&problem.words());
+    }
     if let Refusal::Circle { .. } | Refusal::DependencyEnded { .. } | Refusal::Kept = problem.why {
         return dependency_problem(text, problem);
     }
@@ -1506,6 +1532,7 @@ fn ordinary_task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<()
             return text.add(b"; nothing was made; call again");
         }
         Refusal::Holds => text.add(b"resource hold limit"),
+        Refusal::Unread { .. } => unreachable!("unread names the original task above"),
         Refusal::Unproposable => text.add(b"no one may accept this proposal"),
         Refusal::PersonRevision { .. } => text.add(b"older person task revision"),
         // As jig-protocol-tools' render names each fault.
@@ -2214,6 +2241,7 @@ fn task_read_metadata(text: &mut Text, read: &jig_domain_core::reads::run_task::
         text.number(*task)?;
     }
     task_read_questions(text, read)?;
+    task_read_received(text, read)?;
     if let Some(hold) = &read.hold {
         text.add(b"\nHold revision ")?;
         text.number(hold.revision)?;
@@ -2319,6 +2347,73 @@ fn task_read_questions(text: &mut Text, read: &jig_domain_core::reads::run_task:
         text.number(question.line)?;
     }
     Ok(())
+}
+
+fn task_read_received(text: &mut Text, read: &jig_domain_core::reads::run_task::TaskRead) -> Result<(), Problem> {
+    use jig_domain_core::{AtBound, Bound, WaitObject};
+    for wait in &read.received {
+        let number = match wait.object {
+            WaitObject::Question { number, .. } => number,
+            WaitObject::Entry { .. }
+            | WaitObject::Task(_)
+            | WaitObject::Resource { .. }
+            | WaitObject::Run(_)
+            | WaitObject::News { .. }
+            | WaitObject::Procedure { .. } => return Err(Problem::Range(b"received question object")),
+        };
+        text.add(b"\nHolds question ")?;
+        text.number(number)?;
+        text.add(b" from task ")?;
+        text.number(wait.task)?;
+        text.add(b" since ")?;
+        text.add(&wait.since.utc_second())?;
+        match wait.bound {
+            Bound::At { at, then } => {
+                text.add(match then {
+                    AtBound::PassUp => b", passes up at ",
+                    AtBound::Overdue => b", is overdue at ",
+                    AtBound::Hold | AtBound::GiveUp => return Err(Problem::Range(b"received question bound")),
+                })?;
+                text.add(&at.utc_second())?;
+            }
+            Bound::None(_) => text.add(b", no bound")?,
+        }
+        match &wait.deferral {
+            Some(deferral) => task_read_deferral(text, deferral)?,
+            None => text.add(b"; not deferred")?,
+        }
+    }
+    let more = u64::from(read.received_count).saturating_sub(skein_lib::len_u64(read.received.len()));
+    if more != 0 {
+        text.add(b"\nHolds ")?;
+        text.number(more)?;
+        text.add(b" more questions")?;
+    }
+    Ok(())
+}
+
+fn task_read_deferral(text: &mut Text, deferral: &jig_domain_core::WaitDeferral) -> Result<(), Problem> {
+    use tasks::DeferUntil;
+    text.add(b"; deferred since ")?;
+    text.add(&deferral.since.utc_second())?;
+    text.add(b" until ")?;
+    match deferral.until {
+        DeferUntil::Answer { question } => {
+            text.add(b"the answer to question ")?;
+            text.number(question)?;
+        }
+        DeferUntil::Task { task } => {
+            text.add(b"task ")?;
+            text.number(task)?;
+            text.add(b" ends")?;
+        }
+        DeferUntil::At { at } => {
+            text.add(b"Unix-epoch ns ")?;
+            text.number(at.as_nanos())?;
+        }
+    }
+    text.add(b", because ")?;
+    text.literal(&deferral.words)
 }
 
 fn refused_problem(text: &mut Text, problem: &tasks::Problem, recover_question: bool) -> Result<(), Problem> {

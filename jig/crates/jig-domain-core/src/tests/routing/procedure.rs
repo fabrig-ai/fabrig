@@ -73,7 +73,16 @@ fn decide(
 }
 
 fn message(number: u64, from: tasks::Party, kind: tasks::MessageKind, at: Wall) -> tasks::Word {
-    tasks::Word { number, from, kind, words: b"about the work".as_slice().into(), at, hits: 1, eligible: true }
+    tasks::Word {
+        number,
+        from,
+        kind,
+        words: b"about the work".as_slice().into(),
+        at,
+        hits: 1,
+        eligible: true,
+        passed: None,
+    }
 }
 
 fn send(core: &mut Core, env: &Env<Limits>, number: u64, word: tasks::Word) -> List<procedures::Ask> {

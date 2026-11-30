@@ -40,6 +40,7 @@ impl Ui {
             ObjectKey::Proposal(key) => key,
             ObjectKey::Task(_)
             | ObjectKey::Escalation { .. }
+            | ObjectKey::Words { .. }
             | ObjectKey::Question { .. }
             | ObjectKey::PersonTask(_)
             | ObjectKey::Result(_)

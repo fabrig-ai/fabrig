@@ -112,7 +112,7 @@ impl Snapshot {
                 }
             }
             let after = afters.next_if(|(after_key, _)| *after_key == key).map(|(_, row)| row);
-            if after == Some(before) || restarted && startup_observed_temper_revision(before, after) {
+            if after == Some(before) || restarted && startup_observed_temper_tree(before, after) {
                 continue;
             }
             let before = retained(key, before, self.wall);
@@ -149,25 +149,42 @@ impl Snapshot {
     }
 }
 
-// temper/docs/design/domain/forge/temper-dir.md, 2–3: startup rereads the home,
-// and even an identical observation advances the stamp, not the revision.
-fn startup_observed_temper_revision(before: &Record, after: Option<&Record>) -> bool {
+// temper/docs/design/domain/forge/temper-dir.md, 2–3.1: an identical startup
+// read of the home or an adopted repository advances the observation, not the revision.
+fn startup_observed_temper_tree(before: &Record, after: Option<&Record>) -> bool {
     let (Record::Forge { row: before }, Some(Record::Forge { row: after })) = (before, after) else { return false };
-    let (ForgeRow::DotTemperRevision(before), ForgeRow::DotTemperRevision(after)) = (before.as_ref(), after.as_ref())
-    else {
-        return false;
+    let (before, after) = match (before.as_ref(), after.as_ref()) {
+        (ForgeRow::DotTemperRevision(before), ForgeRow::DotTemperRevision(after)) => (before, after),
+        (ForgeRow::RepositoryRevision(before), ForgeRow::RepositoryRevision(after)) => {
+            if after.observed <= before.observed {
+                return false;
+            }
+            let mut observed = after.clone();
+            observed.observed = before.observed;
+            restore_refusal_observation(before.refused.as_ref(), observed.refused.as_mut(), after.observed);
+            return before == &observed;
+        }
+        _ => return false,
     };
     if after.observed <= before.observed {
         return false;
     }
     let mut observed = after.clone();
     observed.observed = before.observed;
-    if let (Some(before), Some(refused)) = (&before.refused, &mut observed.refused)
-        && refused.observed == after.observed
-    {
-        refused.observed = before.observed;
-    }
+    restore_refusal_observation(before.refused.as_ref(), observed.refused.as_mut(), after.observed);
     before == &observed
+}
+
+fn restore_refusal_observation(
+    before: Option<&temper_engine_domain_forge::DotTemperRefusal>,
+    after: Option<&mut temper_engine_domain_forge::DotTemperRefusal>,
+    observed: u64,
+) {
+    if let (Some(before), Some(after)) = (before, after)
+        && after.observed == observed
+    {
+        after.observed = before.observed;
+    }
 }
 
 fn row_difference(key: &Key, before: Option<&Record>, after: Option<&Record>) -> String {
@@ -629,6 +646,7 @@ mod tests {
             since: Wall::EPOCH,
             bound: Bound::At { at, then },
             hears: None,
+            deferral: None,
         };
         let mut waiting = cold.clone();
         waiting.run_wait = Some(run_wait);
@@ -686,6 +704,7 @@ mod tests {
             since: Wall::from_nanos(20),
             bound: Bound::At { at, then: AtBound::Hold },
             hears: None,
+            deferral: None,
         };
         let mut waiting = cold.clone();
         waiting.wait = Some(room.clone());

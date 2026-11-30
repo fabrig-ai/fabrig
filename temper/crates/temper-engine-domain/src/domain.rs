@@ -62,6 +62,7 @@ pub(crate) struct AdoptionRestore {
 )]
 pub struct Domain {
     pub(crate) host_part: crate::room::HostPart,
+    pub(crate) stock_model_limits: crate::room::ModelLimits,
     revision: u64,
     held_bytes: u64,
     status: crate::engine::Status,
@@ -211,6 +212,7 @@ pub struct Domain {
     pub(crate) work: Queue<Work>,
     pub(crate) openings: Queue<crate::WorkerOpening>,
     pub(crate) facts: Queue<Fact>,
+    pub(crate) startup_warnings: Queue<Box<[u8]>>,
     pub(crate) run_diagnostics: RunDiagnostics,
     pub(crate) facts_lost: u64,
 }
@@ -245,6 +247,16 @@ impl Domain {
     #[must_use]
     pub fn landing_way(&self, project: u32) -> temper_engine_domain_forge_change::Way {
         self.forge.landing_way(project)
+    }
+
+    /// The gates taken at the start, for the forge world's referee.
+    #[must_use]
+    pub fn inspection_repository_gates(
+        &self,
+        project: u32,
+        repository: skein_forge::api::Repository,
+    ) -> Option<&forge::RepositoryGates> {
+        self.forge.repository_gates(project, repository)
     }
 
     /// The phase the start is in, none before the start and once decisions open.
@@ -509,6 +521,12 @@ impl Domain {
     }
 
     /// The connector's retained method revision for a project.
+    /// Who can sign a change of `ci.toml` on this project's forge.
+    #[must_use]
+    pub fn temper_signers(&self, project: u32, forge: u16) -> &forge::Signers {
+        self.forge.signers(project, forge)
+    }
+
     #[must_use]
     pub fn project_temper_revision(&self, project: u32) -> Option<&forge::DotTemperRevision> {
         self.forge.temper_revision(project)
@@ -759,14 +777,20 @@ impl Domain {
         let forge_charters = forge_route::project_charters::Book::new(&config.core.defaults);
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
-        forge.give_deployment_charters(forge::DeploymentCharters {
-            offered: Box::default(),
-            limit: limits.tasks.charters,
-            reviewer: None,
-        });
+        forge.give_deployment_charters(crate::deployment_charters::snapshot_preview(
+            engine.settings_preview(),
+            forge.charters().review,
+            &core_limits(limits),
+            &config.host_part,
+            &[],
+        ));
         Ok(Domain {
             rehearsal: None,
             host_part: config.host_part,
+            stock_model_limits: crate::room::ModelLimits {
+                alternatives: limits.settings.alternatives,
+                run_bytes: limits.journal.run_bytes,
+            },
             revision: 0,
             held_bytes: 0,
             status,
@@ -907,6 +931,8 @@ impl Domain {
             jig_calls: Map::with_capacity(limits.fleet.calls),
             work: Queue::uncapped(),
             facts: Queue::with_capacity(crate::limits::FACTS),
+            // At most one warning per restored repository, taken once by the service.
+            startup_warnings: Queue::uncapped(),
             run_diagnostics: RunDiagnostics::new(),
             facts_lost: 0,
             config: root_config,
@@ -959,6 +985,12 @@ impl Domain {
         backlog(self)
     }
 
+    /// Whether an immediate output still needs a release pass, not a store answer.
+    #[must_use]
+    pub fn immediate_outputs_pending(&self) -> bool {
+        self.pending_now > 0 && !self.journal.stopped() && self.start_stop().is_none()
+    }
+
     /// Own values kept at stock numbers after start (jig/docs/design/domain/engine/settings-store.md, 1).
     #[must_use]
     pub fn settings_kept(&self) -> Box<[Setting]> {
@@ -999,6 +1031,12 @@ impl Domain {
             Some(Phase::AdoptRuns | Phase::Open) => true,
             None => self.opened,
         }
+    }
+
+    /// Keep the configured bases of the two model resolution limits, so a change
+    /// dropping an override can be checked at the figure the next start will use.
+    pub fn set_stock_model_limits(&mut self, alternatives: u32, run_bytes: u32) {
+        self.stock_model_limits = crate::room::ModelLimits { alternatives, run_bytes };
     }
 
     pub(crate) fn stop_start(&mut self, stop: StartStop) {
@@ -1114,6 +1152,12 @@ impl Domain {
     pub fn pop_job_diagnostic(&mut self) -> Option<crate::JobDiagnostic> {
         self.changed();
         self.run_diagnostics.jobs.pop()
+    }
+
+    /// Take one warning from restoring the deployment's kept configuration.
+    pub fn pop_startup_warning(&mut self) -> Option<Box<[u8]>> {
+        self.changed();
+        self.startup_warnings.pop()
     }
 
     /// The oldest of the root's own facts not drained yet.
@@ -1332,6 +1376,8 @@ pub(crate) fn stage_now(domain: &mut Domain, out: &mut Queue<Request>) {
             | Request::Manifest { .. }
             | Request::AdoptAccess { .. }
             | Request::Reachable { .. }
+            | Request::LinkStart { .. }
+            | Request::LinkFinish { .. }
             | Request::Install { .. }
             | Request::Accept { .. }
             | Request::EraseCarried { .. }

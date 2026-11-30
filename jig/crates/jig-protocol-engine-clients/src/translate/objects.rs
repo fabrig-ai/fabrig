@@ -80,6 +80,17 @@ pub fn ended(value: &reads::Ended, models: &[crate::Model], limits: &w::Limits) 
         },
     })
 }
+pub(crate) fn words(value: &d::Words) -> w::Words {
+    w::Words {
+        task: value.task,
+        message: value.message,
+        addressed: value.addressed,
+        from: owner::requester(value.from),
+        at: value.at.as_nanos(),
+        words: owner::text(&value.words),
+    }
+}
+
 pub fn document(
     answer: &reads::Answer,
     models: &[crate::Model],
@@ -91,6 +102,7 @@ pub fn document(
             d::Document::Task(value) => w::ReadValue::Task(task::document(value, models, limits)?),
             d::Document::Proposal(value) => w::ReadValue::Proposal(proposal(models, value, limits)?),
             d::Document::Escalation(value) => w::ReadValue::Escalation(escalation(value, models, limits)?),
+            d::Document::Words(value) => w::ReadValue::Words(words(value)),
             d::Document::Question(value) => w::ReadValue::Question(question(models, value, limits)?),
             d::Document::PersonTask(value) => w::ReadValue::PersonTask(person_task(models, value, limits)?),
             d::Document::Result(value) => w::ReadValue::Result(result(models, value, limits)?),

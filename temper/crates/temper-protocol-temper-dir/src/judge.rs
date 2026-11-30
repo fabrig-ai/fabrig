@@ -1,21 +1,57 @@
 //! Ordering and wording the tree's faults (temper/docs/design/protocol/temper-dir.md, 8).
 use crate::reading::{Format, Held, Kept, Reading};
-use crate::{DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Verdict, charter, way_judgement};
+use crate::{
+    AREAS_TOML, CI_TOML, DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Signers, Verdict, charter, read_areas,
+    read_ci, way_judgement,
+};
 use alloc::boxed::Box;
 use skein_lib::bytes;
 use temper_protocol_hooks as hooks;
 pub(crate) use temper_protocol_ways::judgement::Report;
 
+/// Judge a retained revision as regular files in the project's home, with no hooks.
+/// Way faults derived from the project's floor enter at their file as in a forge read.
+#[must_use]
+pub fn judge_files(files: &[(&[u8], &[u8])], deployment: &DeploymentCharters, way_faults: &[Fault]) -> Verdict {
+    Reading::from_files(files).judge_with_way_faults(Home::Here, deployment, &Signers::Owners, way_faults)
+}
+
 impl Reading {
     /// Judge the completed reading, including a reading stopped at a bound.
     #[must_use]
-    pub fn judge(&self, home: Home, deployment: &DeploymentCharters) -> Verdict {
-        self.judge_with_way_faults(home, deployment, &[])
+    pub fn judge(&self, home: Home, deployment: &DeploymentCharters, signers: &Signers) -> Verdict {
+        self.judge_with_way_faults(home, deployment, signers, &[])
     }
 
     /// Keep any caller-supplied faults just after their way's file, in the same report bound.
     #[must_use]
-    pub fn judge_with_way_faults(&self, home: Home, deployment: &DeploymentCharters, faults: &[Fault]) -> Verdict {
+    pub fn judge_with_way_faults(
+        &self,
+        home: Home,
+        deployment: &DeploymentCharters,
+        signers: &Signers,
+        faults: &[Fault],
+    ) -> Verdict {
+        let ci = if self.ci_tree.is_none() { self.ci() } else { None };
+        let ci_faults = match ci {
+            Some(bytes) => read_ci(bytes).err().unwrap_or_default(),
+            None => Box::default(),
+        };
+        self.judge_with_ci_faults(home, deployment, signers, faults, ci_faults)
+    }
+
+    /// Judge with CI faults already gathered by the caller: either the file's
+    /// form faults or, when it reads, the faults of the forge's checks.
+    #[must_use]
+    pub fn judge_with_ci_faults(
+        &self,
+        home: Home,
+        deployment: &DeploymentCharters,
+        signers: &Signers,
+        faults: &[Fault],
+        ci_faults: Box<[Fault]>,
+    ) -> Verdict {
+        let mut ci_faults = ci_faults.into_iter();
         let mut report = Report::bounded();
         if self.root_cut {
             report.add(ROOT, 0, cut_words());
@@ -47,36 +83,67 @@ impl Reading {
                     }
                     Format::Charter => charter::check(path, body, deployment, &mut report),
                     Format::Hooks => hooks_config(path, body, &mut report),
+                    Format::Areas => {
+                        if let Err(faults) = read_areas(body) {
+                            for fault in faults {
+                                report.add(path, fault.line, fault.why);
+                            }
+                        }
+                    }
+                    Format::Ci => {
+                        for fault in &mut ci_faults {
+                            report.add(path, fault.line, fault.why);
+                        }
+                        if let Some(tree) = &self.ci_tree {
+                            tree.check(&mut report);
+                        }
+                    }
                 },
                 Kept::File { held: Held::Pending | Held::OverBudget, .. } | Kept::Directory { .. } | Kept::Fault(_) => {
                 }
             }
+            if path.as_ref() == CI_TOML
+                && let Some(why) = signers_words(signers)
+            {
+                report.add(path, 0, why);
+            }
         }
         charter::check_count(charters, deployment, &mut report);
-        let away = home_words(home);
         for path in METHOD {
             if self.entries.contains_key(path)
-                && let Some(why) = &away
+                && let Some(why) = home_words(&home, path)
             {
-                report.add(path, 0, why.clone());
+                report.add(path, 0, why);
             }
         }
         let (faults, more) = report.into_parts();
-        Verdict { method: self.has_method(), faults, more }
+        Verdict { method: self.has_method(), ci: self.entries.contains_key(CI_TOML), faults, more }
     }
 }
 
-fn cut_words() -> Box<[u8]> {
+fn signers_words(signers: &Signers) -> Option<Box<[u8]>> {
+    let suffix = b", so no owner can sign a change of it; its gates and tiers stay the project's settings";
+    match signers {
+        Signers::Owners => None,
+        Signers::Playground => Some(bytes::concat(&[b"the playground's forge has no accounts", suffix])),
+        Signers::NoOwner(host) => {
+            Some(bytes::concat(&[b"no owner of the project has an account on forge ", host, suffix]))
+        }
+    }
+}
+
+pub(crate) fn cut_words() -> Box<[u8]> {
     bytes::copy_of(b"past what temper reads, 65,536 bytes")
 }
 
-fn home_words(home: Home) -> Option<Box<[u8]>> {
-    const START: &[u8] = b"a project's ways live in its home repository, ";
-    match home {
-        Home::Here => None,
-        Home::Elsewhere { name } => Some(bytes::concat(&[START, &name])),
-        Home::None => Some(bytes::concat(&[START, b"and it has none"])),
-    }
+fn home_words(home: &Home, path: &[u8]) -> Option<Box<[u8]>> {
+    let name: &[u8] = match home {
+        Home::Here => return None,
+        Home::Elsewhere { name } => name,
+        Home::None => b"and it has none",
+    };
+    let subject: &[u8] = if path == AREAS_TOML { b"areas" } else { b"ways" };
+    Some(bytes::concat(&[b"a project's ", subject, b" live in its home repository, ", name]))
 }
 
 fn hooks_config(path: &[u8], body: &[u8], report: &mut Report) {
@@ -96,10 +163,30 @@ mod tests {
         let deployment = DeploymentCharters {
             reviewer: None,
             offered: Box::new([
-                CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(512), parts: 2 },
-                CharterRoom { name: b"reviewer".as_slice().into(), bytes: Some(512), parts: 2 },
-                CharterRoom { name: b"goal".as_slice().into(), bytes: Some(512), parts: 2 },
-                CharterRoom { name: b"chat".as_slice().into(), bytes: Some(512), parts: 2 },
+                CharterRoom {
+                    name: b"implementer".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
+                CharterRoom {
+                    name: b"reviewer".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
+                CharterRoom {
+                    name: b"goal".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
+                CharterRoom {
+                    name: b"chat".as_slice().into(),
+                    bytes: Some(512),
+                    parts: 2,
+                    wakes: crate::WakeRoom::UNBOUNDED,
+                },
             ]),
             limit: 32,
         };

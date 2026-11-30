@@ -504,6 +504,7 @@ fn a_starting_run_hears_its_met_dependency_by_name() {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        passed: None,
     }]);
     let window = smith::Window { turns: 1, bytes: 100_000 };
     let smith::Event::Start(smith::Start { messages, .. }) = start(
@@ -533,6 +534,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         },
         tasks::Word {
             number: 9,
@@ -542,6 +544,7 @@ fn a_starting_inbox_keeps_question_and_answer_references() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         },
     ]);
     let smith::Event::Start(smith::Start { messages, .. }) = start(
@@ -1204,7 +1207,7 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
 fn a_defer_answer_names_the_question_instead_of_a_sent_message() {
     const NUMBER: u64 = 41;
     for (deferred, expected) in [(false, b"Message 41 sent".as_slice()), (true, b"Question 41 deferred")] {
-        let rendered = answer(&temper_engine_domain::CallAnswer::Sent { message: NUMBER, deferred });
+        let rendered = answer(&temper_engine_domain::CallAnswer::Sent { message: NUMBER, deferred, passed: None });
         assert_eq!(rendered.text(), expected);
         assert!(!rendered.error());
     }
@@ -1588,6 +1591,8 @@ fn each_of_jigs_new_call_answers_renders_its_task_and_value() {
         spec_revision: 2,
         dependencies: Box::new([]),
         questions: Box::new([]),
+        received: Box::new([]),
+        received_count: 0,
         words: jig_domain_core::reads::TaskText {
             task: 7,
             field: jig_domain_core::reads::TaskTextField::Specification,
@@ -3942,6 +3947,8 @@ fn held_task_read() -> jig_domain_core::reads::run_task::TaskRead {
         verdict_code: None,
         result_pending: false,
         questions: Box::new([]),
+        received: Box::new([]),
+        received_count: 0,
         state: jig_domain_core::reads::run_task::TaskState::Held,
         spec_revision: 8,
         dependencies: Box::new([5]),
@@ -3961,18 +3968,40 @@ fn held_task_read() -> jig_domain_core::reads::run_task::TaskRead {
     }
 }
 
+fn received_question(task: u64, number: u64, since: u64, bound: jig_domain_core::Bound) -> jig_domain_core::Wait {
+    jig_domain_core::Wait {
+        task,
+        kind: jig_domain_core::WaitKind::Question,
+        object: jig_domain_core::WaitObject::Question { number, answerer: 23 },
+        since: skein_lib::Wall::from_nanos(since),
+        bound,
+        hears: None,
+        deferral: None,
+    }
+}
+
 #[test]
 fn task_reads_fit_the_host_bound_and_continue_cut_words() {
     const WORDS: &[u8] = b"Words from 0:\n";
     const NEXT: &[u8] = b"\nnext: ";
     let mut read = held_task_read();
+    read.received =
+        Box::new([received_question(9, 7, 0, jig_domain_core::Bound::None(jig_domain_core::Unbounded::NoDeadline))]);
+    read.received_count = 1;
     read.words.total = skein_lib::len_u64(read.words.bytes.len());
     let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read.clone())));
-    let first = crate::answer_bounded(&answer, 256);
+    let first = crate::answer_bounded(&answer, 352);
     assert!(!first.error());
-    assert!(first.text().len() <= 256);
+    assert!(first.text().len() <= 352);
     let text = first.text();
     assert!(skein_lib::bytes::find(text, b"spec revision 8").is_some());
+    assert!(
+        skein_lib::bytes::find(
+            text,
+            b"Holds question 7 from task 9 since 1970-01-01T00:00:00Z, no bound; not deferred"
+        )
+        .is_some()
+    );
     assert!(skein_lib::bytes::find(text, b"Hold revision 9: dependency 5").is_some());
     assert!(skein_lib::bytes::find(text, b"Dependency task 5 failed. Held since 2026-11-24T06:07Z. Amend it to drop the dependency, then release it.").is_some());
     let start = skein_lib::bytes::find(text, WORDS).expect("words").checked_add(WORDS.len()).expect("header");
@@ -3988,7 +4017,7 @@ fn task_reads_fit_the_host_bound_and_continue_cut_words() {
     read.words.from = u64::try_from(next).expect("offset");
     let answer = engine::CallAnswer::TaskRead(Box::new(Ok(read)));
     assert!(!crate::answer_bounded(&answer, 1024).error());
-    for maximum in [0, 1, 64] {
+    for maximum in [0, 1, 64, 256] {
         let answer = crate::answer_bounded(&answer, maximum);
         assert!(answer.error());
         assert!(answer.text().len() <= usize::try_from(maximum).expect("u32 fits"));
@@ -4005,6 +4034,7 @@ fn escalations_name_the_subject_revision_and_task_read_recovery() {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        passed: None,
         kind: tasks::MessageKind::Escalation { task: 23, revision: 9 },
         words: WHY.into(),
     };
@@ -4109,6 +4139,7 @@ fn task_reads_name_durable_answer_targets_and_answerers() {
         asked: tasks::Party::Task(18),
         line: 106,
         offer: None,
+        passed: None,
     }]);
     let rendered = answer(&engine::CallAnswer::TaskRead(Box::new(Ok(read))));
     assert!(
@@ -4119,6 +4150,58 @@ fn task_reads_name_durable_answer_targets_and_answerers() {
     assert!(refused.error());
     assert!(skein_lib::bytes::find(refused.text(), b"Use read_task on the target task").is_some());
     assert!(skein_lib::bytes::find(refused.text(), b"form=answer").is_some());
+}
+
+#[test]
+fn task_reads_name_received_questions_and_their_deferrals() {
+    use jig_domain_core::{AtBound, Bound, Unbounded, WaitDeferral};
+    use skein_lib::Wall;
+    const FIRST: u64 = 1_795_942_920_000_000_000;
+    const FIRST_BOUND: Wall = Wall::from_nanos(1_795_950_120_000_000_000);
+    const LATER: u64 = 1_795_944_600_000_000_000;
+    const LATER_BOUND: Wall = Wall::from_nanos(1_795_951_800_000_000_000);
+    let mut read = held_task_read();
+    read.questions = Box::new([tasks::QuestionCredit {
+        number: 248_962,
+        answerer: tasks::Party::Task(18),
+        asked: tasks::Party::Task(18),
+        line: 106,
+        offer: None,
+        passed: None,
+    }]);
+    let first = Bound::At { at: FIRST_BOUND, then: AtBound::PassUp };
+    let mut by_answer = received_question(24_170, 248_985, FIRST, first);
+    by_answer.deferral = Some(WaitDeferral {
+        until: tasks::DeferUntil::Answer { question: 248_962 },
+        words: b"the user rules on the budget".as_slice().into(),
+        since: Wall::from_nanos(1_795_944_000_000_000_000),
+    });
+    let mut by_task = received_question(10, 8, LATER, Bound::At { at: LATER_BOUND, then: AtBound::Overdue });
+    by_task.deferral = Some(WaitDeferral {
+        until: tasks::DeferUntil::Task { task: 42 },
+        words: b"the budget task will finish".as_slice().into(),
+        since: Wall::from_nanos(LATER),
+    });
+    let mut by_time = received_question(11, 9, LATER, Bound::None(Unbounded::NoDeadline));
+    by_time.deferral = Some(WaitDeferral {
+        until: tasks::DeferUntil::At { at: LATER_BOUND },
+        words: "la décision arrive".as_bytes().into(),
+        since: Wall::from_nanos(LATER),
+    });
+    let plain = received_question(9, 7, LATER, Bound::At { at: LATER_BOUND, then: AtBound::PassUp });
+    read.received = Box::new([by_answer, plain, by_task, by_time]);
+    read.received_count = 6;
+    let rendered = answer(&engine::CallAnswer::TaskRead(Box::new(Ok(read))));
+    assert!(!rendered.error());
+    let expected = concat!(
+        "Answer target 23, question 248962 answerer task 18, activity 106\n",
+        "Holds question 248985 from task 24170 since 2026-11-29T09:02:00Z, passes up at 2026-11-29T11:02:00Z; deferred since 2026-11-29T09:20:00Z until the answer to question 248962, because the user rules on the budget\n",
+        "Holds question 7 from task 9 since 2026-11-29T09:30:00Z, passes up at 2026-11-29T11:30:00Z; not deferred\n",
+        "Holds question 8 from task 10 since 2026-11-29T09:30:00Z, is overdue at 2026-11-29T11:30:00Z; deferred since 2026-11-29T09:30:00Z until task 42 ends, because the budget task will finish\n",
+        "Holds question 9 from task 11 since 2026-11-29T09:30:00Z, no bound; deferred since 2026-11-29T09:30:00Z until Unix-epoch ns 1795951800000000000, because la décision arrive\n",
+        "Holds 2 more questions\n",
+    );
+    assert!(skein_lib::bytes::find(rendered.text(), expected.as_bytes()).is_some(), "{:?}", rendered.text());
 }
 
 #[test]

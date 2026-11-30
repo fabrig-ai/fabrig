@@ -198,7 +198,7 @@ pub fn me(names: &[&[u8]]) -> c::Me {
             name: DocumentText::complete(c::Text::new(Box::from(*b"Owner"), 32).expect("name fits")),
         },
         projects,
-        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         updates: c::Count { value: 0, limited: false },
         results_seen: 0,
@@ -278,7 +278,13 @@ fn ways_setting(drafts: bool, way: u32) -> Box<[u8]> {
         usize::try_from(value.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")).unwrap(),
     );
     value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-    wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) })
+    wire::setting_answer(&w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
+        files: List::with_capacity(0),
+        revision: None,
+        value: Some(writer.finish()),
+    })
 }
 
 pub fn ways_read(record: &[u8]) -> bool {

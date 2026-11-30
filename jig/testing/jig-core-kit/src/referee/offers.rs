@@ -133,6 +133,7 @@ impl Referee {
             | Document::Tree(_)
             | Document::Lines(_)
             | Document::Proposal(_)
+            | Document::Words(_)
             | Document::Question(_)
             | Document::PersonTask(_)
             | Document::Result(_)
@@ -244,6 +245,7 @@ fn offers(value: &Document) -> Option<&List<Offered>> {
         | Document::Lines(_)
         | Document::Inbox(_)
         | Document::Settings(_)
+        | Document::Words(_)
         | Document::Deployment(_) => return None,
     })
 }
@@ -336,6 +338,7 @@ fn read_subject(read: &core::reads::Read) -> Option<Subject> {
         | core::reads::Read::RevisionMetadata { .. }
         | core::reads::Read::ProjectProposal { .. }
         | core::reads::Read::Revisions { .. }
+        | core::reads::Read::Words { .. }
         | core::reads::Read::Spend { .. } => None,
     }
 }

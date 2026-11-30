@@ -3,6 +3,7 @@ pub mod choice;
 mod goal;
 mod milestone;
 mod need;
+mod project_role;
 mod role;
 mod subject;
 use super::{Called, Out, Runner, finish};
@@ -105,7 +106,16 @@ pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut
         prepared(runner, client, env, called, ask, out);
         return;
     }
-    let read = act_read(&called.call);
+    let read = if called.call.tool == rows::PROJECT_ROLE_AT {
+        let Some(me) = me(runner, client) else { return };
+        let Some(project) = super::reads::project(&called.call, me) else {
+            prepared(runner, client, env, called, Err(project_role::UNKNOWN), out);
+            return;
+        };
+        c::Read::Project { project }
+    } else {
+        act_read(&called.call)
+    };
     out.push(Out::Client {
         event: Event::Read {
             handle: Handle { asker: runner.asker, number: (u64::from(called.call_number) << 32u32) | 1 },
@@ -453,6 +463,23 @@ pub(super) fn page(
     let Some(mut reading) = runner.acts.remove(&prefix) else { return };
     if reading.called.call.tool == rows::GOAL_START_AT {
         goal_in_milestone(runner, client, env, reading.called, &page, out);
+        return;
+    }
+    if reading.called.call.tool == rows::PROJECT_ROLE_AT {
+        let called = reading.called;
+        if let Some(ask) = project_role::request(&called.call, &page) {
+            prepared(runner, client, env, called, ask, out);
+        } else {
+            let printed = render::read(
+                &page,
+                client,
+                runner.me(),
+                called.json,
+                &env.limits,
+                runner.parts.expect("host vocabulary"),
+            );
+            finish(called, printed, out);
+        }
         return;
     }
     if let Some(document) = reading.document.take() {

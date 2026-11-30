@@ -717,6 +717,20 @@ fn the_porter_owns_and_controls_its_follows() {
 }
 
 #[test]
+fn area_owning_stock_roles_propose_words_where_the_areas_are_held() {
+    const SETTING: &str = "Propose changes to your own rules, wakes or budget with `propose_settings`. ";
+    const AREA: &str = "Propose your own area's words with `change` in the home's `.temper/areas.toml` if it holds one, else with `propose_settings`.";
+    let engine = single_engine();
+    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
+    for (number, own_area_words) in [(13, true), (14, false), (15, true), (16, true)] {
+        let charter = defaults.charters.iter().find(|charter| charter.number == number).unwrap();
+        let shared = core::str::from_utf8(&charter.policy.instructions).unwrap();
+        let (_, after_settings) = shared.split_once(SETTING).expect("stock explains proposals of settings");
+        assert_eq!(after_settings.starts_with(AREA), own_area_words, "charter {number}");
+    }
+}
+
+#[test]
 fn the_specialized_roles_keep_the_standing_policy_and_load_their_parts() {
     use jig_domain_authority::Executor;
     use temper_engine_domain_forge::settings::Value;
@@ -966,14 +980,14 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
     chat_and_goal_use_asking();
     let decision =
         "Write the question in one sentence, the situation as a person reads it, and each option in one line.";
-    for words in [
-        include_str!("../stock/role.md"),
-        include_str!("../stock/triager.md"),
-        include_str!("../stock/prover.md"),
-        include_str!("../stock/porter.md"),
+    for (words, prefix) in [
+        (include_str!("../stock/role.md"), "Before asking your person"),
+        (include_str!("../stock/triager.md"), "Before asking your person about anything but findings, call `decided`"),
+        (include_str!("../stock/prover.md"), "Before asking your person"),
+        (include_str!("../stock/porter.md"), "Before asking your person"),
     ] {
         let shared = words.strip_prefix("## shared\n").unwrap().split_once("## part, on:").unwrap().0;
-        let asking = shared.split("\n\n").find(|paragraph| paragraph.starts_with("Before asking your person")).unwrap();
+        let asking = shared.split("\n\n").find(|paragraph| paragraph.starts_with(prefix)).expect(prefix);
         assert!(asking.contains(decision));
     }
     for (words, prefixes) in [(CHAT_INSTRUCTIONS, &["Asking, for a goal and the person's chat:"][..])] {
@@ -1014,28 +1028,28 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
 fn the_triager_sorts_reds_before_repairing() {
     let words = include_str!("../stock/triager.md");
     let shared = words.strip_prefix("## shared\n").unwrap().split_once("## part, on:").unwrap().0;
-    let reds =
-        shared.split("\n\n").find(|paragraph| paragraph.starts_with("A red after landing")).expect("reds paragraph");
+    let (_, reds) = shared.split_once("\n\nA red after landing").expect("red guidance");
+    let (reds, _) = reds.split_once("\n\nOpen the words").expect("titles after red guidance");
     for rule in [
-        "each finding, or each group one act settles",
-        "one culprit together where you can, those with no culprit together",
-        "Routine: a bug with a clear repair within what the culprit was asked to do",
-        "`decided` with kind `findings` and `under` the project's classes item whose words are \"a repair goal for a routine red after landing\"",
-        "On Decided, start a repair goal with the `finding` tool's `repair`, `numbers` the findings and `words` your sort",
-        "On Ask, ask your person as for any finding",
-        "Product decision:",
-        "the culprit goal's person, `Person N` in the finding's body, with a person task",
-        "the question in one sentence, each choice on its own line, the recommended first",
-        "Ask your own person if that delegate is refused or no person is named",
-        "a repair goal whose `words` carry the decision, the backlog or a drop",
-        "A repair goal's product question goes the same way",
-        "Flake: a failure of load or of the machine that failed again alone; drop it, saying so",
-        "Blamed wrongly: move it with `blame`, `commit` the landing or absent for none and `why` your reason",
-        "Confirm or move suspected blame before any repair",
+        "Sort each red or group one act settles: group by culprit where you can, and group those with no culprit",
+        "Before any repair, use `blame` to confirm suspected blame or move wrong blame",
+        "`commit` the landing or omit it for none, `why` your reason. Sort again after moving blame",
         "A culprit still live may have its red routed to it",
-        "Where `repair` refuses, including `ask before repairing finding P/N again` or the cap on live repair goals, ask your person, backlog or drop",
+        "Routine: a bug with a clear repair within what the culprit was asked to do, such as a small bug or an assumption that no longer holds. Call `repair` directly, with `numbers` the findings and `words` your sort",
+        "your person reads it under Decided for you",
+        "Product decision or bigger issue the red surfaces: `escalate` with `because` `decision`",
+        "A repair goal's product question goes the same way",
+        "Flake: a failure of load or of the machine that failed again alone; `drop` it, saying so",
+        "On a refusal, do what its words say",
+        "Escalate if told `ask before repairing` or if funds are short",
+        "At the live repair goal cap, wait for a repair goal to end",
+        "If an escalation is still open, wait for its answer",
+        "On an overturned repair, `cancel` its goal if it is still live",
     ] {
         assert!(reds.contains(rule), "{rule}");
+    }
+    for old in ["`decided`", "classes item", "`under`", "person task", "`delegate`"] {
+        assert!(!reds.contains(old), "red guidance must not call for {old}");
     }
 }
 
@@ -1044,33 +1058,30 @@ fn the_triager_sorts_reds_before_repairing() {
 fn the_triager_is_told_to_group_findings_and_ask_once_a_group() {
     let words = include_str!("../stock/triager.md");
     let shared = words.strip_prefix("## shared\n").unwrap().split_once("## part, on:").unwrap().0;
-    let mut paragraphs = shared.split("\n\n");
-    paragraphs.find(|paragraph| paragraph.starts_with("Before asking your person")).expect("asking paragraph");
-    let grouping = paragraphs.next().expect("grouping paragraph after asking");
-    assert!(grouping.starts_with("Group what you keep: the findings one act would settle, by what they are."));
-    assert!(grouping.contains("Call `decided` for the group's question with kind `findings` and no paths, since its choice starts work and changes no file itself."));
-    assert!(grouping.contains(
-        "Where `decided` says Decided, carry your recommended choice out; your person reads it under Decided for you."
-    ));
-    assert!(grouping.contains("Ask your person one question a group, after `decided` says Ask as Before asking says, in the line form: the question in one sentence; then what the findings share and what the choices weigh;"));
-    assert!(
-        grouping.contains(
-            "a trailing `Findings:` line naming every finding of the group as P/N tokens, at most 16 findings"
-        )
-    );
-    assert!(grouping.contains("a trailing `Group:` line, at most 256 bytes, a plural noun, ` · ` and a phrase"));
-    assert!(grouping.contains(
-        "a trailing `Choice:` line for each act over the group, the one you would take first, marked ` (recommended)`"
-    ));
-    assert!(grouping.contains("`Findings: 2/2 2/8 2/10`, `Group: bugs · in temper`"));
-    assert!(
-        grouping.contains(
-            "`Choice: A goal for each (recommended)`, `Choice: One goal for all three`, `Choice: Backlog them`"
-        )
-    );
-    assert!(grouping.contains("Write each trailing line on its own line after the context."));
-    assert!(grouping.contains("Carry the answer out one act a finding, with the `finding` tool and the goals you start; a reply in words is your person's direction."));
-    assert!(grouping.contains("A finding no other shares an act with is a group of one, its noun singular."));
+    let (_, grouping) = shared.split_once("\n\nGroup what you keep: ").expect("grouping guidance");
+    let (grouping, _) = grouping.split_once("\n\nA red after landing").expect("red guidance after grouping");
+    for rule in [
+        "the findings one act would settle, by what they are",
+        "For findings other than reds, when a choice starts goals, first call `decided` with kind `findings` and no paths",
+        "On Decided, carry out your recommended choice; your person reads it under Decided for you",
+        "On Ask, `escalate` with `because` `decision`",
+        "call the `finding` tool's `escalate` once a group",
+        "`numbers` (1 to 16 findings, oldest first)",
+        "`question` in one sentence",
+        "`context` on what they share and what the choices weigh",
+        "`choices` one line each with the recommended first",
+        "the group's `noun` and `phrase`. For one finding use a singular noun",
+        "Set `repair` to the choice that starts a repair, counting from zero, if there is one",
+        "Use `because` `class` after `repair`'s `routine repairs ask` refusal, and `decision` for your own sort",
+        "call `repair` with the escalation's number in `answered` and the decision in `words`",
+        "Otherwise `backlog`, `drop` or `hand` as the answer's words say",
+        "For other findings, carry the answer out one act a finding with the `finding` tool and the goals you start; a reply in words is your person's direction",
+    ] {
+        assert!(grouping.contains(rule), "{rule}");
+    }
+    for old in ["Findings:", "Group:", "Choice:", "person task", "`delegate`"] {
+        assert!(!grouping.contains(old), "grouping guidance must not call for {old}");
+    }
 }
 
 #[test]
@@ -1805,8 +1816,9 @@ fn the_coders_words_preserve_both_sides_in_repairs_and_resolutions() {
 #[expect(clippy::too_many_lines, reason = "each setting kind is checked against its admission bounds")]
 fn kinds_are_declared_with_their_bounds() {
     const CONNECTOR: u16 = 5;
-    // Two list lengths, twenty 127-byte items and six 553-byte path sets.
-    const CLASSES_BYTES: u32 = 8 + 20 * 127 + 6 * 553;
+    // Two list lengths, twenty 128-byte items (each with an act option tag),
+    // one extra byte for the Repair tag in the largest table, and six 553-byte path sets.
+    const CLASSES_BYTES: u32 = 8 + 20 * 128 + 1 + 6 * 553;
     use jig_domain_core::settings::{Kind, KindScope};
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();

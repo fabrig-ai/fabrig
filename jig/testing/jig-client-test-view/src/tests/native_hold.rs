@@ -51,7 +51,7 @@ pub(super) fn ready() -> Domain {
                             name: DocumentText::complete(text(b"Pat")),
                         },
                         projects: List::with_capacity(0),
-                        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+                        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
                         needs_total: 0,
                         results_seen: 0,
                         cut: false,

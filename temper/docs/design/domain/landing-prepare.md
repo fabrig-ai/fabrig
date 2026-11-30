@@ -70,7 +70,9 @@ The default, for a project with no prepare command:
   1). It checks out the train's repository by the round's starting
   commit, its base or last kept prefix, and combines each member above
   onto the prefix below in landing order by its own `combine` where its
-  share names one (`landing-share.md`, 4), else by the train's `combine` (`landing-settings.md`, 1.1). Once all
+  share names one (`landing-share.md`, 4), else by the train's `combine`,
+  the project's (`landing-share.md`, 4: its home's `[defaults] combine`,
+  else kind 4's, `landing-settings.md`, 1.1). Once all
   are combined, it pushes each prefix to its member's branch, expecting
   it new, lowest first. temper's prepare runs no project command. The
   two ways use `../protocol/tooling.md`, 4's messages:

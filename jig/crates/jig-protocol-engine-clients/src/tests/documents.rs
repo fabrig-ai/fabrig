@@ -790,7 +790,7 @@ fn core_waits() -> List<jig_domain_core_vocabulary::Wait> {
     let mut waits = List::with_capacity(10);
     for (kind, object, bound, hears) in rows {
         let since = Wall::from_nanos(11 + u64::from(waits.len()));
-        waits.push(Wait { task, kind, object, since, bound, hears }).unwrap();
+        waits.push(Wait { task, kind, object, since, bound, hears, deferral: None }).unwrap();
     }
     waits
 }

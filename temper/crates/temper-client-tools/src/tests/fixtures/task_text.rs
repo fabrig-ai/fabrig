@@ -15,7 +15,10 @@ pub(crate) fn source_task(words: &[u8]) -> (core::engine::Engine, core::Limits, 
     let declarations = configuration.declarations();
     let config = configuration.core;
     let mut authority = core::task_authority(&config.seed_projects[0].policy.policy.roles[0].authority);
-    authority.budget.spend = 100;
+    // A small authority keeps the task document's JSON within the tests' tight result bound.
+    authority.tools = tasks::Tools(0);
+    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    authority.budget.spend = 99;
     let mut rows = jig_test_profile::fixtures::seeded_project_rows(&config);
     rows.extend([
         core::Record::People(people::Stored::Person {
@@ -68,6 +71,7 @@ pub(crate) fn source_task(words: &[u8]) -> (core::engine::Engine, core::Limits, 
 }
 
 fn new_task(authority: tasks::Authority, words: &[u8]) -> tasks::New {
+    let budget = authority.budget.spend;
     tasks::New {
         recipe: None,
         recipes: None,
@@ -90,7 +94,7 @@ fn new_task(authority: tasks::Authority, words: &[u8]) -> tasks::New {
         },
         contract: tasks::Contract::Report { words: 64 },
         authority,
-        numbers: tasks::Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 0 },
+        numbers: tasks::Numbers { budget, spent: 0, spent_below: 0, reserved: 0 },
         funder: tasks::Funder::Period { project: 1, period: 1 },
         dependencies: Box::new([]),
         holdings: Box::new([]),

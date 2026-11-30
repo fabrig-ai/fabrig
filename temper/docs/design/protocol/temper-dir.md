@@ -1,8 +1,11 @@
 # A repository's `.temper/`
 
-Provisional, 2026-11-28, revised 2026-11-29, from `../draft/ways-temper-dir.md`, sections 1,
+Provisional, 2026-11-28, revised 2026-11-30, from `../draft/ways-temper-dir.md`, sections 1,
 6 and 8 (`../draft/ways.execution.md`, W2), and `../draft/one-door.md`,
-7 (`../draft/one-door.execution.md`, C1). What temper reads of a
+7 (`../draft/one-door.execution.md`, C1), and revised 2026-11-30 from
+`../draft/temper-dir-settings.md`, sections 3, 4.1, 6 and 8
+(`../draft/temper-dir-settings.execution.md`, S1), for `ci.toml`, and
+from its sections 4.2 and 6 (S2) for `areas.toml`. What temper reads of a
 repository's `.temper/` and the one judgement it makes of it: its
 entries, each file's form and format, names, links and home. The forge
 makes it of the files it reads at one commit, both for the project's
@@ -12,9 +15,11 @@ is `way-file.md`, which adds its checks to this judgement.
 
 ## 1. In one page
 
-- **Temper's method files** are `ways.toml`, `ways/` and `charters/`;
-  with `hooks/` they are what temper reads of `.temper/` (2). Anything
-  else there is neither read nor judged.
+- **Temper's method files** are `ways.toml`, `ways/`, `charters/` and
+  `areas.toml`, a project's areas (`areas-file.md`); with `hooks/` and
+  `ci.toml`, a repository's gates and tiers (`ci-file.md`), they are what
+  temper reads of `.temper/` (2). Anything else there is neither read nor
+  judged.
 - **Each file has a form** (3): `ways.toml` and a way's file are TOML,
   read by `skein-toml` (`skein/docs/design/data/toml.md`); a charter's
   file is Markdown with optional front matter; `hooks/config.toml` is
@@ -25,7 +30,7 @@ is `way-file.md`, which adds its checks to this judgement.
 - **Links** (5): `offer` names files that exist and `[default]` names
   offered ways; a symbolic link stands only at a hook's name.
 - **Home** (6): the method files sit in the project's home repository
-  alone.
+  alone; `hooks/` and `ci.toml` are each repository's own.
 - **Formats** (7): each file's `format`, absent 1; every shipped format
   reads, and a newer one is refused by name.
 - **A charter's file** (3.3): a front matter naming its `format` and
@@ -43,10 +48,17 @@ is `way-file.md`, which adds its checks to this judgement.
 | `.temper/ways/` | a directory of `NAME.toml` regular files | each file's bytes (3.2) |
 | `.temper/charters/` | a directory of `.temper/charters/NAME.md` regular files | each file's bytes (3.3) |
 | `.temper/hooks/` | a directory | its listing; `config.toml`'s bytes (3.4) |
+| `.temper/ci.toml` | a regular file | its bytes (`ci-file.md`); then the forge's workflow directory's listing and each branch its tiers name (`ci-file.md`, 5) |
+| `.temper/areas.toml` | a regular file | its bytes (`areas-file.md`) |
 
 - **A tree holds temper's method** where `.temper/` holds `ways.toml`,
-  `ways/` or `charters/`, as any kind of entry: the judgement says so
-  (8), and the forge's design says what follows from it.
+  `ways/`, `charters/` or `areas.toml`, as any kind of entry: the
+  judgement says so (8), and the forge's design says what follows from
+  it. A tree holding `areas.toml` alone holds method, and runs the stock
+  ways, as one holding `charters/` alone does.
+- **A tree holds `ci.toml`** where `.temper/` holds an entry of that
+  name, of any kind: the judgement says so too (8). `ci.toml` is no
+  method file: a tree holding it alone holds no method.
 - **`ways/` and `charters/` are temper's alone:** an entry there that
   isn't a regular file named `.temper/ways/NAME.toml` or `.temper/charters/NAME.md` is a fault, a
   directory, a link or a submodule among them.
@@ -175,12 +187,16 @@ this judgement's, at its line. Missing, it is silent.
 - **A project's method has one home:** its home repository, the one its
   path is drawn over (`../domain/forge/change/branch-path.md`, section
   1). In another of the project's repositories, each of `ways.toml`,
-  `ways/` and `charters/` that `.temper/` holds is a fault:
+  `ways/`, `charters/` and `areas.toml` that `.temper/` holds is a fault:
   ``.temper/ways.toml: a project's ways live in its home repository,
   OWNER/NAME``, or, where the project has none, ``...: a project's ways
-  live in its home repository, and it has none``.
+  live in its home repository, and it has none``; for `areas.toml`, "a
+  project's areas" (`areas-file.md`, 4).
 - **Hooks are each repository's own:** `hooks/` is judged in every
   repository.
+- **So is `ci.toml`:** it names the workflows of the repository that
+  holds it, and is judged in every repository, the home or not
+  (`ci-file.md`, 5).
 - **A context repository's `.temper/`** is never read.
 
 ## 7. Formats
@@ -191,6 +207,8 @@ this judgement's, at its line. Missing, it is silent.
 | a way's file | `format`, a key of its top table | 1 |
 | a charter's file | `format = N`, its front matter's line | 1 |
 | `hooks/config.toml` | `format = N`, before any header (`hooks.md`, 2.3) | 1 |
+| `ci.toml` | `format`, a key of its top table (`ci-file.md`, 7) | 1 |
+| `areas.toml` | `format`, a key of its top table (`areas-file.md`, 6) | 1 |
 
 - **The rule is `configuration/file-formats.md`'s,** whole: absent is 1;
   a format moves only for what an older file can't say, with its moves'
@@ -220,9 +238,13 @@ this judgement's, at its line. Missing, it is silent.
   file section 2 reads, and whether its read was cut; whether the
   repository is the project's home, with the home's name; and the
   deployment's charters, as the root last gave them to the forge (8.1).
-- **What it gives:** whether the tree holds temper's method (2), and its
-  faults, in order, at most 16, the count of those past 16 beside them.
-  No fault is a good tree.
+  Where the tree holds `ci.toml`, also the forge's workflow directory's
+  listing at the commit, whether each branch its tiers name exists, the
+  deployment's bounds on gates and tiers, and whether an owner of the
+  project can sign on the repository's forge (8.2).
+- **What it gives:** whether the tree holds temper's method (2), whether
+  it holds `ci.toml` (2), and its faults, in order, at most 16, the
+  count of those past 16 beside them. No fault is a good tree.
 - **A charter's file, judged whole** (3.3, 8.1): its front matter and its
   part headings; then its settings charter, `settings` or its own name,
   one the deployment's charters hold:
@@ -230,16 +252,25 @@ this judgement's, at its line. Missing, it is silent.
   which this deployment's settings don't offer``, or, with no
   `settings`, ``.temper/charters/careful.md: no `settings`, and this
   deployment offers no charter `careful` ``; then its words within the
-  room that charter leaves them: ``.temper/charters/implementer.md: its
-  words take 70,112 bytes and 3 parts; charter `implementer` leaves
-  them 52,000 bytes and 8 parts``. Past the files, the charters' count
+  room that charter leaves them (`../domain/agent/room.md`, 4.6): whole,
+  within jig's bounds, ``.temper/charters/implementer.md: its words take
+  70,112 bytes and 3 parts on every wake, as jig counts a run's; charter
+  `implementer` leaves them 52,000 bytes and 8 parts``; then on each wake
+  that section judges, in its order, the instructions and the parts
+  whose `on` meets the wake, ``.temper/charters/goal.md: on a first wake
+  its words take 27,578 bytes owned; charter `goal` leaves them
+  25,081``, the wake spelt as a refusal of `room.md`, 4.5 spells it and
+  the measure the one that sets the room. A file has one such fault,
+  the first that fails, the whole before the wakes. Past the files, the charters' count
   within the deployment's: ``.temper/charters/: 40 charters; this
   deployment's tasks hold at most 32``.
 - **Its order** is the reader's: entries before files; paths in byte
   order; in a file, its format first (7), then its lines in order, then,
-  for a charter's file, its settings charter and its room, and for a
-  way's file, its recipes' agreement, the guardrails and its charters
-  (`way-file.md`, 9); the charters' count after the files; home last.
+  for a charter's file, its settings charter and its room, for a way's
+  file, its recipes' agreement, the guardrails and its charters
+  (`way-file.md`, 9), for `ci.toml`, its checks in `ci-file.md`, 5's
+  order, and for `areas.toml`, `areas-file.md`, 4's; the charters' count
+  after the files; home last.
 - **Bounds:** at most 64 files read, each within its section's bytes,
   at most 524,288 bytes in all. A listing or a file the forge cut is a
   fault, ``FILE: past what temper reads, 65,536 bytes``; past the files'
@@ -252,14 +283,16 @@ this judgement's, at its line. Missing, it is silent.
 
 - **What they are:** for each charter the newest settings offer that has
   a name (`jig/docs/design/domain/engine/settings.md`, 1, *Names*), its
-  name and the room it leaves a project's words: the most bytes and the
-  most parts a project's charter run by its settings may hold, so that
-  the charter jig composes (`jig/docs/design/domain/engine/project-charters.md`,
-  5) passes jig's bounds, `core.run_bytes` and `tasks.charter_parts`,
-  and the room temper gives a received charter
-  (`../domain/agent/room.md`, 4), once that charter's own fields and its
-  overlay's words are counted; the words counted as jig counts a
-  charter's, its instructions and each part with what joins it. Beside
+  name and the room it leaves a project's words, by the one measure the
+  engine's start and the settings' entrances judge a charter by
+  (`../domain/agent/room.md`, 4.6): whole, the most bytes and parts a
+  project's charter run by its settings may hold so that the charter
+  jig composes (`jig/docs/design/domain/engine/project-charters.md`, 5)
+  passes jig's bounds, `core.run_bytes` and `tasks.charter_parts`, the
+  words counted as jig counts a charter's, its instructions and each
+  part with what joins it; and on each wake that section judges, the
+  most bytes its words on that wake may take, with the measure that sets
+  it; none where nothing fits. Beside
   them, `tasks.charters`, the most charters a project may keep, and the
   floor's reviewer as a work's path takes it (its name, words and parts),
   so that a nested path (`way-file.md`, 9) is counted against the tree's
@@ -268,10 +301,46 @@ this judgement's, at its line. Missing, it is silent.
   start, before the forge's first read, and in each decision that makes a
   settings revision. The forge keeps the last in memory, never in the
   store, and judges every tree against it.
-- **A settings change after a revision** judges nothing again: the
-  revision stands, and the binding refuses what no longer fits
-  (`jig/docs/design/domain/engine/project-charters.md`, 6) until the next
-  read.
+- **A settings change is judged against every project's `.temper/`:** at
+  the entrances that judge a charter's room (`../domain/agent/room.md`,
+  4.1), a change that would move the deployment's charters is judged
+  against each project's current repository revision
+  (`../domain/forge/temper-dir.md`, 3) that holds temper's method: its
+  files judged as section 8 judges a tree, against the deployment's
+  charters now and against those the change would make, its listing the
+  revision's files, each a regular file, with no `hooks/`, its home the
+  project's. Where the revision judges with no fault now and would fault
+  then, the change is refused as a charter left too little room is
+  (`../domain/agent/room.md`, 4.1), naming the first of its items that
+  touches a charter, a model or the limits, its words ``project NAME's
+  .temper/ at COMMIT would fail: PATH:LINE: WHY``, NAME the project's
+  name, COMMIT the revision's at 12 hexadecimal digits and the fault the
+  first the judgement gives; the first such project in number order is
+  named. So a revision that passed passes still, and the binding
+  (`jig/docs/design/domain/engine/project-charters.md`, 6) refuses
+  nothing a read admitted.
+- **What isn't judged again:** a proposal's acceptance, as for a
+  charter's room (`../domain/agent/room.md`, 4.1). A revision a landing
+  moved between a proposal and its acceptance is judged at the next
+  read and at the next check before landing, against the charters then,
+  where a fault the base has is held for a person and repairs no change
+  (`../domain/forge/temper-dir.md`, 4); and an engine's start, whose
+  defaults may move, reads each home again (there, 2).
+
+### 8.2 Who can sign
+
+- **What it is:** for each project, the forges of its writable
+  repositories where no owner of the project can sign a change, each
+  with why: the playground's forge, which has no accounts, or a forge
+  where no person holding the project's owner role has an account the
+  forge knows (`../domain/forge/temper-dir.md`, 5).
+- **Given by the root,** which holds the people, their roles and their
+  forge accounts, as it gives the deployment's charters (8.1): at its
+  start, before the forge's first read, and in each decision that makes
+  a settings revision, takes an adoption, or binds or unbinds a person's
+  forge account. The forge keeps the last in memory, never in the store.
+- **Read only for `ci.toml`:** a tree that doesn't hold it judges the
+  same whatever this says.
 
 ## 9. Testing
 
@@ -282,8 +351,20 @@ Focused, with fuzzy where it says, in the judgement's crate.
 - **A charter's file:** front matter with `format` and `settings` in
   either order, and with neither; parts with one and several reasons;
   instructions alone; and the writer's text of any instructions and
-  parts reading back to them, fuzzy too.
+  parts reading back to them, fuzzy too. Its room: parts on reasons no
+  wake joins judged apart and parts a wake joins summed, each wake and
+  the whole at exactly its room and a byte past it, each refusal naming
+  its wake, measure and figures.
+- **A settings change** refused for a project whose current revision it
+  would fail, naming the project and the file, and admitted where the
+  revision faults already or the change moves no charter's room.
 - **The fixtures** of 7 read with no fault.
+- **`ci.toml`:** each check of `ci-file.md`, 5, with its words, in the
+  forge's crate where it needs the bounds, the reads or who can sign; a
+  tree holding `ci.toml` alone holds no method; who can sign read only
+  where the tree holds it.
+- **`areas.toml`:** each check of `areas-file.md`, 4, with its words; a
+  tree holding it alone holds method; it is a fault outside the home.
 - **Order and bound:** a tree with more than 16 faults names the first
   16, in order, and the count past them.
 - **Fuzzy:** any tree within the bounds, of any entries, kinds and
@@ -295,6 +376,12 @@ Focused, with fuzzy where it says, in the judgement's crate.
 - **No version moves:** every `.temper/` file's newest format is 1, the
   form of every file written before this design, and `hooks/config.toml`
   without `format` reads as before.
+- **`ci.toml` is new** at format 1: a build before it neither reads nor
+  judges it (1), so its landing before the redeploy changes nothing
+  (`ci-file.md`, 8).
+- **`areas.toml` is new** at format 1 too, and so is a tree's method
+  holding it: a build before it neither reads nor judges it, and takes a
+  home holding it alone as holding no method (`areas-file.md`, 7).
 - **Older builds** refuse `format` in `hooks/config.toml`, as a key
   before any header; nothing temper writes names it
   (`configuration/file-formats.md`, 9).

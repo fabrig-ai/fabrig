@@ -452,7 +452,13 @@ fn shown_by_classes_or_an_on_row() {
                     .unwrap(),
             );
             record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-            let record = wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) });
+            let record = wire::setting_answer(&w::SettingAnswer {
+                areas_from: None,
+                combine_from: None,
+                files: List::with_capacity(0),
+                revision: None,
+                value: Some(writer.finish()),
+            });
             up(
                 &mut root,
                 Up::ReadDone {

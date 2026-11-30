@@ -116,23 +116,17 @@ pub(crate) fn landed(d: &mut Domain, commit: Commit, task: u64, out: &mut Queue<
         }
         return;
     }
-    let Some((_, configured, _, _, _, _, _)) = d.landing.projects.get(&adopted.project) else { return };
     let mut tiers = List::with_capacity(d.landing.limits.tiers.tiers);
-    for entry in configured {
-        if entry.repository != repository {
-            continue;
-        }
-        for tier in &entry.tiers {
-            let branch = match &tier.follows {
-                crate::Follows::Landing => &adopted.landing,
-                crate::Follows::Branch(branch) => branch,
-                crate::Follows::Goals => continue,
-            };
-            if branch == &change.base {
-                tiers
-                    .push(TierVerification { tier: tier.name.clone(), verdict: None, repaired: None })
-                    .expect("admitted tiers");
-            }
+    for tier in crate::tiers::configured_all(d, repository) {
+        let branch = match &tier.follows {
+            crate::Follows::Landing => &adopted.landing,
+            crate::Follows::Branch(branch) => branch,
+            crate::Follows::Goals => continue,
+        };
+        if branch == &change.base {
+            tiers
+                .push(TierVerification { tier: tier.name.clone(), verdict: None, repaired: None })
+                .expect("admitted tiers");
         }
     }
     if tiers.is_empty() {

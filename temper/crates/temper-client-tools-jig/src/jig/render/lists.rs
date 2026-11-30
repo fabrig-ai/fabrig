@@ -366,6 +366,11 @@ fn object(key: c::ObjectKey, out: &mut Text) {
             out.number(task);
             out.put(b" \xc2\xb7 escalation");
         }
+        c::ObjectKey::Words { task, message } => {
+            out.number(task);
+            out.put(b" \xc2\xb7 words ");
+            out.number(message);
+        }
         c::ObjectKey::Question { task, message } => {
             out.number(task);
             out.put(b" \xc2\xb7 question ");

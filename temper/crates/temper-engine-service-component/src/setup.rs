@@ -116,6 +116,14 @@ impl Layer {
             runtime.resolved(endpoint);
         }
     }
+    /// The same resolved API socket and transport that the setup plans use.
+    pub(crate) fn link_endpoint(
+        &self,
+        forge: u16,
+        api: &temper_engine_domain_forge::Address,
+    ) -> Option<crate::clients::fetch::Endpoint> {
+        self.runtime.as_ref()?.link_endpoint(forge, api)
+    }
     /// Replace a held setup entry with the shell's resolved address (temper/docs/design/protocol/setup/init.md, 6).
     pub(crate) fn replace_endpoint(&mut self, forge: u16, address: core::net::SocketAddr) {
         let Some(entry) = self.served.get_mut(&forge) else { return };
@@ -368,6 +376,7 @@ impl Layer {
 /// (temper/docs/design/protocol/forge/engine.md, 3).
 #[expect(clippy::too_many_lines, reason = "forget removes every setup state, including plans waiting for GitHub's API")]
 pub(crate) fn forget(engine: &mut crate::engine::Engine, forge: u16) {
+    engine.clients.link_forget(forge);
     if let Some(mut waiting) = engine.forge.github_waiting.remove(&forge) {
         for _ in 0..waiting.plans.len() {
             let plan = waiting.plans.pop().expect("waiting plan count");
@@ -787,7 +796,7 @@ pub(crate) fn tag(mut request: skein_io::Request) -> skein_io::Request {
 mod scopes_tests;
 #[cfg(test)]
 #[path = "tests/setup.rs"]
-mod tests;
+pub(crate) mod tests;
 
 /// Every setup path, including internal follow-ups, crosses the same unresolved-host gate.
 pub(crate) fn run_plan(engine: &mut crate::engine::Engine, run: Token, plan: host::Plan) {

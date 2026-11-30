@@ -30,6 +30,7 @@ pub(super) fn left(value: forge::LandingLeave, limits: &w::Limits) -> Option<w::
             forge::LandingLeave::Cancelled => w::LandingLeave::Cancelled,
             forge::LandingLeave::Refused { gate } => w::LandingLeave::Refused(w::RefusedGate { gate }),
             forge::LandingLeave::Failed { gate, run } => w::LandingLeave::Failed(w::FailedGate { gate, run }),
+            forge::LandingLeave::TemperDir { .. } => return None,
             forge::LandingLeave::Blamed { gate, run, red, green } => {
                 w::LandingLeave::Blamed(w::BlamedGate { gate, run, red, green })
             }

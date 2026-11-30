@@ -80,6 +80,45 @@ fn writer_readoption_needs_collaborator_access_and_retries_as_admin() {
 }
 
 #[test]
+fn adopting_seeds_no_person_linked_user() {
+    use skein_forge::api;
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Forge(records::record(1)) });
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    outputs(
+        &mut d,
+        Event::Restore { record: Stored::PersonLink(PersonLink { forge: 1, person: 4, user: 42, at: 11 }) },
+    );
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    fixtures::begin_adoption(&mut d, Token::new(4), fixtures::adoption());
+    for answer in [
+        api::Answer::Permission(api::UserPermission {
+            user: 1,
+            login: Box::new([]),
+            permission: api::Permission::Admin,
+        }),
+        api::Answer::Settings(adopted().settings),
+        api::Answer::Protection(None),
+    ] {
+        fixtures::answer_next(&mut d, Ok(answer));
+    }
+    let stranger = api::Collaborator { user: 43, permission: api::Permission::Write };
+    let out = fixtures::answer_next(
+        &mut d,
+        Ok(api::Answer::Collaborators {
+            collaborators: Box::new([
+                api::Collaborator { user: 42, permission: api::Permission::Admin },
+                stranger.clone(),
+            ]),
+            more: false,
+        }),
+    );
+    let Some(Request::Adopted { result: Ok(adoption), .. }) = out.last() else { panic!("adopted: {out:?}") };
+    assert_eq!(adoption.collaborators.as_ref(), &[stranger]);
+}
+
+#[test]
 fn context_beside_a_writer_preserves_its_home_and_readoption() {
     use skein_forge::api;
     let mut d = domain();

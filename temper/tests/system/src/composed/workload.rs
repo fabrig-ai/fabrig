@@ -473,8 +473,24 @@ impl World {
 
     /// Judge the durable results, final tree, accounts and the train's membership.
     pub fn assert_workload(&self) -> Result<(), String> {
+        use temper_engine_domain_forge::{Key as ForgeKey, Stored};
         if !self.workload_tier_green() {
             return Err("the after-landing tier did not follow main".into());
+        }
+        let repository = temper_engine_forge_world::REPO;
+        let revision =
+            Key::Forge(ForgeKey::RepositoryRevision { forge: repository.forge, repository: repository.repository });
+        let kept = match self.store.rows.get(&revision) {
+            Some(engine::Record::Forge { row }) => match row.as_ref() {
+                Stored::RepositoryRevision(row) => Some(row),
+                _ => None,
+            },
+            _ => None,
+        };
+        if !kept
+            .is_some_and(|row| row.number > 0 && row.commit.is_some() && row.files.is_empty() && row.refused.is_none())
+        {
+            return Err(format!("the workload did not keep a verified absence of ci.toml: {kept:?}"));
         }
         let main = self.forge.branch(REMOTE, b"main").ok_or("no main branch")?;
         let tree = self.forge.tree(main);

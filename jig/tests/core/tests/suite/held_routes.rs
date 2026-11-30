@@ -319,7 +319,7 @@ fn question(world: &mut World, asker: u64, target: u64) -> u64 {
         asker,
         ops::Op::Message { task: target, kind: tasks::MessageKind::Question, words: QUESTION.into() },
     );
-    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, .. })) = world.answers.last() else {
         panic!("question: {:?}", world.answers.last());
     };
     *message

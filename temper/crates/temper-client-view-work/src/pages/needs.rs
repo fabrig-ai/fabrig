@@ -65,7 +65,7 @@ pub fn main(
         ask::text(b, Role::Heading { level: 1 }, &w.say(Word::InboxNeedsEmpty, &[]), look::FLOW_Q);
         ask::text(b, Role::Paragraph, &w.say(Word::NeedsDone, &[]), look::HOME_LEDE);
         b.close();
-        ask::answered_lines(b, root, &lines, w, bindings);
+        ask::answered_lines(b, &lines, w, bindings);
         if let Some(address) = home_address(root) {
             b.open(Role::Paragraph);
             crate::bindings::link(b, &w.say(Word::RailHome, &[]), bindings.insert(Act::Go { address }));
@@ -214,7 +214,7 @@ fn flow(
                         ask::Kind::Held => Some(crate::shared::hold_sentence(card.document(), w)),
                         ask::Kind::PersonTask => None,
                         ask::Kind::Question if ask::title_in_from(card) => None,
-                        ask::Kind::Question | ask::Kind::Funds { .. } | ask::Kind::Proposal => {
+                        ask::Kind::Words | ask::Kind::Question | ask::Kind::Funds { .. } | ask::Kind::Proposal => {
                             Some(crate::shared::need_line(&needs::Need::Card(card), w).words)
                         }
                     }
@@ -235,7 +235,7 @@ fn flow(
         b.open(Role::Slot);
         b.style(look::ANSWERED_SECTION);
         ask::text(b, Role::Heading { level: 2 }, &w.say(Word::NeedsAnswered, &[]), look::HOME_HEAD);
-        ask::answered_lines(b, root, lines, w, bindings);
+        ask::answered_lines(b, lines, w, bindings);
         b.close();
     }
 }
@@ -320,7 +320,7 @@ fn card_main(
     }
     match asked.kind {
         ask::Kind::Question => choices(b, &asked, w, bindings),
-        ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
+        ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
             b.open(Role::Slot);
             b.style(look::ASK_CHOICES);
             crate::confirm::needs_controls(b, root, card, w, bindings);
@@ -329,7 +329,7 @@ fn card_main(
     }
     match asked.kind {
         ask::Kind::Question => tell(b, root, &asked, w, bindings),
-        ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
+        ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
             if let Some(task) = super::inbox::source_task(card.object) {
                 ask::button(
                     b,
@@ -666,7 +666,7 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
     let Some(page) = &asked.card.page else { return };
     match asked.kind {
         ask::Kind::Question => return,
-        ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {}
+        ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {}
     }
     b.open(Role::Slot);
     b.style(look::ASK_CONTEXT);
@@ -676,7 +676,7 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
             ask::Kind::Funds { .. } => {
                 crate::cards::hold(b, held.task.chip.task, &jig_client::contract::HoldCategory::Budget, w);
             }
-            ask::Kind::Question | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask => {}
+            ask::Kind::Question | ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::PersonTask => {}
         }
     }
     if let jig_client::contract::ReadValue::PersonTask(task) = page {
@@ -694,7 +694,7 @@ fn context(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, ro
                 crate::cards::proposal::owned_approval(b, root, key.number, w);
             }
         }
-        ask::Kind::Question | ask::Kind::PersonTask | ask::Kind::Held | ask::Kind::Funds { .. } => {}
+        ask::Kind::Words | ask::Kind::Question | ask::Kind::PersonTask | ask::Kind::Held | ask::Kind::Funds { .. } => {}
     }
     b.close();
 }

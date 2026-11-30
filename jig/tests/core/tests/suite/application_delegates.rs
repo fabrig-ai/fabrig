@@ -16,15 +16,6 @@ const AGENT: tasks::Executor = tasks::Executor::Agent { charter: 1 };
 const START: &[u8] = b"start";
 
 fn work(world: &mut World) -> u64 {
-    let env = world.env();
-    let seed = request_seed(
-        world.domain.engine_mut(),
-        &env.with(env.limits.engine),
-        CONNECTOR,
-        jig::procedures::SeedAsk::Repair { project: PROJECT },
-    )
-    .expect("project funds a work");
-    let number = seed.number();
     let agent = member(world, AGENT, b"start a work");
     let recipes = tasks::Recipes {
         name: b"sample".as_slice().into(),
@@ -52,40 +43,52 @@ fn work(world: &mut World) -> u64 {
             parameters: Box::new([]),
         }]),
     };
-    world.send(root::Event::connector_up(
+    make_work(world, agent, recipes, START)
+}
+
+pub(crate) fn make_work(world: &mut World, agent: core::Delegate, recipes: tasks::Recipes, start: &[u8]) -> u64 {
+    let env = world.env();
+    let seed = request_seed(
+        world.domain.engine_mut(),
+        &env.with(env.limits.engine),
         CONNECTOR,
-        jig::Up::Procedures(jig::procedures::Up::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            creator: tasks::Party::Deployment { project: PROJECT },
-            reply: Some(ReplyTo::new(Token::new(number))),
-            batch: Box::new([tasks::New {
-                recipe: Some(START.into()),
-                recipes: Some(Box::new(recipes)),
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: agent.charter_scope,
-                number,
-                project: PROJECT,
-                executor: AGENT,
-                spec: agent.spec,
-                contract: agent.contract,
-                numbers: tasks::Numbers { budget: seed.budget, spent: 0, spent_below: 0, reserved: 0 },
-                authority: seed.authority,
-                funder: seed.funder,
-                deadline: agent.deadline,
-                label: agent.label,
-                flags: agent.flags,
-                llm: None,
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: agent.wake.expect("fixture wake"),
-                recurring: None,
-                tracked: None,
-            }]),
-        }),
-    ));
+        jig::procedures::SeedAsk::Repair { project: PROJECT },
+    )
+    .expect("project funds a work");
+    let number = seed.number();
+    let make = jig::procedures::Up::Make {
+        reads_project: false,
+        maker: None,
+        places: Box::new([]),
+        creator: tasks::Party::Deployment { project: PROJECT },
+        reply: Some(ReplyTo::new(Token::new(number))),
+        batch: Box::new([tasks::New {
+            recipe: Some(start.into()),
+            recipes: Some(Box::new(recipes)),
+            symbols: Box::new([]),
+            charter: None,
+            charter_scope: agent.charter_scope,
+            number,
+            project: PROJECT,
+            executor: AGENT,
+            spec: agent.spec,
+            contract: agent.contract,
+            numbers: tasks::Numbers { budget: seed.budget, spent: 0, spent_below: 0, reserved: 0 },
+            authority: seed.authority,
+            funder: seed.funder,
+            deadline: agent.deadline,
+            label: agent.label,
+            flags: agent.flags,
+            llm: None,
+            dependencies: Box::new([]),
+            holdings: Box::new([]),
+            wake: agent.wake.expect("fixture wake"),
+            recurring: None,
+            tracked: None,
+        }]),
+    };
+    assert_eq!(world.domain.core().check_make(&env.limits.engine, &make), Ok(()));
+    world.send(root::Event::connector_up(CONNECTOR, jig::Up::Procedures(make)));
     assert_eq!(live_row(world, number).work, number);
     number
 }

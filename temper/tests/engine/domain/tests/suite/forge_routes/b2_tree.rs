@@ -509,7 +509,7 @@ struct Tree {
 }
 
 fn agree_plan(world: &mut World, chat: u64, work: &engine::Assignment) {
-    let engine::CallAnswer::Sent { message: question, deferred: false } = call(
+    let engine::CallAnswer::Sent { message: question, deferred: false, .. } = call(
         world,
         work,
         engine::Tool::Message { target: chat, form: engine::MessageForm::Question, words: PLAN.into() },
@@ -863,7 +863,7 @@ fn questioning_goal() -> (World, engine::Assignment, engine::Assignment, u64) {
     let task = goal(&mut world, &chat, false);
     advance(&mut world);
     let work = admitted(&world, task);
-    let engine::CallAnswer::Sent { message: question, deferred: false } = call(
+    let engine::CallAnswer::Sent { message: question, deferred: false, .. } = call(
         &mut world,
         &work,
         engine::Tool::Message { target: chat.task, form: engine::MessageForm::Question, words: PLAN.into() },
@@ -1131,7 +1131,7 @@ fn an_agreed_goal_asks_in_its_reserve_turn() {
     else {
         panic!("message reaches the root")
     };
-    let engine::CallAnswer::Sent { message, deferred: false } = call(&mut world, &work, decoded.tool) else {
+    let engine::CallAnswer::Sent { message, deferred: false, .. } = call(&mut world, &work, decoded.tool) else {
         panic!("reserve question accepted")
     };
     let reads::Answer::Page(inbox) = world.party_read(reads::Read::Inbox {

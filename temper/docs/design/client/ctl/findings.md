@@ -7,7 +7,8 @@ landing blamed on a goal (`../../domain/red-findings.md`, section 10).
 The tools are records of the one table (`tools.md`, section 1), reads
 with no key, their text and JSON as `results.md` says. The finding acts,
 `finding file`, `hand`, `route`, `backlog` and `drop`, are `tools-acts.md`,
-section 1's.
+section 1's; `finding escalate` and `finding repair --answered` are
+section 5's.
 
 ## 1. In one page
 
@@ -31,14 +32,22 @@ read one and its reds after landing".
   `--milestone` take neither each other nor `--state` or `--mine`: a
   usage error, exit 1, naming the flags.
 - **Its text:** the project's areas, a line each, `NAME owner OWNER,
-  held by HOLDER: WORDS`, and its triager's line, then its findings
+  held by HOLDER: WORDS`, `NAME no owner: WORDS` for an area with none,
+  whose findings fall to the triager (`../../domain/areas.md`, section
+  4), headed, where the document has `areas_from`, by
+  `areas from .temper/areas.toml at COMMIT12` (`../forge/records.md`,
+  7), and its triager's line, then its findings
   newest first, a line each: `P/N`, state, kind, severity, area or `-`,
   holder, title, ` · ` between them; a cleared finding's line then
-  ends ` · cleared by TIER run N`. `[cut]` follows where the document
+  ends ` · cleared by TIER run N`, and an uncleared one whose tier is no
+  longer run (`../../domain/after-landing-runs.md`, section 1)
+  ` · tier TIER, no longer run`. `[cut]` follows where the document
   was cut.
 - **Its JSON,** the record `findings`: as before, each row with its
-  `goal` and `reason`, null where it has none, and `cleared`, `{tier,
-  run, at}` or null.
+  `goal` and `reason`, null where it has none, `cleared`, `{tier,
+  run, at}` or null, and `no_longer_run`, the tier's name or null; each
+  area's `owner` null where it has none, and `areas_from`, `{number,
+  commit}` or null.
 
 ## 3. `finding show`
 
@@ -49,7 +58,11 @@ read one and its reds after landing".
   `, the commit's first twelve hex digits, then each goal, `goal G`,
   then ` in milestone M` and `, person P` where it has them, `; `
   between goals, or `no goal`; then, where cleared, `cleared: TIER run N
-  at TIME`, UTC to the minute; then its body.
+  at TIME`, UTC to the minute, or, where its tier is no longer run,
+  `tier TIER, no longer run`; then its body; then, where the read
+  carries one, a blank line and its outlook's lines, as the forge
+  composes them for its holder (`../../domain/red-findings.md`, section
+  4, *Read by its holder*).
 
   ```
   blame: owned
@@ -59,7 +72,8 @@ read one and its reds after landing".
 
 - **Its JSON,** the record `finding`: as before, with `blame`,
   `{strength, landings: [{commit, goals: [{goal, milestone, person}]}]}`
-  or null, `commit` its whole hex, and its row's `cleared`.
+  or null, `commit` its whole hex, its row's `cleared`, and `outlook`,
+  its lines as one string, or null where the read carries none.
 
 ## 4. `goal show`
 
@@ -89,12 +103,35 @@ read one and its reds after landing".
   run}`, `kind` one of `cleared`, `waiting`, `repairing`, `backlog` or
   `dropped` and the rest present where its kind has them; and `cut`.
 
-## 5. Its tests
+## 5. `finding escalate` and `finding repair --answered`
+
+Acts, with a key, as `tools-acts.md`, section 1's finding acts are,
+each sending `TriageFinding` with its act (`../forge/records.md`,
+section 7):
+
+- **`finding escalate FINDING... --question TEXT --choice TEXT
+  --choice TEXT [--choice TEXT]... [--context TEXT] --noun TEXT
+  [--phrase TEXT] [--repair N] --because class|decision --key KEY`:**
+  an escalation of the findings, FINDING as `P/N`, all of one project,
+  1 to 16 (`../../domain/escalations.md`, section 2): the choices in
+  their order, the recommended first; `--repair N` the choice, from 1,
+  that starts a repair. Each member's bound is refused before sending,
+  a usage error, exit 1, naming the flag. It prints `escalation E made
+  for P/N, P/M`.
+- **`finding repair FINDING... TEXT [--answered E] --key KEY`:** as
+  before, `--answered E` naming the escalation whose answer chose the
+  repair (`../../domain/red-repairs.md`, 4.1).
+- **A refusal** prints its words, exit 2, as the other acts' do.
+
+## 6. Its tests
 
 In the tools' step harness (`temper/crates/temper-client-tools`), from
 fixtures, each failing first: each tool parses and prints back, its
 help's golden files and its group's reference page
-(`temper/docs/help/reference/`); `finding list --goal` and
+(`temper/docs/help/reference/`); `finding escalate` sending its members
+and printing the escalation, refused past each bound before sending;
+`finding repair --answered` sending the escalation; `finding show`
+printing an outlook after the body and its JSON's `outlook`; `finding list --goal` and
 `--milestone` sending the subject with that filter, refused with each
 other, `--state` or `--mine`; a cleared row's ending; `finding show`
 printing an owned blame naming its goal, milestone and person, a
@@ -103,7 +140,7 @@ printing the document, then its reds uncleared first, each of the five
 places a red stands, `none` and `[cut]`; and their JSON. The engine's
 side is the root's world's (`../../domain/red-findings.md`, section 11).
 
-## 6. Open questions
+## 7. Open questions
 
 - **A goal's reds in one state,** `--goal` with `--state`. Default:
   refused; a goal's reds are few, and `goal show` says where each

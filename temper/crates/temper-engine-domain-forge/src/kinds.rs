@@ -667,6 +667,16 @@ impl Domain {
         self.held_charters
     }
 
+    /// The floor reviewer a reset of its selector would restore.
+    #[must_use]
+    pub fn default_floor_reviewer(&self) -> u32 {
+        if let Some(settings::SizedValue { value: Value::Charter(charter), .. }) = self.setting_default(3, 0, 2) {
+            *charter
+        } else {
+            0
+        }
+    }
+
     /// Given rules used when a project's hypothetical edit removes its own rule
     /// (temper/docs/design/protocol/configuration/stock.md).
     #[must_use]

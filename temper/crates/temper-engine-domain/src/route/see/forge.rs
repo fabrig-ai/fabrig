@@ -30,7 +30,7 @@ pub(super) fn gates(
     repository: Box<[u8]>,
 ) {
     let answer = match super::super::forge_route::named_repository(domain, project, Some(&repository)) {
-        Ok(adopted) => SeeAnswer::Gates(Box::new(answers::repository_answer(&domain.forge, project, &adopted))),
+        Ok(adopted) => SeeAnswer::Gates(Box::new(answers::gates(&domain.forge, project, &adopted))),
         Err(_) => refused_repository(domain, project, repository),
     };
     super::deliver(env, decision, to, line, from, answer);

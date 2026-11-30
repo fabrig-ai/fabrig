@@ -263,6 +263,10 @@ pub enum Ask {
         forge: u16,
         back: Option<Box<[u8]>>,
     },
+    LinkClient {
+        forge: u16,
+        client: Option<Box<[u8]>>,
+    },
     Accept {
         forge: u16,
         installation: core::num::NonZeroU64,
@@ -320,6 +324,7 @@ pub enum Answered {
     EndPlayground(EndAnswer),
     Connect(ConnectAnswer),
     Install(InstallAnswer),
+    LinkAccount(LinkAccountAnswer),
     Accept(AcceptAnswer),
     Reachable(ReachableAnswer),
     Dismiss(crate::DismissAnswer),
@@ -364,6 +369,74 @@ pub enum InstallAnswer {
     Connecting,
     Refused(ForgeRefusal),
 }
+/// A person's request to start or finish a link (adoption-person.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct LinkAccount {
+    pub forge: u16,
+    pub code: Option<Box<[u8]>>,
+}
+impl core::fmt::Debug for LinkAccount {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LinkAccount").field("forge", &self.forge).field("finishing", &self.code.is_some()).finish()
+    }
+}
+
+/// The connector's answer to configuring or making a person's link (adoption-person.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum LinkAccountAnswer {
+    ClientKept,
+    Link(LinkStartAddress),
+    Linked { forge: u16, user: u64, login: Box<[u8]>, host: Box<[u8]>, was: Option<u64>, from: Option<u64> },
+    ForgeRefused(ForgeRefusal),
+    Refused(LinkRefusal),
+}
+
+/// An authorization address can be handed to the caller but not logged.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct LinkStartAddress(pub Box<[u8]>);
+impl core::fmt::Debug for LinkStartAddress {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("LinkStartAddress([redacted])")
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LinkRefusal {
+    NotAPerson,
+    NotOffered,
+    InvalidClient,
+    NoClient,
+    NoWeb,
+    Busy,
+    UnknownCode,
+    Writer,
+    Full,
+}
+
+/// The service's answer to a person's Forgejo authorization start (adoption-person.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub enum LinkStart {
+    Address(Box<[u8]>),
+    Busy,
+    NoWeb,
+}
+impl core::fmt::Debug for LinkStart {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::Address(_) => "Address([redacted])",
+            Self::Busy => "Busy",
+            Self::NoWeb => "NoWeb",
+        })
+    }
+}
+
+/// The identity the service checked and handed to the person who started.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum LinkEvidence {
+    User { person: u64, user: u64, login: Box<[u8]> },
+    Unknown,
+}
+
 /// An existing installation, verified and retained by the setup host.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum AcceptAnswer {
@@ -545,10 +618,41 @@ pub enum PersonAnswer {
 /// What happened to the forge's link (temper/docs/design/domain/forge/adoption-person.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LinkNote {
+    StartUnclaimed,
+    FinishUnclaimed,
     Gone,
     Writer,
     Replaced,
     Cleared,
+}
+
+/// A person's own link, kept independently of a box's link (temper/docs/design/protocol/store.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PersonLink {
+    pub forge: u16,
+    pub person: u64,
+    pub user: u64,
+    pub at: u64,
+}
+
+/// The result of a person's link decision (temper/docs/design/domain/forge/adoption-person.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Linking {
+    Linked { was: Option<u64>, from: Option<u64> },
+    Same,
+    Writer,
+    Full,
+    Ended,
+}
+
+/// What a person's link decision notes (temper/docs/design/domain/forge/adoption-person.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PersonLinkNote {
+    Linked { user: u64 },
+    Replaced { was: u64, user: u64 },
+    Taken { from: u64, user: u64 },
+    Writer { user: u64 },
+    Full { user: u64 },
 }
 
 /// A forge kept in the connector's store (temper/docs/design/protocol/forge/engine.md, 1).
@@ -567,6 +671,8 @@ pub struct ForgeRecord {
     pub first: Option<FirstIntent>,
     /// The forge's link to a box's person, or none (temper/docs/design/protocol/forge/engine.md, 1).
     pub person: Option<Link>,
+    /// The forge's `OAuth2` application for people's own links, if configured.
+    pub link_client: Option<Box<[u8]>>,
 }
 /// Kept, or ended with removal's answers (temper/docs/design/domain/forge/adoption-connection.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -1764,6 +1870,22 @@ pub struct RepositoryGates {
     pub gates: Box<[landing::Gate]>,
     pub tiers: Box<[Tier]>,
 }
+/// What a repository's CI file sets of kind 4's tries, by position.
+/// `None` takes the project's setting (temper/docs/design/domain/landing-settings.md, 1.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Tries {
+    /// One per gate of its `RepositoryGates`, in order.
+    pub gates: Box<[GateTries]>,
+    /// `tier_retries`, one per tier, in order.
+    pub tiers: Box<[Option<u8>]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GateTries {
+    pub retries: Option<u8>,
+    pub timeout_ms: Option<u64>,
+}
+
 /// A tier description's byte bound (temper/docs/design/protocol/configuration/engine.md).
 pub const DESCRIPTION_BYTES: usize = 120;
 
@@ -1850,6 +1972,7 @@ pub struct LandingFollow {
     pub try_number: u16,
     pub failed: bool,
     pub reruns: Box<[skein_forge::api::JobAttempt]>,
+    pub checks: Option<ChecksRevision>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingDispatch {
@@ -2070,19 +2193,38 @@ pub struct BehindWait {
     pub evidence: ReadBehind,
 }
 
+/// The change's coverage by `ci.toml`, and its presence in the judged tree.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
+pub struct CiEvidence {
+    pub touched: bool,
+    pub present: bool,
+}
+
 /// The landing check's evidence at the observed head and base.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum TemperDirEvidence {
+pub struct TemperDirEvidence {
+    pub check: TemperDirCheck,
+    pub sign_off: bool,
+}
+
+impl TemperDirEvidence {
+    pub const UNCOVERED: Self = Self { check: TemperDirCheck::Uncovered, sign_off: false };
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TemperDirCheck {
     Uncovered,
     Pending,
     Passed {
         tree: skein_forge::api::Commit,
+        ci: CiEvidence,
     },
     /// A member or queue head passed the `.goal/` part and, if covered, the `.temper/` part.
     GoalPassed {
         head: skein_forge::api::Commit,
         base: skein_forge::api::Commit,
         tree: skein_forge::api::Commit,
+        ci: CiEvidence,
         temper: bool,
     },
 }
@@ -2165,6 +2307,34 @@ pub struct DotTemperRefusal {
     pub commit: Option<skein_forge::api::Commit>,
     pub observed: u64,
     pub words: Box<[u8]>,
+}
+
+pub use temper_engine_domain_forge_tiers::ChecksRevision;
+
+/// A writable repository's own revision (temper/docs/design/domain/forge/temper-dir.md, 3.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RepositoryRevision {
+    pub repository: skein_forge::api::Repository,
+    pub project: u32,
+    pub number: u64,
+    pub commit: Option<skein_forge::api::Commit>,
+    pub files: Box<[DotTemperFile]>,
+    pub observed: u64,
+    pub refused: Option<DotTemperRefusal>,
+}
+
+impl RepositoryRevision {
+    /// The bytes of `.temper/ci.toml` it holds, where it holds one.
+    pub fn ci(&self) -> Option<&[u8]> {
+        if self.number != 0 {
+            for file in &self.files {
+                if file.path.as_ref() == b".temper/ci.toml" {
+                    return Some(&file.bytes);
+                }
+            }
+        }
+        None
+    }
 }
 
 /// The last settled head and save of a work's documents (temper/docs/design/domain/documents/README.md, 2 and 4).
@@ -2300,6 +2470,7 @@ pub enum Stored {
     /// A forge's durable setup and removal state (temper/docs/design/protocol/forge/engine.md, 1; temper/docs/design/domain/forge/adoption-connection.md, 1).
     Forge(ForgeRecord),
     /// The last forge number given (temper/docs/design/protocol/forge/engine.md, 1).
+    PersonLink(PersonLink),
     ForgeNumber {
         last: u16,
     },
@@ -2318,6 +2489,7 @@ pub enum Stored {
     },
     ProjectFacts(crate::ProjectFacts),
     DotTemperRevision(DotTemperRevision),
+    RepositoryRevision(RepositoryRevision),
     KeptDocuments(KeptDocuments),
     Documents(Documents),
     PendingDocumentsChange(PendingDocumentsChange),
@@ -2328,6 +2500,7 @@ pub enum Stored {
     Decided(crate::Decided),
     Device(crate::Device),
     Finding(crate::Finding),
+    Escalation(crate::Escalation),
     LandedDraft(crate::LandedDraft),
     Red(crate::Red),
     RedPass(crate::RedPass),
@@ -2436,12 +2609,15 @@ pub enum Key {
     Writes(Name),
     // Store family 53 follows Writes in the startup walk.
     DotTemperRevision { project: u32 },
+    RepositoryRevision { forge: u16, repository: u32 },
     // Store family 54 follows DotTemperRevision in the startup walk.
     Copy(u64),
     KeptDocuments { work: u64 },
     Documents { work: u64 },
     PendingDocumentsChange { work: u64, order: u64 },
     PendingOfferDocuments { name: Name, order: u64 },
+    Escalation { task: u64 },
+    PersonLink { forge: u16, person: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
@@ -2791,6 +2967,16 @@ pub enum Event {
         request: Token,
         answer: InstallAnswer,
         stopped: Option<Box<[u8]>>,
+    },
+    LinkStarted {
+        forge: u16,
+        request: Token,
+        answer: LinkStart,
+    },
+    LinkFinished {
+        forge: u16,
+        request: Token,
+        answer: LinkEvidence,
     },
     /// The latest held GitHub way ended without an installation (client/forge/served.md, 1).
     WayEnded {
@@ -3331,6 +3517,12 @@ pub enum Event {
         person: bool,
         call: crate::AddDevice,
     },
+    LinkAccount {
+        request: Token,
+        token: Token,
+        person: Option<u64>,
+        call: LinkAccount,
+    },
     RemoveDevice {
         request: Token,
         token: Token,
@@ -3357,13 +3549,7 @@ pub fn is_root_read(owner: Token) -> bool {
 }
 
 /// The connector's output to the root, including child API calls.
-#[cfg_attr(
-    target_arch = "wasm32",
-    expect(
-        clippy::large_enum_variant,
-        reason = "change decisions and stored records travel inline; only wasm32 exceeds the size gap"
-    )
-)]
+/// Change decisions and stored records travel inline.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
     /// An answer or fact for the engine's connector port.
@@ -3545,6 +3731,19 @@ pub enum Request {
         request: Token,
         back: Option<Box<[u8]>>,
     },
+    LinkStart {
+        forge: u16,
+        person: u64,
+        request: Token,
+        client: Box<[u8]>,
+        place: Place,
+    },
+    LinkFinish {
+        forge: u16,
+        person: u64,
+        request: Token,
+        code: Box<[u8]>,
+    },
     AdoptAccess {
         forge: u16,
         request: Token,
@@ -3663,6 +3862,12 @@ pub enum Request {
     SaveTemperRevision {
         row: DotTemperRevision,
         moved: bool,
+        old_areas: Option<Box<[crate::AreaInForce]>>,
+    },
+    /// A retained home file does not read under this build.
+    UnreadableAreas {
+        project: u32,
+        commit: skein_forge::api::Commit,
     },
     /// Erase one record atomically with the current decision.
     Erase {
@@ -3776,6 +3981,10 @@ pub enum Request {
     RelayRefusal {
         task: u64,
     },
+    /// A relay's message-room figure ran out. Hold without admitting another relay step.
+    ChangeRelayStalled {
+        task: u64,
+    },
     /// Task-specific news with a connector classification.
     News {
         task: u64,
@@ -3808,6 +4017,9 @@ pub enum Request {
         carried: jig_domain_core_vocabulary::Carried,
     },
     LandingRead(LandingReadNote),
+    StartupWarning {
+        line: Box<[u8]>,
+    },
     /// A stored link disagreed with the rows, or an old ask could not fit (domain/landing-members.md, 4.2).
     LinkDisagreed {
         change: u64,
@@ -3825,6 +4037,7 @@ pub enum Request {
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
         changes: Box<[u64]>,
+        settled_entries: Box<[u64]>,
         readback: bool,
         landed: Box<[u64]>,
         unrecorded: Box<[u64]>,
@@ -3838,6 +4051,12 @@ pub enum Request {
     LinkNoted {
         forge: u16,
         note: LinkNote,
+    },
+    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    PersonLinkNoted {
+        forge: u16,
+        person: u64,
+        note: PersonLinkNote,
     },
 }
 
@@ -4042,6 +4261,7 @@ pub struct LoggedLanding {
     pub at: skein_lib::Wall,
     pub changes: Box<[LoggedChange]>,
     pub tiers: Box<[LoggedTier]>,
+    pub checks: Option<ChecksRevision>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedTier {

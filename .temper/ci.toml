@@ -1,0 +1,15 @@
+[[gates]]
+name = "gate"
+workflow = "gate.yml"
+blocking = true
+base = true
+report = { artifact = "failed-tests", format = "lines" }
+
+[[tiers]]
+name = "after"
+workflow = "tier-main.yml"
+artifact = "junit"
+format = "junit"
+branch = "main"
+span_ms = 3600000
+description = "the real-loop and end-to-end tests, at most one run an hour, and the docs check"

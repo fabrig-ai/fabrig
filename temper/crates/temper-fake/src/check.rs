@@ -178,6 +178,7 @@ pub fn evidence(forge: u16, rows: &[(Box<[u8]>, Box<[u8]>)], limits: &d::Limits)
             | d::Stored::Binding { .. }
             | d::Stored::Landing(_)
             | d::Stored::Receipt { .. }
+            | d::Stored::PersonLink(_)
             | d::Stored::Forge(_)
             | d::Stored::ForgeNumber { .. }
             | d::Stored::Playground(_)
@@ -186,6 +187,7 @@ pub fn evidence(forge: u16, rows: &[(Box<[u8]>, Box<[u8]>)], limits: &d::Limits)
             | d::Stored::PersonBrief(_)
             | d::Stored::ProjectFacts(_)
             | d::Stored::DotTemperRevision(_)
+            | d::Stored::RepositoryRevision(_)
             | d::Stored::KeptDocuments(_)
             | d::Stored::Documents(_)
             | d::Stored::Red(_)
@@ -200,7 +202,8 @@ pub fn evidence(forge: u16, rows: &[(Box<[u8]>, Box<[u8]>)], limits: &d::Limits)
             | d::Stored::Milestone(_)
             | d::Stored::LandingLog(_)
             | d::Stored::Closer(_)
-            | d::Stored::Verification(_) => {}
+            | d::Stored::Verification(_)
+            | d::Stored::Escalation(_) => {}
         }
     }
     while let Some((task, _)) = cold.first() {

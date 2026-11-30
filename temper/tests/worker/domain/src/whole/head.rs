@@ -25,12 +25,16 @@ pub enum Delivery {
 }
 
 fn world() -> World {
+    world_with_limits(crate::limits())
+}
+
+fn world_with_limits(limits: temper_worker_domain::Limits) -> World {
     let kind = tooling::Kind {
         bound: JobBound { kind: tooling::HEAD_KIND, spec: 4096, result: 512, deadline: Duration::from_secs(600) },
         verb: b"head".as_slice().into(),
         delivers: true,
     };
-    World::new(735, kind, crate::limits())
+    World::new(735, kind, limits)
 }
 
 fn hex(commit: u64) -> String {
@@ -46,8 +50,32 @@ fn request(source: u64, base: u64) -> String {
     format!(r#"{{"version": 1, "goal": 7, "source": "{}", "base": "{}"}}"#, hex(source), hex(base))
 }
 
-fn assign(request: &str, expected: u64) -> Event {
+fn repository(name: &[u8], expected: u64) -> wire::Repository {
     let expected = translate::commit(expected).raw();
+    wire::Repository {
+        qualified: None,
+        admit: false,
+        tag: 0,
+        name: name.into(),
+        remote: REMOTE.into(),
+        save: None,
+        copy: false,
+        git: None,
+        start: wire::Start::Commit { commit: expected },
+        access: wire::Access::Writable {
+            push: PUSH.into(),
+            expected: Some(expected),
+            landing: None,
+            delivered: None,
+            pin: None,
+            offer: None,
+        },
+        identity: 7,
+        account: None,
+    }
+}
+
+fn assign(request: &str, expected: u64) -> Event {
     Event::AssignJob {
         job: host::JobAssignment {
             run: RUN,
@@ -62,27 +90,7 @@ fn assign(request: &str, expected: u64) -> Event {
             documents: None,
             hook_timeout_max_seconds: 3600,
             rerun: None,
-            repositories: Box::new([wire::Repository {
-                qualified: None,
-                admit: false,
-                tag: 0,
-                name: b"work".as_slice().into(),
-                remote: REMOTE.into(),
-                save: None,
-                copy: false,
-                git: None,
-                start: wire::Start::Commit { commit: expected },
-                access: wire::Access::Writable {
-                    push: PUSH.into(),
-                    expected: Some(expected),
-                    landing: None,
-                    delivered: None,
-                    pin: None,
-                    offer: None,
-                },
-                identity: 7,
-                account: None,
-            }]),
+            repositories: Box::new([repository(b"work", expected)]),
         }),
         spec: Ok(wire::JobSpec {
             command: Box::new([]),
@@ -216,6 +224,57 @@ pub fn invalid(request: &str) -> Result<(), String> {
     assert_eq!(world.workspace, None, "the invalid request does not allocate a workspace");
     assert_eq!(world.report.pushes, 0);
     end(&mut world)
+}
+
+pub fn invalid_items() -> Result<(), String> {
+    for (case, expected) in [
+        ("empty", b"head repository count".as_slice()),
+        ("multiple", b"head repository count".as_slice()),
+        ("read only", b"head repository must be writable".as_slice()),
+        ("unleased", b"head expected tip is missing".as_slice()),
+        ("other commit", b"head start does not match lease".as_slice()),
+        ("other branch", b"head start does not match lease".as_slice()),
+        ("title", b"head title exceeds message bound".as_slice()),
+    ] {
+        let mut limits = crate::limits();
+        if case == "title" {
+            limits.checkout.message_bytes = 39;
+        }
+        let mut world = world_with_limits(limits);
+        let tip = world.forge.branch(REMOTE, PUSH).expect("tip");
+        let mut event = assign(&request(tip, tip), tip);
+        let Event::AssignJob { items: Ok(items), .. } = &mut event else { unreachable!("head job fixture") };
+        let item = &mut items.repositories[0];
+        match case {
+            "empty" => items.repositories = Box::new([]),
+            "multiple" => {
+                let mut repositories = std::mem::take(&mut items.repositories).into_vec();
+                repositories.push(repository(b"other", tip));
+                items.repositories = repositories.into_boxed_slice();
+            }
+            "read only" => item.access = wire::Access::ReadOnly,
+            "unleased" => {
+                let wire::Access::Writable { expected, .. } = &mut item.access else { unreachable!() };
+                *expected = None;
+            }
+            "other commit" => item.start = wire::Start::Commit { commit: [1; 32] },
+            "other branch" => item.start = wire::Start::Branch { branch: b"main".as_slice().into() },
+            "title" => {}
+            _ => unreachable!("head items case"),
+        }
+        world.event(Event::Ready)?;
+        world.event(event)?;
+        let answer = world.report.answer.as_ref().expect("refused head job");
+        let host::JobEnding::Refused(host::JobRefusal::Invalid(host::JobInvalid::Start { why })) = answer else {
+            panic!("{case}: {answer:?}");
+        };
+        assert_eq!(why.as_ref(), expected, "{case}");
+        assert_eq!(world.domain.job_why(RUN, ATTEMPT).as_deref(), Some(expected), "{case}");
+        assert_eq!(world.workspace, None, "{case}");
+        assert_eq!(world.report.pushes, 0, "{case}");
+        end(&mut world)?;
+    }
+    Ok(())
 }
 
 /// A SHA-256-shaped request is admitted and reaches the destination comparison.

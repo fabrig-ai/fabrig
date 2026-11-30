@@ -5,7 +5,7 @@ use skein_forge_connection::{self as connection, Change};
 use temper_engine_domain_forge as domain;
 
 #[path = "setup_github.rs"]
-mod github_tests;
+pub(crate) mod github_tests;
 
 #[test]
 fn restored_owned_forge_reads_a_present_handover_before_using_kept_admin() {

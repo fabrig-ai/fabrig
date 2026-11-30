@@ -10,6 +10,8 @@ use jig_domain_contract as contract;
 use jig_domain_contract::ops;
 use tasks::{CharterRef, CharterScope, Executor, Reasons};
 
+mod following;
+
 pub(in crate::tests) const PROJECT: u32 = 3;
 const PARENT: u64 = 1;
 const CHILD: u64 = 2;
@@ -67,6 +69,7 @@ fn fixture_with_room(resources: &[u16], roles: &[u32], room: u32) -> (Core, Env<
     if room > 2 {
         limits.tasks.inbox_messages = 16;
         limits.tasks.inbox_bytes = 1_024;
+        limits.people.requests = 8;
     }
     limits.run_bytes = 4096;
     limits.authority.projects = 2;
@@ -92,7 +95,14 @@ pub(in crate::tests) fn take(core: &mut Core, env: &Env<Limits>, revision: u64, 
     input.charters[0].settings = settings.into();
     input.charters[0].instructions = instructions.into();
     input.charters[0].parts[0].instructions = FIRST_PART.into();
-    assert!(saved(&step(core, env, CoreEvent::Application(application::In::Charters(input.clone()))), &input));
+    assert!(saved(
+        &step(
+            core,
+            env,
+            CoreEvent::Application(application::In::Charters { set: input.clone(), followers: Box::new([]) })
+        ),
+        &input
+    ));
 }
 
 fn make(core: &mut Core, env: &Env<Limits>, new: tasks::New) -> Queue<Output> {
@@ -168,8 +178,8 @@ fn party(core: &mut Core, env: &Env<Limits>, key: u8, ask: jig_domain_people::Pa
         CoreEvent::Act {
             act: Box::new({
                 let intent = ask;
-                jig_domain_contract::ops::Act {
-                    by: jig_domain_contract::ops::Actor::Party {
+                ops::Act {
+                    by: ops::Actor::Party {
                         reply: ReplyTo::new(Token::new(u64::from(key))),
                         sign_in: 10,
                         key: [key; 16],
@@ -201,9 +211,7 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Output> {
                 72,
                 jig_domain_people::PartyIntent::one(
                     jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-                    jig_domain_contract::ops::Op::Create {
-                        batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
-                    },
+                    ops::Op::Create { batch: ops::Batch::People(Box::new([member])) },
                 ),
             )
         }
@@ -236,9 +244,7 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Output> {
                     step: step_number,
                     code: 1,
                     decision: ProcedureStep {
-                        ops: Box::new([jig_domain_contract::ops::Op::Create {
-                            batch: jig_domain_contract::ops::Batch::Tasks(batch),
-                        }]),
+                        ops: Box::new([ops::Op::Create { batch: ops::Batch::Tasks(batch) }]),
                         ..ProcedureStep::new(StepEnd::Wait)
                     },
                 }),
@@ -297,7 +303,7 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Output> {
                 76,
                 jig_domain_people::PartyIntent::one(
                     jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-                    jig_domain_contract::ops::Op::DecideProposal {
+                    ops::Op::DecideProposal {
                         proposer: Proposer::Task(PARENT),
                         proposal,
                         decision: people::ProposalDecision::Accept,
@@ -346,7 +352,14 @@ fn named_sets(core: &mut Core, env: &Env<Limits>, revision: u64, settings: &[u8]
     input.charters[0].settings = settings.into();
     input.charters[0].instructions = words.into();
     input.composed = Box::new([composed(settings, words)]);
-    assert!(saved(&step(core, env, CoreEvent::Application(application::In::Charters(input.clone()))), &input));
+    assert!(saved(
+        &step(
+            core,
+            env,
+            CoreEvent::Application(application::In::Charters { set: input.clone(), followers: Box::new([]) })
+        ),
+        &input
+    ));
 }
 
 #[test]
@@ -369,9 +382,7 @@ fn explicit_references_bind_before_the_executor_number_or_authority() {
                 72,
                 jig_domain_people::PartyIntent::one(
                     jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-                    jig_domain_contract::ops::Op::Create {
-                        batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
-                    },
+                    ops::Op::Create { batch: ops::Batch::People(Box::new([member])) },
                 ),
             );
             if offered {
@@ -431,7 +442,7 @@ fn settings_remap_the_executor_models_and_hosts_but_not_the_scope() {
     let mut why = None;
     for request in &refused {
         if let Output::Port(Request::Now(now)) = request
-            && let Peer::Application(crate::engine::application::Out::RequestRefused { problem, .. }) = now
+            && let Peer::Application(application::Out::RequestRefused { problem, .. }) = now
         {
             why = Some(problem.why);
         }
@@ -467,14 +478,14 @@ pub(in crate::tests) fn change_charter(
             running,
         });
         CoreEvent::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(500_u64.checked_add(u64::from(key)).unwrap())),
                     sign_in: 10,
                     key: [key; 16],
                 },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::ChangeSettings {
+                ops::Op::ChangeSettings {
                     against: change.against,
                     digest: [key; 32],
                     projects: crate::settings::application::projects(&change.items),
@@ -617,8 +628,7 @@ fn expect_refused(core: &Core, requests: &Queue<Output>, path: Path) {
         if let Output::Port(Request::Ask(
             _,
             contract::Ask::Procedures(ProcedureRefused {
-                why:
-                    jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(problem) },
+                why: ops::Refused { at: None, why: ops::Why::Problem(problem) },
                 ..
             }),
         )) = request
@@ -816,14 +826,10 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
         &mut core,
         &env,
         CoreEvent::Act {
-            act: Box::new(jig_domain_contract::ops::Act::one(
-                jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(92)),
-                    sign_in: 10,
-                    key: [99; 16],
-                },
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(92)), sign_in: 10, key: [99; 16] },
                 people::ApplicationScope::Project(PROJECT),
-                jig_domain_contract::ops::Op::Application { connector: 1, digest: [5; 32] },
+                ops::Op::Application { connector: 1, digest: [5; 32] },
             )),
             carrying: Some(Carrying::Application { owner: Token::new(93), carried: None, named_tasks: Box::new([]) }),
             models: Box::new([]),
@@ -853,7 +859,7 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
             request,
             intent: contract::requests::PartyIntent::one(
                 contract::requests::ApplicationScope::Project(PROJECT),
-                contract::ops::Op::Create { batch: contract::ops::Batch::People(Box::new([member])) },
+                ops::Op::Create { batch: ops::Batch::People(Box::new([member])) },
             ),
         }),
     );

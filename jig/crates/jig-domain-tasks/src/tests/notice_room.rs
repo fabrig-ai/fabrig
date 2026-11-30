@@ -63,7 +63,16 @@ fn setup() -> Harness {
 fn message(task: u64, number: u64, from: Party, kind: MessageKind, words: &[u8]) -> Message {
     Message {
         task,
-        word: Word { number, from, kind, words: words.into(), at: skein_lib::Wall::EPOCH, hits: 1, eligible: true },
+        word: Word {
+            number,
+            from,
+            kind,
+            words: words.into(),
+            at: skein_lib::Wall::EPOCH,
+            hits: 1,
+            eligible: true,
+            passed: None,
+        },
     }
 }
 

@@ -255,7 +255,7 @@ impl Core {
         if self.settings_restore.ready || self.restore_failure.is_some() {
             return self.restore_failure.is_none();
         }
-        if let Err(failure) = self.restored_charter_room() {
+        if let Err(failure) = self.restored_charter_room(&env.limits) {
             self.refuse_restore(crate::start::Failure::CharterRoom(failure));
             return false;
         }

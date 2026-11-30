@@ -4,7 +4,9 @@ use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::{Core, CoreKey, CoreRecord, Key, Limits, Output, ProjectCharters, ProjectChartersFault, Record, Write};
 use alloc::boxed::Box;
-use skein_lib::{List, Queue};
+use jig_domain_core_vocabulary::settings::project_charters::check_followers;
+use jig_domain_tasks as tasks;
+use skein_lib::{Env, List, Queue};
 
 type SetKey = (u32, u64);
 
@@ -35,7 +37,12 @@ impl Core {
         sets.into_boxed()
     }
 
-    pub(crate) fn take_project_charters(&mut self, limits: &Limits, set: ProjectCharters) -> Queue<Output> {
+    pub(crate) fn take_project_charters(
+        &mut self,
+        env: &Env<Limits>,
+        set: ProjectCharters,
+        followers: &[Box<[u8]>],
+    ) -> Queue<Output> {
         let project = set.project;
         let revision = set.revision;
         let previous = self.project_charters(project);
@@ -45,7 +52,10 @@ impl Core {
         if revision <= previous {
             return refused(project, revision, ProjectChartersFault::Stale);
         }
-        if let Err(fault) = super::project_charters::check(&set, limits) {
+        if let Err(fault) = super::project_charters::check(&set, &env.limits) {
+            return refused(project, revision, fault);
+        }
+        if let Err(fault) = check_followers(followers) {
             return refused(project, revision, fault);
         }
         let mut out = Queue::uncapped();
@@ -59,7 +69,59 @@ impl Core {
             super::Record::ProjectCharters(set.clone()),
         ))))));
         assert!(self.project_charter_sets.insert((project, revision), set) == Ok(None), "project and task slots");
+        if !followers.is_empty() {
+            self.follow_project_charters(env, project, revision, followers, &mut out);
+        }
         out
+    }
+
+    fn follow_project_charters(
+        &mut self,
+        env: &Env<Limits>,
+        project: u32,
+        revision: u64,
+        followers: &[Box<[u8]>],
+        out: &mut Queue<Output>,
+    ) {
+        let mut child = Queue::uncapped();
+        for number in self.tasks.standing_project_agents(project) {
+            let row = self.tasks.task(number).expect("live standing agent");
+            let tasks::Executor::Agent { charter } = row.executor else { unreachable!("standing agent executor") };
+            let name = match &row.scope {
+                Some(tasks::CharterRef::Project(name)) => Some(name.as_ref()),
+                Some(tasks::CharterRef::Composed { .. }) => None,
+                None => match self.charter(charter) {
+                    Some(newest) => newest.name.as_deref(),
+                    None => None,
+                },
+            };
+            let Some(name) = name else { continue };
+            if !contains(followers, name) {
+                continue;
+            }
+            let scope = match self.project_charter_words(project, revision, name) {
+                Some(words) => {
+                    // Following keeps M and its task revision, not the new file's settings name.
+                    let keeps = self.charter_at(charter, row.settings.task).expect("held charter version");
+                    let overlay = self.overlay_at(charter, row.settings.task);
+                    if super::binding::composed_bound(&env.limits, &words.instructions, &words.parts, keeps, overlay)
+                        .is_some()
+                    {
+                        continue;
+                    }
+                    Some(words.name.clone())
+                }
+                None => None,
+            };
+            self.tasks.follow_project_charters(number, scope, env.wall, &mut child);
+        }
+        if child.is_empty() {
+            return;
+        }
+        let mut routed = crate::routing::task::tag_task_outputs(self, env, child);
+        for _ in 0..routed.len() {
+            out.push(routed.pop().expect("routed follower output count"));
+        }
     }
 
     pub(crate) fn restore_project_charters(&mut self, limits: &Limits, set: ProjectCharters) -> bool {
@@ -129,6 +191,15 @@ impl Core {
             out.push(Output::Port(Request::Write(Write::Erase(record_key(key)))));
         }
     }
+}
+
+fn contains(followers: &[Box<[u8]>], name: &[u8]) -> bool {
+    for follower in followers {
+        if follower.as_ref() == name {
+            return true;
+        }
+    }
+    false
 }
 
 fn record_key((project, revision): SetKey) -> Key {

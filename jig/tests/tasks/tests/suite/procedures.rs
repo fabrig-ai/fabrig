@@ -133,6 +133,7 @@ fn message(words: &[u8]) -> tasks::Message {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         },
     }
 }

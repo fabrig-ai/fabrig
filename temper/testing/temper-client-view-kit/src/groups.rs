@@ -37,6 +37,7 @@ pub fn row(number: u32, title: &str, severity: w::Severity, kind: w::FindingKind
         goal: None,
         reason: None,
         cleared: None,
+        no_longer_run: None,
     }
 }
 
@@ -284,6 +285,7 @@ fn at_with(
                             triager: None,
                             holder,
                             cut: cut && subject.project == PROJECT && project_home,
+                            areas_from: None,
                         })
                     }
                     w::Watch::Decided(subject) => wire::decisions(&w::Decisions {

@@ -1,4 +1,5 @@
 //! Findings through the real root, decisions and restart (domain/areas.md, 8).
+pub(super) mod home;
 mod saves;
 use jig_domain_core::documents::{Watched, Window};
 use jig_domain_core::test_access;
@@ -10,7 +11,7 @@ use temper_engine_domain_forge::{self as forge, settings as s};
 use temper_engine_domain_world::{
     direct::Driver,
     fixtures::{report_delegate, tool_call},
-    kinds, walking,
+    kinds, protocol, walking,
 };
 
 pub(super) fn limits() -> engine::Limits {
@@ -63,7 +64,9 @@ fn configured_driver(
     // Keep the fixture's configured charters when reopening after seeding accounts.
     driver.reopen(restart);
     driver.settle();
-    driver.hello(Token::new(7));
+    let mut offer = protocol::bounds();
+    offer.message_bytes = offer.message_bytes.max(limits.tasks.message_bytes);
+    driver.send(protocol::hello_with(Token::new(7), 0, 1, offer, Box::default()));
     driver.settle();
     driver.sign_in();
     driver.settle();

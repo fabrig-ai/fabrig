@@ -231,7 +231,8 @@ merge, kind 4, on a pattern of landing branches (jig's
   answered in the client (1). The forge reads the pull request's
   reviews, keeps each author's latest, and counts the distinct people
   among them whom the lookup by forge and user (`../adoption.md`) knows on the
-  pull request's forge, with the role in the project; the same user's number
+  pull request's forge, with the role in the project, a link read before
+  a seed (`../adoption-person.md`, 3); the same user's number
   on another forge is another account, shown as one unmapped. A review that
   only comments counts for
   nothing. temper's retained forge writer never counts as a human, even if
@@ -452,10 +453,13 @@ sizes and never reads them (jig's `domain/connectors.md`, section 17).
   `forge_human` (`../adoption.md`): an account known on another forge of the
   project doesn't make a rule on this one satisfiable. The root's
   `eligible_people` counts them, joining the people's identities and roles
-  with the forge's rule and link (`../adoption-person.md`, 1); a deployment login or display name
-  supplies no forge identity. On a box, the person linked on a forge
-  counts there with their own role, so `people: 1` naming it isn't refused,
-  and `people: 2` is unless a seeded collaborator makes up the count. A
+  with the forge's rule and links (`../adoption-person.md`, 3); a deployment login or display name
+  supplies no forge identity. A person linked on a forge, by a box's link
+  or by their own (`../adoption-person.md`, 1 and 2), counts there with
+  their own role, so on a box `people: 1` naming it isn't refused, and
+  `people: 2` is unless a seeded collaborator or another linked person
+  makes up the count; outside a box, each owner who links their account
+  there counts as one. A
   refusal names the project, the forge by its host, the role, and the
   required and eligible counts: "project 1 role 0 on forge HOST requires 1
   distinct known forge people; currently 0 eligible." It then asks for

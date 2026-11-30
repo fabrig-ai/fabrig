@@ -156,6 +156,7 @@ fn kept_result(d: &mut Domain, failing: p::Failures, number: u64, tip: api::Comm
     let row = d.tiers.get_mut(&(REPO, TIER.into())).unwrap();
     row.task = Some(TIER_TASK);
     row.record.run = Some(p::Run {
+        checks: None,
         number,
         tip,
         key: tip,

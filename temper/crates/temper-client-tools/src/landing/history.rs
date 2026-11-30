@@ -1,6 +1,5 @@
 //! Bounded history reads and change-history paging
 //! (temper/docs/design/domain/landing-history.md, 5.1 and 5.2).
-mod render;
 use crate::{
     jig::{
         self,
@@ -17,10 +16,11 @@ use crate::{
 };
 use alloc::collections::BTreeMap;
 use jig_client::{Client, Event, Family, Handle, Readable, Readout, Told, contract as c};
-pub use render::{event_json, event_line};
 use skein_lib::{Duration, Env, List, Queue, Time};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_tools_history as render;
+pub use temper_client_tools_history::{event_json, event_line};
 pub const HISTORY: Tool = Tool {
     name: b"landing history", line: b"Read a page of a project's landing history, in event order",
     prints: b"The project's upper bound and whole-since time, an event per line, then the next command or end",
@@ -214,7 +214,7 @@ pub(crate) fn told(state: &mut History, client: &Client, env: &Env<Limits>, told
     }
     let printed = match answer {
         Some(w::HistoryReply::Page(page)) => {
-            render::page(pending.query.as_ref().expect("query"), &page, pending.called.json, &env.limits)
+            render::page(pending.query.as_ref().expect("query"), &page, pending.called.json, &env.limits.tools)
         }
         Some(w::HistoryReply::Gone(gone)) => {
             render::gone(pending.query.as_ref().expect("query"), &gone, pending.called.json)

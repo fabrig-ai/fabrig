@@ -165,7 +165,10 @@ fn train_wakes(view: &View<'_>, task: u64, wakes: &mut Vec<Wake>) {
     if let Some(at) = view.forge.inspection_landing_readback_due(task) {
         wakes.push(Wake::Timer(at));
     } else if view.forge.inspection_landing_readback(task) {
-        // The start owns the readback; no live procedure owns the train yet.
+        // The start owns the settlement and readback, not a live procedure.
+        for entry in view.forge.inspection_landing_settling_entries(task) {
+            wakes.push(Wake::Party(format!("forge: entry {entry}")));
+        }
         wakes.extend(view.read_wakes(task));
     } else {
         wakes.push(view.waiter(task));

@@ -13,7 +13,8 @@ fn the_application_sizes_are_the_largest_key_and_row() {
     assert_eq!(crate::v25::Writes::encoded_bound(limits), Some(u64::from(APPLICATION_ROW_BYTES) - 3));
     assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(4_710_631));
     assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_199_278));
-    assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(3_995_547));
+    assert_eq!(crate::v25::RepositoryRevision::encoded_bound(limits), Some(4_199_277));
+    assert_eq!(crate::v25::TierRow::encoded_bound(limits), Some(3_995_588));
     assert_eq!(
         application(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes),
         Some(jig_protocol_store::sizes::Application {
@@ -51,7 +52,7 @@ fn the_change_bound_follows_the_tier_landings_ceilings() {
         [1024, 1024, 4096]
     );
     assert_eq!(bound, (least - 1) / 2);
-    assert_eq!(crate::v25::TierRow::encoded_bound(&ceilings), Some(1_909_124_283));
+    assert_eq!(crate::v25::TierRow::encoded_bound(&ceilings), Some(1_909_124_324));
     let mut forge = fixtures::LIMITS;
     forge.changes = bound;
     let limits = records::limits(&forge).unwrap();
@@ -206,6 +207,7 @@ fn largest_forge_record_fits_the_application_ceiling() {
     let row = forge::Stored::Forge(forge::ForgeRecord {
         person: Some(forge::Link { user: u64::MAX, person: u64::MAX }),
         git_program: Some(bytes(limits.forge_git_program_some)),
+        link_client: Some(Box::new([b'~'; 255])),
         number: u16::MAX,
         kind: forge::Kind::GitHub,
         mode: forge::Mode::Fake,
@@ -243,6 +245,7 @@ fn largest_forge_record_fits_the_application_ceiling() {
         limits.address_host,
         limits.address_tls_some,
         limits.forge_git_program_some,
+        limits.forge_link_client_some,
         limits.place_git,
         limits.place_web_some,
         limits.bot_login,
@@ -259,7 +262,7 @@ fn largest_forge_record_fits_the_application_ceiling() {
 
 #[test]
 fn a_full_finding_reaches_its_bound_without_growing_the_application_row() {
-    let row = forge::Stored::Finding(fixtures::finding());
+    let row = forge::Stored::Finding(forge::Finding { escalation: Some(u64::MAX), ..fixtures::finding() });
     let meter = skein_world::domain::heap::Meter::new();
     meter.start();
     let cloned = row.clone();

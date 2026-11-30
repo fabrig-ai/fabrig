@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 17;
 pub const LAYOUT: [u8; 32] = [
-    0x53, 0x80, 0xcb, 0xd5, 0x81, 0x99, 0x7f, 0xf1, 0x05, 0x06, 0xc6, 0xbe, 0xfa, 0xe2, 0x24, 0xa9, 0x33, 0x4c, 0x9f,
-    0x3f, 0x34, 0xe2, 0x35, 0xab, 0x3f, 0x7e, 0xcf, 0xa4, 0x25, 0xf7, 0x18, 0x0f,
+    0x6c, 0xed, 0x25, 0xbd, 0x96, 0xed, 0x6f, 0x41, 0xa0, 0x1f, 0x4f, 0x1f, 0x05, 0x65, 0x12, 0x71, 0xbf, 0x96, 0x2c,
+    0xd8, 0xfe, 0xcf, 0x68, 0xc4, 0x5a, 0x49, 0xf0, 0xcf, 0xf7, 0x13, 0x6b, 0x68,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -799,6 +799,9 @@ pub mod paths {
     pub const SEEN_CONVERSATION_TASK: Path = Path::new("SeenConversation.task");
     pub const SEEN_CONVERSATION_THROUGH: Path = Path::new("SeenConversation.through");
     pub const SEEN_CONVERSATION_TAIL: Path = Path::new("SeenConversation (tail)");
+    pub const SEEN_WORDS_TASK: Path = Path::new("SeenWords.task");
+    pub const SEEN_WORDS_THROUGH: Path = Path::new("SeenWords.through");
+    pub const SEEN_WORDS_TAIL: Path = Path::new("SeenWords (tail)");
     pub const SEEN_TAG: Path = Path::new("Seen (tag)");
     pub const NOTE_SCOPE_TASK_TASK: Path = Path::new("NoteScopeTask.task");
     pub const NOTE_SCOPE_TASK_TAIL: Path = Path::new("NoteScopeTask (tail)");
@@ -1430,6 +1433,8 @@ pub mod paths {
     pub const REFUSAL_QUESTION_ANSWERED_TAIL: Path = Path::new("RefusalQuestionAnswered (tail)");
     pub const REFUSAL_NOT_REQUESTER_PERSON: Path = Path::new("RefusalNotRequester.person");
     pub const REFUSAL_NOT_REQUESTER_TAIL: Path = Path::new("RefusalNotRequester (tail)");
+    pub const REFUSAL_NOT_A_PERSON_PARTY: Path = Path::new("RefusalNotAPerson.party");
+    pub const REFUSAL_NOT_A_PERSON_TAIL: Path = Path::new("RefusalNotAPerson (tail)");
     pub const REFUSAL_TAG: Path = Path::new("Refusal (tag)");
     pub const PROPOSAL_CHOICE_TAG: Path = Path::new("ProposalChoice (tag)");
     pub const ESCALATION_CHOICE_TAG: Path = Path::new("EscalationChoice (tag)");
@@ -4682,11 +4687,66 @@ impl Record for SeenConversation {
     }
 }
 
+// Type: SeenWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SeenWords {
+    pub task: u64,
+    pub through: u64,
+}
+
+// Record: SeenWords.
+impl SeenWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for SeenWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::SEEN_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SeenWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SeenWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::SEEN_WORDS_TASK)?;
+        field::write(field::U64, &self.through, limits, out, paths::SEEN_WORDS_THROUGH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::SEEN_WORDS_TASK)?,
+            through: field::read(field::U64, limits, reader, paths::SEEN_WORDS_THROUGH)?,
+        })
+    }
+}
+
 // Type: Seen.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Seen {
     Results(SeenResults),
     Conversation(SeenConversation),
+    Words(SeenWords),
 }
 
 // Record: Seen.
@@ -4694,7 +4754,8 @@ impl Seen {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("SeenResults"),
         skein_codec::bounds::Node::Named("SeenConversation"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+        skein_codec::bounds::Node::Named("SeenWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -4726,6 +4787,7 @@ impl Record for Seen {
         match self {
             Self::Results(value) => { field::put(out, &[0], paths::SEEN_TAG)?; value.write(limits, out) },
             Self::Conversation(value) => { field::put(out, &[1], paths::SEEN_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[2], paths::SEEN_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -4734,7 +4796,8 @@ impl Record for Seen {
         match tag {
             0 => Ok(Self::Results(SeenResults::read(limits, reader)?)),
             1 => Ok(Self::Conversation(SeenConversation::read(limits, reader)?)),
-            2..=u8::MAX => Err(Problem { path: paths::SEEN_TAG, reason: skein_codec::Reason::Tag }),
+            2 => Ok(Self::Words(SeenWords::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::SEEN_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -18982,6 +19045,56 @@ impl Record for RefusalNotRequester {
     }
 }
 
+// Type: RefusalNotAPerson.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RefusalNotAPerson {
+    pub party: u64,
+}
+
+// Record: RefusalNotAPerson.
+impl RefusalNotAPerson {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for RefusalNotAPerson {
+    type Limits = Limits;
+    const TAIL: Path = paths::REFUSAL_NOT_A_PERSON_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalNotAPerson")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RefusalNotAPerson")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.party, limits, out, paths::REFUSAL_NOT_A_PERSON_PARTY)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            party: field::read(field::U64, limits, reader, paths::REFUSAL_NOT_A_PERSON_PARTY)?,
+        })
+    }
+}
+
 // Type: Refusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Refusal {
@@ -19021,6 +19134,7 @@ pub enum Refusal {
     QuestionAnswered(RefusalQuestionAnswered),
     Recipe(RefusalRecipe),
     NotRequester(RefusalNotRequester),
+    NotAPerson(RefusalNotAPerson),
 }
 
 // Record: Refusal.
@@ -19062,7 +19176,8 @@ impl Refusal {
         skein_codec::bounds::Node::Named("RefusalQuestionAnswered"),
         skein_codec::bounds::Node::Named("RefusalRecipe"),
         skein_codec::bounds::Node::Named("RefusalNotRequester"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35] },
+        skein_codec::bounds::Node::Named("RefusalNotAPerson"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -19128,6 +19243,7 @@ impl Record for Refusal {
             Self::QuestionAnswered(value) => { field::put(out, &[33], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::Recipe(value) => { field::put(out, &[34], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::NotRequester(value) => { field::put(out, &[35], paths::REFUSAL_TAG)?; value.write(limits, out) },
+            Self::NotAPerson(value) => { field::put(out, &[36], paths::REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -19170,7 +19286,8 @@ impl Record for Refusal {
             33 => Ok(Self::QuestionAnswered(RefusalQuestionAnswered::read(limits, reader)?)),
             34 => Ok(Self::Recipe(RefusalRecipe::read(limits, reader)?)),
             35 => Ok(Self::NotRequester(RefusalNotRequester::read(limits, reader)?)),
-            36..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            36 => Ok(Self::NotAPerson(RefusalNotAPerson::read(limits, reader)?)),
+            37..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -23266,6 +23383,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RefusalLiveTasks", nodes: RefusalLiveTasks::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalLlm", nodes: RefusalLlm::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalMoved", nodes: RefusalMoved::SHAPE },
+    skein_codec::bounds::Declaration { name: "RefusalNotAPerson", nodes: RefusalNotAPerson::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalNotRequester", nodes: RefusalNotRequester::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalNotWellFormed", nodes: RefusalNotWellFormed::SHAPE },
     skein_codec::bounds::Declaration { name: "RefusalQuestionAnswered", nodes: RefusalQuestionAnswered::SHAPE },
@@ -23290,6 +23408,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Seen", nodes: Seen::SHAPE },
     skein_codec::bounds::Declaration { name: "SeenConversation", nodes: SeenConversation::SHAPE },
     skein_codec::bounds::Declaration { name: "SeenResults", nodes: SeenResults::SHAPE },
+    skein_codec::bounds::Declaration { name: "SeenWords", nodes: SeenWords::SHAPE },
     skein_codec::bounds::Declaration { name: "Segment", nodes: Segment::SHAPE },
     skein_codec::bounds::Declaration { name: "ServiceParty", nodes: ServiceParty::SHAPE },
     skein_codec::bounds::Declaration { name: "Setting", nodes: Setting::SHAPE },

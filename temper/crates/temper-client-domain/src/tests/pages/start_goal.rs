@@ -794,7 +794,13 @@ fn the_landed_recommendation_chooses_kind_sevens_way_before_sending() {
         usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")).unwrap(),
     );
     ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-    let answer = w::SettingAnswer { revision: None, value: Some(writer.finish()) };
+    let answer = w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
+        files: List::with_capacity(0),
+        revision: None,
+        value: Some(writer.finish()),
+    };
     root_event(
         &mut root,
         &limits,

@@ -119,8 +119,11 @@ the same pages fast.
   nine), its strip (`milestones.md`), its count "4 / 23", and Work's
   state word.
 - **What needs attention:** marked "!" in the signal colour, its reason on
-  one line beneath (section 7). Work with reds owed stays here while they
-  are.
+  one line beneath (section 7).
+- **Done once landed.** Once a change, a goal or a milestone clears its
+  gates and lands, it is done, and anything after its landing is a new
+  story (the user, 2026-11-30): it leaves the lines in flight as it ends,
+  reds owed after its landing or not, for those that ended below.
 - **Then what ended since the person last looked,** at most three, newest
   first, ticked, with Work's state word and time: "complete 15:03" for a
   milestone, "landed 15:03" for a goal.

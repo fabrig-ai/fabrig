@@ -5,7 +5,8 @@ wait in a project, as jig's `waits` read lists it (jig's
 `client/domain/contract/reads.md`, 1.2), for a person following what
 has stopped; and the words in which a page says a wait, which a
 milestone's goal rows say too (`milestone.md`, 3). Written from
-`../../draft/bounded-waits.md`, 9.
+`../../draft/bounded-waits.md`, 9, and a wait's deferral from
+`../../draft/deferred-questions.md`, 8.
 
 ## 1. Its page
 
@@ -80,9 +81,18 @@ clock moves:
   operator's hold" or "behind an outage".
 - **Who hears,** on this page alone: "then HOLDER hears", the holder in
   the words of *What for*, where one would.
+- **Deferred,** where the wait carries its holder's deferral (jig's
+  `domain/engine/waits.md`, 2; `../../draft/deferred-questions.md`, 8):
+  "deferred 40 min ago: waiting for the answer to question 248962,
+  because the user rules on the budget", its age as a span; "waiting
+  for task T to end" or "waiting until TIME" for its other `until`s,
+  TIME as the view says a time (`../view.md`, 6); then the holder's
+  words as given. It comes last, since the words are the longest part.
 
 Joined by " · ": "question 3 at Sam · waiting 3 h · passes up in 20
-min · then task 812 hears".
+min · then task 812 hears", or "question 4 to task 812 · waiting 3 h ·
+passes up in 20 min · then task 812 hears · deferred 40 min ago: waiting
+for the answer to question 9, because the user rules on the budget".
 
 ## 3. Open questions
 

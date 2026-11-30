@@ -101,7 +101,7 @@ mod tests {
                 name: DocumentText::complete(contract::Text::new(Box::from(*b"Pat"), 32).expect("name fits")),
             },
             projects,
-            needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+            needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
             needs_total: 0,
             updates: contract::Count { value: 0, limited: false },
             results_seen: 0,

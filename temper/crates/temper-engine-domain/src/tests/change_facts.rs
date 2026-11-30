@@ -1,7 +1,9 @@
 //! Changes rows join live ancestry or bounded ended loads, without storing provenance
 //! (client/forge/records.md, Where each row came from).
 use super::{projection_settled::live_task, resume_fixture as fixture};
-use crate::{Decision, Domain, Event, Limits, Record, Request, StoreInput, StoreRequest};
+use crate::{
+    Decision, Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, StoreInput, StoreRequest,
+};
 use jig_domain_core as core;
 use jig_domain_core::test_access;
 use jig_domain_people as people;
@@ -9,7 +11,10 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Token, Wall};
 use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge as forge;
+use temper_engine_domain_forge_change as change;
 
+const PROJECT: u32 = 1;
+const HELD_SINCE: Wall = Wall::from_nanos(123);
 const REQUESTER: u64 = 1;
 const OTHER_READER: u64 = 2;
 const GOAL: u64 = 2;
@@ -146,12 +151,8 @@ fn document(task: u64) -> forge::ChangesView {
 }
 
 fn fill(root: &mut Domain, env: &Env<Limits>, view: &mut forge::ChangesView) {
-    fill_for(root, env, REQUESTER, view);
-}
-
-fn fill_for(root: &mut Domain, env: &Env<Limits>, reader: u64, view: &mut forge::ChangesView) {
     let mut decision = Decision::decide(&mut root.journal, &env.limits.journal);
-    crate::changes_from::fill(root, env, &mut decision, reader, view);
+    crate::changes_from::fill(root, env, &mut decision, 1, view);
     assert!(decision.write_free(), "provenance and signer names are memory-only");
     crate::tests::accept_test_decision(root, &env.limits.journal, decision, false);
 }
@@ -307,8 +308,11 @@ fn held_row(task: u64) -> forge::ChangesAttending {
     forge::ChangesAttending {
         task,
         title: b"Change".as_slice().into(),
-        since: Wall::EPOCH,
-        attention: w::Attention::ForgeHeld(w::AttentionForgeHeld { since: 0, hold: w::Hold::Repairs }),
+        since: HELD_SINCE,
+        attention: w::Attention::ForgeHeld(w::AttentionForgeHeld {
+            since: HELD_SINCE.as_nanos(),
+            hold: w::Hold::Repairs,
+        }),
     }
 }
 
@@ -334,14 +338,96 @@ fn attending_keeps_only_changes_without_goal_or_chat() {
     assert_eq!(view.attending_more, 0);
 }
 
+fn held_change_root(requester: tasks::Party) -> (Domain, Env<Limits>) {
+    let repository = super::resume::repository();
+    let mut change = super::change_row::change_row(None);
+    change.repository = repository.provider;
+    change.task = LONE;
+    change.change.task = LONE;
+    change.change.state = change::State::Held {
+        was: Box::new(change.change.state),
+        hold: change::Hold::new(change::Cause::Repairs, HELD_SINCE),
+    };
+    let task = tasks::TaskRecord {
+        requester,
+        ..own_task(
+            LONE,
+            None,
+            tasks::Executor::Procedure { connector: 0, code: crate::route::forge_route::CHANGE_CODE },
+        )
+    };
+    root_with(
+        &[task],
+        &[
+            person_record(REQUESTER, b"drafter", b"Drafter"),
+            person_record(OTHER_READER, b"reader", b"Reader"),
+            sign_in(REQUESTER),
+            sign_in(OTHER_READER),
+            Record::Core(core::Record::People(people::Stored::Roles {
+                project: PROJECT,
+                holdings: Box::new([
+                    people::Holding { person: REQUESTER, role: people::Role::Owner },
+                    people::Holding { person: OTHER_READER, role: people::Role::Owner },
+                ]),
+            })),
+            Record::Forge { row: Box::new(forge::Stored::Repository(repository)) },
+            Record::Forge { row: Box::new(forge::Stored::Change(Box::new(change))) },
+        ],
+    )
+}
+
+fn sign_in(person: u64) -> Record {
+    Record::Core(core::Record::People(people::Stored::SignIn {
+        number: person,
+        person,
+        expires: Wall::from_nanos(100),
+    }))
+}
+
+fn watch_changes(root: &mut Domain, env: &Env<Limits>, reader: u64) -> forge::ChangesView {
+    let watcher = Token::new(reader);
+    crate::try_step(
+        root,
+        env,
+        Event::Party(PartyInput::Watch {
+            watcher,
+            sign_in: reader,
+            subject: core::documents::Watched::Application {
+                scope: people::ApplicationScope::Project(PROJECT),
+                connector: root.config.forge_connector,
+                subject: Token::new(forge::changes_subject(PROJECT)),
+            },
+            window: core::documents::Window { rows: 1, after: None },
+        }),
+    )
+    .unwrap();
+    for request in super::documents::settle_documents(root, env) {
+        if let Request::Party(PartyRequest::Deliver(Delivery::ForgeDocument { watcher: due, document })) = request
+            && due == watcher
+            && let forge::Document::Changes(view) = *document
+        {
+            crate::try_step(root, env, Event::Party(PartyInput::Delivered { watcher })).unwrap();
+            return view;
+        }
+    }
+    panic!("project member receives the changes document");
+}
+
 #[test]
-fn held_attending_is_visible_only_to_the_requester() {
-    let row = own_task(LONE, None, tasks::Executor::Procedure { connector: 0, code: 1 });
-    let (mut root, env) = root_with(&[row], &[person_record(REQUESTER, b"drafter", b"Drafter")]);
-    let mut view = document(LONE);
-    view.attending = Box::new([held_row(LONE)]);
-    fill_for(&mut root, &env, OTHER_READER, &mut view);
-    assert!(view.attending.is_empty());
+fn held_attending_is_the_same_for_every_reader() {
+    let (mut root, env) = held_change_root(tasks::Party::Person(REQUESTER));
+    let requester = watch_changes(&mut root, &env, REQUESTER);
+    let other = watch_changes(&mut root, &env, OTHER_READER);
+    assert_eq!(requester.attending.as_ref(), &[held_row(LONE)]);
+    assert_eq!(other.attending, requester.attending);
+    assert_eq!((requester.attending_more, other.attending_more), (0, 0));
+}
+
+#[test]
+fn held_attending_includes_a_deployment_requested_change() {
+    let (mut root, env) = held_change_root(tasks::Party::Deployment { project: PROJECT });
+    let view = watch_changes(&mut root, &env, OTHER_READER);
+    assert_eq!(view.attending.as_ref(), &[held_row(LONE)]);
     assert_eq!(view.attending_more, 0);
 }
 

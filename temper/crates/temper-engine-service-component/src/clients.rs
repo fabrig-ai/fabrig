@@ -29,6 +29,7 @@ pub mod fetch;
 pub mod forge_sign_in;
 mod github;
 pub mod google;
+pub(crate) mod person_link;
 #[cfg(test)]
 mod playground_tests;
 pub(crate) mod policy;
@@ -64,7 +65,8 @@ pub struct Clients {
     server_out: Queue<crate::server::Routed>,
     waiting: Map<Token, (skein_http::server::Call, Option<::core::net::IpAddr>)>,
     replies: Map<Token, bundle::Reply>,
-    github: Map<Token, github::Reply>,
+    forge_pages: Map<Token, github::Reply>,
+    person_links: person_link::Links,
     pub(crate) google: Option<google::Google>,
     pub(crate) pushes: push::Runner,
     google_replies: Map<Token, google::Reply>,
@@ -182,7 +184,7 @@ impl Clients {
         config: &config::Engine,
         clients: &crate::startup::application::Clients,
         seeds: &Seeds,
-        journal: &root::JournalLimits,
+        limits: &crate::limits::Limits,
         sign_in: Option<&crate::settings::SignIn>,
         _machine: Option<&temper_forge_setup::machine::OwnedMachine>,
         files: &[(Box<[u8]>, skein_lib::Secret)],
@@ -301,7 +303,8 @@ impl Clients {
             google: None,
             pushes: push::Runner::new(),
             google_replies: Map::with_capacity(crate::limits::server(&config.limits).connections),
-            github: Map::with_capacity(crate::limits::server(&config.limits).connections),
+            forge_pages: Map::with_capacity(crate::limits::server(&config.limits).connections),
+            person_links: person_link::Links::new(limits, seeds),
             github_calls: Queue::with_capacity(crate::limits::server(&config.limits).connections),
             query_bytes: 2048,
             send: crate::limits::server(&config.limits).http.send,
@@ -328,7 +331,7 @@ impl Clients {
             starting: Some(()),
             early: Queue::uncapped(),
             held_me: Queue::uncapped(),
-            endings: kit::host::Endings::new(journal.commits),
+            endings: kit::host::Endings::new(limits.root.journal.commits),
             bridge: kit::host::Bridge::new(Token::new(crate::tokens::CLIENTS).tag()),
             #[cfg(test)]
             secret_terminals: None,
@@ -363,7 +366,7 @@ impl Clients {
     pub fn next_deadline(&self) -> Option<Time> {
         skein_lib::earliest(
             skein_lib::earliest(
-                self.pushes.next_deadline(),
+                skein_lib::earliest(self.pushes.next_deadline(), self.person_links.deadline()),
                 skein_lib::earliest(self.component.next_deadline(), self.server.next_deadline()),
             ),
             match &self.google {
@@ -393,6 +396,7 @@ impl Clients {
                 Some(google) => google.work_pending(),
                 None => false,
             }) || self.pushes.work_pending()
+                || self.person_links.pending()
                 || self.pending
                 || self.stopping.is_none() && self.forge_sign_in.waiting()
                 || secrets_ready && !self.secrets.is_empty()
@@ -463,6 +467,12 @@ impl Clients {
             self.google_up(event);
             return true;
         }
+        if let Some(owner) = owner
+            && owner.raw() & person_link::FETCH != 0
+        {
+            self.person_links.up(owner, self.env.now, self.env.wall, event, &mut self.io);
+            return true;
+        }
         let event = untag(event);
         let mut failed = false;
         if let io::Event::Failed { owner, .. } | io::Event::Closed { owner } = &event
@@ -508,7 +518,7 @@ impl Clients {
         self.server_queued = true;
         self.pending = true;
     }
-    fn server_requests(&mut self) {
+    fn server_requests(&mut self, forges: &crate::forges::Forges) {
         for _ in 0..self.server_out.len() {
             match self.server_out.pop().expect("server requests") {
                 crate::server::Routed::Io(request) => self.io.push(tag(request)),
@@ -525,6 +535,8 @@ impl Clients {
                         self.provider_call(call, head);
                     } else if !claimed && google::claims(&head.target) {
                         self.google_call(call, head);
+                    } else if !claimed && person_link::claims(&head.target) {
+                        self.link_call(call, &head, forges);
                     } else if !claimed && github::claims(&head.target) {
                         self.github_call(call, head);
                     } else {
@@ -552,8 +564,8 @@ impl Clients {
                         self.provider_event(call, event);
                     } else if self.google_replies.contains_key(&call) {
                         self.google_event(call, event);
-                    } else if self.github.contains_key(&call) {
-                        self.github_event(call, event);
+                    } else if self.forge_pages.contains_key(&call) {
+                        self.forge_page_event(call, event);
                     } else if self.replies.get(&call).is_some() {
                         self.serve_event(call, event);
                     } else {
@@ -562,14 +574,6 @@ impl Clients {
                 }
             }
         }
-        self.closed = self.pushes.closed()
-            && self.component_closed
-            && self.waiting.is_empty()
-            && self.server.closed()
-            && match &self.google {
-                Some(google) => google.closed(),
-                None => true,
-            };
     }
     fn admit_waiting(&mut self) -> bool {
         let mut ready = None;
@@ -763,9 +767,19 @@ impl Clients {
         self.pushes.advance(now, wall, self.stopping.is_some(), events, &mut self.io);
         self.server.fire(&mut self.server_out);
         let server_pending = self.server.advance(&mut self.server_out);
-        self.server_requests();
+        self.server_requests(forges);
+        self.link_advance();
         let admitted = self.admit_waiting();
         self.google_advance(events);
+        self.closed = self.pushes.closed()
+            && self.component_closed
+            && self.waiting.is_empty()
+            && self.server.closed()
+            && self.person_links.closed()
+            && match &self.google {
+                Some(google) => google.closed(),
+                None => true,
+            };
         self.endings_step(events, forges, demo, accounts);
         self.advance(events, forges, demo, accounts);
         if self.closed {

@@ -27,6 +27,17 @@ repositories is coded beside its dependency and merged after it. The
 declaration is the connector's, given with its configuration to the
 core, which keeps it for each procedure it names by connector and code.
 
+**What it takes.** A connector may declare, per procedure, which of
+words and questions a task of it takes, words, questions, both or
+neither: what its steps read of what other tasks send it (1.3). One it
+declares nothing of takes both, since its step is handed its task's
+inbox. What a procedure doesn't take passes up to the first reader
+above its task, or is refused at its sender's entrance where none is
+(tasks/messages.md, 5). The declaration is given and kept as a kept
+start's is, by connector and code. The core declares its own two, the
+recurring procedure and the gathering, to take neither
+(tasks/README.md, section 5).
+
 **A dependency started from.** A step of such a procedure may mark
 pending dependencies of its task as started from, when what its task
 makes builds on their unfinished work (temper's early start, whose
@@ -164,7 +175,9 @@ over a change it was not told of.
 numbers a step's batch as it admits it, so the step cannot know its
 delegates' numbers; the core tells the procedure's connector, through
 the root, the number of the first task the step made, or that it made
-none, with the revisions of the specs it made or amended; or that the
+none, with the revisions of the specs it made or amended, and each of
+its messages that passed up to a reader, with that reader
+(tasks/messages.md, 5); or that the
 step was refused, and why, in an act's refusal's shape at no place
 (`operations.md`, 5). A step for a step other than its task's due one
 commits nothing: it is refused for its task's attempt where it makes a

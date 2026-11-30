@@ -1,12 +1,11 @@
 //! Findings (temper/docs/design/domain/findings.md, 2, 6, 9; domain/areas.md, 3 to 7;
 //! domain/red-findings.md, 3, 6, 7, 9; domain/red-repairs.md, 3, 8).
-use crate::{
-    Request,
-    settings::{AreaOwner, ProjectAreas},
-};
+use crate::{Request, settings::AreaOwner};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
 
+mod escalation;
+pub use escalation::valid_escalation;
 mod repair_words;
 mod words;
 pub use repair_words::repair_words;
@@ -75,6 +74,7 @@ pub struct Finding {
     pub blame: Option<FindingBlame>,
     pub cleared: Option<FindingCleared>,
     pub repair: Option<FindingRepair>,
+    pub escalation: Option<u64>,
 }
 impl Finding {
     #[must_use]
@@ -107,6 +107,7 @@ pub struct FindingRepair {
     pub failing: Box<[Box<[u8]>]>,
     pub until: Option<Wall>,
     pub judging: Option<RepairJudging>,
+    pub answered: bool,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RepairJudging {
@@ -230,12 +231,41 @@ pub enum Triage {
     Drop(Box<[u8]>),
     Repair(RepairAct),
     Blame(BlameAct),
+    Escalate(EscalateAct),
 }
 /// Repair's findings past the first, and the triager's words (domain/red-repairs.md, 8).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RepairAct {
     pub more: Box<[u32]>,
     pub words: Box<[u8]>,
+    pub answered: Option<u64>,
+}
+/// A finding holder's question to a person (domain/escalations.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct EscalateAct {
+    pub more: Box<[u32]>,
+    pub question: Box<[u8]>,
+    pub context: Box<[u8]>,
+    pub choices: Box<[Box<[u8]>]>,
+    pub noun: Box<[u8]>,
+    pub phrase: Box<[u8]>,
+    pub repair: Option<u8>,
+    pub because: Because,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Because {
+    Class,
+    Decision,
+}
+/// The finding links owned by a person task (domain/escalations.md, 6).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Escalation {
+    pub task: u64,
+    pub project: u32,
+    pub by: Filer,
+    pub findings: Box<[u32]>,
+    pub repair: Option<Box<[u8]>>,
+    pub answered: bool,
 }
 /// The landing and words of a blame move (domain/red-repairs.md, 3, 8).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -268,6 +298,7 @@ pub enum TriageFindingAnswer {
     Triaged,
     Repaired(u64),
     Refused(FindingRefusal),
+    Escalated(u64),
 }
 /// The deciding snapshot kept for an agent's named finding write (domain/agent/tools.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -288,6 +319,7 @@ pub enum FindingDone {
     Dropped,
     Repaired(u64),
     Blamed,
+    Escalated(u64),
 }
 #[must_use]
 pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {
@@ -321,13 +353,14 @@ pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {
 #[must_use]
 pub fn owner(
     area: Option<&[u8]>,
-    areas: &ProjectAreas,
+    areas: &[AreaInForce],
     triager: Option<&AreaOwner>,
     stands: &[(&AreaOwner, Holder)],
 ) -> Holder {
-    for row in &areas.areas {
+    for row in areas {
         if area == Some(row.name.as_ref())
-            && let Some(holder) = standing(&row.owner, stands)
+            && let Some(owner) = &row.owner
+            && let Some(holder) = standing(owner, stands)
         {
             return holder;
         }
@@ -434,6 +467,7 @@ pub struct FindingRow {
     pub goal: Option<u64>,
     pub reason: Option<Box<[u8]>>,
     pub cleared: Option<FindingClearing>,
+    pub no_longer_run: Option<Box<[u8]>>,
 }
 /// Clearing shown beside a finding (domain/red-findings.md, 6 and 10).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -442,11 +476,29 @@ pub struct FindingClearing {
     pub run: u64,
     pub at: Wall,
 }
+/// Areas read for a decision, with the last good home revision when file-held.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AreasInForce {
+    pub areas: Box<[AreaInForce]>,
+    pub source: Option<AreasSource>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct AreasSource {
+    pub home: skein_forge::api::Repository,
+    pub revision: AreaRevision,
+}
+pub use crate::ChecksRevision as AreaRevision;
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AreaInForce {
+    pub name: Box<[u8]>,
+    pub words: Box<[u8]>,
+    pub owner: Option<AreaOwner>,
+}
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AreaRow {
     pub name: Box<[u8]>,
     pub words: Box<[u8]>,
-    pub owner: AreaOwner,
+    pub owner: Option<AreaOwner>,
     pub holder: Option<Holder>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -457,6 +509,7 @@ pub struct Findings {
     pub triager: Option<AreaOwner>,
     pub holder: Holder,
     pub cut: bool,
+    pub areas_from: Option<AreaRevision>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingAnswer {
@@ -464,6 +517,7 @@ pub struct FindingAnswer {
     pub body: Box<[u8]>,
     pub filer: Filer,
     pub blame: Option<FindingBlame>,
+    pub outlook: Box<[u8]>,
 }
 impl Finding {
     #[must_use]
@@ -493,6 +547,7 @@ impl Finding {
                 }),
                 None => None,
             },
+            no_longer_run: None,
         }
     }
 }

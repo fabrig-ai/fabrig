@@ -634,6 +634,9 @@ pub(crate) fn tag_people_part(
                         super::propose::Withdrawal { request, person, project, proposal },
                     ),
                     Op::Seen { seen } => match seen {
+                        people::Seen::Words { task, through } => {
+                            seen_words(core, &mut routed.work, request, person, task, through);
+                        }
                         people::Seen::Results { through } => {
                             let mut loading = false;
                             for result in core.people.cached_results(person).unwrap_or(&[]) {
@@ -772,4 +775,32 @@ impl Core {
             out.push(Output::Port(Request::Now(Peer::Application(application::Out::SoleOwner { person }))));
         }
     }
+}
+
+fn seen_words(core: &Core, work: &mut Queue<Work>, request: skein_lib::Token, person: u64, task: u64, through: u64) {
+    use jig_domain_tasks as tasks;
+    let outcome = if let Some(row) = core.tasks.task(task) {
+        let address = match (row.taken_by, row.executor, row.requester) {
+            (Some(taker), tasks::Executor::Person(_), _) => Some(tasks::PersonAddress::Person(taker)),
+            (None, tasks::Executor::Person(address), _) => Some(address),
+            (_, _, tasks::Party::Person(person)) => Some(tasks::PersonAddress::Person(person)),
+            (_, _, tasks::Party::Task(_) | tasks::Party::Deployment { .. }) => None,
+        };
+        if let Some(address) = address
+            && crate::inbox::words_for(core, person, row, address)
+        {
+            for word in &row.inbox {
+                if word.number <= through && tasks::words_address(row, word).is_some() {
+                    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::TakeWords { task, through })));
+                    break;
+                }
+            }
+            people::Outcome::MarkedSeen { seen: people::Seen::Words { task, through } }
+        } else {
+            people::Outcome::refused(people::Refusal::Role { held: core.people.role(person, row.project) })
+        }
+    } else {
+        people::Outcome::refused(people::Refusal::Unknown)
+    };
+    work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
 }

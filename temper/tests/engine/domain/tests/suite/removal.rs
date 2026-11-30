@@ -150,6 +150,7 @@ fn fixture() -> (Driver, u64, u64) {
     let record = forge::ForgeRecord {
         person: None,
         git_program: None,
+        link_client: None,
         number: FORGE,
         kind: forge::Kind::Forgejo,
         mode: forge::Mode::Owned,

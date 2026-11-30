@@ -985,7 +985,13 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
                 read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, query.clone()),
                 Delivery::ForgeRead {
                     reply: READ_REPLY,
-                    answer: crate::ForgeReadAnswer::Setting { value: expected, revision: None }
+                    answer: crate::ForgeReadAnswer::Setting {
+                        areas_from: None,
+                        combine_from: None,
+                        files: Box::default(),
+                        value: expected,
+                        revision: None
+                    }
                 }
             );
         }
@@ -999,7 +1005,13 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
             ),
             Delivery::ForgeRead {
                 reply: READ_REPLY,
-                answer: crate::ForgeReadAnswer::Setting { value: None, revision: None }
+                answer: crate::ForgeReadAnswer::Setting {
+                    areas_from: None,
+                    combine_from: None,
+                    files: Box::default(),
+                    value: None,
+                    revision: None
+                }
             }
         );
     }
@@ -1046,6 +1058,9 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             Delivery::ForgeRead {
                 reply: READ_REPLY,
                 answer: crate::ForgeReadAnswer::Setting {
+                    areas_from: None,
+                    combine_from: None,
+                    files: Box::default(),
                     value: if has_value { Some(Box::new(ways(0))) } else { None },
                     revision: Some(revision),
                 },
@@ -1101,7 +1116,13 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
             read_forge(domain, &env, sign_in, ApplicationScope::Project(PROJECT), query.clone()),
             Delivery::ForgeRead {
                 reply: READ_REPLY,
-                answer: crate::ForgeReadAnswer::Setting { value: expected, revision }
+                answer: crate::ForgeReadAnswer::Setting {
+                    areas_from: None,
+                    combine_from: None,
+                    files: Box::default(),
+                    value: expected,
+                    revision
+                }
             }
         );
         domain.reclaim();
@@ -1340,7 +1361,13 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
         out.pop(),
         Some(crate::Request::Party(crate::PartyRequest::Deliver(Delivery::ForgeRead {
             reply: READ_REPLY,
-            answer: crate::ForgeReadAnswer::Setting { value: Some(Box::new(rule(false))), revision: None },
+            answer: crate::ForgeReadAnswer::Setting {
+                areas_from: None,
+                combine_from: None,
+                files: Box::default(),
+                value: Some(Box::new(rule(false))),
+                revision: None
+            },
         })))
     );
     assert!(out.is_empty());
@@ -1476,7 +1503,13 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                 let expected = if good {
                     Delivery::ForgeRead {
                         reply: READ_REPLY,
-                        answer: crate::ForgeReadAnswer::Setting { value: read_value, revision },
+                        answer: crate::ForgeReadAnswer::Setting {
+                            areas_from: None,
+                            combine_from: None,
+                            files: Box::default(),
+                            value: read_value,
+                            revision,
+                        },
                     }
                 } else {
                     Delivery::Read { reply: READ_REPLY, answer: Answer::None(Why::Unknown) }
@@ -1947,6 +1980,9 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
                 Delivery::ForgeRead {
                     reply: READ_REPLY,
                     answer: crate::ForgeReadAnswer::Setting {
+                        areas_from: None,
+                        combine_from: None,
+                        files: Box::default(),
                         value: Some(Box::new(settings::SizedValue {
                             value: settings::Value::Follow(expected.clone()),
                             size,
@@ -2182,6 +2218,16 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
     }
 }
 
+fn sized_landing(value: settings::Value) -> settings::SizedValue {
+    let size = if let settings::Value::Landing(v) = &value {
+        settings::landing_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
+    } else {
+        let settings::Value::Gates(v) = &value else { panic!("landing setting fixture") };
+        settings::gates_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
+    };
+    settings::SizedValue { value, size }
+}
+
 fn judge_landing_value(
     domain: &mut Domain,
     env: &Env<RootLimits>,
@@ -2189,37 +2235,33 @@ fn judge_landing_value(
     scope: u32,
     value: settings::Value,
 ) -> connector::Judged {
-    let size = if let settings::Value::Landing(v) = &value {
-        settings::landing_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
-    } else {
-        let settings::Value::Gates(v) = &value else { panic!("landing setting fixture") };
-        settings::gates_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
-    };
-    domain.kinds = Box::new([KindValue { kind, scope, number: 1, value: settings::SizedValue { value, size } }]);
-    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    judge(
+    domain.kinds = Box::new([KindValue { kind, scope, number: 1, value: sized_landing(value) }]);
+    judge_landing_item(
         domain,
         env,
-        &mut decision,
         None,
-        Box::new([application::Item { kind, scope, number: 1, edit: application::Edit::Set(Box::new([])) }]),
-    );
+        application::Item { kind, scope, number: 1, edit: application::Edit::Set(Box::new([])) },
+    )
+}
+
+fn judge_landing_item(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    proposal: Option<u64>,
+    item: application::Item,
+) -> connector::Judged {
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    judge(domain, env, &mut decision, proposal, Box::new([item]));
     let answer = answer(domain)[0].clone();
     crate::domain::close(domain, env, decision, &mut Queue::uncapped());
     answer
 }
 #[test]
-fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
+fn temper_dir_sign_off_is_accepted_even_on_unsignable_forges() {
     use forge::Mode::{Connected, Fake};
-    use jig_domain_people::Role::{Maintainer, Owner};
-    for (mode, role, writable, why) in [
-        (Connected, Owner, false, None),
-        (Connected, Maintainer, false, Some(b"forge.example".as_slice())),
-        (Connected, Owner, true, Some(b"second.example".as_slice())),
-        (Fake, Owner, true, Some(b"the playground's forge has no accounts".as_slice())),
-        (Fake, Owner, false, None),
-    ] {
-        let (mut owner, _) = reader_with_identity(Some(role), PROJECT, forge::user_key(1, 7));
+    use jig_domain_people::Role::Owner;
+    for mode in [Connected, Fake] {
+        let (mut owner, _) = reader_with_identity(Some(Owner), PROJECT, forge::user_key(1, 7));
         let mut config = resume_fixture::config(7);
         let first = config.forges.first().unwrap().clone();
         let second = forge::Configured { number: 2, mode, ..first.clone() };
@@ -2230,11 +2272,10 @@ fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
             &mut test_access::core_mut(&mut owner.engine).people,
         );
         domain.forge.restore_begin(env.wall);
-        for (number, host, push) in [(1, b"forge.example".as_slice(), true), (2, b"second.example", writable)] {
+        for (number, host) in [(1, b"forge.example".as_slice()), (2, b"second.example")] {
             let mut repository = owned_repository(number);
             repository.project = PROJECT;
             repository.host = host.into();
-            repository.kinds.push = push;
             forge::step(
                 &mut domain.forge,
                 &env.with(env.limits.forge),
@@ -2242,28 +2283,14 @@ fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
                 &mut Queue::uncapped(),
             );
         }
-        let value = settings::Value::Landing(settings::ProjectLanding {
-            temper_dir_sign_off: true,
-            ..settings::ProjectLanding::default()
-        });
-        let judged = judge_landing_value(&mut domain, &env, 4, PROJECT, value);
-        if let Some(reason) = why {
-            let connector::Judged::Refuse { why } = judged else {
-                panic!("an unsignable forge must refuse: {mode:?}, {role:?}")
-            };
-            assert!(why.starts_with(b"temper_dir_sign_off: "));
-            assert!(skein_lib::bytes::find(&why, reason).is_some(), "{why:?}");
-        } else {
-            let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
+        for temper_dir_sign_off in [true, false] {
+            let value = settings::Value::Landing(settings::ProjectLanding {
+                temper_dir_sign_off,
+                ..settings::ProjectLanding::default()
+            });
+            let judged = judge_landing_value(&mut domain, &env, 4, PROJECT, value);
+            let connector::Judged::Accept { .. } = judged else { panic!("{mode:?}: {judged:?}") };
         }
-        let judged = judge_landing_value(
-            &mut domain,
-            &env,
-            4,
-            PROJECT,
-            settings::Value::Landing(settings::ProjectLanding::default()),
-        );
-        let connector::Judged::Accept { .. } = judged else { panic!("off is good: {judged:?}") };
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         judge(
             &mut domain,
@@ -2285,6 +2312,55 @@ fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
         crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
     }
 }
+#[test]
+fn temper_dir_sign_off_takes_an_owners_forge_link_at_start() {
+    const FORGE: u16 = 1;
+    const OWNER_PERSON: u64 = 1;
+    const FORGE_USER: u64 = 7;
+    let (mut store, env) = resume::restored_start_store();
+    let repo = forge::Repository { project: PROJECT, home: false, ..owned_repository(FORGE) };
+    let record = forge::ForgeRecord {
+        number: FORGE,
+        kind: forge::Kind::Forgejo,
+        mode: forge::Mode::Connected,
+        state: forge::ForgeState::Kept,
+        place: forge::Place {
+            api: forge::Address { host: repo.host.clone(), port: 443, tls: None },
+            git: Box::new([]),
+            web: None,
+        },
+        git_program: None,
+        read_only: false,
+        bot: forge::Bot { login: b"bot".as_slice().into(), name: Box::new([]), email: Box::new([]) },
+        asked: false,
+        first: None,
+        person: None,
+        link_client: None,
+    };
+    store.keep(Record::Forge { row: Box::new(forge::Stored::Forge(record)) });
+    store.keep(Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
+    let enabled = settings::ProjectLanding { temper_dir_sign_off: true, ..settings::ProjectLanding::default() };
+    store.keep(stored_landing(enabled.clone()));
+
+    let mut unlinked = start_for_sign_off(&mut store, &env);
+    let edited = settings::ProjectLanding { landing_attempts: 2, ..enabled };
+    let judged = judge_landing_value(&mut unlinked, &env, 4, PROJECT, settings::Value::Landing(edited));
+    let connector::Judged::Accept { .. } = judged else { panic!("kind 4 allows on without a signer: {judged:?}") };
+    assert!(unlinked.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(!unlinked.forge.temper_dir_sign_off_in_force(PROJECT, FORGE), "no owner can sign yet");
+
+    store.keep(Record::Forge {
+        row: Box::new(forge::Stored::PersonLink(forge::PersonLink {
+            forge: FORGE,
+            person: OWNER_PERSON,
+            user: FORGE_USER,
+            at: 11,
+        })),
+    });
+    let linked = start_for_sign_off(&mut store, &env);
+    assert!(linked.forge.temper_dir_sign_off_in_force(PROJECT, FORGE), "the restored link lets the owner sign");
+}
+
 #[test]
 fn turn_settings_need_the_prepare_jobs_configured_capacity() {
     for (spec, result, field) in [
@@ -2342,6 +2418,352 @@ fn gates_settings_name_a_repository_of_another_project() {
         } else {
             let connector::Judged::Accept { .. } = judged else { panic!("valid landing setting accepted") };
         }
+    }
+}
+
+const GATES_KIND: u32 = 5;
+const GATES_NUMBER: u32 = 1;
+const CI_REPOSITORY: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 21 };
+const SETTINGS_REPOSITORY: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 22 };
+const CI_COMMIT: skein_forge::api::Commit = [
+    0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xde, 0xad, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0,
+];
+const REFUSED_CI_COMMIT: skein_forge::api::Commit = [0xcd; 32];
+const FILE_HOLDS_GATES: &[u8] =
+    b"repository org/repo's gates and tiers are in .temper/ci.toml at 0123456789ab: change them by a landing";
+
+fn gates_value(repositories: Box<[forge::RepositoryGates]>) -> settings::SizedValue {
+    sized_landing(settings::Value::Gates(settings::ProjectGates { repositories }))
+}
+
+fn repository_gates(repository: skein_forge::api::Repository, workflow: &[u8]) -> forge::RepositoryGates {
+    forge::RepositoryGates {
+        repository,
+        gates: Box::new([temper_engine_domain_forge_landing::Gate {
+            name: b"test".as_slice().into(),
+            workflow: workflow.into(),
+            ignored: Box::default(),
+            blocking: true,
+            base: false,
+            report: None,
+        }]),
+        tiers: Box::default(),
+    }
+}
+
+fn gates_revision(has_file: bool, refused: bool) -> forge::RepositoryRevision {
+    forge::RepositoryRevision {
+        repository: CI_REPOSITORY,
+        project: PROJECT,
+        number: 1,
+        commit: Some(CI_COMMIT),
+        files: if has_file {
+            Box::new([forge::DotTemperFile {
+                path: b".temper/ci.toml".as_slice().into(),
+                bytes: b"format = 1\n".as_slice().into(),
+            }])
+        } else {
+            Box::default()
+        },
+        observed: if refused { 2 } else { 1 },
+        refused: if refused {
+            Some(forge::DotTemperRefusal {
+                commit: Some(REFUSED_CI_COMMIT),
+                observed: 2,
+                words: b"read refused".as_slice().into(),
+            })
+        } else {
+            None
+        },
+    }
+}
+
+fn gates_root(
+    revision: Option<forge::RepositoryRevision>,
+    stored: Option<settings::SizedValue>,
+) -> (Domain, Env<RootLimits>) {
+    let (mut domain, env) = root();
+    let forge_env = env.with(env.limits.forge);
+    domain.forge.restore_begin(env.wall);
+    let mut out = Queue::uncapped();
+    for provider in [CI_REPOSITORY, SETTINGS_REPOSITORY] {
+        let mut row = owned_repository(provider.forge);
+        row.project = PROJECT;
+        row.home = provider == CI_REPOSITORY;
+        row.provider = provider;
+        if !row.home {
+            row.name = b"other".as_slice().into();
+        }
+        forge::step(
+            &mut domain.forge,
+            &forge_env,
+            forge::Event::Restore { record: forge::Stored::Repository(row) },
+            &mut out,
+        );
+    }
+    if let Some(revision) = revision {
+        let record = forge::Stored::RepositoryRevision(revision);
+        forge::step(&mut domain.forge, &forge_env, forge::Event::Restore { record }, &mut out);
+    }
+    if let Some(value) = stored {
+        let record = forge::Stored::Setting(settings::SettingRow {
+            key: settings::SettingKey {
+                kind: GATES_KIND,
+                scope: PROJECT,
+                number: GATES_NUMBER,
+                slot: settings::SettingSlot::Change,
+            },
+            edit: settings::Edit::Set(value),
+        });
+        forge::step(&mut domain.forge, &forge_env, forge::Event::Restore { record }, &mut out);
+    }
+    (domain, env)
+}
+
+#[test]
+fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
+    use jig_domain_people::{ApplicationScope, Role};
+    let (mut domain, env) = ready_reader(
+        crate::route::ways::tests::file_root(),
+        Some(Role::Owner),
+        jig_domain_people::DEPLOYMENT,
+        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+    );
+    crate::route::ways::tests::file_rows_fixture(&mut domain, &env);
+    let expected = temper_engine_domain_translate::project_ways::repository_files(&domain.forge, PROJECT);
+    assert_eq!(expected.len(), 3);
+    for kind in [4, 5, 7] {
+        let answer = read_forge(
+            &mut domain,
+            &env,
+            READ_SIGN_IN,
+            ApplicationScope::Deployment,
+            crate::ForgeRead::Setting { kind, scope: PROJECT, number: 1 },
+        );
+        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { files, .. }, .. } = answer else {
+            panic!("project setting read: {answer:?}")
+        };
+        assert_eq!(files.as_ref(), if kind == 7 { &[] } else { expected.as_ref() }, "kind {kind}");
+    }
+}
+
+fn setting_home_revision(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    revision: forge::ChecksRevision,
+    path: &[u8],
+    file: &[u8],
+) {
+    let row = forge::DotTemperRevision {
+        project: PROJECT,
+        home: CI_REPOSITORY,
+        number: revision.number,
+        commit: Some(revision.commit),
+        method: true,
+        files: Box::new([forge::DotTemperFile { path: path.into(), bytes: file.into() }]),
+        observed: revision.number,
+        refused: None,
+    };
+    forge::step(
+        &mut domain.forge,
+        &env.with(env.limits.forge),
+        forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) },
+        &mut Queue::uncapped(),
+    );
+}
+
+const COMBINE_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 3, commit: [0xab; 32] };
+const WAYS_WITH_COMBINE: &[u8] = b"offer = ['fast']\n[defaults]\ncombine = { other = 'merge' }\n";
+const KIND_LANDING: u32 = 4;
+
+#[test]
+fn only_current_landing_settings_show_the_held_combine() {
+    use jig_domain_people::{ApplicationScope, Role};
+    let (mut domain, env) = ready_reader(
+        gates_root(None, None),
+        Some(Role::Owner),
+        jig_domain_people::DEPLOYMENT,
+        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+    );
+    let latest = crate::ForgeRead::Setting { kind: KIND_LANDING, scope: PROJECT, number: 1 };
+    let newest = jig_domain_core::test_access::core(&domain.engine).current.newest_head().clone();
+    let record = jig_domain_core::settings::Revision {
+        head: newest.clone(),
+        items: Box::default(),
+        applications: Box::default(),
+    };
+    let held = temper_engine_domain_ways::HeldCombine {
+        home: b"org/repo".as_slice().into(),
+        revision: COMBINE_REVISION,
+        main: forge::LandingCombine::Merge,
+        other: forge::LandingCombine::Merge,
+    };
+    for (file, query, expected) in [
+        (WAYS_WITH_COMBINE, latest.clone(), Some(&held)),
+        (WAYS_WITH_COMBINE, crate::ForgeRead::Setting { kind: GATES_KIND, scope: PROJECT, number: 1 }, None),
+        (
+            WAYS_WITH_COMBINE,
+            crate::ForgeRead::RevisionSetting {
+                kind: KIND_LANDING,
+                scope: PROJECT,
+                number: 1,
+                revision: newest.number,
+            },
+            None,
+        ),
+        (b"offer = ['fast']\n", latest, None),
+    ] {
+        setting_home_revision(&mut domain, &env, COMBINE_REVISION, b".temper/ways.toml", file);
+        let answer = read_forge_with_revision(
+            &mut domain,
+            &env,
+            READ_SIGN_IN,
+            ApplicationScope::Deployment,
+            query.clone(),
+            Some(&record),
+        );
+        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { combine_from, .. }, .. } = answer else {
+            panic!("project setting read: {answer:?}");
+        };
+        assert_eq!(combine_from.as_deref(), expected, "{query:?}");
+    }
+}
+
+#[test]
+fn only_current_project_areas_show_the_home_file() {
+    use jig_domain_people::{ApplicationScope, Role};
+    const KIND: u32 = 14;
+    const AREAS_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 4, commit: [0xcd; 32] };
+    let (mut domain, env) = ready_reader(
+        gates_root(None, None),
+        Some(Role::Owner),
+        jig_domain_people::DEPLOYMENT,
+        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+    );
+    let latest = crate::ForgeRead::Setting { kind: KIND, scope: PROJECT, number: 1 };
+    let fallback = read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, latest.clone());
+    let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { areas_from: None, .. }, .. } = fallback else {
+        panic!("no provenance before the file is read: {fallback:?}")
+    };
+
+    setting_home_revision(
+        &mut domain,
+        &env,
+        AREAS_REVISION,
+        b".temper/areas.toml",
+        b"[[areas]]\nname = 'store'\nwords = 'The store'\n[[areas]]\nname = 'ci'\nwords = 'Checks'\n",
+    );
+    let held = crate::HeldAreas {
+        home: b"org/repo".as_slice().into(),
+        revision: AREAS_REVISION,
+        names: Box::new([b"store".as_slice().into(), b"ci".as_slice().into()]),
+    };
+    let newest = jig_domain_core::test_access::core(&domain.engine).current.newest_head().clone();
+    let revision = jig_domain_core::settings::Revision {
+        head: newest.clone(),
+        items: Box::default(),
+        applications: Box::default(),
+    };
+    for (query, expected) in [
+        (latest, Some(&held)),
+        (crate::ForgeRead::Setting { kind: KIND, scope: PROJECT, number: 2 }, None),
+        (crate::ForgeRead::Setting { kind: 4, scope: PROJECT, number: 1 }, None),
+        (crate::ForgeRead::RevisionSetting { kind: KIND, scope: PROJECT, number: 1, revision: newest.number }, None),
+    ] {
+        let answer = read_forge_with_revision(
+            &mut domain,
+            &env,
+            READ_SIGN_IN,
+            ApplicationScope::Deployment,
+            query.clone(),
+            Some(&revision),
+        );
+        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { areas_from, .. }, .. } = answer else {
+            panic!("project setting read: {answer:?}")
+        };
+        assert_eq!(areas_from.as_deref(), expected, "{query:?}");
+    }
+}
+
+fn gates_item(edit: application::Edit) -> application::Item {
+    application::Item { kind: GATES_KIND, scope: PROJECT, number: GATES_NUMBER, edit }
+}
+
+fn judge_gates_value(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    value: settings::SizedValue,
+    proposal: Option<u64>,
+) -> connector::Judged {
+    domain.kinds = Box::new([KindValue { kind: GATES_KIND, scope: PROJECT, number: GATES_NUMBER, value }]);
+    let item = gates_item(application::Edit::Set(Box::default()));
+    if let Some(proposal) = proposal {
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        ask(
+            domain,
+            env,
+            &mut decision,
+            jig_domain_contract::settings::Ask::KeepProposal { proposal, items: Box::new([item.clone()]) },
+        );
+        committed_writes(domain, env, decision);
+        domain.kinds = Box::default();
+    }
+    judge_landing_item(domain, env, proposal, item)
+}
+
+fn assert_file_holds_gates(proposal: Option<u64>) {
+    let stored = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"old.yml")]));
+    for (stored, refused_read) in [(None, false), (Some(stored), true)] {
+        let (mut domain, env) = gates_root(Some(gates_revision(true, refused_read)), stored);
+        let value = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"new.yml")]));
+        let judged = judge_gates_value(&mut domain, &env, value, proposal);
+        assert_eq!(judged, connector::Judged::Refuse { why: FILE_HOLDS_GATES.into() });
+    }
+}
+
+#[test]
+fn applying_gates_cannot_add_or_change_a_file_held_entry() {
+    assert_file_holds_gates(None);
+}
+
+#[test]
+fn accepting_gates_cannot_add_or_change_a_file_held_entry() {
+    assert_file_holds_gates(Some(PROPOSAL));
+}
+
+#[test]
+fn applying_gates_can_keep_or_remove_a_file_held_entry() {
+    let held = repository_gates(CI_REPOSITORY, b"old.yml");
+    let stored = gates_value(Box::new([held.clone(), repository_gates(SETTINGS_REPOSITORY, b"old.yml")]));
+    let other = repository_gates(SETTINGS_REPOSITORY, b"new.yml");
+    for value in [gates_value(Box::new([other.clone(), held])), gates_value(Box::new([other]))] {
+        let (mut domain, env) = gates_root(Some(gates_revision(true, false)), Some(stored.clone()));
+        let judged = judge_gates_value(&mut domain, &env, value, None);
+        let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
+    }
+}
+
+#[test]
+fn removing_or_resetting_kind_five_is_good_with_a_file() {
+    let stored = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"old.yml")]));
+    let (mut domain, env) = gates_root(Some(gates_revision(true, false)), Some(stored));
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    // Batch the edits so the root judges them both instead of forwarding a remove-only ask.
+    let items = Box::new([application::Edit::Remove, application::Edit::Reset].map(gates_item));
+    judge(&mut domain, &env, &mut decision, None, items);
+    let accepted = connector::Judged::Accept { size: 0, charters: Box::default() };
+    assert_eq!(answer(&mut domain).as_ref(), &[accepted.clone(), accepted]);
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+}
+
+#[test]
+fn applying_gates_can_change_entries_without_a_last_good_file() {
+    let value = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"new.yml")]));
+    for revision in [None, Some(gates_revision(false, false)), Some(gates_revision(false, true))] {
+        let (mut domain, env) = gates_root(revision, None);
+        let judged = judge_gates_value(&mut domain, &env, value.clone(), None);
+        let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
     }
 }
 
@@ -2450,25 +2872,27 @@ fn start_with_landing(landing: Option<settings::ProjectLanding>, spec: u32) -> (
     let env = Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits };
     let mut store = resume_fixture::StartStore::new();
     if let Some(landing) = landing {
-        let value = settings::SizedValue {
-            size: settings::landing_record(&landing)
-                .measure(&temper_client_protocol_wire::v1::CEILINGS)
-                .expect("within ceilings"),
-            value: settings::Value::Landing(landing),
-        };
-        let row = Record::Forge {
-            row: Box::new(forge::Stored::Setting(settings::SettingRow {
-                key: settings::SettingKey { kind: 4, scope: PROJECT, number: 1, slot: settings::SettingSlot::Change },
-                edit: settings::Edit::Set(value),
-            })),
-        };
-        store.rows.insert(row.key(), row);
+        store.keep(stored_landing(landing));
     }
     crate::step(&mut domain, &env, crate::Event::Restart { pending: false });
     store.run(&mut domain, &env, false);
     assert!(domain.ready());
     assert_eq!(domain.start_stop(), None, "incomplete repairs never stop a start");
     (domain, env)
+}
+fn stored_landing(landing: settings::ProjectLanding) -> Record {
+    let value = settings::SizedValue {
+        size: settings::landing_record(&landing)
+            .measure(&temper_client_protocol_wire::v1::CEILINGS)
+            .expect("within ceilings"),
+        value: settings::Value::Landing(landing),
+    };
+    Record::Forge {
+        row: Box::new(forge::Stored::Setting(settings::SettingRow {
+            key: settings::SettingKey { kind: 4, scope: PROJECT, number: 1, slot: settings::SettingSlot::Change },
+            edit: settings::Edit::Set(value),
+        })),
+    }
 }
 fn keep_landing(domain: &mut Domain, env: &Env<RootLimits>, landing: settings::ProjectLanding) {
     let value = settings::SizedValue {
@@ -2515,17 +2939,55 @@ fn a_start_resolves_repairs_or_keeps_the_first_incomplete_field_without_stopping
     let (domain, _) = start_with_landing(None, 8_192);
     assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
 }
+fn start_for_sign_off(store: &mut resume_fixture::StartStore, env: &Env<RootLimits>) -> Domain {
+    let mut domain = Domain::new(resume_fixture::config(7), &env.limits).unwrap();
+    crate::step(&mut domain, env, crate::Event::Restart { pending: false });
+    store.run(&mut domain, env, false);
+    assert!(domain.ready());
+    domain
+}
+
 #[test]
 fn temper_dir_sign_off_is_taken_only_at_start() {
-    let off = settings::ProjectLanding::default();
-    let on = settings::ProjectLanding { temper_dir_sign_off: true, ..off.clone() };
-    let (mut domain, env) = start_with_landing(Some(off.clone()), 8_192);
+    use jig_domain_people as people;
+    let (mut store, env) = resume::restored_start_store();
+    let forge = 1;
+    let repo = forge::Repository { project: PROJECT, home: false, ..owned_repository(forge) };
+    store.keep(Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
+    let owner = |key| {
+        Record::Core(jig_domain_core::Record::People(people::Stored::Person {
+            number: 1,
+            identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
+        }))
+    };
+    store.keep(owner(forge::user_key(forge, 7)));
+
+    let on = settings::ProjectLanding::default();
+    let off = settings::ProjectLanding { temper_dir_sign_off: false, ..on.clone() };
+    store.keep(stored_landing(off.clone()));
+    let mut domain = start_for_sign_off(&mut store, &env);
     keep_landing(&mut domain, &env, on.clone());
     assert!(!domain.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
-    let (mut restarted, env) = start_with_landing(Some(on), 8_192);
+    assert!(!domain.forge.temper_dir_sign_off_in_force(PROJECT, forge));
+
+    store.keep(stored_landing(on));
+    let mut restarted = start_for_sign_off(&mut store, &env);
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
     keep_landing(&mut restarted, &env, off);
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
+
+    let (mut unlinked, _) = reader_in(Some(people::Role::Owner), PROJECT);
+    ::core::mem::swap(
+        &mut test_access::core_mut(&mut restarted.engine).people,
+        &mut test_access::core_mut(&mut unlinked.engine).people,
+    );
+    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
+    store.keep(owner(people::IdentityKey { provider: 0, subject: b"unlinked owner".as_slice().into() }));
+    let restarted = start_for_sign_off(&mut store, &env);
+    assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(!restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
 }
 #[test]
 fn accepted_repair_settings_wait_for_the_next_start() {

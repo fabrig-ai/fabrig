@@ -127,6 +127,7 @@ struct Code {
     redirect_uri: Box<[u8]>,
     nonce: Option<Secret>,
     account: Option<Account>,
+    username: Option<Box<[u8]>>,
     used: bool,
     expires: Time,
 }
@@ -146,6 +147,7 @@ struct Field {
 pub struct Issuer {
     config: Config,
     account: Option<Account>,
+    username: Option<Box<[u8]>>,
     limits: Limits,
     plans: Queue<Plan>,
     codes: List<Code>,
@@ -192,6 +194,7 @@ impl Issuer {
         Ok(Issuer {
             config,
             account,
+            username: None,
             limits,
             plans: Queue::with_capacity(limits.plans),
             codes: List::with_capacity(limits.codes),
@@ -226,6 +229,17 @@ impl Issuer {
             return Err(Error::Limits);
         }
         self.account = Some(account);
+        self.username = None;
+        Ok(())
+    }
+
+    /// Select an account including an issuer's `preferred_username` display claim.
+    pub fn sign_in_with_username(&mut self, account: Account, username: Box<[u8]>) -> Result<(), Error> {
+        if username.len() > usize_of(self.limits.document.string_bytes) {
+            return Err(Error::Limits);
+        }
+        self.sign_in_as(account)?;
+        self.username = Some(username);
         Ok(())
     }
 
@@ -377,6 +391,7 @@ impl Issuer {
             redirect_uri: bytes::copy_of(redirect.expect("redirect checked")),
             nonce: copy_optional(field(&fields, b"nonce")),
             account: self.account.clone(),
+            username: self.username.clone(),
             used: false,
             expires: now.saturating_add(Duration::from_secs(120)),
         };
@@ -517,7 +532,7 @@ impl Issuer {
                 &self.limits,
                 field(fields, b"client_id").expect("accepted client"),
                 code.account.as_ref().ok_or(Error::Plan)?,
-                secret_ref(code.nonce.as_ref()),
+                [secret_ref(code.nonce.as_ref()), code.username.as_deref()],
                 wall,
             )? {
                 Some(token) => Some(Secret::new(token)),

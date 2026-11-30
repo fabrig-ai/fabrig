@@ -83,7 +83,8 @@ pub(crate) fn model_start(
     }
 }
 
-fn model_item(core: &Core, act: s::catalogue::ModelAct) -> Result<s::Item, s::Failure> {
+/// The settings item a catalogue act would make, without admitting or applying it.
+pub fn model_item(core: &Core, act: s::catalogue::ModelAct) -> Result<s::Item, s::Failure> {
     let value = match act {
         s::catalogue::ModelAct::Picker { number, on } => {
             let Some(value) = core.current.value(s::Setting::Model(number)) else {
@@ -870,7 +871,7 @@ pub(crate) fn propose_run(
 ) -> Queue<Output> {
     use jig_domain_tasks as tasks;
     let s::Proposed { against, items, reason } = change;
-    if let Some((_, _, failure)) = core.charter_room_edit(&items) {
+    if let Some((_, _, failure)) = core.charter_room_edit(&env.limits, &items) {
         use crate::engine::{Peer, Request, host::Assemble};
         core.release_pending_call(key);
         let mut out = Queue::uncapped();

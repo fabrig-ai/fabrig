@@ -14,6 +14,7 @@ use crate::generated::tasks as mapped;
 use crate::tasks_v13::{self as wire, Record};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks as domain;
+pub use jig_protocol_store_tasks::admitted_limits;
 use skein_lib::Reader;
 
 /// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).
@@ -146,6 +147,7 @@ pub(crate) const EMPTY: wire::Limits = wire::Limits {
     task_interests_subscriptions: 0,
     task_interests_inbox: 0,
     task_interests_notice_credits: 0,
+    task_interests_unrecorded_answers: 0,
     task_interests_saved: 0,
     before_talk_started_from: 0,
     live_hot_started_from: 0,
@@ -355,6 +357,7 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         task_interests_subscriptions: wire::CEILINGS.task_interests_subscriptions,
         task_interests_inbox: domain.inbox_messages.checked_add(2)?,
         task_interests_notice_credits: domain.inbox_messages,
+        task_interests_unrecorded_answers: domain.inbox_messages.checked_add(2)?,
         task_interests_saved: domain.saved_resources,
     };
     wire::check_limits(&limits).ok()?;

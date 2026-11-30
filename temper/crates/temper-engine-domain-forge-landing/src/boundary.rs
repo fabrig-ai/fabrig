@@ -188,6 +188,7 @@ pub enum Leave {
     Unit { change: u64 },
     Dependency { change: u64 },
     Blamed { gate: u16, run: u64, red: Commit, green: Commit },
+    TemperDir { red: Commit, green: Commit },
 }
 
 /// The top-owned landing task record (domain/landing.md, 12).
@@ -345,6 +346,7 @@ pub enum Flight {
 pub struct GateFacts {
     /// From the repository's configured gate at this position.
     pub blocking: bool,
+    pub retries: Option<u8>,
     pub key: Option<Key>,
     /// A receipt of this key: Passed or Failed, otherwise Unknown.
     pub receipt: Status,
@@ -353,6 +355,15 @@ pub struct GateFacts {
     pub posting: Status,
     pub expired: Option<u64>,
     pub run: u64,
+}
+
+impl GateFacts {
+    pub(crate) fn retry_limit(&self, project: Project) -> u32 {
+        match self.retries {
+            Some(retries) => u32::from(retries),
+            None => project.gate_retries,
+        }
+    }
 }
 
 /// Fresh facts for one member, in the landing's member order.

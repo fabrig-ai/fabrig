@@ -60,6 +60,10 @@ pub enum Refusal {
     Goals,
     /// No policy role may accept this proposal kind; nothing of it is committed.
     Unproposable,
+    /// No reader for the addressed task's words or question.
+    Unread {
+        question: bool,
+    },
     /// The address edit names an older person task revision.
     PersonRevision {
         revision: u64,
@@ -217,6 +221,13 @@ impl Problem {
 
     #[must_use]
     pub fn words(&self) -> Box<[u8]> {
+        if let (Refusal::Unread { question }, Some(task)) = (self.why, self.task) {
+            return concat(&[
+                b"unread: nothing above task ",
+                Decimal::of(task).as_bytes(),
+                if question { b" reads questions" } else { b" reads words" },
+            ]);
+        }
         match &self.recipe {
             Some(recipe) => recipe.clone(),
             None => self.why.words(),
@@ -260,6 +271,7 @@ impl Refusal {
             Self::Placed { .. } => b"held by a placed hold",
             Self::HoldOwner { .. } => b"only the placed hold's owner may release it",
             Self::HoldRevision { .. } => b"placed hold revision changed",
+            Self::Unread { .. } => b"unread",
             Self::Unproposable => b"no proposal could be accepted",
             Self::PersonRevision { .. } => b"person revision",
             Self::ResourceUnavailable => b"resource unavailable",

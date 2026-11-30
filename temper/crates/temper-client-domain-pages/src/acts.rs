@@ -51,6 +51,7 @@ pub fn offers(page: &ReadValue) -> &[Offered] {
         | ReadValue::Inbox(_)
         | ReadValue::Spend(_)
         | ReadValue::Notes(_)
+        | ReadValue::Words(_)
         | ReadValue::Deployment(_) => &[],
     }
 }
@@ -88,6 +89,7 @@ pub fn revision(page: &ReadValue) -> Option<contract::Revision> {
         | ReadValue::Notes(_)
         | ReadValue::Deployment(_)
         | ReadValue::Proposal(_)
+        | ReadValue::Words(_)
         | ReadValue::Question(_) => None,
     }
 }
@@ -320,6 +322,7 @@ fn send(pages: &mut Pages, open: Confirm, out: &mut Queue<Request>) -> Option<Ke
                 }
                 ReadValue::Task(_)
                 | ReadValue::Proposal(_)
+                | ReadValue::Words(_)
                 | ReadValue::Question(_)
                 | ReadValue::Escalation(_)
                 | ReadValue::Settings(_)

@@ -811,7 +811,13 @@ impl DraftsPage {
                         read,
                         result: jig_client::Readout::Family {
                             family: wire::FORGE,
-                            record: Some(wire::setting_answer(&w::SettingAnswer { revision: None, value })),
+                            record: Some(wire::setting_answer(&w::SettingAnswer {
+                                areas_from: None,
+                                combine_from: None,
+                                files: List::with_capacity(0),
+                                revision: None,
+                                value,
+                            })),
                         },
                     }
                 }

@@ -220,8 +220,13 @@ impl Engine {
         self.clients.commit_room()
     }
     fn release_pending(&self) -> bool {
+        // A Resume can stage a forge read at the door without releasing it in
+        // that pass. It still needs a turn even if the pass looked idle.
         self.end.is_none()
-            && (!self.requests.is_empty() || self.ready || self.settled_revision != Some(self.domain.revision()))
+            && (!self.requests.is_empty()
+                || self.ready
+                || self.domain.immediate_outputs_pending()
+                || self.settled_revision != Some(self.domain.revision()))
     }
     pub(crate) fn start_runtime(&self) -> bool {
         self.domain.start_runtime()
@@ -417,85 +422,99 @@ impl Engine {
             self.notes.push(note);
         }
         self.facts_waiting = false;
+        for _ in 0..self.notes.room() {
+            let Some(line) = self.domain.pop_startup_warning() else { break };
+            self.notes.push(crate::Note::StartupWarning { line });
+        }
         for _ in 0..root::FACTS {
             if self.notes.room() == 0 {
                 self.facts_waiting = true;
                 break;
             }
             let Some(fact) = self.domain.pop_fact() else { break };
-            match fact {
-                root::Fact::StartWaiting { step, age, waits } => {
-                    self.notes.push(crate::Note::StartWaiting {
-                        line: skein_lib::bytes::concat(&[
-                            b"starting: ",
-                            crate::core_wait::starting(Some(step)),
-                            b" for ",
-                            &temper_engine_domain_forge::age_words(age),
-                            b": ",
-                            &waits,
-                        ]),
-                    });
-                }
-                root::Fact::LandingRead(note) => self.notes.push(crate::Note::LandingRead(note)),
-                root::Fact::LinkDisagreed { change, named, landing } => {
-                    self.notes.push(crate::Note::LinkDisagreed { change, named, landing });
-                }
-                root::Fact::ConversionAskDropped { change, landing, kind } => {
-                    self.notes.push(crate::Note::ConversionAskDropped { change, landing, kind });
-                }
-                root::Fact::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded } => {
-                    self.notes.push(crate::Note::LandingUnmade {
-                        task,
-                        repository,
-                        branch,
-                        changes,
-                        readback,
-                        landed,
-                        unrecorded,
-                    });
-                }
-                root::Fact::HoldDropped { name, task } => {
-                    self.notes.push(crate::Note::HoldDropped { name, task });
-                }
-                root::Fact::ForgeLink { forge, note } => {
-                    self.notes.push(crate::Note::ForgeLink { forge, note });
-                }
-                root::Fact::LandingRefused { task, repository, branch, why, changes } => {
-                    self.notes.push(crate::Note::LandingRefused { task, repository, branch, why, changes });
-                }
-                root::Fact::LandingTableRefused { repository, branch, limit, holders, changes } => {
-                    self.notes.push(crate::Note::LandingTableRefused { repository, branch, limit, holders, changes });
-                }
-                root::Fact::ReadRefused { task, attempt, tool, layer, reason, findings, error, job } => {
-                    self.notes.push(crate::Note::ReadRefused {
-                        task,
-                        attempt,
-                        tool,
-                        layer,
-                        reason,
-                        findings,
-                        error,
-                        job,
-                    });
-                }
-                root::Fact::BriefReadRefused { task, section, stage, reason, heads, error } => {
-                    self.notes.push(crate::Note::BriefReadRefused { task, section, stage, reason, heads, error });
-                }
-                root::Fact::ProjectCharters(note) => self.notes.push(crate::Note::ProjectCharters(note)),
-                root::Fact::WorkClassesUnreadable(note) => self.notes.push(crate::Note::WorkClassesUnreadable(note)),
-                root::Fact::ForgeTable { words } => self.notes.push(crate::Note::ForgeTable { words }),
-                root::Fact::HeadRefused { task, words } => {
-                    self.notes.push(crate::Note::HeadRefused { task, words });
-                }
-                root::Fact::BriefFailed { task, counts, reason } => {
-                    self.notes.push(crate::Note::BriefFailed { task, counts, reason });
-                }
-                root::Fact::CallAdmissionRefused { task, attempt, tool, layer, reason } => {
-                    self.notes.push(crate::Note::CallAdmissionRefused { task, attempt, tool, layer, reason });
-                }
-                root::Fact::PreparationFailed { .. } | root::Fact::StepRefused { .. } => {}
-            }
+            self.note_fact(fact);
             self.facts = self.facts.saturating_add(1);
+        }
+    }
+    fn note_fact(&mut self, fact: root::Fact) {
+        match fact {
+            root::Fact::StartWaiting { step, age, waits } => {
+                self.notes.push(crate::Note::StartWaiting {
+                    line: skein_lib::bytes::concat(&[
+                        b"starting: ",
+                        crate::core_wait::starting(Some(step)),
+                        b" for ",
+                        &temper_engine_domain_forge::age_words(age),
+                        b": ",
+                        &waits,
+                    ]),
+                });
+            }
+            root::Fact::LandingRead(note) => self.notes.push(crate::Note::LandingRead(note)),
+            root::Fact::LinkDisagreed { change, named, landing } => {
+                self.notes.push(crate::Note::LinkDisagreed { change, named, landing });
+            }
+            root::Fact::ConversionAskDropped { change, landing, kind } => {
+                self.notes.push(crate::Note::ConversionAskDropped { change, landing, kind });
+            }
+            root::Fact::LandingUnmade {
+                task,
+                repository,
+                branch,
+                changes,
+                settled_entries,
+                readback,
+                landed,
+                unrecorded,
+            } => {
+                self.notes.push(crate::Note::LandingUnmade {
+                    task,
+                    repository,
+                    branch,
+                    changes,
+                    settled_entries,
+                    readback,
+                    landed,
+                    unrecorded,
+                });
+            }
+            root::Fact::HoldDropped { name, task } => {
+                self.notes.push(crate::Note::HoldDropped { name, task });
+            }
+            root::Fact::PersonLink { forge, person, note } => {
+                self.notes.push(crate::Note::PersonLink { forge, person, note });
+            }
+            root::Fact::ForgeLink { forge, note } => {
+                self.notes.push(crate::Note::ForgeLink { forge, note });
+            }
+            root::Fact::LandingRefused { task, repository, branch, why, changes } => {
+                self.notes.push(crate::Note::LandingRefused { task, repository, branch, why, changes });
+            }
+            root::Fact::LandingTableRefused { repository, branch, limit, holders, changes } => {
+                self.notes.push(crate::Note::LandingTableRefused { repository, branch, limit, holders, changes });
+            }
+            root::Fact::ReadRefused { task, attempt, tool, layer, reason, findings, error, job } => {
+                self.notes.push(crate::Note::ReadRefused { task, attempt, tool, layer, reason, findings, error, job });
+            }
+            root::Fact::BriefReadRefused { task, section, stage, reason, heads, error } => {
+                self.notes.push(crate::Note::BriefReadRefused { task, section, stage, reason, heads, error });
+            }
+            root::Fact::ProjectCharters(note) => self.notes.push(crate::Note::ProjectCharters(note)),
+            root::Fact::WorkClassesUnreadable(note) => self.notes.push(crate::Note::WorkClassesUnreadable(note)),
+            root::Fact::UnreadableAreas { project, commit } => {
+                self.notes.push(crate::Note::UnreadableAreas { project, commit });
+            }
+            root::Fact::ForgeTable { words } => self.notes.push(crate::Note::ForgeTable { words }),
+            root::Fact::HeadRefused { task, words } => {
+                self.notes.push(crate::Note::HeadRefused { task, words });
+            }
+            root::Fact::BriefFailed { task, counts, reason } => {
+                self.notes.push(crate::Note::BriefFailed { task, counts, reason });
+            }
+            root::Fact::CallAdmissionRefused { task, attempt, tool, layer, reason } => {
+                self.notes.push(crate::Note::CallAdmissionRefused { task, attempt, tool, layer, reason });
+            }
+            root::Fact::PreparationFailed { .. } | root::Fact::StepRefused { .. } => {}
         }
     }
     #[must_use]

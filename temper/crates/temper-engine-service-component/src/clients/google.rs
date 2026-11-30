@@ -1,5 +1,5 @@
 //! Google's sign-ins on the clients' listener (protocol/sign-in.md, 4 and 6).
-mod limits;
+pub(super) mod limits;
 mod pages;
 use super::{Clients, fetch};
 use alloc::boxed::Box;
@@ -67,7 +67,7 @@ pub fn claims(target: &[u8]) -> bool {
     let (path, _) = split(target);
     path == b"/sign-in/google" || path == b"/sign-in/google/return"
 }
-fn split(target: &[u8]) -> (&[u8], &[u8]) {
+pub(super) fn split(target: &[u8]) -> (&[u8], &[u8]) {
     match bytes::find(target, b"?") {
         Some(at) => (target.get(..at).expect("query"), target.get(at.saturating_add(1)..).expect("query")),
         None => (target, b""),
@@ -104,7 +104,7 @@ fn hex(byte: u8) -> Option<u8> {
         _ => None,
     }
 }
-fn decode(value: &[u8]) -> Option<Box<[u8]>> {
+pub(super) fn decode(value: &[u8]) -> Option<Box<[u8]>> {
     let mut escapes = 0_usize;
     for byte in value {
         if *byte == b'%' {
@@ -188,7 +188,7 @@ fn tag(head: &http::Call) -> Option<Box<[u8]>> {
     }
     found
 }
-fn random(rng: &mut CryptoRng) -> Box<[u8]> {
+pub(super) fn random(rng: &mut CryptoRng) -> Box<[u8]> {
     let mut value = [0_u8; 32];
     rng.fill(&mut value);
     let mut out = Writer::new(43);

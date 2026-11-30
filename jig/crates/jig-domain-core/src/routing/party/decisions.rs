@@ -561,6 +561,7 @@ fn escalation_notice(
             at: env.wall,
             hits: 1,
             eligible: false,
+            passed: None,
         },
     };
     let context = tasks::CompoundContext {

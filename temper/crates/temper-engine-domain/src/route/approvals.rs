@@ -122,7 +122,7 @@ fn row(
     }
     let yours = if eligible.len() < approval.required {
         YourReview::TooFew
-    } else if !super::forge_route::forge_human(domain, wait.forge, party, &watcher.identity) {
+    } else if !super::forge_route::forge_human(domain, wait.forge, party, &roster_member(roster, party)?.identity) {
         YourReview::NoAccount
     } else if approval.role != role.number() {
         YourReview::OtherRole

@@ -444,6 +444,7 @@ fn records_9(bytes: &[u8]) {
     check!(RefusalLimit, bytes);
     check!(RefusalMoved, bytes);
     check!(RefusalEnded, bytes);
+    check!(RefusalNotAPerson, bytes);
     check!(Refusal, bytes);
     check!(Done, bytes);
     check!(Refused, bytes);

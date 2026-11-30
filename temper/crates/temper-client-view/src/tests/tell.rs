@@ -61,7 +61,7 @@ fn findings() -> w::Findings {
             .push(w::AreaRow {
                 name: name.into(),
                 words: name.into(),
-                owner: w::AreaOwner::Task(w::AreaTask { number }),
+                owner: Some(w::AreaOwner::Task(w::AreaTask { number })),
                 holder: Some(w::Holder::Task(w::HolderTask { number })),
             })
             .unwrap();
@@ -73,6 +73,7 @@ fn findings() -> w::Findings {
         cut: false,
         triager: Some(w::AreaOwner::Task(w::AreaTask { number: 52 })),
         holder: w::Holder::Task(w::HolderTask { number: 52 }),
+        areas_from: None,
     }
 }
 
@@ -130,6 +131,7 @@ fn fill(root: &mut d::Domain, mut out: Queue<Request>) {
                     Some(w::Watch::Findings(_)) => family(root, watch, wire::findings(&findings())),
                     Some(w::Watch::Decided(_)) => {
                         let row = w::Decision {
+                            goal: None,
                             number: 1,
                             task: 99,
                             at: 0,

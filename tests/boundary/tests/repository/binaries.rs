@@ -23,6 +23,7 @@ const ROWS: &[Row] = &[
                     "temper-client-shell-tui",
                     "temper-client-redaction",
                     "temper-client-tools",
+                    "temper-client-tools-history",
                     "temper-client-tools-jig",
                     "temper-charter-set",
                     "temper-client-tui",

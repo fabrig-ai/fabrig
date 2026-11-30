@@ -13,11 +13,12 @@ pub use temper_engine_domain_boundary::{
     Approvals, Assignment, BriefBody, BriefKind, BriefSection, CheckpointWhy, Checkpointed, DocumentEdit,
     DocumentsChange, DocumentsCommit, DocumentsItem, DocumentsRead, DocumentsSummary, DocumentsVersion,
     DocumentsVersionsPage, EditedDocument, Event, Fact, ForgeBriefKind, ForgeRead, ForgeReadAnswer, ForgeRepository,
-    ForgeStart, ForgeWorkspace, JobDiagnostic, JobDiagnosticEnding, JournalStop, Link, LinkedDocument, Missing,
-    OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation, ProjectChartersDiagnostic, ProjectChartersFault,
-    Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartWork, StoreInput,
-    StoreRequest, TRIALS_SUBJECT, TaskDetails, TrialRow, TryAnswer, Unsettled, WorkApproval, WorkClassesDiagnostic,
-    WorkCommand, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput, WorkerRequest, YourReview,
+    ForgeStart, ForgeWorkspace, HeldAreas, JobDiagnostic, JobDiagnosticEnding, JournalStop, Link, LinkedDocument,
+    Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation, ProjectChartersDiagnostic,
+    ProjectChartersFault, Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartWork,
+    StoreInput, StoreRequest, TRIALS_SUBJECT, TaskDetails, TrialRow, TryAnswer, Unsettled, WorkApproval,
+    WorkClassesDiagnostic, WorkCommand, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput, WorkerRequest,
+    YourReview,
 };
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,
@@ -59,8 +60,12 @@ pub(crate) enum Work {
     #[cfg(test)]
     Tasks(tasks::Event),
     RepairFindings {
+        goal: u64,
         writes: Box<[forge::FindingWrite]>,
+        answered: Option<u64>,
     },
+    EscalateFindings(forge::Escalation),
+    RecordFindingDecision(forge::Decided),
     Forge(forge::Event),
     LandingAdmission {
         row: forge::LandingRow,

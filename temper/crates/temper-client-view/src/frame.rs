@@ -949,9 +949,9 @@ pub(crate) fn toast(
     b.open(Role::Region);
     b.name(&w.say(Word::ToastRegion, &[]));
     let (said, undo) = match toast {
-        Toasted::Answered { object, label } => {
+        Toasted::Answered { subject, label } => {
             let label = crate::pages::ask::answered_label(w, label);
-            (w.say(Word::ToastAnswered, &[skein_ui::phrases::Hole::Name(label)]), Some(*object))
+            (w.say(Word::ToastAnswered, &[skein_ui::phrases::Hole::Name(label)]), Some(*subject))
         }
         Toasted::Way { name, revision, kept } => {
             let word = if *kept { Word::ToastWayKept } else { Word::ToastWayUsed };
@@ -1086,14 +1086,14 @@ pub(crate) fn toast(
             bindings,
         );
     }
-    if let Some(object) = undo
-        && session.held(object)
+    if let Some(subject) = undo
+        && session.held(subject)
     {
         action(
             b,
             Role::Button,
             &w.say(Word::ToastUndo, &[]),
-            PageAct::Needs(needs::Act::Undo { object }),
+            PageAct::Needs(needs::Act::Undo { subject }),
             false,
             bindings,
         );

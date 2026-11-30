@@ -28,6 +28,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
             charter_room: None,
             charter_admission: None,
             kept_starts: Box::new([]),
+            procedure_takes: Box::new([]),
             person_answers: false,
             deployment: c.deployment,
             seed: c.seed,
