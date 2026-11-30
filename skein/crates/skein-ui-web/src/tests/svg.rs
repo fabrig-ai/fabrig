@@ -75,27 +75,16 @@ fn a_marks_text_is_escaped_never_markup() {
 #[test]
 fn a_flows_scene_prints_its_case_byte_for_byte() {
     use skein_ui::{Builder, Limits, Role, flow, markdown};
+    use skein_ui_fixtures::{HOW_HELLO_WORKS, HOW_HELLO_WORKS_640_SVG, REVIEW_FLOW};
 
     // Four nodes, at most four marks each, with 256 data bytes and 25 arrow bytes each.
     const CASE_NODES: u32 = 4;
     const CASE_DATA: u32 = 256;
     let cases = [
-        (
-            include_bytes!("../../../../docs/design/draft/diagrams/how-hello-works.md").as_slice(),
-            640,
-            Some(include_str!("../../../../docs/design/draft/diagrams/how-hello-works.640.svg")),
-        ),
-        (
-            include_bytes!("../../../../docs/design/draft/diagrams/how-hello-works.md").as_slice(),
-            600,
-            Some(include_str!("../../../../docs/design/draft/diagrams/how-hello-works.600.svg")),
-        ),
-        (
-            include_bytes!("../../../../docs/design/draft/diagrams/review.md").as_slice(),
-            400,
-            Some(include_str!("../../../../docs/design/draft/diagrams/review.400.svg")),
-        ),
-        (include_bytes!("../../../../docs/design/draft/diagrams/how-hello-works.md").as_slice(), 240, None),
+        (HOW_HELLO_WORKS, 640, Some(HOW_HELLO_WORKS_640_SVG)),
+        (HOW_HELLO_WORKS, 600, Some(include_str!("golden/how-hello-works.600.svg"))),
+        (REVIEW_FLOW, 400, Some(include_str!("golden/review.400.svg"))),
+        (HOW_HELLO_WORKS, 240, None),
     ];
     for (input, width, expected) in cases {
         let bytes = u32::try_from(input.len()).unwrap();

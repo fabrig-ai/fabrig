@@ -5,6 +5,8 @@ use engine::{
 };
 use temper_engine_domain::ways::RECIPE_CHANGE;
 
+#[path = "use_tools/branch_base.rs"]
+mod branch_base;
 #[path = "use_tools/milestones.rs"]
 mod milestones;
 #[path = "use_tools/role_control.rs"]
@@ -151,8 +153,16 @@ fn nested() -> (World, engine::Assignment) {
 }
 
 fn nested_with(way: &[u8], deadline: Option<Wall>) -> (World, engine::Assignment) {
-    let mut world = method_world(
-        unadopted(),
+    let mut world = nested_world(unadopted(), way);
+    worker(&mut world);
+    let parent = start_outer(&mut world, deadline);
+    let parent = assigned(&mut world, parent);
+    (world, parent)
+}
+
+fn nested_world(world: World, way: &[u8]) -> World {
+    method_world(
+        world,
         &[
             (WAY_FILE, b"offer = ['nest']\n[default]\ngoal = 'nest'\n"),
             (b".temper/ways/nest.toml", way),
@@ -160,14 +170,15 @@ fn nested_with(way: &[u8], deadline: Option<Wall>) -> (World, engine::Assignment
             (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nPlan and delegate.\n"),
             (b".temper/charters/implementer.md", CHARTER_WORDS),
         ],
-    );
-    worker(&mut world);
+    )
+}
+
+fn start_outer(world: &mut World, deadline: Option<Wall>) -> u64 {
     let mut request = call(Command::Goal, None);
     request.values.budget = Some(tasks::TemplateBudget::Amount(190_000));
     request.values.deadline = deadline.map(WorkDeadline::At);
-    let (parent, _, _) = started(start(&mut world, 151, request), b"nest");
-    let parent = assigned(&mut world, parent);
-    (world, parent)
+    let (parent, _, _) = started(start(world, 151, request), b"nest");
+    parent
 }
 
 fn milestone_goal() -> (World, u64, engine::Assignment) {
@@ -393,34 +404,24 @@ fn a_recipe_closer_lands_the_held_branch_at_its_recipe_destination() {
     let way = modelled_way();
     for into_parent in [true, false] {
         let (mut world, run) = nested_with(way.as_bytes(), None);
-        let (goal, base, recipe) = if into_parent {
+        let parent = format!("temper/{}/g{}", run.task, run.task);
+        let main = world.fake.branch(b"org/repo", b"main").expect("the adopted base");
+        assert_eq!(world.fake.branch(b"org/repo", parent.as_bytes()), Some(main));
+        let (goal, base, recipe, base_tip) = if into_parent {
+            let tip = world.run_push_edit(&run, parent.as_bytes(), b"plan", b"Parent design", 2);
+            assert_ne!(tip, main);
             let child = delegated(&mut world, &run, 91, goal_tool(None, false));
-            (assigned(&mut world, child), format!("temper/{}/g{}", run.task, run.task), b"inner".as_slice())
+            (assigned(&mut world, child), parent, b"inner".as_slice(), tip)
         } else {
-            (run.clone(), String::from("main"), b"outer".as_slice())
+            (run.clone(), String::from("main"), b"outer".as_slice(), main)
         };
         let branch = format!("temper/{}/g{}", run.task, goal.task);
+        assert_eq!(world.fake.branch(b"org/repo", branch.as_bytes()), Some(base_tip));
         let text = recipe_text(&world, goal.task, recipe);
         let head = world.run_push_edit(&goal, branch.as_bytes(), b"example", b"Edited", 2);
         super::super::goal_landing::status(&mut world, head, raw::Check::Passed);
         let at = world.assigned.len();
-        super::super::goal_landing::finish_run(
-            &mut world,
-            &goal,
-            tasks::TaskResult::Report { words: b"Done".as_slice().into() },
-        );
-        let closer = (0..BOUND)
-            .find_map(|_| {
-                world.tick();
-                live_task(&world, goal.task).closer
-            })
-            .unwrap_or_else(|| {
-                let row = live_task(&world, goal.task);
-                panic!(
-                    "closer: phase {:?}, flags {:?}, parked {:?}, depth {}, run acks {:?}",
-                    row.phase, row.flags, row.parked_result, row.authority.delegation.depth, world.call_errors
-                );
-            });
+        let closer = finish_nested_goal(&mut world, &goal);
         let landing = super::super::goal_closer::wait_landing(&mut world, closer);
         let row = live_task(&world, landing);
         assert_eq!(bytes_parameter(&row.spec.parameters, 2), base.as_bytes());
@@ -431,6 +432,21 @@ fn a_recipe_closer_lands_the_held_branch_at_its_recipe_destination() {
         assert_lens(&mut world, landing, at);
         world.oracle_settle();
     }
+}
+
+fn finish_nested_goal(world: &mut World, goal: &engine::Assignment) -> u64 {
+    super::super::goal_landing::finish_run(world, goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    for _ in 0..BOUND {
+        world.tick();
+        if let Some(closer) = live_task(world, goal.task).closer {
+            return closer;
+        }
+    }
+    let row = live_task(world, goal.task);
+    panic!(
+        "closer: phase {:?}, flags {:?}, parked {:?}, depth {}, run acks {:?}",
+        row.phase, row.flags, row.parked_result, row.authority.delegation.depth, world.call_errors
+    )
 }
 
 #[test]

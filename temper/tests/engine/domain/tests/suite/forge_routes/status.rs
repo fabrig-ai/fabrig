@@ -163,7 +163,7 @@ fn ready_with(allowed: bool, funded: bool) -> World {
 fn opened_chat(allowed: bool, funded: bool) -> (World, engine::Assignment) {
     opened_chat_in(status_world(allowed, funded))
 }
-fn opened_chat_in(mut world: World) -> (World, engine::Assignment) {
+fn open_status_world(mut world: World) -> World {
     world.adopt_with_checks(false, Box::new([1]));
     let mut hello_event = protocol::hello_slots(CHANNEL, 3, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) =
@@ -175,6 +175,13 @@ fn opened_chat_in(mut world: World) -> (World, engine::Assignment) {
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(hello_event);
     looked(&mut world, 170);
+    world
+}
+fn opened_chat_in(world: World) -> (World, engine::Assignment) {
+    opened_requester(world, true)
+}
+fn opened_requester(world: World, track_goal: bool) -> (World, engine::Assignment) {
+    let mut world = open_status_world(world);
     let intent = world.chat(PROJECT, b"Make the widget fix");
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -183,8 +190,10 @@ fn opened_chat_in(mut world: World) -> (World, engine::Assignment) {
         panic!("chat request")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
-    batch[0].tracked = Some(3);
-    batch[0].label = 2;
+    if track_goal {
+        batch[0].tracked = Some(3);
+        batch[0].label = 2;
+    }
     let requester = assigned_chat(
         &mut world,
         92,
@@ -382,11 +391,80 @@ fn a_look_after_a_landing_runs_the_agent_and_saves_its_brief() {
     assert_brief(&mut world);
     world.close();
 }
+#[test]
+fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_the_brief() {
+    const CHILD_TITLE: &[u8] = b"Prepare the widget on the goal branch";
+    let mut world = open_status_world(status_world(true, true));
+    goal_landing::project_plan(&mut world);
+    let intent = goal_branch::goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal request")
+    };
+    batch[0].symbols[0].connector = 1; // The stock forge connector.
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
+    let branch = format!("temper/{}/g{}", goal.task, goal.task);
+    let (child, producer) = goal_landing::producing_into_goal(&mut world, &goal, branch.as_bytes(), 101, b"goal.txt");
+    let tasks::Contract::Change { connector, .. } = live_task(&world, producer.task).contract else {
+        panic!("producer's change contract")
+    };
+    answer(
+        &mut world,
+        &producer,
+        tasks::TaskResult::Change {
+            title: tasks::ChangeTitle::new(CHILD_TITLE.into()),
+            connector,
+            kind: 2,
+            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
+            words: b"Pushed".as_slice().into(),
+        },
+    );
+    goal_landing::await_landed(&mut world, child);
+    assert_eq!((facts(&world).landed, facts(&world).main), (1, 0));
+
+    let Some(engine::CallAnswer::Delegated(made)) =
+        goal_landing::mine(&mut world, &goal, 102, br#"{"words":"Land the widget whole","branch":"mine"}"#)
+    else {
+        panic!("whole goal landing admitted")
+    };
+    let landing = made[0].task;
+    let head = goal_branch::branch_tip(&mut world, branch.as_bytes());
+    goal_landing::status(&mut world, head, raw::Check::Passed);
+    goal_landing::await_landed(&mut world, landing);
+
+    let document = world.oracle_document(world.signed_in.unwrap(), PROJECT, forge_top::status_subject(PROJECT));
+    let Some(forge_top::Document::Status(status)) = document else { panic!("status document") };
+    assert_eq!((status.landed, status.main), (2, 1));
+    next_sitting(&mut world, 171);
+    let words = status_words(&world);
+    let row = goal_landing::row(&world, landing);
+    let title = core::str::from_utf8(&row.title).unwrap();
+    assert_ne!(title, "");
+    assert_eq!(goal_landing::row(&world, child).title.as_ref(), CHILD_TITLE);
+    assert!(words.contains(&format!("\n- {title}\n")), "{words}");
+    assert!(!words.contains(core::str::from_utf8(CHILD_TITLE).unwrap()), "{words}");
+    let agent = run(&world);
+    finish(&mut world, &agent);
+    assert_eq!(own_brief(&world).brief.as_ref().unwrap().main, 1);
+    world.close();
+}
+
 fn roles_world() -> (World, engine::Assignment) {
     roles_world_with_spec(None)
 }
 fn roles_world_with_spec(spec_bytes: Option<u32>) -> (World, engine::Assignment) {
-    let (mut world, requester) = opened_chat_in(status_world_with_spec(true, true, spec_bytes));
+    roles_world_after_open(opened_chat_in(status_world_with_spec(true, true, spec_bytes)))
+}
+fn roles_world_after_open((mut world, requester): (World, engine::Assignment)) -> (World, engine::Assignment) {
     settle(&mut world);
     drain_api(&mut world);
     let mut header = world.store.header();
@@ -556,7 +634,8 @@ fn a_goals_status_line_counts_its_open_person_questions() {
 #[test]
 fn a_roles_status_counts_live_person_questions_not_its_unchanged_now() {
     const NOW: &[u8] = b"Waiting on my person's answers.";
-    let (mut world, requester) = roles_world();
+    // Each landing is separate work, not another change of the same goal.
+    let (mut world, requester) = roles_world_after_open(opened_requester(status_world(true, true), false));
     let role = start_standing_role(&mut world, 110);
     assert_eq!(role.task, 41);
     let first = person_question(&mut world, &role, 100);
@@ -948,7 +1027,15 @@ fn milestone_row(row: forge_top::MilestoneRow) -> Record {
     Record::Forge { row: Box::new(forge_top::Stored::Milestone(row)) }
 }
 
-fn live_milestone_records(world: &World, goal: u64, store: u64, moves: u64, delegate: u64, moving: u64) -> Vec<Record> {
+fn live_milestone_records(
+    world: &World,
+    goal: u64,
+    store: u64,
+    moves: u64,
+    delegate: u64,
+    moving: u64,
+    catch_up: u64,
+) -> Vec<Record> {
     let mut goal = live_task(world, goal).clone();
     goal.spec.words = b"S7 history in task logs".as_slice().into();
     goal.requester = tasks::Party::Task(store);
@@ -969,7 +1056,7 @@ fn live_milestone_records(world: &World, goal: u64, store: u64, moves: u64, dele
     store.last_activity = minute(21, 38);
     let mut moves = milestone_record(world, moves, b"Moves");
     moves.ended_delegates = tasks::Endings { done: 2, failed: 1, cancelled: 0 };
-    moves.delegates = Box::new([moving]);
+    moves.delegates = Box::new([moving, catch_up]);
     moves.last_activity = minute(21, 36);
     let mut moving = live_task(world, moving).clone();
     moving.requester = tasks::Party::Task(moves.number);
@@ -977,7 +1064,23 @@ fn live_milestone_records(world: &World, goal: u64, store: u64, moves: u64, dele
     moving.depth = 1;
     moving.label = 0;
     moving.flags = tasks::Flags::PLAIN;
-    vec![live_record(store), live_record(moves), live_record(goal), live_record(child), live_record(moving)]
+    // A live delegate from the root shares the milestone's tree, not its count.
+    let mut update = live_task(world, catch_up).clone();
+    update.spec.words = b"Catch up the milestone".as_slice().into();
+    update.requester = tasks::Party::Task(moves.number);
+    update.application_delegate = true;
+    update.root = moves.number;
+    update.depth = 1;
+    update.label = 0;
+    update.flags = tasks::Flags::PLAIN;
+    vec![
+        live_record(store),
+        live_record(moves),
+        live_record(goal),
+        live_record(child),
+        live_record(moving),
+        live_record(update),
+    ]
 }
 
 fn owed_red(number: u32, milestone: u64) -> Record {
@@ -1021,10 +1124,11 @@ fn status_names_milestone_goals_and_reports_live_and_recently_ended_milestones()
     let delegate = standing_role(&mut world, 112);
     let moving = standing_role(&mut world, 113);
     let role = standing_role(&mut world, 114);
+    let catch_up = standing_role(&mut world, 115);
     land(&mut world, &requester);
     settle(&mut world);
     drain_api(&mut world);
-    let mut saves = live_milestone_records(&world, requester.task, store, moves, delegate, moving);
+    let mut saves = live_milestone_records(&world, requester.task, store, moves, delegate, moving, catch_up);
     let mut search = ended_milestone(200, b"Search", minute(21, 40), forge_top::MilestoneOutcome::Complete);
     search.last_landing = Some(forge_top::MilestoneLanding { at: minute(21, 40), goal: 198, change: 199 });
     let old = ended_milestone(201, b"Old", minute(19, 59), forge_top::MilestoneOutcome::Complete);
@@ -1034,6 +1138,7 @@ fn status_names_milestone_goals_and_reports_live_and_recently_ended_milestones()
         lede: Box::new([]),
         at: minute(20, 0),
         landed: 0,
+        main: 0,
         findings: None,
     });
     saves.extend([
@@ -1075,6 +1180,8 @@ fn status_names_milestone_goals_and_reports_live_and_recently_ended_milestones()
     }
     world.store.seed(saves.into_boxed_slice(), Box::new([]));
     restart_status_world(&mut world);
+    let totals = super::milestone_branch::totals(&mut world, moves);
+    assert_eq!((totals.done, totals.failed, totals.closed, totals.live), (2, 1, 0, 1));
     // The sitting is two hours after the previous brief.
     world.advance_to(world.env.now.saturating_add(forge_top::SITTING));
     world.env.wall = minute(22, 0);

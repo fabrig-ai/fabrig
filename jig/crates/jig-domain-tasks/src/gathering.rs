@@ -1,6 +1,8 @@
 //! A gathering's concluding word and delegate gate (jig/docs/design/domain/tasks/gatherings.md, 2–4).
 use crate::domain::{Domain, publish, record, refused, task_mut};
-use crate::{Closing, Contract, Ending, Executor, Limits, New, Party, Phase, Refusal, Request, Stage, TaskResult};
+use crate::{
+    Closing, Contract, EndedBy, Ending, Executor, Limits, New, Party, Phase, Refusal, Request, Stage, TaskResult,
+};
 use skein_lib::{Decimal, Env, Queue, ReplyTo, Wall, Writer};
 
 /// The first party to conclude a gathering and the decision's wall time (gatherings.md, 3).
@@ -58,14 +60,24 @@ pub(crate) fn conclude(
     out.push(Request::Done { reply_to: to });
 }
 
+pub(crate) fn ready(row: &crate::TaskRecord) -> bool {
+    row.concluded.is_some()
+        && row.delegates.is_empty()
+        && match row.phase {
+            Phase::Active(_) => true,
+            Phase::Waiting | Phase::Held { .. } | Phase::Closing(_) | Phase::Ended(_) => false,
+        }
+}
+
 pub(crate) fn settle(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
     let Some(row) = record(domain, number) else { return };
-    if !executor(row.executor) || row.concluded.is_none() || !row.delegates.is_empty() {
+    if !executor(row.executor) || !ready(row) {
         return;
     }
-    match row.phase {
-        Phase::Active(_) => {}
-        Phase::Waiting | Phase::Held { .. } | Phase::Closing(_) | Phase::Ended(_) => return,
+    match row.flags.ended_by {
+        EndedBy::Closer(_) => return crate::closer::ask(domain, number, out),
+        EndedBy::Requester => {}
+        EndedBy::Result | EndedBy::Standing => return,
     }
     let done = Decimal::of(u64::from(row.ended_delegates.done));
     let failed = Decimal::of(u64::from(row.ended_delegates.failed));

@@ -57,7 +57,7 @@ pub fn current_text(path: &str) -> Option<&'static str> {
         "schema/sample-v1.schema" => Some(SAMPLE_SCHEMA),
         "schema/scalars-v1.schema" => Some(SCALARS_SCHEMA),
         "schema/secrets-v1.schema" => Some(SECRETS_SCHEMA),
-        "../../examples/ui/view/schema/notes-v1.schema" => Some(skein_ui_example_view_codec::SCHEMA),
+        "../../examples/ui/view-codec/schema/notes-v1.schema" => Some(skein_ui_example_view_codec::SCHEMA),
         _ => None,
     }
 }

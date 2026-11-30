@@ -75,12 +75,12 @@ fn question(world: &mut World, asker: u64, requester: u64) -> u64 {
     *message
 }
 
-fn report_step(world: &mut World, task: u64) {
+fn report_step(world: &mut World, task: u64, read_pending: bool) {
     let waits = [
         core::Reported {
             kind: WaitKind::Step,
             since: AT,
-            bound: core::ReportedBound::At { at: time(2), then: AtBound::GiveUp },
+            bound: core::ReportedBound::At { at: time(4), then: AtBound::GiveUp },
             object: WaitObject::Procedure { step: 2, things: List::with_capacity(0) },
         },
         core::Reported {
@@ -96,9 +96,10 @@ fn report_step(world: &mut World, task: u64) {
             object: WaitObject::Procedure { step: 4, things: List::with_capacity(0) },
         },
     ];
+    let waits = if read_pending { Box::from(waits) } else { Box::from(&waits[1..]) };
     world.send(root::Event::connector_up(
         1,
-        jig::Up::Procedures(jig::procedures::Up::Waits { task, waits: List::from_boxed(Box::new(waits)) }),
+        jig::Up::Procedures(jig::procedures::Up::Waits { task, waits: List::from_boxed(waits) }),
     ));
 }
 
@@ -138,7 +139,7 @@ fn project(seed: u64, rows: u32) -> Project {
     let message = question(&mut world, asker, root.0);
     let procedure = member(&world, tasks::Executor::Procedure { connector: 1, code: 1 }, b"report two kinds");
     let procedure = delegate(&mut world, root, 3, procedure);
-    report_step(&mut world, procedure);
+    report_step(&mut world, procedure, true);
     let mut bounded = agent(&world, b"wait for two dependencies");
     bounded.authority.budget.deadline = Some(time(6));
     bounded.dependencies = Box::new([core::Dependency::Existing(procedure), core::Dependency::Existing(asker)]);
@@ -181,6 +182,9 @@ fn a_projects_waits_order_whole_own_records_by_group_bound_and_task() {
     assert_eq!(order(page.rows.as_slice()), story.expected());
     assert!(page.after.is_none());
     let rows = page.rows.as_slice();
+    assert_eq!(rows[0].position.place, reads::WaitPlace::Overdue { at: time(3) });
+    assert_eq!(rows[1].position.place, reads::WaitPlace::Bounded { at: time(4) });
+    assert_eq!(rows[7].position.place, reads::WaitPlace::Unbounded);
     let overdue = &rows[0].wait;
     assert_eq!(overdue.bound, Bound::At { at: time(3), then: AtBound::Overdue });
     assert_eq!(
@@ -242,7 +246,12 @@ fn a_procedures_report_and_delegate_each_appear_once_at_that_procedure() {
             task: procedure,
             step,
             code: u32::from(code),
-            decision: core::ProcedureStep { batch: Box::new([child]), ..core::ProcedureStep::new(core::StepEnd::Wait) },
+            decision: core::ProcedureStep {
+                ops: Box::new([jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
+                }]),
+                ..core::ProcedureStep::new(core::StepEnd::Wait)
+            },
         }),
     ));
     let [child] = live_row(&world, procedure).delegates.as_ref() else { panic!("one live delegate") };
@@ -281,9 +290,14 @@ fn waits_pages_keep_their_first_wall_and_reject_a_foreign_cursor() {
     let mut after = first.after.take();
     assert_eq!(rows.as_slice(), &story.expected()[..2]);
     assert!(after.is_some());
+    story.world.set_clock(Time::from_nanos(time(4).as_nanos()), time(4));
+    // The procedure gives up its read at the read's bound. The cursor still
+    // has to work even though its last row is no longer live.
+    report_step(&mut story.world, story.procedure, false);
     story.world.set_clock(Time::from_nanos(time(5).as_nanos()), time(5));
     let next = page(&mut story.world, 2, query, after.take());
     assert_eq!(next.now, story.first, "the sign-off crossed its bound between pages");
+    assert_eq!(next.rows.as_slice()[0].position.place, reads::WaitPlace::Bounded { at: time(5) });
     rows.extend(order(next.rows.as_slice()));
     assert!(next.after.is_some());
     for (read, after, query) in [

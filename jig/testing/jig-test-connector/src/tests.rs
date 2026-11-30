@@ -684,7 +684,7 @@ fn a_moved_refusal_makes_the_next_step_name_the_new_revision() {
     drop(run(&mut connector, procedure_event(crate::ProcedureSignal::Activate)));
     let requests = run(
         &mut connector,
-        Event::StepRefused { task: PROCEDURE_TASK, step: AMEND_STEP, why: crate::StepRefusal::Moved { revision: 4 } },
+        Event::StepRefused { task: PROCEDURE_TASK, step: AMEND_STEP, why: crate::StepRejected::Moved { revision: 4 } },
     );
     assert_eq!(
         requests.last(),
@@ -704,7 +704,7 @@ fn a_kept_step_refusal_clears_the_awaited_action_without_advancing_it() {
         Event::StepRefused {
             task: PROCEDURE_TASK,
             step: AMEND_STEP,
-            why: crate::StepRefusal::Kept { pending: Box::new([DELEGATE_TASK]) },
+            why: crate::StepRejected::Kept { pending: Box::new([DELEGATE_TASK]) },
         },
     ));
     assert!(!connector.procedures.get(&PROCEDURE_TASK).expect("live procedure").awaiting);

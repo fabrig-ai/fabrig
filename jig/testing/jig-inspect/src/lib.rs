@@ -9,7 +9,7 @@ mod runs;
 mod tables;
 mod waits;
 
-pub use records::{check_records, records};
+pub use records::{Taking, check_outcomes, check_records, records};
 pub use relations::{HOST_CALLS, PLACEMENTS, host};
 
 use jig_domain_core::Core;

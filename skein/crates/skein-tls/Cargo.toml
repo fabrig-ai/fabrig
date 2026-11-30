@@ -23,4 +23,5 @@ skein-rustls-std.workspace = true
 workspace = true
 
 [dev-dependencies]
+skein-tls-fixtures.workspace = true
 skein-rows.workspace = true

@@ -4,7 +4,7 @@ Provisional, 2026-11-29. The one program that checks the repository's own rules 
 
 ## 1. In one page
 
-- **One program:** fabrig-boundary's test program `repository`, binary id `fabrig-boundary::repository`, checks the real repository whole: fabrig-boundary's own rules, jig's tree checks, temper's client prefix, the journeys tool's committed journeys and QA setups, hearth's decoder sweep inventory, smith's design references, and the guard (sections 2 to 4).
+- **One program:** fabrig-boundary's test program `repository`, binary id `fabrig-boundary::repository`, checks the real repository whole: fabrig-boundary's own rules, jig's tree checks, temper's client prefix, the journeys tool's committed journeys and QA setups, hearth's decoder sweep inventory, smith's design references, GitHub's fact names, and the guard (sections 2 to 4).
 - **Its rules on fixtures:** each check's rule is tested on small fixtures inside the package that owns it, selected as any package's tests are. Only the step reads the real tree.
 - **Where it runs:** with the focused suite, wherever one-process's selection holds fabrig-boundary, so on every gate and every close check that selects packages (section 5).
 - **What it costs:** what these checks cost today, charged to no budget layer and printed on a line of its own in the run's summary (section 5).
@@ -12,7 +12,7 @@ Provisional, 2026-11-29. The one program that checks the repository's own rules 
 
 ## 2. The program
 
-- **Its layout:** `tests/boundary/tests/repository/main.rs` and one module beside it for each family of checks. A family of fabrig-boundary's is named for the file that holds its rule's fixture tests, `tests/boundary/tests/FAMILY.rs`. A family that joined from another package is named for that package: `jig`, `temper`, `journeys`, `hearth`, `smith`. The guard's family is `reads`.
+- **Its layout:** `tests/boundary/tests/repository/main.rs` and one module beside it for each family of checks. A family of fabrig-boundary's is named for the file that holds its rule's fixture tests, `tests/boundary/tests/FAMILY.rs`. A family that joined from another package is named for that package: `jig`, `temper`, `journeys`, `hearth`, `smith`, `github`. The guard's family is `reads`.
 - **Its tests:** each test checks one rule over the real repository, its root the workspace's (`skein_scratch::paths::workspace()`). It keeps the name of the test it was, below its family's module: `outward::no_file_names_the_lab`. A failure is keyed `test fabrig-boundary::repository FAMILY::NAME`, as any test's is. Each test keeps every assertion of the test it was, and reports every breach that test reported.
 - **The rule and the check:** a rule's code lives in its owning package's library, where both its fixture tests and the step can call it. A check of the real tree runs only in the step. A family whose rule has no fixture test today (configuration, the journey walk, the profiles, the lints, the merge list) moves into the step whole and keeps no other test.
 - **What it may read:** the whole repository, since it is the repository's check: the exception of `temper/docs/design/draft/own-files.md`, 2 and 5. The guard counts nothing of fabrig-boundary (section 4).
@@ -30,6 +30,8 @@ Provisional, 2026-11-29. The one program that checks the repository's own rules 
   - `authored_guards_name_design_sections`: every guard of every task manifest under `smith/benchmarks/tasks/` names a design file under `smith/docs/design/` and a numbered heading in it, as smith-bench's check reads a guard (`smith/docs/design/benchmarks/README.md`, section 13). That rule is fabrig-boundary's library's, tested on a scratch tree in fabrig-boundary, beside smith-bench's check command, which applies it for an author. Linking smith-bench into the step would build the harness and the product's local shell in every check that runs the step.
 
   The step depends on smith-protocol-llm, which its journeys tool already builds, and on smith-local-protocol. `.config/gate/read-by-tests.txt` declares `smith/docs/design/**`, so that a change to smith's design runs the step, as `temper/docs/design/testing/qa/setups.md` does.
+
+- **GitHub's fact names:** github-conformance's check that its cases' names (`NAMES` in `skein/tests/forge/github/src/cases.rs`) are, once each, the facts `skein/docs/design/forge/github.md`, section 13, names is the step's `github` module's `github_conformance_names_every_fact_of_forge_github_13`. Its rule, reading the section's names from the document's text and the array of string literals from the source's, lives in fabrig-boundary's library, tested on small texts there; the step reads the real two files. It keeps every assertion of the test it was: the two sets equal, and no name twice. Linking github-conformance into the step would build the hosted fake in every check that runs the step.
 
 ## 4. The guard
 

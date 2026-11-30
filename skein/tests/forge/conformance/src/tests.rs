@@ -3,6 +3,7 @@ use crate::{
     mask::{self, Mask},
     write::{self, Leak, SecretKind, Secrets},
 };
+use skein_forge_conformance::corpus::Corpus;
 use skein_throwaway_forgejo::Exchange;
 #[test]
 fn masking_rewrites_ports_ids_times_and_dates_by_first_appearance() {
@@ -374,16 +375,12 @@ fn unquoted_log_times_keep_fraction_width_offset_and_identity() {
 fn recorded_corpus_has_no_unmasked_uuid_or_log_time() {
     let mut bad_uuids = 0;
     let mut bad_times = 0;
-    let corpus = skein_scratch::paths::package();
-    for group in ["transcripts", "deliveries"] {
-        for case in std::fs::read_dir(corpus.join(group)).expect("corpus group") {
-            let case = case.expect("case").path();
-            if !case.is_dir() {
-                continue;
-            }
-            for name in ["request", "response"] {
-                let bytes = std::fs::read(case.join(name)).expect("capture");
-                let (uuids, times) = unmasked_fields(&bytes);
+    for group in [Corpus::Transcripts, Corpus::Deliveries] {
+        for case in group.cases().expect("corpus group") {
+            let request = group.request(&case).expect("captured request");
+            let response = group.response(&case).expect("captured response");
+            for bytes in [&request, &response] {
+                let (uuids, times) = unmasked_fields(bytes);
                 bad_uuids += uuids;
                 bad_times += times;
             }
@@ -628,8 +625,11 @@ fn forgejo_repo_search_facts_reject_refused_reads() {
 
 #[test]
 fn recorded_admin_scope_grants_and_refusals_hold() {
-    let out = skein_scratch::paths::package();
-    for fact in crate::admin_scopes::facts(&out).expect("recorded scope cases") {
+    let facts = crate::admin_scopes::facts_from(|name| {
+        let bytes = Corpus::Transcripts.response(name)?;
+        crate::facts::parse_case(&bytes)
+    });
+    for fact in facts.expect("recorded scope cases") {
         assert_eq!(fact.outcome, crate::facts::Outcome::Holds, "{}", fact.name);
     }
 }

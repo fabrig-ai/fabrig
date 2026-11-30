@@ -11,7 +11,7 @@ real costs of each step.
 
 ## 2. The local mirror
 
-- **The pin,** in `testing/mirror`: a snapshot timestamp (the canonical
+- **The pin,** in `testing/hearth-test-mirror/mirror`, the mirror kit's own directory, which its readers reach through the kit's API (`README.md`, 2.9): a snapshot timestamp (the canonical
   one snapshot.debian.org gives), the suite, components and
   architecture, and the requests of the test repository's targets:
   `test-min` (the `apt` variant with no package of its own: the test
@@ -37,7 +37,11 @@ real costs of each step.
   (`README.md`, 3.2). The pin's first timestamp is the canonical one
   snapshot.debian.org gives for the time the pin is made; a bump is a
   commit.
-- **Fetched once, online,** by a script: indexes only at M1, then the
+- **The kept universe,** beside the pin: the cut of the pinned `main`
+  index that the recorded resolve cases take their stanzas from
+  (`README.md`, 3.2), written by the conformance tier with recording on
+  (`tool-fakes.md`, 5), and committed with the pin it was cut from.
+- **Fetched once, online,** by the `fetch` script beside the pin: indexes only at M1, then the
   closure's .debs through hearth's own fetch step [M2], into a cache
   directory named by the mirror digest, outside the repository, each
   file checked as any fetch is (`InRelease`, then SHA-256). A run whose

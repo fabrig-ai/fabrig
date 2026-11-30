@@ -1,6 +1,6 @@
 use jig_domain_tasks::{
     self as tasks, Accepted, Active, Cancel, Class, Contract, End, Ending, Event, Executor, Funder, Hold, JobSpec, Key,
-    MessageKind, Numbers, Party, Phase, ProcedureDecision, ProcedureEnd, Refusal, Release, ResultKind, Stage, Stored,
+    MessageKind, Numbers, Party, Phase, ProcedureDecision, Refusal, Release, ResultKind, Stage, StepEnd, Stored,
     TaskResult, Word,
 };
 use jig_tasks_world::{LIMITS, PERSON_PARTY, Reply, World, task};
@@ -51,11 +51,7 @@ fn procedure() -> World {
 fn with_job() -> World {
     let mut world = procedure();
     assert_eq!(
-        step(
-            &mut world,
-            1,
-            ProcedureDecision { batch: Box::new([job(&[])]), ..ProcedureDecision::new(ProcedureEnd::Wait) }
-        ),
+        step(&mut world, 1, ProcedureDecision { batch: Box::new([job(&[])]), ..ProcedureDecision::new(StepEnd::Wait) }),
         Reply::Made(vec![JOB])
     );
     world
@@ -82,7 +78,7 @@ fn a_procedures_job_is_due_once_its_dependency_is_done_and_ends_with_its_result(
             1,
             ProcedureDecision {
                 batch: Box::new([dependency, job(&[DEPENDENCY])]),
-                ..ProcedureDecision::new(ProcedureEnd::Wait)
+                ..ProcedureDecision::new(StepEnd::Wait)
             }
         ),
         Reply::Made(vec![DEPENDENCY, JOB])
@@ -99,7 +95,7 @@ fn a_procedures_job_is_due_once_its_dependency_is_done_and_ends_with_its_result(
     assert!(world.activations.contains(&JOB));
     assert_eq!(world.contexts[&JOB].executor, Executor::Job { kind: 7 });
     // Consume the agent's result so the job's result supplies the next wake.
-    assert_eq!(step(&mut world, 2, ProcedureDecision::new(ProcedureEnd::Wait)), Reply::Done);
+    assert_eq!(step(&mut world, 2, ProcedureDecision::new(StepEnd::Wait)), Reply::Done);
     assert_eq!(world.record(PROCEDURE).phase, Phase::Active(Active::Idle));
     world.claim_budget(JOB, 2, 0);
     assert_eq!(world.record(JOB).numbers.reserved, 0);
@@ -231,7 +227,7 @@ fn words_questions_and_amendments_to_a_job_are_refused_as_its_executor() {
                     eligible: true,
                 },
             })]),
-            ..ProcedureDecision::new(ProcedureEnd::Wait)
+            ..ProcedureDecision::new(StepEnd::Wait)
         };
         refused(step(&mut world, 2, decision), Refusal::Executor);
         assert_eq!(world.record(JOB), &before);
@@ -252,7 +248,7 @@ fn words_questions_and_amendments_to_a_job_are_refused_as_its_executor() {
                         stop_run: false,
                         amendment: Box::new(change),
                     }]),
-                    ..ProcedureDecision::new(ProcedureEnd::Wait)
+                    ..ProcedureDecision::new(StepEnd::Wait)
                 },
             ),
             Refusal::Executor,
@@ -298,7 +294,7 @@ fn a_cancel_ends_a_running_job_at_once_even_with_a_grace() {
                     grace: Some(Duration::from_secs(5)),
                     message: Some(10)
                 }]),
-                ..ProcedureDecision::new(ProcedureEnd::Wait)
+                ..ProcedureDecision::new(StepEnd::Wait)
             }
         ),
         Reply::Done
@@ -321,7 +317,7 @@ fn a_cancel_ends_a_running_job_at_once_even_with_a_grace() {
             1,
             ProcedureDecision {
                 batch: Box::new([dependency, job(&[DEPENDENCY])]),
-                ..ProcedureDecision::new(ProcedureEnd::Wait)
+                ..ProcedureDecision::new(StepEnd::Wait)
             }
         ),
         Reply::Made(vec![DEPENDENCY, JOB])

@@ -9,14 +9,15 @@ use skein_lib::{List, Map, Queue, Wall};
 #[derive(Debug, Hash)]
 pub(super) struct Wait {
     pub(super) since: Wall,
-    recorded: bool,
+    through: Wall,
+}
+
+pub(crate) fn since(d: &Domain, task: u64) -> Option<Wall> {
+    Some(d.change_connections.as_ref()?.get(&task)?.since)
 }
 
 pub(super) fn contains(d: &Domain, task: u64) -> bool {
-    match &d.change_connections {
-        Some(waiting) => waiting.contains_key(&task),
-        None => false,
-    }
+    since(d, task).is_some()
 }
 
 pub(super) fn take(d: &mut Domain, task: u64) -> Option<Wait> {
@@ -72,10 +73,13 @@ pub(super) fn wait(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue
     if d.repositories.contains_key(&repository) {
         super::outage::not_connected(d, env, forge);
     }
-    let recorded = super::outage::since(d, forge).is_some();
+    let start = match super::outage::since(d, forge) {
+        Some((_, start)) => start,
+        None => env.wall,
+    };
     let waiting = d.change_connections.as_mut().expect("active connection waits");
     if !waiting.contains_key(&task) {
-        waiting.insert(task, Wait { since: env.wall, recorded }).expect("one connection wait per bounded change");
+        waiting.insert(task, Wait { since: start, through: start }).expect("one connection wait per bounded change");
     }
     crate::waits::changed(d, task);
     d.change_due.remove(&task);
@@ -92,12 +96,14 @@ pub(super) fn wait(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue
     );
 }
 
-pub(super) fn recorded(d: &mut Domain, task: u64) {
-    if let Some(waiting) = &mut d.change_connections
-        && let Some(start) = waiting.get_mut(&task)
-    {
-        start.recorded = true;
-    }
+/// Account for the forge outage and any uncounted connection wait before it.
+/// A parked change still waits for Connected after this outage ends.
+pub(super) fn through_outage(d: &mut Domain, task: u64, start: Wall, end: Wall) -> Wall {
+    let Some(waiting) = &mut d.change_connections else { return start };
+    let Some(wait) = waiting.get_mut(&task) else { return start };
+    let from = wait.through.min(start);
+    wait.through = end;
+    from
 }
 
 pub(super) fn connected(d: &mut Domain, env: &Env<Limits>, forge: u16, out: &mut Queue<Request>) {
@@ -111,16 +117,12 @@ pub(super) fn connected(d: &mut Domain, env: &Env<Limits>, forge: u16, out: &mut
         }
     }
     for task in waiting.into_boxed() {
-        let start = take(d, task);
+        let wait = take(d, task).expect("collected connection wait");
         let row = d.changes.get(&task).expect("waiting change");
         if row.frozen() {
             continue;
         }
-        if let Some(wait) = start
-            && !wait.recorded
-        {
-            super::resume_change_after_outage(d, env, task, wait.since, out);
-        }
+        super::resume_change_after_outage(d, env, task, wait.through, out);
         branch_due(d, task);
         d.procedure_wakes.insert(task, true).expect("one wake per bounded change");
     }

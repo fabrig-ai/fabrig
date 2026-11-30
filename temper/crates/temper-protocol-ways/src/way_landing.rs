@@ -1,11 +1,22 @@
 //! Landing values shared by recipes, defaults and work texts (temper/docs/design/protocol/way-file.md, 4 and 6–7).
 use crate::way_names::Place;
 use crate::way_toml::{File, line, member};
-use crate::{Approval, Freshness, Into, Landing, Questions};
+use crate::{Approval, CatchUp, Freshness, Into, Landing, Questions};
 use alloc::boxed::Box;
 use skein_lib::{List, Set, bytes};
 use skein_toml::{Table, Value};
 use temper_protocol_reaches::well_formed;
+
+pub(crate) fn catch_up(file: &mut File, raw: Value) -> Option<CatchUp> {
+    match file.string(raw) {
+        Some(b"when-needed") => Some(CatchUp::WhenNeeded),
+        Some(b"after-each-landing") => Some(CatchUp::AfterEachLanding),
+        Some(_) | None => {
+            file.bad(raw, b"catch_up", b"`when-needed` or `after-each-landing`");
+            None
+        }
+    }
+}
 
 pub(crate) fn landing(file: &mut File, value: Value, key: &[u8]) -> Option<Landing> {
     let table = file.table(value, key, b"a table of landing requirements")?;

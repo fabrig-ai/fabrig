@@ -3,6 +3,7 @@
 //! and failure retirement (temper/docs/design/domain/forge/change/repairs-releases.md, 1).
 use super::{Decision, Domain, Env, Limits, Work, forge, forge_change, tasks};
 use alloc::boxed::Box;
+use jig_domain_contract::ops::Op;
 
 pub(super) fn refusal(domain: &Domain, context: &tasks::RunContext) -> Option<&'static [u8]> {
     let mut request = None;
@@ -73,26 +74,23 @@ fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     if **was == step && row.delegate_status == forge_change::Status::Failed { Some(child) } else { None }
 }
 
-pub(super) fn retire_on_hold(domain: &mut Domain, task: u64) -> Option<jig_domain_core::StepCancel> {
+pub(super) fn retire_on_hold(domain: &mut Domain, task: u64) -> Option<Op> {
     let child = failed_delegate(domain, task)?;
     domain.work.push(Work::Forge(forge::Event::RetireFailedClose { task, child }));
     let row = domain.engine.core().tasks.task(child)?;
     if let tasks::Phase::Held { why: tasks::Hold::Failures(_), .. } = row.phase {
-        Some(jig_domain_core::StepCancel {
-            task: child,
-            reason: Box::from(b"its change holds on its failure".as_slice()),
-            grace: None,
-        })
+        Some(Op::Cancel { task: child, reason: Box::from(b"its change holds on its failure".as_slice()), grace: None })
     } else {
         None
     }
 }
 
-pub(super) fn cancel(domain: &mut Domain, task: u64, part: jig_domain_core::StepCancel) {
+pub(super) fn cancel(domain: &mut Domain, task: u64, part: Op) {
+    let Op::Cancel { task: target, reason, grace } = part else { unreachable!("retire cancels its failed delegate") };
     domain.work.push(Work::Tasks(tasks::Event::Cancel {
         reply_to: super::super::internal(u64::MAX),
         by: tasks::Party::Task(task),
-        operation: tasks::Cancel { task: part.task, reason: part.reason, grace: part.grace, message: None },
+        operation: tasks::Cancel { task: target, reason, grace, message: None },
     }));
 }
 
@@ -103,11 +101,7 @@ pub(super) fn retire_on_release(domain: &mut Domain, env: &Env<Limits>, decision
         cancel(
             domain,
             task,
-            jig_domain_core::StepCancel {
-                task: child,
-                reason: Box::from(b"its change was released".as_slice()),
-                grace: None,
-            },
+            Op::Cancel { task: child, reason: Box::from(b"its change was released".as_slice()), grace: None },
         );
     }
     super::super::forge_event(domain, env, decision, forge::Event::RetireFailedClose { task, child });

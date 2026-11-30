@@ -168,42 +168,47 @@ pair = "fuzzy"
 package = "skein-forge"
 filter = "all()"
 
-# llm world archives.rs: archive(scenario, request.json).
+# llm world archives.rs: reads the captured request wrapper.
 [[fixture]]
-paths = ["skein/crates/skein-llm/src/anthropic/fixtures/*/request.json"]
+paths = ["skein/tests/llm/tests/fixtures/anthropic/*/request.json"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm-world"
 filter = "binary(=suite) & test(/historical_messages_captures/)"
 
-# skein-llm/src/derive/tests.rs; llm world derive.rs: capture/captured_head.
+# skein-llm/src/derive/tests.rs embeds its own copies of the response heads.
 [[fixture]]
 paths = ["skein/crates/skein-llm/src/anthropic/fixtures/*/response.headers"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm"
 filter = "kind(lib)"
+
+# llm world derive.rs: captured_head.
+[[fixture]]
+paths = ["skein/tests/llm/tests/fixtures/anthropic/*/response.headers"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm-world"
 filter = "binary(=suite) & test(/archived_heads_fit_with_headroom/)"
 
-# llm world archives.rs: archive(); derive.rs: capture().
+# llm world archives.rs and derive.rs replay the captured stream.
 [[fixture]]
-paths = ["skein/crates/skein-llm/src/anthropic/fixtures/*/response.sse"]
+paths = ["skein/tests/llm/tests/fixtures/anthropic/*/response.sse"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm-world"
 filter = "binary(=suite) & (test(/historical_messages_captures/) | test(/archived_heads_fit_with_headroom/))"
 
-# Capture provenance and recorder metadata for the archived Anthropic responses.
+# The archive's provenance and the step copies' pointer to it.
 [[fixture]]
 paths = [
+    "skein/tests/llm/tests/fixtures/anthropic/README.md",
+    "skein/tests/llm/tests/fixtures/anthropic/*/meta.json",
     "skein/crates/skein-llm/src/anthropic/fixtures/README.md",
-    "skein/crates/skein-llm/src/anthropic/fixtures/*/meta.json",
 ]
 disposition = "provenance"
-reason = "Capture provenance and recorder metadata for the archived Anthropic responses."
+reason = "Capture provenance and recorder metadata for the archived Anthropic responses, and the step copies' pointer to them."
 
 # src/tests.rs: test_key(); tests/documents.rs reads discovery/key-set goldens.
 [[fixture]]
@@ -252,12 +257,12 @@ filter = "all()"
 # tls-world pki::Chain selects the alternate chains.
 [[fixture]]
 paths = [
-    "skein/tests/tls/fixtures/big.der",
-    "skein/tests/tls/fixtures/ca.der",
-    "skein/tests/tls/fixtures/client.der",
-    "skein/tests/tls/fixtures/self.der",
+    "skein/testing/skein-tls-fixtures/fixtures/big.der",
+    "skein/testing/skein-tls-fixtures/fixtures/ca.der",
+    "skein/testing/skein-tls-fixtures/fixtures/client.der",
+    "skein/testing/skein-tls-fixtures/fixtures/self.der",
 ]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-tls-world"
@@ -270,8 +275,8 @@ filter = "all()"
 # tls-world pki::Chain::Untrusted; temper-forge-setup-shell suite/fetch.rs passes pki::OTHER to
 # the refusal table.
 [[fixture]]
-paths = ["skein/tests/tls/fixtures/other.der"]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+paths = ["skein/testing/skein-tls-fixtures/fixtures/other.der"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-tls-world"
@@ -285,17 +290,17 @@ pair = "default"
 package = "temper-forge-setup-shell"
 filter = "binary(=suite) & test(=fetch::local_tls_fetch)"
 
-# skein-tls tests::fixture; tls-world pki::{ROOT,INTERMEDIATE,LEAF,KEY,roots,client,server};
+# skein-tls step tests; tls-world pki::{ROOT,INTERMEDIATE,LEAF,KEY,roots,client,server};
 # fake-peers transport::{ROOT,native::config}; their world, shell and application callers.
 # Package/profile supersets keep shared callers covered.
 [[fixture]]
 paths = [
-    "skein/tests/tls/fixtures/root.der",
-    "skein/tests/tls/fixtures/intermediate.der",
-    "skein/tests/tls/fixtures/leaf.der",
-    "skein/tests/tls/fixtures/leaf.key",
+    "skein/testing/skein-tls-fixtures/fixtures/root.der",
+    "skein/testing/skein-tls-fixtures/fixtures/intermediate.der",
+    "skein/testing/skein-tls-fixtures/fixtures/leaf.der",
+    "skein/testing/skein-tls-fixtures/fixtures/leaf.key",
 ]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "github-conformance"
@@ -543,8 +548,8 @@ filter = "all()"
 
 # src/tests/rs256.rs calls tests::fixture() for RSA size refusals.
 [[fixture]]
-paths = ["skein/tests/tls/fixtures/rsa-*.der"]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+paths = ["skein/testing/skein-tls-fixtures/fixtures/rsa-*.der"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-tls"

@@ -85,7 +85,16 @@ pub(crate) fn landed(d: &mut Domain, at: Wall, task: u64, out: &mut Queue<Reques
     if change.base != repository.landing {
         return;
     }
-    let (Some(milestone), Some(goal)) = (change.milestone, change.goal) else { return };
+    let Some(milestone) = change.milestone else { return };
+    let goal = match change.goal {
+        Some(goal) => goal,
+        // Only the land step on the milestone's own held branch has no goal
+        // and sets last_landing. Its close and catch-ups land into the branch.
+        None => match super::domain::change_branch_hold(d, change) {
+            Some((holder, _)) if holder == milestone => milestone,
+            Some(_) | None => return,
+        },
+    };
     let Some(row) = d.milestones.get_mut(&milestone) else { return };
     if let Some(previous) = &row.last_landing
         && previous.at >= at

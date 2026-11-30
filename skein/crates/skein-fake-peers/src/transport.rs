@@ -12,8 +12,8 @@ mod plaintext;
 pub(crate) use plaintext::Wire;
 
 /// The DER root signing the peers' fixed chain for `skein.test` and `127.0.0.1`.
-/// Trust it only in tests: its key is in the tree.
-pub const ROOT: &[u8] = include_bytes!("../../../tests/tls/fixtures/root.der");
+/// Trust it only in tests: the server's key is in the tree.
+pub use skein_tls_fixtures::ROOT;
 
 /// Transport selected by a world; TLS presents Skein's fixed test certificates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -282,7 +282,7 @@ pub fn person_fact_to_domain(record: temper_client_protocol_wire::v1::PersonFact
 
 #[must_use]
 pub fn away_row_to_domain(record: temper_client_protocol_wire::v1::AwayRow) -> crate::forge::away::AwayRow {
-    let temper_client_protocol_wire::v1::AwayRow { project: field_000000, since: field_000001, until: field_000002, landed: field_000003, off: field_000004 } = record;
+    let temper_client_protocol_wire::v1::AwayRow { project: field_000000, since: field_000001, until: field_000002, landed: field_000003, off: field_000004, main: field_000005 } = record;
     crate::forge::away::AwayRow {
         project: field_000000,
         since: skein_codec::convert::wall_to_domain(field_000001),
@@ -300,7 +300,8 @@ pub fn away_row_to_domain(record: temper_client_protocol_wire::v1::AwayRow) -> c
                 Some(converted)
             }
             None => None,
-        }
+        },
+        main: field_000005
     }
 }
 

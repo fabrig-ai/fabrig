@@ -135,7 +135,9 @@ fn create(world: &mut World, making: Making) -> u64 {
                     step,
                     code: u32::from(code),
                     decision: contract::procedures::ProcedureStep {
-                        batch: Box::new([delegate]),
+                        ops: Box::new([jig_domain_contract::ops::Op::Create {
+                            batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
+                        }]),
                         ..contract::procedures::ProcedureStep::new(contract::procedures::StepEnd::Wait)
                     },
                 }),

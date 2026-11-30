@@ -1,6 +1,7 @@
 # updates: status
 
-2026-11-27. Where the tree's code lags or departs from [updates.md](updates.md).
+2026-11-29. Where the tree's code lags or departs from [updates.md](updates.md).
+
 
 
 - **Not yet:**

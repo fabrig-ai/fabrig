@@ -1,0 +1,165 @@
+//! The nested-path fault shared by both .temper/ judgements (temper/docs/design/protocol/way-file.md, 9).
+use crate::{Domain, Repository};
+use alloc::boxed::Box;
+use jig_domain_core_vocabulary::ProjectCharter;
+use skein_forge::api;
+use skein_lib::{Decimal, List, bytes, len_u64};
+use temper_engine_domain_ways::{self as ways, Inputs, NESTED_STOPS, Start, candidate_start, stop_count};
+use temper_protocol_temper_dir::{Fault, Holding, Into, MethodFile, Reading, Verdict, read_way, read_ways_toml};
+
+pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading) -> Verdict {
+    let home = super::home(d, provider);
+    let deployment = d.deployment_charters();
+    let Some(defaults) = reading.method_file(ways::work::offers::WAYS_TOML) else {
+        return reading.judge(home, deployment);
+    };
+    let Ok(defaults) = read_ways_toml(defaults) else {
+        return reading.judge(home, deployment);
+    };
+    let repository = d.repository(provider).expect("the reader reads an adopted repository");
+    let files = reading.method_files();
+    let mut charters = None;
+    let mut inputs = None;
+    let mut faults = List::uncapped();
+    for file in &files {
+        let Some(name) = file.path.strip_prefix(b".temper/ways/") else { continue };
+        let Some(name) = name.strip_suffix(b".toml") else { continue };
+        let Ok(way) = read_way(name, &file.bytes) else { continue };
+        if !has_nested(&way) {
+            continue;
+        }
+        if charters.is_none() {
+            charters = Some(project_charters(&files));
+        }
+        let charters = charters.as_deref().expect("tree charters read once");
+        let Some(start) = candidate_start(&way, &defaults, deployment.reviewer.as_ref(), charters) else { continue };
+        if inputs.is_none() {
+            inputs = Some(floor(d, repository));
+        }
+        let inputs = inputs.as_mut().expect("project floor gathered once");
+        inputs.start = Start::Way(Box::new(start));
+        let count = stop_count(inputs);
+        if count > NESTED_STOPS
+            && let Start::Way(start) = &inputs.start
+        {
+            for recipe in start.nested_recipes() {
+                faults.push(path_fault(&file.path, recipe, count)).expect("one fault per nested recipe");
+            }
+        }
+    }
+    reading.judge_with_way_faults(home, deployment, faults.as_slice())
+}
+
+fn has_nested(way: &temper_protocol_temper_dir::Way) -> bool {
+    for recipe in &way.tasks {
+        if recipe.holds == Some(Holding::Branch) && recipe.into == Some(Into::Parent) {
+            return true;
+        }
+    }
+    false
+}
+
+#[expect(clippy::disallowed_methods, reason = "the shared project charter parser takes UTF-8 text")]
+fn project_charters(files: &[MethodFile]) -> Box<[ProjectCharter]> {
+    let mut charters = List::uncapped();
+    for file in files {
+        let Some(name) = file.path.strip_prefix(b".temper/charters/") else { continue };
+        let Some(name) = name.strip_suffix(b".md") else { continue };
+        if let Ok(text) = core::str::from_utf8(&file.bytes)
+            && let Ok(charter) = temper_protocol_temper_dir::read_project_charter(name, text)
+        {
+            charters.push(charter).expect("one charter per read file");
+        }
+    }
+    charters.into_boxed()
+}
+
+fn floor(d: &Domain, repository: &Repository) -> Inputs {
+    let project = repository.project;
+    let charters = d.charters();
+    Inputs {
+        branch: repository.landing.clone(),
+        repository: Some(d.path_repository(repository, false)),
+        rules: d.landing_rules(project),
+        sets: d.project_classes(project).sets,
+        start: Start::Chat,
+        producer: charters.change,
+        reviewer: charters.review,
+        by: d.landing_way(project),
+        merge_job: d.merge_job(project).is_some(),
+        // Neither the reader's role nor the agents' card text changes which stops are drawn.
+        roles: Box::default(),
+        agents: Box::default(),
+    }
+}
+
+fn path_fault(path: &[u8], recipe: &[u8], count: usize) -> Fault {
+    Fault {
+        path: path.into(),
+        line: 0,
+        why: bytes::concat(&[
+            b"`",
+            recipe,
+            b"`'s path into its parent's branch takes ",
+            Decimal::of(len_u64(count)).as_bytes(),
+            b" stops; a nested path holds at most ",
+            Decimal::of(len_u64(NESTED_STOPS)).as_bytes(),
+        ]),
+    }
+}
+
+impl Domain {
+    /// The repository floor of a work's path (temper/docs/design/domain/forge/change/branch-path.md, 1).
+    #[must_use]
+    pub fn path_repository(&self, repository: &Repository, other: bool) -> ways::Repository {
+        let mut workflows = List::uncapped();
+        let checks = self.repository_gates(repository.project, repository.provider);
+        for workflow in &repository.workflows {
+            let mut dispatched = false;
+            if let Some(checks) = checks {
+                for gate in &checks.gates {
+                    dispatched |= workflow == &gate.workflow;
+                }
+                for tier in &checks.tiers {
+                    dispatched |= workflow == &tier.workflow;
+                }
+            }
+            if !dispatched {
+                workflows.push(workflow.clone()).expect("repository workflows");
+            }
+        }
+        let mut gates = List::uncapped();
+        let mut tiers = List::uncapped();
+        if let Some(checks) = checks {
+            for gate in &checks.gates {
+                gates.push(gate.name.clone()).expect("configured test gates");
+            }
+            for tier in &checks.tiers {
+                if other && tier.follows == crate::Follows::Landing {
+                    continue;
+                }
+                tiers
+                    .push(ways::Tier {
+                        name: tier.name.clone(),
+                        follows: tier.follows.clone(),
+                        description: tier.description.clone(),
+                    })
+                    .expect("configured tiers");
+            }
+        }
+        ways::Repository {
+            host: repository.host.clone(),
+            owner: repository.owner.clone(),
+            name: repository.name.clone(),
+            ci: repository.ci,
+            checks: repository.checks.clone(),
+            contexts: match &repository.protection {
+                crate::Protection::Rule(rule) => rule.contexts.clone(),
+                crate::Protection::Unknown | crate::Protection::Absent => Box::default(),
+            },
+            workflows: workflows.into_boxed(),
+            gates: gates.into_boxed(),
+            tiers: tiers.into_boxed(),
+        }
+    }
+}

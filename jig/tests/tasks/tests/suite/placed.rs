@@ -399,7 +399,7 @@ fn idle_procedures() -> World {
             task: number,
             step: WAITING_STEP,
             read: None,
-            decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+            decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
         });
     }
     w

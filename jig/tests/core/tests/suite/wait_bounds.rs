@@ -9,7 +9,8 @@ use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks::{self as tasks, Active, Hold, HoldSource, Phase};
 use jig_test_domain as root;
-use skein_lib::{Duration, ReplyTo, Time, Token, Wall};
+use skein_lib::{Duration, Env, ReplyTo, Time, Token, Wall};
+use skein_world::inspect::Moment;
 
 const T: Wall = Wall::from_nanos(1_795_500_420_000_000_000); // 2026-11-24T06:07Z
 const HOUR: u64 = 3600;
@@ -104,7 +105,8 @@ fn news_since(world: &World, task: u64) -> Wall {
 
 #[test]
 fn a_periodic_timer_loop_is_held_once() {
-    let mut world = run_with_deadline(17240, Some(plus(T, 72 * HOUR)));
+    let seed = 17240;
+    let mut world = run_with_deadline(seed, Some(plus(T, 72 * HOUR)));
     let task = plain(&mut world);
     subscribe_timer(&mut world, task, 3, plus(T, 5 * HOUR), Some(Duration::from_secs(5 * HOUR)));
     mark_park(&mut world, task, T);
@@ -121,7 +123,20 @@ fn a_periodic_timer_loop_is_held_once() {
     let bound = plus(T, NEWS);
     fire_at(&mut world, before(bound));
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
-    fire_at(&mut world, bound);
+    // Sample a forward wall correction without advancing elapsed time or firing the bound alarm.
+    let (now, _) = world.clocks();
+    let wall = plus(bound, 1);
+    world.set_clock(now, wall);
+    let env = Env { now, wall, limits: world.env().limits.core };
+    assert!(core::step(world.domain.core_mut(), &env, core::Event::EffectDeadline).is_empty());
+    let moment = Moment { seed, at: now, iteration: world.iterations() };
+    let finding = jig_inspect::records(world.domain.core(), moment, wall).expect_err("untaken news bound");
+    assert!(finding.contains(&format!("jig task {task}: news ")), "{finding}");
+    assert!(finding.contains(&format!("passed its bound {} ns without taking hold", bound.as_nanos())), "{finding}");
+
+    world.fire_due(now, wall);
+    let moment = Moment { iteration: world.iterations(), ..moment };
+    assert_eq!(jig_inspect::records(world.domain.core(), moment, wall), Ok(()));
     let words = "Waited 24 h for news since 2026-11-24T06:07Z, through 4 timer wakes with no news: subscriptions 3, a timer at 2026-11-25T07:07Z.";
     assert_eq!(held(&world, task, Hold::Waited), words);
     let revision = live_row(&world, task).revisions.hold;

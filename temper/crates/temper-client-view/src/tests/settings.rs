@@ -530,7 +530,7 @@ const SWITCHES: [(&str, &str, &str); 3] = [
         "A chat keeps a document beside it, in docs/design/draft/, that a goal can start from.",
         "On",
     ),
-    ("Goals", "Bigger work from a draft: a plan, tasks, landing.", "Shown"),
+    ("Goals", "Bigger work, from a request or a draft: a plan, tasks, landing.", "Shown"),
     ("Changes", "The landing queue, as Work's filter.", "Shown"),
 ];
 const QUESTIONS: &str = "Questions a goal can answer from its plan";
@@ -1113,7 +1113,7 @@ fn away_settings(row: Option<w::AwayRow>) -> (d::Domain, Token) {
     (root, watch)
 }
 fn away_row(until: Option<u64>, off: Option<u64>) -> w::AwayRow {
-    w::AwayRow { project: f::PROJECT, since: 0, until, landed: 0, off }
+    w::AwayRow { project: f::PROJECT, since: 0, until, landed: 0, off, main: 0 }
 }
 fn away_deliver(root: &mut d::Domain, watch: Token, row: Option<w::AwayRow>) {
     let mut rows = List::with_capacity(1);

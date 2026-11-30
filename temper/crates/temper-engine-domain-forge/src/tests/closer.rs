@@ -374,6 +374,7 @@ fn with_plan_hold(ownership: DotGoal) -> Domain {
                 writer: None,
                 design_writers: Box::new([]),
                 beside: None,
+                caught_up: None,
                 dot_goal: ownership,
                 drift: None,
             }),

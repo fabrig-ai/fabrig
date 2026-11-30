@@ -124,7 +124,7 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
         task: LATCH,
         step: 1,
         read: None,
-        decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Result(tasks::TaskResult::Report {
+        decision: tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Report {
             words: b"Ready together".as_slice().into(),
         })),
     }));

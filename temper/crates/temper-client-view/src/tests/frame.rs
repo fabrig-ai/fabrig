@@ -1858,8 +1858,11 @@ fn goals_opens_in_its_projects_frame() {
             assert!(fixtures::find(view.tree(), Role::Paragraph, "Second · Work".as_bytes()).is_some());
             assert!(fixtures::find(view.tree(), Role::Navigation, b"Work's filters").is_some());
             assert!(
-                skein_lib::bytes::find(&fixtures::main_text(view.tree()), b"A goal turns a draft into landed work.")
-                    .is_some()
+                skein_lib::bytes::find(
+                    &fixtures::main_text(view.tree()),
+                    b"A goal turns a request or a draft into landed work."
+                )
+                .is_some()
             );
             assert_eq!(fixtures::styles(view.tree(), Role::Heading { level: 1 }).len(), usize::from(browser));
             for node in view.tree().nodes() {
@@ -1981,8 +1984,11 @@ fn goals_opens_in_its_projects_frame() {
             assert_rail(&view, b"Shop");
             assert!(fixtures::find(view.tree(), Role::Paragraph, "Shop · Work".as_bytes()).is_some());
             assert!(
-                skein_lib::bytes::find(&fixtures::main_text(view.tree()), b"A goal turns a draft into landed work.")
-                    .is_some()
+                skein_lib::bytes::find(
+                    &fixtures::main_text(view.tree()),
+                    b"A goal turns a request or a draft into landed work."
+                )
+                .is_some()
             );
         }
     }

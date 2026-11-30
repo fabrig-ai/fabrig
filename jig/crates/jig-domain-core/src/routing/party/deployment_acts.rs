@@ -37,6 +37,22 @@ pub(crate) fn start(
             ))));
             return crate::routing::application_routes::first(crate::routing::application_routes::number(carried), out);
         }
+        Actor::Procedure { task, step } => {
+            // A procedure must use its envelope, even from its own connector.
+            let mut out = Queue::uncapped();
+            if let Some(row) = core.tasks.task(*task)
+                && let tasks::Executor::Procedure { connector, .. } = row.executor
+                && source == Some(connector)
+            {
+                out = crate::routing::effect::procedure::refused(
+                    core,
+                    *task,
+                    *step,
+                    contract::ops::Why::Refusal(people::Refusal::NotOffered),
+                );
+            }
+            return crate::routing::application_routes::first(crate::routing::application_routes::number(carried), out);
+        }
         Actor::Run { .. } => {
             // A connector cannot give the core a run act or answer to a host reply.
             return crate::routing::application_routes::first(

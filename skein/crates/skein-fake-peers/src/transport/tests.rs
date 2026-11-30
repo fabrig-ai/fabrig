@@ -10,6 +10,7 @@ use skein_lib::stream::{Down, OutputDown, OutputOutcome, OutputUp, Read, Up};
 use skein_lib::{Queue, Token};
 
 use super::{Limits, Transport, Wire, config};
+use crate::transport::ROOT;
 
 fn limits() -> Limits {
     Limits {
@@ -38,9 +39,7 @@ struct Pair {
 impl Pair {
     fn new() -> Self {
         let mut roots = RootCertStore::empty();
-        roots
-            .add(CertificateDer::from(include_bytes!("../../../../tests/tls/fixtures/root.der").as_slice()))
-            .expect("fixed root");
+        roots.add(CertificateDer::from(ROOT)).expect("fixed root");
         let mut server = config().as_ref().clone();
         // Both directions exercise a full 16 KiB record, independent of the
         // hosted peer's usual fragment preference; its buffer caps are unchanged.

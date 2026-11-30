@@ -758,7 +758,7 @@ pub enum Phase {
 /// a circle of waits, or the waits at a bound (client/domain/objects.md, 5; domain/tasks/lifecycle-holds.md, 1, and domain/tasks/holds.md, 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum HoldSource {
-    /// Why preparation or activation failed past its allowance, only on `Hold::Failures`.
+    /// Why preparation or activation failed, or a closer failed or could not be made.
     Preparation {
         words: Box<[u8]>,
     },

@@ -564,10 +564,12 @@ fn no_longer_tracked_closes_the_inbox_and_goal_reads() {
     }
 }
 #[test]
-fn draft_of_reads_a_lines_start_alone() {
+fn draft_of_reads_the_first_lines_by_their_starts() {
     let path = b"docs/design/draft/away-mode.md";
     assert_eq!(
-        goal::draft_of(b"Away\nDraft: docs/design/draft/away-mode.md\nChat: T4"),
+        goal::draft_of(
+            b"Away\nDraft: docs/design/draft/away-mode.md\nChat: T4\n\n# A draft's body\nDraft: other.md\nChat: T9"
+        ),
         (Some(Box::from(path.as_slice())), Some(4))
     );
     for words in [b"It says Draft: wrong\nA Chat: T4".as_slice(), b" Draft: wrong\n Chat: T4", b"Neither"] {

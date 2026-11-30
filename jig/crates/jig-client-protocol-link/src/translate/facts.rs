@@ -19,6 +19,7 @@ use chips::{
 };
 #[expect(unused_imports, reason = "The facts root keeps its translation names reachable.")]
 pub(crate) use chips::{chip_phase, closing_stage};
+pub use holds::decode_hold_category;
 pub(crate) use holds::{chip_hold, failure_class, retry_notice, retry_notice_to_domain};
 use holds::{held_runtime_fields, hold_reason_fields};
 pub(crate) use parties::{party, person_address, person_wait, recipient, requester};

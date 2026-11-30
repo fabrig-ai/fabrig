@@ -1,4 +1,5 @@
-//! Home's facts, watches and entry look (temper/docs/design/client/pages/README.md, Home).
+//! Home's facts, watches and entry look (temper/docs/design/client/pages/home.md, 1.1;
+//! temper/docs/design/client/pages/home-decisions.md, 1, On Home).
 use super::{Request, welcome};
 use crate::pages::{Root, Routing};
 use crate::{forge, owner::Owner};
@@ -412,6 +413,19 @@ pub enum CopyState {
     In,
     Failed { words: Box<[u8]> },
 }
+pub(super) fn landed_since(document: &w::ProjectStatus) -> u64 {
+    document.main.saturating_sub(document.seen_main)
+}
+
+pub(super) fn fresh_brief(document: &w::ProjectStatus) -> Option<&w::StatusBrief> {
+    let brief = document.brief.as_ref()?;
+    let written_since = match document.previous {
+        Some(previous) => brief.at > previous,
+        None => false,
+    };
+    if brief.main > document.seen_main || written_since { Some(brief) } else { None }
+}
+
 impl Facts {
     #[must_use]
     pub fn parts_facts(&self) -> super::parts::HomeFacts {
@@ -432,11 +446,11 @@ impl Facts {
         }
     }
 
-    /// Changes landed since the previous sitting, zero until status is shown.
+    /// Pieces of work landed since the previous sitting, zero until status is shown.
     #[must_use]
     pub fn landed_since(&self) -> u64 {
         match &self.status {
-            Status::Shown(document) => document.landed.saturating_sub(document.seen),
+            Status::Shown(document) => landed_since(document),
             Status::Unknown => 0,
         }
     }
@@ -444,18 +458,7 @@ impl Facts {
     #[must_use]
     pub fn brief(&self) -> Option<&w::StatusBrief> {
         match &self.status {
-            Status::Shown(document) => match &document.brief {
-                Some(brief)
-                    if brief.landed > document.seen
-                        || match &document.previous {
-                            Some(previous) => brief.at > *previous,
-                            None => false,
-                        } =>
-                {
-                    Some(brief)
-                }
-                Some(_) | None => None,
-            },
+            Status::Shown(document) => fresh_brief(document),
             Status::Unknown => None,
         }
     }
@@ -469,11 +472,11 @@ impl Facts {
         }
     }
 
-    /// The latest landing, when the project has landed anything.
+    /// The latest landing into main, when the project has landed work there.
     #[must_use]
     pub fn last_landed(&self) -> Option<Wall> {
         match &self.status {
-            Status::Shown(document) if document.landed > 0 => match &document.last_landed {
+            Status::Shown(document) if document.main > 0 => match &document.last_main {
                 Some(at) => Some(Wall::from_nanos(*at)),
                 None => None,
             },
@@ -565,7 +568,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
             if recent {
                 let landed = match home {
                     Some(home) => match &home.document {
-                        Some(status) => Some(status.landed.saturating_sub(row.landed)),
+                        Some(status) => Some(status.main.saturating_sub(row.main)),
                         None => None,
                     },
                     None => None,

@@ -1,5 +1,5 @@
 //! The waits of a change (temper/docs/design/domain/forge/waits.md, 4).
-use crate::domain::{first_in_queue, outage, read_session};
+use crate::domain::{connection_wait, first_in_queue, outage, read_session};
 use crate::{ChangeRow, Domain, Limits, room};
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_lib::{Duration, Env, List, Map, Wall};
@@ -98,7 +98,17 @@ fn waited(d: &Domain, env: &Env<Limits>, row: &ChangeRow) -> Option<Reported> {
         return Some(at(phase, things, since, d.fresh_change_bound(row, since), AtBound::Hold));
     }
     let wait = own_wait(d, env, row, phase)?;
-    if let ReportedBound::At { .. } = wait.bound {
+    if let ReportedBound::At { then, .. } = wait.bound {
+        if wait.kind == WaitKind::Step
+            && then == AtBound::Hold
+            && let Some(local) = connection_wait::since(d, row.task)
+        {
+            let start = match outage::since(d, forge) {
+                Some((_, start)) => start.min(local),
+                None => local,
+            };
+            return Some(outage::behind_since(forge, phase, wait.since.max(start)));
+        }
         return outage::behind(d, forge, phase, wait.since).or(Some(wait));
     }
     Some(wait)
@@ -222,6 +232,13 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
     if let State::Queued { .. } = row.change.state {
         let first = first_in_queue(d, row, env.wall, &env.limits);
         return behind(phase, since, if first == Some(row.task) { None } else { first });
+    }
+    if let State::Ready { .. } = row.change.state
+        && row.asks.is_empty()
+        && row.pending.is_none()
+        && let Some(landing) = d.landing_of(row.task)
+    {
+        return behind(phase, since, Some(landing));
     }
     if crate::landing::waiting(d, row) {
         if let Some(landing) = d.train_holder(row.repository, &row.base) {

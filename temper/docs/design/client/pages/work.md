@@ -367,11 +367,12 @@
     counting as answered with none, so that a row's state, its wait's
     words and its milestone's group are whole when first drawn
     (`../../draft/page-round-trips.md`, section 6); before, the
-    heading's line is held as Work's is (*Its head*). Then "A goal turns a draft
-    into landed work, its own way: W.", W the project's ways in order, lower
-    case, joined by ", " (*Ways,* below).
+    heading's line is held as Work's is (*Its head*). Then "A goal turns a request
+    or a draft into landed work, its own way: W.", W the project's ways in order, lower
+    case, joined by ", " (*Ways,* below); with no ways named, "A goal turns a
+    request or a draft into landed work."
   - **Its filters:** "All", "Needs you", "Under way", "Ended", the chosen one
-    pressed; at the section head's right, the `.link` "Start one from a draft",
+    pressed; at the section head's right, the `.link` "Start one",
     opening `goal.md`, 3's sheet with no draft, while the project has a tracked
     template. Under them, the rows, or, once its lists have answered (*Its intro*), "None.";
     "Needs you" is state needs,

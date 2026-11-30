@@ -1,0 +1,151 @@
+//! The application's own delegate in a work (jig/docs/design/domain/tasks/recipes.md, 4).
+use jig_core_world::fixtures::{CONNECTOR, PROJECT, live_row, member};
+use jig_core_world::world::{Setup, World};
+use jig_domain_contract as jig;
+use jig_domain_core as core;
+use jig_domain_tasks as tasks;
+use jig_test_domain as root;
+use skein_lib::{ReplyTo, Token};
+
+const CODE: u32 = 1;
+const PROCEDURE: tasks::Executor = tasks::Executor::Procedure { connector: CONNECTOR, code: CODE };
+const AGENT: tasks::Executor = tasks::Executor::Agent { charter: 1 };
+const START: &[u8] = b"start";
+
+fn work(world: &mut World) -> u64 {
+    let seed = world.domain.core_mut().repair_seed(PROJECT).expect("project funds a work");
+    let number = seed.number();
+    let agent = member(world, AGENT, b"start a work");
+    let recipes = tasks::Recipes {
+        name: b"sample".as_slice().into(),
+        source: b"application source".as_slice().into(),
+        revision: 1,
+        parameters: Box::new([]),
+        recipes: Box::new([tasks::Recipe {
+            name: START.into(),
+            template: tasks::RecipeTemplate {
+                executor: tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)),
+                contract: agent.contract.clone(),
+                flags: agent.flags,
+                label: agent.label,
+                shallower: 1,
+                budget: tasks::TemplateBudget::Given,
+                deadline: tasks::TemplateDeadline::Given,
+                tracked: None,
+                grace: None,
+                llm: None,
+                resources: Box::new([]),
+                wake: agent.wake,
+            },
+            delegates: Box::new([]),
+            gathers: None,
+            parameters: Box::new([]),
+        }]),
+    };
+    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Make {
+        reads_project: false,
+        maker: None,
+        places: Box::new([]),
+        creator: tasks::Party::Deployment { project: PROJECT },
+        reply_to: ReplyTo::new(Token::new(number)),
+        batch: Box::new([tasks::New {
+            recipe: Some(START.into()),
+            recipes: Some(Box::new(recipes)),
+            symbols: Box::new([]),
+            charter: None,
+            charter_scope: agent.charter_scope,
+            number,
+            project: PROJECT,
+            executor: AGENT,
+            spec: agent.spec,
+            contract: agent.contract,
+            numbers: tasks::Numbers { budget: seed.budget, spent: 0, spent_below: 0, reserved: 0 },
+            authority: seed.authority,
+            funder: seed.funder,
+            deadline: agent.deadline,
+            label: agent.label,
+            flags: agent.flags,
+            llm: None,
+            dependencies: Box::new([]),
+            holdings: Box::new([]),
+            wake: agent.wake.expect("fixture wake"),
+            recurring: None,
+            tracked: None,
+        }]),
+    })));
+    assert_eq!(live_row(world, number).work, number);
+    number
+}
+
+fn delegate(world: &mut World, key: core::CallKey, child: core::Delegate) -> &core::CallPart {
+    world.send(world.run_act(
+        key,
+        ReplyTo::new(Token::new(9_000 + u64::from(key.completion))),
+        jig::ops::Op::Create { batch: jig::ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
+    &world.answers.last().expect("the run's delegation answered").2
+}
+
+#[test]
+fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
+    let seed = 1905;
+    let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
+    let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
+    world.hold_procedures = true;
+    let parent = work(&mut world);
+    let mut key = world.call_key(1);
+    assert_eq!(key.task, parent, "the work's agent is running");
+
+    for (executor, asked, why) in [
+        (AGENT, None, "a task without a recipe must be a leaf"),
+        (PROCEDURE, None, "a task without a recipe must be a leaf"),
+        (PROCEDURE, Some(START), "no such edge"),
+    ] {
+        let mut child = member(&world, executor, b"a run asks for room to delegate");
+        child.recipe = asked.map(Box::from);
+        child.authority.budget.spend = 1;
+        let core::CallPart::DelegationRefused(problem) = delegate(&mut world, key, child) else {
+            panic!("the run's delegate must pass its recipe check");
+        };
+        assert!(problem.words().ends_with(why.as_bytes()), "{problem:?}");
+        key.completion += 1;
+    }
+    let mut leaf = member(&world, PROCEDURE, b"a run's leaf");
+    leaf.authority.budget.spend = 1;
+    leaf.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    let core::CallPart::Delegated(leaves) = delegate(&mut world, key, leaf) else { panic!("the run can make a leaf") };
+    let leaf = leaves[0].task;
+    let row = live_row(&world, leaf);
+    assert_eq!((row.work, row.recipe.as_deref(), row.application_delegate), (parent, None, false));
+
+    let seed = world.domain.core_mut().repair_seed(PROJECT).expect("task number for the application's delegate");
+    let number = seed.number();
+    let context = world.domain.core().tasks.delegation(parent).expect("work root's delegation context");
+    let child = member(&world, PROCEDURE, b"the application's own delegate");
+    let make = seed.delegate(parent, &context, CONNECTOR, CODE, child.spec, child.contract).expect("a funded delegate");
+    let limits = world.env().limits.core;
+    assert_eq!(world.domain.core().check_make(&limits, &make), Ok(()));
+    let make = world.domain.core_mut().bind_seeded_goal(make);
+    world.send(root::Event::Core(core::Event::Tasks(make)));
+    let row = live_row(&world, number);
+    assert_eq!((row.work, row.recipe.as_deref(), row.application_delegate), (parent, None, true));
+    assert_eq!(row.executor, PROCEDURE);
+    assert_eq!(row.authority.delegation.depth + 1, context.authority.delegation.depth);
+    assert_eq!(row.authority.delegation.kinds, context.authority.delegation.kinds);
+
+    let mut child = member(&world, AGENT, b"a procedure's own child");
+    child.authority.budget.spend = 1;
+    let (step, connector, code, _) = *world.procedure_inputs.last().expect("the application's procedure is due");
+    let decision = core::ProcedureStep {
+        ops: Box::new([jig::ops::Op::Create { batch: jig::ops::Batch::Tasks(Box::new([child])) }]),
+        ..core::ProcedureStep::new(core::StepEnd::Wait)
+    };
+    world.send(root::Event::connector_up(
+        connector,
+        jig::Up::Procedures(jig::procedures::Up::Step { task: number, step, code: u32::from(code), decision }),
+    ));
+    let [child] = *live_row(&world, number).delegates else { panic!("the procedure made its own child") };
+    let row = live_row(&world, child);
+    assert_eq!((row.work, row.recipe.as_deref()), (parent, None));
+}

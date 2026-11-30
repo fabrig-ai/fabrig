@@ -522,6 +522,7 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         recipe: None,
         recipe_counts: Box::new([]),
         concluded: None,
+        application_delegate: false,
         talk: None,
         activation_open,
         session: match session {
@@ -703,6 +704,7 @@ pub fn task_record(
         talk,
         concluded: concluded(source.concluded),
         work: work_stamp(source, limits)?,
+        application_delegate: source.application_delegate,
     })
 }
 
@@ -710,6 +712,7 @@ pub fn read_task_record(source: wire::TaskRecord, limits: &wire::Limits) -> Resu
     let mut record = read_before_talk(source.record, limits)?;
     restore_work(&mut record, source.work);
     record.concluded = read_concluded(source.concluded);
+    record.application_delegate = source.application_delegate;
     record.talk = match source.talk {
         Some(talk) => Some(mapped::talk_to_domain(talk)),
         None => None,
@@ -746,6 +749,7 @@ pub fn live_hot(
         recipe: _,
         recipe_counts: _,
         concluded: concluding,
+        application_delegate,
         talk,
         session,
         activation_open,
@@ -951,6 +955,7 @@ pub fn live_hot(
     Ok(wire::LiveHot {
         work: work_stamp(source, limits)?,
         concluded: concluded(*concluding),
+        application_delegate: *application_delegate,
         talk: match *talk {
             Some(talk) => Some(mapped::talk_to_record(&talk)),
             None => None,
@@ -1028,6 +1033,7 @@ pub fn read_live(
     let wire::LiveHot {
         work,
         concluded,
+        application_delegate,
         activation_open,
         session,
         closer,
@@ -1146,7 +1152,7 @@ pub fn read_live(
         words_woken,
         held_since,
     };
-    let mut row = read_task_record(wire::TaskRecord { record, talk, concluded, work }, limits)?;
+    let mut row = read_task_record(wire::TaskRecord { record, talk, concluded, work, application_delegate }, limits)?;
     row.parked_result = match parked_result {
         Some(result) => Some(super::task_result_to_domain(result, &Context::new(limits, None))?),
         None => None,

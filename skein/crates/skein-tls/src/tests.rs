@@ -19,6 +19,7 @@ use rustls::RootCertStore;
 use rustls::pki_types::{Der, TrustAnchor};
 use skein_lib::stream::{Down, Read, Up};
 use skein_lib::{Env, Queue, Time, Wall};
+use skein_tls_fixtures::{INTERMEDIATE, KEY, LEAF, ROOT};
 
 use crate::client::{self, Client, Error, Event, Limits, Request};
 use crate::{Config, Name};
@@ -29,12 +30,6 @@ pub(crate) const LIMITS: Limits = Limits { read: 16, send: 16, records: client::
 /// 2030-01-01, within every fixture certificate's validity.
 pub(crate) const VALID: Wall = Wall::from_nanos(1_893_456_000 * 1_000_000_000);
 pub(crate) const WITHDRAW: Down = Down::Demand { read: Read::Nothing, room: 0 };
-
-/// A certificate or key in tests/tls/fixtures, read from disk.
-pub(crate) fn fixture(name: &str) -> Vec<u8> {
-    let path = std::path::PathBuf::from("../../tests/tls/fixtures").join(name);
-    std::fs::read(path).expect("fixture bytes")
-}
 
 /// What a failure tells the side above.
 pub(crate) fn failed(error: Error) -> Vec<Event> {
@@ -47,11 +42,10 @@ pub(crate) fn native_peer() -> (Config, rustls::server::UnbufferedServerConnecti
     use rustls::crypto::ring;
     use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
     let mut roots = RootCertStore::empty();
-    roots.add(CertificateDer::from(fixture("root.der"))).expect("fixture root");
+    roots.add(CertificateDer::from(ROOT)).expect("fixture root");
     let config = Config::new(roots, &[]).expect("client roots");
-    let certificates =
-        Vec::from([CertificateDer::from(fixture("leaf.der")), CertificateDer::from(fixture("intermediate.der"))]);
-    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(fixture("leaf.key")));
+    let certificates = Vec::from([CertificateDer::from(LEAF), CertificateDer::from(INTERMEDIATE)]);
+    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(KEY));
     let server = rustls::server::ServerConfig::builder_with_details(
         Arc::new(ring::default_provider()),
         config.at(VALID).time_provider.clone(),

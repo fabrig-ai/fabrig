@@ -2,7 +2,7 @@
 use super::{
     GatherRead, Pending, Stage, ask, decide, observe_tip, policy, read_failed, repository, step, wait_for_record,
 };
-use crate::domain::temper_dir::{covered, fault_words, guards, home, no_method};
+use crate::domain::temper_dir::{covered, fault_words, guards, judge_tree, no_method};
 use crate::{Domain, LandingRow, Limits, Request, TemperDirEvidence};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read};
@@ -287,7 +287,7 @@ fn read_tree(
     }
     // As in the change's own check, a tree known not to hold a method passes.
     let words = if method {
-        let verdict = reading.judge(home(d, repo), d.deployment_charters());
+        let verdict = judge_tree(d, repo, reading);
         if verdict.faults.is_empty() {
             None
         } else {

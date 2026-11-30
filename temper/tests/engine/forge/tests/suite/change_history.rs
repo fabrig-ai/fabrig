@@ -505,9 +505,16 @@ fn after_landing_records_red_then_cleared_and_timeout_uncleared() {
         let mut world = queued();
         let merge = merged(&mut world);
         verification(&mut world, merge, None, false);
-        step(&mut world, 40);
+        let waiting = step(&mut world, 40);
         if timeout {
-            world.run_for(7201);
+            let change::Decision::Wait { until: Some(until) } = waiting else {
+                panic!("verification must arm its timeout: {waiting:?}");
+            };
+            let change::State::Landed { since, .. } = world.change(TASK).change.state else {
+                panic!("waiting for verification");
+            };
+            assert_eq!(until.as_nanos() - since.as_nanos(), 7200 * 1_000_000_000);
+            world.run_until_wall(until);
         } else {
             verification(&mut world, merge, Some(tiers::Blame::Owns(tiers::Failures::Many)), false);
             step(&mut world, 41);

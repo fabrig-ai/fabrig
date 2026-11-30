@@ -101,7 +101,7 @@ fn amendment(person: u64) -> people::Amendment {
 enum Refusal {
     Person(people::Refusal),
     Task(tasks::Problem),
-    Step(core::StepRefusal),
+    Step(jig_domain_contract::ops::Refused),
     Compound { at: u32, why: people::Refusal },
     Unexpected(String),
 }
@@ -275,7 +275,9 @@ fn procedure(world: &mut World, person: u64) -> Option<Refusal> {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
-                batch: Box::new([member]),
+                ops: Box::new([jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([member])),
+                }]),
                 ..core::ProcedureStep::new(core::StepEnd::Wait)
             },
         }),
@@ -409,10 +411,13 @@ fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep {
-                amendments: Box::new([core::StepAmendment {
+                ops: Box::new([jig_domain_contract::ops::Op::Amend {
                     task: PROCEDURE_DELEGATE,
                     revision: live_row(world, PROCEDURE_DELEGATE).revisions.spec,
-                    amendment,
+                    change: jig_domain_contract::ops::Amending::Tasks {
+                        amendment: Box::new(amendment),
+                        keep_parameters: false,
+                    },
                 }]),
                 ..core::ProcedureStep::new(core::StepEnd::Wait)
             },
@@ -420,9 +425,10 @@ fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
     ));
     match answer {
         Ok(_) => None,
-        Err(core::TaskAmendDenied::Refused { task, why }) => {
-            Some(Refusal::Step(core::StepRefusal::Refused(tasks::Problem::new(Some(task), why))))
-        }
+        Err(core::TaskAmendDenied::Refused { task, why }) => Some(Refusal::Step(jig_domain_contract::ops::Refused {
+            at: None,
+            why: jig_domain_contract::ops::Why::Problem(tasks::Problem::new(Some(task), why)),
+        })),
         Err(core::TaskAmendDenied::Denied(answer)) => Some(Refusal::Unexpected(format!("{answer:?}"))),
     }
 }
@@ -743,10 +749,13 @@ fn a_person_named_from_outside_is_held_or_refused_and_the_start_links() {
             arm: Arm::Procedure,
             input: procedure,
             task: PROCEDURE_DELEGATE,
-            refusal: Some(Refusal::Step(core::StepRefusal::Refused(tasks::Problem::new(
-                Some(DELEGATE),
-                tasks::Refusal::Unknown,
-            )))),
+            refusal: Some(Refusal::Step(jig_domain_contract::ops::Refused {
+                at: None,
+                why: jig_domain_contract::ops::Why::Problem(tasks::Problem::new(
+                    Some(DELEGATE),
+                    tasks::Refusal::Unknown,
+                )),
+            })),
             field: NamedLink::Executor,
         },
         Route {
@@ -818,10 +827,13 @@ fn a_person_named_from_outside_is_held_or_refused_and_the_start_links() {
             arm: Arm::ProcedurePerson,
             input: procedure_amend,
             task: PROCEDURE_DELEGATE,
-            refusal: Some(Refusal::Step(core::StepRefusal::Refused(tasks::Problem::new(
-                Some(PROCEDURE_DELEGATE),
-                tasks::Refusal::Unknown,
-            )))),
+            refusal: Some(Refusal::Step(jig_domain_contract::ops::Refused {
+                at: None,
+                why: jig_domain_contract::ops::Why::Problem(tasks::Problem::new(
+                    Some(PROCEDURE_DELEGATE),
+                    tasks::Refusal::Unknown,
+                )),
+            })),
             field: NamedLink::Executor,
         },
         Route {

@@ -255,6 +255,7 @@ fn erasures(writes: &mut Queue<Request>, groups: &mut Queue<Box<[Key]>>, out: &m
     outputs(writes, groups, out, false);
 }
 
+#[expect(clippy::too_many_lines, reason = "release orders saved rows and forwards the other forge requests")]
 fn outputs(
     writes: &mut Queue<Request>,
     groups: &mut Queue<Box<[Key]>>,
@@ -309,10 +310,12 @@ fn outputs(
             | Request::Reachable { .. }
             | Request::CarriedUnused { .. }
             | Request::EraseCarried { .. }
-            | Request::MilestoneMarked { .. }
+            | Request::PartMarked { .. }
             | Request::Waits { .. }
             | Request::Marked { .. }
             | Request::FullTableFact { .. }
+            | Request::CatchUpLanding { .. }
+            | Request::CatchUpMade { .. }
             | Request::MarkedForges
             | Request::ApplicationPart { .. }
             | Request::ApplicationDone { .. }

@@ -8,7 +8,7 @@ pub use temper_engine_domain_forge_vocabulary::status::*;
 
 mod words;
 
-pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, out: &mut Queue<Request>) {
+pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_main: bool, out: &mut Queue<Request>) {
     let Some(adopted) = d.repositories.get(&repository) else { return };
     let project = adopted.project;
     if !d.project_facts.contains_key(&project) && d.project_facts.len() == d.project_facts.capacity() {
@@ -16,10 +16,14 @@ pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, out: &mu
     }
     let mut row = match d.project_facts.remove(&project) {
         Some(row) => row,
-        None => ProjectFacts { project, landed: 0, last_landed: now },
+        None => ProjectFacts { project, landed: 0, last_landed: now, main: 0, last_main: Wall::EPOCH },
     };
     row.landed = row.landed.checked_add(1).expect("project landing count fits u64");
     row.last_landed = now;
+    if counts_main {
+        row.main = row.main.checked_add(1).expect("project main landing count fits u64");
+        row.last_main = now;
+    }
     out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
     d.project_facts.insert(project, row).expect("project facts room checked");
@@ -39,9 +43,9 @@ pub(crate) fn looked(
         d.connect.answer(request, token, Answered::Looked(LookedAnswer::TooLarge), out);
         return;
     }
-    let landed = match d.project_facts.get(&project) {
-        Some(row) => row.landed,
-        None => 0,
+    let (landed, main) = match d.project_facts.get(&project) {
+        Some(row) => (row.landed, row.main),
+        None => (0, 0),
     };
     let now = env.wall;
     let mut sitting = false;
@@ -53,13 +57,24 @@ pub(crate) fn looked(
                 sitting = true;
                 row.previous = Some(row.latest);
                 row.seen = row.next_seen;
+                row.seen_main = row.next_seen_main;
             }
             row
         }
-        None => Looked { party, project, previous: None, latest: now, seen: landed, next_seen: landed },
+        None => Looked {
+            party,
+            project,
+            previous: None,
+            latest: now,
+            seen: landed,
+            next_seen: landed,
+            seen_main: main,
+            next_seen_main: main,
+        },
     };
     row.latest = now;
     row.next_seen = landed;
+    row.next_seen_main = main;
     out.push(Request::Save { record: Stored::Looked(row.clone()), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
     d.looked.insert(key, row).expect("looked room checked");
@@ -114,19 +129,26 @@ impl Domain {
             queued: 0,
             red: false,
             branch: Box::default(),
+            main: 0,
+            last_main: None,
+            seen_main: 0,
         };
         if let Some(row) = self.project_facts.get(&project) {
             view.landed = row.landed;
             view.last_landed = if row.landed == 0 { None } else { Some(row.last_landed) };
+            view.main = row.main;
+            view.last_main = if row.main == 0 { None } else { Some(row.last_main) };
         }
         if let Some(row) = self.person_briefs.get(&(party, project)) {
             view.brief.clone_from(&row.brief);
             view.unpaid = row.unpaid.is_some();
         }
         view.seen = view.landed;
+        view.seen_main = view.main;
         if let Some(row) = self.looked.get(&(party, project)) {
             view.previous = row.previous;
             view.seen = row.seen;
+            view.seen_main = row.seen_main;
         }
         let changes = self.changes_view(project, now, limits)?;
         view.queued = changes.more;
@@ -162,7 +184,7 @@ fn ask_run(d: &mut Domain, env: &Env<Limits>, party: u64, project: u32, out: &mu
         if mark.is_none() || d.project_facts.len() == d.project_facts.capacity() {
             return;
         }
-        let row = ProjectFacts { project, landed: 0, last_landed: env.wall };
+        let row = ProjectFacts { project, landed: 0, last_landed: env.wall, main: 0, last_main: Wall::EPOCH };
         out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
         out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
         d.project_facts.insert(project, row).expect("project facts room checked");
@@ -180,14 +202,14 @@ fn ask_run(d: &mut Domain, env: &Env<Limits>, party: u64, project: u32, out: &mu
         unpaid: None,
     });
     let covered = match &row.brief {
-        Some(brief) => brief.landed,
+        Some(brief) => brief.main,
         None => 0,
     };
     let previous = match &row.brief {
         Some(brief) => brief.findings,
         None => None,
     };
-    let fresh = facts.landed > covered;
+    let fresh = facts.main > covered;
     let changed = mark != previous;
     if !fresh && !changed {
         return;
@@ -207,7 +229,8 @@ fn ask_run(d: &mut Domain, env: &Env<Limits>, party: u64, project: u32, out: &mu
         None => Wall::EPOCH,
     };
     let (words, signers) = words::specification(d, facts, row.brief.as_ref(), since, env.wall);
-    row.running = Some(StatusRunning { task: None, landed: facts.landed, since: env.wall, findings: mark });
+    row.running =
+        Some(StatusRunning { task: None, landed: facts.landed, since: env.wall, findings: mark, main: facts.main });
     save(&row, out);
     d.person_briefs.insert(key, row).expect("person brief room checked");
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
@@ -243,6 +266,7 @@ pub(crate) fn heard(d: &mut Domain, now: Wall, task: u64, report: Option<Box<[u8
                     at: now,
                     landed: running.landed,
                     findings: running.findings,
+                    main: running.main,
                 });
             }
         }

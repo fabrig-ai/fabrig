@@ -72,11 +72,7 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
         resources::Ask::Unname { task } => decide(d, env, Event::Unnamed { task }, out),
         resources::Ask::Hold { task, resource, entry } => {
             if let Some(name) = crate::routing::forge_name(resource.connector, &resource, env.limits.name_bytes) {
-                let from = match d.hold(&name) {
-                    Some(row) if row.task != task => Some(row.task),
-                    Some(_) | None => None,
-                };
-                super::hold(d, env, entry, task, name, from, out);
+                take(d, env, entry, task, name, None, out);
             }
         }
         resources::Ask::Left { .. } | resources::Ask::Forget { .. } => {}
@@ -90,6 +86,22 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
             unreachable!("refusals use the root's admission flights and task holds")
         }
     }
+}
+
+pub(super) fn take(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    entry: u64,
+    task: u64,
+    name: crate::Name,
+    base: Option<crate::GoalBase>,
+    out: &mut Queue<Request>,
+) {
+    let from = match d.hold(&name) {
+        Some(row) if row.task != task => Some(row.task),
+        Some(_) | None => None,
+    };
+    super::hold(d, env, (entry, task, name, from), base, out);
 }
 
 fn effect(d: &mut Domain, env: &Env<Limits>, ask: effects::Ask, out: &mut Queue<Request>) {

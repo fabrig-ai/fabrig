@@ -2,7 +2,7 @@
 use crate::domain::{Domain, publish, record, task_mut};
 use crate::{Active, Class, EndedBy, Hold, Limits, Party, Phase, Request, Was};
 use alloc::boxed::Box;
-use skein_lib::{Env, Queue};
+use skein_lib::{Decimal, Env, Queue, Writer};
 
 /// Fixed words for the task's own closer (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 pub const CLOSER_WORDS: &[u8] = b"Close your requester: nothing more will come.";
@@ -67,32 +67,50 @@ pub(crate) fn named(row: &crate::TaskRecord) -> bool {
     }
 }
 
+impl Domain {
+    /// A request for a closer may be stale by the time its number is allocated.
+    #[must_use]
+    pub fn closer_due(&self, task: u64) -> bool {
+        let Some(row) = record(self, task) else { return false };
+        named(row)
+            && row.closer.is_none()
+            && if crate::gathering::executor(row.executor) {
+                crate::gathering::ready(row)
+            } else {
+                crate::run::nothing_awaited(self, row)
+            }
+    }
+}
+
 pub(crate) fn ask(domain: &Domain, task: u64, out: &mut Queue<Request>) {
-    let Some(row) = record(domain, task) else { return };
-    if named(row) && row.closer.is_none() && crate::run::nothing_awaited(domain, row) {
+    if domain.closer_due(task) {
         out.push(Request::CloserDue { task });
     }
 }
 
 pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, task: u64, number: u64, out: &mut Queue<Request>) {
-    let Some(row) = record(domain, task) else { return };
-    if row.closer.is_some() || !crate::run::nothing_awaited(domain, row) {
+    if !domain.closer_due(task) {
         return;
     }
+    let row = record(domain, task).expect("due closer has a live requester");
     let closer = match row.flags.ended_by {
         EndedBy::Closer(closer) => closer,
         EndedBy::Result | EndedBy::Requester | EndedBy::Standing => return,
     };
     let Some(spend) = crate::funders::available(row.numbers) else {
-        refused(domain, env, task, Hold::Budget, out);
+        refused(domain, env, task, Hold::Budget, b"funding", out);
         return;
     };
-    if spend == 0 || row.made.saturating_sub(1) >= row.authority.delegation.tasks {
-        refused(domain, env, task, Hold::Budget, out);
+    if spend == 0 {
+        refused(domain, env, task, Hold::Budget, b"funding", out);
+        return;
+    }
+    if row.made.saturating_sub(1) >= row.authority.delegation.tasks {
+        refused(domain, env, task, Hold::Budget, b"delegation allotment", out);
         return;
     }
     if row.authority.delegation.depth == 0 {
-        refused(domain, env, task, Hold::Failures(Class::Permanent), out);
+        refused(domain, env, task, Hold::Failures(Class::Permanent), b"depth", out);
         return;
     }
     let mut authority = row.authority.clone();
@@ -134,18 +152,38 @@ pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, task: u64, number: u6
         crate::batch::check(domain, &env.limits, Party::Task(task), &batch, false, &[], crate::RecipeOrigin::Procedure)
     {
         let why = if problem.why == crate::Refusal::Funding { Hold::Budget } else { Hold::Failures(Class::Permanent) };
-        refused(domain, env, task, why, out);
+        refused(domain, env, task, why, &problem.why.words(), out);
         return;
     }
     task_mut(domain, task).expect("closer's requester live").record.closer = Some(number);
-    let _made = crate::domain::make_admitted(domain, env, Party::Task(task), batch, &[], out);
+    let _made = crate::domain::make_admitted(
+        domain,
+        env,
+        Party::Task(task),
+        crate::MakeOrigin::Ordinary(None),
+        batch,
+        &[],
+        out,
+    );
     publish(domain, env, task, out);
 }
 
-fn refused(domain: &mut Domain, env: &Env<Limits>, task: u64, why: Hold, out: &mut Queue<Request>) {
+fn refused(domain: &mut Domain, env: &Env<Limits>, task: u64, why: Hold, reason: &[u8], out: &mut Queue<Request>) {
+    let gathering = crate::gathering::executor(record(domain, task).expect("closer's requester live").executor);
+    let source = if gathering { Some(Box::new(explain(b"Closer making refused: ", reason, b""))) } else { None };
     task_mut(domain, task).expect("closer's requester live").record.phase =
-        Phase::Held { was: Was::Active(Active::Due), why, source: None };
+        Phase::Held { was: Was::Active(Active::Due), why, source };
     publish(domain, env, task, out);
+}
+
+fn explain(first: &[u8], middle: &[u8], last: &[u8]) -> crate::HoldSource {
+    let length = first.len().saturating_add(middle.len()).saturating_add(last.len());
+    assert!(length <= skein_lib::length::usize_of(crate::REASON_BYTES), "bounded closer explanation");
+    let mut words = Writer::new(length);
+    for part in [first, middle, last] {
+        words.put(part).expect("measured closer explanation");
+    }
+    crate::HoldSource::Preparation { words: words.finish() }
 }
 
 /// A parked finish awaits the cancellation it ordered, not another run to judge it.
@@ -179,6 +217,10 @@ pub(crate) fn ended(
         Phase::Closing(_) | Phase::Held { was: Was::Closing(_), .. } | Phase::Ended(_) => return,
         Phase::Waiting | Phase::Active(_) | Phase::Held { was: Was::Waiting | Was::Active(_), .. } => {}
     }
+    if crate::gathering::executor(row.executor) {
+        row.phase = gathering_end(row, closer, ending, &env.limits);
+        return;
+    }
     let attempt = crate::run::run_attempt(&row.phase);
     match ending {
         crate::Ending::Done(result) => {
@@ -209,6 +251,23 @@ pub(crate) fn ended(
             }
         }
         crate::Ending::Cancelled { .. } => {}
+    }
+}
+
+fn gathering_end(row: &crate::TaskRecord, closer: u64, ending: &crate::Ending, limits: &Limits) -> Phase {
+    let (why, words): (Hold, &[u8]) = match ending {
+        crate::Ending::Done(result) if crate::run::valid_result(&row.contract, result, limits) => {
+            return Phase::Closing(crate::Closing { stage: crate::Stage::Delegates, ending: ending.clone() });
+        }
+        crate::Ending::Done(_) => (Hold::Failures(Class::Invalid), b" returned a result outside the contract"),
+        crate::Ending::Failed { .. } => (Hold::Failures(Class::Permanent), b" failed"),
+        crate::Ending::Cancelled { .. } => (Hold::Failures(Class::Permanent), b" was cancelled"),
+    };
+    let number = Decimal::of(closer);
+    Phase::Held {
+        was: Was::Active(Active::Due),
+        why,
+        source: Some(Box::new(explain(b"Closer ", number.as_bytes(), words))),
     }
 }
 

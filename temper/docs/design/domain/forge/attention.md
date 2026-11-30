@@ -63,7 +63,15 @@ read.
     are two;
   - `last_landed`, the wall time of the latest, the time of its
     change's decision; with `landed` 0, the wall the row was made,
-    which the document reads as none.
+    which the document reads as none;
+  - `main` and `last_main`, the same of the pieces of work landed into
+    main, Work's unit (`../../client/pages/work.md`, 1): a change logged
+    into its repository's landing branch (`adoption.md`, 12) adds one,
+    unless the project's landing logs hold an earlier landing there of a
+    change of its goal, its row's `goal`; so a goal counts once, a change
+    of no goal once. No record of each goal is kept: past the logs' bound
+    a goal's late landing there counts again. 0 in a row stored before
+    them, so they count from the upgrade.
 
   The facts are the project's and read the same for everyone; a brief
   and its run are each person's (3).
@@ -82,7 +90,9 @@ read.
     at `latest`, which `seen` becomes when `previous` next moves. Both
     are kept because a sitting's first look must compare what landed
     with where the person stopped: a `seen` taken at that look would be
-    the count that look reads, and say that nothing landed.
+    the count that look reads, and say that nothing landed;
+  - `seen_main` and `next_seen_main`, the same of `main`; 0 in a row
+    stored before them, so a first look after the upgrade counts from it.
 - **`Looked { project }`** (`../../client/forge/records.md`) is admitted by
   the core as `Dismiss` is, the root naming the project as its scope.
   In the decision, with `now` the wall and `landed` the row's count, 0
@@ -95,6 +105,7 @@ read.
   - otherwise a new sitting: `previous` the old `latest`, `seen` the old
     `next_seen`, `latest` now, `next_seen` `landed`.
 
+  `seen_main` and `next_seen_main` take `main` where those take `landed`.
   Each saves the row, marks the subject `status` and answers looked, the
   answer held behind the commit as `Dismiss`'s is and unknown after a
   restart. The 30 minutes are the limit `forge.sitting_ms`, `SITTING` in each
@@ -106,14 +117,15 @@ read.
   watcher's party, as for the subject `dismissed` (1), and the
   connector computes it at that read:
   - `landed` and `last_landed`, the row's; 0 and none with no row, and
-    `last_landed` none where `landed` is 0;
+    `last_landed` none where `landed` is 0; `main` and `last_main`
+    likewise;
   - `brief`, the watcher's own, their `PersonBrief`'s (3); none with no
     row. No watcher reads another's brief;
   - `unpaid`, whether the watcher's last run found nothing to pay for
     it, their `PersonBrief`'s `unpaid` being some (3, *When nothing
     pays*); false with no row;
-  - `previous` and `seen`, the party's `Looked`; none and `landed` with
-    no row, so nothing reads as new;
+  - `previous`, `seen` and `seen_main`, the party's `Looked`; none,
+    `landed` and `main` with no row, so nothing reads as new;
   - `queued`, the project's changes the subject `changes` counts
     (`../../client/forge/records.md`): each in temper's queue, ready or owning
     its turn, and each in the forge's own merge queue (`queues.md`, 1);
@@ -144,8 +156,8 @@ and only with something new to say to them
 (`../../protocol/configuration/stock.md`).
 
 - **When:** in the decision of a party's `Looked` that moves `previous`
-  (2), read for that party: something new since their brief, `landed`
-  above their brief's `landed`, or the open findings' mark other than
+  (2), read for that party: something new since their brief, `main`
+  above their brief's `main`, or the open findings' mark other than
   their brief's (*The open findings*, below), none with no brief; and
   their brief over an hour old or none, and no run of theirs in flight.
   A party's first look moves no `previous` and starts none. There are no
@@ -162,8 +174,9 @@ and only with something new to say to them
   step, at most `bindings` times `judge_projects`, as `Looked`:
   `{ party, project, brief, running, unpaid }`:
   - `brief`, none or what the status agent last wrote for that party:
-    `sentence`, `lede`, `at`, `landed`, the count it covers, and
-    `findings`, the mark of the open findings it read;
+    `sentence`, `lede`, `at`, `landed` and `main`, the counts it covers
+    (`main` 0 in one written before it), and `findings`, the mark of the
+    open findings it read;
   - `running`, the run in flight (*In flight*);
   - `unpaid`, none or the wall at which the party's last run found
     nothing to pay for it (*When nothing pays*).
@@ -172,8 +185,8 @@ and only with something new to say to them
   in the project; past its bound none is made and no run starts. It is
   saved, and the subject `status` marked, wherever one of its fields
   changes as the items below say.
-- **In flight:** `PersonBrief.running`, none or `{ task, landed, since,
-  findings }`, saved in that decision, `findings` the mark its words were
+- **In flight:** `PersonBrief.running`, none or `{ task, landed, main,
+  since, findings }`, saved in that decision, `findings` the mark its words were
   made with, `task` none until the root has made it, so a restart keeps
   it. A run in flight over an hour counts as none, so one that is held or
   waits on an account never stops the next, and its late result is
@@ -223,7 +236,7 @@ and only with something new to say to them
   is: jig forgets a result only for a person's request.
 - **Its instructions,** the stock's `status.txt`, whole, these words:
 
-  > You write the few lines at the top of a project's home page, for a person, from the facts in your task. Write one sentence of at most 25 words on what landed, starting with the count, or, where nothing landed, on what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name findings by what they are about, grouped, as: "Seven of the 11 findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked." Name a goal by its milestone where it has one and by what it does, with no codes (K3), wire or protocol versions or words of how goals run (delegates, cut, wave, spec), and say when a milestone completed and its last goal landed. Say a person is waited on only where a line counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice.
+  > You write the few lines at the top of a project's home page, for a person, from the facts in your task. The page already says how many pieces of work landed and how many things need the person: say no count it says. Write one sentence of at most 25 words on what moved for the person since their last brief: what landed or, where nothing landed, what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name at most three landings, each by what it did for the project, never by its title. Name findings by what they are about, grouped, as: "Most of the open findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked." Name a goal by its milestone where it has one and by what it does, and say when a milestone completed and its last goal landed. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where a line counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice.
 
   The file is those bytes alone, with no newline at its end. Its word
   bounds keep the brief inside *Heard*'s 200- and 600-byte fits, so no
@@ -232,8 +245,9 @@ and only with something new to say to them
   reads first*).
 - **Its words,** made by the forge, and the root adding the goals and
   the standing roles, which are core's: the span since the party's last
-  brief, the landed count, the titles of the changes the landing log
-  holds since that brief (at most 20), the project's live goals each with
+  brief, the `main` count since it, the titles of the changes the
+  landing log holds into a landing branch since that brief (at most 20),
+  never into another, the project's live goals each with
   its delegates done and total, as "Make the widget fix: 1 of 3 parts
   done", and, where any of its live direct delegates is a person task,
   how many, as "Make the widget fix: 1 of 3 parts done, 2 questions
@@ -309,7 +323,7 @@ and only with something new to say to them
 - **Heard** at the procedure's next step, from its inbox: the report's first paragraph is `sentence`, the rest
   `lede`, cut by `text::fit` to 200 and 600 bytes, saved to
   the `PersonBrief.brief` of the party whose `running` names the task,
-  with `at`, the wall, and `landed` and `findings`,
+  with `at`, the wall, and `landed`, `main` and `findings`,
   `running`'s, and the subject `status` marked. A failed, cancelled, refused or empty run
   saves nothing and asks nobody: Home keeps the computed words, and the
   next chance is the next sitting. Any result heard clears that row's
@@ -339,7 +353,8 @@ nothing to the forge: the connector keeps it as it keeps a dismissal
   - `until`, a wall or none: when it goes off by itself, which the
     client works out (`../../client/pages/README.md`), none for "I turn it
     off";
-  - `landed`, `ProjectFacts.landed` (2) at `since`, 0 with no facts;
+  - `landed` and `main`, `ProjectFacts`' (2) at `since`, 0 with no
+    facts, `main` 0 in a row stored before it;
   - `off`, a wall or none: when it went off, none while it has not.
 - **On at a wall** when `off` is none and `until` is none or after that
   wall. Past `until` nothing is written: `decided` judges Away off, the
@@ -350,13 +365,13 @@ nothing to the forge: the connector keeps it as it keeps a dismissal
   its wall:
   - `on`, the row on: `until` replaced, the spell kept;
   - `on`, no row or the row not on: a new spell: `since` the wall,
-    `landed` the project's count, `off` none, `until` as asked;
+    `landed` and `main` the project's, `off` none, `until` as asked;
   - not `on`, the row on: `off` the wall, `until` as asked;
   - not `on`, the row not on: `until` as asked, and `off` its `until`
     where it ran out with none written, so the spell's end stays where it
     was;
-  - not `on`, no row: a row with `since` and `off` the wall, `landed` the
-    count: Settings' choice of `until` kept while off;
+  - not `on`, no row: a row with `since` and `off` the wall, `landed` and
+    `main` the counts: Settings' choice of `until` kept while off;
   - a row to make with the bound reached: answered too large, nothing
     written;
   - a row that comes out the same: answered, nothing written.

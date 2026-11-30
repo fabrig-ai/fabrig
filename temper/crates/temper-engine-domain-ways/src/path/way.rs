@@ -3,18 +3,61 @@ use super::{
     Card, Opens,
     cards::{card, fact},
 };
-use crate::{RECIPE_CHANGE, RECIPE_LLM};
+use crate::resolving::{gate_charter, landing};
+use crate::work::change::{ReviewerWords, charter_files, copies_reviewer};
+use crate::{RECIPE_CHANGE, RECIPE_LLM, WorkValues};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::{Charter, GATHERING, ProjectCharters, RECURRING};
+use jig_domain_core_vocabulary::{Charter, GATHERING, ProjectCharter, ProjectCharters, RECURRING};
 use jig_domain_tasks::{EndedBy, Parameter, Recipe, RecipeCharter, RecipeExecutor, RecipeName, Recipes};
-use skein_lib::{List, bytes};
-use temper_protocol_temper_dir::{CharterScope, GateCharter, Into, WayChange, WayLlm, read_change, read_llm};
+use skein_lib::{List, Stack, bytes};
+use temper_protocol_temper_dir::{
+    self as dir, CatchUp, CharterScope, Executor, FloorReviewer, GateCharter, Holding, Into, WayChange, WayLlm,
+    read_change, read_llm, stock_defaults,
+};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct WayStart {
-    pub(super) plan: Option<Plan>,
-    pub(super) held: Box<[Landing]>,
+    pub(super) held: Box<[Branch]>,
     pub(super) base: Box<[Landing]>,
+}
+
+impl WayStart {
+    /// Nested branch recipes reached from this work's start, in drawing order.
+    #[must_use]
+    pub fn nested_recipes(&self) -> Box<[&[u8]]> {
+        let mut names = List::uncapped();
+        for branch in &self.held {
+            let name = branch.name.as_ref();
+            if branch.base.is_some() && !names.as_slice().contains(&name) {
+                names.push(name).expect("one name per nested recipe");
+            }
+        }
+        names.into_boxed()
+    }
+
+    pub(super) fn plan(&self) -> Option<&Plan> {
+        let (outer, inside) = self.held.split_last()?;
+        match outer.kind {
+            BranchKind::Goal => outer.plan.as_ref(),
+            BranchKind::Milestone => inside.last()?.plan.as_ref(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum BranchKind {
+    Goal,
+    Milestone,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(super) struct Branch {
+    pub name: RecipeName,
+    pub kind: BranchKind,
+    pub base: Option<BranchKind>,
+    pub catch_up: CatchUp,
+    pub landings: Box<[Landing]>,
+    pub plan: Option<Plan>,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -29,6 +72,7 @@ pub(super) struct Landing {
     pub name: RecipeName,
     pub change: WayChange,
     pub shared_gate: Option<usize>,
+    pub branch: Option<BranchKind>,
 }
 
 impl Landing {
@@ -45,80 +89,311 @@ pub fn way_start(
     reviewer: Option<&Charter>,
     set: Option<&ProjectCharters>,
 ) -> Option<WayStart> {
-    let start = recipes.named(start)?;
-    let mut texts = List::uncapped();
+    #[expect(clippy::manual_map, reason = "step code builds the optional review words without a closure")]
+    let reviewer = if let Some(charter) = reviewer { Some(ReviewerWords::of(charter)) } else { None };
+    let charters = charter_files(set);
+    let mut route = List::uncapped();
     for recipe in &recipes.recipes {
-        if let Some(text) = text(recipe, RECIPE_CHANGE) {
-            let change = read_change(text).ok()?;
-            let shared_gate = match reviewer {
-                Some(reviewer) => shared_gate(&change, reviewer, set),
-                None => None,
-            };
-            texts.push(Landing { name: recipe.name.clone(), change, shared_gate }).expect("recorded change texts");
+        let kind = branch_kind(recipe);
+        let change = if let Some(text) = text(recipe, RECIPE_CHANGE) { Some(read_change(text).ok()?) } else { None };
+        let agent = match &recipe.template.executor {
+            RecipeExecutor::Agent(charter) if kind.is_some() => {
+                let models = if let Some(text) = text(recipe, RECIPE_LLM) { Some(read_llm(text).ok()?) } else { None };
+                Some(Plan { name: recipe.name.clone(), charter: plan_charter(recipe, charter), models })
+            }
+            RecipeExecutor::Agent(_) | RecipeExecutor::Person(_) | RecipeExecutor::Procedure { .. } => None,
+        };
+        let gathering = gathering(recipe);
+        let mut children = List::uncapped();
+        if gathering {
+            if let Some(child) = recipe.gathers.as_deref() {
+                children.push(child).expect("the gathered recipe");
+            }
+        } else {
+            for edge in &recipe.delegates {
+                if edge.at_most != Some(0) {
+                    children.push(edge.recipe.as_ref()).expect("delegated recipes");
+                }
+            }
+        }
+        route
+            .push(RouteRecipe {
+                name: &recipe.name,
+                kind,
+                children: children.into_boxed(),
+                plan: agent,
+                gathering,
+                agent: matches_agent(&recipe.template.executor),
+                change: is_change(recipe),
+                landing: make_landing(&recipe.name, kind, change, reviewer.as_ref(), charters),
+            })
+            .expect("recorded recipes");
+    }
+    from_route(route.as_slice(), start)
+}
+
+fn matches_agent(executor: &RecipeExecutor) -> bool {
+    match executor {
+        RecipeExecutor::Agent(_) => true,
+        RecipeExecutor::Person(_) | RecipeExecutor::Procedure { .. } => false,
+    }
+}
+
+/// Derive the same work start from a candidate way and its tree's defaults, before it has a record.
+#[must_use]
+pub fn candidate_start(
+    way: &dir::Way,
+    ways: &dir::WaysToml,
+    reviewer: Option<&FloorReviewer>,
+    charters: &[ProjectCharter],
+) -> Option<WayStart> {
+    #[expect(clippy::manual_map, reason = "step code builds the optional review words without a closure")]
+    let reviewer = if let Some(reviewer) = reviewer {
+        Some(ReviewerWords {
+            name: reviewer.name.as_deref(),
+            instructions: &reviewer.instructions,
+            parts: &reviewer.parts,
+        })
+    } else {
+        None
+    };
+    let (stock, stock_tasks) = stock_defaults();
+    let inputs = landing::Inputs {
+        way,
+        ways: Some(ways),
+        stock_way: false,
+        values: &WorkValues::EMPTY,
+        questions: dir::Questions::None,
+        bindings: None,
+    };
+    let mut route = List::uncapped();
+    for recipe in &way.tasks {
+        let (gathering, agent, change) = match &recipe.executor {
+            Executor::Gathering => (true, false, false),
+            Executor::Agent { .. } => (false, true, false),
+            Executor::Change => (false, false, true),
+            Executor::Person => (false, false, false),
+        };
+        let kind = if recipe.holds == Some(Holding::Branch) {
+            Some(if gathering { BranchKind::Milestone } else { BranchKind::Goal })
+        } else {
+            None
+        };
+        let mut children = List::uncapped();
+        if gathering {
+            children.push(recipe.gathers.as_deref()?).expect("the gathered recipe");
+        } else {
+            for edge in recipe.delegates.as_deref().unwrap_or_default() {
+                if edge.at_most != Some(0) {
+                    children.push(edge.recipe.as_ref()).expect("delegated recipes");
+                }
+            }
+        }
+        let text = if change || kind.is_some() {
+            Some(landing::resolve(&inputs, recipe, &stock, &stock_tasks).ok()?)
+        } else {
+            None
+        };
+        let plan = match &recipe.executor {
+            Executor::Agent { llm, .. } if kind.is_some() => Some(Plan {
+                name: recipe.name.clone(),
+                charter: gate_charter(None, recipe, false).ok()?,
+                models: llm.clone(),
+            }),
+            Executor::Agent { .. } | Executor::Gathering | Executor::Change | Executor::Person => None,
+        };
+        route
+            .push(RouteRecipe {
+                name: &recipe.name,
+                kind,
+                children: children.into_boxed(),
+                plan,
+                gathering,
+                agent,
+                change,
+                landing: make_landing(&recipe.name, kind, text, reviewer.as_ref(), charters),
+            })
+            .expect("parsed recipes");
+    }
+    from_route(route.as_slice(), &way.start)
+}
+
+#[derive(Debug)]
+struct RouteRecipe<'a> {
+    name: &'a [u8],
+    kind: Option<BranchKind>,
+    children: Box<[&'a [u8]]>,
+    plan: Option<Plan>,
+    gathering: bool,
+    agent: bool,
+    change: bool,
+    landing: Option<Landing>,
+}
+
+fn make_landing(
+    name: &[u8],
+    kind: Option<BranchKind>,
+    change: Option<WayChange>,
+    reviewer: Option<&ReviewerWords<'_>>,
+    charters: &[ProjectCharter],
+) -> Option<Landing> {
+    let change = change?;
+    let shared_gate = match reviewer {
+        Some(reviewer) => shared_gate(&change, reviewer, charters),
+        None => None,
+    };
+    Some(Landing { name: name.into(), change, shared_gate, branch: kind })
+}
+
+#[expect(clippy::manual_find, reason = "step code scans the bounded recipes without a closure")]
+fn named<'a>(route: &'a [RouteRecipe<'_>], name: &[u8]) -> Option<&'a RouteRecipe<'a>> {
+    for recipe in route {
+        if recipe.name == name {
+            return Some(recipe);
         }
     }
-    let mut held = List::uncapped();
-    let mut base = List::uncapped();
-    let start = if start.template.executor == (RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING }) {
-        let goal = recipes.named(start.gathers.as_deref()?)?;
-        if !holds_branch(goal) {
+    None
+}
+
+fn from_route(route: &[RouteRecipe<'_>], start: &[u8]) -> Option<WayStart> {
+    let start = named(route, start)?;
+    let start = if start.gathering && start.kind.is_none() {
+        let goal = named(route, start.children.first()?)?;
+        if goal.kind != Some(BranchKind::Goal) {
             return None;
         }
         goal
     } else {
         start
     };
-    let plan = match &start.template.executor {
-        RecipeExecutor::Procedure { code: crate::resolving::CHANGE_CODE, .. } => {
-            let change = landing(texts.as_slice(), start)?;
+    let mut base = List::uncapped();
+    let held = if let Some(kind) = start.kind {
+        let own = start.landing.as_ref()?;
+        if own.change.into != Into::Base {
+            return None;
+        }
+        let held = branches(route, start, kind, &mut base)?;
+        base.push(own.clone()).expect("the outer branch's landing");
+        held
+    } else {
+        if start.change {
+            let change = start.landing.as_ref()?;
             if change.change.into != Into::Base {
                 return None;
             }
             base.push(change.clone()).expect("one starting change");
-            None
-        }
-        RecipeExecutor::Person(_) | RecipeExecutor::Procedure { .. } => return None,
-        RecipeExecutor::Agent(charter) => {
-            let owns_branch = holds_branch(start);
-            for edge in &start.delegates {
-                if edge.at_most == Some(0) {
-                    continue;
-                }
-                let child = recipes.named(&edge.recipe)?;
-                match child.template.executor {
-                    RecipeExecutor::Procedure { code: crate::resolving::CHANGE_CODE, .. } => {}
-                    RecipeExecutor::Procedure { .. } | RecipeExecutor::Agent(_) | RecipeExecutor::Person(_) => continue,
-                }
-                let change = landing(texts.as_slice(), child)?;
-                match change.change.into {
-                    Into::Parent if owns_branch => held.push(change.clone()).expect("changes into the goal branch"),
-                    Into::Base => base.push(change.clone()).expect("changes into the landing branch"),
-                    Into::Parent => return None,
+        } else if start.agent {
+            for child in &start.children {
+                let child = named(route, child)?;
+                if child.change {
+                    let change = child.landing.as_ref()?;
+                    if change.change.into != Into::Base {
+                        return None;
+                    }
+                    base.push(change.clone()).expect("changes into the landing branch");
                 }
             }
-            if owns_branch {
-                base.push(landing(texts.as_slice(), start)?.clone()).expect("the branch's own landing");
-                let models = match text(start, RECIPE_LLM) {
-                    Some(text) => Some(read_llm(text).ok()?),
-                    None => None,
-                };
-                Some(Plan { name: start.name.clone(), charter: plan_charter(start, charter), models })
-            } else {
-                None
-            }
         }
+        Box::default()
     };
     if base.is_empty() {
         return None;
     }
-    Some(WayStart { plan, held: held.into_boxed(), base: base.into_boxed() })
+    Some(WayStart { held, base: base.into_boxed() })
 }
 
-fn holds_branch(recipe: &Recipe) -> bool {
-    match recipe.template.flags.ended_by {
-        EndedBy::Closer(closer) => closer.code == crate::resolving::GOAL_CLOSER_CODE,
-        EndedBy::Result | EndedBy::Requester | EndedBy::Standing => false,
+fn gathering(recipe: &Recipe) -> bool {
+    recipe.template.executor == (RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING })
+}
+
+fn is_change(recipe: &Recipe) -> bool {
+    match recipe.template.executor {
+        RecipeExecutor::Procedure { code: crate::resolving::CHANGE_CODE, .. } => !gathering(recipe),
+        RecipeExecutor::Procedure { .. } | RecipeExecutor::Agent(_) | RecipeExecutor::Person(_) => false,
     }
+}
+
+fn branch_kind(recipe: &Recipe) -> Option<BranchKind> {
+    if gathering(recipe) {
+        // A gathering gets this text only when its way recipe declares `holds = ["branch"]`.
+        // The record can describe that branch before its gathering uses the goal closer.
+        return if text(recipe, RECIPE_CHANGE).is_some() { Some(BranchKind::Milestone) } else { None };
+    }
+    match recipe.template.flags.ended_by {
+        EndedBy::Closer(closer) if closer.code == crate::resolving::GOAL_CLOSER_CODE => Some(BranchKind::Goal),
+        EndedBy::Closer(_) | EndedBy::Result | EndedBy::Requester | EndedBy::Standing => None,
+    }
+}
+
+#[derive(Debug)]
+struct Visit {
+    recipe: RecipeName,
+    kind: BranchKind,
+    base: Option<BranchKind>,
+    depth: u32,
+}
+
+fn branches(
+    route: &[RouteRecipe<'_>],
+    start: &RouteRecipe<'_>,
+    kind: BranchKind,
+    base: &mut List<Landing>,
+) -> Option<Box<[Branch]>> {
+    // The reader bounds the task tree at four levels; each level fans out by at most the recipe count.
+    const LEVELS: u32 = 4;
+    let count = u32::try_from(route.len()).ok()?;
+    let visits = count.saturating_add(1).saturating_pow(LEVELS.saturating_sub(1));
+    let mut pending = Stack::with_capacity(visits);
+    pending.push(Visit { recipe: start.name.into(), kind, base: None, depth: 1 }).expect("the outer branch");
+    let mut held = List::uncapped();
+    for _ in 0..visits {
+        let Some(visit) = pending.pop() else { break };
+        let recipe = named(route, &visit.recipe)?;
+        let mut landings = List::uncapped();
+        for child in &recipe.children {
+            let child = named(route, child)?;
+            let change = if child.change || child.kind.is_some() {
+                child.landing.as_ref()?
+            } else {
+                continue;
+            };
+            match change.change.into {
+                Into::Parent => {
+                    landings.push(change.clone()).expect("landings into this branch");
+                    if let Some(kind) = change.branch {
+                        if visit.depth == LEVELS {
+                            return None;
+                        }
+                        pending
+                            .push(Visit {
+                                recipe: child.name.into(),
+                                kind,
+                                base: Some(visit.kind),
+                                depth: visit.depth.saturating_add(1),
+                            })
+                            .expect("branches within the task tree");
+                    }
+                }
+                Into::Base if change.branch.is_none() => {
+                    base.push(change.clone()).expect("direct landings into the base");
+                }
+                Into::Base => {}
+            }
+        }
+        held.push(Branch {
+            name: recipe.name.into(),
+            kind: visit.kind,
+            base: visit.base,
+            catch_up: recipe.landing.as_ref()?.change.catch_up,
+            landings: landings.into_boxed(),
+            plan: recipe.plan.clone(),
+        })
+        .expect("a segment for each held branch");
+    }
+    // The stack visits the base before its children, last declaration first. Draw in the reverse order.
+    let mut held = held.into_boxed();
+    held.reverse();
+    Some(held)
 }
 
 fn plan_charter(recipe: &Recipe, charter: &RecipeCharter) -> GateCharter {
@@ -141,24 +416,12 @@ fn text(recipe: &Recipe, number: u32) -> Option<&[u8]> {
     None
 }
 
-#[expect(clippy::manual_find, reason = "step code scans the work's bounded recipes without a closure")]
-fn landing<'a>(texts: &'a [Landing], recipe: &Recipe) -> Option<&'a Landing> {
-    for text in texts {
-        if text.name == recipe.name {
-            return Some(text);
-        }
-    }
-    None
-}
-
 /// The first eligible recipe can share the first covering floor review, never a repository check.
-fn shared_gate(change: &WayChange, reviewer: &Charter, set: Option<&ProjectCharters>) -> Option<usize> {
+fn shared_gate(change: &WayChange, reviewer: &ReviewerWords<'_>, charters: &[ProjectCharter]) -> Option<usize> {
     for (index, gate) in change.gates.iter().enumerate() {
         let separate = gate.lens.is_some() || gate.llm.is_some();
-        if (!separate
-            && gate.charter.scope == CharterScope::Deployment
-            && reviewer.name.as_deref() == Some(gate.charter.name.as_ref()))
-            || crate::work::change::copies_reviewer(&gate.charter, reviewer, set, separate)
+        if (!separate && gate.charter.scope == CharterScope::Deployment && reviewer.name == Some(&gate.charter.name))
+            || copies_reviewer(&gate.charter, reviewer, charters, separate)
         {
             return Some(index);
         }

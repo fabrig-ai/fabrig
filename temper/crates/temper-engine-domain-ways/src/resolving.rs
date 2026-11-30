@@ -1,8 +1,8 @@
 //! Resolve a judged way once, before the creation that records it (temper/docs/design/domain/ways/README.md, 3–6).
-mod landing;
+pub(crate) mod landing;
 pub use landing::loosens;
 mod template;
-pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE};
+pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE, gate_charter};
 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::templates::Template;
@@ -91,6 +91,14 @@ pub enum Unresolved {
 /// The deployment must have supplied shapes 1, 2 and 8, each with its result-byte bound.
 pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
     let (stock, stock_tasks) = stock_defaults();
+    let landings = landing::Inputs {
+        way: input.way,
+        ways: input.ways,
+        stock_way: input.stock,
+        values: input.values,
+        questions: input.questions,
+        bindings: Some(input),
+    };
     let landing =
         Landing { ci: input.values.ci, up_to_date: input.values.up_to_date, approvals: input.values.approvals.clone() };
     check_approvals(landing.approvals.as_deref().unwrap_or_default())?;
@@ -102,7 +110,7 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
         let template = template::resolve(input, row)?;
         let mut recipe_parameters = List::with_capacity(2);
         if row.executor == Executor::Change || row.holds == Some(Holding::Branch) {
-            let change = landing::resolve(input, row, &stock, &stock_tasks)?;
+            let change = landing::resolve(&landings, row, &stock, &stock_tasks)?;
             collect(&mut approvals, &change.landing.approvals);
             for rule in &change.rules {
                 collect(&mut approvals, &rule.approvals);

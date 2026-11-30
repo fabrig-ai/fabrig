@@ -2196,12 +2196,16 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     lede: Box::default(),
                     at: 0,
                     landed: 1,
+                    main: 1,
                 };
                 let status = w::ProjectStatus {
                     project: 1,
                     landed: 1,
+                    main: 1,
                     seen: 0,
+                    seen_main: 0,
                     last_landed: Some(0),
+                    last_main: Some(0),
                     previous: Some(0),
                     queued: 0,
                     red: false,

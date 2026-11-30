@@ -277,7 +277,14 @@ const OWN_NEXT_SEEN: u64 = 3;
 const OTHER_SEEN: u64 = 4;
 
 fn status_brief(sentence: &[u8]) -> forge::Brief {
-    forge::Brief { sentence: sentence.into(), lede: Box::new([]), at: OWN_LATEST, landed: LANDED, findings: None }
+    forge::Brief {
+        sentence: sentence.into(),
+        lede: Box::new([]),
+        at: OWN_LATEST,
+        landed: LANDED,
+        findings: None,
+        main: LANDED,
+    }
 }
 fn status_driver() -> Driver {
     let mut driver = driver();
@@ -295,7 +302,13 @@ fn status_driver() -> Driver {
         .expect("the signed-in watcher has a party");
     let other_party = party.checked_add(1).expect("a second fixture party fits");
     let rows = [
-        forge::Stored::ProjectFacts(forge::ProjectFacts { project: 1, landed: LANDED, last_landed: OWN_LATEST }),
+        forge::Stored::ProjectFacts(forge::ProjectFacts {
+            project: 1,
+            landed: LANDED,
+            last_landed: OWN_LATEST,
+            last_main: OWN_LATEST,
+            main: LANDED,
+        }),
         forge::Stored::PersonBrief(forge::PersonBrief {
             party,
             project: 1,
@@ -316,7 +329,9 @@ fn status_driver() -> Driver {
             previous: Some(OWN_PREVIOUS),
             latest: OWN_LATEST,
             seen: OWN_SEEN,
+            seen_main: OWN_SEEN,
             next_seen: OWN_NEXT_SEEN,
+            next_seen_main: OWN_NEXT_SEEN,
         }),
         forge::Stored::Looked(forge::Looked {
             party: other_party,
@@ -324,7 +339,9 @@ fn status_driver() -> Driver {
             previous: Some(OTHER_PREVIOUS),
             latest: OWN_LATEST,
             seen: OTHER_SEEN,
+            seen_main: OTHER_SEEN,
             next_seen: OTHER_SEEN,
+            next_seen_main: OTHER_SEEN,
         }),
     ];
     driver.store.seed(rows.map(|row| root::Record::Forge { row: Box::new(row) }).into(), Box::new([]));
@@ -369,11 +386,14 @@ fn a_status_document_is_the_watchers_own() {
         &forge::StatusView {
             project: 1,
             landed: LANDED,
+            main: LANDED,
             last_landed: Some(OWN_LATEST),
+            last_main: Some(OWN_LATEST),
             brief: Some(status_brief(b"Your brief")),
             unpaid: true,
             previous: Some(OWN_PREVIOUS),
             seen: OWN_SEEN,
+            seen_main: OWN_SEEN,
             queued: 0,
             red: false,
             branch: b"main".as_slice().into(),
@@ -603,6 +623,7 @@ fn a_partys_away_is_its_own() {
                     since: Wall::EPOCH,
                     until: Some(AWAY_UNTIL),
                     landed: 0,
+                    main: 0,
                     off: if on { None } else { Some(Wall::EPOCH) }
                 }]),
             })]

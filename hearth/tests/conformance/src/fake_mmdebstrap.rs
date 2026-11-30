@@ -1,6 +1,6 @@
 //! One resolve scenario on the fake, held to mmdebstrap's captured observations.
 use crate::{
-    fixtures::{OWNER, take, universe},
+    fixtures::{OWNER, take},
     resolve::{self, Case, Reach},
 };
 use hearth_fake_machine::{
@@ -22,7 +22,7 @@ use hearth_protocol_mmdebstrap::{
     vector,
 };
 use hearth_recordings::{Mask, Recording};
-use hearth_test_mirror::{Mirror as Fetched, Pin};
+use hearth_test_mirror::{Mirror as Fetched, Pin, universe};
 use std::{collections::BTreeSet, fmt::Write, fs, path::Path};
 
 pub const CONFORMANCE: Sizes = Sizes { files: 64, bytes: 256 << 20, processes: 8, pipe: 65_536, ledger: 4_096 };

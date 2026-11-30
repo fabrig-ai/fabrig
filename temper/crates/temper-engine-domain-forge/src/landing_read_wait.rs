@@ -460,15 +460,10 @@ pub(super) fn policy_wait(d: &mut Domain, row: &LandingRow, on: policy::Awaited,
             }
         }
         Awaited::Run { member, gate } | Awaited::Receipt { member, gate } => {
-            let flight = gate_flight(d, row, member, gate);
             let exempt = if let Awaited::Run { .. } = on {
-                if let Some(flight) = flight {
-                    flight.task == task && flight.clock.is_some() && flight.outcome.is_none()
-                } else {
-                    false
-                }
+                clocked_gate(d, row, member, gate).is_some()
             } else {
-                shared || if let Some(flight) = flight { flight.task != task } else { false }
+                shared || if let Some(flight) = gate_flight(d, row, member, gate) { flight.task != task } else { false }
             };
             (member, if exempt { None } else { Some(Wait::Poll) })
         }
@@ -505,6 +500,11 @@ pub(crate) fn gate_flight<'a>(
     member: u16,
     gate: u16,
 ) -> Option<&'a crate::runs::Follow> {
+    let key = gate_key(d, row, member, gate)?;
+    d.landing.flights.get(&key).or(d.landing.faults.get(&(row.landing.task, member, gate)))
+}
+
+pub(super) fn gate_key(d: &Domain, row: &LandingRow, member: u16, gate: u16) -> Option<crate::ReceiptKey> {
     let position = (row.landing.task, member, gate);
     let placed = row.landing.members.get(usize::from(member))?;
     let name = &d.train_gates(row, repository(placed)).get(usize::from(gate))?.name;
@@ -513,7 +513,51 @@ pub(crate) fn gate_flight<'a>(
             Some((_, _, key)) => Some(*key),
             None => None,
         })?;
-    d.landing.flights.get(&super::gate_key(row, member, gate, name, proof)).or(d.landing.faults.get(&position))
+    Some(super::gate_key(row, member, gate, name, proof))
+}
+
+pub(crate) fn clocked_gate<'a>(
+    d: &'a Domain,
+    row: &LandingRow,
+    member: u16,
+    gate: u16,
+) -> Option<&'a crate::runs::Follow> {
+    let flight = gate_flight(d, row, member, gate)?;
+    if flight.task != row.landing.task || flight.clock.is_none() || flight.outcome.is_some() {
+        return None;
+    }
+    Some(flight)
+}
+
+pub(crate) fn gate_deadline(d: &Domain, row: &LandingRow, flight: &crate::runs::Follow) -> Option<Wall> {
+    flight.gate_deadline(d, d.landing_gate_timeout(row.landing.project), d.landing.limits.change_policy.runner_wait)
+}
+
+/// A run wait keeps its poll, but must confirm a timeout even if the poll is later.
+pub(super) fn gate_wake(d: &Domain, task: u64) -> Option<Wall> {
+    let row = d.landing.rows.get(&task)?;
+    if !active(d, row) || fresh_wait(d, task).is_some() {
+        return None;
+    }
+    let on = row.waiting?;
+    match on {
+        policy::Awaited::Run { member, gate } => gate_deadline(d, row, clocked_gate(d, row, member, gate)?),
+        policy::Awaited::Ready { .. }
+        | policy::Awaited::Judgement { .. }
+        | policy::Awaited::Prepare
+        | policy::Awaited::Prefixes
+        | policy::Awaited::Open
+        | policy::Awaited::Close
+        | policy::Awaited::Delete { .. }
+        | policy::Awaited::Post { .. }
+        | policy::Awaited::Receipt { .. }
+        | policy::Awaited::Turn
+        | policy::Awaited::Merge
+        | policy::Awaited::Record { .. }
+        | policy::Awaited::Ancestry { .. }
+        | policy::Awaited::Release
+        | policy::Awaited::Read => None,
+    }
 }
 
 fn write_wait(d: &Domain, row: &LandingRow, on: policy::Awaited, top: u16) -> (u16, Option<Wait>) {
@@ -585,7 +629,7 @@ pub(super) fn wait_words(d: &Domain, row: &LandingRow, on: policy::Awaited) -> O
     Some((member, words.into_boxed()))
 }
 
-fn active(d: &Domain, row: &LandingRow) -> bool {
+pub(super) fn active(d: &Domain, row: &LandingRow) -> bool {
     if d.landing.held || row.room.is_some() {
         return false;
     }
@@ -672,7 +716,7 @@ pub(super) fn bound(d: &Domain, task: u64) -> Option<Time> {
 // A live gather can run out of time without an answer (including before
 // admission); gathers polling an exempt wait leave that wait's clock alone.
 fn gather_bound(d: &Domain, p: &Pending) -> Option<Time> {
-    if p.entry == 0 || super::matches_stall(&p.stage) {
+    if p.entry == 0 || p.timeout.is_some() {
         return None;
     }
     if let Some(until) = bound(d, p.task) {
@@ -818,6 +862,20 @@ pub(super) fn held(d: &mut Domain, env: &Env<Limits>, row: &mut LandingRow, out:
         },
     };
     hold(progress, env, row, reading, &why.words(), out);
+}
+
+pub(super) fn confirmation_held(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    row: &mut LandingRow,
+    run: u64,
+    failure: Failure,
+    out: &mut Queue<Request>,
+) {
+    let progress = d.landing.progress.get_mut(&row.landing.task).expect("confirmation's landing clock");
+    let run = Decimal::of(run);
+    let reading = skein_lib::bytes::concat(&[&failure.reading(), b" for run ", run.as_bytes()]);
+    hold(progress, env, row, reading, &failure.cause.words(), out);
 }
 
 pub(super) fn room_held(d: &mut Domain, env: &Env<Limits>, row: &mut LandingRow, why: &[u8], out: &mut Queue<Request>) {
