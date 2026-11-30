@@ -168,42 +168,47 @@ pair = "fuzzy"
 package = "skein-forge"
 filter = "all()"
 
-# llm world archives.rs: archive(scenario, request.json).
+# llm world archives.rs: reads the captured request wrapper.
 [[fixture]]
-paths = ["skein/crates/skein-llm/src/anthropic/fixtures/*/request.json"]
+paths = ["skein/tests/llm/tests/fixtures/anthropic/*/request.json"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm-world"
 filter = "binary(=suite) & test(/historical_messages_captures/)"
 
-# skein-llm/src/derive/tests.rs; llm world derive.rs: capture/captured_head.
+# skein-llm/src/derive/tests.rs embeds its own copies of the response heads.
 [[fixture]]
 paths = ["skein/crates/skein-llm/src/anthropic/fixtures/*/response.headers"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm"
 filter = "kind(lib)"
+
+# llm world derive.rs: captured_head.
+[[fixture]]
+paths = ["skein/tests/llm/tests/fixtures/anthropic/*/response.headers"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm-world"
 filter = "binary(=suite) & test(/archived_heads_fit_with_headroom/)"
 
-# llm world archives.rs: archive(); derive.rs: capture().
+# llm world archives.rs and derive.rs replay the captured stream.
 [[fixture]]
-paths = ["skein/crates/skein-llm/src/anthropic/fixtures/*/response.sse"]
+paths = ["skein/tests/llm/tests/fixtures/anthropic/*/response.sse"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-llm-world"
 filter = "binary(=suite) & (test(/historical_messages_captures/) | test(/archived_heads_fit_with_headroom/))"
 
-# Capture provenance and recorder metadata for the archived Anthropic responses.
+# The archive's provenance and the step copies' pointer to it.
 [[fixture]]
 paths = [
+    "skein/tests/llm/tests/fixtures/anthropic/README.md",
+    "skein/tests/llm/tests/fixtures/anthropic/*/meta.json",
     "skein/crates/skein-llm/src/anthropic/fixtures/README.md",
-    "skein/crates/skein-llm/src/anthropic/fixtures/*/meta.json",
 ]
 disposition = "provenance"
-reason = "Capture provenance and recorder metadata for the archived Anthropic responses."
+reason = "Capture provenance and recorder metadata for the archived Anthropic responses, and the step copies' pointer to them."
 
 # src/tests.rs: test_key(); tests/documents.rs reads discovery/key-set goldens.
 [[fixture]]
