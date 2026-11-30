@@ -82,6 +82,7 @@ pub fn validate_registration(registration: &Registration, limits: &ClientLimits,
 }
 
 // A hosted public client receives the exact address, never a caller-chosen port.
+// Loopback returns are admitted only by the HTTP rules in parse_redirect.
 #[expect(clippy::disallowed_methods, reason = "OAuth validates the registered HTTPS authority")]
 fn fixed_https_redirect(uri: &[u8]) -> bool {
     let Some(rest) = uri.strip_prefix(b"https://") else { return false };
@@ -99,7 +100,8 @@ fn fixed_https_redirect(uri: &[u8]) -> bool {
         let Some(host) = ipv6.get(..end) else { return false };
         let Ok(host) = core::str::from_utf8(host) else { return false };
         let Some(port) = ipv6.get(end.saturating_add(1)..) else { return false };
-        return Ipv6Addr::from_str(host).is_ok() && endpoint_port(port);
+        let Ok(address) = Ipv6Addr::from_str(host) else { return false };
+        return !IpAddr::V6(address).to_canonical().is_loopback() && endpoint_port(port);
     } else {
         match bytes::find(authority, b":") {
             Some(at) => (authority.get(..at), authority.get(at..)),
@@ -108,6 +110,18 @@ fn fixed_https_redirect(uri: &[u8]) -> bool {
     };
     let (Some(host), Some(port)) = (host, port) else { return false };
     let Ok(host) = core::str::from_utf8(host) else { return false };
+    // The last label of a localhost name is reserved for loopback (RFC 6761).
+    let host_without_root = host.strip_suffix('.').unwrap_or(host);
+    if let Some(label) = host_without_root.rsplit('.').next()
+        && label.eq_ignore_ascii_case("localhost")
+    {
+        return false;
+    }
+    if let Ok(address) = Ipv4Addr::from_str(host_without_root)
+        && address.is_loopback()
+    {
+        return false;
+    }
     endpoint_port(port) && skein_tls::Name::new(host).is_some()
 }
 

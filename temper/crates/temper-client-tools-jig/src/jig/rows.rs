@@ -1614,7 +1614,7 @@ pub const PROJECT_ROLE: Tool = Tool {
     ]],
     keyed: Keyed::Required,
     area: 1,
-    notes: b"Only a project's owner gives a role. Reads the roster as project show does and sends it whole with that one holding set. An unknown role sends nothing, exit 1. A service or temper's own forge account is refused in jig's words, as are a member who isn't the owner and an unknown party or project, exit 2. A cut roster or a result past 32 holdings is refused without sending a roster, exit 2.\n",
+    notes: b"Only a project's owner gives a role. Reads the roster as project show does and sends it whole with that one holding set. An unknown role sends nothing, exit 1. A service or the forge's writer account is refused in jig's words, as are a member who isn't the owner and an unknown party or project, exit 2. A cut roster or a result past 32 holdings is refused without sending a roster, exit 2.\n",
 };
 
 /// Appended host position for claiming role-addressed person work.

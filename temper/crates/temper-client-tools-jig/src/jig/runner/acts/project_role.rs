@@ -1,4 +1,4 @@
-//! Set one holding in the project read's whole roster (temper/docs/design/client/ctl/tools-acts.md, 1).
+//! Set one holding in the project read's whole roster (jig/docs/design/domain/people/acts.md, 2).
 use super::{Failed, Prepared, Request};
 use crate::jig::{
     call::{Call, Value, number, value},

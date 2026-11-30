@@ -1714,7 +1714,7 @@ mod tests {
             rows: 4,
             settings: jig_client_protocol_wire::CEILINGS,
             program_login: b"program-login",
-            application: b"temper",
+            application: b"example",
             ask_bytes: 128,
             result_bytes: 512,
             text: 128,
@@ -1732,7 +1732,7 @@ mod tests {
             (false, b"set-roles: party 9 isn't a person who can hold a role here\n".as_slice()),
             (true, br#"{"operation":"set-roles","outcome":{"refused":{"refusal":{"not_a_person":{"party":9}},"at":null}},"task":null,"to":null}"#.as_slice()),
         ] {
-            let printed = print(&Operation::of(&ask), &refused, json, None, &limits, b"temper ctl");
+            let printed = print(&Operation::of(&ask), &refused, json, None, &limits, b"example ctl");
             assert_eq!(printed.status, 2);
             assert!(printed.stdout.is_empty());
             assert_eq!(printed.stderr.as_ref(), expected);
