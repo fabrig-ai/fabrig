@@ -269,8 +269,8 @@ pub(super) fn action(
     );
 }
 
+// The same note goes through an engine write, a correction through the view and an engine recall.
 #[test]
-#[expect(clippy::too_many_lines, reason = "one story checks the note through writing, correction and recall")]
 fn a_note_written_corrected_by_a_person_and_recalled() {
     let mut world = configured(8517, vec![Box::new([Script::Wait])], |configuration, owner| {
         let mut rules = configuration.core.defaults.rules.clone();
