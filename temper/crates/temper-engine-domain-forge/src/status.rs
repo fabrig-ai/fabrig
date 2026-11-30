@@ -151,19 +151,25 @@ pub(crate) fn rebuild_queues(d: &mut Domain, limits: &Limits, out: &mut Queue<Re
 }
 
 fn recount(d: &mut Domain, project: u32, limits: &Limits, out: &mut Queue<Request>) {
-    let Some(queued) = d.queued_count(project, limits) else { return };
+    if refresh_queue(d, project, limits) {
+        out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
+    }
+}
+
+pub(crate) fn refresh_queue(d: &mut Domain, project: u32, limits: &Limits) -> bool {
+    let Some(queued) = d.queued_count(project, limits) else { return false };
     let red = if let Some(home) = status_home(d, project) { d.branch_red(home.provider, &home.landing) } else { false };
     let next = QueueStatus { queued, red };
     let empty = QueueStatus { queued: 0, red: false };
     if d.queue_status.get(&project).copied().unwrap_or(empty) == next {
-        return;
+        return false;
     }
     if next == empty {
         d.queue_status.remove(&project);
     } else {
         d.queue_status.insert(project, next).expect("derived from the adopted repositories");
     }
-    out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
+    true
 }
 
 impl Domain {

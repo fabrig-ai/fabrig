@@ -3038,12 +3038,11 @@ fn home_domain(name: &str) -> Domain {
                         }
                         c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows, more: false }))
                     }
-                    c::Subject::Inbox { .. } => c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
-                        home_needs(name),
-                        me.needs_total,
-                        c::Count { value: 0, limited: false },
-                        0,
-                        false,
+                    c::Subject::Inbox { project, .. } => c::Delivery::Inbox(Box::new(home_inbox(
+                        name,
+                        project,
+                        goals_source.as_ref(),
+                        &chat_rows.rows.get(0).expect("sample chat").chip,
                     ))),
                     _ => continue,
                 };
@@ -3192,58 +3191,17 @@ fn home_domain(name: &str) -> Domain {
                         cut: false,
                         before: None,
                         after: None,
-                        selection: goals_source.as_ref().map(|source| {
-                            let page = source.pages().goals().expect("Goals source");
-                            let live = page.live(source.client()).expect("live goals");
-                            let mut goals = List::uncapped();
-                            for line in live.rows.iter().chain(page.ended()) {
-                                if page.needs_person(line.chip.task) {
-                                    goals.push(line.chip.task).expect("goal selection");
-                                }
-                            }
-                            List::from_boxed(Box::new([c::InboxSelection {
-                                cursor: c::InboxCursor::Number { number: 1 },
-                                goals,
-                            }]))
-                        }),
+                        selection: None,
                     })),
                     &mut out,
                 );
             }
             Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, message }) } => {
-                let mut chip = chat_rows.rows.get(0).expect("sample chat").chip.clone();
-                chip.task = task;
-                chip.title = home_text(if matches!(name, "home-morning-card" | "home-answered") {
-                    match task {
-                        3 => "welcome-stall",
-                        2 => "forge-cards",
-                        _ => "Add a README",
-                    }
-                } else {
-                    home_title(task)
-                });
+                let chip = &chat_rows.rows.get(0).expect("sample chat").chip;
                 crate::driver::answer(
                     &mut root,
                     read,
-                    c::ReadValue::Question(Box::new(c::Question {
-                        task: chip,
-                        from: None,
-                        message,
-                        words: home_text(home_question(name, task)),
-                        since: home_since(name, 4),
-                        acts: {
-                            let mut offers = List::with_capacity(1);
-                            offers
-                                .push(c::Offered {
-                                    act: c::ActKind::Answer,
-                                    admission: c::Admission::Allowed,
-                                    effect: None,
-                                })
-                                .expect("answer offer");
-                            offers
-                        },
-                        ending: None,
-                    })),
+                    c::ReadValue::Question(Box::new(home_question_card(name, task, message, chip))),
                     &mut out,
                 );
             }
@@ -3583,6 +3541,62 @@ fn home_needs(name: &str) -> skein_lib::List<c::InboxEntry> {
         .expect("Home needs");
     }
     rows
+}
+
+fn home_inbox(name: &str, project: Option<u32>, goals_source: Option<&Domain>, chip: &c::Chip) -> c::Inbox {
+    use skein_lib::List;
+    let mut rows = if project.is_none_or(|project| project == 1) { home_needs(name) } else { List::with_capacity(0) };
+    let mut selection = project.map(|_| List::with_capacity(rows.len()));
+    // In a project's needs watch the rows bring their cards and goal selection (needs-you-state.md, 1).
+    if let Some(selection) = &mut selection {
+        for row in rows.iter_mut() {
+            let c::InboxObject::Question { message } = row.object else { unreachable!("Home sample question") };
+            row.card = Some(c::Card::Question(Box::new(home_question_card(name, row.task_number(), message, chip))));
+            if let Some(source) = goals_source {
+                let page = source.pages().goals().expect("Goals source");
+                let live = page.live(source.client()).expect("live goals");
+                let mut goals = List::uncapped();
+                for line in live.rows.iter().chain(page.ended()) {
+                    if page.needs_person(line.chip.task) {
+                        goals.push(line.chip.task).expect("goal selection");
+                    }
+                }
+                selection.push(c::InboxSelection { cursor: row.cursor, goals }).expect("one selection per row");
+            }
+        }
+    }
+    let total = rows.len();
+    let mut inbox =
+        temper_fixtures::client_documents::inbox(rows, total, c::Count { value: 0, limited: false }, 0, false);
+    inbox.selection = selection;
+    inbox
+}
+
+fn home_question_card(name: &str, task: u64, message: u64, chip: &c::Chip) -> c::Question {
+    let mut chip = chip.clone();
+    chip.task = task;
+    chip.title = home_text(if matches!(name, "home-morning-card" | "home-answered") {
+        match task {
+            3 => "welcome-stall",
+            2 => "forge-cards",
+            _ => "Add a README",
+        }
+    } else {
+        home_title(task)
+    });
+    c::Question {
+        task: chip,
+        from: None,
+        message,
+        words: home_text(home_question(name, task)),
+        since: home_since(name, 4),
+        acts: skein_lib::List::from_boxed(Box::new([c::Offered {
+            act: c::ActKind::Answer,
+            admission: c::Admission::Allowed,
+            effect: None,
+        }])),
+        ending: None,
+    }
 }
 
 fn home_question(name: &str, task: u64) -> &'static str {

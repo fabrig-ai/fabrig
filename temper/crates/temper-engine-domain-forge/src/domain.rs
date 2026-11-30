@@ -12347,6 +12347,16 @@ fn save_queue_panel(
         tasks.push(next.task).expect("nearest follower room");
         previous = Some(next);
     }
+    // A changed status uses the same mark budget as the panels, not a 33rd mark.
+    if tasks.room() == 0
+        && let Some(repository) = d.repositories.get(&row.repository)
+    {
+        let project = repository.project;
+        if crate::status::refresh_queue(d, project, &env.limits) {
+            tasks.truncate(crate::MARKED.checked_sub(1).expect("one status subject fits"));
+            tasks.push(crate::status_subject(project)).expect("status replaces the farthest follower");
+        }
+    }
     retain_terminal_ci(d, &mut row);
     save_change_parts(d, out, row);
     emit(out, Request::Marked { tasks: tasks.into_boxed() });

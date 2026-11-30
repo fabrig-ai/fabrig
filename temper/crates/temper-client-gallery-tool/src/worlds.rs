@@ -851,7 +851,15 @@ fn world_in_layout(
                             }
                             Some(c::Delivery::Tasks(Box::new(tasks)))
                         }
-                        c::Subject::Inbox { window, .. } => Some(c::Delivery::Inbox(Box::new(inbox_window(w, window)))),
+                        c::Subject::Inbox { window, project, .. } => {
+                            let inbox = match project {
+                                Some(project) if goals.is_some_and(|name| name.starts_with("goals-")) => {
+                                    goal_needs_window(w, window, project, goals)
+                                }
+                                _ => inbox_window(w, window, project),
+                            };
+                            Some(c::Delivery::Inbox(Box::new(inbox)))
+                        }
                         c::Subject::Task { task: number } => {
                             let mut task = if view.is_some() {
                                 views::task()
@@ -4455,13 +4463,37 @@ fn reply_line(w: World, task: u64) -> c::TaskLine {
     line.conversation = Some(c::ConversationRead { seen: 0, unread: c::Count { value: 1, limited: false } });
     line
 }
-fn inbox_window(w: World, window: u32) -> c::Inbox {
-    // The engine allocates needs and updates independently, each at the requested window.
+// Work's project watch carries the same goal selection as the corresponding needs read.
+fn goal_needs_window(w: World, window: u32, project: u32, name: Option<&str>) -> c::Inbox {
+    let mut page = goal_inbox(w, c::InboxReadGroup::Needs, Some(project), None, name);
+    let cached_needs = page.rows.len();
+    let next = page.rows.get(window).map(|row| row.cursor);
+    page.rows.truncate(cached_needs.min(window));
+    if let Some(selection) = &mut page.selection {
+        selection.truncate(selection.len().min(window));
+    }
+    c::Inbox {
+        party: 73,
+        needs: page.rows,
+        updates: List::with_capacity(0),
+        next,
+        cached_needs,
+        cached_updates: c::Count { value: 0, limited: false },
+        results_seen: 0,
+        updates_time_complete: true,
+        selection: page.selection,
+    }
+}
+
+fn inbox_window(w: World, window: u32, project: Option<u32>) -> c::Inbox {
+    // The unscoped watch allocates needs and updates independently; a project's watch has only needs.
     let source = inbox_document(w);
     let mut needs = List::with_capacity(window);
     let mut updates = List::with_capacity(window);
     let mut more = None;
-    for row in source.needs.as_slice().iter().chain(source.updates.as_slice()) {
+    let scoped = project.is_some();
+    let rows = if scoped { &[] } else { source.updates.as_slice() };
+    for row in source.needs.as_slice().iter().chain(rows).filter(|_| project.is_none_or(|p| p == PROJECT)) {
         let task = if matches!(row.object, c::InboxObject::Proposal { .. }) { 10 } else { row.task_number() };
         let object = row.object;
         let cursor = c::InboxCursor::Inbox { task, object, at: row.at };
@@ -4498,11 +4530,11 @@ fn inbox_window(w: World, window: u32) -> c::Inbox {
         needs,
         updates,
         next: more,
-        cached_needs: source.cached_needs,
-        cached_updates: source.cached_updates,
+        cached_needs: if project.is_none_or(|p| p == PROJECT) { source.cached_needs } else { 0 },
+        cached_updates: if scoped { c::Count { value: 0, limited: false } } else { source.cached_updates },
         results_seen: source.results_seen,
         updates_time_complete: true,
-        selection: None,
+        selection: scoped.then(|| List::with_capacity(0)),
     }
 }
 // A page of `rows` lines, newest first, from the cursor's row offset; the

@@ -528,7 +528,9 @@ fn returning_home_counts_a_goal_once_when_its_branch_lands_into_main() {
     story.after(Duration::from_secs(31 * 60));
     story.go(CLIENT, Address::Home { project: PROJECT });
     let status = story.shown();
-    assert_eq!(status.previous, Some(first.latest.as_nanos()));
+    // The watch delivers before the return look completes (client/pages/home.md, 1.1).
+    assert_eq!(status.previous, first.previous.map(Wall::as_nanos));
+    assert_eq!(story.looked(fixtures::PARTY).expect("return look").previous, Some(first.latest));
     assert_eq!((status.landed, status.main, status.seen_main), (2, 1, 0));
     let words = story.words();
     assert!(words.contains("One piece of work landed since you last looked."), "{words}");
@@ -731,9 +733,11 @@ fn a_second_entry_within_the_sitting_keeps_its_last_looked() {
     story.go(CLIENT, fixtures::inbox());
     story.after(Duration::from_secs(31 * 60));
     story.go(CLIENT, Address::Home { project: PROJECT });
-    assert_eq!(story.shown().previous, Some(first.latest.as_nanos()));
+    // The first delivery keeps the old sitting for this entry, even after the look commits.
+    assert_eq!(story.shown().previous, first.previous.map(Wall::as_nanos));
     let before = story.facts();
     let sitting = story.looked(fixtures::PARTY).expect("new sitting");
+    assert_eq!(sitting.previous, Some(first.latest));
     story.go(CLIENT, fixtures::inbox());
     story.after(Duration::from_secs(29 * 60));
     story.go(CLIENT, Address::Home { project: PROJECT });
@@ -759,10 +763,12 @@ fn coming_back_after_a_landing_says_what_landed() {
     story.after(Duration::from_secs(31 * 60));
     story.go(CLIENT, Address::Home { project: PROJECT });
     let document = story.shown();
-    assert_eq!(&document.previous, &Some(first.latest.as_nanos()));
+    // Home's first delivery is not changed by the look (client/pages/home.md, 1.1).
+    assert_eq!(document.previous, first.previous.map(Wall::as_nanos));
     assert_eq!((document.landed, document.seen), (1, 0));
     assert_eq!(story.facts().landed_since(), 1, "seen is the count at the previous sitting's last look");
     let second = story.looked(fixtures::PARTY).expect("second sitting");
+    assert_eq!(second.previous, Some(first.latest));
     assert_eq!((second.seen, second.next_seen), (0, 1));
     assert_eq!(story.front.status_looks(CLIENT), 2);
 }
@@ -848,8 +854,13 @@ fn a_restart_keeps_the_rows() {
     story.after(Duration::from_secs(31 * 60));
     story.go(CLIENT, Address::Home { project: PROJECT });
     assert_eq!(story.facts().landed_since(), 1);
-    let document = story.shown();
+    let mut document = story.shown();
     let looked = story.looked(fixtures::PARTY).expect("look before restart");
+    // Before restarting, this entry still holds the sitting from before its look.
+    assert_eq!(document.previous, None);
+    assert_eq!(looked.previous, Some(Wall::EPOCH));
+    // A fresh entry sees the committed timestamp; neither sitting saw the landing (client/pages/home.md, 1.1).
+    document.previous = looked.previous.map(Wall::as_nanos);
     let rows = story.rows();
     assert_eq!(rows.len(), 3, "one ProjectFacts, one Looked and one PersonBrief row");
     story.front.restart_dismissal_people(OFFLINE);
@@ -942,7 +953,8 @@ fn an_unpaid_status_run_leaves_home_saying_when_the_last_change_landed_and_why_n
             if matches!(row.as_ref(), forge::Stored::PersonBrief(row) if row.party == fixtures::PARTY && row.running.is_none() && row.unpaid.is_some()))),
         "the new sitting attempted a status run and saved its refusal"
     );
-    assert!(story.shown().previous.is_some(), "return advances the sitting");
+    assert!(story.looked(fixtures::PARTY).expect("return look").previous.is_some(), "return advances the sitting");
+    assert_eq!(story.shown().previous, None, "the first delivery's sitting stands (client/pages/home.md, 1.1)");
     assert_eq!((story.shown().landed, story.shown().seen), (1, 1));
     assert_eq!(&story.shown().brief, &None);
     let record = story

@@ -48,6 +48,7 @@ pub struct Chats {
     query: Option<TaskQuery>,
     first: bool,
     ended_read: EndedRead,
+    live_ended: bool,
     page_delivered: bool,
     page_answered: bool,
 }
@@ -74,6 +75,7 @@ impl Chats {
             query: None,
             first: true,
             ended_read: EndedRead::new(),
+            live_ended: false,
             page_delivered: false,
             page_answered: false,
         }
@@ -111,6 +113,7 @@ impl Chats {
         self.goal_tasks = List::with_capacity(0);
         self.documents = Map::with_capacity(self.window.checked_mul(2).expect("chat windows fit"));
         self.page = None;
+        self.live_ended = false;
         self.page_delivered = false;
         self.page_answered = false;
         self.first = true;
@@ -433,6 +436,7 @@ impl Chats {
     pub fn told(&mut self, told: Told, client: &Client, address: &Address, out: &mut Queue<Request>) -> bool {
         match told {
             Told::Changed { handle } if handle == self.live => {
+                self.live_ended = false;
                 if self.first && self.ended_read.changed(client, self.live) {
                     self.read(None, out);
                 }
@@ -462,7 +466,11 @@ impl Chats {
                 self.page_answered = true;
                 true
             }
-            Told::Ended { handle, .. } if handle == self.live => true,
+            Told::Ended { handle, .. } if handle == self.live => {
+                // Home counts a refused watch as delivered, even when no handle was admitted.
+                self.live_ended = true;
+                true
+            }
             Told::Changed { handle } | Told::Ended { handle, .. } if handle == self.goals => true,
             Told::Pending { key } if Some(key) == self.start => true,
             Told::Answered { key, outcome } if Some(key) == self.start => {
@@ -503,11 +511,14 @@ impl Chats {
     /// Both chat lists have answered, including refused or failed answers (client/pages/work.md, 1).
     #[must_use]
     pub fn known(&self, client: &Client) -> bool {
-        self.query.is_none() || (self.page_answered && super::home::delivered(client, self.live))
+        self.query.is_none() || (self.page_answered && self.live_delivered(client))
     }
     pub(super) fn delivered(&self, client: &Client, project: u32) -> bool {
         let Some(query) = &self.query else { return false };
-        query.project == Some(project) && self.page_delivered && super::home::delivered(client, self.live)
+        query.project == Some(project) && self.page_delivered && self.live_delivered(client)
+    }
+    fn live_delivered(&self, client: &Client) -> bool {
+        self.live_ended || super::home::delivered(client, self.live)
     }
     pub(super) fn chat_counts(&self, client: &Client, me: Option<&Me>, project: u32) -> bool {
         let Some(query) = &self.query else { return false };
