@@ -9,7 +9,9 @@ use crate::jig::{
     subject::{Condition, Subject},
 };
 use alloc::boxed::Box;
-use jig_client::{Client, Event, Handle, Latest, Readable, Readout, State, Told, Watchable, Why, contract as c};
+use jig_client::{
+    Client, Event, Family, Handle, Latest, Readable, Readout, State, Told, Watchable, Why, contract as c,
+};
 use skein_lib::{Deadlines, Env, Queue, Time};
 #[derive(Debug)]
 pub(crate) struct Wait {
@@ -40,6 +42,7 @@ struct TaskDocument {
     delivery: c::Delivery,
     result: Option<Box<c::Result>>,
     specification: Option<runner::specification::Specification>,
+    details: Option<Family>,
     digest: Option<Digest>,
     met: bool,
     why: Box<[u8]>,
@@ -136,6 +139,12 @@ fn start_wait(
     if let Some(handle) = deployment_handle(&wait) {
         out.push(Out::Client { event: Event::Watch { handle, subject: Watchable::Jig(c::Subject::Deployment) } });
     }
+    if let Some(handle) = details_handle(&wait) {
+        let holder = crate::jig::call::number(&wait.called.call, 0).expect("offered waits on a task");
+        if let Some(details) = runner.parts.expect("host vocabulary").task_details_watch(holder) {
+            out.push(Out::Client { event: Event::Watch { handle, subject: details } });
+        }
+    }
     runner.waits.insert(number, wait);
     if handle == runner.me() {
         changed(runner, client, env, number, out);
@@ -211,7 +220,11 @@ pub(crate) fn told(runner: &mut Runner, client: &Client, env: &Env<Limits>, told
         };
         let Some((&number, wait)) = entry else { break };
         next = Some(number);
-        if wait.handle == handle || deployment_handle(wait) == Some(handle) || (handle == runner.me() && wait.me) {
+        if wait.handle == handle
+            || deployment_handle(wait) == Some(handle)
+            || details_handle(wait) == Some(handle)
+            || (handle == runner.me() && wait.me)
+        {
             changed(runner, client, env, number, out);
         }
     }
@@ -258,6 +271,10 @@ fn changed(runner: &mut Runner, client: &Client, env: &Env<Limits>, number: u32,
             let c::Delivery::Task(task) = delivery else { return };
             // A task's waits can name a proposal while the role is still composing its reply.
             conditions::replied(task, &c::WaitsOn::Nothing, live_me(client, me))
+        }
+        Some(Condition::Offered) => {
+            let Some((State::Live, record)) = details_delivery(wait, client) else { return };
+            Some(runner.parts.expect("host vocabulary").task_details_offered(record))
         }
         Some(until) => conditions::holds(until, &Facts { subject: latest, me: live_me(client, me) }),
         None => None,
@@ -319,10 +336,18 @@ fn complete(
         );
         return;
     }
-    if !wait.called.json
+    if (!wait.called.json || details_handle(&wait).is_some())
         && let Some(c::Delivery::Task(task)) = delivery
     {
-        let document = delivered_task(task, &env.limits, met, why, digest);
+        let mut document = delivered_task(task, &env.limits, met, why, digest);
+        if wait.called.json {
+            document.specification = None;
+        }
+        if let Some((_, record)) = details_delivery(&wait, client)
+            && !record.bytes.is_empty()
+        {
+            document.details = Some(record.clone());
+        }
         close(&wait, runner.me(), out);
         task_output(runner, client, env, wait, document, out);
         return;
@@ -344,6 +369,7 @@ fn delivered_task(task: &c::Task, limits: &Limits, met: bool, why: &[u8], digest
         delivery: c::Delivery::Task(Box::new(task.clone())),
         result: None,
         specification: runner::specification::Specification::new(task, limits),
+        details: None,
         digest,
         met,
         why: Box::from(why),
@@ -365,6 +391,7 @@ fn completed_subject(
         render::document::waiting::Waiting {
             result: None,
             specification: None,
+            details: None,
             delivery,
             me: live_me(client, runner.me()),
             name: wait.name,
@@ -442,13 +469,19 @@ fn ended(
         };
         let Some((&number, wait)) = entry else { break };
         next = Some(number);
+        let details = details_handle(wait) == Some(handle);
         if wait.handle != handle
+            && !details
             && deployment_handle(wait) != Some(handle)
             && !(shared && (wait.me || why == Why::SignedOut))
         {
             continue;
         }
         consumed = true;
+        // Only the task watch establishes the task's end.
+        if details && (why == Why::SubjectEnded || why == Why::Unknown) {
+            continue;
+        }
         if !watching(wait) && !shared {
             continue;
         }
@@ -557,6 +590,7 @@ fn terminal_page(
                     runner::specification::Specification::new(task, &env.limits)
                 },
                 digest: None,
+                details: None,
                 met,
                 why: Box::from(if met { b"".as_slice() } else { b"ended" }),
             };
@@ -602,6 +636,7 @@ fn task_output(
         render::document::waiting::Waiting {
             result: document.result.as_deref(),
             specification: document.specification.as_ref(),
+            details: document.details.as_ref(),
             delivery: Some(&document.delivery),
             me: live_me(client, runner.me()),
             name: wait.name,
@@ -647,8 +682,22 @@ fn deployment_handle(wait: &Wait) -> Option<Handle> {
         None
     }
 }
+fn details_handle(wait: &Wait) -> Option<Handle> {
+    if wait.until == Some(Condition::Offered) {
+        Some(Handle { asker: wait.handle.asker, number: wait.handle.number | 1 })
+    } else {
+        None
+    }
+}
+fn details_delivery<'a>(wait: &Wait, client: &'a Client) -> Option<(State, &'a Family)> {
+    let document = client.document(details_handle(wait)?)?;
+    match document.latest? {
+        Latest::Family(record) => Some((document.state, record)),
+        Latest::Jig(_) => None,
+    }
+}
 fn close(wait: &Wait, me: Handle, out: &mut Queue<Out>) {
-    if let Some(handle) = deployment_handle(wait) {
+    if let Some(handle) = deployment_handle(wait).or(details_handle(wait)) {
         out.push(Out::Client { event: Event::Unwatch { handle } });
     }
     if wait.handle != me {

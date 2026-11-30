@@ -1,6 +1,6 @@
 use crate::tests::fixtures as f;
-use jig_client::{Readable, Readout, contract as c};
-use skein_lib::{Duration, List};
+use jig_client::{Readable, Readout, Watchable, contract as c};
+use skein_lib::{Duration, List, Time};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use w::Record;
 
@@ -10,7 +10,7 @@ const REVISION: u64 = 3;
 const AT: u64 = Duration::from_secs(10 * 3_600 + 2 * 60).as_nanos();
 const WORDS: &[u8] = b"2 checks failed at 1a2b3c4: task 7 repairs it";
 
-fn copy_page(outcome: w::CopySaveOutcome) -> Readout {
+fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
     let mut head = [0; 32];
     for (byte, digit) in head.iter_mut().zip([0x1a, 0x2b, 0x3c, 0x40]) {
         *byte = digit;
@@ -19,7 +19,7 @@ fn copy_page(outcome: w::CopySaveOutcome) -> Readout {
     for (byte, digit) in base.iter_mut().zip([0x9f, 0x8e, 0x7d, 0x60]) {
         *byte = digit;
     }
-    let copy = w::CopyAnswer {
+    w::CopyAnswer {
         branch: b"temper/7/p7".as_slice().into(),
         head,
         base,
@@ -44,13 +44,27 @@ fn copy_page(outcome: w::CopySaveOutcome) -> Readout {
             takes: List::from_boxed(Box::new([w::ExitTake::Diff])),
         }])),
         state: w::CopyState::AsksYou,
-    };
-    details(Some(copy), None)
+    }
+}
+
+fn page(copy: Option<&w::CopyAnswer>) -> Readout {
+    match copy {
+        Some(copy) => details(Some(copy.clone()), None),
+        None => Readout::Family { family: wire::FORGE, record: None },
+    }
 }
 
 fn details(copy: Option<w::CopyAnswer>, documents: Option<w::DocumentsSummary>) -> Readout {
     let value = w::TaskDetailsAnswer { copy, documents };
     Readout::Family { family: wire::FORGE, record: Some(value.encode(&w::CEILINGS).unwrap()) }
+}
+
+fn encode_copy(copy: &w::CopyAnswer) -> Box<[u8]> {
+    copy.encode(&w::CEILINGS).expect("copy fixture fits")
+}
+
+fn copy_page(outcome: w::CopySaveOutcome) -> Readout {
+    details(Some(copy_record(outcome)), None)
 }
 
 fn task_show(page: Readout, json: bool) -> f::Harness {
@@ -60,6 +74,11 @@ fn task_show(page: Readout, json: bool) -> f::Harness {
     } else {
         f::task_read()
     };
+    serve_copy(&mut root, call, task, page);
+    root
+}
+
+fn serve_copy(root: &mut f::Harness, call: u32, task: c::Task, page: Readout) {
     let scope = c::Scope::Project(task.project);
     let request = w::Reading { read: w::Read::TaskDetails(w::TaskDetailsRead { task: task.chip.task }) };
     assert!(!root.family_reads.contains_key(&call), "wait for the readable task");
@@ -72,7 +91,6 @@ fn task_show(page: Readout, json: bool) -> f::Harness {
     assert_eq!(wire::decode_reading(&record.bytes, &w::CEILINGS), Some(request));
     assert!(!root.answers.contains_key(&call), "the one answer waits for the copy read");
     root.serve_readout(call, page);
-    root
 }
 
 #[test]
@@ -150,5 +168,122 @@ fn task_show_adds_the_settled_documents_summary() {
         };
         let words = skein_lib::bytes::concat(&[prefix, &crate::documents::commit(&head), suffix]);
         assert!(skein_lib::bytes::find(&printed.stdout, &words).is_some(), "{printed:?}");
+    }
+}
+
+const UNTIL_OFFERED: &[&str] = &["--until", "offered"];
+const FIRST_OFFER: u32 = 1;
+
+fn watched_record(standing: bool) -> w::CopyAnswer {
+    let mut copy = copy_record(w::CopySaveOutcome::Landed);
+    copy.branch = b"temper/41/p41".as_slice().into();
+    if standing {
+        copy.offer.as_mut().expect("offer fixture").number = FIRST_OFFER;
+    } else {
+        copy.offer = None;
+    }
+    copy
+}
+
+fn copy_watch() -> Watchable {
+    Watchable::Family {
+        scope: c::Scope::Deployment,
+        window: c::Window { rows: 1, after: None },
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::watching(&w::Watching { watch: w::Watch::Copy(w::CopySubject { task: f::TASK }) }),
+        },
+    }
+}
+
+fn deliver_copy(root: &mut f::Harness, copy: Option<&w::CopyAnswer>) {
+    let watch = root.watch_token(&copy_watch());
+    let bytes = match copy {
+        Some(copy) => encode_copy(copy),
+        None => Box::default(),
+    };
+    root.client(jig_client::Event::Up {
+        up: jig_client::Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            digest: [0; 32],
+        },
+    });
+}
+
+fn parked_copy_read(copy: Option<&w::CopyAnswer>) -> Box<[u8]> {
+    let (mut root, call) = f::read_call(f::TASK_CALL);
+    serve_copy(&mut root, call, f::parked_task(), page(copy));
+    let ordinary = root.answer(call).expect("ordinary task show").stdout;
+    // The Copy watch supplies the copy but not a documents summary.
+    match copy {
+        Some(_) => ordinary.strip_suffix(b"documents: none\n").expect("documents follow the copy").into(),
+        None => ordinary,
+    }
+}
+
+#[test]
+fn offered_wait_answers_on_the_standing_copy_offer() {
+    let (mut root, call) = f::plain_wait(UNTIL_OFFERED);
+    root.deliver_subject(&f::task_watch(), f::parked());
+    deliver_copy(&mut root, Some(&watched_record(false)));
+    assert!(root.answer(call).is_none(), "a parked chat is not yet offered");
+
+    let copy = watched_record(true);
+    deliver_copy(&mut root, Some(&copy));
+    let answer = root.answer(call).expect("met when the copy delivered the offer");
+    assert_eq!(answer.status, 0);
+    assert_eq!(answer.stdout, f::appended(&parked_copy_read(Some(&copy)), b"met\n"));
+    assert!(skein_lib::bytes::find(&answer.stdout, b"offer 1 for land: 1a2b3c4").is_some());
+}
+
+#[test]
+fn offered_wait_rechecks_the_offer_when_the_task_delivers() {
+    let (mut root, call) = f::waiting_call(f::WAIT_TASK, UNTIL_OFFERED);
+    deliver_copy(&mut root, Some(&watched_record(true)));
+    assert!(root.answer(call).is_none(), "the task is not readable yet");
+
+    root.deliver_subject(&f::task_watch(), f::parked());
+    let answer = root.answer(call).expect("met on the task's first delivery");
+    assert_eq!(answer.status, 0);
+    assert!(f::json_has(&answer, br#""offers":[{"number":1,"way":"land""#));
+    assert!(answer.stdout.ends_with(b",\"met\":true}"));
+}
+
+#[test]
+fn offered_wait_times_out_without_a_standing_offer() {
+    let no_offer = watched_record(false);
+    let flags = f::extended(UNTIL_OFFERED, f::SHORT_TIMEOUT);
+    for copy in [None, Some(&no_offer)] {
+        let (mut root, call) = f::plain_wait(flags.as_slice());
+        root.deliver_subject(&f::task_watch(), f::parked());
+        deliver_copy(&mut root, copy);
+        assert!(root.answer(call).is_none(), "no standing offer");
+        root.now = Time::ZERO.checked_add(f::WAIT_SPAN).expect("deadline");
+        root.fire();
+        let answer = root.answer(call).expect("timed out");
+        assert_eq!(answer.status, 3);
+        assert_eq!(answer.stdout, f::appended(&parked_copy_read(copy), b"not met: timeout\n"));
+    }
+}
+
+#[test]
+fn offered_wait_ends_with_the_last_task_and_copy() {
+    let (mut root, call) = f::plain_wait(UNTIL_OFFERED);
+    let copy = watched_record(false);
+    root.deliver_subject(&f::task_watch(), f::parked());
+    deliver_copy(&mut root, Some(&copy));
+    root.end(call, &f::task_watch(), c::WatchEnd::SubjectEnded);
+    let answer = root.answer(call).expect("not met when the task ends without an offer");
+    assert_eq!(answer.status, 3);
+    assert_eq!(answer.stdout, f::appended(&parked_copy_read(Some(&copy)), b"not met: ended\n"));
+}
+
+#[test]
+fn offered_is_a_usage_error_for_tree_and_run() {
+    for read in [f::WAIT_TREE, f::WAIT_RUN] {
+        let args = f::extended(read, UNTIL_OFFERED);
+        assert_eq!(f::parse(args.as_slice()), Err(crate::jig::argv::Usage::Condition));
     }
 }

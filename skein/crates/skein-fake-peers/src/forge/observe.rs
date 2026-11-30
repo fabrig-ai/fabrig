@@ -231,6 +231,7 @@ impl Heap for api::Git {
             Self::Clone | Self::Fetch { want: api::Want::Commit(_) | api::Want::Default } => Some(0),
             Self::Fetch { want: api::Want::Branch(branch) }
             | Self::Push { branch, .. }
+            | Self::PushWithLease { branch, .. }
             | Self::PushNew { branch, .. }
             | Self::Create { branch, .. } => branch.heap(),
             Self::Fetch { want: api::Want::Ref(reference) } | Self::PushRef { reference, .. } => reference.heap(),

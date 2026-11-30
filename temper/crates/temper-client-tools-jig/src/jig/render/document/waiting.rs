@@ -1,6 +1,6 @@
 //! A wait's result envelope is outside its subject's common digest.
 use super::{Limits, Text};
-use crate::jig::render::Part;
+use crate::jig::render::{Part, Parts, TaskDetails};
 use jig_client::contract as c;
 use skein_json::writer::Encoder;
 use skein_ui::phrases::Phrasebook;
@@ -9,6 +9,7 @@ pub struct Waiting<'a> {
     pub digest: Option<crate::jig::digest::Digest>,
     pub specification: Option<&'a crate::jig::runner::specification::Specification>,
     pub result: Option<&'a c::Result>,
+    pub details: Option<&'a jig_client::Family>,
     pub delivery: Option<&'a c::Delivery>,
     pub me: Option<&'a c::Me>,
     pub name: &'a [u8],
@@ -16,7 +17,7 @@ pub struct Waiting<'a> {
     pub watch_ended: bool,
     pub why: &'a [u8],
 }
-pub(super) fn encode(wait: &Waiting<'_>, limits: &Limits, out: &mut Encoder) {
+pub(super) fn encode(wait: &Waiting<'_>, limits: &Limits, vocabulary: &dyn Parts, out: &mut Encoder) {
     out.object_start();
     out.key(wait.name);
     match wait.delivery {
@@ -29,6 +30,9 @@ pub(super) fn encode(wait: &Waiting<'_>, limits: &Limits, out: &mut Encoder) {
                 digest: wait.digest,
             };
             super::tasks::encode_ended_task(task, wait.result.expect("ended task result"), out, &mut cut);
+        }
+        Some(c::Delivery::Task(task)) if let Some(details) = wait.details => {
+            super::subjects::task_read(task, limits, wait.digest, vocabulary, Some(TaskDetails::Watched(details)), out);
         }
         Some(delivery) => {
             super::subjects::encode_as(&Part::delivery(delivery).expect("subject form"), limits, wait.digest, out);
@@ -54,13 +58,7 @@ pub(super) fn encode(wait: &Waiting<'_>, limits: &Limits, out: &mut Encoder) {
     out.boolean(wait.met);
     out.object_end();
 }
-pub(super) fn text(
-    wait: &Waiting<'_>,
-    book: &Phrasebook,
-    limits: &Limits,
-    vocabulary: &dyn crate::jig::render::Parts,
-    out: &mut Text,
-) {
+pub(super) fn text(wait: &Waiting<'_>, book: &Phrasebook, limits: &Limits, vocabulary: &dyn Parts, out: &mut Text) {
     let most = usize::try_from(limits.rows).expect("rows fit");
     if watch_tree(wait) {
         out.put(b"tree ended (watch)\nlast observed snapshot:\n");
@@ -83,6 +81,9 @@ pub(super) fn text(
             out.put(if part.more() || part.rows() > most { b"more\n" } else { b"no more\n" });
         }
         super::subjects::text_digest(wait.name, &part, limits, out);
+        if let Some(details) = wait.details {
+            vocabulary.task_details_text(TaskDetails::Watched(details), out);
+        }
     }
     if wait.delivery.is_none() && (wait.met || wait.why == b"ended") {
         out.put(wait.name);
@@ -100,13 +101,7 @@ pub(super) fn text(
 fn watch_tree(wait: &Waiting<'_>) -> bool {
     wait.watch_ended && wait.name == b"tree"
 }
-fn subject_text(
-    wait: &Waiting<'_>,
-    book: &Phrasebook,
-    limits: &Limits,
-    vocabulary: &dyn crate::jig::render::Parts,
-    out: &mut Text,
-) {
+fn subject_text(wait: &Waiting<'_>, book: &Phrasebook, limits: &Limits, vocabulary: &dyn Parts, out: &mut Text) {
     let most = usize::try_from(limits.rows).expect("rows fit");
     let Some(delivery) = wait.delivery else { return };
     match delivery {

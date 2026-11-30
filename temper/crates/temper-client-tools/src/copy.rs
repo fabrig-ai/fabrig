@@ -1,6 +1,6 @@
 //! The joined copy and documents sections of `task show` (temper/docs/design/domain/copies/README.md, 6).
-use crate::jig::render::Text;
-use jig_client::{Readable, Readout, contract as c};
+use crate::jig::render::{TaskDetails, Text};
+use jig_client::{Family, Readable, Readout, Watchable, contract as c};
 use skein_json::writer::Encoder;
 use skein_lib::{Reader, Wall, bytes};
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -11,23 +11,53 @@ pub(super) fn read(project: u32, task: u64) -> Readable {
     Readable::Family {
         scope: c::Scope::Project(project),
         window: c::Window { rows: 1, after: None },
-        record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+        record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
     }
 }
 
-fn record(page: &Readout) -> Option<w::TaskDetailsAnswer> {
+pub(super) fn watch(task: u64) -> Watchable {
+    let bytes = wire::watching(&w::Watching { watch: w::Watch::Copy(w::CopySubject { task }) });
+    Watchable::Family {
+        scope: c::Scope::Deployment,
+        window: c::Window { rows: 1, after: None },
+        record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+    }
+}
+
+pub(super) fn offered(record: &Family) -> bool {
+    let Some(copy) = watched_copy(record) else { return false };
+    copy.offer.is_some()
+}
+
+fn watched_copy(record: &Family) -> Option<w::CopyAnswer> {
+    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
+        return None;
+    }
+    wire::decode_copy_answer(&record.bytes, &w::CEILINGS)
+}
+
+fn read_details(page: &Readout) -> Option<w::TaskDetailsAnswer> {
     let Readout::Family { family: wire::FORGE, record: Some(record) } = page else { return None };
     let mut reader = Reader::new(record);
     let answer = w::TaskDetailsAnswer::decode(&w::CEILINGS, &mut reader).ok()?;
     reader.is_empty().then_some(answer)
 }
 
-pub(super) fn text(page: &Readout, out: &mut Text) {
-    let Some(details) = record(page) else { return };
-    if let Some(copy) = details.copy {
-        copy_text(&copy, out);
+pub(super) fn text(details: TaskDetails<'_>, out: &mut Text) {
+    match details {
+        TaskDetails::Read(page) => {
+            let Some(details) = read_details(page) else { return };
+            if let Some(copy) = details.copy {
+                copy_text(&copy, out);
+            }
+            documents_text(details.documents.as_ref(), out);
+        }
+        TaskDetails::Watched(record) => {
+            if let Some(copy) = watched_copy(record) {
+                copy_text(&copy, out);
+            }
+        }
     }
-    documents_text(details.documents.as_ref(), out);
 }
 
 fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
@@ -91,12 +121,21 @@ fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
     out.put(b"\n");
 }
 
-pub(super) fn json(page: &Readout, out: &mut Encoder) {
-    let Some(details) = record(page) else { return };
-    if let Some(copy) = details.copy {
-        copy_json(&copy, out);
+pub(super) fn json(details: TaskDetails<'_>, out: &mut Encoder) {
+    match details {
+        TaskDetails::Read(page) => {
+            let Some(details) = read_details(page) else { return };
+            if let Some(copy) = details.copy {
+                copy_json(&copy, out);
+            }
+            documents_json(details.documents.as_ref(), out);
+        }
+        TaskDetails::Watched(record) => {
+            if let Some(copy) = watched_copy(record) {
+                copy_json(&copy, out);
+            }
+        }
     }
-    documents_json(details.documents.as_ref(), out);
 }
 
 fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {

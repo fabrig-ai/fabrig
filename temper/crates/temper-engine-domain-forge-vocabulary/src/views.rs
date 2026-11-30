@@ -41,6 +41,7 @@ pub enum Document {
     Dismissals(Box<[PersonFact]>),
     Devices(crate::DevicesView),
     Drafts(crate::DraftsView),
+    Copy(Option<Box<crate::CopyView>>),
 }
 /// One landing, its members, gate proofs and the project's turn holder.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -201,6 +202,11 @@ impl Document {
         let mut size = size_of::<Self>();
         match self {
             Self::Findings(view) => size = size.saturating_add(findings_bytes(view)),
+            Self::Copy(copy) => {
+                if let Some(copy) = copy {
+                    size = size.saturating_add(copy.owned_bytes());
+                }
+            }
             Self::Drafts(view) => {
                 size = size.saturating_add(size_of_val(view.rows.as_ref()));
                 for draft in &view.rows {

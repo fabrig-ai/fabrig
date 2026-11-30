@@ -140,6 +140,12 @@ pub enum Call {
         commit: u64,
         expected: Option<u64>,
     },
+    PushWithLease {
+        repository: Box<[u8]>,
+        branch: Box<[u8]>,
+        commit: u64,
+        expected: u64,
+    },
     /// Pushes a full ref under a lease; absent `expected` means an empty lease.
     PushRef {
         repository: Box<[u8]>,
@@ -188,7 +194,7 @@ impl Call {
             Self::Clone { .. } => Name::Clone,
             Self::Fetch { .. } => Name::Fetch,
             Self::Create { .. } => Name::Create,
-            Self::Push { .. } | Self::PushRef { .. } => Name::Push,
+            Self::Push { .. } | Self::PushRef { .. } | Self::PushWithLease { .. } => Name::Push,
             Self::Branch { .. } => Name::Branch,
             Self::Objects { .. } => Name::Objects,
             Self::Commit { .. } => Name::Commit,

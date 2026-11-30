@@ -292,8 +292,14 @@ fn put_git(out: &mut Sink, git: &Git) {
             out.bytes(branch);
             out.u64(*commit);
         }
-        Git::PushRef { reference, commit, expected } => {
+        Git::PushWithLease { branch, commit, expected } => {
             out.u8(5);
+            out.bytes(branch);
+            out.u64(*commit);
+            out.u64(*expected);
+        }
+        Git::PushRef { reference, commit, expected } => {
+            out.u8(6);
             out.bytes(reference);
             out.u64(*commit);
             out.optional_u64(*expected);
@@ -325,7 +331,12 @@ fn get_git(input: &mut Reader<'_>, limits: &Limits) -> Result<Git, Refusal> {
         }),
         3 => Ok(Git::Create { branch: bytes(input, limits.name_bytes, "create branch")?, commit: u64(input)? }),
         4 => Ok(Git::PushNew { branch: bytes(input, limits.name_bytes, "create branch")?, commit: u64(input)? }),
-        5 => Ok(Git::PushRef {
+        5 => Ok(Git::PushWithLease {
+            branch: bytes(input, limits.name_bytes, "push branch")?,
+            commit: u64(input)?,
+            expected: u64(input)?,
+        }),
+        6 => Ok(Git::PushRef {
             reference: bytes(input, limits.name_bytes, "push ref")?,
             commit: u64(input)?,
             expected: optional_u64(input)?,

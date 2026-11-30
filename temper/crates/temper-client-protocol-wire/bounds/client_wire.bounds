@@ -89,6 +89,7 @@ CopyRef: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CopySaveOutcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CopySaved: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 CopyState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+CopySubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CoreRefused: ceilings encoded=16777213 decoded=16777209; at_most(3) encoded=7 decoded=3
 CountedReview: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 CreateFailed: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

@@ -182,35 +182,12 @@ pub(super) fn call(doc: &Document, name: Name, limits: &Limits) -> Result<Call, 
                 commit: number(doc, m.at(2)?)?,
             })
         }
-        Name::Push => {
-            let m = object(doc, 0, &[b"repository", b"commit"], &[b"branch", b"ref", b"expected"])?;
-            let repository = string(doc, m.at(0)?, strings)?;
-            let commit = number(doc, m.at(1)?)?;
-            let expected = match m.find(4) {
-                Some(at) => Some(number(doc, at)?),
-                None => None,
-            };
-            match (m.find(2), m.find(3)) {
-                (Some(at), None) => Ok(Call::Push { repository, branch: string(doc, at, strings)?, commit, expected }),
-                (None, Some(at)) => {
-                    Ok(Call::PushRef { repository, reference: string(doc, at, strings)?, commit, expected })
-                }
-                (Some(_), Some(_)) | (None, None) => Err(()),
-            }
-        }
+        Name::Push => push(doc, strings),
         Name::Branch => {
             let m = object(doc, 0, &[b"repository", b"branch"], &[])?;
             Ok(Call::Branch { repository: string(doc, m.at(0)?, strings)?, branch: string(doc, m.at(1)?, strings)? })
         }
-        Name::Objects => {
-            let m = object(doc, 0, &[b"commits"], &[])?;
-            let entries = array(doc, m.at(0)?, limits.documents.inner)?;
-            let mut commits = List::with_capacity(entries.len());
-            for at in entries.into_boxed() {
-                commits.push(number(doc, at)?).expect("sized commits");
-            }
-            Ok(Call::Objects { commits: commits.into_boxed() })
-        }
+        Name::Objects => objects_call(doc, limits.documents.inner),
         Name::Commit | Name::Merge | Name::CommitTree => {
             let required: &[&[u8]] = if name == Name::Merge {
                 &[b"parent", b"tree", b"message", b"merge_parent"]
@@ -262,6 +239,41 @@ fn fetch(doc: &Document, strings: u32) -> Result<Call, ()> {
     Ok(Call::Fetch { repository: string(doc, m.at(0)?, strings)?, want })
 }
 
+fn push(doc: &Document, strings: u32) -> Result<Call, ()> {
+    let m = object(doc, 0, &[b"repository", b"commit"], &[b"branch", b"ref", b"expected", b"lease"])?;
+    let repository = string(doc, m.at(0)?, strings)?;
+    let commit = number(doc, m.at(1)?)?;
+    let expected = match m.find(4) {
+        Some(at) => Some(number(doc, at)?),
+        None => None,
+    };
+    match (m.find(2), m.find(3), m.find(5)) {
+        (Some(at), None, None) => Ok(Call::Push { repository, branch: string(doc, at, strings)?, commit, expected }),
+        (None, Some(at), None) => {
+            Ok(Call::PushRef { repository, reference: string(doc, at, strings)?, commit, expected })
+        }
+        (Some(at), None, Some(lease)) if expected.is_none() => Ok(Call::PushWithLease {
+            repository,
+            branch: string(doc, at, strings)?,
+            commit,
+            expected: number(doc, lease)?,
+        }),
+        (Some(_), Some(_), None | Some(_))
+        | (None, None, None | Some(_))
+        | (None, Some(_), Some(_))
+        | (Some(_), None, Some(_)) => Err(()),
+    }
+}
+
+fn objects_call(doc: &Document, max_commits: u32) -> Result<Call, ()> {
+    let m = object(doc, 0, &[b"commits"], &[])?;
+    let entries = array(doc, m.at(0)?, max_commits)?;
+    let mut commits = List::with_capacity(entries.len());
+    for at in entries.into_boxed() {
+        commits.push(number(doc, at)?).expect("sized commits");
+    }
+    Ok(Call::Objects { commits: commits.into_boxed() })
+}
 fn parents(doc: &Document, m: &Members) -> Result<Parents, ()> {
     Ok(Parents {
         commit: number(doc, m.at(0)?)?,

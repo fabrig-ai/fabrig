@@ -54,7 +54,7 @@ READ [--since DIGEST] [--until CONDITION] [--timeout DURATION]
   |---|---|
   | `me` | `waiting` (something waits for the party) |
   | `inbox` | `waiting`; `updates` (an unread update) |
-  | `task show TASK` | `ended`; `waiting-on-me`; `held`; `replied` (a chat's run done for now); `phase:<phase>` |
+  | `task show TASK` | `ended`; `waiting-on-me`; `held`; `replied` (a chat's run done for now); `offered` (its copy keeps a standing offer); `phase:<phase>` |
   | `task tree TASK` | `ended` |
   | `task run TASK` | `ended` |
   | `task list` | none |
@@ -100,6 +100,17 @@ READ [--since DIGEST] [--until CONDITION] [--timeout DURATION]
   `chat start` or `task message` has answered is not met by the reply
   before them: `task message 41 TEXT --key k`, then `task show 41
   --until replied`.
+- **`offered`** holds while task N's copy keeps a standing offer
+  (`../../domain/copies/offers.md`, 2), as `task show`'s copy section
+  reads it (`../../domain/copies/README.md`, 6). An offer is kept as its
+  push's write settles, which may come after the chat's reply, so a
+  person accepting waits on it: `task show 41 --until offered`, then
+  `task accept 41 1`. The wait watches the copy beside the task: the
+  clients' wire's `Copy { task }` watch delivers the copy's record,
+  as its read does, again at each change to it, and the condition is
+  judged on the last delivery. A copy not made yet delivers none, and
+  the wait goes on; the task ending with no standing offer answers not
+  met, `ended`, exit 3, as a change's wait does.
 - **`waiting-on-me`** covers task N's tree: what a task waits on is
   computed over its tree (jig's `domain/tasks/README.md`, section 3), so a
   question or a proposal below for the party meets it on `task show

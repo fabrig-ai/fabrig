@@ -21,6 +21,18 @@ use jig_client::{
 };
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::Writer;
+/// The supplementary read or the last delivery of a task's supplementary watch.
+#[derive(Clone, Copy, Debug)]
+pub enum TaskDetails<'a> {
+    Read(&'a Readout),
+    Watched(&'a jig_client::Family),
+}
+impl<'a> TaskDetails<'a> {
+    pub(super) fn from_read(page: Option<&'a Readout>) -> Option<Self> {
+        Some(Self::Read(page?))
+    }
+}
+
 /// A subject's supplied facts, borrowed only during this step.
 #[derive(Clone, Copy, Debug)]
 pub enum Part<'a> {
@@ -257,8 +269,16 @@ pub trait Parts: core::fmt::Debug {
     fn task_details_read(&self, _project: u32, _task: u64) -> Option<jig_client::Readable> {
         None
     }
-    fn task_details_text(&self, _page: &Readout, _out: &mut Text) {}
-    fn task_details_json(&self, _page: &Readout, _out: &mut Encoder) {}
+    /// Watch the supplemental document beside its task, for the offered condition.
+    fn task_details_watch(&self, _task: u64) -> Option<jig_client::Watchable> {
+        None
+    }
+    /// Whether this supplemental delivery shows a standing offer.
+    fn task_details_offered(&self, _record: &jig_client::Family) -> bool {
+        false
+    }
+    fn task_details_text(&self, _details: TaskDetails<'_>, _out: &mut Text) {}
+    fn task_details_json(&self, _details: TaskDetails<'_>, _out: &mut Encoder) {}
     /// Supplemental watches are read once and retained as family pages at their first delivery.
     fn extra_watch(&self, _reading: &crate::jig::runner::reads::Reading) -> Option<(u32, jig_client::Watchable)> {
         None

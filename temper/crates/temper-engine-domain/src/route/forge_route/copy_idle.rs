@@ -1,7 +1,6 @@
 //! Join the forge's copy sweep to jig's parked holders (temper/docs/design/domain/copies/README.md, 5).
-use super::{Decision, Domain, Env, Limits, Record, Write, holds, save, tasks};
-use alloc::boxed::Box;
-use skein_lib::{Duration, Wall, bytes};
+use super::{Decision, Domain, Env, Limits, holds, tasks};
+use skein_lib::{Duration, Queue, Wall, bytes};
 
 pub(crate) fn sweep(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) {
     while let Some(task) = domain.forge.copy_idle_candidate(env.wall) {
@@ -44,9 +43,9 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u6
     holds::apply_from(domain, env, decision, task, tasks::Hold::Waited, &source);
     let Some(row) = domain.tasks().task(task) else { return };
     let tasks::Phase::Held { why: tasks::Hold::Waited, source: Some(held), .. } = &row.phase else { return };
-    if held.as_ref() == &source
-        && let Some(record) = domain.forge.keep_copy_ask(task, row.revisions.hold)
-    {
-        save(decision, &env.limits, Write::Save(Record::Forge { row: Box::new(record) }));
+    if held.as_ref() == &source {
+        let mut requests = Queue::uncapped();
+        let _kept = domain.forge.keep_copy_ask(task, row.revisions.hold, &mut requests);
+        super::outputs(domain, env, decision, &mut requests);
     }
 }

@@ -72,7 +72,7 @@ pub(super) fn encode_task_with_details(
     value: &jig_client::contract::Task,
     out: &mut Encoder,
     budget: &mut super::Cut,
-    details: Option<(&dyn crate::jig::render::Parts, &jig_client::Readout)>,
+    details: Option<(&dyn crate::jig::render::Parts, crate::jig::render::TaskDetails<'_>)>,
 ) {
     let digest = budget.digest.take();
     out.object_start();
@@ -103,7 +103,7 @@ pub(super) fn encode_ended_task_with_details(
     result: &jig_client::contract::Result,
     out: &mut Encoder,
     budget: &mut super::Cut,
-    details: Option<(&dyn crate::jig::render::Parts, &jig_client::Readout)>,
+    details: Option<(&dyn crate::jig::render::Parts, crate::jig::render::TaskDetails<'_>)>,
 ) {
     let digest = budget.digest.take();
     out.object_start();

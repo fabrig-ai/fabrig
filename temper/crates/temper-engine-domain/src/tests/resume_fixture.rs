@@ -6,7 +6,7 @@ use jig_domain_core::engine::store as engine_store;
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, Time, Wall};
+use skein_lib::{Env, ReplyTo, Time, Token, Wall};
 
 pub use super::step_start_fixture::{StartStore, Until, config, config_with_project_room, limits};
 pub use temper_engine_step_kit::start::{charter, models};
@@ -189,4 +189,110 @@ fn restore_fixture_row(root: &mut engine::Domain, env: &Env<engine::Limits>, row
             }
         }
     }
+}
+
+pub(super) const ATTENTION_PARTY: u64 = 1;
+const ATTENTION_SIGN_IN: u64 = 10;
+
+pub(super) fn attention_root(role: Option<people::Role>, deleting: bool) -> (engine::Domain, Env<engine::Limits>) {
+    let mut config = config_with_project_room(1, 2);
+    let seed = config.core.seed_projects.first().unwrap();
+    let first =
+        jig_domain_core::SeedProject { number: seed.number, name: seed.name.clone(), policy: seed.policy.clone() };
+    let second = jig_domain_core::SeedProject { number: 2, name: "Project 2".into(), policy: first.policy.clone() };
+    config.core.seed_projects = Box::new([first, second]);
+    let mut limits = limits();
+    limits.authority.projects = 2;
+    limits.people.projects = 3;
+    let mut records = skein_lib::List::uncapped();
+    for row in [
+        people::Stored::Person {
+            number: ATTENTION_PARTY,
+            identity: people::Identity {
+                key: people::IdentityKey { provider: 0, subject: b"member".as_slice().into() },
+                login: Box::new([]),
+                name: Box::new([]),
+            },
+        },
+        people::Stored::SignIn { number: ATTENTION_SIGN_IN, person: ATTENTION_PARTY, expires: Wall::from_nanos(100) },
+        people::Stored::Roles { project: 2, holdings: Box::new([]) },
+        people::Stored::Roles {
+            project: 1,
+            holdings: match role {
+                Some(role) => Box::new([people::Holding { person: ATTENTION_PARTY, role }]),
+                None => Box::new([]),
+            },
+        },
+    ] {
+        records.push(engine::Record::Core(jig_domain_core::Record::People(row))).unwrap();
+    }
+    if deleting {
+        records
+            .push(engine::Record::Core(jig_domain_core::Record::People(people::Stored::Deletion {
+                project: 1,
+                step: people::DeletionStep::Tasks,
+                grace: None,
+            })))
+            .unwrap();
+    }
+    root_with_records(config, &limits, records.as_slice())
+}
+
+pub(super) fn attention_request(
+    scope: people::ApplicationScope,
+    reply: Token,
+    request: engine::Application,
+) -> engine::Event {
+    engine::Event::Party(engine::PartyInput::Application {
+        scope,
+        reply_to: ReplyTo::new(reply),
+        sign_in: ATTENTION_SIGN_IN,
+        key: [1; 16],
+        digest: [1; 32],
+        carried: None,
+        request,
+    })
+}
+
+pub(super) fn settle_attention(domain: &mut engine::Domain, env: &Env<engine::Limits>) -> Box<[engine::Request]> {
+    let mut out = skein_lib::Queue::uncapped();
+    let mut requests = skein_lib::List::uncapped();
+    for _ in 0_u32..32 {
+        engine::release(domain, env, &mut out);
+        engine::release(domain, env, &mut out);
+        while let Some(request) = out.pop() {
+            if let engine::Request::Store(engine::StoreRequest::Commit { number, .. }) = request {
+                engine::try_step(domain, env, engine::Event::Store(engine::StoreInput::Committed { number, fill: 0 }))
+                    .unwrap();
+            } else if let engine::Request::ToChild(released) = request {
+                engine::try_step(domain, env, engine::Event::Released(released)).unwrap();
+            } else if let engine::Request::Store(engine::StoreRequest::Engine(engine_store::Out::Load {
+                range: engine_store::Range::Read(range),
+                ..
+            })) = request
+            {
+                assert!(
+                    domain.engine.core().people.deletions().contains_key(&1),
+                    "only deletion reads in this fixture"
+                );
+                assert_eq!(range.scope, jig_domain_core::reads::Scope::TaskSummaries);
+                // Leave the deletion's store walk pending while checking admission.
+            } else {
+                requests.push(request).unwrap();
+            }
+        }
+        engine::try_step(domain, env, engine::Event::Resume).unwrap();
+    }
+    requests.into_boxed()
+}
+
+#[track_caller]
+pub(super) fn assert_attention_role_refused(domain: &mut engine::Domain, env: &Env<engine::Limits>, reply: Token) {
+    assert_eq!(
+        settle_attention(domain, env).as_ref(),
+        [engine::Request::Party(engine::PartyRequest::Deliver(engine::Delivery::WebReply {
+            to: ReplyTo::new(reply),
+            reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
+        }))]
+    );
 }

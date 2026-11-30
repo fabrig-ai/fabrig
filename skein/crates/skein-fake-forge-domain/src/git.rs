@@ -230,14 +230,25 @@ pub(crate) fn serve(
                 Err(what) => Err(Error::Missing(what)),
             }
         }
-        Git::Push { branch, commit, expected } => push(domain, env, id, user, &branch, commit, expected),
+        Git::Push { branch, commit, expected } => {
+            push(domain, env, id, user, &branch, commit, Update::FastForward(expected))
+        }
+        Git::PushWithLease { branch, commit, expected } => {
+            push(domain, env, id, user, &branch, commit, Update::WithLease(expected))
+        }
         Git::Create { branch, commit } => create(domain, env, id, user, &branch, commit),
         Git::PushNew { branch, commit } => push_new(domain, env, id, user, &branch, commit),
         Git::PushRef { reference, commit, expected } => push_ref(domain, env, id, user, reference, commit, expected),
     }
 }
 
-/// Moves `branch` to `commit` as a fast-forward, or creates it.
+#[derive(Clone, Copy)]
+enum Update {
+    FastForward(Option<u64>),
+    WithLease(u64),
+}
+
+/// Moves `branch` to `commit`, subject to policy and the update's lease.
 fn push(
     domain: &mut Domain,
     env: &Env<Config>,
@@ -245,7 +256,7 @@ fn push(
     user: u64,
     branch: &[u8],
     commit: u64,
-    expected: Option<u64>,
+    update: Update,
 ) -> Result<Answer, Error> {
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     repository.require(user, Permission::Write)?;
@@ -260,6 +271,10 @@ fn push(
         return Err(Error::Missing(What::Commit));
     }
     let tip = repository.branches.get(branch).copied();
+    let expected = match update {
+        Update::FastForward(expected) => expected,
+        Update::WithLease(expected) => Some(expected),
+    };
     if let Some(expected) = expected
         && tip != Some(expected)
     {
@@ -273,7 +288,9 @@ fn push(
     }
     match tip {
         Some(tip) => {
-            if !is_ancestor(domain, tip, commit) {
+            if let Update::FastForward(_) = update
+                && !is_ancestor(domain, tip, commit)
+            {
                 let observation = Observation::Rejected {
                     repository: copy_of(&repository.name),
                     branch: copy_of(branch),
@@ -510,7 +527,7 @@ fn push_new(
         return Ok(Answer::PushNew { existing: Some(*head) });
     }
     // No domain call interleaves the empty-lease check and this upload.
-    let Answer::Pushed(Pushed::Pushed) = push(domain, env, id, user, branch, commit, None)? else {
+    let Answer::Pushed(Pushed::Pushed) = push(domain, env, id, user, branch, commit, Update::FastForward(None))? else {
         unreachable!("an absent branch accepts its store commit")
     };
     Ok(Answer::PushNew { existing: None })

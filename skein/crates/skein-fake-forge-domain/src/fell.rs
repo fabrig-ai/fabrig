@@ -126,6 +126,7 @@ impl Fell {
             Op::Git(git) => {
                 fell.commit = match git {
                     Git::Push { commit, .. }
+                    | Git::PushWithLease { commit, .. }
                     | Git::PushNew { commit, .. }
                     | Git::PushRef { commit, .. }
                     | Git::Create { commit, .. } => Some(*commit),

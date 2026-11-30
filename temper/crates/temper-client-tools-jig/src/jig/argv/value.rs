@@ -384,6 +384,7 @@ pub(crate) fn encode(table: &[&Tool], kind: Kind, value: &Value) -> Result<Box<[
                 Condition::WaitingOnMe => b"waiting-on-me",
                 Condition::Held => b"held",
                 Condition::Replied => b"replied",
+                Condition::Offered => b"offered",
                 Condition::Drained(name) | Condition::Paused(name) => {
                     let prefix: &[u8] = if let Condition::Drained(_) = condition { b"drained:" } else { b"paused:" };
                     let mut out =

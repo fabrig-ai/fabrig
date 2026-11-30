@@ -143,11 +143,13 @@ fn deliver(world: &mut World, run: &engine::Assignment, commit: u64, finish: wir
     deliver_as(world, run, commit, offer_facts(finish, None, None))
 }
 
+const DELIVERY_TITLE: &[u8] = b"The chat's edit";
+
 fn offer_facts(finish: wire::FinishHook, way: Option<&[u8]>, hook: Option<&[u8]>) -> wire::OfferFacts {
     wire::OfferFacts {
         way: way.map(Box::from),
         hook: hook.map(Box::from),
-        title: b"The chat's edit".as_slice().into(),
+        title: DELIVERY_TITLE.into(),
         body: b"Checked changes".as_slice().into(),
         finish,
     }
@@ -984,6 +986,108 @@ fn a_copy_survives_a_finished_turn_and_is_deleted_on_cancel() {
     assert_eq!(world.fake.branch(REPO_PATH, offer_ref.as_bytes()), None);
     assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(task))));
     world.close();
+}
+
+const COPY_WATCH: Token = Token::new(0x4e33);
+const COPY_START: u8 = 181;
+
+fn start_watched_chat() -> (World, u64) {
+    let mut world = world();
+    host_stock(&mut world);
+    let (task, _, _) = started(start(&mut world, COPY_START, chat_request()), b"chat");
+    (world, task)
+}
+
+fn watch_copy(world: &mut World, task: u64) {
+    use temper_client_protocol_wire::{self as client, v1 as c};
+    use temper_engine_service_vocabulary::{family, forges::Forges};
+    let record = client::watching(&c::Watching { watch: c::Watch::Copy(c::CopySubject { task }) });
+    let event = family::to_root(
+        &jig_protocol_config::Directories::working(),
+        jig_protocol_engine_clients::ToApplication::Watch {
+            watcher: COPY_WATCH,
+            sign_in: world.signed_in.expect("copy reader"),
+            family: client::FORGE,
+            version: client::CLIENT_VERSION,
+            record,
+            scope: ApplicationScope::Deployment,
+            window: core::documents::Window { rows: 1, after: None },
+        },
+        &Forges::with_capacity(0),
+        None,
+        &family::Deployment { welcome: false, owned: true, program_login: None, push: None },
+        None,
+        &c::CEILINGS,
+    )
+    .expect("copy watch translated");
+    world.send(event);
+}
+
+fn watched_copy(world: &mut World) -> temper_client_protocol_wire::v1::CopyAnswer {
+    use temper_client_protocol_wire::{self as client, v1 as c};
+    use temper_engine_service_vocabulary::{family, forges::Forges};
+    for _ in 0..BOUND {
+        if let Some(index) = world.oracle_documents.iter().position(|(watcher, _)| *watcher == COPY_WATCH) {
+            let (_, document) = world.oracle_documents.remove(index);
+            world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: COPY_WATCH }));
+            let bytes = family::document(document, &Forges::with_capacity(0), &c::CEILINGS).expect("copy document");
+            return client::decode_copy_answer(&bytes, &c::CEILINGS).expect("kept copy record");
+        }
+        world.tick();
+    }
+    panic!("copy watch did not deliver");
+}
+
+#[test]
+fn a_copy_watch_delivers_the_offer_kept_by_settlement() {
+    const NEXT_TURN: u8 = COPY_START + 1;
+    let (mut world, task) = start_watched_chat();
+    let run = first_turn(&mut world, task);
+    let branch = run.workspace.repositories[0].push.as_deref().expect("copy destination");
+    let commit = saved(&mut world, &run, branch, b"a watched edit");
+    let run = say(&mut world, task, NEXT_TURN);
+    watch_copy(&mut world, task);
+    assert_eq!(watched_copy(&mut world).offer, None);
+
+    deliver_saved(&mut world, &run, commit);
+    for _ in 0..BOUND {
+        if let Some(offer) = watched_copy(&mut world).offer {
+            assert_eq!(
+                (offer.number, offer.commit, offer.title.as_ref()),
+                (1, translate::commit(commit), DELIVERY_TITLE)
+            );
+            world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher: COPY_WATCH }));
+            world.oracle_settle();
+            return;
+        }
+    }
+    panic!("copy watch did not deliver a standing offer");
+}
+
+#[test]
+fn a_hidden_chat_does_not_deliver_a_copy_watch() {
+    const OUTSIDE_PERSON: u64 = 48;
+    const OUTSIDE_SIGN_IN: Token = Token::new(0x4e34);
+    let (mut world, task) = start_watched_chat();
+    first_turn(&mut world, task);
+    world.signed_in = None;
+    world.send(engine::Event::Party(engine::PartyInput::SignedIn {
+        until: None,
+        held: None,
+        reply_to: ReplyTo::new(OUTSIDE_SIGN_IN),
+        identity: people::Identity {
+            key: forge_top::user_key(1, OUTSIDE_PERSON),
+            login: b"outside".as_slice().into(),
+            name: b"Outside".as_slice().into(),
+        },
+    }));
+    world.oracle_settle();
+    world.watch_ends = Some(Vec::new());
+    watch_copy(&mut world, task);
+    world.oracle_settle();
+    assert_eq!(world.watch_ends, Some(vec![(COPY_WATCH, jig_domain_views::End::NotAllowed)]));
+    assert!(!world.oracle_documents.iter().any(|(watcher, _)| *watcher == COPY_WATCH));
+    assert_eq!(world.party_copy(PROJECT, task), None);
 }
 
 #[test]

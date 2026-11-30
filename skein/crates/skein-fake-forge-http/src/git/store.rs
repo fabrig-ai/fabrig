@@ -38,6 +38,7 @@ pub fn answer(hosted: &mut Hosted<'_>, call: Call, limits: &Limits, cap: u32) ->
         | Call::PushNew { .. }
         | Call::Push { .. }
         | Call::PushRef { .. }
+        | Call::PushWithLease { .. }
         | Call::Branch { .. } => {
             unreachable!("only store calls borrow the object database")
         }

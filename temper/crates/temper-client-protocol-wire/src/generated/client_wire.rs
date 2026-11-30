@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x51, 0x1f, 0xe5, 0x03, 0x84, 0x52, 0x7b, 0x91, 0x6b, 0x59, 0x62, 0x9c, 0xf6, 0xfe, 0xf9, 0xc6, 0xc7, 0x95, 0x33,
-    0x4d, 0xc8, 0x16, 0x69, 0x81, 0xc0, 0xe5, 0x1e, 0xc3, 0x74, 0xe7, 0x40, 0xbb,
+    0xd9, 0x3c, 0x64, 0xf0, 0x8f, 0x24, 0x9c, 0x34, 0x25, 0x4b, 0x16, 0xbf, 0x3d, 0x84, 0x02, 0xca, 0x88, 0x62, 0x7a,
+    0xa6, 0xeb, 0x05, 0xfc, 0x76, 0x0a, 0x34, 0x8a, 0x5b, 0xbb, 0x8b, 0x7d, 0xad,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3499,6 +3499,8 @@ pub mod paths {
     pub const DECIDED_SUBJECT_TAIL: Path = Path::new("DecidedSubject (tail)");
     pub const FOLLOWS_SUBJECT_PROJECT: Path = Path::new("FollowsSubject.project");
     pub const FOLLOWS_SUBJECT_TAIL: Path = Path::new("FollowsSubject (tail)");
+    pub const COPY_SUBJECT_TASK: Path = Path::new("CopySubject.task");
+    pub const COPY_SUBJECT_TAIL: Path = Path::new("CopySubject (tail)");
     pub const WATCH_TAG: Path = Path::new("Watch (tag)");
     pub const LANDING_PHASE_TAG: Path = Path::new("LandingPhase (tag)");
     pub const RECEIPTED_RUN: Path = Path::new("Receipted.run");
@@ -27198,6 +27200,56 @@ impl Record for FollowsSubject {
     }
 }
 
+// Type: CopySubject.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopySubject {
+    pub task: u64,
+}
+
+// Record: CopySubject.
+impl CopySubject {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for CopySubject {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_SUBJECT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopySubject")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopySubject")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::COPY_SUBJECT_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::COPY_SUBJECT_TASK)?,
+        })
+    }
+}
+
 // Type: Watch.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Watch {
@@ -27217,6 +27269,7 @@ pub enum Watch {
     Follows(FollowsSubject),
     Devices,
     Findings(FindingsSubject),
+    Copy(CopySubject),
 }
 
 // Record: Watch.
@@ -27238,7 +27291,8 @@ impl Watch {
         skein_codec::bounds::Node::Named("FollowsSubject"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("FindingsSubject"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
+        skein_codec::bounds::Node::Named("CopySubject"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -27284,6 +27338,7 @@ impl Record for Watch {
             Self::Follows(value) => { field::put(out, &[13], paths::WATCH_TAG)?; value.write(limits, out) },
             Self::Devices => field::put(out, &[14], paths::WATCH_TAG),
             Self::Findings(value) => { field::put(out, &[15], paths::WATCH_TAG)?; value.write(limits, out) },
+            Self::Copy(value) => { field::put(out, &[16], paths::WATCH_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -27306,7 +27361,8 @@ impl Record for Watch {
             13 => Ok(Self::Follows(FollowsSubject::read(limits, reader)?)),
             14 => Ok(Self::Devices),
             15 => Ok(Self::Findings(FindingsSubject::read(limits, reader)?)),
-            16..=u8::MAX => Err(Problem { path: paths::WATCH_TAG, reason: skein_codec::Reason::Tag }),
+            16 => Ok(Self::Copy(CopySubject::read(limits, reader)?)),
+            17..=u8::MAX => Err(Problem { path: paths::WATCH_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -40009,6 +40065,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CopySaveOutcome", nodes: CopySaveOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "CopySaved", nodes: CopySaved::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyState", nodes: CopyState::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopySubject", nodes: CopySubject::SHAPE },
     skein_codec::bounds::Declaration { name: "CoreRefused", nodes: CoreRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "CountedReview", nodes: CountedReview::SHAPE },
     skein_codec::bounds::Declaration { name: "CreateFailed", nodes: CreateFailed::SHAPE },

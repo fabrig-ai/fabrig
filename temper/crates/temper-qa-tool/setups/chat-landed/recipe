@@ -1,0 +1,14 @@
+recipe 1
+after "hello-made"
+ctl forge connect forgejo-admin {forgejo.admin} --first work/hello --project Hello --api {forgejo.api} --git {forgejo.git} --git-program {git} --key qa-hello
+ctl forge list --until made:1
+ctl account add-key 1 {model.key} --key qa-model
+ctl account list --until usable
+ctl way list --project Hello
+ctl chat start --project Hello --as-allowed --key qa-copy-chat "Add a copy note to hello."
+ctl task show 1 --until offered --timeout 300
+ctl task accept 1 1 --as-allowed --key qa-copy-accept
+check
+ctl change show 2 --until landed --timeout 900
+ctl landing history --project Hello --change 2
+ctl task show 1

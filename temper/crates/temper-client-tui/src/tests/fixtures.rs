@@ -445,6 +445,7 @@ impl GoalCase {
                         | w::Watch::Ways(_)
                         | w::Watch::Devices
                         | w::Watch::Drafts(_)
+                        | w::Watch::Copy(_)
                         | w::Watch::Findings(_) => continue,
                     };
                     Up::FamilyDelivered {

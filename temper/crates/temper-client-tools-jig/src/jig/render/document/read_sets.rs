@@ -135,7 +135,7 @@ pub(super) fn text(
         }
     }
     if let Some(details) = &reading.task_details {
-        vocabulary.task_details_text(details, out);
+        vocabulary.task_details_text(crate::jig::render::TaskDetails::Read(details), out);
     }
 }
 fn ended_text(
@@ -219,7 +219,14 @@ pub(super) fn encode(
                     out.key(b"task");
                 }
                 let digest = crate::jig::digest::part(&super::super::Part::Task(task), limits);
-                super::subjects::task_read(task, limits, Some(digest), vocabulary, reading.task_details.as_ref(), out);
+                super::subjects::task_read(
+                    task,
+                    limits,
+                    Some(digest),
+                    vocabulary,
+                    crate::jig::render::TaskDetails::from_read(reading.task_details.as_ref()),
+                    out,
+                );
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Ended(value)))
                 if super::super::ended_proposal(value).is_some() =>
@@ -228,7 +235,7 @@ pub(super) fn encode(
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Ended(value))) => {
                 let details = match &reading.task_details {
-                    Some(page) => Some((vocabulary, page)),
+                    Some(page) => Some((vocabulary, crate::jig::render::TaskDetails::Read(page))),
                     None => None,
                 };
                 encode_ended(value, compound, limits, details, out, budget);
@@ -347,7 +354,7 @@ fn encode_ended(
     value: &c::Ended,
     compound: bool,
     limits: &Limits,
-    details: Option<(&dyn crate::jig::render::Parts, &Readout)>,
+    details: Option<(&dyn crate::jig::render::Parts, crate::jig::render::TaskDetails<'_>)>,
     out: &mut Encoder,
     budget: &mut Cut,
 ) {

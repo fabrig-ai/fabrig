@@ -223,7 +223,17 @@ fn commit(number: u64) -> git::Commit {
 }
 /// Run the command through the fake program's invocation check and answer.
 pub fn apply(scenario: &mut Scenario, command: &Command) -> Answer {
+    apply_spawn(scenario, command, spawn_of(command))
+}
+
+/// Run a sequence step with the operation's replay identity, including local reads.
+pub fn apply_replay(scenario: &mut Scenario, command: &Command) -> Answer {
     let mut spawn = spawn_of(command);
+    spawn.env = invocation::environment(b"/worker/home", Some(git::Kind::Replay), Some(&identity()));
+    apply_spawn(scenario, command, spawn)
+}
+
+fn apply_spawn(scenario: &mut Scenario, command: &Command, mut spawn: Spawn) -> Answer {
     if !matches!(command, Command::Origin { .. } | Command::Version | Command::Clone { .. } | Command::Store { .. }) {
         let metadata = local::directory(&scenario.checkout, &scenario.at);
         spawn.args = invocation::arguments_at(command, Some(&metadata), Some(&scenario.at));

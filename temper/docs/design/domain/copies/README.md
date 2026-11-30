@@ -238,8 +238,11 @@ copy and run as before (`../agent/agents.md`).
   commit, title, the edits after it and its prompt; its change and that
   change's state; its asks, the change's repair hold and the idle hold;
   and its documents' line (`../documents/README.md`, 8). The client's wire
-  serves them as the copy's record (`offers.md`, 8), for the terminal's
-  `/ways` and its prompts to draw later.
+  serves the joined details on read, and the copy's record (`offers.md`, 8)
+  is watched by its `Copy { task }` watch under the read's visibility,
+  delivered again at each change to the record, which
+  `task show --until offered` waits on (`../../client/ctl/tools-waiting.md`),
+  and which the terminal's `/ways` and its prompts are to draw later.
 - **Talking and closing** are `task message`, `task answer` for the
   agent's own questions, `task release` for its asks, and `task cancel`.
 
