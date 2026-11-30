@@ -118,8 +118,9 @@ jig's task numbers (the draft's 6.7).
     decision that saves the roles (`../tasks/standing.md`, 3);
   - a holding may carry an idle bound, which jig keeps and holds its task at
     (`../tasks/holds.md`, 5);
-  - a charter's live standing task in a project jig resolves, and gives in the notices that
-    reach the decisions routing to it (the requester's ruling, 2026-11-30);
+  - a charter's live holder in a project, for each label (the lowest-numbered live agent task
+    of that charter, standing or not), jig resolves and tells each effects connector as it
+    changes and at the connector's restoration (the requester's rulings, 2026-11-30);
   - a row an application keeps of a task made for a person it reads, or watches, through
     this port as that person (section 1).
 - **Why no read.** A read would be a second edge beside the ports, every caller of it deciding

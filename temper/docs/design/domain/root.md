@@ -110,7 +110,7 @@ renderer. The root keeps the call's flight and routes each read and answer
   The forge keeps, under each task's number, what jig tells it of its
   procedure tasks, each with the task's context, of the holds and claims on
   its resources, each with its holder's context, and of each project
-  charter's live standing task (jig's `domain/connectors-procedures.md`,
+  charter's live holder of label 3, standing or not (jig's `domain/connectors-procedures.md`,
   1.8, and `domain/connectors.md`, 3.3), in memory, made again at its
   restoration;
   what the root hands the forge or decides for it comes from those, from
