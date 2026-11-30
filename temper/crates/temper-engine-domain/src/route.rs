@@ -58,7 +58,7 @@ use crate::{CallAnswer, CallKey, Decision, Delivery, Key, Record, Write, loads};
 use alloc::boxed::Box;
 pub use forge_route::adopt_repository_part;
 use jig_domain_authority as authority;
-use jig_domain_contract::ops::{Act, Actor, MessageKind, Op};
+use jig_domain_contract::ops::{Act, MessageKind, Op};
 use jig_domain_contract::{Up, procedures, requests};
 use jig_domain_core as core;
 use jig_domain_core::engine::{Peer, application as application_port, host::Hosting, party, store};
@@ -449,14 +449,6 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::Wires);
             }
             store::Write::Save(record) => {
-                if let core::Record::Core(core::CoreRecord::Settings(core::settings::Record::Revision {
-                    history: false,
-                    revision,
-                })) = &record
-                    && revision.head.number == domain.settings_revision()
-                {
-                    domain.give_deployment_charters();
-                }
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
@@ -467,7 +459,7 @@ pub(crate) fn route_engine_requests(
                 forge_route::revision_saved(domain, env, decision, &record);
                 trials::saved(domain, env, &record);
                 ways::saved(domain, &record);
-                limit_settings::saved(domain, env, decision, &record);
+                limit_settings::saved(domain, &record);
                 keep_produced_title(domain, &record);
                 forge_route::delegate_record::saved(domain, env, decision, &record);
                 dependencies_met(domain, env, decision, &record);
@@ -566,13 +558,6 @@ fn engine_output(
         core::Request::Held(Peer::Store(load)) => {
             if let store::Out::Load { range: store::Range::Start { ranges, after }, .. } = &load {
                 domain.start_page = domain.start_walk.waiting(ranges, after.as_ref());
-                if let Some(after) = after
-                    && domain.start_walk.at_core_end(after)
-                    && let Err(failure) = domain.check_room()
-                {
-                    domain.stop_start(crate::StartStop::Room(failure));
-                    return None;
-                }
             }
             emit(decision, &env.limits, Delivery::EngineStore(load));
         }
@@ -920,8 +905,6 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
     true
 }
 
-/// Only charter values set at an entrance are checked; resets and stored
-/// proposal acceptances retain their admitted values (temper/docs/design/domain/agent/tools.md).
 fn party_act(
     domain: &mut Domain,
     mut act: Box<Act>,
@@ -929,25 +912,8 @@ fn party_act(
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
-    let refusal = match &carrying {
-        Some(core::Carrying::Settings(change)) => {
-            domain.kinds = kinds;
-            room_refusal(domain, &change.items)
-        }
-        Some(core::Carrying::Proposed(change)) => {
-            domain.kinds = kinds;
-            room_refusal(domain, &change.items)
-        }
-        Some(core::Carrying::Key(_) | core::Carrying::Model(_) | core::Carrying::Application { .. }) | None => None,
-    };
-    if let Some(why) = refusal {
-        let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
-        let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
-            to: reply,
-            reply: people::Reply::Refused(why),
-        }));
-        assert!(now(domain, request), "settings refusal door reserved");
-        return;
+    if let Some(core::Carrying::Settings(_) | core::Carrying::Proposed(_)) = &carrying {
+        domain.kinds = kinds;
     }
     // Only a standalone message was redirected; a question answer or compound keeps its task.
     if !act.compound
@@ -957,34 +923,4 @@ fn party_act(
         *task = producer;
     }
     domain.work.push(Work::Engine(core::Event::Party(party::In::Act { act, carrying, models })));
-}
-
-pub(crate) fn room_refusal(domain: &Domain, items: &[core::settings::Item]) -> Option<people::Refusal> {
-    use core::settings::{Edit, Setting};
-    let current = &domain.engine.core().current;
-    for (index, item) in items.iter().enumerate() {
-        let Setting::Charter(number) = item.setting else { continue };
-        if let Edit::Set(_) = &item.edit
-            && let Some(charter) = current.made_charter(number, false, items)
-            && let Err(short) = domain.host_part.check(&charter)
-        {
-            return Some(people::Refusal::Judged {
-                at: u32::try_from(index).expect("bounded settings items"),
-                setting: item.setting,
-                why: short.words(),
-            });
-        }
-        if let Some(link) = current.charter_capabilities
-            && (number == link.source || number == link.target)
-            && let Some(charter) = current.made_charter(link.target, false, items)
-            && let Err(short) = domain.host_part.check(&charter)
-        {
-            return Some(people::Refusal::Judged {
-                at: u32::try_from(index).expect("bounded settings items"),
-                setting: item.setting,
-                why: short.words(),
-            });
-        }
-    }
-    None
 }

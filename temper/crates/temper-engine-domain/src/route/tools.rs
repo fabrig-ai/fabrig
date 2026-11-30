@@ -53,6 +53,7 @@ pub(crate) fn relay_payload(
     reply_to: ReplyTo,
     key: crate::CallKey,
     body: crate::Call,
+    caller: Option<&super::settings_parts::Caller>,
 ) {
     if let Some(core::CallPart::Effect {
         deadline,
@@ -156,7 +157,13 @@ pub(crate) fn relay_payload(
                         crate::Call { completion: body.completion, position: body.position, tool },
                     );
                 }
-                tool @ Tool::ProposeSettings { .. } => super::settings_parts::call(domain, reply_to, key, tool),
+                tool @ Tool::ProposeSettings { .. } => super::settings_parts::call(
+                    domain,
+                    reply_to,
+                    key,
+                    tool,
+                    caller.expect("settings proposal carried by an admitted call"),
+                ),
                 Tool::ReadNamed { .. } | Tool::ReadBranchFile { .. } => {
                     unreachable!("named reads resolved before deciding")
                 }

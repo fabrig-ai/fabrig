@@ -109,6 +109,7 @@ fn root(requester: tasks::Party) -> (crate::Domain, Env<crate::Limits>, crate::C
                 attempt: 1,
                 key: Some(key),
                 note_decoding: false,
+                settings_caller: None,
                 job: None,
                 page: None,
                 render: host_route::FlightRender::Plain,

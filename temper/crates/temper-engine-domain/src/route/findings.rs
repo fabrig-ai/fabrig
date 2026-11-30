@@ -5,8 +5,9 @@ use super::{Decision, Domain, Env, Limits, Work, forge, forge_route, tasks};
 use alloc::boxed::Box;
 pub(crate) use forge::findings::{cut_words, news_words, ownership_words};
 use forge::{Filer, FindingRefusal, Holder, settings::AreaOwner};
-use jig_domain_contract::{Connector, Up, procedures, topics};
+use jig_domain_contract::{Connector, Up, procedures, settings::Facts, topics};
 use skein_lib::{List, Map, Queue};
+use temper_engine_domain_translate::project_settings;
 mod repairing;
 pub(super) use repairing::{GoalDraft, seeded as repair_seeded};
 
@@ -303,9 +304,79 @@ fn commit_without_news(
     forge_route::outputs(domain, env, decision, &mut output);
     number
 }
+fn settings_stands(facts: &Facts, project: u32, owner: &AreaOwner) -> Option<Holder> {
+    let charter = match owner {
+        AreaOwner::Task(number) => {
+            let task = project_settings::task(facts, project, *number)?;
+            return if project_settings::standing(&task.phase) { Some(Holder::Task(*number)) } else { None };
+        }
+        AreaOwner::Party(number) => {
+            project_settings::member(facts, project, *number)?;
+            return Some(Holder::Party(*number));
+        }
+        AreaOwner::Role(number) => return Some(Holder::Role(*number)),
+        AreaOwner::Charter(charter) => *charter,
+        AreaOwner::CharterNamed(name) => {
+            let mut number = None;
+            for charter in &facts.current.charters {
+                if let Some(offered) = &charter.offered
+                    && offered.name.as_deref() == Some(name)
+                    && match number {
+                        Some(number) => offered.number < number,
+                        None => true,
+                    }
+                {
+                    number = Some(offered.number);
+                }
+            }
+            number?
+        }
+    };
+    let mut lowest = None;
+    for task in &facts.tasks {
+        if task.project == project
+            && task.label == 3
+            && task.executor == (tasks::Executor::Agent { charter })
+            && project_settings::standing(&task.phase)
+            && match lowest {
+                Some(number) => task.number < number,
+                None => true,
+            }
+        {
+            lowest = Some(task.number);
+        }
+    }
+    #[expect(clippy::manual_map, reason = "step code maps a task without a closure")]
+    match lowest {
+        Some(number) => Some(Holder::Task(number)),
+        None => None,
+    }
+}
+
+fn settings_holder(domain: &Domain, facts: &Facts, project: u32, area: Option<&[u8]>) -> Holder {
+    let areas = domain.forge.project_areas(project);
+    let triager = domain.forge.project_triager(project);
+    let mut standing = List::with_capacity(17);
+    for area in &areas.areas {
+        if let Some(holder) = settings_stands(facts, project, &area.owner) {
+            standing.push((&area.owner, holder)).expect("sixteen areas");
+        }
+    }
+    if let Some(owner) = triager
+        && let Some(holder) = settings_stands(facts, project, owner)
+    {
+        standing.push((owner, holder)).expect("one triager beside areas");
+    }
+    forge::owner(area, &areas, triager, standing.as_slice())
+}
+
 /// Read the old holders while the effective settings still precede the save.
 /// Only the grouped delta crosses the commit barrier (domain/areas.md, 5).
-pub(super) fn settings_holders(domain: &Domain, items: &[forge::settings::Asked]) -> List<(u32, u32, Holder)> {
+pub(super) fn settings_holders(
+    domain: &Domain,
+    facts: &Facts,
+    items: &[forge::settings::Asked],
+) -> List<(u32, u32, Holder)> {
     let mut projects = Map::uncapped();
     for item in items {
         if item.kind == 14 || item.kind == 15 {
@@ -317,7 +388,7 @@ pub(super) fn settings_holders(domain: &Domain, items: &[forge::settings::Asked]
         for (_, row) in domain.forge.findings(project) {
             if !row.state.ended() && !row.needs_no_triage() {
                 holders
-                    .push((project, row.number, holder(domain, project, row.area.as_deref())))
+                    .push((project, row.number, settings_holder(domain, facts, project, row.area.as_deref())))
                     .expect("one old holder per open finding");
             }
         }
@@ -329,12 +400,13 @@ pub(super) fn settings_saved(
     domain: &Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
+    facts: &Facts,
     before: &[(u32, u32, Holder)],
 ) {
     let mut groups = Map::<(u32, u64), List<u32>>::uncapped();
     for &(project, number, old) in before {
         let Some(row) = domain.forge.finding(project, number) else { continue };
-        let new = holder(domain, project, row.area.as_deref());
+        let new = settings_holder(domain, facts, project, row.area.as_deref());
         if new == old {
             continue;
         }

@@ -29,7 +29,7 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
 }
 
 // Revision writes can precede their head notice in the same engine batch.
-// Charter supply pairs each write with the accepted head, not the preceding one.
+// Pair each limit-settings edit with the accepted head, not the preceding one.
 pub(super) fn keep_head(domain: &mut Domain, outputs: &Queue<core::Request>) {
     for output in outputs {
         if let core::Request::Now(Peer::Application(

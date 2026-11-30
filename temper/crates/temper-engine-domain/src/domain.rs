@@ -59,6 +59,7 @@ pub struct Domain {
     held_bytes: u64,
     status: crate::engine::Status,
     pub(crate) settings_head: u32,
+    pub(crate) limit_revision: Option<u32>,
     pub(crate) settings_kept: Box<[Setting]>,
     pub(crate) settings_unnamed: Box<[Setting]>,
     pub(crate) caught_up: skein_lib::Set<u16>,
@@ -741,13 +742,11 @@ impl Domain {
         let connectors = u32::try_from(config.core.connectors.len()).expect("bounded connectors");
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
-        let reviewer = forge.charters().review;
-        forge.give_deployment_charters(crate::deployment_charters::snapshot(
-            engine.core(),
-            reviewer,
-            limits,
-            &config.host_part,
-        ));
+        forge.give_deployment_charters(forge::DeploymentCharters {
+            offered: Box::default(),
+            limit: limits.tasks.charters,
+            reviewer: None,
+        });
         Ok(Domain {
             rehearsal: None,
             host_part: config.host_part,
@@ -755,6 +754,7 @@ impl Domain {
             held_bytes: 0,
             status,
             settings_head: 0,
+            limit_revision: None,
             settings_kept: Box::default(),
             settings_unnamed: Box::default(),
             caught_up: skein_lib::Set::with_capacity(connectors),
@@ -969,23 +969,6 @@ impl Domain {
             Some(Phase::AdoptRuns | Phase::Open) => true,
             None => self.opened,
         }
-    }
-
-    /// Check fixed parts and rendered room after `LoadCore` restores settings, before jig
-    /// switches to stored defaults for the held-version plan. An overlay is judged
-    /// over the supplied default its runs will read after the release links
-    /// (temper/docs/design/domain/agent/room.md, 4.1).
-    pub(crate) fn check_room(&self) -> Result<(), crate::room::Refusal> {
-        use jig_domain_core::settings::Setting;
-        let current = &self.engine.core().current;
-        for setting in current.offered().into_boxed() {
-            if let Setting::Charter(number) = setting
-                && let Some(charter) = current.made_charter(number, false, &[])
-            {
-                self.host_part.check(&charter)?;
-            }
-        }
-        Ok(())
     }
 
     pub(crate) fn stop_start(&mut self, stop: StartStop) {

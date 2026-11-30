@@ -1,7 +1,10 @@
-//! Translate the core and forge's facts into project-settings judgements
+//! Translate settings handoff facts and the forge's own records into project-settings judgements
 //! (temper/docs/design/domain/routing.md, 6).
 use alloc::boxed::Box;
-use jig_domain_core::Core;
+use jig_domain_contract::{
+    ops::Phase,
+    settings::{Facts, Member, Task, Values},
+};
 use skein_lib::List;
 use temper_engine_domain_forge::{self as forge, settings};
 
@@ -18,22 +21,27 @@ pub use landing::{repair_refusal, turn_refusal};
 
 /// Refuse a follow, project dependency or gates table that refers to unavailable resources.
 #[must_use]
-pub fn refusal(core: &Core, forge: &forge::Domain, asked: &settings::Asked, standing_owner: bool) -> Option<Box<[u8]>> {
-    follows::refusal(core, forge, asked, standing_owner)
-        .or(dependencies::refusal(core, asked))
+pub fn refusal(
+    facts: &Facts,
+    forge: &forge::Domain,
+    asked: &settings::Asked,
+    standing_owner: bool,
+) -> Option<Box<[u8]>> {
+    follows::refusal(facts, forge, asked, standing_owner)
+        .or(dependencies::refusal(&facts.projects, asked))
         .or(landing::gates_refusal(forge, asked))
 }
 
 /// Name an area owner or triager absent from the project or deployment.
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-pub fn owner_refusal_words(core: &Core, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    match owner_refusal(core, bounds, asked) {
+pub fn owner_refusal_words(facts: &Facts, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<Box<[u8]>> {
+    match owner_refusal(facts, bounds, asked) {
         Some(why) => Some(why.words()),
         None => None,
     }
 }
-fn owner_refusal(core: &Core, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<settings::Refusal> {
+fn owner_refusal(facts: &Facts, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<settings::Refusal> {
     let value = match &asked.edit {
         settings::Edit::Set(value) => &value.value,
         settings::Edit::Remove | settings::Edit::Reset => return None,
@@ -41,7 +49,7 @@ fn owner_refusal(core: &Core, bounds: &settings::Bounds, asked: &settings::Asked
     match value {
         settings::Value::ProjectAreas(value) => {
             for area in &value.areas {
-                if !owner_of_project(core, bounds, asked.scope, &area.owner) {
+                if !owner_of_project(facts, bounds, asked.scope, &area.owner) {
                     let mut name = List::uncapped();
                     for part in [b"area ".as_slice(), area.name.as_ref()] {
                         for &byte in part {
@@ -54,7 +62,7 @@ fn owner_refusal(core: &Core, bounds: &settings::Bounds, asked: &settings::Asked
             None
         }
         settings::Value::ProjectTriager(value) => {
-            if owner_of_project(core, bounds, asked.scope, &value.owner) {
+            if owner_of_project(facts, bounds, asked.scope, &value.owner) {
                 None
             } else {
                 Some(settings::Refusal::Owner { name: b"triager".as_slice().into(), owner: value.owner.clone() })
@@ -77,24 +85,71 @@ fn owner_refusal(core: &Core, bounds: &settings::Bounds, asked: &settings::Asked
         | settings::Value::Limits(_) => None,
     }
 }
-fn owner_of_project(core: &Core, bounds: &settings::Bounds, project: u32, owner: &settings::AreaOwner) -> bool {
+fn owner_of_project(facts: &Facts, bounds: &settings::Bounds, project: u32, owner: &settings::AreaOwner) -> bool {
     match owner {
         settings::AreaOwner::Task(number) => {
-            let Some(task) = core.tasks.task(*number) else { return false };
-            if task.project != project {
-                return false;
-            }
+            let Some(task) = task(facts, project, *number) else { return false };
             match task.phase {
-                jig_domain_tasks::Phase::Ended(_) => false,
-                jig_domain_tasks::Phase::Closing(_)
-                | jig_domain_tasks::Phase::Waiting
-                | jig_domain_tasks::Phase::Active(_)
-                | jig_domain_tasks::Phase::Held { .. } => true,
+                Phase::Ended(_) => false,
+                Phase::Closing(_) | Phase::Waiting | Phase::Active(_) | Phase::Held { .. } => true,
             }
         }
-        settings::AreaOwner::Party(number) => core.people.role(*number, project).is_some(),
+        settings::AreaOwner::Party(number) => member(facts, project, *number).is_some(),
         settings::AreaOwner::Role(number) => *number < bounds.roles,
         settings::AreaOwner::Charter(number) => *number > 0 && *number <= jig_domain_people::NUMBERS,
         settings::AreaOwner::CharterNamed(name) => jig_domain_people::is_name(name),
     }
+}
+
+/// The roster for an edited scope. An absent person is not a member there.
+#[must_use]
+pub fn members(facts: &Facts, project: u32) -> &[Member] {
+    for roster in &facts.rosters {
+        if roster.scope == project {
+            return &roster.members;
+        }
+    }
+    &[]
+}
+
+#[must_use]
+#[expect(clippy::manual_find, reason = "step code searches the scope roster without a closure")]
+pub fn member(facts: &Facts, project: u32, number: u64) -> Option<&Member> {
+    for member in members(facts, project) {
+        if member.number == number {
+            return Some(member);
+        }
+    }
+    None
+}
+
+#[must_use]
+#[expect(clippy::manual_find, reason = "step code searches the task facts without a closure")]
+pub fn task(facts: &Facts, project: u32, number: u64) -> Option<&Task> {
+    for task in &facts.tasks {
+        if task.project == project && task.number == number {
+            return Some(task);
+        }
+    }
+    None
+}
+
+/// Whether the task is still standing, rather than closing or ended.
+#[must_use]
+pub fn standing(phase: &Phase) -> bool {
+    use jig_domain_contract::ops::Was;
+    match phase {
+        Phase::Waiting | Phase::Active(_) | Phase::Held { was: Was::Waiting | Was::Active(_), .. } => true,
+        Phase::Closing(_) | Phase::Ended(_) | Phase::Held { was: Was::Closing(_), .. } => false,
+    }
+}
+
+#[must_use]
+pub fn offered(values: &Values, number: u32) -> Option<&jig_domain_contract::settings::Charter> {
+    for charter in &values.charters {
+        if charter.made.number == number {
+            return charter.offered.as_deref();
+        }
+    }
+    None
 }

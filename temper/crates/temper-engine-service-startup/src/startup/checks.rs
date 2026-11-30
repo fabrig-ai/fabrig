@@ -24,7 +24,7 @@ fn charter_path(engine: &config::Engine, index: usize) -> Path {
 /// (temper/docs/design/domain/agent/room.md, 4.1).
 pub fn room(engine: &config::Engine, host: domain::room::HostPart, problems: &mut Problems) {
     for (index, charter) in engine.charters.iter().enumerate() {
-        if let Err(refusal) = host.check(charter) {
+        if let Err(refusal) = domain::room::check_configured(&host, charter) {
             problems.push(charter_path(engine, index), What::Half(crate::startup::EngineWhat::Room(refusal)));
         }
     }

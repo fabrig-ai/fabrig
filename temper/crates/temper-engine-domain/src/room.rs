@@ -5,6 +5,17 @@ use alloc::boxed::Box;
 use jig_domain_core::settings::charter_room as engine;
 pub use temper_engine_domain_room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit};
 
+/// Check a configured charter with the same engine admission used during load and edits.
+///
+/// # Errors
+/// The first bound the charter exceeds, rendered in temper's vocabulary.
+pub fn check_configured(host: &HostPart, charter: &jig_domain_core::Charter) -> Result<(), Refusal> {
+    match engine_terms(host).check(charter) {
+        Ok(()) => Ok(()),
+        Err(failure) => Err(engine_refusal(failure)),
+    }
+}
+
 pub(crate) fn engine_terms(host: &HostPart) -> engine::HostPart {
     engine::HostPart {
         bound: host.bound,
