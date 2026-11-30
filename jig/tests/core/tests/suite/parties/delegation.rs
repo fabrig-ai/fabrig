@@ -19,7 +19,7 @@ fn with_role(seed: u64, role: Option<people::Role>, holder: bool) -> World {
     with_initial(seed, role, holder, None)
 }
 fn closer_world(seed: u64) -> World {
-    gathering_world(seed, Some(people::Role::Member), true, true, None, false)
+    gathering_world(seed, Some(people::Role::Member), true, true, None, false, GatheringPlacement::Root)
 }
 fn with_initial(
     seed: u64,
@@ -27,15 +27,23 @@ fn with_initial(
     holder: bool,
     initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
 ) -> World {
-    gathering_world(seed, role, holder, false, initial, false)
+    gathering_world(seed, role, holder, false, initial, false, GatheringPlacement::Root)
 }
+
+#[derive(Clone, Copy)]
+enum GatheringPlacement {
+    Root,
+    BeneathChat,
+}
+
 fn gathering_world(
     seed: u64,
     role: Option<people::Role>,
     holder: bool,
     closer: bool,
     initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
-    beneath_chat: bool,
+    person_answers: bool,
+    placement: GatheringPlacement,
 ) -> World {
     jig_core_world::stories::offers::world_with_policy_and_initial(
         seed,
@@ -48,7 +56,7 @@ fn gathering_world(
             limits.core.tasks.project_tasks = 16;
             limits.core.tasks.tree_tasks = 16;
             limits.core.tasks.delegates = 8;
-            if beneath_chat {
+            if let GatheringPlacement::BeneathChat = placement {
                 limits.core.tasks.depth = 2;
                 limits.core.fleet.slots = 2;
             }
@@ -84,7 +92,7 @@ fn gathering_world(
             }
         },
         initial,
-        beneath_chat,
+        person_answers,
     )
 }
 
@@ -393,7 +401,8 @@ fn a_partys_gathering_ends_with_its_procedures_result() {
 }
 
 fn question_world(seed: u64) -> World {
-    let mut world = gathering_world(seed, Some(people::Role::Member), true, false, None, true);
+    let mut world =
+        gathering_world(seed, Some(people::Role::Member), true, false, None, true, GatheringPlacement::Root);
     let mut parent = gathering();
     parent.authority.tools = jig_domain_core::ToolFamilies::JIG.message.0;
     create(&mut world, Box::new([parent]));
@@ -764,7 +773,8 @@ fn a_gathering_beneath_a_chat_passes_its_delegates_questions_proposals_and_holds
     use super::super::application_delegates::{party_part, party_recipe, party_work};
     use jig_domain_core::{self as core, documents, reads};
     use skein_lib::{ReplyTo, Token};
-    let mut world = gathering_world(741, None, true, false, Some(chat_with_no_delegation), true);
+    let mut world =
+        gathering_world(741, None, true, false, Some(chat_with_no_delegation), true, GatheringPlacement::BeneathChat);
 
     let mut parent = gathering();
     delegate(&mut world, 145, CHAT, Box::new([parent.clone()]));

@@ -616,24 +616,32 @@ impl Domain {
     /// into the root or retained after this call's decision.
     #[must_use]
     pub fn delegation(&self, task: u64) -> Option<crate::DelegationContext> {
-        let (record, deciding, tasks_left) = self.delegation_row(task)?;
+        let (record, deciding, tasks_left) = self.delegation_state(task)?;
         Some(crate::DelegationContext {
             project: record.project,
             requester: record.requester,
             deciding,
             authority: record.authority.clone(),
             numbers: record.numbers,
-            tasks_left,
+            tasks_left: tasks_left.unwrap_or(0),
         })
     }
 
-    /// Borrow the same row and read its decision standing and remaining task room.
+    /// Borrow the row and its decision standing when its allotment covers the tasks already made.
     #[must_use]
     pub fn delegation_row(&self, task: u64) -> Option<(&TaskRecord, bool, u32)> {
+        let (row, deciding, tasks_left) = self.delegation_state(task)?;
+        Some((row, deciding, tasks_left?))
+    }
+
+    fn delegation_state(&self, task: u64) -> Option<(&TaskRecord, bool, Option<u32>)> {
         let record = record(self, task)?;
         let made_below = record.made.checked_sub(1)?;
-        let tasks_left = record.authority.delegation.tasks.saturating_sub(made_below);
-        let deciding = !crate::run::ends::pending(&[], record.flags).open()
+        // A party-funded work can take the tree over this task's own allotment.
+        // Keep its context for calls, but do not let it decide for delegates.
+        let tasks_left = record.authority.delegation.tasks.checked_sub(made_below);
+        let deciding = tasks_left.is_some()
+            && !crate::run::ends::pending(&[], record.flags).open()
             && !crate::run::ends::kept(self, task).blocks_claims()
             && match record.phase {
                 Phase::Waiting | Phase::Active(_) => match record.executor {

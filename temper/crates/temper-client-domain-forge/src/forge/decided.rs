@@ -119,6 +119,7 @@ mod tests {
         let ordinary = w::Decision {
             number: 1,
             task: 17,
+            goal: None,
             at: 0,
             question: b"Which?".as_slice().into(),
             took: b"Small".as_slice().into(),
