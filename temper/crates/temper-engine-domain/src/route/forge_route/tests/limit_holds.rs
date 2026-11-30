@@ -6,6 +6,7 @@ const SECOND: u64 = 2;
 // A separate connector name holder fills the table before either live waiter asks.
 const THIRD: u64 = 3;
 use crate::route::forge_route::{forge, tasks};
+use crate::tests::{funded_task, plain_task_batch};
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
 
 fn drive(domain: &mut crate::Domain, env: &Env<crate::Limits>, decision: &mut crate::Decision, event: forge::Event) {
@@ -33,40 +34,18 @@ fn two_tasks_with_fresh_reads(read: bool) -> (crate::Domain, Env<crate::Limits>)
     let original = domain.engine.core().tasks.task(source).unwrap().clone();
     let number = SECOND;
     {
+        let mut new = funded_task(number, 1, original.executor, original.authority);
+        new.spec = original.spec;
+        new.contract = original.contract;
+        new.funder = original.funder;
         super::task_event(
             &mut domain,
             &env,
-            tasks::Event::Make {
-                reads_project: false,
-                maker: None,
-                places: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(number)),
-                creator: tasks::Party::Deployment { project: 1 },
-                batch: Box::new([tasks::New {
-                    recipe: None,
-                    recipes: None,
-                    symbols: Box::new([]),
-                    charter: None,
-                    charter_scope: jig_domain_tasks::CharterScope::Project,
-                    number,
-                    project: 1,
-                    label: 0,
-                    flags: tasks::Flags::PLAIN,
-                    executor: original.executor,
-                    llm: None,
-                    spec: original.spec,
-                    contract: original.contract,
-                    deadline: tasks::Deadline::Named,
-                    authority: original.authority,
-                    numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-                    funder: original.funder,
-                    dependencies: Box::new([]),
-                    holdings: Box::new([]),
-                    wake: tasks::WakePolicy::DEFAULT,
-                    recurring: None,
-                    tracked: None,
-                }]),
-            },
+            plain_task_batch(
+                ReplyTo::new(Token::new(number)),
+                tasks::Party::Deployment { project: 1 },
+                Box::new([new]),
+            ),
         );
         assert!(domain.engine.core().tasks.task(number).is_some());
     }
@@ -81,10 +60,7 @@ fn two_tasks_with_fresh_reads(read: bool) -> (crate::Domain, Env<crate::Limits>)
 }
 
 fn fresh(domain: &mut crate::Domain, env: &Env<crate::Limits>) {
-    for event in [forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }, forge::Event::CatchUp]
-    {
-        forge::step(&mut domain.forge, &env.with(env.limits.forge), event, &mut Queue::uncapped());
-    }
+    super::catch_up_forge(domain, &env.with(env.limits.forge));
     assert!(domain.forge.fresh_reads_in());
 }
 #[test]

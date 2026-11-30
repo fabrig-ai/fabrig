@@ -6,7 +6,6 @@ use crate::room::{Measure, Refusal, Short, Unfit};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request};
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
-use jig_domain_core::test_access;
 use jig_domain_core::{
     self as core,
     settings::{self as settings, Edit, Item, Setting, Value},
@@ -741,32 +740,7 @@ fn run_root() -> (Domain, Env<Limits>, u64) {
             crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(row)))),
         ],
     );
-    test_access::core_mut(&mut root.engine)
-        .proofs
-        .insert(
-            task,
-            core::RunProof {
-                kept_part: 0,
-                worker: None,
-                task,
-                attempt: 1,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                accounts: Box::new([]),
-                placement: Some(Token::new(7)),
-                account_failure: None,
-                account_terminal: false,
-                window: None,
-                crossed: false,
-                host: jig_domain_fleet::HostKind::Worker,
-                offered: None,
-                outstanding: Box::new([]),
-                turn: None,
-                terminal: None,
-            },
-        )
-        .unwrap();
+    crate::tests::place_run_proof(&mut root, task, None, 1, Token::new(7));
     (root, env, task)
 }
 

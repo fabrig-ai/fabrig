@@ -55,32 +55,7 @@ pub(crate) fn claimed_in(phase: link::Phase) -> (Domain, Env<Limits>, u64) {
     }
     let open = root.engine.core().tasks.task(task).unwrap().open_attempt.as_ref().expect("an open attempt");
     assert_eq!(open.sources.as_ref().unwrap().guides, None);
-    test_access::core_mut(&mut root.engine)
-        .proofs
-        .insert(
-            task,
-            core::RunProof {
-                kept_part: 0,
-                worker: Some(0),
-                task,
-                attempt: ATTEMPT,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                accounts: Box::new([]),
-                placement: Some(CHANNEL),
-                account_failure: None,
-                account_terminal: false,
-                window: None,
-                crossed: false,
-                host: jig_domain_fleet::HostKind::Worker,
-                offered: None,
-                outstanding: Box::new([]),
-                turn: None,
-                terminal: None,
-            },
-        )
-        .unwrap();
+    crate::tests::place_run_proof(&mut root, task, Some(0), ATTEMPT, CHANNEL);
     let run = Token::new(task);
     let attempt = Token::new(ATTEMPT);
     let mut out = Queue::uncapped();

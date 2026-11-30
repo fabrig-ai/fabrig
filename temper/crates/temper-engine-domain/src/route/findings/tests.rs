@@ -6,45 +6,26 @@
     reason = "test assertions format handles and inspect queued news"
 )]
 use super::*;
+use crate::tests::{funded_task, plain_task_batch};
 use jig_domain_core::test_access;
 use skein_lib::{ReplyTo, Token};
 fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label: u32, source: &tasks::TaskRecord) {
     let source = source.clone();
     let mut out = Queue::uncapped();
+    let mut new = funded_task(number, 1, tasks::Executor::Agent { charter }, source.authority);
+    new.label = label;
+    new.spec = source.spec;
+    new.contract = source.contract;
+    new.funder = source.funder;
+    new.tracked = source.tracked;
     tasks::step(
         &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(1000_u64.checked_add(number).expect("fixture token"))),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: jig_domain_tasks::CharterScope::Project,
-                number,
-                project: 1,
-                label,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Agent { charter },
-                llm: None,
-                spec: source.spec,
-                contract: source.contract,
-                deadline: tasks::Deadline::Named,
-                authority: source.authority,
-                numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-                funder: source.funder,
-                dependencies: Box::default(),
-                holdings: Box::default(),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: source.tracked,
-            }]),
-        },
+        plain_task_batch(
+            ReplyTo::new(Token::new(1000_u64.checked_add(number).expect("fixture token"))),
+            tasks::Party::Deployment { project: 1 },
+            Box::new([new]),
+        ),
         &mut out,
     );
     assert!(domain.engine.core().tasks.task(number).is_some(), "{out:?}");
@@ -100,29 +81,25 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
         forge::FindingState::Dropped,
     ] {
         let (mut domain, env, task) = triager();
-        test_access::core_mut(&mut domain.engine).people =
-            people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-        test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
-        for record in [
-            people::Stored::Person {
-                number: 1,
-                identity: people::Identity { key: forge::user_key(1, 7), login: Box::default(), name: Box::default() },
-            },
-            people::Stored::Roles {
-                project: 1,
-                holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-            },
-        ] {
-            people::step(
-                &mut test_access::core_mut(&mut domain.engine).people,
-                &env.with(env.limits.people),
-                people::Event::Restore { record },
-                &mut Queue::uncapped(),
-            );
-        }
-        assert!(test_access::core_mut(&mut domain.engine).people.start_link());
-        test_access::core_mut(&mut domain.engine).people.start_sweep();
-        assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&env.with(env.limits.people)));
+        crate::tests::restore_people(
+            &mut domain,
+            &env,
+            [
+                people::Stored::Person {
+                    number: 1,
+                    identity: people::Identity {
+                        key: forge::user_key(1, 7),
+                        login: Box::default(),
+                        name: Box::default(),
+                    },
+                },
+                people::Stored::Roles {
+                    project: 1,
+                    holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+                },
+            ],
+            None,
+        );
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         let filing = forge::VerdictFiling {
             project: 1,

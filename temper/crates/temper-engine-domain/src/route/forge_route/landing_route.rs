@@ -2,8 +2,8 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 //! Task-first admission and refused trains follow domain/landing-forming.md, 2 and 3.
 use super::{
-    Box, Domain, EffectDescription, Env, LANDING_CODE, Limits, List, ProcedureStep, Queue, StepEnd, Work, append,
-    authority, effect_access, entry_numbers, forge, forge_change, landing, resource_name, tasks,
+    Box, Domain, Env, LANDING_CODE, Limits, List, ProcedureStep, Queue, StepEnd, Work, append, authority,
+    entry_numbers, forge, forge_change, landing, tasks,
 };
 use forge::LandingHeadTrailers as HeadTrailers;
 use jig_domain_contract::{Up, procedures, topics};
@@ -628,34 +628,6 @@ pub(crate) fn start_landing_step(domain: &mut Domain, env: &Env<Limits>, context
         kept: Box::new([]),
     };
     entry_numbers::take(domain, env, entry_numbers::Take::Landing { task, heard });
-}
-
-pub(super) fn describe_landing_effect(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    entry: u64,
-) -> Option<EffectDescription> {
-    let (provider, what, described) = domain.forge.describe_landing_effect(task, entry)?;
-    let repository = domain.forge.repository(provider)?;
-    let context = domain.engine.core().tasks.delegation(task)?;
-    if repository.project != context.project {
-        return None;
-    }
-    Some(EffectDescription {
-        connector: domain.config.forge_connector,
-        purpose: entry,
-        effect: authority::Effect {
-            connector: domain.config.forge_connector,
-            kind: described.kind,
-            name: resource_name(repository, &what, env.limits.authority.segments)?,
-            state: described.state,
-            price: None,
-            access: effect_access(repository, &what, described.kind),
-            additional: Box::new([]),
-            guards: Box::new([]),
-        },
-    })
 }
 
 pub(super) fn landing_decision(

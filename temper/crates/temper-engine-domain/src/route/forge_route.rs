@@ -78,18 +78,18 @@ pub(crate) mod status_route;
 pub(crate) use status_route::{refused as status_refused, start_status_step};
 mod tier_route;
 pub(crate) use tier_route::start_tier_step;
-use tier_route::{describe_tier_effect, start_tier_run, tier_decision};
+use tier_route::{start_tier_run, tier_decision};
 
 pub(crate) mod job_history;
 mod landing_route;
 pub(crate) use landing_route::Unavailable as LandingUnavailable;
+use landing_route::landing_decision;
 #[cfg(test)]
 use landing_route::start_landing;
 pub(crate) use landing_route::start_landing_step;
 pub(crate) use landing_route::{
     admission as landing_admission, form_landings, refusal_deadline as landing_refusal_deadline,
 };
-use landing_route::{describe_landing_effect, landing_decision};
 pub(super) mod reds;
 pub(crate) use reds::landed_for_run;
 pub use reds::{RunRed, reds_for_run};
@@ -1730,6 +1730,35 @@ fn landing_reviewers(
         reviews_complete: evidence.reviews_complete,
         reviewers: reviews.into_boxed(),
         unmapped: unmapped.into_boxed(),
+    })
+}
+
+fn describe_procedure_effect(
+    domain: &Domain,
+    env: &Env<Limits>,
+    task: u64,
+    entry: u64,
+    effect: Option<(skein_forge::api::Repository, forge::What, forge::AgentEffect)>,
+) -> Option<EffectDescription> {
+    let (provider, what, described) = effect?;
+    let repository = domain.forge.repository(provider)?;
+    let context = domain.engine.core().tasks.delegation(task)?;
+    if repository.project != context.project {
+        return None;
+    }
+    Some(EffectDescription {
+        connector: domain.config.forge_connector,
+        purpose: entry,
+        effect: authority::Effect {
+            connector: domain.config.forge_connector,
+            kind: described.kind,
+            name: resource_name(repository, &what, env.limits.authority.segments)?,
+            state: described.state,
+            price: None,
+            access: effect_access(repository, &what, described.kind),
+            additional: Box::new([]),
+            guards: Box::new([]),
+        },
     })
 }
 
@@ -5902,7 +5931,8 @@ fn outputs_judging(
             forge::Request::TierDecision { task, decision: choice, entry, projection } => {
                 if let Some(entry) = entry {
                     let Some((_, _, step)) = domain.engine.core().tasks.procedure_due(task) else { continue };
-                    if let Some(description) = describe_tier_effect(domain, env, task, entry) {
+                    let effect = domain.forge.describe_tier_effect(task, entry);
+                    if let Some(description) = describe_procedure_effect(domain, env, task, entry, effect) {
                         let flight = EffectFlight::Tier { description: Box::new(description), entry, task };
                         let origin = jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) };
                         let start = prepare_effect_start(domain, env, decision, Some(flight), origin);
@@ -5933,7 +5963,8 @@ fn outputs_judging(
                         .tasks
                         .procedure_due(task)
                         .expect("landing decision admitted before commit");
-                    if let Some(description) = describe_landing_effect(domain, env, task, entry) {
+                    let effect = domain.forge.describe_landing_effect(task, entry);
+                    if let Some(description) = describe_procedure_effect(domain, env, task, entry, effect) {
                         let flight =
                             EffectFlight::Landing { description: Box::new(description), entry, task, evidence };
                         let origin = jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) };

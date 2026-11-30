@@ -2,7 +2,6 @@
 
 use crate::route::see::{Address, address};
 use jig_domain_core::engine::host::Assemble;
-use jig_domain_core::test_access;
 use jig_domain_core::{
     documents as d,
     reads::{Answer, Read, Why},
@@ -53,34 +52,26 @@ fn task_answer(tracked: bool) -> Answer {
         if tracked { Some(1) } else { None },
         jig_domain_tasks::Executor::Procedure { connector: 0, code: 1 },
     );
-    test_access::core_mut(&mut domain.engine).people =
-        jig_domain_people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
     let mut out = skein_lib::Queue::uncapped();
-    for record in [
-        jig_domain_people::Stored::Person {
-            number: 1,
-            identity: jig_domain_people::Identity {
-                key: jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
-                login: b"reader".as_slice().into(),
-                name: Box::new([]),
+    crate::tests::restore_people(
+        &mut domain,
+        &env,
+        [
+            jig_domain_people::Stored::Person {
+                number: 1,
+                identity: jig_domain_people::Identity {
+                    key: jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+                    login: b"reader".as_slice().into(),
+                    name: Box::new([]),
+                },
             },
-        },
-        jig_domain_people::Stored::Roles {
-            project: 1,
-            holdings: Box::new([jig_domain_people::Holding { person: 1, role: jig_domain_people::Role::Owner }]),
-        },
-    ] {
-        jig_domain_people::step(
-            &mut test_access::core_mut(&mut domain.engine).people,
-            &env.with(env.limits.people),
-            jig_domain_people::Event::Restore { record },
-            &mut out,
-        );
-    }
-    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
-    test_access::core_mut(&mut domain.engine).people.start_sweep();
-    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&env.with(env.limits.people)));
+            jig_domain_people::Stored::Roles {
+                project: 1,
+                holdings: Box::new([jig_domain_people::Holding { person: 1, role: jig_domain_people::Role::Owner }]),
+            },
+        ],
+        Some(&mut out),
+    );
     let document = d::task_from_row(
         domain.engine.core(),
         &crate::limits::core_limits(&env.limits),

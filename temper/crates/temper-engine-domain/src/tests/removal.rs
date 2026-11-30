@@ -13,46 +13,13 @@ fn procedure() -> (crate::Domain, Env<crate::Limits>, u64) {
     let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task).unwrap();
     let task_env = env.with(env.limits.tasks);
     let mut out = Queue::uncapped();
+    let executor = tasks::Executor::Procedure { connector: domain.config.forge_connector, code: 2 };
+    let mut new = super::funded_task(goal, 1, executor, super::held_assignment().run.authority);
+    new.spec.words = b"live goal".as_slice().into();
     for event in [
         tasks::Event::Restored,
         tasks::Event::OpenPeriod { reply_to: ReplyTo::new(Token::new(2)), project: 1, period: 1, budget: 100 },
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(3)),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: goal,
-                project: 1,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: 2 },
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"live goal".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 1 },
-                deadline: tasks::Deadline::Named,
-                authority: super::held_assignment().run.authority,
-                numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: 1, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            }]),
-        },
+        super::plain_task_batch(ReplyTo::new(Token::new(3)), tasks::Party::Deployment { project: 1 }, Box::new([new])),
     ] {
         tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
         while out.pop().is_some() {}

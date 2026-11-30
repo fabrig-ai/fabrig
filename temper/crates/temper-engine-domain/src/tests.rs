@@ -21,6 +21,7 @@ pub(crate) use temper_engine_step_kit::project_charters::owned_repository;
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
 mod admission;
+mod attention_fixture;
 mod budget;
 mod change_facts;
 pub(crate) mod change_row;
@@ -38,7 +39,7 @@ mod projection_room;
 mod projection_settled;
 mod public;
 mod remember;
-pub(crate) use projection_settled::{live_task, make_task};
+pub(crate) use projection_settled::{funded_task, live_task, make_task, plain_task_batch};
 mod kinds;
 mod release;
 mod removal;
@@ -679,6 +680,55 @@ fn prepared_assignment(domain: &mut Domain, limits: &crate::JournalLimits) -> Bo
             return assignment;
         }
     }
+}
+
+/// Restore a replacement people child; with no output queue, discard each row's requests.
+pub(crate) fn restore_people(
+    domain: &mut Domain,
+    env: &Env<crate::Limits>,
+    records: impl IntoIterator<Item = jig_domain_people::Stored>,
+    mut out: Option<&mut Queue<jig_domain_people::Request>>,
+) {
+    use jig_domain_people as people;
+    let env = env.with(env.limits.people);
+    let child = &mut test_access::core_mut(&mut domain.engine).people;
+    *child = people::Domain::new(&env.limits, Box::new([]), 1, Box::new([]));
+    child.start_restore(env.wall);
+    for record in records {
+        let event = people::Event::Restore { record };
+        if let Some(out) = out.as_deref_mut() {
+            people::step(child, &env, event, out);
+        } else {
+            people::step(child, &env, event, &mut Queue::uncapped());
+        }
+    }
+    assert!(child.start_link());
+    child.start_sweep();
+    assert!(child.start_complete(&env));
+}
+
+pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32>, attempt: u64, placement: Token) {
+    let proof = core::RunProof {
+        kept_part: 0,
+        worker,
+        task,
+        attempt,
+        conversation: 1,
+        endpoint: None,
+        credentials: Box::new([]),
+        accounts: Box::new([]),
+        placement: Some(placement),
+        account_failure: None,
+        account_terminal: false,
+        window: None,
+        crossed: false,
+        host: jig_domain_fleet::HostKind::Worker,
+        offered: None,
+        outstanding: Box::new([]),
+        turn: None,
+        terminal: None,
+    };
+    test_access::core_mut(&mut domain.engine).proofs.insert(task, proof).unwrap();
 }
 
 mod internal_drive {

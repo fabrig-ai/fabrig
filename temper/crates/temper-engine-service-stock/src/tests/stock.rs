@@ -1302,9 +1302,9 @@ fn stock_charters_put_revised_requests_and_answers_first() {
     let implementer = crate::stock::charter_set().implementer.expect("implementer text");
     assert!(implementer.lines().any(|line| line == "- **Your change's current spec and rulings end your spec:** its number and spec revision, each amendment's reason and each answer given on it. They outrank its original request, the pull request's title and body, and CI's and reviews' remarks, which are supporting evidence."));
     assert_eq!(
-        implementer.lines().find(|line| line.starts_with("- **jig_domain_core::Event repairs and resolutions,**")),
+        implementer.lines().find(|line| line.starts_with("- **In repairs and resolutions,**")),
         Some(
-            "- **jig_domain_core::Event repairs and resolutions,** keep the requested change and unrelated base content, appended lines and blank lines included, and each side's intended deletions and renames: a file the base deleted stays deleted unless the requested change needs it, and you ask your requester why it went before you restore it. Restore losses a review names; never remove content just to pass a check, and keeping an intended deletion removes none; unless its current spec or a ruling says otherwise: your spec ends with them, and they come before its original request and this rule. Your result says, for each file deleted or renamed on either side, whether you kept the deletion or restored the file, and why."
+            "- **In repairs and resolutions,** keep the requested change and unrelated base content, appended lines and blank lines included, and each side's intended deletions and renames: a file the base deleted stays deleted unless the requested change needs it, and you ask your requester why it went before you restore it. Restore losses a review names; never remove content just to pass a check, and keeping an intended deletion removes none; unless its current spec or a ruling says otherwise: your spec ends with them, and they come before its original request and this rule. Your result says, for each file deleted or renamed on either side, whether you kept the deletion or restored the file, and why."
         )
     );
 }

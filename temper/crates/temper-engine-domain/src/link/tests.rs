@@ -1,5 +1,4 @@
 use super::*;
-use jig_domain_core::test_access;
 use skein_lib::Queue;
 
 #[test]
@@ -158,32 +157,7 @@ fn review_root() -> (Domain, skein_lib::Env<crate::Limits>, u64) {
             crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
         ],
     );
-    test_access::core_mut(&mut domain.engine)
-        .proofs
-        .insert(
-            task,
-            core::RunProof {
-                kept_part: 0,
-                worker: None,
-                task,
-                attempt: 1,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                accounts: Box::new([]),
-                placement: Some(Token::new(7)),
-                account_failure: None,
-                account_terminal: false,
-                window: None,
-                crossed: false,
-                host: jig_domain_fleet::HostKind::Worker,
-                offered: None,
-                outstanding: Box::new([]),
-                turn: None,
-                terminal: None,
-            },
-        )
-        .unwrap();
+    crate::tests::place_run_proof(&mut domain, task, None, 1, Token::new(7));
     domain.forge.restore_begin(env.wall);
     temper_engine_domain_forge::step(
         &mut domain.forge,

@@ -289,46 +289,12 @@ pub(super) fn turn_root(limits: &Limits) -> (Domain, Env<Limits>) {
     let (mut domain, env) = resume_fixture::root_with_config_and_limits(resume_fixture::config(7), limits);
     let mut out = Queue::uncapped();
     let task_env = env.with(env.limits.tasks);
+    let mut new = super::funded_task(1, 1, tasks::Executor::Agent { charter: 1 }, held_assignment().run.authority);
+    new.spec.words = b"turn task".as_slice().into();
     for event in [
         tasks::Event::Restored,
         tasks::Event::OpenPeriod { reply_to: ReplyTo::new(Token::new(2)), project: 1, period: 1, budget: 100 },
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(3)),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: 1,
-                project: 1,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Agent { charter: 1 },
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"turn task".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 1 },
-                deadline: tasks::Deadline::Named,
-                authority: held_assignment().run.authority,
-                numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: 1, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            }]),
-        },
+        super::plain_task_batch(ReplyTo::new(Token::new(3)), tasks::Party::Deployment { project: 1 }, Box::new([new])),
         tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 1 },
         tasks::Event::Claim {
             reply_to: ReplyTo::new(Token::new(1)),
@@ -349,32 +315,7 @@ pub(super) fn turn_root(limits: &Limits) -> (Domain, Env<Limits>) {
         while out.pop().is_some() {}
     }
     assert!(domain.engine.core().tasks.task(1).is_some());
-    test_access::core_mut(&mut domain.engine)
-        .proofs
-        .insert(
-            1,
-            core::RunProof {
-                kept_part: 0,
-                worker: None,
-                task: 1,
-                attempt: 1,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                accounts: Box::new([]),
-                placement: Some(Token::new(7)),
-                account_failure: None,
-                account_terminal: false,
-                window: None,
-                crossed: false,
-                host: jig_domain_fleet::HostKind::Worker,
-                offered: None,
-                outstanding: Box::new([]),
-                turn: None,
-                terminal: None,
-            },
-        )
-        .unwrap();
+    crate::tests::place_run_proof(&mut domain, 1, None, 1, Token::new(7));
     (domain, env)
 }
 

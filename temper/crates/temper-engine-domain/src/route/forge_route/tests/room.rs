@@ -1,6 +1,6 @@
 //! Settled panels give their room to new changes (domain/forge/change/records.md, 1).
 
-use super::{change_row, change_start_fixture};
+use super::change_start_fixture;
 use crate::{Decision, Key, Record, Write, route::forge_route::start_change};
 use jig_domain_core::test_access;
 use skein_lib::{Env, Queue};
@@ -102,9 +102,7 @@ fn kept(count: u32) -> (crate::Domain, Env<crate::Limits>, Box<jig_domain_tasks:
 }
 
 fn keep(domain: &mut crate::Domain, env: &Env<crate::Limits>, number: u64, state: change::State, goal: u64) {
-    let mut row = change_row(None);
-    row.task = number;
-    row.change.task = number;
+    let mut row = super::task_change_row(number, None);
     row.repository = super::adopted(1).provider;
     row.change.state = state;
     row.ending = Some(forge::Ending::Cancelled);

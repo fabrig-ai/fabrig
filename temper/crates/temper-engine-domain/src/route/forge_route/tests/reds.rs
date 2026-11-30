@@ -2,7 +2,7 @@
 
 #![expect(clippy::match_like_matches_macro, reason = "the subset uses explicit test patterns rather than matches")]
 #![expect(clippy::disallowed_methods, reason = "test assertions inspect emitted writes and host answers")]
-use super::{adopted, change_row, change_start_fixture, restore_forge, task_change_row, task_event};
+use super::{adopted, change_start_fixture, restore_forge, task_change_row, task_event};
 use crate::{Domain, Limits, RunRed, reds_for_run};
 use jig_domain_contract as contract;
 use jig_domain_core::test_access;
@@ -11,32 +11,7 @@ use skein_lib::{Env, Queue, Token};
 use temper_engine_domain_forge as forge;
 
 fn proof(domain: &mut Domain, task: u64) {
-    test_access::core_mut(&mut domain.engine)
-        .proofs
-        .insert(
-            task,
-            jig_domain_core::RunProof {
-                kept_part: 0,
-                worker: None,
-                task,
-                attempt: 1,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                accounts: Box::new([]),
-                placement: Some(Token::new(7)),
-                account_failure: None,
-                account_terminal: false,
-                window: None,
-                crossed: false,
-                host: jig_domain_fleet::HostKind::Worker,
-                offered: None,
-                outstanding: Box::new([]),
-                turn: None,
-                terminal: None,
-            },
-        )
-        .unwrap();
+    crate::tests::place_run_proof(domain, task, None, 1, Token::new(7));
 }
 fn hold(domain: &mut Domain, env: &Env<Limits>, task: u64, branch: &[u8]) {
     restore_forge(
@@ -858,9 +833,7 @@ fn landed_reads_require_a_recorded_head_and_keep_landed_verification_states() {
     let head = [37; 32];
     assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), Answer::Unlanded);
     let dependency = 78;
-    let mut asking = change_row(None);
-    asking.task = task;
-    asking.change.task = task;
+    let mut asking = task_change_row(task, None);
     asking.change.early = change::Early::Spent(Box::new([change::StartedFrom { task: dependency, head }]));
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(asking)));
     assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), Answer::Unlanded, "missing dependency row");
@@ -879,16 +852,12 @@ fn landed_reads_require_a_recorded_head_and_keep_landed_verification_states() {
         (change::State::Cleared { merge: [38; 32] }, Answer::Landed),
         (change::State::Uncleared { merge: [38; 32] }, Answer::Landed),
     ] {
-        let mut row = change_row(None);
-        row.task = dependency;
-        row.change.task = dependency;
+        let mut row = task_change_row(dependency, None);
         row.change.state = state;
         restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
         assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), expected);
     }
-    let mut asking = change_row(None);
-    asking.task = task;
-    asking.change.task = task;
+    let asking = task_change_row(task, None);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(asking)));
     assert_eq!(answer(&domain, task, attempt, Ask::Landed { head }), Answer::Unlanded, "no early start");
 }

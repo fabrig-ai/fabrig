@@ -11,40 +11,32 @@ use skein_lib::{Queue, Wall};
 
 fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
     let (mut domain, env) = crate::tests::resume_fixture::root();
-    test_access::core_mut(&mut domain.engine).people =
-        people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
     let mut holdings = List::with_capacity(2);
     if let Some(role) = role {
         holdings.push(people::Holding { person: 1, role }).unwrap();
     }
     // A second maintainer keeps a one-person approval possible even when the watcher has no account.
     holdings.push(people::Holding { person: 2, role: Role::Maintainer }).unwrap();
-    for record in [
-        people::Stored::Person {
-            number: 1,
-            identity: people::Identity {
-                key: forge::user_key(if known { 1 } else { 3 }, 7),
-                login: Box::new([]),
-                name: Box::new([]),
+    crate::tests::restore_people(
+        &mut domain,
+        &env,
+        [
+            people::Stored::Person {
+                number: 1,
+                identity: people::Identity {
+                    key: forge::user_key(if known { 1 } else { 3 }, 7),
+                    login: Box::new([]),
+                    name: Box::new([]),
+                },
             },
-        },
-        people::Stored::Person {
-            number: 2,
-            identity: people::Identity { key: forge::user_key(1, 8), login: Box::new([]), name: Box::new([]) },
-        },
-        people::Stored::Roles { project: 1, holdings: holdings.into_boxed() },
-    ] {
-        people::step(
-            &mut test_access::core_mut(&mut domain.engine).people,
-            &env.with(env.limits.people),
-            people::Event::Restore { record },
-            &mut Queue::uncapped(),
-        );
-    }
-    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
-    test_access::core_mut(&mut domain.engine).people.start_sweep();
-    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&env.with(env.limits.people)));
+            people::Stored::Person {
+                number: 2,
+                identity: people::Identity { key: forge::user_key(1, 8), login: Box::new([]), name: Box::new([]) },
+            },
+            people::Stored::Roles { project: 1, holdings: holdings.into_boxed() },
+        ],
+        None,
+    );
     (domain, env)
 }
 

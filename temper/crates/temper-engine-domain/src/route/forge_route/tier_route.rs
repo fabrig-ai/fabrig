@@ -1,7 +1,6 @@
 //! Deployment-started tier run tasks (temper/docs/design/domain/after-landing-runs.md, 2, temper/docs/design/domain/after-landing-storage.md, 1).
 use super::{
-    AFTER_LANDING_CODE, Box, Domain, EffectDescription, Env, Limits, List, ProcedureStep, StepEnd, Work, authority,
-    effect_access, entry_numbers, forge, resource_name, tasks,
+    AFTER_LANDING_CODE, Box, Domain, Env, Limits, List, ProcedureStep, StepEnd, Work, entry_numbers, forge, tasks,
 };
 use jig_domain_contract::procedures;
 use skein_forge::api::{Commit, Repository};
@@ -138,34 +137,6 @@ pub(super) fn tier_decision(
         decision.words = projected_words(domain, task, &projection);
     }
     domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
-}
-
-pub(super) fn describe_tier_effect(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    entry: u64,
-) -> Option<EffectDescription> {
-    let (provider, what, described) = domain.forge.describe_tier_effect(task, entry)?;
-    let repository = domain.forge.repository(provider)?;
-    let context = domain.engine.core().tasks.delegation(task)?;
-    if repository.project != context.project {
-        return None;
-    }
-    Some(EffectDescription {
-        connector: domain.config.forge_connector,
-        purpose: entry,
-        effect: authority::Effect {
-            connector: domain.config.forge_connector,
-            kind: described.kind,
-            name: resource_name(repository, &what, env.limits.authority.segments)?,
-            state: described.state,
-            price: None,
-            access: effect_access(repository, &what, described.kind),
-            additional: Box::new([]),
-            guards: Box::new([]),
-        },
-    })
 }
 
 fn projected_words(domain: &Domain, task: u64, projection: &[u8]) -> Option<Box<[u8]>> {

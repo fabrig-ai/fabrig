@@ -49,7 +49,7 @@ pub(super) fn make_task_with_budget(
     goal
 }
 
-pub(super) fn funded_task(
+pub(crate) fn funded_task(
     number: u64,
     project: u32,
     executor: tasks::Executor,
@@ -87,6 +87,11 @@ pub(super) fn funded_task(
     }
 }
 
+/// A synthetic batch without a maker, a project read, or placements.
+pub(crate) fn plain_task_batch(reply_to: ReplyTo, creator: tasks::Party, batch: Box<[tasks::New]>) -> tasks::Event {
+    tasks::Event::Make { reads_project: false, maker: None, places: Box::new([]), reply_to, creator, batch }
+}
+
 pub(super) fn start_task(
     domain: &mut crate::Domain,
     env: &Env<crate::Limits>,
@@ -101,14 +106,7 @@ pub(super) fn start_task(
     for event in [
         restoring.then_some(tasks::Event::Restored),
         Some(tasks::Event::OpenPeriod { reply_to: period_reply, project, period: 1, budget: 100 }),
-        Some(tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: make_reply,
-            creator,
-            batch: Box::new([new]),
-        }),
+        Some(plain_task_batch(make_reply, creator, Box::new([new]))),
     ]
     .into_iter()
     .flatten()

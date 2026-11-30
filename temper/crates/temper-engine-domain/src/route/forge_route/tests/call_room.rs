@@ -1,5 +1,5 @@
 //! A description promises room until its flight ends (domain/forge/room.md, 2 and 5–6).
-use super::{adopted, change_row};
+use super::adopted;
 use crate::{
     CallAnswer, CallKey, Decision, Domain, Limits, Work,
     route::{forge_route as route, host_route},
@@ -76,14 +76,7 @@ fn fixture_with_proposal(full: bool, proposal: bool) -> (Domain, Env<Limits>, Ca
     repository.project = 1;
     domain.forge.restore_begin(env.wall);
     step(&mut domain, &env, forge::Event::Restore { record: forge::Stored::Repository(repository) });
-    step(
-        &mut domain,
-        &env,
-        forge::Event::Connection {
-            forge: 1,
-            state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
-        },
-    );
+    step(&mut domain, &env, super::connected_forge());
     step(
         &mut domain,
         &env,
@@ -200,9 +193,7 @@ fn keep(
 }
 
 fn open(domain: &mut Domain, env: &Env<Limits>) -> Queue<forge::Request> {
-    let mut row = change_row(None);
-    row.task = CHANGE;
-    row.change.task = CHANGE;
+    let mut row = super::task_change_row(CHANGE, None);
     row.repository = adopted(1).provider;
     row.branch = b"temper/51".as_slice().into();
     row.change.state = change::State::Opening { requested: false };

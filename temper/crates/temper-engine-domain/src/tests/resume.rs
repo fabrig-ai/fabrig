@@ -326,35 +326,26 @@ fn watched_root() -> (Domain, Env<Limits>) {
 fn owner_root((mut domain, env): (Domain, Env<Limits>)) -> (Domain, Env<Limits>) {
     use jig_domain_people as people;
     let mut out = Queue::uncapped();
-    test_access::core_mut(&mut domain.engine).people =
-        people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
-    for record in [
-        people::Stored::Person {
-            number: 1,
-            identity: people::Identity {
-                key: people::IdentityKey { provider: 0, subject: b"owner".as_slice().into() },
-                login: Box::new([]),
-                name: Box::new([]),
+    crate::tests::restore_people(
+        &mut domain,
+        &env,
+        [
+            people::Stored::Person {
+                number: 1,
+                identity: people::Identity {
+                    key: people::IdentityKey { provider: 0, subject: b"owner".as_slice().into() },
+                    login: Box::new([]),
+                    name: Box::new([]),
+                },
             },
-        },
-        people::Stored::SignIn { number: SIGN_IN, person: 1, expires: Wall::from_nanos(100) },
-        people::Stored::Roles {
-            project: 1,
-            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-        },
-    ] {
-        people::step(
-            &mut test_access::core_mut(&mut domain.engine).people,
-            &env.with(env.limits.people),
-            people::Event::Restore { record },
-            &mut out,
-        );
-    }
-    let people_env = env.with(env.limits.people);
-    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
-    test_access::core_mut(&mut domain.engine).people.start_sweep();
-    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&people_env));
+            people::Stored::SignIn { number: SIGN_IN, person: 1, expires: Wall::from_nanos(100) },
+            people::Stored::Roles {
+                project: 1,
+                holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+            },
+        ],
+        Some(&mut out),
+    );
     (domain, env)
 }
 
@@ -388,8 +379,7 @@ fn open_projection_period(domain: &mut Domain, env: &Env<Limits>, decision: &mut
     crate::tests::route_requests_for_test(domain, env, decision, outputs);
 }
 
-#[test]
-fn a_projection_feed_then_committed_resume_delivers_the_watch() {
+fn watched_goal(words: &[u8]) -> (Domain, Env<Limits>, crate::Decision, u64) {
     use jig_domain_tasks as tasks;
     let (mut domain, env) = watched_root();
     let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task).unwrap();
@@ -397,48 +387,27 @@ fn a_projection_feed_then_committed_resume_delivers_the_watch() {
     let mut authority = jig_domain_core::task_authority(&domain.engine.core().authority.policy(1).unwrap().ceiling);
     authority.budget.spend = 100;
     open_projection_period(&mut domain, &env, &mut decision);
+    let mut new = super::funded_task(goal, 1, tasks::Executor::Agent { charter: 1 }, authority);
+    new.spec.words = words.into();
+    new.contract = tasks::Contract::Report { words: 128 };
+    new.numbers.budget = 100;
+    new.tracked = Some(0);
     let requests = super::drive_task(
         &mut domain,
         &env,
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: goal,
-                project: 1,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Agent { charter: 1 },
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"goal".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 128 },
-                deadline: tasks::Deadline::Named,
-                authority,
-                numbers: tasks::Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: 1, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: Some(0),
-            }]),
-        },
+        super::plain_task_batch(
+            skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
+            tasks::Party::Deployment { project: 1 },
+            Box::new([new]),
+        ),
     );
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
+    (domain, env, decision, goal)
+}
+
+#[test]
+fn a_projection_feed_then_committed_resume_delivers_the_watch() {
+    let (mut domain, env, mut decision, _) = watched_goal(b"goal");
     crate::route::route_into(&mut domain, &env, &mut decision);
     let mut immediate = Queue::uncapped();
     crate::domain::close(&mut domain, &env, decision, &mut immediate);
@@ -517,58 +486,9 @@ fn stop_from_settled_still_releases_the_drain_terminal() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "the exhaustive output rejection includes public forge requests")]
 fn stopping_continues_projection_deferred_finishing_without_new_commits() {
     use jig_domain_core as core;
-    use jig_domain_tasks as tasks;
-    let (mut domain, env) = watched_root();
-    let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task).unwrap();
-    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-    let mut authority = core::task_authority(&domain.engine.core().authority.policy(1).unwrap().ceiling);
-    authority.budget.spend = 100;
-    open_projection_period(&mut domain, &env, &mut decision);
-    let requests = super::drive_task(
-        &mut domain,
-        &env,
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: goal,
-                project: 1,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Agent { charter: 1 },
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"queued goal before Stop".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 128 },
-                deadline: tasks::Deadline::Named,
-                authority,
-                numbers: tasks::Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: 1, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: Some(0),
-            }]),
-        },
-    );
-    crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
+    let (mut domain, env, mut decision, goal) = watched_goal(b"queued goal before Stop");
     assert!(domain.engine.core().tasks.task(goal).is_some(), "real goal before Stop");
     let requests = crate::engine::step(&mut domain.engine, &env, core::Event::Application(application::In::Stopping));
     // The inline engine stop bypasses the root's application route.

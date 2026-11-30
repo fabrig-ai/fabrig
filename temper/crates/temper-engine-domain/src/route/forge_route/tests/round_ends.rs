@@ -334,10 +334,7 @@ impl Round {
         let top = top.unwrap();
         self.pull = Some(open_pull(ROUND_PULL, top.branch.clone(), row.landing.branch.clone(), top.candidate.unwrap()));
         self.send(forge::Event::Restore { record: forge::Stored::Landing(row) });
-        self.send(forge::Event::Connection {
-            forge: 1,
-            state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
-        });
+        self.send(super::connected_forge());
         self.send(forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         self.send(forge::Event::CatchUp);
     }
