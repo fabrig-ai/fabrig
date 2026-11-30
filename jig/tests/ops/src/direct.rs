@@ -308,8 +308,7 @@ impl Driver {
     }
 
     /// Retry the oldest held input, then let admitted inputs pass in arrival
-    /// order until the next new input. A mixed rest stays in place and ends
-    /// the pass. Answer no commit.
+    /// order until the next new input. Answer no commit.
     pub fn drive_inputs_once(&mut self) {
         while let Some((channel, down)) = self.down.pop_front() {
             let outputs = self.worker.deliver(self.env.now, channel, down);
@@ -322,10 +321,9 @@ impl Driver {
         let mut index = 0;
         for _ in 0..arrivals {
             let Some(event) = self.events.get(index) else { break };
-            if held && root::class(event) == root::Class::New {
+            if held && root::class(event) != root::Class::Taken {
                 break;
             }
-            let mixed = root::class(event) == root::Class::Mixed;
             let event = self.events.remove(index).expect("queued input");
             if let Err(rest) = self.offer(event) {
                 self.returned += 1;
@@ -333,9 +331,6 @@ impl Driver {
                 index += 1;
                 held = true;
                 self.collect();
-                if mixed {
-                    break;
-                }
             } else {
                 self.collect();
             }

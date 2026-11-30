@@ -131,7 +131,7 @@ pub(super) fn running_stock_goal_after(before: fn(&mut World)) -> (World, engine
         panic!("stock goal must be admitted: {outcome:?}")
     };
     assert_eq!(goal, last);
-    world.until(Until::Ready);
+    world.until(Until::ForgeReplies);
     let assigned = world.assigned.iter().find(|run| run.task == goal).expect("stock coordinator starts").clone();
     let branch = format!("temper/{goal}/g{goal}").into_bytes().into_boxed_slice();
     (world, assigned, branch)
@@ -452,7 +452,7 @@ fn releasing_a_goals_failed_making_reads_and_makes_its_branch_again() {
                 jig_domain_contract::ops::Op::Release { task: goal, revision, again: None },
             ),
         );
-        world.until(Until::Ready);
+        world.until(Until::ForgeReplies);
         assert_eq!(branch_tip(&mut world, &branch), tip, "a present branch is never reset");
         assert!(!matches!(live_task(&world, goal).phase, tasks::Phase::Held { .. }));
         assert_eq!(forge_hold(&world, &branch).expect("goal's hold").writer, None);

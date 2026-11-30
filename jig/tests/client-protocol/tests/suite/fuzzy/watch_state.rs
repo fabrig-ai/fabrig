@@ -12,7 +12,7 @@ use referee::Referee;
 const FIRST_SEED: u64 = 13_900;
 const SEEDS: u64 = 8;
 const WAIT: Duration = Duration::from_secs(1);
-const COMMITS: u32 = 9;
+const COMMITS: u32 = 10;
 // Split HTTP's 1024-byte chunks without spending ~64 fragments on each one.
 const WIRE_FRAGMENT: usize = 512;
 const PROJECT: u32 = fixtures::PROJECT;
@@ -319,6 +319,38 @@ impl World {
         assert_ne!(self.judge.stream(), stream);
     }
 
+    fn rest_and_resume(&mut self) {
+        let stream = self.judge.stream();
+        let links = self.story.told_links();
+        let notices = HANDLES.map(|h| self.story.changed(h));
+        let documents = HANDLES.map(|h| self.story.client.document(h).expect("held handle").latest.cloned());
+        let before = self.judge.wholes(TASK);
+        self.generation += 1; // Parts are made again at the new openings.
+        self.story.let_go_stream();
+        let words = self.rng.chance(500);
+        self.change_task(28, words);
+        assert_eq!(self.story.told_links(), links);
+        for ((handle, held), count) in HANDLES.into_iter().zip(documents).zip(notices) {
+            let document = self.story.client.document(handle).expect("resting handle");
+            assert_eq!(document.state, State::Live);
+            assert_eq!(document.latest, held.as_ref());
+            assert_eq!(self.story.changed(handle), count);
+        }
+        let exchanges = self.story.exchanges();
+        self.story.resume_stream();
+        for _ in 0..32 {
+            let ask = self.story.part_ask_until(WAIT, Self::ready);
+            self.check();
+            let Some(ask) = ask else { break };
+            self.answer(ask, false);
+        }
+        self.quiet();
+        assert_eq!(self.story.exchanges() - exchanges, 1, "one batch of watch openings");
+        assert_ne!(self.judge.stream(), stream);
+        assert_eq!(self.story.told_links(), links, "the link never went offline");
+        assert_eq!(self.judge.wholes(TASK), before + 1, "the task changed while resting");
+    }
+
     fn slow_takes(&mut self) {
         let previous = self.judge.wholes(TASK);
         let slow = Duration::from_millis(self.rng.between(15, 35));
@@ -414,6 +446,7 @@ fn the_last_taken_documents_are_the_quiet_subjects() {
         let before = world.judge.unchanged();
         world.reopen();
         assert_eq!(world.judge.unchanged() - before, ME, "all explicit openings kept their digests");
+        world.rest_and_resume();
         world.slow_takes();
         world.fresh();
         Ok::<(), Infallible>(())

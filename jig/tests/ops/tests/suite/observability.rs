@@ -183,9 +183,9 @@ fn observed_verdicts_wait_for_fresh_facts_and_load_tracks_change() {
         fresh.contains(&obs::Request::Verdict { token: World::token(3), verdict: obs::Verdict::Met { observed: 91 } })
     );
     assert!(world.production.inject_incident(&production::ServiceName::new("production", "checkout")));
-    let refresh = world.event(obs::Event::System(obs::SystemEvent::Fact {
-        service: service(),
-        fact: obs::Fact {
+    let refresh = world.observe(
+        service(),
+        obs::Fact {
             observed: 91,
             healthy_replicas: 2,
             errors: 20,
@@ -193,7 +193,7 @@ fn observed_verdicts_wait_for_fresh_facts_and_load_tracks_change() {
             load_percent: 95,
             load: Box::from([obs::LoadPoint { at: 61, percent: 10 }, obs::LoadPoint { at: 91, percent: 95 }]),
         },
-    }));
+    );
     assert!(refresh.contains(&obs::Request::Changed { service: service() }));
     let failed = world.event(obs::Event::Judge {
         token: World::token(4),
@@ -304,11 +304,8 @@ fn health_topic_reaches_subscribers_when_health_changes() {
         load_percent: 10,
         load: Box::from([obs::LoadPoint { at: 0, percent: 10 }]),
     };
-    world.event(obs::Event::System(obs::SystemEvent::Fact { service: service(), fact: first.clone() }));
-    let changed = world.event(obs::Event::System(obs::SystemEvent::Fact {
-        service: service(),
-        fact: obs::Fact { healthy_replicas: 0, ..first },
-    }));
+    world.observe(service(), first.clone());
+    let changed = world.observe(service(), obs::Fact { healthy_replicas: 0, ..first });
     assert!(changed.contains(&obs::Request::Health {
         service: service(),
         healthy: false,
@@ -335,7 +332,7 @@ fn the_scale_requirement_waits_for_half_an_hour_of_low_load() {
         load_percent: 95,
         load: Box::from([obs::LoadPoint { at: 0, percent: 10 }, obs::LoadPoint { at: 1_800, percent: 95 }]),
     };
-    world.event(obs::Event::System(obs::SystemEvent::Fact { service: service(), fact: high }));
+    world.observe(service(), high);
     let waiting = world.event(judge());
     assert!(waiting.contains(&obs::Request::Verdict { token, verdict: obs::Verdict::Wait }));
     world.now = 3_601;
@@ -347,7 +344,7 @@ fn the_scale_requirement_waits_for_half_an_hour_of_low_load() {
         load_percent: 10,
         load: Box::from([obs::LoadPoint { at: 1_801, percent: 10 }, obs::LoadPoint { at: 3_601, percent: 10 }]),
     };
-    let met = world.event(obs::Event::System(obs::SystemEvent::Fact { service: service(), fact: low }));
+    let met = world.observe(service(), low);
     assert!(met.contains(&obs::Request::Verdict { token, verdict: obs::Verdict::Met { observed: 3_601 } }));
     world.now = 3_662;
     let stale = world.event(judge());

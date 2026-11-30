@@ -215,9 +215,7 @@ impl World {
     /// claim waits out the stored restart hold (jig's domain/engine/fleet.md).
     /// With no runnable input, jump to the next existing alarm, not a new bound.
     pub fn advance_to_recovery_deadline(&mut self) {
-        if self.root.ready()
-            && !self.root.quiescent()
-            && !self.root.forge_work_ready()
+        if self.root.quiescent()
             && self.root.backlog() == 0
             && self.events.is_empty()
             && self.immediate.is_empty()

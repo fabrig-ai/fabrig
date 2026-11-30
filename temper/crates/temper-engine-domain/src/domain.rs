@@ -52,7 +52,6 @@ pub struct Domain {
     pub(crate) host_part: crate::room::HostPart,
     revision: u64,
     held_bytes: u64,
-    pub(crate) public_reads: u32,
     /// Retired M1 reset marker; readiness never reads it. Keeping the marker
     /// needs no clock pair beside the retained restore failure.
     pub(crate) settled: Option<()>,
@@ -691,7 +690,6 @@ impl Domain {
             host_part: config.host_part,
             revision: 0,
             held_bytes: 0,
-            public_reads: 0,
             calendar: calendar::Calendar::new(
                 &calendar::Limits { projects: limits.authority.projects },
                 config.period_span,
@@ -1283,9 +1281,6 @@ fn release_one(domain: &mut Domain, out: &mut Queue<Request>) -> skein_lib::Rele
     }
     let mut bytes = 0_u64;
     for request in out.iter().skip(before) {
-        if let Request::Party(crate::PartyRequest::Deliver(Delivery::Public { admitted: true, .. })) = request {
-            domain.public_reads = domain.public_reads.checked_sub(1).expect("one answer per admitted public read");
-        }
         if let Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { assignment, .. })) = request {
             bytes = bytes
                 .checked_add(crate::budget::assignment_bytes(assignment))
@@ -1346,7 +1341,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
     // work stays with the connector and no run is placed (jig's
     // `domain/engine/restart.md`, 5).
     if domain.engine.core().stopping() {
-        if domain.engine.core().finish_owed() {
+        if !engine::idle(&domain.engine) {
             domain.settled = None;
             let decision = Decision::decide(&mut domain.journal, &env.limits.journal);
             finish_close(domain, env, decision, out, true);
@@ -1369,10 +1364,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             fire_activation(domain, env, out);
             return;
         }
-        if !(domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
-            || domain.engine.core().finish_owed()
-            || timer.is_some() && domain.start_runtime())
-        {
+        if engine::idle(&domain.engine) && !(timer.is_some() && domain.start_runtime()) {
             let Some(deadline) = domain.deadline(env, false) else { return };
             if deadline > env.now {
                 return;

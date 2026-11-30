@@ -551,6 +551,7 @@ pub enum Word {
     GoalDecidedTitle,
     GoalAlwaysAsks,
     GoalProposing,
+    GoalProposingAsked,
     GoalNoTasks,
     GoalBarCount,
     GoalFoldCount,
@@ -2415,7 +2416,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 2989;
+const PHRASES: u32 = 2990;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2445,10 +2446,10 @@ const PHRASES: u32 = 2989;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-const SEGMENTS: u32 = 5578;
+const SEGMENTS: u32 = 5579;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69321;
-const ALL: [Word; 2235] = [
+const ENGLISH_BYTES: u32 = 69359;
+const ALL: [Word; 2236] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -2944,6 +2945,7 @@ const ALL: [Word; 2235] = [
     Word::GoalDecidedTitle,
     Word::GoalAlwaysAsks,
     Word::GoalProposing,
+    Word::GoalProposingAsked,
     Word::GoalNoTasks,
     Word::GoalBarCount,
     Word::GoalFoldCount,
@@ -5043,6 +5045,7 @@ impl Word {
             Self::GoalDecidedTitle => 3503,
             Self::GoalAlwaysAsks => 3504,
             Self::GoalProposing => 3505,
+            Self::GoalProposingAsked => 3588,
             Self::GoalNoTasks => 3506,
             Self::GoalBarCount => 3507,
             Self::GoalFoldCount => 3508,
@@ -7905,6 +7908,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GoalDecidedTitle => (&[b"Decided by the goal"], &[]),
         Word::GoalAlwaysAsks => (&[b"", b" \xc2\xb7 always asks you"], &[Name]),
         Word::GoalProposing => (&[b"Proposing tasks from the draft\xe2\x80\xa6"], &[]),
+        Word::GoalProposingAsked => (&[b"Proposing tasks from what was asked\xe2\x80\xa6"], &[]),
         Word::GoalNoTasks => (&[b"No tasks."], &[]),
         Word::GoalBarCount => (&[b"", b" landed of ", b""], &[Number, Number]),
         Word::GoalFoldCount => (&[b"", b" landed"], &[Number]),

@@ -1,6 +1,7 @@
 //! Resource and topic operations take the same decision as a task event.
 
 use super::*;
+use crate::engine::Class;
 use crate::engine::host::Down;
 use crate::tests::{new_row, send_task, tree_core_with_write_hold};
 use jig_domain_link::LinkDown;
@@ -36,7 +37,7 @@ fn same_operation(
     let direct_event = Event::Tasks(event);
     let input = In::Connector(connector, up);
     assert_eq!(direct_event.new_work(), new_work);
-    assert_eq!(input.new_work(), direct_event.new_work(), "{input:?}");
+    assert_eq!(engine::class(&input), if new_work { Class::New } else { Class::Taken }, "{input:?}");
     let mut expected = Queue::uncapped();
     let mut out = Queue::uncapped();
     crate::tests::step_core_for_test(direct, env, direct_event, &mut expected);

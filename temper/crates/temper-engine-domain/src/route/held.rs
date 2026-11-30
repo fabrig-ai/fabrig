@@ -13,7 +13,7 @@ pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             }
         }
         party::Out::PublicRead { reply, answer } => {
-            emit(decision, &env.limits, Delivery::Public { reply, answer, admitted: true });
+            emit(decision, &env.limits, Delivery::Public { reply, answer });
         }
         party::Out::SourceSignedOut { to, channel, name, result } => {
             emit(decision, &env.limits, Delivery::SourceSignedOut { to, channel, name, result });

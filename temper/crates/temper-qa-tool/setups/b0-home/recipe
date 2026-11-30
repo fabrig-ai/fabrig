@@ -1,0 +1,10 @@
+recipe 1
+after "b0-landed"
+web reload "/projects/2"
+web see "To begin"
+web press button "Skip"
+web see "Landed."
+web reload "/projects/2"
+web see "Landed."
+check
+web see "Nothing needs you."

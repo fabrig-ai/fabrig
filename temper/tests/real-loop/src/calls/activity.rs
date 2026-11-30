@@ -2,6 +2,22 @@
 use serde_json::Value;
 use std::collections::BTreeSet;
 
+/// An accepted conversational finish appears as assistant text in settled activity.
+pub(crate) fn finish_reply(document: &Value, task: u64, words: &str) -> bool {
+    document.pointer("/activity/rows").and_then(Value::as_array).into_iter().flatten().any(|row| {
+        let Some(turn) = row.pointer("/event/owner/decoded") else { return false };
+        turn["task"].as_u64() == Some(task)
+            && turn
+                .pointer("/turn/decoded/messages")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter(|message| message["speaker"] == "assistant")
+                .flat_map(|message| message["blocks"].as_array().into_iter().flatten())
+                .any(|block| block.pointer("/text/text").and_then(Value::as_str) == Some(words))
+    })
+}
+
 #[derive(Default)]
 pub(super) struct Pages {
     first: Option<Value>,

@@ -1,7 +1,7 @@
 //! Task replies preserve their caller and choose one continuation.
 use crate::engine::host::Assemble;
 use crate::{
-    engine::{self, Engine, In, Out},
+    engine::{self, Class, Engine, In, Out},
     routing::flight::{Flight, Internal},
     tests::*,
 };
@@ -532,7 +532,7 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
 
     let seen = people::Seen::Results { through: 0 };
     let input = part_input(request, seen_intent(seen));
-    assert!(!input.new_work());
+    assert_eq!(engine::class(&input), Class::Taken);
     engine::step(&mut engine, &env, input, &mut out);
     let Some(Out::Ask(
         APPLICATION_CONNECTOR,
@@ -596,10 +596,10 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
         contract::Up::Lifecycle(lifecycle::Up::Decided { request, outcome: outcome.clone() }),
     );
     assert_eq!(
-        decided.new_work(),
+        engine::class(&decided) == Class::New,
         Event::People(people::Event::Decided { request, outcome: outcome.clone() }).new_work()
     );
-    assert!(!decided.new_work());
+    assert_eq!(engine::class(&decided), Class::Taken);
     engine::step(&mut engine, &env, decided, &mut out);
     let Some(Out::Ask(
         APPLICATION_CONNECTOR,

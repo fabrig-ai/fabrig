@@ -7,7 +7,7 @@
 - **What a party says** arrives as `In::Party(..)`, decoded by the clients' component from a client's request, as the core's events were: a sign-in for an identity the application verified, with its expiry on the wall where the application caps it; who holds a sign-in; a sign-out; a party's act with its key and what it carries (`../operations.md`, 1); a read (`../operations.md`, 4); a watch of a subject or of a run's text; an unwatch; a delivery or a stream's piece taken; and a public read (`../people/public-reading.md`, 10).
 - **What the engine says to a party** leaves as `Peer::Party(..)`, held or now as the core marks it (`decisions.md`, 1.2): a party's reply, a read's answer, a watched subject's document, a watch ended or refused, a sign-in refused, a run's text (now), an ended task's result for its person requester, a need arrived, a carried value unused, a source signed out, a public read's answer, and an application's subject delivered, its watch ended and an application request's outcome, which the root puts together with the part its connector keeps (`../root.md`, 7).
 - **An application's own requests, subjects and reads** cross as a party's acts, reads and watches naming their connector (`../operations.md`, 1; `../connectors-facts.md`, 1.5). A root that prepares an application's subject or value before the core sees it, as `ops`'s and the test root's do, gives the party's act, read or watch once it has, as it gives the core's event today.
-- **Admission:** a sign-in, a check of who holds it (`party::In::Whose`), a sign-out, an act, a read, a subject or run watch and a public read are new work. A public read waits at the public watermark. An unwatch or a notice that a delivery or stream piece was taken finishes admitted work.
+- **Admission** (`vocabulary.md`, 2.1): a sign-in, a check of who holds it (`party::In::Whose`), a sign-out, an act, a read and a subject or run watch are new work. A public read is public, admitted under the public watermark (`../root.md`, 3). An unwatch or a notice that a delivery or stream piece was taken finishes admitted work.
 
 ## 2. The accounts' port
 
@@ -57,5 +57,4 @@ The accounts' component's events and each generation of an application's credent
 ## 9. Later
 
 - **The core making the ports' values itself** (`vocabulary.md`, 3, *The engine as the API*): its steps queuing the engine's outputs, so that its own `Event`, `Request`, `Held` and `Now` go with the access.
-- **The public reads' cap** goes with admission (`temper/docs/design/draft/jig-domain-api.md`, 4.4): the cap temper's root and the test root keep on public reads in flight stays theirs, with their public watermark (`vocabulary.md`, 3).
 - **Children's values at the edge:** a party's reply, the accounts' events and requests and a deployment act's outcome are the people and accounts children's own values, crossing whole until the children are private (`temper/docs/design/draft/jig-domain-api.md`, 10).

@@ -4,6 +4,8 @@ use skein_lib::{Env, Queue, Time, Token, Wall};
 use super::*;
 use crate::triage::watch_result;
 
+const SAMPLES_PER_SERVICE: usize = 8;
+
 fn limits() -> Limits {
     Limits {
         vocabulary: Vocabulary::reference(),
@@ -15,7 +17,7 @@ fn limits() -> Limits {
         judges: 4,
         reads: 2,
         subscribers_per_alert: 8,
-        samples_per_service: 8,
+        samples_per_service: u32::try_from(SAMPLES_PER_SERVICE).expect("sample count fits"),
         services_per_watch: 2,
         alerts_per_batch: 4,
         name_bytes: 32,
@@ -34,6 +36,15 @@ fn event(domain: &mut Domain, seconds: u64, input: Event) -> Queue<Request> {
     let env = Env { now: Time::from_nanos(seconds), wall: Wall::from_nanos(wall), limits: limits() };
     let mut out = Queue::uncapped();
     step_system(domain, &env, input, &mut out);
+    out
+}
+
+fn observe(domain: &mut Domain, seconds: u64, fact: Fact) -> Queue<Request> {
+    let mut out = event(domain, seconds, Event::System(SystemEvent::Fact { service: service(), fact }));
+    let mut news = event(domain, seconds, Event::System(SystemEvent::HealthChanged { service: service() }));
+    while let Some(request) = news.pop() {
+        out.push(request);
+    }
     out
 }
 
@@ -59,7 +70,7 @@ fn a_fresh_observed_verdict_uses_this_connectors_facts() {
     );
     assert_eq!(judged.pop(), Some(Request::Verdict { token, verdict: Verdict::Wait }));
     assert_eq!(judged.pop(), Some(Request::System(SystemRequest::Facts { service: service() })));
-    let mut fresh = event(&mut domain, 30, Event::System(SystemEvent::Fact { service: service(), fact: fact(30, 20) }));
+    let mut fresh = observe(&mut domain, 30, fact(30, 20));
     assert_eq!(fresh.pop(), Some(Request::Changed { service: service() }));
     assert_eq!(fresh.pop(), Some(Request::Verdict { token, verdict: Verdict::Met { observed: 30 } }));
     let mut load = event(
@@ -252,7 +263,7 @@ fn an_uncertain_silence_waits_for_its_durable_deadline_before_retry() {
 #[test]
 fn sustained_load_needs_a_whole_window_and_a_low_starting_sample() {
     let mut domain = Domain::new(&limits());
-    event(&mut domain, 10, Event::System(SystemEvent::Fact { service: service(), fact: fact(10, 10) }));
+    observe(&mut domain, 10, fact(10, 10));
     let judge = || Event::Judge {
         token: Token::new(1),
         requirement: Requirement::LoadBelow { percent: 40, for_seconds: 30 },
@@ -271,7 +282,7 @@ fn sustained_load_needs_a_whole_window_and_a_low_starting_sample() {
         ]),
         ..fact(40, 10)
     };
-    event(&mut domain, 40, Event::System(SystemEvent::Fact { service: service(), fact: facts }));
+    observe(&mut domain, 40, facts);
     assert_eq!(
         event(&mut domain, 40, judge()).pop(),
         Some(Request::Verdict { token: Token::new(1), verdict: Verdict::Wait })
@@ -282,7 +293,7 @@ fn sustained_load_needs_a_whole_window_and_a_low_starting_sample() {
 fn a_service_document_uses_the_projects_owned_watch_not_the_clients_claim() {
     let mut domain = Domain::new(&limits());
     event(&mut domain, 1, Event::StartWatch { project: 1, task: 7, services: Box::from([service()]), template: 3 });
-    event(&mut domain, 1, Event::System(SystemEvent::Fact { service: service(), fact: fact(1, 20) }));
+    observe(&mut domain, 1, fact(1, 20));
     let read = Token::new(100);
     event(
         &mut domain,
@@ -384,7 +395,7 @@ fn only_the_retained_triage_child_can_open_an_incident_and_noise_opens_none() {
     );
     assert!(has_request(&noise, ExpectedRequest::Wait));
     assert_eq!(read_incident(&mut domain), Err(DocumentMissing::Unknown));
-    event(&mut domain, 3, Event::System(SystemEvent::Fact { service: service(), fact: fact(3, 20) }));
+    observe(&mut domain, 3, fact(3, 20));
     let read = Token::new(502);
     event(
         &mut domain,
@@ -676,14 +687,19 @@ const HEALTH_SUBSCRIBER: u64 = 7;
 const WAITING_JUDGE: Token = Token::new(1);
 const FRESH_SECONDS: u64 = 30;
 
-fn health_split_fixture() -> Domain {
-    let mut domain = Domain::new(&limits());
-    event(&mut domain, 0, Event::System(SystemEvent::Fact { service: service(), fact: fact(0, 20) }));
+fn subscribe_health(domain: &mut Domain) {
     event(
-        &mut domain,
+        domain,
         FRESH_SECONDS,
         Event::Subscribe { task: HEALTH_SUBSCRIBER, topic: Topic::Health(service()), wake_at: 5, keep_at: 1 },
     );
+}
+
+fn health_fixture() -> Domain {
+    let mut domain = Domain::new(&limits());
+    event(&mut domain, 0, Event::System(SystemEvent::Fact { service: service(), fact: fact(0, 20) }));
+    health_changed(&mut domain);
+    subscribe_health(&mut domain);
     event(
         &mut domain,
         FRESH_SECONDS,
@@ -697,41 +713,33 @@ fn health_split_fixture() -> Domain {
     domain
 }
 
-fn changed_health() -> SystemEvent {
-    let mut next = fact(FRESH_SECONDS, 20);
-    next.healthy_replicas = 1;
-    SystemEvent::Fact { service: service(), fact: next }
+fn settle_health(domain: &mut Domain, healthy_replicas: u32) -> Queue<Request> {
+    event(
+        domain,
+        FRESH_SECONDS,
+        Event::System(SystemEvent::Fact {
+            service: service(),
+            fact: Fact { healthy_replicas, ..fact(FRESH_SECONDS, 20) },
+        }),
+    )
 }
 
-fn split_env() -> Env<Limits> {
-    Env { now: Time::from_nanos(FRESH_SECONDS), wall: Wall::from_nanos(30_000_000_000), limits: limits() }
+fn health_changed(domain: &mut Domain) -> Queue<Request> {
+    event(domain, FRESH_SECONDS, Event::System(SystemEvent::HealthChanged { service: service() }))
 }
 
 #[test]
-fn a_whole_health_fact_equals_settlement_then_news() {
-    let mut whole = health_split_fixture();
-    let mut parts = health_split_fixture();
-    let mut expected = event(&mut whole, FRESH_SECONDS, Event::System(changed_health()));
-    let (settle, rest) = split(&parts, &split_env(), changed_health()).expect("fact splits");
-    let mut combined = event(&mut parts, FRESH_SECONDS, Event::System(settle));
-    let mut news = event(&mut parts, FRESH_SECONDS, Event::System(rest.expect("changed count has news")));
-    while let Some(request) = news.pop() {
-        combined.push(request);
-    }
-    assert!(whole.facts.iter().eq(parts.facts.iter()));
-    assert!(whole.incidents.iter().eq(parts.incidents.iter()));
-    assert!(whole.alerts.iter().eq(parts.alerts.iter()));
-    let mut pinned = Queue::uncapped();
-    while let Some(request) = expected.pop() {
-        assert_eq!(combined.pop(), Some(request.clone()));
-        pinned.push(request);
-    }
-    assert!(combined.is_empty());
+fn the_fact_answers_the_judge_and_only_the_news_tells_subscribers() {
+    let mut domain = health_fixture();
+    let mut settled = settle_health(&mut domain, 1);
+    assert_eq!(settled.pop(), Some(Request::Changed { service: service() }));
+    assert_eq!(settled.pop(), Some(Request::Verdict { token: WAITING_JUDGE, verdict: Verdict::Refuse }));
+    assert!(settled.is_empty());
+
     // Both counts are healthy: a count change still carries news.
-    assert_eq!(pinned.pop(), Some(Request::Changed { service: service() }));
-    assert_eq!(pinned.pop(), Some(Request::Verdict { token: WAITING_JUDGE, verdict: Verdict::Refuse }));
+    let mut news = health_changed(&mut domain);
     assert_eq!(
-        pinned.pop(),
+        news.pop(),
         Some(Request::Health {
             service: service(),
             healthy: true,
@@ -742,21 +750,54 @@ fn a_whole_health_fact_equals_settlement_then_news() {
             }]),
         })
     );
-    assert!(pinned.is_empty());
+    assert!(news.is_empty());
 }
 
 #[test]
 fn deferred_health_rechecks_the_kept_replica_count() {
-    let mut domain = health_split_fixture();
-    let (settle, rest) = split(&domain, &split_env(), changed_health()).expect("fact splits");
-    event(&mut domain, FRESH_SECONDS, Event::System(settle));
-    event(
-        &mut domain,
-        FRESH_SECONDS,
-        Event::System(SystemEvent::FactSettle { service: service(), fact: fact(FRESH_SECONDS, 20) }),
+    let mut domain = health_fixture();
+    settle_health(&mut domain, 1);
+    settle_health(&mut domain, 2);
+    assert!(health_changed(&mut domain).is_empty(), "the count returned to the first baseline; no judge runs again");
+}
+
+#[test]
+fn two_health_settlements_leave_only_one_unhealthy_news() {
+    let mut domain = health_fixture();
+    settle_health(&mut domain, 1);
+    settle_health(&mut domain, 0);
+    let mut news = health_changed(&mut domain);
+    assert_eq!(
+        news.pop(),
+        Some(Request::Health {
+            service: service(),
+            healthy: false,
+            subscribers: Box::new([Classed {
+                task: HEALTH_SUBSCRIBER,
+                subscription: HEALTH_SUBSCRIBER,
+                class: Class::Wake
+            }]),
+        })
     );
-    let out = event(&mut domain, FRESH_SECONDS, Event::System(rest.expect("changed count")));
-    assert!(out.is_empty(), "returning to the captured count cancels health news and never replays a judge");
+    assert!(news.is_empty());
+    assert!(health_changed(&mut domain).is_empty(), "news takes the pending count");
+}
+
+#[test]
+fn neither_a_first_nor_an_invalid_fact_leaves_health_news() {
+    let mut domain = Domain::new(&limits());
+    subscribe_health(&mut domain);
+    settle_health(&mut domain, 2);
+    assert!(health_changed(&mut domain).is_empty(), "first observation has no prior count");
+    let invalid = Fact {
+        healthy_replicas: 0,
+        load: Box::new([LoadPoint { at: 0, percent: 20 }; SAMPLES_PER_SERVICE + 1]),
+        ..fact(FRESH_SECONDS, 20)
+    };
+    let rejected =
+        event(&mut domain, FRESH_SECONDS, Event::System(SystemEvent::Fact { service: service(), fact: invalid }));
+    assert!(rejected.is_empty());
+    assert!(health_changed(&mut domain).is_empty(), "an invalid observation changes nothing");
 }
 
 fn triage_fields(alerts: &[u8]) -> Box<[ResultField]> {

@@ -267,7 +267,7 @@ impl Engine {
     }
     fn passing(&self) -> bool {
         match self.events.iter().next() {
-            Some(event) => root::class(event) != root::Class::New,
+            Some(event) => root::class(event) == root::Class::Taken,
             None => false,
         }
     }
@@ -367,7 +367,7 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         engine.begin = false;
         engine.step(root::Event::StartBegin { pending: engine.store.pending });
     } else if !engine.blocked && !engine.held.is_empty() {
-        // A refused retry remains ahead of every younger held remainder.
+        // A refused retry remains ahead of every younger held event.
         let mut younger = ::core::mem::replace(&mut engine.held, Queue::uncapped());
         let event = younger.pop().expect("oldest held component input");
         engine.step(event);
@@ -409,7 +409,6 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
 }
 
 /// Completions pass held work in arrival order, up to the next new event.
-/// A mixed event adds its new remainder behind the held events and ends this walk.
 fn pass(engine: &mut Engine) {
     if engine.held.is_empty() {
         return;
@@ -419,11 +418,7 @@ fn pass(engine: &mut Engine) {
             break;
         }
         let event = engine.events.pop().expect("passing component input");
-        let mixed = root::class(&event) == root::Class::Mixed;
         engine.step(event);
-        if mixed {
-            break;
-        }
     }
 }
 

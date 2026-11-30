@@ -6,6 +6,7 @@ use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
 // Fresh deployment: chat T1, batch e1 T2 and a3 T3; e1's coding child follows.
 pub const E1: u64 = 2;
 pub const A3: u64 = 3;
+pub const REPLY: &str = "Both delegates ended.";
 
 #[must_use]
 pub fn fixture() -> crate::forge::Fixture {
@@ -69,7 +70,7 @@ pub fn scripts(forge: std::net::SocketAddr, repository: u64) -> Box<[Script]> {
                 finish: Finish::ToolCalls,
                 tokens: 20,
             },
-            call(b"finish", &json!({"form":"report","text":"Both delegates ended.","fields":{}})),
+            call(b"finish", &json!({"form":"report","text":REPLY,"fields":{}})),
         ]),
     };
     scripts.push(Script {

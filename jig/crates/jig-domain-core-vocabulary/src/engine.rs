@@ -19,91 +19,110 @@ pub enum In {
     Account(jig_domain_accounts::Event),
 }
 
-impl In {
-    /// Whether this input waits at the root's watermark as new work.
-    #[must_use]
-    pub fn new_work(&self) -> bool {
-        use jig_domain_contract::{
-            effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,
-        };
-        match self {
-            Self::Party(input) => input.new_work(),
-            Self::Application(event) => event.new_work(),
-            Self::Account(event) => crate::vocabulary::account_new_work(event),
-            Self::Host(_, input) => input.new_work(),
-            Self::Store(_) | Self::Resume(_) => false,
-            Self::Hosting(input) => input.new_work(),
-            Self::Connector(_, up) => match up {
-                Up::Act { .. }
-                | Up::Topics(
-                    topics::Up::News { .. }
-                    | topics::Up::Subscribe { .. }
-                    | topics::Up::Unsubscribe { .. }
-                    | topics::Up::Notice { .. },
-                )
-                | Up::Procedures(
-                    procedures::Up::Control { .. }
-                    | procedures::Up::Make { .. }
-                    | procedures::Up::MakeApplicationDelegate { .. },
-                )
-                | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => true,
-                Up::Resources(up) => match up {
-                    resources::Up::Resource { .. }
-                    | resources::Up::PoolSlots { .. }
-                    | resources::Up::Drift { .. }
-                    | resources::Up::Hold { .. } => true,
-                    resources::Up::Holdings { .. }
-                    | resources::Up::DelegateHoldings { .. }
-                    | resources::Up::ProcedureHoldings { .. }
-                    | resources::Up::ReadAfresh { .. }
-                    | resources::Up::Retained { .. }
-                    | resources::Up::Writer { .. }
-                    | resources::Up::WriterFreed { .. } => false,
-                },
-                Up::Effects(up) => match up {
-                    effects::Up::Start { .. } => true,
-                    effects::Up::Described { .. }
-                    | effects::Up::Refused { .. }
-                    | effects::Up::Busy { .. }
-                    | effects::Up::Verdict { .. }
-                    | effects::Up::Outbox { .. }
-                    | effects::Up::Closed { .. }
-                    | effects::Up::Released { .. } => false,
-                },
-                Up::Lifecycle(
-                    lifecycle::Up::Done { .. }
-                    | lifecycle::Up::Released { .. }
-                    | lifecycle::Up::Adopted { .. }
-                    | lifecycle::Up::Decided { .. },
-                )
-                | Up::Parts(
-                    parts::Up::Made { .. }
-                    | parts::Up::Lines { .. }
-                    | parts::Up::Freed
-                    | parts::Up::Public { .. }
-                    | parts::Up::Marked { .. }
-                    | parts::Up::Planned { .. }
-                    | parts::Up::Claim { .. }
-                    | parts::Up::Sized { .. }
-                    | parts::Up::Failed { .. },
-                )
-                | Up::Procedures(
-                    procedures::Up::Step { .. }
-                    | procedures::Up::Waits { .. }
-                    | procedures::Up::Wake { .. }
-                    | procedures::Up::Repair(_),
-                )
-                | Up::Projections(projections::Up::Settled { .. } | projections::Up::Outbox { .. })
-                | Up::Settings(
-                    settings::Up::Judged { .. }
-                    | settings::Up::Restored { .. }
-                    | settings::Up::Defaults { .. }
-                    | settings::Up::Unfit { .. },
-                )
-                | Up::Requests(
-                    requests::Up::Decided { .. } | requests::Up::Marked { .. } | requests::Up::Part { .. },
-                ) => false,
-            },
+/// How a root admits an engine input (jig/docs/design/domain/engine/vocabulary.md, 2.1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Class {
+    /// Finishes or advances admitted work, taken at any backlog.
+    Taken,
+    /// New work, handed back unchanged at the watermark.
+    New,
+    /// A public read, answered busy at the public watermark.
+    Public,
+}
+
+/// The admission class of an engine input.
+#[must_use]
+pub fn class(input: &In) -> Class {
+    match input {
+        In::Party(input) => input.class(),
+        In::Application(input) => input.class(),
+        In::Account(event) => {
+            if crate::vocabulary::account_new_work(event) {
+                Class::New
+            } else {
+                Class::Taken
+            }
+        }
+        In::Host(_, input) => input.class(),
+        In::Store(_) | In::Resume(_) => Class::Taken,
+        In::Hosting(input) => input.class(),
+        In::Connector(_, up) => connector_class(up),
+    }
+}
+
+fn connector_class(up: &Up) -> Class {
+    use jig_domain_contract::{
+        effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,
+    };
+    match up {
+        Up::Act { .. }
+        | Up::Topics(
+            topics::Up::News { .. }
+            | topics::Up::Subscribe { .. }
+            | topics::Up::Unsubscribe { .. }
+            | topics::Up::Notice { .. },
+        )
+        | Up::Procedures(
+            procedures::Up::Control { .. }
+            | procedures::Up::Make { .. }
+            | procedures::Up::MakeApplicationDelegate { .. },
+        )
+        | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => Class::New,
+        Up::Resources(up) => match up {
+            resources::Up::Resource { .. }
+            | resources::Up::PoolSlots { .. }
+            | resources::Up::Drift { .. }
+            | resources::Up::Hold { .. } => Class::New,
+            resources::Up::Holdings { .. }
+            | resources::Up::DelegateHoldings { .. }
+            | resources::Up::ProcedureHoldings { .. }
+            | resources::Up::ReadAfresh { .. }
+            | resources::Up::Retained { .. }
+            | resources::Up::Writer { .. }
+            | resources::Up::WriterFreed { .. } => Class::Taken,
+        },
+        Up::Effects(up) => match up {
+            effects::Up::Start { .. } => Class::New,
+            effects::Up::Described { .. }
+            | effects::Up::Refused { .. }
+            | effects::Up::Busy { .. }
+            | effects::Up::Verdict { .. }
+            | effects::Up::Outbox { .. }
+            | effects::Up::Closed { .. }
+            | effects::Up::Released { .. } => Class::Taken,
+        },
+        Up::Lifecycle(
+            lifecycle::Up::Done { .. }
+            | lifecycle::Up::Released { .. }
+            | lifecycle::Up::Adopted { .. }
+            | lifecycle::Up::Decided { .. },
+        )
+        | Up::Parts(
+            parts::Up::Made { .. }
+            | parts::Up::Lines { .. }
+            | parts::Up::Freed
+            | parts::Up::Public { .. }
+            | parts::Up::Marked { .. }
+            | parts::Up::Planned { .. }
+            | parts::Up::Claim { .. }
+            | parts::Up::Sized { .. }
+            | parts::Up::Failed { .. },
+        )
+        | Up::Procedures(
+            procedures::Up::Step { .. }
+            | procedures::Up::Waits { .. }
+            | procedures::Up::Wake { .. }
+            | procedures::Up::Repair(_),
+        )
+        | Up::Projections(projections::Up::Settled { .. } | projections::Up::Outbox { .. })
+        | Up::Settings(
+            settings::Up::Judged { .. }
+            | settings::Up::Restored { .. }
+            | settings::Up::Defaults { .. }
+            | settings::Up::Unfit { .. },
+        )
+        | Up::Requests(requests::Up::Decided { .. } | requests::Up::Marked { .. } | requests::Up::Part { .. }) => {
+            Class::Taken
         }
     }
 }
@@ -157,3 +176,6 @@ pub mod application;
 
 /// The engine's in-process parties' port.
 pub mod party;
+
+#[cfg(test)]
+mod tests;

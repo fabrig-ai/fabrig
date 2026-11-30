@@ -273,6 +273,40 @@ fn a_kept_pages_return_is_recorded_and_replayed_as_its_own_report() {
     prove(&saved).expect("return replays and draws the recorded page");
 }
 #[test]
+fn visibility_and_stream_let_go_round_trip_through_a_journey() {
+    use crate::host::Report;
+    use skein_ui_web::hidden::Report::{Hidden, Shown};
+    let facts = facts();
+    let (mut host, mut page) = facts.start();
+    let mut recorder = Recorder::new(&facts);
+    let turns = [
+        (Report::Start, true),
+        (Report::Visibility(Hidden), false),
+        (Report::Heard(Heard::StreamLetGo), false),
+        (Report::Visibility(Shown), true),
+    ];
+    for (report, draws) in turns {
+        recorder.turn(facts.now, facts.wall);
+        recorder.report(&mut host, &page, report);
+        if draws {
+            host.draw(&mut page, &mut Vec::new());
+        }
+        recorder.deadline(host.deadline());
+    }
+    let saved = recorder.save(&page);
+    let records = lines(&saved).expect("visibility and let-go records decode");
+    let reports =
+        records.iter().filter(|line| matches!(line, Line::Visibility(_) | Line::Heard(_))).collect::<Vec<_>>();
+    assert_eq!(reports, [&Line::Visibility(Hidden), &Line::Heard(Heard::StreamLetGo), &Line::Visibility(Shown)]);
+    let mut drawn = Vec::new();
+    Replay::new(&saved)
+        .expect("recording reads")
+        .prove_drawn(&mut |turn, _| drawn.push(turn))
+        .expect("recording replays");
+    assert_eq!(drawn, [1, 4]);
+}
+
+#[test]
 fn a_page_parts_report_keeps_no_print_mark() {
     let facts = facts();
     let (_, page) = facts.start();

@@ -14,7 +14,7 @@ Event, in
     Send { key, name, request }                   an operation, a compound request, or a family's request as bytes; name optional
   from the transport:
     Reply { exchange, message } | Part { exchange, message } | Done { exchange } | Lost { exchange }
-    Streamed { message } | StreamGone
+    Streamed { message } | StreamGone | StreamLetGo | StreamResume
     Stored | NotStored
 Request, out
   to the transport:   Exchange { exchange, credential, message } | OpenStream { credential, replaces } | CloseStream | Save { records } | Erase { records }
@@ -59,7 +59,9 @@ read by the application: client.document(handle), client.text(handle), client.pe
     none came whole, or a batch's answer was cut short;
   - *`Streamed { message }`:* one event of the stream, in order: the
     hello, a delivery, a heartbeat, a watch ended; *`StreamGone`:* the
-    stream ended;
+    stream ended; *`StreamLetGo`:* the transport let the stream go
+    itself, a browser's hidden tab, and *`StreamResume`:* it may hold
+    one again, the tab shown (`watches.md`, section 2);
   - *`Stored` and `NotStored`:* the last `Save` or `Erase` written, or
     not (`small-store.md`, section 1).
 - **Time:** `fire(now, wall, ..)`, at the deadline `next_deadline()` gave

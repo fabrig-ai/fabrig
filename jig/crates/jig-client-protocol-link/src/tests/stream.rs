@@ -967,3 +967,56 @@ fn a_family_watch_past_the_envelope_bound_is_dropped() {
     );
     assert_eq!(h.ended(fixtures::WATCH), Some(c::WatchEnd::Dropped));
 }
+
+#[test]
+fn letting_go_retires_only_the_stream_and_its_watches_without_a_deadline() {
+    let mut h = fixtures::Harness::streaming(fixtures::application_subject());
+    let (first, task) = h.opening();
+    h.answer(first, &fixtures::open_answer(&w::OpenAnswer::Admitted));
+    h.stream_record(&fixtures::jig_delivery(
+        &w::DeliveryValue::Task(Box::new(jig_client_test_records::task_record())),
+        task,
+    ));
+    h.clear();
+    h.open(
+        Token::new(42),
+        Watchable::Jig(c::Subject::Inbox { project: None, window: 2, parts: skein_lib::List::with_capacity(0) }),
+    );
+    let (inbox_exchange, inbox) = h.opening();
+    h.answer(inbox_exchange, &fixtures::open_answer(&w::OpenAnswer::Admitted));
+    h.stream_record(&fixtures::jig_delivery(&w::DeliveryValue::Inbox(fixtures::inbox_record()), inbox));
+    h.clear();
+    h.open(
+        Token::new(43),
+        Watchable::Jig(c::Subject::Tasks {
+            query: c::TaskQuery { parts: skein_lib::List::with_capacity(0), ..fixtures::part_query() },
+            window: 2,
+        }),
+    );
+    let (pending, query) = h.opening();
+    h.stream_record(&fixtures::jig_delivery(&w::DeliveryValue::Tasks(jig_client_test_records::tasks_record()), query));
+    let previous = h.link.stream_name().expect("named stream");
+    let exchanges = h.link.in_flight();
+    h.clear();
+    h.link.step(Time::ZERO, Event::StreamResume, &mut h.out);
+    h.link.settle(&mut h.out);
+    assert!(h.out.is_empty(), "resume is inert with no rest");
+    h.link.step(Time::ZERO, Event::StreamLetGo, &mut h.out);
+    h.link.settle(&mut h.out);
+    assert_eq!(h.out.pop(), Some(Request::Fact { fact: Fact::StreamResting }));
+    assert!(h.out.is_empty(), "no transport work or watch terminals");
+    assert_eq!(h.link.in_flight(), exchanges, "transport credit waits for its terminal");
+    assert_eq!(h.link.next_deadline(), None);
+    h.link.step(Time::ZERO, Event::Lost { exchange: pending }, &mut h.out);
+    h.link.step(Time::ZERO, Event::StreamLetGo, &mut h.out);
+    h.link.step(Time::ZERO, Event::StreamGone, &mut h.out);
+    let later = Time::ZERO.saturating_add(fixtures::HEARTBEAT.saturating_mul(5));
+    h.link.fire(later, &mut h.out);
+    h.link.settle(&mut h.out);
+    assert!(h.out.is_empty(), "a stale attempt and old timer have no effect");
+    h.link.step(later, Event::StreamResume, &mut h.out);
+    h.link.settle(&mut h.out);
+    assert!(h.has(&Request::OpenStream { credential: None, version: w::VERSION, replaces: Some(previous) }));
+    assert_eq!(h.out.len(), 1);
+    assert!(h.link.next_deadline().unwrap() > later);
+}

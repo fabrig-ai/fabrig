@@ -9,7 +9,9 @@ pub(super) fn quota(world: &mut World, slots: u32) {
     world.systems.production.set_pool_quota("staging", slots);
     let event =
         world.systems.infrastructure(infra::SystemRequest::Pool { pool: infra::Pool(b"staging".as_slice().into()) });
-    world.send(root::Event::Infrastructure(infra::Event::System(event)));
+    for event in event {
+        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+    }
 }
 pub(super) fn fill(world: &mut World) -> Result<(), Violation> {
     for resource in std::iter::once(infra::Resource::Pool(infra::Pool(b"staging".as_slice().into())))

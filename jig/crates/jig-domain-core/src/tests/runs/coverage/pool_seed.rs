@@ -1,6 +1,6 @@
 //! Pool-funded automatic work (jig/docs/design/domain/authority.md, 6.2).
 use super::*;
-use crate::engine::{self, Engine, In, Out};
+use crate::engine::{self, Class, Engine, In, Out};
 use jig_domain_contract::{self as contract, Connector, procedures};
 
 const REPAIR_CONNECTOR: Connector = Connector(1);
@@ -52,7 +52,7 @@ pub(super) fn repair(engine: &mut Engine, env: &Env<Limits>, seed: procedures::R
         holdings: Box::new([]),
     };
     let input = In::Connector(REPAIR_CONNECTOR, contract::Up::Procedures(procedures::Up::Repair(Box::new(repair))));
-    assert!(!input.new_work());
+    assert_eq!(engine::class(&input), Class::Taken);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     out

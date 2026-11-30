@@ -44,7 +44,7 @@
 - **Counted until the engine has ended it.** Each of the engine's
   watches counts toward the client's limit (`README.md`, section 11) from the opening
   it sends until its terminal: refused, ended on the stream, its closing
-  answered, or its stream dropped. The client closes a watch only once
+  answered, or its stream dropped or let go (2). The client closes a watch only once
   its opening is answered: admitted, it sends the closing; refused, the
   watch is over. A watch's opening or closing that gets no answer drops
   the stream (2), whose end ends every watch on it
@@ -70,7 +70,8 @@
   (../contract/watches.md, 1.2): the party's other clients, or a stream this client
   dropped, or its predecessor's (`../../../protocol/client/wire.md`, section 2),
   whose watches the engine has not yet ended, hold the rest, and it
-  empties as their watches end.
+  empties as their watches end. A watch whose stream its transport let
+  go is not dropped: it waits for the stream's resume (2).
 - **`Ended { handle, why }`** is a handle's one terminal, for what opening
   again would not mend: the engine refused it (unknown, not allowed);
   its subject ended and left the engine; the party lost the right to see
@@ -102,7 +103,9 @@
 - **Its states,** told by `Link(state)` and read with `client.link()`:
   - *signed out:* no sign-in is live (`sign-in.md`, section 1);
   - *starting:* signed in, and no hello has come on the stream;
-  - *live:* the stream is live, its hello and `me` with it come;
+  - *live:* the stream is live, its hello and `me` with it come; and
+    while a stream its transport let go rests and resumes (below),
+    until it fails to come back;
   - *offline:* the stream dropped, or went silent past twice its
     heartbeat (`../../../protocol/client/wire.md`, section 2), or the
     engine ended it, its `me` refused or ended (above). Requests wait,
@@ -153,6 +156,44 @@
   version or layout, refused by name, or one that can't read what it was sent.
   Each tells its person to reload or update; neither leaves the person
   offline with no word.
+- **A stream its transport let go rests, then resumes,** not a drop.
+  The browser's hidden tab lets its stream go where its connection
+  isn't shared (skein's `ui/web/effects.md`, section 1), and its transport
+  says so, `StreamLetGo`, in place of the stream's end
+  (`../../../protocol/client/wire.md`, 2.3).
+  - *Resting,* the link keeps its state, and each handle its document
+    and its state, told nothing; it asks no opening and runs no timer
+    of the stream's, neither silence nor backoff. Each watch on the
+    stream went with it: the client counts none of them (1), the engine
+    ends them as it sees the connection end or as the next opening names
+    the stream (`../../../protocol/client/wire.md`, section 2), and none
+    has a backoff of its own. A closing asked meanwhile sends nothing,
+    and an opening waits for the stream's name, as before. Requests and
+    reads leave as while live, judged by the last hello.
+  - *Resumed,* when its transport says it may hold a stream again,
+    `StreamResume` (the browser's tab shown), the link opens the stream
+    at once, naming the stream let go as the one it replaces, its
+    silence counted from then. Its hello is judged as every hello: its
+    layouts first, so that another of jig's makes the link out of date,
+    as after a redeploy; then `me`, whose party the client confirms
+    again. Then every watch the stream let go, with every watch asked
+    or due meanwhile, opens in that one settling under a fresh name,
+    each naming the digest of the document it holds, a run's text its
+    turn and offset (3), so that they leave together in one batch,
+    within its bounds (`../../../protocol/client/wire.md`, 2.3). Each is
+    admitted afresh, its visibility checked for the party now confirmed
+    (`../contract/watches.md`, 1.2): answered `unchanged`, its handles
+    keep the document held and are told nothing; delivered whole, they
+    take it and are told `Changed`, as at any delivery; answered busy,
+    refused or not served, as any opening (1).
+  - *Failing to come back,* the resumed stream refused, ended, or silent
+    past twice its heartbeat before its hello, is a drop: the link
+    offline, each watch let go dropped, its handle behind and told
+    `Changed`, and the stream and its watches opened again after their
+    backoffs (1, and above). So the link says offline only for a stream
+    that failed to come back, never for one its transport let go.
+  - *Heard otherwise:* `StreamLetGo` with no stream open, and
+    `StreamResume` while no stream rests, change nothing.
 - **Judged from the stream alone,** whatever the application watches. A
   request that got no answer while the link is live is sent again after
   a backoff, and does not by itself make the client offline.
@@ -238,3 +279,13 @@
 - **Only for a run asked for it.** A run whose task is not a conversation,
   or whose host names no call, has no text or no call respectively, and
   its words appear as each turn commits.
+
+## 4. Open questions
+
+- **A tab frozen, then thawed** (a browser freezing a hidden page): a
+  stream that survived carries on, read on as the page thaws, and a
+  page the browser discarded loads again as a new client. A thawed link
+  whose silence deadline is judged before the pieces buffered meanwhile
+  are read takes the stream as dropped, offline until its next hello
+  (2). Default: so, as any silence; a signal of the page's thaw waits
+  for a tab seen offline after one.

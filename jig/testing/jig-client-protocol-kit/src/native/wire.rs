@@ -297,6 +297,8 @@ impl Wire {
             | Event::Send { .. }
             | Event::Carry { .. }
             | Event::Streamed { message: Streamed::Heartbeat | Streamed::SignedOut | Streamed::Full(_) }
+            | Event::StreamLetGo
+            | Event::StreamResume
             | Event::StreamGone
             | Event::Stored
             | Event::NotStored

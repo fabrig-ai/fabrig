@@ -467,6 +467,34 @@ release the writer; Uncertain and Held retain it for connector recovery.
   reads again, and it decides on what it finds (a service restarted by
   another hand before the procedure holding it made its restart); to
   every other task relying on the resource, the change is drift.
+- **A settlement and its news, apart.** One observation of a system may
+  both settle what the connector awaits (a read afresh, a judge's facts,
+  a procedure's wait) and be news (a service's health changed, another
+  hand's change, a deletion). Its protocol layer then delivers two
+  events, the settlement first and the news after it, so that no input
+  mixes admitted and new work (`root.md`, 3): the settlement is taken at
+  any backlog, and the news waits as new work. The news names its
+  resource and carries no baseline: the connector keeps in its own
+  state, per resource, **the observation the news is judged against**:
+  - **set by the settlement:** a valid settlement of an observation that
+    may be news, of a resource the connector's rules judge news on, sets
+    it to what the connector kept of that resource just before (which may
+    be nothing kept, where its rules judge that too), unless one is
+    already set;
+  - **at first,** at a cold start too, none is set: like what it judges,
+    it is the connector's volatile state, read again at restart (14);
+  - **its own hand** leaves it as it is: an effect the connector made, and
+    an observation its system says the application's own hand caused,
+    neither sets nor clears it;
+  - **two settlements before one news** coalesce: the observation stays
+    the one before the first, so the next news judges the latest kept
+    state against it, and a news that finds none set does nothing;
+  - **the news takes it:** a news event takes its resource's observation
+    and judges what the connector keeps now against it, by the
+    connector's own rules; an invalid settlement sets none, so its news
+    does nothing;
+  - **bounded** by what the connector keeps: at most one per resource it
+    judges news on.
 - **Participating objects** are those others write too. What others
   write there is read into the inbox of the task that deals with the
   object, as news on its topic; what the application writes there is a

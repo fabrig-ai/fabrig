@@ -2,6 +2,7 @@
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
 
 use super::{Engine, In, Out, SEED, config, engine, environment, fresh_engine};
+use crate::engine::Class;
 use crate::{
     Core, CoreRecord, Counters, Key, Limits, Record, Request,
     documents::StoreCensus,
@@ -548,6 +549,6 @@ fn every_store_input_and_resume_bypass_the_watermark() {
         census(1),
         In::Resume(Resume(Token::new(1))),
     ] {
-        assert!(!input.new_work(), "{input:?} must be taken when new work waits");
+        assert_eq!(engine::class(&input), Class::Taken, "{input:?} must be taken when new work waits");
     }
 }

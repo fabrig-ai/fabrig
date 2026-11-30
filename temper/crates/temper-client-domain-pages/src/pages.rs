@@ -1,4 +1,5 @@
 //! temper's pages own their handles and navigation (client/root.md, 1.1).
+//! Home and Work keep their drawing when resumed without changes (temper/docs/design/client/pages/work.md, 1, Shown again).
 use crate::ChatsFilter;
 use crate::{Address, Limits, owner::Owner};
 use alloc::boxed::Box;
@@ -126,6 +127,7 @@ pub struct Pages {
     project: Option<u32>,
     watching: bool,
     accounts_watching: bool,
+    live_me_digest: Option<[u8; 32]>,
     shown: u64,
     pub inbox: Option<inbox::Inbox>,
     pub home: Option<home::Home>,
@@ -462,6 +464,7 @@ impl Pages {
             project: None,
             watching: false,
             accounts_watching: false,
+            live_me_digest: None,
             shown: 0,
             inbox: None,
             home: None,
@@ -795,6 +798,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
         pages.accounts.added_from_connect = false;
     }
     let mut link = client.link().state;
+    let mut redraw = true;
     let returning = match &event {
         Event::Returned { .. } => true,
         Event::Push(_)
@@ -1377,6 +1381,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
             }
         }
         Event::Told { told: Told::Changed { handle } } if handle == me_handle() => {
+            redraw = me_needs_redraw(pages, client);
             me_changed(pages, client, out);
             pages.team.me_changed(&pages.address, client);
         }
@@ -1623,7 +1628,9 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
     configure_stock_ways(pages, client);
     choice::refresh(pages, client);
     redirect_chat(pages, client, out);
-    pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
+    if redraw {
+        pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
+    }
 }
 fn leave_project_needs(pages: &mut Pages, out: &mut Queue<Request>) {
     if let Some(project) = pages.needs.project.take() {
@@ -3029,6 +3036,19 @@ fn redirect_chat(pages: &Pages, client: &Client, out: &mut Queue<Request>) {
     }
 }
 
+// The resumed hello confirms me again; only a change to the live document needs a redraw on Home or Work.
+fn me_needs_redraw(pages: &mut Pages, client: &Client) -> bool {
+    let Some(jig_client::Document { state: jig_client::State::Live, latest: Some(Latest::Jig(Delivery::Me(me))) }) =
+        client.document(me_handle())
+    else {
+        pages.live_me_digest = None;
+        return true;
+    };
+    let digest = Some(skein_lib::state_digest(me.as_ref()));
+    let previous = core::mem::replace(&mut pages.live_me_digest, digest);
+    if let Address::Home { .. } | Address::Work { .. } = pages.address { digest != previous } else { true }
+}
+
 fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
     if let Some(me) = accounts::current_me(client) {
         let parked = if let Some(pending) = &pages.accounts.request.pending
@@ -3113,6 +3133,7 @@ fn awaits_first_read(thread: &jig_client::thread::Thread) -> bool {
 fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<Request>) {
     match link {
         Link::SignedOut | Link::OutOfDate => {
+            pages.live_me_digest = None;
             if let Some(page) = &mut pages.waits {
                 page.reset(out);
             }

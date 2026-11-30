@@ -191,8 +191,8 @@ impl InfrastructureWorld {
                 }
                 infra::Request::Make { key } => self.event(infra::Event::Make { key }),
                 infra::Request::System(call) => {
-                    let reply = self.system(call);
-                    self.event(infra::Event::System(reply))
+                    let events = self.system(call);
+                    events.into_iter().flat_map(|event| self.event(infra::Event::System(event))).collect()
                 }
                 infra::Request::Save { .. }
                 | infra::Request::Erase { .. }
@@ -219,14 +219,14 @@ impl InfrastructureWorld {
     }
 
     /// One fake production call, translated from infrastructure's own vocabulary.
-    pub fn system(&mut self, call: infra::SystemRequest) -> infra::SystemEvent {
+    pub fn system(&mut self, call: infra::SystemRequest) -> Vec<infra::SystemEvent> {
         match call {
             infra::SystemRequest::Service { service } => {
                 let fact = self.production.read_service(&service_name(&service)).expect("world service exists");
                 let other_hand = fact.revision > 1 && fact.last_change.is_none();
-                infra::SystemEvent::Service {
+                crate::production_events::service(
                     service,
-                    fact: infra::ServiceFact {
+                    infra::ServiceFact {
                         version: fact.version.into_bytes().into_boxed_slice(),
                         replicas: fact.replicas,
                         healthy: fact.errors == 0 && fact.healthy_replicas == fact.replicas,
@@ -234,7 +234,7 @@ impl InfrastructureWorld {
                         observed: fact.observed,
                     },
                     other_hand,
-                }
+                )
             }
             infra::SystemRequest::Environment { environment } => {
                 let name = environment_name(&environment);
@@ -246,7 +246,7 @@ impl InfrastructureWorld {
                     until: row.until,
                     price: row.price,
                 });
-                infra::SystemEvent::Environment { environment, fact, other_hand }
+                crate::production_events::environment(environment, fact, other_hand)
             }
             infra::SystemRequest::MoveEnd { environment, created_by, revision, until } => {
                 let name = environment_name(&environment);
@@ -256,7 +256,7 @@ impl InfrastructureWorld {
             infra::SystemRequest::Pool { pool } => {
                 let name = std::str::from_utf8(&pool.0).expect("world pool is UTF-8");
                 let (quota, used) = self.production.read_pool(name).expect("world pool exists");
-                infra::SystemEvent::Pool { pool, quota, used }
+                vec![infra::SystemEvent::Pool { pool, quota, used }]
             }
             infra::SystemRequest::Apply { key, attempt, effect } => {
                 let result = self.apply(key, effect);
@@ -268,10 +268,10 @@ impl InfrastructureWorld {
                     production::ResultValue::Error => infra::ApplyResult::Error,
                     production::ResultValue::Uncertain => infra::ApplyResult::Uncertain,
                 };
-                infra::SystemEvent::Applied { key, attempt, result }
+                vec![infra::SystemEvent::Applied { key, attempt, result }]
             }
             infra::SystemRequest::Look { key, effect } => {
-                infra::SystemEvent::Looked { key, result: self.look(key, effect) }
+                vec![infra::SystemEvent::Looked { key, result: self.look(key, effect) }]
             }
         }
     }
@@ -404,8 +404,9 @@ impl InfrastructureWorld {
                 infra::Resource::Environment(environment) => infra::SystemRequest::Environment { environment },
                 infra::Resource::Pool(pool) | infra::Resource::Quota(pool) => infra::SystemRequest::Pool { pool },
             };
-            let answer = self.system(call);
-            self.event(infra::Event::System(answer));
+            for event in self.system(call) {
+                self.event(infra::Event::System(event));
+            }
         }
         let requests = self.event(infra::Event::Restart);
         let mut requests = self.release(&requests);

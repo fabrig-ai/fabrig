@@ -197,7 +197,7 @@ fn verdicts_respect_freshness_and_a_fact_can_change_before_an_effect() {
     let mut world = World::new(20);
     let resource = path(world.seed, DOC);
     let fact = Fact { state: Some(1), observed: Wall::from_nanos(1), pending: false };
-    world.event(Event::System(SystemEvent::Fact { resource: resource.clone(), fact, origin: Origin::Other }));
+    world.system_event(SystemEvent::Fact { resource: resource.clone(), fact, origin: Origin::Other });
     world.wall = 10;
     let token = Token::new(1);
     let judged = world.event(Event::Judge {

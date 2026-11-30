@@ -24,7 +24,7 @@ pub struct Domain {
     pub(crate) adoptions: Map<(u32, Path), ResourceRole>,
     pub(crate) subscriptions: Map<(u16, u64), (u16, u16)>,
     pools: Map<Path, u32>,
-    pub(crate) facts: Map<Path, crate::Fact>,
+    pub(crate) facts: Map<Path, crate::requirements::Kept>,
     pub(crate) judges: Map<Token, crate::requirements::Question>,
     pub(crate) procedures: Map<u64, crate::ProcedureState>,
     /// Most recent report refusal heard from the core.
@@ -635,10 +635,9 @@ fn system_event(domain: &mut Domain, env: &Env<Limits>, event: SystemEvent, out:
             if let Some(reads) = &mut domain.restart_reads {
                 reads.remove(&resource);
             }
-            crate::requirements::fact(domain, env, resource, fact, origin, out);
+            crate::requirements::settle(domain, env, resource, fact, origin, out);
         }
-        SystemEvent::Settle { resource, fact } => crate::requirements::settle(domain, env, resource, fact, out),
-        SystemEvent::Drift { resource, from } => crate::requirements::drift(domain, env, resource, from, out),
+        SystemEvent::Drift { resource } => crate::requirements::drift(domain, env, resource, out),
         SystemEvent::Pool { path, slots, lost } => {
             if u32::try_from(lost.len()).unwrap_or(u32::MAX) > env.limits.lost_per_pool
                 || !domain.pools.contains_key(&path)

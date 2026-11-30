@@ -91,11 +91,11 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
 
         root::Delivery::System { connector: number, call } => {
             let event = system(engine, number).answer(call);
-            engine.events.push(root::Event::Connector { number, event: connector::Event::System(event) });
+            queue_system_answer(engine, number, event, None);
         }
         root::Delivery::LostRead { connector, resource, call, .. } => {
             let event = system(engine, connector).answer(call);
-            engine.events.push(root::Event::WriterRead { connector, resource, event });
+            queue_system_answer(engine, connector, event, Some(resource));
         }
         root::Delivery::Projection { connector, feed } => {
             if feed.closing {
@@ -155,6 +155,27 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             }
             core::SettledAnswer::Delivery { .. } => stop::unavailable(engine, b"workers"),
         },
+    }
+}
+
+fn queue_system_answer(
+    engine: &mut Engine,
+    number: u16,
+    event: connector::SystemEvent,
+    writer: Option<jig::resources::Name>,
+) {
+    let drift = if let connector::SystemEvent::Fact { resource, origin: connector::Origin::Other, .. } = &event {
+        Some(connector::SystemEvent::Drift { resource: resource.clone() })
+    } else {
+        None
+    };
+    let settlement = match writer {
+        Some(resource) => root::Event::WriterRead { connector: number, resource, event },
+        None => root::Event::Connector { number, event: connector::Event::System(event) },
+    };
+    engine.events.push(settlement);
+    if let Some(event) = drift {
+        engine.events.push(root::Event::Connector { number, event: connector::Event::System(event) });
     }
 }
 
