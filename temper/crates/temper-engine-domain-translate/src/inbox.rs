@@ -22,6 +22,20 @@ pub fn message(run: Token, attempt: Token, word: &tasks::Word) -> host::LinkDown
 /// the receiving task, so an answer notice can distinguish its delegate's question.
 #[must_use]
 pub fn inbox_words(task: u64, word: &tasks::Word) -> Box<[u8]> {
+    if let Some(passed) = word.passed {
+        let sender = Decimal::of(source_number(word.from));
+        let addressed = Decimal::of(passed.task);
+        let label: &[u8] =
+            if word.kind == tasks::MessageKind::Question { b"Question from task " } else { b"Words from task " };
+        return skein_lib::bytes::concat(&[
+            label,
+            sender.as_bytes(),
+            b" (passed from task ",
+            addressed.as_bytes(),
+            b"):\n",
+            &word.words,
+        ]);
+    }
     if let tasks::MessageKind::SettingsDecision { outcome, .. } = word.kind {
         return settings_decision_words(outcome, &word.words);
     }

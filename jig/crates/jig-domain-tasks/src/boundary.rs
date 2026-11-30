@@ -30,6 +30,15 @@ pub struct KeptStart {
     pub code: u32,
 }
 
+/// What a connector's procedure reads (jig/docs/design/domain/connectors-procedures.md, 1.1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ProcedureTakes {
+    pub connector: u16,
+    pub code: u32,
+    pub words: bool,
+    pub questions: bool,
+}
+
 /// The shared inbox classification (domain/tasks/messages.md, sections 1–3).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum MessageFamily {
@@ -88,6 +97,8 @@ pub struct QuestionCredit {
     /// Position of the question activity in the owning task record.
     pub line: u64,
     pub offer: Option<QuestionOffer>,
+    /// The addressed task before admission passed the question to its reader.
+    pub passed: Option<Passed>,
 }
 
 /// The current holder and its new waiting interval. Only a task needs a relay word.

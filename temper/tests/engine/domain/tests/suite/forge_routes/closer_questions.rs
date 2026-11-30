@@ -465,7 +465,7 @@ fn an_ended_landing_drops_the_late_answer_with_one_notice() {
 #[test]
 fn the_closer_answers_other_questions_and_passes_its_changes_notices() {
     let (mut world, goal, _, closer, landing, repair) = repairing_landing();
-    let engine::CallAnswer::Sent { message: fallback, deferred: false } = world.scripted_call(
+    let engine::CallAnswer::Sent { message: fallback, deferred: false, .. } = world.scripted_call(
         &goal,
         109,
         engine::Tool::Message {

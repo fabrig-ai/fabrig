@@ -214,15 +214,27 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
 const WAITING_OPENING: &[u8] = b"Questions asked of you, still open, oldest first:\n";
 const WORDS_OPENING: &[u8] = b"Words sent to you, not yet recorded, oldest first:\n";
 
-fn question_heading(question: &tasks::WaitingQuestion) -> Box<[u8]> {
+fn question_heading(core: &Core, question: &tasks::WaitingQuestion) -> Box<[u8]> {
     let asker = Decimal::of(question.open.asker);
     let number = Decimal::of(question.open.number);
     let label = if question.passed_up { b" asks (passed-up question ".as_slice() } else { b" asks (question " };
+    let pass = match core.tasks.question_ticket(question.open.asker, question.open.number) {
+        Some(ticket) => ticket.passed,
+        None => None,
+    };
+    let addressed = Decimal::of(if let Some(passed) = pass { passed.task } else { 0 });
+    let (pass, addressed) = if pass.is_some() {
+        (b", passed from task ".as_slice(), addressed.as_bytes())
+    } else {
+        (b"".as_slice(), b"".as_slice())
+    };
     let heading = [
         b"Task ".as_slice(),
         asker.as_bytes(),
         label,
         number.as_bytes(),
+        pass,
+        addressed,
         b"); answer with message target=",
         asker.as_bytes(),
         b", form=answer, question=",
@@ -272,11 +284,19 @@ fn words_heading(word: &tasks::Word) -> Box<[u8]> {
     };
     let sender = Decimal::of(sender);
     let number = Decimal::of(word.number);
+    let addressed = Decimal::of(if let Some(passed) = word.passed { passed.task } else { 0 });
+    let (pass, name) = if word.passed.is_some() {
+        (b", passed from task ".as_slice(), addressed.as_bytes())
+    } else {
+        (b"".as_slice(), b"".as_slice())
+    };
     let parts = [
         label,
         sender.as_bytes(),
         b" wrote (message ",
         number.as_bytes(),
+        pass,
+        name,
         b"); once it is in a spec or a note, mark_read messages=[",
         number.as_bytes(),
         b"], or name ",
@@ -330,7 +350,7 @@ fn waiting_text(
     for question in questions {
         let Some(words) = core.open_question_words(question.open) else { return BriefRead::Failed };
         length = length
-            .checked_add(question_heading(question).len())
+            .checked_add(question_heading(core, question).len())
             .expect("bounded headings")
             .checked_add(words.len())
             .expect("bounded question words")
@@ -356,7 +376,7 @@ fn waiting_text(
     let mut cut = kept < opening.len();
     for question in questions {
         let words = core.open_question_words(question.open).expect("measured question words");
-        let heading = question_heading(question);
+        let heading = question_heading(core, question);
         let newline = if words.ends_with(b"\n") { b"".as_slice() } else { b"\n".as_slice() };
         for part in [heading.as_ref(), words, newline] {
             if cut {
@@ -390,7 +410,7 @@ fn waiting_text(
     let mut exact = Writer::new(kept);
     exact.put(skein_lib::bytes::utf8_prefix(opening, exact.room())).expect("bounded opening");
     for question in questions {
-        let heading = question_heading(question);
+        let heading = question_heading(core, question);
         let words = core.open_question_words(question.open).expect("measured words");
         let newline = if words.ends_with(b"\n") { b"".as_slice() } else { b"\n".as_slice() };
         for part in [heading.as_ref(), words, newline] {
@@ -890,6 +910,7 @@ mod tests {
                         asked: tasks::Party::Task(first_holder),
                         line: row.activity,
                         offer: offer.take(),
+                        passed: None,
                     }]);
                 }
             } else {

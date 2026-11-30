@@ -290,7 +290,7 @@ enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
 record QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
 record QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option QuestionDeferral }
 record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option QuestionHolding = none droppable context: option QuestionDeferral = none }
-record QuestionCredit { number: u64 answerer: Party asked: Party line: u64 offer: option QuestionOffer = none }
+record QuestionCredit { number: u64 answerer: Party asked: Party line: u64 offer: option QuestionOffer = none droppable passed: option Passed = none }
 record NoticeCredit { asker: u64 question: u64 }
 record TaskInterest { target: u64 held: bool result: bool }
 record TimerInterest { at: u64 period: option duration }
@@ -535,7 +535,8 @@ record RefusalHoldRevision { revision: u64 }
 record TalkOpen { party: u64 }
 record RefusalConcluded { at: u64 }
 record RefusalQuestionAnswered { question: u64 by: QuestionAnswerer }
-enum Refusal { goals, grace, unproposable, person_revision: RefusalPersonRevision, resource_unavailable, not_ready, unknown, busy, duplicate, empty, batch, live, project, tree, depth, delegates, reference, subscription, dependencies, circle: RefusalCircle, executor, spec, contract, authority_shape, inputs, state, attempt, live_delegates, restore, read, turn, funding, hold_kind, hold_taken, holds, llm: RefusalLlm, account: RefusalAccount, dependency_ended: RefusalDependencyEnded, kept, placed: RefusalPlaced, hold_owner: RefusalHoldOwner, hold_revision: RefusalHoldRevision, kept_question: AnswerMessage, person_answers: AnswerMessage, not_standing, talk_open: TalkOpen, no_talk, concluded: RefusalConcluded, unreported, question_answered: RefusalQuestionAnswered }
+record RefusalUnread { question: bool }
+enum Refusal { goals, grace, unproposable, person_revision: RefusalPersonRevision, resource_unavailable, not_ready, unknown, busy, duplicate, empty, batch, live, project, tree, depth, delegates, reference, subscription, dependencies, circle: RefusalCircle, executor, spec, contract, authority_shape, inputs, state, attempt, live_delegates, restore, read, turn, funding, hold_kind, hold_taken, holds, llm: RefusalLlm, account: RefusalAccount, dependency_ended: RefusalDependencyEnded, kept, placed: RefusalPlaced, hold_owner: RefusalHoldOwner, hold_revision: RefusalHoldRevision, kept_question: AnswerMessage, person_answers: AnswerMessage, not_standing, talk_open: TalkOpen, no_talk, concluded: RefusalConcluded, unreported, question_answered: RefusalQuestionAnswered, unread: RefusalUnread }
 record DeferralQuestion { question: u64 }
 record DeferralTask { task: u64 }
 record DeferralAtBound { question: u64 bound: u64 }

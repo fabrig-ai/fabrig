@@ -214,6 +214,7 @@ fn setup(h: &mut Harness, actions: &[Setup]) {
                         asked: Party::Person(PERSON),
                         line: 1,
                         offer: None,
+                        passed: None,
                     }])
                 } else {
                     Box::new([])

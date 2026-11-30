@@ -116,6 +116,7 @@ pub struct Domain {
     pub(crate) person_proposals: Map<u64, crate::PersonProposal>,
     pub(crate) charters: Box<[crate::CharterModels]>,
     pub(crate) kept_starts: Box<[crate::KeptStart]>,
+    procedure_takes: Box<[crate::ProcedureTakes]>,
     /// Each configured model's count of declared efforts, in configuration's order.
     pub(crate) efforts: Box<[u8]>,
     pub(crate) rng: Rng,
@@ -348,6 +349,7 @@ impl Domain {
             placed: Map::with_capacity(limits.placed_holds),
             charters,
             kept_starts: Box::new([]),
+            procedure_takes: Box::new([]),
             efforts,
             rng: Rng::new(seed),
             facts: Queue::with_capacity(limits.facts),
@@ -359,6 +361,21 @@ impl Domain {
     }
 
     /// Configure procedures that start kept (jig/docs/design/domain/connectors-procedures.md, 1.1).
+    pub fn set_procedure_takes(&mut self, takes: Box<[crate::ProcedureTakes]>) {
+        self.procedure_takes = takes;
+    }
+
+    /// An undeclared procedure reads both kinds.
+    #[must_use]
+    pub fn procedure_reads(&self, connector: u16, code: u32, question: bool) -> bool {
+        for declaration in &self.procedure_takes {
+            if declaration.connector == connector && declaration.code == code {
+                return if question { declaration.questions } else { declaration.words };
+            }
+        }
+        true
+    }
+
     pub fn set_kept_starts(&mut self, starts: Box<[crate::KeptStart]>) {
         self.kept_starts = starts;
     }
@@ -1427,7 +1444,9 @@ impl Domain {
         let capacity = capacity.checked_add(questions.len()).expect("bounded inbox and questions");
         let mut unordered = List::with_capacity(u32::try_from(capacity).expect("bounded inbox and proposals"));
         for word in &task.inbox {
-            unordered.push(word.clone()).expect("inbox counted");
+            if !crate::inbox::held_words(task.executor, task.requester, word) {
+                unordered.push(word.clone()).expect("inbox counted");
+            }
         }
         for word in waiting {
             unordered.push(word).expect("virtual proposal counted");

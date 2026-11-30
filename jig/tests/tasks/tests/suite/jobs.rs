@@ -209,11 +209,15 @@ fn amendment() -> tasks::Amendment {
 
 /// Messages and amendments never change a job (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
 #[test]
-fn words_questions_and_amendments_to_a_job_are_refused_as_its_executor() {
+fn a_jobs_unread_messages_and_unsupported_amendments_are_refused() {
     let mut world = with_job();
     world.send(Event::WakeProcedure { task: PROCEDURE });
     let before = world.record(JOB).clone();
-    for kind in [MessageKind::Words, MessageKind::Question, MessageKind::Answer { question: 1 }] {
+    for (kind, why) in [
+        (MessageKind::Words, Refusal::Unread { question: false }),
+        (MessageKind::Question, Refusal::Unread { question: true }),
+        (MessageKind::Answer { question: 1 }, Refusal::Executor),
+    ] {
         let decision = ProcedureDecision {
             messages: Box::new([tasks::ProcedureMessage::ordinary(tasks::Message {
                 task: JOB,
@@ -230,7 +234,7 @@ fn words_questions_and_amendments_to_a_job_are_refused_as_its_executor() {
             })]),
             ..ProcedureDecision::new(StepEnd::Wait)
         };
-        refused(step(&mut world, 2, decision), Refusal::Executor);
+        refused(step(&mut world, 2, decision), why);
         assert_eq!(world.record(JOB), &before);
     }
     for change in [

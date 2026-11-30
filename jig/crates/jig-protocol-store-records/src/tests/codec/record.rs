@@ -82,6 +82,7 @@ fn question_positions_and_offers_round_trip_their_holdings_and_context() {
             answerer: domain::Party::Task(HOLDER),
             asked: domain::Party::Task(HOLDER),
             line: 11,
+            passed: Some(domain::Passed { task: 6, requester: false }),
             offer: Some(domain::QuestionOffer {
                 holder: domain::EscalationHolder::Task(COVER),
                 since: SINCE,

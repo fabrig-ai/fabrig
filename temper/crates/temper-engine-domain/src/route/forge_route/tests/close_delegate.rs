@@ -61,6 +61,7 @@ fn the_root_keeps_the_close_tips_through_admission() {
             step,
             first: Some(CHILD),
             revisions: Box::new([]),
+            passed: Box::new([]),
         }),
     );
     let stored = domain.forge.change(task).expect("admitted change");

@@ -51,24 +51,18 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
         };
         llm_providers.push(value).expect("one per configured provider");
     }
-    let mut workers_in_process = false;
-    for address in &engine.hosts.listener {
-        match address {
-            Address::Addr(Addr::InProcess(_)) => workers_in_process = true,
-            Address::Addr(Addr::Ip(_)) | Address::Host { .. } => {}
-        }
-    }
     domain::Config {
         parts: Box::new([]),
         jobs: Box::new([]),
         charter_capabilities: None,
         charter_room: None,
         kept_starts: Box::new([]),
+        procedure_takes: Box::new([]),
         person_answers: false,
         deployment,
         seed: engine.deployment.seed.unwrap_or(seed),
         build: Box::from(""),
-        workers_in_process,
+        workers_in_process: has_in_process_worker(engine),
         own_worker: None,
         hub_turns: engine.limits.hub.turns,
         owners: engine.owners.clone(),
@@ -110,6 +104,16 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
         seed_projects: seed_projects.into_boxed(),
         connectors: engine.connectors.clone(),
     }
+}
+
+fn has_in_process_worker(engine: &Engine) -> bool {
+    for address in &engine.hosts.listener {
+        match address {
+            Address::Addr(Addr::InProcess(_)) => return true,
+            Address::Addr(Addr::Ip(_)) | Address::Host { .. } => {}
+        }
+    }
+    false
 }
 
 fn configured_policies(engine: &Engine) -> Map<u32, domain::ConfiguredPolicy> {

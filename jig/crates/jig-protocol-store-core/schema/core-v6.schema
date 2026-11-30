@@ -51,7 +51,12 @@ enum ProposalHolder { task: Number, person: Number, policy: PolicyHolder }
 record CallPartProposed { proposal: u64 holder: ProposalHolder }
 record CallPartProposalDecided { proposal: u64 outcome: ProposalOutcome }
 record CallPartControlDenied { answer: Answer }
-record CallPartSent { message: u64 droppable deferred: bool = false }
+record PartyTask { value: u64 }
+record PartyPerson { value: u64 }
+record PartyDeployment { project: u32 }
+enum Party { task: PartyTask, person: PartyPerson, deployment: PartyDeployment }
+record MessagePass { addressed: u64 reader: Party question: bool }
+record CallPartSent { message: u64 droppable deferred: bool = false droppable passed: option MessagePass = none }
 record CallPartSubscribed { subscription: u64 }
 record CallPartDelegationDenied { answer: Answer findings: list 1024 Finding }
 record CallPartNoteDeleted { name: u64 }
@@ -107,10 +112,6 @@ record Deployment { id: fixed 16 tasks: u64 people: u64 sign_ins: u64 messages: 
 record PhaseBytes { value: bytes 134217728 holds jig-store-tasks PhaseRecord }
 record ChangeBytes { value: bytes 268435456 holds jig-store-tasks ChangeRecord }
 record EndBytes { value: bytes 1073741824 holds jig-store-tasks EndRecord }
-record PartyTask { value: u64 }
-record PartyPerson { value: u64 }
-record PartyDeployment { project: u32 }
-enum Party { task: PartyTask, person: PartyPerson, deployment: PartyDeployment }
 record MilestoneLifecycle { task: u64 position: u64 }
 record MilestoneRevision { task: u64 revision: u64 }
 enum MilestoneId { lifecycle: MilestoneLifecycle, revision: MilestoneRevision }

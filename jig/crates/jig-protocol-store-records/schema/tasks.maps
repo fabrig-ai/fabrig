@@ -424,6 +424,7 @@ record RefusalHoldRevision
 record TalkOpen
 record RefusalConcluded { at via s::wall }
 record RefusalQuestionAnswered
+record RefusalUnread
 enum Refusal = d::Refusal
 record DeferralQuestion
 record DeferralTask

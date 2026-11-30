@@ -1207,7 +1207,7 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
 fn a_defer_answer_names_the_question_instead_of_a_sent_message() {
     const NUMBER: u64 = 41;
     for (deferred, expected) in [(false, b"Message 41 sent".as_slice()), (true, b"Question 41 deferred")] {
-        let rendered = answer(&temper_engine_domain::CallAnswer::Sent { message: NUMBER, deferred });
+        let rendered = answer(&temper_engine_domain::CallAnswer::Sent { message: NUMBER, deferred, passed: None });
         assert_eq!(rendered.text(), expected);
         assert!(!rendered.error());
     }
@@ -4102,6 +4102,7 @@ fn task_reads_name_durable_answer_targets_and_answerers() {
         asked: tasks::Party::Task(18),
         line: 106,
         offer: None,
+        passed: None,
     }]);
     let rendered = answer(&engine::CallAnswer::TaskRead(Box::new(Ok(read))));
     assert!(

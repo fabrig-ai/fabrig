@@ -62,7 +62,7 @@ pub(crate) fn done(world: &World, seen: people::Seen) {
 #[test]
 fn a_gathering_shows_its_delegates_held_words_to_its_requester() {
     let seed = 391;
-    let mut world = delegation::question_world(seed);
+    let mut world = delegation::question_world(seed, true);
     let sign_in = world.sign_in.expect("requester signed in");
     assert_eq!(inbox(&mut world, sign_in, reads::Group::Needs), []);
     assert_eq!(count(&mut world), 0);
@@ -82,7 +82,7 @@ fn a_gathering_shows_its_delegates_held_words_to_its_requester() {
 #[test]
 fn a_gatherings_unmarked_and_task_read_words_do_not_show() {
     let seed = 392;
-    let mut world = delegation::question_world(seed);
+    let mut world = delegation::question_world(seed, true);
     let requester = world.sign_in.expect("requester signed in");
     let other = jig_core_world::fixtures::second_party(&mut world, b"other reader", people::Role::Member);
     seed_words(&mut world, G, Box::new([word(1, None), word(2, Some(tasks::Passed { requester: false, ..PASSED }))]));
@@ -109,7 +109,7 @@ fn send_words(world: &mut World, run: (u64, u64), task: u64, completion: u32) ->
 #[test]
 fn seen_takes_only_the_requesters_prefix_and_returns_room() {
     let seed = 393;
-    let mut world = delegation::question_world(seed);
+    let mut world = delegation::question_world(seed, true);
     let requester = world.sign_in.expect("requester signed in");
     let other = jig_core_world::fixtures::second_party(&mut world, b"not the requester", people::Role::Member);
     // The delegate reserves the fourth inbox slot.

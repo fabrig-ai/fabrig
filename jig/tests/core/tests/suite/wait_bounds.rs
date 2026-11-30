@@ -727,7 +727,7 @@ fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
     let (now, at) = clocks(&world, T);
     world.set_clock(now, at);
     question_call(&mut world, run, first.0, tasks::MessageKind::Question, QUESTION_TEXT, 2);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, .. })) = world.answers.last() else {
         panic!("question refused: {:?}", world.answers.last())
     };
     let question = *message;
@@ -947,7 +947,7 @@ fn a_deferrals_at_time_is_checked_against_the_askers_deadline_capped_wait() {
     let at = before(cap);
     assert_eq!(
         defer_call(&mut tree, first, tasks::DeferUntil::At { at }, 3),
-        core::CallPart::Sent { message: tree.question, deferred: true }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
     );
     let row = live_row(&tree.world, first.0);
     let deferral = row.question_lines[0].holding.as_ref().unwrap().deferral.as_ref().unwrap();
@@ -968,7 +968,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
     let watched = tasks::DeferUntil::Task { task: covering.0 };
     assert_eq!(
         defer_call(&mut tree, first, watched, 2),
-        core::CallPart::Sent { message: tree.question, deferred: true }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
     );
     let row = live_row(&tree.world, first.0);
     let old = row.question_lines[0].holding.as_ref().unwrap().deferral.clone().unwrap();
@@ -999,7 +999,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
     let at = plus(bound, HOUR);
     assert_eq!(
         defer_call(&mut tree, covering, tasks::DeferUntil::At { at }, 2),
-        core::CallPart::Sent { message: tree.question, deferred: true }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
     );
     let [timer] = &*live_row(&tree.world, covering.0).subscriptions else { panic!("one fresh timer") };
     assert!(timer.number > old_number);
@@ -1011,7 +1011,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
 fn defer_to_timer(tree: &mut QuestionTree, at: Wall, call: (u32, u32)) {
     assert_eq!(
         defer_in_turn(tree, tree.first, tasks::DeferUntil::At { at }, call),
-        core::CallPart::Sent { message: tree.question, deferred: true }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
     );
 }
 

@@ -1,7 +1,7 @@
 //! Independent conservation from durable task allocations, ended transitions
 //! and admitted priced inputs (domain/tasks/README.md, 2 and domain/tasks/lifecycle.md).
 use jig_domain_tasks::{
-    Accepted, Active, Escalation, EscalationHolder, Executor, Funder, Key, MessageKind, Phase, ProposalHolder,
+    Accepted, Active, Escalation, EscalationHolder, Executor, Funder, Key, MessageKind, Party, Phase, ProposalHolder,
     ProposalState, Request, RetryNotice, Stored, TaskRecord, Was,
 };
 use std::collections::BTreeMap;
@@ -186,7 +186,11 @@ impl Accounting {
                 Some(_) | None => None,
             };
             for word in &old.inbox {
-                if read.is_some_and(|fence| word.number <= fence) {
+                let held = word.kind == MessageKind::Words
+                    && (matches!(old.executor, Executor::Person(_))
+                        || (matches!(old.requester, Party::Person(_))
+                            && word.passed.is_some_and(|passed| passed.requester)));
+                if !held && read.is_some_and(|fence| word.number <= fence) {
                     if after.inbox.iter().any(|new| new.number == word.number) {
                         return Err("procedure step kept its consumed inbox prefix");
                     }

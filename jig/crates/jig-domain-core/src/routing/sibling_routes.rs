@@ -119,7 +119,8 @@ impl Core {
                     word,
                 });
             }
-            if self.person_answers || ticket.holder.is_some() {
+            if self.person_answers || ticket.holder.is_some() || ticket.first == tasks::QuestionAnswerer::Person(person)
+            {
                 let notice = fresh(&mut self.counters, Family::Message)
                     .ok_or(people::Refusal::Limit { which: people::LimitKind::Arithmetic })?;
                 let request = self.fly(Flight::Saying { request, task: ticket.asker, question: Some(question) });
@@ -561,8 +562,9 @@ impl Core {
         tasks: u32,
     ) -> SentRoute {
         self.start_input();
+        let held = if let Some(passed) = word.passed { passed.requester } else { false };
         let offered = match self.contexts.get(&task) {
-            Some(context) => tasks::offered(word, super::run::parts::preparation_offered(self, context)),
+            Some(context) => !held && tasks::offered(word, super::run::parts::preparation_offered(self, context)),
             None => false,
         };
         if offered && let Some(context) = self.contexts.get_mut(&task) {

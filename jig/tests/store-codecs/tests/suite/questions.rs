@@ -70,6 +70,13 @@ fn a_credit_without_an_offer_reads_at_its_original_holder() {
     let credit = wire::QuestionCredit::decode(&wire::CEILINGS, &mut Reader::new(output.as_slice())).expect("credit");
     assert_eq!(
         credit,
-        wire::QuestionCredit { number: QUESTION, answerer: holder.clone(), asked: holder, line: AT_LINE, offer: None }
+        wire::QuestionCredit {
+            number: QUESTION,
+            answerer: holder.clone(),
+            asked: holder,
+            line: AT_LINE,
+            offer: None,
+            passed: None
+        }
     );
 }

@@ -180,15 +180,29 @@ impl Core {
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
         }
     }
-    /// The person who answers questions sent to a conversation or gathering (people/README.md, 5).
-    pub(crate) fn question_requester(&self, row: &tasks::TaskRecord) -> Option<u64> {
-        if row.executor == (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING }) {
-            match row.requester {
-                tasks::Party::Person(person) => Some(person),
-                tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
+    /// The person recorded as this question's first reader, or the legacy inbox's reader.
+    pub(crate) fn question_requester(&self, row: &tasks::TaskRecord, message: u64) -> Option<u64> {
+        if let Some(ticket) = self.tasks.question_ticket(row.number, message) {
+            if let tasks::QuestionAnswerer::Person(person) = ticket.first {
+                return Some(person);
             }
-        } else {
+            if ticket.passed.is_some() {
+                return None;
+            }
+        }
+        // Keep the application's direct-answer policy for agent questions that did not pass.
+        match row.executor {
+            tasks::Executor::Agent { .. } => {}
+            tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => {
+                return None;
+            }
+        }
+        if self.person_answers {
             self.conversation_requester(row)
+        } else if let tasks::Party::Person(person) = row.requester {
+            Some(person)
+        } else {
+            None
         }
     }
     /// Keep whole committed archive facts only while the shared recent prefix may deliver them.
@@ -265,7 +279,7 @@ impl Core {
         match row.requester {
             tasks::Party::Person(person) => {
                 for line in &row.question_lines {
-                    if line.answer.is_some() || (self.person_answers && self.question_requester(row).is_none()) {
+                    if line.answer.is_some() || self.question_requester(row, line.message) != Some(person) {
                         continue;
                     }
                     let mut at = None;
