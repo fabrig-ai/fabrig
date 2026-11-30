@@ -491,6 +491,7 @@ pub(crate) fn change_policy_request(
     let Party { request, person, project, .. } = party;
 
     let period = core.period(project);
+    let before = core.funding_policy(project);
     match core.change_policy(&env.limits, person, project, change) {
         Ok((snapshot, resize)) => {
             core.touch_project_parties(project);
@@ -500,6 +501,7 @@ pub(crate) fn change_policy_request(
                 name,
                 value: snapshot,
             })))));
+            core.tell_funding_policy_change(project, before, &mut routed.out);
             if let Some(budget) = resize.period {
                 routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::ResizePeriod {
                     reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),

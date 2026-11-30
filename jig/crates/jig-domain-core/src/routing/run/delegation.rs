@@ -964,19 +964,24 @@ pub(crate) fn route_period(
             Some(policy) => budget <= policy.period_spend,
             None => false,
         };
-    if period > 0 && period >= core.period(project) && allowed {
-        if period != core.period(project) {
+    let current = core.period(project);
+    if period > 0 && period >= current && allowed {
+        if period != current {
             core.touch_frames();
         }
-        if core.tasks.funding(tasks::Funder::Period { project, period }).is_none() {
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
-                reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
-                project,
-                period,
-                budget,
-            })));
-        }
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PeriodNext { project, period, next })));
+        let before = match core.tasks.funding(tasks::Funder::Period { project, period }) {
+            Some(row) => row.period,
+            None => {
+                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
+                    reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+                    project,
+                    period,
+                    budget,
+                })));
+                None
+            }
+        };
+        work.push(Work::ObserveFundingPeriod { project, period, next, before });
         for task in core.tasks.recurring_tasks(project) {
             work.push(Work::Event(CoreEvent::Tasks(tasks::Event::TickRecurring { task, period })));
         }

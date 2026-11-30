@@ -463,7 +463,9 @@ fn decide_with(
     if workers {
         core.tell_workers(&env.limits, &mut routed.out);
     }
+    let deployment_spend = core.funding_policy(people::DEPLOYMENT);
     core.tell_replaced_settings(env, rules, charters || models);
+    core.tell_funding_policy_change(people::DEPLOYMENT, deployment_spend, &mut routed.out);
     project_policy::commit(core, env, routed, &change.items);
     if moves {
         move_tasks(core, env, &mut routed.out, None);

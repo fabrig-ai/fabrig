@@ -362,6 +362,7 @@ pub(crate) fn step(core: &mut Core, env: &Env<Limits>, event: CoreEvent) -> Queu
             request,
             deployment: Box::new(core.counters.deployment()),
             transcript_bytes: core.transcript_bytes(),
+            header_pending: core.counters.dirty(),
         }))));
         return out;
     }
@@ -669,6 +670,12 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
         }
         Work::Event(event) => step_one(core, env, event, work),
+        Work::ObserveFundingPeriod { project, period, next, before } => {
+            let event = CoreEvent::Tasks(tasks::Event::PeriodNext { project, period, next });
+            let mut out = step_one(core, env, event, work);
+            core.tell_funding_period_change(project, period, before, &mut out);
+            out
+        }
         Work::Activate(context) => route_activate(core, env, work, context),
         Work::Connector(connector, up) => connectors::step(core, env, work, connector, up),
         Work::Store(event) => match event {

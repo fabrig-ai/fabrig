@@ -599,6 +599,18 @@ fn the_steps_run_in_order_and_the_row_goes_last() {
     deletion::tasks_erased(&mut core, &environment(&limits), &mut out, 1);
     let requests = settle_notes(&mut core, &limits, out);
     assert!(contains_policy(&requests));
+    let mut reports = 0_u32;
+    for request in &requests {
+        if let Output::Port(Request::Now(Peer::Application(application::Out::FundingPolicy {
+            project,
+            period_spend,
+        }))) = request
+        {
+            assert_eq!((*project, *period_spend), (1, None));
+            reports = reports.checked_add(1).expect("one report per erased policy");
+        }
+    }
+    assert_eq!(reports, 1, "erasing the policy tells the application once");
     assert!(core.authority.policy(1).is_none());
     assert!(!core.permission_roles.contains_key(&1));
     assert!(!core.template_overrides.contains_key(&1));

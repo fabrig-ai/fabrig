@@ -62,6 +62,7 @@ fn route_engine_outputs(
             core::Request::Write(write) => store_write(domain, decision, write),
             core::Request::Now(Peer::Application(report)) => application_now(domain, report),
             core::Request::Held(Peer::Application(value)) => match value {
+                application::Out::FundingPolicy { .. } => {}
                 application::Out::ProjectMade { project, .. } => hold(decision, Delivery::ProjectMade { project }),
                 other @ (application::Out::Drained
                 | application::Out::Restarting { .. }
@@ -152,6 +153,7 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         | application::Out::SettingsRestored { .. }
         | application::Out::SettingsHead { .. }
         | application::Out::CaughtUp { .. }
+        | application::Out::FundingPolicy { .. }
         | application::Out::FundingPeriod { .. }
         | application::Out::Status { .. } => {}
         application::Out::Catalogue { models } => {

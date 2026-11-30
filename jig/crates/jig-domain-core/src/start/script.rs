@@ -141,14 +141,11 @@ impl Core {
                 self.run_wall = env.wall;
                 self.run_now = env.now;
                 crate::runs::waits::alarm::restore(self);
+                self.tell_funding_policy_change(people::DEPLOYMENT, None, out);
                 for project in self.projects.to_boxed() {
                     crate::public::publish(self, env.limits.public, project);
-                    if let Some(period) = self.funding_period(project) {
-                        out.push(Output::Port(Request::Now(Peer::Application(application::Out::FundingPeriod {
-                            project,
-                            period,
-                        }))));
-                    }
+                    self.tell_funding_policy_change(project, None, out);
+                    self.tell_funding_period_change(project, self.period(project), None, out);
                 }
                 self.start.phase = None;
                 for &connector in &self.connectors {
