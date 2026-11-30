@@ -2522,6 +2522,7 @@ impl World {
                 | top::Request::ConversionAskDropped { .. }
                 | top::Request::LandingUnmade { .. }
                 | top::Request::LandingRead(_)
+                | top::Request::StartupWarning { .. }
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
                 | top::Request::ForgeKept(_)
@@ -2886,6 +2887,9 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::PersonBrief(row) => top::Key::PersonBrief { party: row.party, project: row.project },
         top::Stored::ProjectFacts(row) => top::Key::ProjectFacts { project: row.project },
         top::Stored::DotTemperRevision(row) => top::Key::DotTemperRevision { project: row.project },
+        top::Stored::RepositoryRevision(row) => {
+            top::Key::RepositoryRevision { forge: row.repository.forge, repository: row.repository.repository }
+        }
         top::Stored::KeptDocuments(row) => top::Key::KeptDocuments { work: row.work },
         top::Stored::Documents(row) => top::Key::Documents { work: row.work },
         top::Stored::PendingDocumentsChange(row) => {

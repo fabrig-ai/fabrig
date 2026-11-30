@@ -1,10 +1,13 @@
 //! The forge's answers to `see` addresses (temper/docs/design/domain/agent/ask-temper.md, 1).
-use crate::{RepositoryIdentity, SeeLanding, SeeRepository};
+use crate::{RepositoryIdentity, SeeChecks, SeeGates, SeeLanding, SeeRepository};
 use alloc::boxed::Box;
 use skein_forge::api;
 use skein_lib::{List, Writer};
 use temper_engine_domain_forge::{Domain, Repository, RepositoryGates};
 use temper_engine_domain_store::CallAnswer;
+
+#[cfg(test)]
+mod tests;
 
 #[must_use]
 pub fn landing(forge: &Domain, project: u32) -> SeeLanding {
@@ -25,7 +28,20 @@ pub fn landing(forge: &Domain, project: u32) -> SeeLanding {
 }
 
 #[must_use]
-pub fn repository_answer(forge: &Domain, project: u32, repository: &Repository) -> SeeRepository {
+pub fn gates(forge: &Domain, project: u32, repository: &Repository) -> SeeGates {
+    let source = if repository.project == project
+        && let Some(revision) = forge.checks_revision(repository.provider)
+    {
+        SeeChecks::File(revision.commit)
+    } else if let Some(file) = forge.repository_ci(project, repository.provider) {
+        SeeChecks::Settings(file)
+    } else {
+        SeeChecks::None
+    };
+    SeeGates { repository: repository_answer(forge, project, repository), source }
+}
+
+fn repository_answer(forge: &Domain, project: u32, repository: &Repository) -> SeeRepository {
     let length = repository
         .owner
         .len()

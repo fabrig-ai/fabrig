@@ -64,7 +64,7 @@ fn still_reading(requests: &[Request]) {
 }
 
 fn pass(base: Commit, temper: bool) -> TemperDirEvidence {
-    TemperDirEvidence::GoalPassed { head: HEAD, base, tree: HEAD, temper }
+    TemperDirEvidence::GoalPassed { head: HEAD, base, tree: HEAD, temper, ci: CiEvidence::default() }
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn a_failed_goal_probe_waits_and_a_joint_pass_needs_both_checks_again_at_a_new_b
     let mut d = fixture(gating(), Way::Turn, b"main");
     held(&mut d, DotGoal::Goal);
     gather(&mut d, BASE, Status::Passed);
-    good_root(&mut d);
+    good_probe(&mut d, BASE);
     let waiting = file_read(&mut d, HEAD, PLAN, Err(Error::Forbidden));
     assert!(matches!(decision(&waiting).0, Decision::Wait { until: Some(_) }));
     assert_eq!(d.change(CHANGE).expect("fixture change").change.repairs, 0);
@@ -164,7 +164,7 @@ fn a_failed_goal_probe_waits_and_a_joint_pass_needs_both_checks_again_at_a_new_b
     row.change.state = first();
     row.change.way = Way::Queue;
     gather(&mut d, MOVED, Status::Passed);
-    good_root(&mut d);
+    good_probe(&mut d, MOVED);
     plan(&mut d, HEAD, false);
     plan(&mut d, MOVED, false);
     compare(&mut d, MOVED, WAYS, true);

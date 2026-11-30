@@ -628,7 +628,11 @@ fn classes(root: &mut Domain, read: skein_lib::Token, name: &str, out: &mut Queu
             .expect("classes bytes"),
     );
     record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
-    let document = w::SettingAnswer { revision: root.forge().settings_newest(), value: Some(writer.finish()) };
+    let document = w::SettingAnswer {
+        files: List::with_capacity(0),
+        revision: root.forge().settings_newest(),
+        value: Some(writer.finish()),
+    };
     driver::step(
         root,
         Event::Client {
@@ -663,6 +667,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
         goal: None,
         reason: None,
         cleared: None,
+        no_longer_run: None,
     };
     let area = w::AreaRow {
         name: b"view".as_slice().into(),

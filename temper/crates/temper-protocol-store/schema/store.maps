@@ -392,6 +392,7 @@ record ReceiptName stands for name
 enum ReceiptCheck = d::Check { gate tuple, tier tuple }
 record ReceiptKey = d::ReceiptKey { check_name = check }
 record LandingFlakeRerun = d::FlakeRerun { findings slice, pending slice }
+record ChecksRevision = d::ChecksRevision
 record LandingFollow = d::LandingFollow { start via s::time, since via s::time, wall via s::wall, reruns slice }
 record LandingFollows by hand
 record LandingRow = d::LandingRow { last_event via s::wall, turn_since via s::wall, asks = previous_asks slice, entries slice, flake_reruns slice, follows }
@@ -728,6 +729,7 @@ record Writes = wr::Writes { entries slice }
 record DotTemperFile = d::DotTemperFile
 record DotTemperRefusal = d::DotTemperRefusal
 record DotTemperRevision = d::DotTemperRevision { files slice }
+record RepositoryRevision = d::RepositoryRevision { files slice }
 record DocumentFile = d::DocumentFile
 enum Value by hand
 record Row by hand

@@ -7270,11 +7270,16 @@ dependencies = [
  "jig-domain-people",
  "jig-domain-tasks",
  "skein-forge",
+ "skein-forge-client",
  "skein-lib",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
+ "temper-engine-domain-forge-landing",
+ "temper-engine-domain-forge-tiers",
  "temper-engine-domain-store",
  "temper-engine-domain-ways",
+ "temper-limits-fixtures",
+ "temper-protocol-temper-dir",
 ]
 
 [[package]]
@@ -7301,6 +7306,7 @@ name = "temper-engine-domain-translate"
 version = "0.0.0"
 dependencies = [
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",
  "jig-domain-host",
@@ -7321,6 +7327,7 @@ dependencies = [
  "temper-engine-forge-world",
  "temper-protocol-member-message",
  "temper-protocol-reaches",
+ "temper-protocol-temper-dir",
  "temper-protocol-ways",
  "temper-protocol-worker-wire",
 ]

@@ -105,7 +105,11 @@ fn one(
                     .unwrap(),
                 );
                 value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-                let record = wire::setting_answer(&f::SettingAnswer { revision: None, value: Some(writer.finish()) });
+                let record = wire::setting_answer(&f::SettingAnswer {
+                    files: skein_lib::List::with_capacity(0),
+                    revision: None,
+                    value: Some(writer.finish()),
+                });
                 let answer = w::ReadAnswer::Value(family(record));
                 let mut writer = Writer::new(
                     usize::try_from(answer.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))

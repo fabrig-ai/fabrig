@@ -87,7 +87,11 @@ fn row_text(project: u32, row: &w::FindingRow, out: &mut Text) {
         out.put(b" \xc2\xb7 cleared by ");
         clearing_text(cleared, out);
     }
-    out.put(b"\n");
+}
+fn tier_no_longer_run(tier: &[u8], out: &mut Text) {
+    out.put(b"tier ");
+    out.put(tier);
+    out.put(b", no longer run");
 }
 fn clearing_text(cleared: &w::FindingClearing, out: &mut Text) {
     out.put(&cleared.tier);
@@ -133,6 +137,13 @@ fn list_text(findings: &w::Findings, out: &mut Text) {
     out.put(b"\n");
     for row in &findings.rows {
         row_text(findings.project, row, out);
+        if row.cleared.is_none()
+            && let Some(tier) = &row.no_longer_run
+        {
+            out.put(b" \xc2\xb7 ");
+            tier_no_longer_run(tier, out);
+        }
+        out.put(b"\n");
     }
     if findings.cut {
         out.put(b"[cut]\n");
@@ -140,7 +151,7 @@ fn list_text(findings: &w::Findings, out: &mut Text) {
 }
 fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
     row_text(project, &detail.row, out);
-    out.put(b"filer: ");
+    out.put(b"\nfiler: ");
     match &detail.filer {
         w::Filer::Task(task) => {
             out.put(b"task ");
@@ -177,6 +188,9 @@ fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
         clearing_text(cleared, out);
         out.put(b" at ");
         jig::render::document::clock::minute(skein_lib::Wall::from_nanos(cleared.at), out);
+        out.put(b"\n");
+    } else if let Some(tier) = &detail.row.no_longer_run {
+        tier_no_longer_run(tier, out);
         out.put(b"\n");
     }
     out.put(b"\n");
@@ -509,6 +523,8 @@ pub(crate) fn row_fields(project: u32, row: &w::FindingRow, out: &mut Encoder) {
     optional(row.reason.as_deref(), out);
     out.key(b"cleared");
     clearing_json(row.cleared.as_ref(), out);
+    out.key(b"no_longer_run");
+    optional(row.no_longer_run.as_deref(), out);
 }
 fn optional(value: Option<&[u8]>, out: &mut Encoder) {
     match value {

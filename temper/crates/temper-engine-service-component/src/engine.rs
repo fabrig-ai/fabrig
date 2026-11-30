@@ -220,8 +220,13 @@ impl Engine {
         self.clients.commit_room()
     }
     fn release_pending(&self) -> bool {
+        // A Resume can stage a forge read at the door without releasing it in
+        // that pass. It still needs a turn even if the pass looked idle.
         self.end.is_none()
-            && (!self.requests.is_empty() || self.ready || self.settled_revision != Some(self.domain.revision()))
+            && (!self.requests.is_empty()
+                || self.ready
+                || self.domain.immediate_outputs_pending()
+                || self.settled_revision != Some(self.domain.revision()))
     }
     pub(crate) fn start_runtime(&self) -> bool {
         self.domain.start_runtime()
@@ -417,6 +422,10 @@ impl Engine {
             self.notes.push(note);
         }
         self.facts_waiting = false;
+        for _ in 0..self.notes.room() {
+            let Some(line) = self.domain.pop_startup_warning() else { break };
+            self.notes.push(crate::Note::StartupWarning { line });
+        }
         for _ in 0..root::FACTS {
             if self.notes.room() == 0 {
                 self.facts_waiting = true;

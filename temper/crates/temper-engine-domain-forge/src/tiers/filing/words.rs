@@ -1,6 +1,9 @@
 //! Titles, signatures and bounded words of verdict filings (domain/red-findings.md, 4).
 use super::{BlameStrength, Domain, FindingBlame, FindingKind, List, TierRow, VerdictFiling, p};
-use crate::{JobLog, LoggedChange, Severity, findings::FindingSignature};
+use crate::{
+    JobLog, LoggedChange, Severity,
+    findings::{Finding, FindingSignature},
+};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
 use skein_lib::Decimal;
@@ -317,15 +320,31 @@ fn red_body(
         follow,
     }
 }
+const RUN: &[u8] = b" run ";
+fn flaked_in(tests: usize) -> &'static [u8] {
+    if tests == 1 { b" test flaked in " } else { b" tests flaked in " }
+}
+
+// Blame identifies a tier red. For a flake, the signature's source alone
+// cannot distinguish a tier from a gate or delivery check of the same name.
+pub(crate) fn filed_by_tier(finding: &Finding, signature: &FindingSignature) -> bool {
+    match finding.kind {
+        FindingKind::Red => finding.blame.is_some(),
+        FindingKind::Flake => flake_run(&finding.title, signature).is_some(),
+        FindingKind::Qa | FindingKind::Review | FindingKind::Feedback => false,
+    }
+}
+fn flake_run(title: &[u8], signature: &FindingSignature) -> Option<u64> {
+    let tests = signature.ids.len();
+    let rest = title.strip_prefix(Decimal::of(skein_lib::len_u64(tests)).as_bytes())?;
+    let rest = rest.strip_prefix(flaked_in(tests))?;
+    let rest = rest.strip_prefix(signature.source.as_ref())?;
+    skein_lib::bytes::decimal(rest.strip_prefix(RUN)?)
+}
+
 pub(super) fn flake(d: &Domain, row: &TierRow, verdict: &p::Verdict, tests: Box<[Box<[u8]>]>) -> VerdictFiling {
     let count = decimal(skein_lib::len_u64(tests.len()));
-    let title = joined(&[
-        &count,
-        if tests.len() == 1 { b" test flaked in " } else { b" tests flaked in " },
-        &row.tier,
-        b" run ",
-        &decimal(verdict.number),
-    ]);
+    let title = joined(&[&count, flaked_in(tests.len()), &row.tier, RUN, &decimal(verdict.number)]);
     let mut body = List::with_capacity(4096);
     line(&mut body, &run_words(d, row, verdict, false), 0);
     let url = url(d, row, verdict);

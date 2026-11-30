@@ -128,7 +128,7 @@ fn change_facts_take_the_projects_held_wait_or_cleared_without_landing() {
             value: crate::settings::Value::Landing(value),
         },
     }]));
-    d.restore_landing_settings();
+    d.restore_landing_settings(&mut Queue::uncapped());
     assert_eq!(d.after_landing(5).unwrap().wait, Wait::Landed);
     assert_eq!(follower_facts(&d).wait, Wait::Landed);
     d.repositories.get_mut(&fixtures::opening_row().repository).unwrap().project = 6;

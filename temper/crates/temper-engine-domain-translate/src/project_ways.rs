@@ -341,7 +341,57 @@ pub fn document(
         words: forge.project_words(project).cloned(),
         rules: ways::rules_by_path(&own_inputs),
         may_change: core.people.role(party, project) == Some(jig_domain_people::Role::Owner),
+        files: repository_files(forge, project),
     }
+}
+
+/// File sources shared by the ways panel and current landing and gates reads
+/// (temper/docs/design/domain/landing-settings.md, 1.4).
+#[must_use]
+pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::RepositoryFile]> {
+    let mut files = List::with_capacity(16);
+    for repository in forge.writable_repositories(project) {
+        if files.len() == files.capacity() {
+            break;
+        }
+        let key = repository.provider;
+        let taken = forge.checks_revision(key);
+        let revision = forge.repository_revision(key);
+        let (stored, refused) = match revision {
+            Some(row) => {
+                let stored = match row.commit {
+                    Some(commit) if row.number != 0 => {
+                        let revision = forge::ChecksRevision { number: row.number, commit };
+                        if row.ci().is_some() {
+                            ways::FileState::Held(revision)
+                        } else {
+                            ways::FileState::Absent(revision)
+                        }
+                    }
+                    Some(_) | None => ways::FileState::Unread,
+                };
+                (stored, row.refused.clone())
+            }
+            None => (ways::FileState::Unread, None),
+        };
+        if let ways::FileState::Unread | ways::FileState::Absent(_) = stored
+            && taken.is_none()
+            && refused.is_none()
+        {
+            continue;
+        }
+        files
+            .push(ways::RepositoryFile {
+                forge: key.forge,
+                repository: key.repository,
+                name: text(&forge::routing::repository_name(repository), 256),
+                stored,
+                taken,
+                refused,
+            })
+            .expect("bounded file rows");
+    }
+    files.into_boxed()
 }
 
 fn role_running(core: &Core, project: u32, charter: u32) -> bool {

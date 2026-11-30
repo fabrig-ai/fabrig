@@ -216,6 +216,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             current: case.current,
             own: path(false),
             may_change: case.may_change,
+            files: List::with_capacity(0),
         };
         up(
             &mut root,
@@ -899,6 +900,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                 own: path(false),
                 words: None,
                 may_change: false,
+                files: List::with_capacity(0),
                 rules: w::PathRules { rows: List::from_boxed(rows.clone().into_boxed_slice()), note: note.into() },
             };
             up(
@@ -1133,31 +1135,7 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
             }
         })
         .unwrap();
-    let mut path = path(false);
-    let mut stop = path.stops.get(7).unwrap().clone();
-    stop.opens = w::Opens::Tier(w::OpensTier { name: b"slow".as_slice().into() });
-    *path.stops.get_mut(7).unwrap() = stop;
-    let panel = w::WaysPanel {
-        project: f::PROJECT,
-        words: None,
-        ways: List::with_capacity(0),
-        current: None,
-        own: path,
-        rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
-        may_change: false,
-    };
-    up(
-        &mut root,
-        Up::FamilyDelivered {
-            watch,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::ways_panel(&panel),
-            },
-            digest: [0; 32],
-        },
-    );
+    deliver_landing_panel(&mut root, watch, List::with_capacity(0));
     let view = view(&root, true);
     let nodes = view.tree().nodes();
     let headings: Vec<_> = nodes
@@ -1170,6 +1148,137 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
             < headings.iter().position(|name| *name == b"What follows a landing").unwrap()
     );
     named(nodes, Role::Text, b"code triggers, agents judge");
+}
+
+const FILES: &[u8] = b"Gates and tiers from files";
+const FILES_HEAD: Role = Role::Heading { level: 2 };
+
+fn deliver_landing_panel(root: &mut d::Domain, watch: Token, files: List<w::RepositoryFile>) {
+    let mut own = path(false);
+    own.stops.get_mut(7).unwrap().opens = w::Opens::Tier(w::OpensTier { name: b"slow".as_slice().into() });
+    let panel = w::WaysPanel {
+        project: f::PROJECT,
+        words: None,
+        ways: List::with_capacity(0),
+        current: None,
+        own,
+        rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
+        may_change: false,
+        files,
+    };
+    up(
+        root,
+        Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::ways_panel(&panel),
+            },
+            digest: [0; 32],
+        },
+    );
+}
+
+#[test]
+fn the_file_section_needs_rows_from_the_ways_read() {
+    let (mut root, watch) = fixture(&Case { read: 0, ..agents() });
+    for browser in [false, true] {
+        assert!(view(&root, browser).tree().nodes().iter().all(|n| n.name.as_deref() != Some(FILES)), "reading");
+    }
+    deliver_landing_panel(&mut root, watch, List::with_capacity(0));
+    for browser in [false, true] {
+        assert!(view(&root, browser).tree().nodes().iter().all(|n| n.name.as_deref() != Some(FILES)), "empty");
+    }
+}
+
+#[test]
+fn file_rows_explain_which_revision_runs_and_what_waits() {
+    let (mut root, watch) = fixture(&Case { read: 0, ..agents() });
+    let taken = w::FileRevision { number: 1, commit: b"1111222233334444555566667777888899990000".as_slice().into() };
+    let waiting = w::FileRevision { number: 2, commit: b"aaaabbbbccccddddeeeeffffaaaabbbbccccdddd".as_slice().into() };
+    let removed = w::FileRevision { number: 3, commit: b"0123456789abcdef0123456789abcdef01234567".as_slice().into() };
+    let refused = w::FileRefusal {
+        commit: Some(b"feedbeeffeedbeeffeedbeeffeedbeeffeedbeef".as_slice().into()),
+        words: b"unknown tier".as_slice().into(),
+    };
+    let by_file = "Its gates and tiers come from .temper/ci.toml at 111122223333.";
+    let by_settings = "Its gates and tiers come from its settings.";
+    let cases: [(_, _, _, _, &[&str]); 5] = [
+        ("shop/tools", w::FileState::Held(taken.clone()), Some(taken.clone()), None, &[by_file]),
+        (
+            "shop/site",
+            w::FileState::Held(waiting.clone()),
+            None,
+            None,
+            &[by_settings, "aaaabbbbcccc waits for the next start."],
+        ),
+        (
+            "shop/core",
+            w::FileState::Absent(removed),
+            Some(taken.clone()),
+            None,
+            &[by_file, "Its file was removed at 0123456789ab; its settings take over at the next start."],
+        ),
+        (
+            "shop/app",
+            w::FileState::Held(waiting),
+            Some(taken),
+            Some(refused.clone()),
+            &[
+                by_file,
+                "aaaabbbbcccc waits for the next start.",
+                "A read at feedbeeffeed was refused: unknown tier. The last good one holds.",
+            ],
+        ),
+        (
+            "shop/docs",
+            w::FileState::Unread,
+            None,
+            Some(w::FileRefusal { commit: None, ..refused }),
+            &[by_settings, "A read was refused"],
+        ),
+    ];
+    let rows = cases
+        .iter()
+        .enumerate()
+        .map(|(index, (name, stored, taken, refused, _))| w::RepositoryFile {
+            forge: f::FORGE,
+            repository: u32::try_from(index + 1).unwrap(),
+            name: name.as_bytes().into(),
+            stored: stored.clone(),
+            taken: taken.clone(),
+            refused: refused.clone(),
+        })
+        .collect();
+    deliver_landing_panel(&mut root, watch, List::from_boxed(rows));
+    for browser in [false, true] {
+        let view = view(&root, browser);
+        let tree = view.tree();
+        let nodes = tree.nodes();
+        let heading = named(nodes, FILES_HEAD, FILES);
+        let follows = named(nodes, FILES_HEAD, b"What follows a landing");
+        let headings: Vec<_> = nodes.iter().filter(|n| n.role == FILES_HEAD).map(|n| n.id).collect();
+        assert!(headings.windows(2).any(|pair| pair == [follows.id, heading.id]));
+        let note = named(nodes, Role::Text, b"a landing changes them, an owner signs");
+        assert!(note.styles.as_slice().contains(&look::HOW_WAY));
+        let rows: Vec<_> = nodes.iter().filter(|n| n.styles.as_slice().contains(&look::HOW_FILE)).collect();
+        assert_eq!(rows.len(), cases.len());
+        for ((name, _, _, _, expected), row) in cases.iter().zip(rows) {
+            let parts = children(subtree(tree, row));
+            let (title, lines) = parts.split_first().unwrap();
+            assert_eq!(title.name.as_deref(), Some(name.as_bytes()));
+            assert!(subtree(tree, title).iter().any(|node| {
+                node.text.iter().any(|run| run.run == skein_ui::Run::Code && run.text.as_ref() == name.as_bytes())
+            }));
+            assert_eq!(lines.len(), expected.len());
+            for (index, (line, expected)) in lines.iter().zip(*expected).enumerate() {
+                assert_eq!(line.role, Role::Paragraph);
+                assert_eq!(line.name.as_deref(), Some(expected.as_bytes()));
+                assert_eq!(line.styles.as_slice().contains(&look::HOW_REACH_NOTE), index > 0);
+            }
+        }
+    }
 }
 
 pub(crate) fn subtree<'a>(tree: &'a Tree, node: &Node) -> &'a [Node] {

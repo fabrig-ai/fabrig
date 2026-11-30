@@ -380,6 +380,9 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::Verification { repository: r, .. }
         | forge::Key::LandingLog { repository: r }
         | forge::Key::LandedDraft { repository: r, .. } => *r == repository,
+        forge::Key::RepositoryRevision { forge, repository: id } => {
+            *forge == repository.forge && *id == repository.repository
+        }
         forge::Key::Hold(name)
         | forge::Key::BranchHead(name)
         | forge::Key::PullState(name)
@@ -519,6 +522,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         forge::Stored::Tier(row) => row.repository == repository,
         forge::Stored::Verification(row) => row.repository == repository,
         forge::Stored::LandingLog(row) => row.repository == repository,
+        forge::Stored::RepositoryRevision(row) => row.repository == repository,
         forge::Stored::LandedDraft(row) => row.repository == repository,
         forge::Stored::Finding(row) => {
             row.signature.as_ref().is_some_and(|signature| signature.repository == repository)
@@ -630,7 +634,7 @@ fn remove(d: &mut Driver) {
     }));
 }
 
-fn assert_whole(d: &Driver, r: Repository, q: Repository, kept: &Rows) {
+fn assert_whole(d: &Driver, r: Repository, q: Repository, kept: &Rows, restarted: bool) {
     ready(d);
     assert!(!d.store.rows.contains_key(&deletion_key()), "deletion ended, not merely admitted");
     for row in &d.store.rows {
@@ -642,7 +646,15 @@ fn assert_whole(d: &Driver, r: Repository, q: Repository, kept: &Rows) {
     assert!(!kept.is_empty(), "other project's rows were present");
     for (key, row) in kept {
         assert!(names_repository((key, row), q));
-        assert_eq!(d.store.rows.get(key), Some(row), "other project's row unchanged: {key:?}");
+        let mut expected = row.clone();
+        if restarted
+            && let Record::Forge { row } = &mut expected
+            && let forge::Stored::RepositoryRevision(row) = row.as_mut()
+        {
+            // Startup reobserves Q's unchanged landing branch exactly once.
+            row.observed += 1;
+        }
+        assert_eq!(d.store.rows.get(key), Some(&expected), "other project's row unchanged by deletion: {key:?}");
     }
 }
 
@@ -662,7 +674,7 @@ fn run(cut: Cut) -> Rows {
     remove(&mut d);
     if matches!(cut, Cut::Whole) {
         d.pump();
-        assert_whole(&d, r, q, &kept);
+        assert_whole(&d, r, q, &kept, false);
     } else {
         let mut reached = false;
         for _ in 0..STEPS {
@@ -726,7 +738,7 @@ fn run(cut: Cut) -> Rows {
     }
     let mut restarted = cold(d.take_store().fork());
     restarted.pump();
-    assert_whole(&restarted, r, q, &kept);
+    assert_whole(&restarted, r, q, &kept, true);
     if matches!(cut, Cut::AfterRelease) {
         let completion = restarted
             .transactions

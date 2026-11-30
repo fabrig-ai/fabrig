@@ -214,6 +214,7 @@ impl Reconciliation {
                 | crate::ApplicationOutcome::MakeRefused(_) => Ok(()),
             },
             // The plan outlives the goal's end, erased on unnaming or repository release (goal-plan.md, 7).
+            Stored::RepositoryRevision(row) => self.repository(RecordKind::RepositoryRevision, row.repository),
             Stored::KeptDocuments(row) => self.repository(RecordKind::KeptDocuments, row.repository),
             Stored::Documents(row) => self.repository(RecordKind::Documents, row.repository),
             Stored::Red(row) => self.task(RecordKind::Red, row.goal, None),

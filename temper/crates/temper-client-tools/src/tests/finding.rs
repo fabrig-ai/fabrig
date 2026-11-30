@@ -51,6 +51,7 @@ fn row() -> w::FindingRow {
         goal: None,
         reason: None,
         cleared: None,
+        no_longer_run: None,
     }
 }
 fn document() -> w::Findings {
@@ -913,6 +914,49 @@ fn usage_words(argv: &[&str]) -> String {
     let mut text = skein_lib::Writer::new(measure.written());
     crate::table::refusal(why, &bytes, &mut text).unwrap();
     String::from_utf8(text.finish().into_vec()).unwrap()
+}
+#[test]
+fn finding_list_and_show_name_a_tier_no_longer_run() {
+    let retired = w::FindingRow { no_longer_run: Some(b"nightly".as_slice().into()), ..row() };
+    let ordinary = w::FindingRow { number: 11, ..row() };
+    let mut doc = document();
+    doc.rows = List::from_boxed(Box::new([retired.clone(), ordinary]));
+    let subject = finding::subject(doc.project, None, false);
+    for json in [false, true] {
+        let mut root = root();
+        let list = root.submit_call(f::call(&["finding", "list", "--project", "shop"]), json);
+        deliver_document(&mut root, &subject, &doc);
+        let list = root.answer(list).unwrap();
+        assert_eq!(list.status, 0);
+        if json {
+            f::unique_keys(&list.stdout).unwrap();
+            assert!(f::has(&list, br#""cleared":null,"no_longer_run":"nightly""#));
+            assert!(f::has(&list, br#""cleared":null,"no_longer_run":null"#));
+        } else {
+            assert!(list.stdout.ends_with("3/12 · new · red · medium · tests · task 40 · Flaky boot · tier nightly, no longer run\n3/11 · new · red · medium · tests · task 40 · Flaky boot\n[cut]\n".as_bytes()));
+        }
+        let show = root.submit_prepared(f::call(&["finding", "show", "3/12"]), json, None);
+        let detail = w::FindingDetail {
+            row: retired.clone(),
+            body: b"Boot twice".as_slice().into(),
+            filer: w::Filer::Party(w::HolderParty { number: 8 }),
+            blame: Some(w::FindingBlame { strength: w::BlameStrength::Unblamed, landings: List::uncapped() }),
+            outlook: Box::new([]),
+        };
+        let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
+        root.serve_readout(
+            show,
+            client::Readout::Family { family: wire::FORGE, record: Some(wire::finding_answer(&answer)) },
+        );
+        let show = root.answer(show).unwrap();
+        assert_eq!(show.status, 0);
+        if json {
+            f::unique_keys(&show.stdout).unwrap();
+            assert!(f::has(&show, br#""cleared":null,"no_longer_run":"nightly""#));
+        } else {
+            assert_eq!(show.stdout.as_ref(), "3/12 · new · red · medium · tests · task 40 · Flaky boot\nfiler: party 8\nfiled: 77\nhanded on: words, not code\nblame: none\ntier nightly, no longer run\n\nBoot twice\n".as_bytes());
+        }
+    }
 }
 #[test]
 fn finding_list_refuses_mixed_filters_naming_the_flags() {

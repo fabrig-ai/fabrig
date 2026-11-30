@@ -51,6 +51,7 @@ fn move_fixture() -> (Domain, Finding) {
                 repository: REPO,
                 landings: Box::new([
                     LoggedLanding {
+                        checks: None,
                         commit: [0xab; 32],
                         branch: b"release".as_slice().into(),
                         at: Wall::EPOCH,
@@ -63,6 +64,7 @@ fn move_fixture() -> (Domain, Finding) {
                         ]),
                     },
                     LoggedLanding {
+                        checks: None,
                         commit: [0xcd; 32],
                         branch: b"release".as_slice().into(),
                         at: Wall::EPOCH,
@@ -70,6 +72,7 @@ fn move_fixture() -> (Domain, Finding) {
                         changes: Box::new([]),
                     },
                     LoggedLanding {
+                        checks: None,
                         commit: [0xef; 32],
                         branch: b"main".as_slice().into(),
                         at: Wall::EPOCH,

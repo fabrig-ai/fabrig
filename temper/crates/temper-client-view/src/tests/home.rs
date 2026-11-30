@@ -3996,6 +3996,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
                             goal: None,
                             reason: None,
                             cleared: None,
+                            no_longer_run: None,
                         })
                         .unwrap();
                     }

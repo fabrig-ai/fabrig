@@ -2572,7 +2572,11 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     use forge::settings::{Edit, SettingKey, SettingSlot, SizedValue, Value};
     let value = SizedValue { size: 4, value: Value::Charter(6) };
     let record = family::forge_read(
-        root::ForgeReadAnswer::Setting { value: Some(Box::new(value.clone())), revision: Some(4) },
+        root::ForgeReadAnswer::Setting {
+            files: Box::default(),
+            value: Some(Box::new(value.clone())),
+            revision: Some(4),
+        },
         &[],
         &w::CEILINGS,
     )
@@ -2583,8 +2587,12 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     );
     assert_eq!(&wire::decode_setting_answer(&record, &w::CEILINGS).unwrap().revision, &Some(4));
     for revision in [Some(5), None] {
-        let empty =
-            family::forge_read(root::ForgeReadAnswer::Setting { value: None, revision }, &[], &w::CEILINGS).unwrap();
+        let empty = family::forge_read(
+            root::ForgeReadAnswer::Setting { files: Box::default(), value: None, revision },
+            &[],
+            &w::CEILINGS,
+        )
+        .unwrap();
         let answer = wire::decode_setting_answer(&empty, &w::CEILINGS).unwrap();
         assert!(answer.value.is_none());
         assert_eq!(&answer.revision, &revision);
@@ -3300,6 +3308,7 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
             lede: b"Agents make and review each change; an owner approves it before it lands.".as_slice().into(),
         }),
         may_change: true,
+        files: Box::default(),
     }
 }
 
@@ -3839,9 +3848,11 @@ fn the_worst_small_ways_document_fits_its_decision() {
             lede: repeated(b'l', forge::settings::LEDE_BYTES),
         }),
         may_change: true,
+        files: worst_ways_files(),
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
+    assert_eq!(panel.files.len(), w::CEILINGS.ways_panel_files);
     assert_eq!(panel.rules.rows.len(), w::CEILINGS.path_rules_rows);
     assert_eq!(panel.rules.note.len(), usize::try_from(w::CEILINGS.path_rules_note).unwrap());
     assert_eq!(wire::decode_ways_panel(&bytes, &w::CEILINGS), Some(panel));
@@ -3855,6 +3866,28 @@ fn the_worst_small_ways_document_fits_its_decision() {
         "WaysPanel: {} encoded bytes; decision allowance: {delivery_bytes}",
         bytes.len()
     );
+}
+
+fn worst_ways_files() -> Box<[ways::RepositoryFile]> {
+    let mut files = List::with_capacity(w::CEILINGS.ways_panel_files);
+    for repository in 1..=w::CEILINGS.ways_panel_files {
+        let revision = forge::ChecksRevision { number: 1, commit: [1; 32] };
+        files
+            .push(ways::RepositoryFile {
+                forge: 1,
+                repository,
+                name: repeated(b'n', w::CEILINGS.repository_file_name),
+                stored: ways::FileState::Held(revision),
+                taken: Some(revision),
+                refused: Some(forge::DotTemperRefusal {
+                    commit: Some([2; 32]),
+                    observed: 2,
+                    words: repeated(b'w', w::CEILINGS.file_refusal_words),
+                }),
+            })
+            .unwrap();
+    }
+    files.into_boxed()
 }
 
 fn worst_ways_card() -> ways::Card {
@@ -4705,11 +4738,13 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
                 run: 17,
                 at: skein_lib::Wall::from_nanos(19),
             }),
+            no_longer_run: None,
         },
         w::FindingRow {
             goal: Some(820),
             reason: Some(b"duplicate".as_slice().into()),
             cleared: Some(w::FindingClearing { tier: b"slow".as_slice().into(), run: 17, at: 19 }),
+            no_longer_run: None,
             number: 27,
             kind: w::FindingKind::Red,
             severity: w::Severity::Medium,
@@ -4722,6 +4757,16 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             hander: Some(w::Filer::Task(w::HolderTask { number: 42 })),
         },
     )
+}
+fn retired_finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
+    let (mut row, mut expected) = finding_row_pair();
+    row.number = 28;
+    expected.number = 28;
+    row.cleared = None;
+    expected.cleared = None;
+    row.no_longer_run = Some(b"nightly".as_slice().into());
+    expected.no_longer_run = row.no_longer_run.clone();
+    (row, expected)
 }
 #[test]
 fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
@@ -4787,9 +4832,10 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
         );
     }
     let (row, expected_row) = finding_row_pair();
+    let (retired, expected_retired) = retired_finding_row_pair();
     let document = forge::Findings {
         project: 3,
-        rows: Box::new([row]),
+        rows: Box::new([retired, row]),
         areas: Box::new([forge::AreaRow {
             name: repeated(b'a', 32),
             words: repeated(b'w', 480),
@@ -4805,7 +4851,7 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
             .unwrap();
     let got = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(got.project, 3);
-    assert_eq!(got.rows.as_slice(), &[expected_row]);
+    assert_eq!(got.rows.as_slice(), &[expected_retired, expected_row]);
     assert!(got.cut);
     assert_eq!(&got.holder, &w::Holder::Party(w::HolderParty { number: 19 }));
     assert_eq!(&got.triager, &Some(w::AreaOwner::Party(w::AreaParty { number: 19 })));

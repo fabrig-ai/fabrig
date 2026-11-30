@@ -582,6 +582,7 @@ fn earlier_landing_members_and_change_rows_default_goal_facts() {
     let log = d::LandingLog {
         repository: cold.repository,
         landings: Box::new([d::LoggedLanding {
+            checks: None,
             commit: [7; 32],
             branch: b"main".as_slice().into(),
             at: skein_lib::Wall::from_nanos(123),
@@ -667,6 +668,45 @@ fn an_earlier_finding_defaults_blame_clearing_and_many() {
     row.cleared = None;
     assert!(!row.signature.as_ref().unwrap().many);
     assert_eq!(decoded, Stored::Finding(row), "an old finding keeps its signature, without blame or clearing");
+}
+
+#[test]
+fn earlier_work_rows_default_the_checks_revision_to_none() {
+    use super::{fixtures, records as samples};
+    use crate::records;
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    let family = crate::OWNER_SET.families.first().expect("store family");
+    let field = " checks: option ChecksRevision = none";
+    assert_eq!(family.current.matches(field).count(), 3);
+    let before =
+        family.current.replace(field, "").replace("record ChecksRevision { number: u64 commit: fixed 32 }\n", "");
+    let old = schema::parse(before.as_bytes()).expect("previous schema");
+    let new = schema::parse(family.current.as_bytes()).expect("current schema");
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    let stamp = Some(fixtures::CHECKS);
+    for (kind, stamped, unstamped) in [
+        (b"landing".as_slice(), samples::landing_follow(stamp), samples::landing_follow(None)),
+        (b"tier".as_slice(), fixtures::tier_with_checks(stamp), fixtures::tier_with_checks(None)),
+        (b"landing_log".as_slice(), samples::logged_landing(stamp), samples::logged_landing(None)),
+    ] {
+        let old_root = old.root(b"Row", Some(kind)).expect("previous root");
+        let new_root = new.root(b"Row", Some(kind)).expect("current root");
+        let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).expect("drop checks");
+        let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("checks defaults");
+        let bytes = records::encode(&stamped);
+        let capacity = u32::try_from(bytes.len()).expect("fixture bytes fit a buffer");
+        let mut earlier = skein_lib::Buffer::with_capacity(capacity);
+        let mut current = skein_lib::Buffer::with_capacity(capacity);
+        let mut work = Workspace::new();
+        assert!(work.fit(&write_old));
+        write_old.convert(&bytes, &mut earlier, &mut work).expect("previous bytes");
+        assert!(work.fit(&read_old));
+        read_old.convert(earlier.as_slice(), &mut current, &mut work).expect("checks default to none");
+        assert_eq!(records::decode(current.as_slice(), &bounds), Ok(unstamped));
+    }
 }
 
 #[test]
@@ -778,6 +818,7 @@ fn an_earlier_landing_red_defaults_test_ids_and_many_names() {
     let stored = d::Stored::LandingLog(d::LandingLog {
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
+            checks: None,
             commit: [7; 32],
             branch: b"main".as_slice().into(),
             at: skein_lib::Wall::EPOCH,
@@ -857,6 +898,7 @@ fn an_earlier_landing_log_defaults_member_goals_and_tier_entries() {
     let stored = d::Stored::LandingLog(d::LandingLog {
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
+            checks: None,
             commit: [7; 32],
             branch: b"main".as_slice().into(),
             at: skein_lib::Wall::from_nanos(123),
@@ -912,6 +954,7 @@ fn an_earlier_landing_member_defaults_fixes() {
     let mut stored = d::Stored::LandingLog(d::LandingLog {
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
+            checks: None,
             commit: [7; 32],
             branch: b"main".as_slice().into(),
             at: skein_lib::Wall::from_nanos(123),
@@ -1397,7 +1440,9 @@ fn goal_plan_and_hold_from_the_previous_layout_keep_their_keys_and_values() {
     let documents = current.lines().find(|line| line.starts_with("record Documents {")).unwrap();
     let previous = current
         .replace(documents, "")
-        .replace(", documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments, escalation: Escalation }", " }")
+        .replace(", documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments", "")
+        .replace(", escalation: Escalation", "")
+        .replace(", repository_revision: RepositoryRevision", "")
         .replace("kept_documents was goal_plan: KeptDocuments", "goal_plan: GoalPlan")
         .replace("KeptDocuments was GoalPlan", "GoalPlan")
         .replace("work was goal: u64", "goal: u64")

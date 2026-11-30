@@ -1677,6 +1677,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-goal-wait",
         b"temper-need-overdue",
         b"temper-trial-limit-passed",
+        b"temper-how-file",
     ],
     regions: &[b"temper-link"],
 };
@@ -2120,6 +2121,7 @@ pub const HOW_REACH: Style = Style { owner: owner(), token: 682 };
 pub const HOW_WHO_AGENT: Style = Style { owner: owner(), token: 683 };
 pub const HOW_WHO_PERSON: Style = Style { owner: owner(), token: 684 };
 pub const HOW_REACH_NOTE: Style = Style { owner: owner(), token: 685 };
+pub const HOW_FILE: Style = Style { owner: owner(), token: 863 };
 pub const HOW_ADD: Style = Style { owner: owner(), token: 736 };
 pub const HOW_RULES: Style = Style { owner: owner(), token: 737 };
 pub const HOW_TABLE: Style = Style { owner: owner(), token: 738 };

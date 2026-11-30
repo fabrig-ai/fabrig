@@ -338,6 +338,10 @@ pub trait Parts: core::fmt::Debug {
     fn setting_name(&self, setting: contract::Setting, out: &mut Text) -> bool;
     /// Encode a known application value, returning false without writing for other kinds.
     fn setting_value(&self, kind: u32, bytes: &[u8], out: &mut Encoder) -> bool;
+    /// Details on the current answer that do not belong to the setting's value.
+    fn setting_details_text(&self, _kind: u32, _page: &Readout, _out: &mut Text) {}
+    /// Write the host's extra members beside `value`, inside the setting object.
+    fn setting_details_json(&self, _kind: u32, _page: &Readout, _out: &mut Encoder) {}
     /// Name a procedure step for text; none leaves the code numeric.
     fn wait_step(&self, _code: u32) -> Option<&'static [u8]> {
         None

@@ -825,7 +825,11 @@ fn forge_human_is_known_on_its_forge_and_is_not_its_writer() {
                 }),
             );
         }
-        assert_eq!(super::forge_human(&domain, project, forge, 1), counted, "key {key:?}, writer forge {writer_forge}");
+        assert_eq!(
+            super::forge_people::forge_human(&domain.core().people, &domain.forge, project, forge, 1),
+            counted,
+            "key {key:?}, writer forge {writer_forge}"
+        );
     }
 }
 
