@@ -218,6 +218,8 @@ the forges were checked for.
   C1 and C2 12 hex digits, the files in name order, each `added`,
   `changed` or `removed`, then a blank line and the diff the save's ask
   carried, a cut ending `[N bytes cut]`. A task that ended hears none.
+  The pending change waits in its own row keyed by work and write order;
+  the write ledger carries none.
   Each correction is its own news, naming its own commits; news of one
   subscription merges with its news still unread
   (`jig/docs/design/domain/tasks/messages.md`, 2), so a task that hadn't

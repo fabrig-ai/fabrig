@@ -88,6 +88,8 @@ delegate exits come with C3.
   the offer is kept, and the offer is kept as that push's write settles
   at the commit, dropped where it doesn't, so nothing is offered whose
   commit isn't pinned and checked.
+  The documents commit waits in a row keyed by the offer ref and write order
+  until the push settles.
 - **The host keeps it** on the copy's record, numbered from 1 per copy:
   its commit; the copy's base it was checked against; its documents'
   commit, the chat's documents as that delivery saved them, none where it

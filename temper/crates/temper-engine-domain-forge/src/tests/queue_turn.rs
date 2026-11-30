@@ -155,7 +155,6 @@ fn a_drift_hold_carries_the_branch_read_that_decided_it() {
                 next: 2,
                 entries: Box::new([crate::Written {
                     copy: None,
-                    documents: None,
                     order: 1,
                     sender: crate::Sender::Attempt { task: 412, attempt: 2 },
                     operation: crate::writes::Operation::Push { before: None, after: HEAD },
@@ -200,7 +199,6 @@ fn a_change_waits_for_the_records_update_readback_before_using_a_new_head() {
                 next: 2,
                 entries: Box::new([crate::Written {
                     copy: None,
-                    documents: None,
                     order: 1,
                     sender: crate::Sender::Entry { task: OWNER, entry: 1 },
                     operation: crate::writes::Operation::Update { pull: 1, before: HEAD, base: BASE, after: None },

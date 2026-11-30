@@ -2940,7 +2940,6 @@ fn a_record_judged_hold_names_the_deciding_read_and_its_nearest_write() {
                 next: 4,
                 entries: Box::new([forge::Written {
                     copy: None,
-                    documents: None,
                     order: 3,
                     operation: forge::writes::Operation::Push { before: Some(found), after: expected },
                     sender: forge::Sender::Attempt { task: 412, attempt: 2 },

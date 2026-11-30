@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xc9, 0xab, 0xd8, 0x60, 0xf5, 0xab, 0xb0, 0xd1, 0x3d, 0xe4, 0x52, 0x76, 0x71, 0x71, 0xbd, 0xac, 0x2d, 0x65, 0x26,
-    0xa5, 0x5b, 0x49, 0x38, 0xf7, 0xa5, 0x4e, 0xb9, 0x6a, 0x03, 0xdd, 0x36, 0xb4,
+    0x06, 0x88, 0x58, 0xf0, 0xfc, 0xee, 0xde, 0x45, 0xe7, 0x13, 0xf4, 0xa0, 0xa6, 0x1c, 0xfd, 0x48, 0xa5, 0xf1, 0x07,
+    0x21, 0x38, 0x31, 0xf6, 0x13, 0xaf, 0x02, 0xe9, 0x7c, 0xee, 0x0b, 0x48, 0xb9,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5163,7 +5163,6 @@ pub mod paths {
     pub const COPY_WRITE_OFFER_FACTS: Path = Path::new("CopyWriteOffer.facts");
     pub const COPY_WRITE_OFFER_REPAIRS: Path = Path::new("CopyWriteOffer.repairs");
     pub const COPY_WRITE_OFFER_EXIT: Path = Path::new("CopyWriteOffer.exit");
-    pub const COPY_WRITE_OFFER_DOCUMENTS: Path = Path::new("CopyWriteOffer.documents");
     pub const COPY_WRITE_OFFER_TAIL: Path = Path::new("CopyWriteOffer (tail)");
     pub const COPY_WRITE_TAG: Path = Path::new("CopyWrite (tag)");
     pub const DOCUMENT_EDIT_TAG: Path = Path::new("DocumentEdit (tag)");
@@ -5174,12 +5173,19 @@ pub mod paths {
     pub const DOCUMENTS_CHANGE_PATCH: Path = Path::new("DocumentsChange.patch");
     pub const DOCUMENTS_CHANGE_CUT: Path = Path::new("DocumentsChange.cut");
     pub const DOCUMENTS_CHANGE_TAIL: Path = Path::new("DocumentsChange (tail)");
+    pub const PENDING_OFFER_DOCUMENTS_NAME: Path = Path::new("PendingOfferDocuments.name");
+    pub const PENDING_OFFER_DOCUMENTS_ORDER: Path = Path::new("PendingOfferDocuments.order");
+    pub const PENDING_OFFER_DOCUMENTS_COMMIT: Path = Path::new("PendingOfferDocuments.commit");
+    pub const PENDING_OFFER_DOCUMENTS_TAIL: Path = Path::new("PendingOfferDocuments (tail)");
+    pub const PENDING_DOCUMENTS_CHANGE_WORK: Path = Path::new("PendingDocumentsChange.work");
+    pub const PENDING_DOCUMENTS_CHANGE_ORDER: Path = Path::new("PendingDocumentsChange.order");
+    pub const PENDING_DOCUMENTS_CHANGE_CHANGE: Path = Path::new("PendingDocumentsChange.change");
+    pub const PENDING_DOCUMENTS_CHANGE_TAIL: Path = Path::new("PendingDocumentsChange (tail)");
     pub const WRITTEN_ORDER: Path = Path::new("Written.order");
     pub const WRITTEN_OPERATION: Path = Path::new("Written.operation");
     pub const WRITTEN_SENDER: Path = Path::new("Written.sender");
     pub const WRITTEN_STATE: Path = Path::new("Written.state");
     pub const WRITTEN_COPY: Path = Path::new("Written.copy");
-    pub const WRITTEN_DOCUMENTS: Path = Path::new("Written.documents");
     pub const WRITTEN_TAIL: Path = Path::new("Written (tail)");
     pub const WRITES_NAME: Path = Path::new("Writes.name");
     pub const WRITES_HEAD: Path = Path::new("Writes.head");
@@ -47041,7 +47047,6 @@ pub struct CopyWriteOffer {
     pub facts: OfferFacts,
     pub repairs: Option<CopyRepair>,
     pub exit: Option<OfferExit>,
-    pub documents: Option<[u8; 32]>,
 }
 
 // Record: CopyWriteOffer.
@@ -47053,13 +47058,11 @@ impl CopyWriteOffer {
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("OfferExit"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Scalar(32),
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 155;
+    pub const ENCODED_AT_ZERO: u64 = 122;
 }
 
 impl Record for CopyWriteOffer {
@@ -47088,7 +47091,6 @@ impl Record for CopyWriteOffer {
         field::write(field::Nested, &self.facts, limits, out, paths::COPY_WRITE_OFFER_FACTS)?;
         field::write(field::Optional { item: field::Nested }, &self.repairs, limits, out, paths::COPY_WRITE_OFFER_REPAIRS)?;
         field::write(field::Optional { item: field::Nested }, &self.exit, limits, out, paths::COPY_WRITE_OFFER_EXIT)?;
-        field::write(field::Optional { item: field::Fixed::<32> }, &self.documents, limits, out, paths::COPY_WRITE_OFFER_DOCUMENTS)?;
         Ok(())
     }
 
@@ -47098,7 +47100,6 @@ impl Record for CopyWriteOffer {
             facts: field::read(field::Nested, limits, reader, paths::COPY_WRITE_OFFER_FACTS)?,
             repairs: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_WRITE_OFFER_REPAIRS)?,
             exit: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_WRITE_OFFER_EXIT)?,
-            documents: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::COPY_WRITE_OFFER_DOCUMENTS)?,
         })
     }
 }
@@ -47119,7 +47120,7 @@ impl CopyWrite {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 156;
+    pub const ENCODED_AT_ZERO: u64 = 123;
 }
 
 impl Record for CopyWrite {
@@ -47334,6 +47335,122 @@ impl Record for DocumentsChange {
     }
 }
 
+// Type: PendingOfferDocuments.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PendingOfferDocuments {
+    pub name: Name,
+    pub order: u64,
+    pub commit: [u8; 32],
+}
+
+// Record: PendingOfferDocuments.
+impl PendingOfferDocuments {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Name"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 55;
+}
+
+impl Record for PendingOfferDocuments {
+    type Limits = Limits;
+    const TAIL: Path = paths::PENDING_OFFER_DOCUMENTS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PendingOfferDocuments")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PendingOfferDocuments")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.name, limits, out, paths::PENDING_OFFER_DOCUMENTS_NAME)?;
+        field::write(field::U64, &self.order, limits, out, paths::PENDING_OFFER_DOCUMENTS_ORDER)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::PENDING_OFFER_DOCUMENTS_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Nested, limits, reader, paths::PENDING_OFFER_DOCUMENTS_NAME)?,
+            order: field::read(field::U64, limits, reader, paths::PENDING_OFFER_DOCUMENTS_ORDER)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::PENDING_OFFER_DOCUMENTS_COMMIT)?,
+        })
+    }
+}
+
+// Type: PendingDocumentsChange.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PendingDocumentsChange {
+    pub work: u64,
+    pub order: u64,
+    pub change: DocumentsChange,
+}
+
+// Record: PendingDocumentsChange.
+impl PendingDocumentsChange {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("DocumentsChange"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 32;
+}
+
+impl Record for PendingDocumentsChange {
+    type Limits = Limits;
+    const TAIL: Path = paths::PENDING_DOCUMENTS_CHANGE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PendingDocumentsChange")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PendingDocumentsChange")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.work, limits, out, paths::PENDING_DOCUMENTS_CHANGE_WORK)?;
+        field::write(field::U64, &self.order, limits, out, paths::PENDING_DOCUMENTS_CHANGE_ORDER)?;
+        field::write(field::Nested, &self.change, limits, out, paths::PENDING_DOCUMENTS_CHANGE_CHANGE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            work: field::read(field::U64, limits, reader, paths::PENDING_DOCUMENTS_CHANGE_WORK)?,
+            order: field::read(field::U64, limits, reader, paths::PENDING_DOCUMENTS_CHANGE_ORDER)?,
+            change: field::read(field::Nested, limits, reader, paths::PENDING_DOCUMENTS_CHANGE_CHANGE)?,
+        })
+    }
+}
+
 // Type: Written.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Written {
@@ -47342,7 +47459,6 @@ pub struct Written {
     pub sender: WriteSender,
     pub state: WriteState,
     pub copy: Option<CopyWrite>,
-    pub documents: Option<DocumentsChange>,
 }
 
 // Record: Written.
@@ -47354,13 +47470,11 @@ impl Written {
         skein_codec::bounds::Node::Named("WriteState"),
         skein_codec::bounds::Node::Named("CopyWrite"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Named("DocumentsChange"),
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 306;
+    pub const ENCODED_AT_ZERO: u64 = 256;
 }
 
 impl Record for Written {
@@ -47390,7 +47504,6 @@ impl Record for Written {
         field::write(field::Nested, &self.sender, limits, out, paths::WRITTEN_SENDER)?;
         field::write(field::Nested, &self.state, limits, out, paths::WRITTEN_STATE)?;
         field::write(field::Optional { item: field::Nested }, &self.copy, limits, out, paths::WRITTEN_COPY)?;
-        field::write(field::Optional { item: field::Nested }, &self.documents, limits, out, paths::WRITTEN_DOCUMENTS)?;
         Ok(())
     }
 
@@ -47401,7 +47514,6 @@ impl Record for Written {
             sender: field::read(field::Nested, limits, reader, paths::WRITTEN_SENDER)?,
             state: field::read(field::Nested, limits, reader, paths::WRITTEN_STATE)?,
             copy: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WRITTEN_COPY)?,
-            documents: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WRITTEN_DOCUMENTS)?,
         })
     }
 }
@@ -47456,7 +47568,7 @@ impl Record for Writes {
         field::write(field::Nested, &self.name, limits, out, paths::WRITES_NAME)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.head, limits, out, paths::WRITES_HEAD)?;
         field::write(field::U64, &self.next, limits, out, paths::WRITES_NEXT)?;
-        field::write(field::Sequence { limit: limits.writes_entries.min(CEILINGS.writes_entries), minimum: 14, item: field::Nested }, &self.entries, limits, out, paths::WRITES_ENTRIES)?;
+        field::write(field::Sequence { limit: limits.writes_entries.min(CEILINGS.writes_entries), minimum: 13, item: field::Nested }, &self.entries, limits, out, paths::WRITES_ENTRIES)?;
         Ok(())
     }
 
@@ -47465,7 +47577,7 @@ impl Record for Writes {
             name: field::read(field::Nested, limits, reader, paths::WRITES_NAME)?,
             head: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::WRITES_HEAD)?,
             next: field::read(field::U64, limits, reader, paths::WRITES_NEXT)?,
-            entries: field::read(field::Sequence { limit: limits.writes_entries.min(CEILINGS.writes_entries), minimum: 14, item: field::Nested }, limits, reader, paths::WRITES_ENTRIES)?,
+            entries: field::read(field::Sequence { limit: limits.writes_entries.min(CEILINGS.writes_entries), minimum: 13, item: field::Nested }, limits, reader, paths::WRITES_ENTRIES)?,
         })
     }
 }
@@ -47950,6 +48062,8 @@ pub enum Value {
     Copy(Box<CopyRecord>),
     KeptDocuments(KeptDocuments),
     Documents(Documents),
+    PendingDocumentsChange(PendingDocumentsChange),
+    PendingOfferDocuments(PendingOfferDocuments),
 }
 
 // Record: Value.
@@ -48018,7 +48132,9 @@ impl Value {
         skein_codec::bounds::Node::Boxed { item: 59, size: size_of::<CopyRecord>() },
         skein_codec::bounds::Node::Named("KeptDocuments"),
         skein_codec::bounds::Node::Named("Documents"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62] },
+        skein_codec::bounds::Node::Named("PendingDocumentsChange"),
+        skein_codec::bounds::Node::Named("PendingOfferDocuments"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -48104,6 +48220,8 @@ impl Record for Value {
             Self::Copy(value) => { field::put(out, &[53], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::KeptDocuments(value) => { field::put(out, &[54], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Documents(value) => { field::put(out, &[55], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::PendingDocumentsChange(value) => { field::put(out, &[56], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::PendingOfferDocuments(value) => { field::put(out, &[57], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -48166,7 +48284,9 @@ impl Record for Value {
             53 => Ok(Self::Copy(Box::new(CopyRecord::read(limits, reader)?))),
             54 => Ok(Self::KeptDocuments(KeptDocuments::read(limits, reader)?)),
             55 => Ok(Self::Documents(Documents::read(limits, reader)?)),
-            56..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            56 => Ok(Self::PendingDocumentsChange(PendingDocumentsChange::read(limits, reader)?)),
+            57 => Ok(Self::PendingOfferDocuments(PendingOfferDocuments::read(limits, reader)?)),
+            58..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -48684,6 +48804,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Oversized", nodes: Oversized::SHAPE },
     skein_codec::bounds::Declaration { name: "PathSet", nodes: PathSet::SHAPE },
     skein_codec::bounds::Declaration { name: "PatternLast", nodes: PatternLast::SHAPE },
+    skein_codec::bounds::Declaration { name: "PendingDocumentsChange", nodes: PendingDocumentsChange::SHAPE },
+    skein_codec::bounds::Declaration { name: "PendingOfferDocuments", nodes: PendingOfferDocuments::SHAPE },
     skein_codec::bounds::Declaration { name: "PendingRelease", nodes: PendingRelease::SHAPE },
     skein_codec::bounds::Declaration { name: "Permission", nodes: Permission::SHAPE },
     skein_codec::bounds::Declaration { name: "PermissionValue", nodes: PermissionValue::SHAPE },

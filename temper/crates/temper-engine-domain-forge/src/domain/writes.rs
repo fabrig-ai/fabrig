@@ -1,18 +1,12 @@
 //! The connector's own writes, independent of the forge client's kept view
 //! (temper/docs/design/domain/forge/writes.md, sections 1–7).
 use super::{Domain, Limits, Name, Queue, Request, Stored, What, copy_branch, emit, from_client};
-use crate::{CopyPush, CopyWrite, DocumentsChange};
+use crate::{CopyPush, CopyWrite};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_forge_client::{Resource, What as ClientWhat};
 use skein_lib::List;
 use temper_engine_domain_forge_vocabulary::writes::{Full, Operation, Sender, WRITES, WriteState, Writes, Written};
-
-enum PushFacts {
-    None,
-    Copy(Box<CopyWrite>),
-    Documents(Box<DocumentsChange>),
-}
 
 pub(super) mod documents;
 pub(super) mod kept;
@@ -313,11 +307,31 @@ impl Domain {
             Err(words) => return Err(Box::from(words)),
         };
         let operation = Operation::Push { before: expected, after: commit };
-        let facts = match copy {
-            Some(copy) => PushFacts::Copy(copy),
-            None => PushFacts::None,
+        let documents = if let (Some(CopyWrite::Offer { .. }), Sender::Attempt { task, .. }) = (copy.as_deref(), sender)
+        {
+            match self.documents(task) {
+                Some(row) => row.head,
+                None => None,
+            }
+        } else {
+            None
         };
-        let admitted = self.admit_with_head(name, operation, sender, None, facts, out);
+        let admitted = self.admit_with_head(name, operation, sender, None, copy, out);
+        if let (Ok(order), Some(commit)) = (&admitted, documents) {
+            self.pending_offer_documents.insert((name.clone(), *order), commit).expect("one commit per admitted offer");
+            emit(
+                out,
+                Request::Save {
+                    record: Stored::PendingOfferDocuments(crate::PendingOfferDocuments {
+                        name: name.clone(),
+                        order: *order,
+                        commit,
+                    }),
+                    read_afresh: None,
+                    release: None,
+                },
+            );
+        }
         if !self.write_heads.is_empty() {
             super::drain(self, env, out);
         }
@@ -335,7 +349,7 @@ impl Domain {
         sender: Sender,
         out: &mut Queue<Request>,
     ) -> Result<u64, Full> {
-        self.admit_with_head(name, operation, sender, None, PushFacts::None, out)
+        self.admit_with_head(name, operation, sender, None, None, out)
     }
 
     fn admit_with_head(
@@ -344,7 +358,7 @@ impl Domain {
         operation: Operation,
         sender: Sender,
         initial: Option<Commit>,
-        facts: PushFacts,
+        copy: Option<Box<CopyWrite>>,
         out: &mut Queue<Request>,
     ) -> Result<u64, Full> {
         let What::Branch(_) = &name.what else { unreachable!("a write record is keyed by a branch") };
@@ -371,11 +385,6 @@ impl Domain {
         };
         // Another worker admission vouches for the head it read, including
         // when the record has no settled link to that worker's first lease.
-        let (copy, documents) = match facts {
-            PushFacts::None => (None, None),
-            PushFacts::Copy(copy) => (Some(copy), None),
-            PushFacts::Documents(documents) => (None, Some(documents)),
-        };
         let mut leased = false;
         let mut facts = List::uncapped();
         if !documents_ref
@@ -389,7 +398,7 @@ impl Domain {
                     prior.state = WriteState::Confirmed;
                     leased = true;
                     if let Some(fact) = prior.copy.take() {
-                        facts.push((after, *fact)).expect("one fact per settled write");
+                        facts.push((prior.order, after, *fact)).expect("one fact per settled write");
                     }
                 }
             }
@@ -417,9 +426,7 @@ impl Domain {
                 entries.push(entry).expect("counted kept writes");
             }
         }
-        entries
-            .push(Written { order, sender, state: WriteState::Admitted, operation, copy, documents })
-            .expect("room checked");
+        entries.push(Written { order, sender, state: WriteState::Admitted, operation, copy }).expect("room checked");
         row.entries = entries.into_boxed();
         row.next = next;
         save_changed(row, previous, &mut self.write_heads, out);
@@ -431,6 +438,22 @@ impl Domain {
         }
         Ok(order)
     }
+}
+
+pub(super) fn take_offer_documents(
+    d: &mut Domain,
+    name: &Name,
+    order: u64,
+    out: &mut Queue<Request>,
+) -> Option<Commit> {
+    if d.pending_offer_documents.is_empty() {
+        return None;
+    }
+    let name = name.clone();
+    let key = (name, order);
+    let commit = d.pending_offer_documents.remove(&key)?;
+    emit(out, Request::Erase { key: crate::Key::PendingOfferDocuments { name: key.0, order } });
+    Some(commit)
 }
 
 /// A full record's bounded hold words, oldest senders first.
@@ -588,7 +611,7 @@ impl Domain {
                         if let Some(fact) = entry.copy.take()
                             && let Operation::Push { after, .. } = entry.operation
                         {
-                            facts.push((after, *fact)).expect("one fact per settled write");
+                            facts.push((entry.order, after, *fact)).expect("one fact per settled write");
                         }
                     }
                 }

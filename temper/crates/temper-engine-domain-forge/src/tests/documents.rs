@@ -163,7 +163,15 @@ fn landed(w: &World, commit: Commit) {
 fn restart(w: &mut World, out: &Queue<Request>) {
     let mut rows = skein_lib::List::with_capacity(out.len());
     for request in out {
-        if let Request::Save { record: record @ (Stored::Writes(_) | Stored::Documents(_)), .. } = request {
+        if let Request::Save {
+            record:
+                record @ (Stored::Writes(_)
+                | Stored::Documents(_)
+                | Stored::PendingDocumentsChange(_)
+                | Stored::Subscription(_)),
+            ..
+        } = request
+        {
             rows.push(record.clone()).unwrap();
         }
     }
@@ -349,28 +357,68 @@ fn a_final_documents_save_reports_the_failure_and_keeps_the_head() {
 }
 
 #[test]
-fn a_correction_confirmed_by_readback_is_published_once_to_its_readers() {
+fn a_pending_correction_survives_restart_and_is_consumed_by_readback() {
     const READER: u64 = 9;
-    let mut w = world();
-    let first = first_save(&mut w);
-    let subscription = Subscriber {
-        task: READER,
-        number: 1,
-        topic: Topic::Documents { goal: WORK },
-        own_change: None,
-        goal_tasks: None,
-        paths: Box::new([]),
-    };
-    w.event(Event::Subscribe { subscription });
-    let second = w.advance(DRAFT, b"a correction");
-    admit(&mut w, Some(first), second);
-    push_ref(&mut w, second, Some(first));
-    let mut out = Queue::uncapped();
-    tell(&mut w, CopyLanding::Failed, &mut out);
-    w.take(out);
-    assert_eq!(w.corrections, []);
-    w.tick(Duration::ZERO);
-    read_back(&mut w, Some(second), second);
-    landed(&w, second);
-    assert_eq!(w.corrections, [(READER, first, second)]);
+    for confirmed in [true, false] {
+        let mut w = world();
+        let first = first_save(&mut w);
+        let subscription = Subscriber {
+            task: READER,
+            number: 1,
+            topic: Topic::Documents { goal: WORK },
+            own_change: None,
+            goal_tasks: None,
+            paths: Box::new([]),
+        };
+        let second = w.advance(DRAFT, b"a correction");
+        let change = DocumentsChange {
+            patch: b"--- a/draft.md\n+++ b/draft.md\n@@ -1 +1 @@\n-first save\n+a correction\n".as_slice().into(),
+            files: Box::new([EditedDocument { name: DRAFT.into(), edit: DocumentEdit::Changed }]),
+            cut: 0,
+        };
+        let mut out = Queue::uncapped();
+        step(&mut w.d, &env(), Event::Subscribe { subscription }, &mut out);
+        w.d.admit_documents_push(&LIMITS, &reference(), Some(first), second, SENDER, change.clone(), &mut out).unwrap();
+        let order = w.d.nearest_write(&reference()).unwrap().order;
+        let key = Key::PendingDocumentsChange { work: WORK, order };
+        let pending = PendingDocumentsChange { work: WORK, order, change: change.clone() };
+        let mut admitted = false;
+        for ask in &out {
+            if let Request::Save { record: Stored::PendingDocumentsChange(row), .. } = ask {
+                assert_eq!(*row, pending);
+                assert!(!admitted, "only one pending row per correction");
+                admitted = true;
+            }
+        }
+        assert!(admitted, "the decision records the pending correction");
+        if confirmed {
+            push_ref(&mut w, second, Some(first));
+        }
+        tell(&mut w, CopyLanding::Failed, &mut out);
+        for ask in &out {
+            assert!(!matches!(ask, Request::News { .. } | Request::Erase { .. }));
+        }
+        restart(&mut w, &out);
+        assert_eq!(w.corrections, []);
+        assert!(!w.erased.contains(&key));
+        if confirmed {
+            read_back(&mut w, Some(second), second);
+            landed(&w, second);
+            assert_eq!(w.corrections, [(READER, first, second, Box::new(change))]);
+        } else {
+            read_back(&mut w, Some(first), second);
+            assert_eq!(w.d.documents(WORK).unwrap().head, Some(first));
+            assert_eq!(w.d.nearest_write(&reference()).unwrap().state, WriteState::Refused);
+            assert_eq!(w.corrections, []);
+        }
+        let mut erased = false;
+        for removed in &w.erased {
+            if *removed == key {
+                assert!(!erased, "one erasure per pending correction");
+                erased = true;
+            }
+        }
+        assert!(erased, "the decision consumes the pending correction");
+        repeated(&mut w, CopyLanding::Failed);
+    }
 }

@@ -696,6 +696,8 @@ fn opening_value(
         | forge::Stored::HistoryChange(_)
         | forge::Stored::HistoryLanding(_)
         | forge::Stored::HistoryLast(_)
+        | forge::Stored::PendingDocumentsChange(_)
+        | forge::Stored::PendingOfferDocuments(_)
         | forge::Stored::Writes(_) => return Err(()),
     };
     Ok(match row.edit {

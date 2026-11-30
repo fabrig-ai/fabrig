@@ -291,17 +291,8 @@ pub struct CopyTurn {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CopyWrite {
-    Offer {
-        base: Commit,
-        documents: Option<Commit>,
-        facts: OfferFacts,
-        repairs: Option<CopyRepair>,
-        exit: Option<OfferExit>,
-    },
-    Rewind {
-        from: Commit,
-        onto: Commit,
-    },
+    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair>, exit: Option<OfferExit> },
+    Rewind { from: Commit, onto: Commit },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]

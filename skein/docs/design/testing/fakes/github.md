@@ -18,6 +18,7 @@ faults; the service and the hosted peer each have an allocator binary.
 
 ### 1.1 What it serves
 
+- **Full ref reads** serve the singular `git/ref/{name}` route by exact name.
 - **REST at the pin.** Every route of ../../forge/github-operations.md, section 1, and ../../forge/github-app.md, section 1, and ../../forge/github.md, section 9, and ../../forge/github-app.md, section 2
   , at github.com's paths, with no prefix. A request without
   `X-GitHub-Api-Version: 2026-03-10`, or without `User-Agent`, is

@@ -338,7 +338,9 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
             repositories.push(value.repository).expect("uncapped");
             RecordKind::Change
         }
-        Stored::Writes(_)
+        Stored::PendingDocumentsChange(_)
+        | Stored::PendingOfferDocuments(_)
+        | Stored::Writes(_)
         | Stored::LimitHold(_)
         | Stored::Copy(_)
         | Stored::Names { .. }

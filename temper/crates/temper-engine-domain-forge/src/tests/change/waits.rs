@@ -114,7 +114,6 @@ fn a_silent_reset_holds_at_its_original_read_bound_after_restart() {
         entries: Box::new([
             Written {
                 copy: None,
-                documents: None,
                 order: 1,
                 operation: writes::Operation::Push { before: None, after: OLD },
                 sender: Sender::Attempt { task: CHANGE, attempt: 1 },
@@ -122,7 +121,6 @@ fn a_silent_reset_holds_at_its_original_read_bound_after_restart() {
             },
             Written {
                 copy: None,
-                documents: None,
                 order: 2,
                 operation: writes::Operation::Push { before: Some(OLD), after: HEAD },
                 sender: Sender::Attempt { task: CHANGE, attempt: 2 },

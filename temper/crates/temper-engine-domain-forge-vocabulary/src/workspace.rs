@@ -87,7 +87,7 @@ pub struct ForgeWorkspace {
     /// The project's hook ceiling, from the settings built at restore.
     pub hook_timeout_max_seconds: u32,
     pub repositories: Box<[ForgeRepository]>,
-    pub documents: Option<DocumentsItem>,
+    pub documents: Option<Box<DocumentsItem>>,
 }
 
 impl Default for ForgeWorkspace {

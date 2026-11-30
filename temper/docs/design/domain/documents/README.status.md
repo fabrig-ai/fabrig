@@ -9,3 +9,4 @@
 - **Not yet:** 4: the ask telling a documents push's end, on the worker's wire [in flight: change 25927].
 - **Not yet:** 4, 9: a documents push told failed, or lost with its attempt, settled by a read of the ref's tip [in flight: change 25931].
 - **Not yet:** 9: the fakes' refs outside `refs/heads/`, the engine dropping a push event for one, and the live stories on both forges [in flight: change 25876].
+- **Design lags:** 4: a run ending with an accepted landed finish, or whose agent never started, isn't saved as it ends: jig's hosted run asks no step 7 save on those exits (`jig/crates/jig-domain-host/src/hosted.rs`), so edits after its last delivery stay on that worker.

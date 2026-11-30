@@ -100,14 +100,27 @@ fn a_close_job_wait_survives_a_cold_restart() {
     let short = JobBound { deadline: SHORT_DEADLINE, ..close_bound() };
     let Close { mut world, goal, change, job } = closing(Box::new([short]));
     let issue_writes = world.issue_write_times.len();
+    let first_write = world.writes.len();
     let before = refused_close_wait(&mut world, job);
-    // The close change's projection is durable by the time the job's wait is observed.
     assert_eq!(world.issue_write_times.len(), issue_writes + 1, "only the goal's issue projection is written");
-    // The waiting job also changes the goal's plan. Settle its throttled edit before the restart cut.
+    // The faster close path includes the waiting job in the close change's throttled body edit.
+    let Some(Record::Forge { row, .. }) = world.store.rows.get(&Key::Forge(forge_top::Key::Issue(goal))) else {
+        panic!("the goal's issue");
+    };
+    let forge_top::Stored::Issue(issue) = row.as_ref() else { panic!("the goal's issue record") };
+    let number = issue.number.expect("published issue");
+    let plan = format!("- [ ] Settle goal {goal}'s status. (active)\n- [ ]  (active)\n");
+    assert!(
+        world.writes[first_write..].iter().any(|write| {
+            matches!(write, skein_forge::api::Write::Edit { number: target, body: Some(body), .. }
+            if *target == number && body.ends_with(plan.as_bytes()))
+        }),
+        "the issue edit includes the close change and its waiting job before restart"
+    );
+    let at_cut = world.issue_write_times.len();
     world.jump(world.env.limits.forge.issue_policy.interval);
     assert_eq!(refused_close_wait(&mut world, job), before);
-    assert_eq!(world.issue_write_times.len(), issue_writes + 2, "the job's plan edit is written before restart");
-    let at_cut = world.issue_write_times.len();
+    assert_eq!(world.issue_write_times.len(), at_cut, "the coalesced edit needs no later write");
     let snapshot = temper_engine_domain_world::oracle::Snapshot::new(&waiting_rows(&world, job), world.env.wall);
 
     world.restart_same();

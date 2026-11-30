@@ -1515,7 +1515,10 @@ pub(crate) fn run_workspace(
     Some(RunWorkspace {
         size: u32::try_from(workspace_bytes).ok()?,
         workspace: ForgeWorkspace {
-            documents,
+            documents: match documents {
+                Some(item) => Some(Box::new(item)),
+                None => None,
+            },
             rerun: rerun_bound(domain, context.project),
             hook_timeout_max_seconds: hook_timeout_max_seconds(domain, context.project),
             repositories: repositories.into_boxed(),

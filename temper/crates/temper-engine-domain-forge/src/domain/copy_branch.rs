@@ -507,16 +507,7 @@ pub(super) fn admission(
             Some(CopyDue::Repair { change, head }) => Some(CopyRepair { change, head }),
             Some(CopyDue::Replay { .. }) | None => None,
         };
-        Ok(Some(Box::new(CopyWrite::Offer {
-            base: checked_base(d, row, sender),
-            documents: match d.documents(holder) {
-                Some(row) => row.head,
-                None => None,
-            },
-            facts,
-            repairs,
-            exit: push.exit,
-        })))
+        Ok(Some(Box::new(CopyWrite::Offer { base: checked_base(d, row, sender), facts, repairs, exit: push.exit })))
     } else if push.offer.is_some() {
         Err(b"a checked delivery's offer facts belong to the offer ref")
     } else if push.rewind {
@@ -568,7 +559,17 @@ fn leased(d: &Domain, name: &Name, sender: Sender, expected: Option<Commit>) -> 
 }
 
 /// Project only settled writes onto the copy record. A pending offer is consumed once.
-pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrite)]>, out: &mut Queue<Request>) {
+pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, CopyWrite)]>, out: &mut Queue<Request>) {
+    // Settle the side row even if the copy was released before readback.
+    let mut settled = List::with_capacity(u32::try_from(facts.len()).expect("bounded writes"));
+    for (order, commit, fact) in facts {
+        let documents = if let CopyWrite::Offer { .. } = &fact {
+            super::writes::take_offer_documents(d, name, order, out)
+        } else {
+            None
+        };
+        settled.push((commit, fact, documents)).expect("at most one payload per fact");
+    }
     if d.copies.is_empty() {
         return;
     }
@@ -583,13 +584,13 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
         row.offer_head = tip;
     } else {
         row.copy_head = tip;
-        if changed && facts.is_empty() {
+        if changed && settled.is_empty() {
             count_saved(row, tip);
         }
     }
-    for (commit, fact) in facts {
+    for (commit, fact, documents) in settled.into_boxed() {
         match fact {
-            CopyWrite::Offer { base, documents, facts, repairs, exit } => {
+            CopyWrite::Offer { base, facts, repairs, exit } => {
                 // Only the latest offer is retained; replacing it supersedes its number.
                 if let Some(offer) = &row.offer
                     && offer.commit == commit

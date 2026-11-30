@@ -88,7 +88,6 @@ fn link_converts_expected_heads_and_preserves_holds_once() {
         next: 2,
         entries: Box::new([Written {
             copy: None,
-            documents: None,
             order: 1,
             operation: Operation::Writer { before: Some(PUSHED) },
             sender: DESIGNER,

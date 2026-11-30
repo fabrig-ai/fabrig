@@ -340,6 +340,9 @@ pub struct Domain {
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
     pub(crate) documents: Map<u64, crate::Documents>,
+    // One payload per unsettled correction, bounded by the ledger's admission.
+    pending_documents_changes: Map<(u64, u64), crate::DocumentsChange>,
+    pending_offer_documents: Map<(Name, u64), skein_forge::api::Commit>,
     copy_idle_at: Option<skein_lib::Wall>,
     copy_idle_candidates: Queue<u64>,
     pub(crate) subscriptions: Map<(u64, Topic), Subscriber>,
@@ -1211,6 +1214,8 @@ impl Domain {
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
             documents: Map::with_capacity(l.tasks),
+            pending_documents_changes: Map::uncapped(),
+            pending_offer_documents: Map::uncapped(),
             copy_idle_at: None,
             copy_idle_candidates: Queue::uncapped(),
             subscriptions: Map::with_capacity(l.subscriptions),
@@ -7248,6 +7253,15 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
     let mut reviewed = false;
     for _ in 0_u32..16 {
         if !reviewed && reads_approvals(&row) && !d.panel_approvals(&row).is_empty() {
+            // The root judges a merge against the reviews from this step.
+            // An update does not have that fence: wait for the review judgement
+            // before taking a turn that would replace the head under review.
+            if facts.contains_base == change::Status::Failed
+                && let change::State::Queued { head, .. } = row.change.state
+            {
+                let heard_head = if let Some(kept) = d.review_facts.get(&row.task) { kept.head } else { None };
+                facts.first &= heard_head == Some(head);
+            }
             emit(
                 out,
                 Request::Reviewed {
@@ -11642,6 +11656,14 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         Stored::KeptDocuments(row) => d.goal_plans.restore(row),
         Stored::Documents(row) => {
             d.documents.insert(row.work, row).expect("bounded documents on restore");
+        }
+        Stored::PendingOfferDocuments(row) => {
+            d.pending_offer_documents.insert((row.name, row.order), row.commit).expect("one commit per admitted offer");
+        }
+        Stored::PendingDocumentsChange(row) => {
+            d.pending_documents_changes
+                .insert((row.work, row.order), row.change)
+                .expect("one change per admitted write");
         }
         Stored::DotTemperRevision(row) => {
             d.temper_revisions.rows.insert(row.project, row).expect("restored revision room checked");

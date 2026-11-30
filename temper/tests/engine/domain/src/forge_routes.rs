@@ -4924,6 +4924,24 @@ impl World {
         panic!("copy read did not finish");
     }
 
+    /// The task details join through the same authenticated route as ctl.
+    pub fn party_task_details(&mut self, project: u32, task: u64) -> engine::ForgeReadAnswer {
+        const REPLY: ReplyTo = ReplyTo::new(Token::new(0x4e33));
+        self.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+            reply: REPLY,
+            sign_in: self.signed_in.expect("reader session"),
+            scope: people::ApplicationScope::Project(project),
+            query: engine::ForgeRead::Documents { task, query: engine::DocumentsRead::TaskDetails },
+        }));
+        for _ in 0..STEPS {
+            if let Some(index) = self.documents_reads.iter().position(|(found, _)| *found == REPLY) {
+                return self.documents_reads.remove(index).1;
+            }
+            self.tick();
+        }
+        panic!("task details read did not finish");
+    }
+
     /// Inspect the transport evidence under the same party read caps, also for live tasks.
     #[must_use]
     pub fn party_load(

@@ -22,6 +22,7 @@ and what the two layers share (`github.md`, section 3), and holds no clock of it
   secrets to user numbers; `users`, numbers to logins; each repository's
   `id`, full name and protected branch; `max_response_items`,
   `default_paging_num` and `faults`.
+- **Full ref reads** serve `git/refs/{name}` as a list; the client keeps only the row with the exact name.
 - **Routes.** Outside the setup's, each route is one domain call: decoded by
   the server side of `skein-forge` (../../forge/forgejo-operations.md, section 1), translated to a
   `Read` or `Write`, and its answer encoded as Forgejo encodes it. A write

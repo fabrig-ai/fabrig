@@ -395,6 +395,8 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::DotTemperRevision(row) => Key::DotTemperRevision { project: row.project },
         Stored::KeptDocuments(row) => Key::KeptDocuments { work: row.work },
         Stored::Documents(row) => Key::Documents { work: row.work },
+        Stored::PendingDocumentsChange(row) => Key::PendingDocumentsChange { work: row.work, order: row.order },
+        Stored::PendingOfferDocuments(row) => Key::PendingOfferDocuments { name: row.name.clone(), order: row.order },
         Stored::PersonBrief(row) => Key::PersonBrief { party: row.party, project: row.project },
         Stored::Device(row) => Key::Device { party: row.party, number: row.number },
         Stored::LandedDraft(row) => Key::LandedDraft { repository: row.repository, path: row.path.clone() },
@@ -911,18 +913,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 skein_lib::len_u64(row.entries.len()).checked_mul(u64::try_from(size_of::<Written>()).ok()?)?,
             )?;
             for entry in &row.entries {
-                if let Some(change) = &entry.documents {
-                    held = held
-                        .checked_add(u64::try_from(size_of::<DocumentsChange>()).ok()?)?
-                        .checked_add(bytes(&change.patch))?
-                        .checked_add(
-                            skein_lib::len_u64(change.files.len())
-                                .checked_mul(u64::try_from(size_of::<EditedDocument>()).ok()?)?,
-                        )?;
-                    for file in &change.files {
-                        held = held.checked_add(bytes(&file.name))?;
-                    }
-                }
                 held = match &entry.operation {
                     Op::Open { base, .. } => held.checked_add(bytes(base))?,
                     Op::Retarget { from, to, .. } => held.checked_add(bytes(from))?.checked_add(bytes(to))?,
@@ -937,6 +927,17 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     | Op::Writer { .. }
                     | Op::Compare { .. } => held,
                 };
+            }
+            Some(held)
+        }
+        Stored::PendingOfferDocuments(row) => name(&row.name),
+        Stored::PendingDocumentsChange(row) => {
+            let change = &row.change;
+            let mut held = bytes(&change.patch).checked_add(
+                skein_lib::len_u64(change.files.len()).checked_mul(u64::try_from(size_of::<EditedDocument>()).ok()?)?,
+            )?;
+            for file in &change.files {
+                held = held.checked_add(bytes(&file.name))?;
             }
             Some(held)
         }

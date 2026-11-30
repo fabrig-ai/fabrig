@@ -592,9 +592,13 @@ fn an_asked_change_deciding_no_write_returns_its_reservation() {
 fn making(d: &mut Domain, task: u64) {
     let branch = format!("temper/{task}/g{task}");
     outputs(d, Event::Hold { entry: 30, task, resource: goal_branch::name(branch.as_bytes()), from: None });
-    fixtures::answer_next(d, Err(Error::Missing));
-    fixtures::answer_next(d, Ok(Answer::Commit(fixtures::BASE)));
-    let waited = fixtures::answer_next(d, Err(Error::Missing));
+    let (target_call, target) = fixtures::next_call(d);
+    assert_eq!(target, Op::Read(Read::Branch { branch: branch.into_bytes().into_boxed_slice() }));
+    fixtures::answer(d, target_call, Err(Error::Missing));
+    let (base_call, base) = fixtures::next_call(d);
+    assert_eq!(base, Op::Read(Read::Branch { branch: b"main".as_slice().into() }));
+    // A new goal uses documents: there is no .goal/ probe before it waits for room.
+    let waited = fixtures::answer(d, base_call, Ok(Answer::Commit(fixtures::BASE)));
     assert_eq!(entries(&waited).len(), 0);
 }
 

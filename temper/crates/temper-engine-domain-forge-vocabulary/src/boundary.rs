@@ -2177,6 +2177,22 @@ pub struct Documents {
     pub saved: Option<crate::CopySave>,
 }
 
+/// The edits waiting on one admitted documents correction (temper/docs/design/domain/documents/README.md, 5).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PendingDocumentsChange {
+    pub work: u64,
+    pub order: u64,
+    pub change: crate::DocumentsChange,
+}
+
+/// The documents commit fixed at an offer's admission (temper/docs/design/domain/copies/offers.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PendingOfferDocuments {
+    pub name: Name,
+    pub order: u64,
+    pub commit: skein_forge::api::Commit,
+}
+
 /// The snapshot of a work's documents (temper/docs/design/domain/forge/goal-plan.md, 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct KeptDocuments {
@@ -2304,6 +2320,8 @@ pub enum Stored {
     DotTemperRevision(DotTemperRevision),
     KeptDocuments(KeptDocuments),
     Documents(Documents),
+    PendingDocumentsChange(PendingDocumentsChange),
+    PendingOfferDocuments(PendingOfferDocuments),
     PersonBrief(crate::PersonBrief),
     Looked(crate::Looked),
     Away(crate::Away),
@@ -2422,6 +2440,8 @@ pub enum Key {
     Copy(u64),
     KeptDocuments { work: u64 },
     Documents { work: u64 },
+    PendingDocumentsChange { work: u64, order: u64 },
+    PendingOfferDocuments { name: Name, order: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },

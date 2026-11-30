@@ -357,6 +357,8 @@ fn plan_forge_section(
     plan: &mut List<parts::Section>,
 ) -> Token {
     let kind = forge_kind_number(&forge_brief_kind(source));
+    // A chat's documents guide must not displace the brief it needs to work.
+    let required = if let forge::BriefSource::Documents { head, .. } = source { head.is_some() } else { true };
     let token = bind(domain, task, kind, true);
     domain.work.push(Work::Forge(forge::Event::PlanBrief { section: token, source, partner }));
     plan.push(parts::Section {
@@ -366,7 +368,7 @@ fn plan_forge_section(
         size: 0,
         limit,
         priority,
-        required: true,
+        required,
         document: None,
     })
     .expect("one section per planned source");

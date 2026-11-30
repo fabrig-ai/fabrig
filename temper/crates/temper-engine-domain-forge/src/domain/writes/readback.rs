@@ -591,6 +591,7 @@ pub(super) fn settle(
     let Some(row) = d.writes.get_mut(name) else { return };
     let previous = row.head;
     let mut facts = List::uncapped();
+    let mut refused_offer = false;
     for entry in &mut row.entries {
         if entry.order != order || !entry.state.unsettled() {
             continue;
@@ -600,7 +601,7 @@ pub(super) fn settle(
             if let Some(fact) = entry.copy.take()
                 && let Operation::Push { after, .. } = entry.operation
             {
-                facts.push((after, *fact)).expect("one fact per settled write");
+                facts.push((entry.order, after, *fact)).expect("one fact per settled write");
             }
             match &mut entry.operation {
                 Operation::Update { after, .. } | Operation::MergedInto { after, .. } => {
@@ -623,6 +624,8 @@ pub(super) fn settle(
                 | Operation::Retarget { .. }
                 | Operation::Compare { .. } => {}
             }
+        } else if let Some(crate::CopyWrite::Offer { .. }) = entry.copy.as_deref() {
+            refused_offer = true;
         }
         break;
     }
@@ -634,6 +637,8 @@ pub(super) fn settle(
     save_changed(row, previous, &mut d.write_heads, out);
     if state == WriteState::Confirmed {
         super::copy_branch::settled(d, name, facts.into_boxed(), out);
+    } else if refused_offer {
+        super::take_offer_documents(d, name, order, out);
     }
     forget(d, name, order);
     if !d.heads.contains_key(name) && !d.holds.contains_key(name) {

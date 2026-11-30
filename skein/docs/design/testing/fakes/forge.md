@@ -74,6 +74,7 @@ its own types, close to ../../forge/vocabulary.md, section 1; the layers above t
 - **It refuses what Forgejo refuses:** too little permission, an undefined
   label, an empty title, a stale head on merge, a merge its base's
   protection does not allow. It keeps what Forgejo keeps and no more.
+- **`Read::Ref { name }`** reads the tip from the branch map for `refs/heads/` or the full-ref map otherwise, returning `Missing` for no match without changing the image.
 - **Listings are Forgejo's:** items updated at or after a time, at the
   forge's resolution, least recently updated first, paged by number. A page
   is read from the order as it stands when its call arrives, so an item

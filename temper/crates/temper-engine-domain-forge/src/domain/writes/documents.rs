@@ -1,7 +1,10 @@
 //! Admission and settlement of a work's full documents ref
 //! (temper/docs/design/domain/documents/README.md, 4).
-use super::{Domain, Limits, Name, Operation, PushFacts, Request, Sender, Stored, What, WriteState, Written, save};
-use crate::{Class, CopyLanding, CopyPushReason, CopySave, Documents, DocumentsChange, Key, News, Topic, commit_text};
+use super::{Domain, Limits, Name, Operation, Request, Sender, Stored, What, WriteState, Written, save};
+use crate::{
+    Class, CopyLanding, CopyPushReason, CopySave, Documents, DocumentsChange, Key, News, PendingDocumentsChange, Topic,
+    commit_text,
+};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_lib::{Decimal, List, Queue, Wall, bytes};
@@ -68,10 +71,20 @@ impl Domain {
             return Err(b"the commit is already the documents' head".as_slice().into());
         }
         let operation = Operation::Push { before: expected, after: commit };
-        match self.admit_with_head(name, operation, sender, head, PushFacts::Documents(Box::new(change)), out) {
-            Ok(_) => Ok(()),
-            Err(_) => Err(super::room_account(self, limits, name)),
+        let Ok(order) = self.admit_with_head(name, operation, sender, head, None, out) else {
+            return Err(super::room_account(self, limits, name));
+        };
+        if expected.is_some() {
+            self.pending_documents_changes
+                .insert((task, order), change.clone())
+                .expect("one change per admitted write");
+            out.push(Request::Save {
+                record: Stored::PendingDocumentsChange(PendingDocumentsChange { work: task, order, change }),
+                read_afresh: None,
+                release: None,
+            });
         }
+        Ok(())
     }
 
     /// This attempt must tell how its most recent admission ended before asking another push.
@@ -159,13 +172,9 @@ impl Domain {
             return Err(b"there is no room for the work's documents record");
         }
         let row = self.writes.get_mut(name).expect("told write record");
-        let mut change = None;
         for entry in &mut row.entries {
             if entry.order == order {
                 entry.state = state;
-                if !state.unsettled() {
-                    change = entry.documents.take();
-                }
                 break;
             }
         }
@@ -173,8 +182,8 @@ impl Domain {
             row.head = Some(commit);
         }
         save(row, out);
-        if let (Some(before), Some(after), Some(change)) = (before, head, change) {
-            corrected(self, task, before, after, change, out);
+        if !state.unsettled() {
+            settle_change(self, task, order, before, head, out);
         }
         if state == WriteState::Sent {
             super::readback::finished(self, name, order, false);
@@ -217,16 +226,21 @@ impl Domain {
     }
 }
 
-/// Publish only a new confirmed head. The first save cannot have readers yet.
-fn corrected(
-    d: &Domain,
+/// Consume the pending payload even on refusal; publish only a new confirmed head.
+fn settle_change(
+    d: &mut Domain,
     goal: u64,
-    before: Commit,
-    after: Commit,
-    change: Box<DocumentsChange>,
+    order: u64,
+    before: Option<Commit>,
+    after: Option<Commit>,
     out: &mut Queue<Request>,
 ) {
-    if before != after {
+    let Some(change) = d.pending_documents_changes.remove(&(goal, order)) else { return };
+    out.push(Request::Erase { key: Key::PendingDocumentsChange { work: goal, order } });
+    if let (Some(before), Some(after)) = (before, after)
+        && before != after
+    {
+        let change = Box::new(change);
         super::super::publish(d, Topic::Documents { goal }, News::Documents { before, after, change }, out);
     }
 }
@@ -255,12 +269,10 @@ pub(super) fn settle_readback(
         None
     };
     let row = d.writes.get_mut(name).expect("documents readback found its record");
-    let mut change = None;
     for entry in &mut row.entries {
         if entry.order == order {
             // Keep the end for the attempt's repeated ask, as for a told end.
             entry.state = state;
-            change = entry.documents.take();
             break;
         }
     }
@@ -268,9 +280,7 @@ pub(super) fn settle_readback(
         row.head = Some(head);
     }
     save(row, out);
-    if let (Some(before), Some(after), Some(change)) = (before, head, change) {
-        corrected(d, task, before, after, change, out);
-    }
+    settle_change(d, task, order, before, head, out);
     true
 }
 

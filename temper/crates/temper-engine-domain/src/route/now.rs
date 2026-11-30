@@ -167,9 +167,13 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
             let document_brief = if let Some(item) = &workspace.workspace.documents {
                 Some((
                     forge_route::documents::directory_index(&workspace.workspace.repositories),
-                    match item.start {
-                        Some(commit) => Some(forge::BriefCommit(commit)),
-                        None => None,
+                    if item.writable {
+                        None
+                    } else {
+                        match item.start {
+                            Some(commit) => Some(forge::BriefCommit(commit)),
+                            None => None,
+                        }
                     },
                 ))
             } else {

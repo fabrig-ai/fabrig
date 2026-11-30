@@ -383,6 +383,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         forge::Key::Hold(name)
         | forge::Key::BranchHead(name)
         | forge::Key::PullState(name)
+        | forge::Key::PendingOfferDocuments { name, .. }
         | forge::Key::Writes(name) => name_is(name, repository),
         forge::Key::Subscription { topic, .. } => topic_is(topic, repository),
         forge::Key::Client(key) => client_key_is(key, repository),
@@ -415,6 +416,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::DotTemperRevision { .. }
         | forge::Key::KeptDocuments { .. }
         | forge::Key::Documents { .. }
+        | forge::Key::PendingDocumentsChange { .. }
         | forge::Key::Looked { .. }
         | forge::Key::Away { .. }
         | forge::Key::Decided { .. }
@@ -477,6 +479,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         forge::Stored::Names { resources, .. } => resources.iter().any(|name| name_is(name, repository)),
         forge::Stored::Subscription(row) => topic_is(&row.topic, repository),
         forge::Stored::BranchHead(row) => name_is(&row.name, repository),
+        forge::Stored::PendingOfferDocuments(row) => name_is(&row.name, repository),
         forge::Stored::Writes(row) => name_is(&row.name, repository),
         forge::Stored::PullState(row) => name_is(&row.name, repository),
         forge::Stored::Ci(row) => row.repository == repository,
@@ -561,6 +564,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::ProjectFacts(_)
         | forge::Stored::DotTemperRevision(_)
         | forge::Stored::KeptDocuments(_)
+        | forge::Stored::PendingDocumentsChange(_)
         | forge::Stored::Looked(_)
         | forge::Stored::Away(_)
         | forge::Stored::Decided(_)

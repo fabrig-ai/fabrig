@@ -120,6 +120,13 @@ pub enum SetupEnd {
 /// store answers are always taken (jig's `domain/root.md`, 3).
 /// The input union, with one variant for each typed peer.
 #[derive(Hash, Debug)]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(
+        clippy::large_enum_variant,
+        reason = "worker inputs carry decoded calls inline; released workspaces need not pad the union"
+    )
+)]
 pub enum Event {
     /// Take the checked at-once raises supplied by the service's environment.
     LimitsRaised,

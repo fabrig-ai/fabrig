@@ -822,7 +822,7 @@ fn a_first_attempt_saves_writable_documents_without_enabling_repository_saves() 
         run.run.policy.resume = resume;
         if let Some(writable) = documents {
             let item = &run.workspace.repositories[0];
-            run.workspace.documents = Some(temper_engine_domain::DocumentsItem {
+            run.workspace.documents = Some(Box::new(temper_engine_domain::DocumentsItem {
                 tag: item.tag,
                 provider: item.provider,
                 identity: item.identity,
@@ -832,7 +832,7 @@ fn a_first_attempt_saves_writable_documents_without_enabling_repository_saves() 
                 reference: b"refs/temper/temper/7/d7".as_slice().into(),
                 start: Some([6; 32]),
                 writable,
-            });
+            }));
         }
         let jig_protocol_engine_workers::Event::Down { down: host::LinkDown::Assign { assignment }, parts, .. } =
             crate::assignment::down(

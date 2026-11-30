@@ -444,7 +444,7 @@ fn documents_assignment_reaches_the_worker_with_every_member() {
         let home = fixtures::repository(7, b"acme", b"shop");
         let mut run = fixtures::assignment_with(home.clone());
         let reference = b"refs/temper/7/d7".as_slice();
-        run.workspace.documents = Some(root::DocumentsItem {
+        run.workspace.documents = Some(Box::new(root::DocumentsItem {
             tag: home.tag,
             name: b"documents-2".as_slice().into(),
             provider: home.provider,
@@ -454,7 +454,7 @@ fn documents_assignment_reaches_the_worker_with_every_member() {
             reference: reference.into(),
             start,
             writable,
-        });
+        }));
         if writable && start.is_none() {
             run.workspace.repositories = Box::new([]);
         }

@@ -426,7 +426,6 @@ mod tests {
                     row.entries.as_ref(),
                     &[forge::Written {
                         copy: None,
-                        documents: None,
                         order: 1,
                         sender: forge::Sender::Attempt { task, attempt: ATTEMPT },
                         state: forge::WriteState::Admitted,
