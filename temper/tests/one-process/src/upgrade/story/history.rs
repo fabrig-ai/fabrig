@@ -73,7 +73,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall) {
                     } else if wire.name.as_ref() == b"temper-host-tools" {
                         let current = u32::from(temper_engine_smith::wire::VERSION);
                         if wire.version != current {
-                            assert_eq!(wire.version, 15, "the kept image's host tools");
+                            assert_eq!(wire.version, 17, "the kept image's host tools");
                             wire.version = current;
                         }
                     }

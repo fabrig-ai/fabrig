@@ -6279,12 +6279,14 @@ dependencies = [
  "jig-client-test-records",
  "skein-codec",
  "skein-codegen",
+ "skein-json",
  "skein-lib",
  "skein-scratch",
  "skein-ui",
  "temper-client-protocol-wire",
  "temper-protocol-reaches",
  "temper-protocol-records",
+ "temper-settings-form",
  "temper-test-env",
 ]
 

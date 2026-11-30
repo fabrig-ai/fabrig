@@ -403,7 +403,7 @@ fn offers_text(offers: &w::Offers, only: Option<&Map<u64, bool>>, out: &mut Text
     }
 }
 
-pub(crate) fn yes_no(value: bool) -> &'static [u8] {
+fn yes_no(value: bool) -> &'static [u8] {
     if value { b"yes" } else { b"no" }
 }
 

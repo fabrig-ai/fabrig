@@ -18,6 +18,7 @@ use alloc::{boxed::Box, collections::BTreeMap};
 use jig_client::{Client, Event, Family, Handle, Readable, Readout, Told, contract as c};
 use skein_lib::{Env, Queue};
 use temper_client_domain_forge::owner::Owner;
+pub(super) use temper_client_domain_forge::readout::commit;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use w::Record;
 
@@ -222,15 +223,4 @@ fn decode_show(bytes: &[u8]) -> Option<w::DocumentsShown> {
     let mut reader = skein_lib::Reader::new(bytes);
     let result = w::DocumentsShowAnswer::decode(&w::CEILINGS, &mut reader).ok()?.result;
     reader.is_empty().then_some(result)
-}
-
-/// Format hashes at their forge width, as used in file links.
-pub(super) fn commit(digest: &[u8; 32]) -> Box<[u8]> {
-    let digits = crate::landing::hex(digest);
-    for &byte in digest.get(20..).expect("the SHA-256 tail") {
-        if byte != 0 {
-            return Box::from(digits.as_slice());
-        }
-    }
-    Box::from(digits.get(..40).expect("SHA-1 digits"))
 }
