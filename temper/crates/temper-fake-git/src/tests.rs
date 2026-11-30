@@ -14,6 +14,7 @@ use temper_worker_protocol_git::{
     invocation::{self, Command, Source},
     output,
 };
+mod copies;
 mod disk;
 mod net;
 use disk::Disk;

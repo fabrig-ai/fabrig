@@ -6,7 +6,9 @@ use skein_fake_checkout::{
     in_git,
 };
 use temper_worker_domain_checkout::git::Commit;
-use temper_worker_protocol_git::invocation::{self, Command, Project, Source};
+use temper_worker_protocol_git::invocation::{self, Command, CopyCommand, Project, Source};
+
+mod hooks;
 
 /// Bytes written to the invocation's pipes and its terminal status.
 #[derive(Debug, PartialEq, Eq)]
@@ -41,7 +43,17 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         git::set_directory(checkout, at, directory);
     }
     match &checked.command {
-        Command::Contents(_) | Command::TreeMerge(_) | Command::Copy(..) => Answer::local_failure(),
+        Command::Contents(_) | Command::TreeMerge(_) => Answer::local_failure(),
+        Command::Copy(
+            command @ (CopyCommand::HookDirectory { .. }
+            | CopyCommand::HookEntries { .. }
+            | CopyCommand::HookLink { .. }),
+        ) => hooks::read(command, checkout, at, transport),
+        Command::Copy(
+            CopyCommand::Quit | CopyCommand::Replay { .. } | CopyCommand::Head | CopyCommand::Abort { .. },
+        ) => {
+            unreachable!("replay is not admitted by fake git")
+        }
         Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
         Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
         Command::Project(step) => project(checkout, at, transport, step, &checked.message),
@@ -208,7 +220,8 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
                 Err(_) => Answer::local_failure(),
             }
         }
-        Command::Clean => {
+        Command::Clean | Command::Copy(CopyCommand::Clean) => {
+            // The fake checkout keeps no ignore rules.
             let index = staged(checkout, at);
             let mut tree = working(checkout, at);
             tree.retain(|name, _| index.contains_key(name));
