@@ -54,7 +54,7 @@ fn declared_failure(executor: Executor, reason: &[u8], bound: u32) -> Harness {
                 task: 12,
                 step,
                 read,
-                decision: ProcedureDecision::new(ProcedureEnd::Result(result)),
+                decision: ProcedureDecision::new(StepEnd::Result(result)),
             })
         }
     };

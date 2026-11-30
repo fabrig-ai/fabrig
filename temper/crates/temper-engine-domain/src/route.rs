@@ -80,6 +80,11 @@ fn party_words_producer(domain: &Domain, task: u64) -> Option<u64> {
     }
 }
 
+fn procedure_step(connector: u16, task: u64, step: u64, code: u32, decision: ProcedureStep) -> Work {
+    use jig_domain_contract::{Connector, Up, procedures};
+    Work::Connector(Connector(connector), Up::Procedures(procedures::Up::Step { task, step, code, decision }))
+}
+
 /// Route one admitted input and its synchronous continuations in one decision.
 /// Admission is `try_step`'s, including public reading's immediate busy answer
 /// (jig/docs/design/domain/root.md, 3).
@@ -206,7 +211,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             None | Some(_) => domain.work.push(Work::Core(core::Event::Period { project, period, budget, next })),
         },
         Event::Party(crate::PartyInput::ProcedureStep { task, step, connector, code, decision }) => {
-            domain.work.push(Work::Core(core::Event::ProcedureStep { task, step, connector, code, decision }));
+            domain.work.push(procedure_step(connector, task, step, code, decision));
         }
         Event::Party(crate::PartyInput::Whose { reply_to, sign_in }) => {
             domain.work.push(Work::People(people::Event::Whose { reply_to, sign_in }));

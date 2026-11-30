@@ -2,7 +2,9 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use super::{Box, Domain, Env, Limits, List, ProcedureStep, StepEnd, Work, append, forge, tasks};
 use forge::follows::{FollowQuestion, FollowRefusal};
-use jig_domain_core::{Dependency, StepCancel, StepMessage};
+use jig_domain_contract::ops::Why;
+use jig_domain_contract::ops::{Batch, Op};
+use jig_domain_core::Dependency;
 use skein_forge::api::Commit;
 mod acts;
 #[derive(Hash, Debug)]
@@ -211,24 +213,19 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunC
             made.push(Made::Question(question.number)).expect("batch mapping");
         }
     }
-    decision.batch = batch.into_boxed();
-    let mut all_cancels = List::uncapped();
-    for cancel in decision.cancels {
-        all_cancels.push(cancel).expect("question cancels");
-    }
-    for cancel in cancels {
-        all_cancels.push(cancel).expect("tail cancels");
-    }
-    decision.cancels = all_cancels.into_boxed();
+    let batch = batch.into_boxed();
+    super::append_ops(&mut decision, cancels);
     let mut cancelled = List::uncapped();
-    for cancel in &decision.cancels {
-        cancelled.push(cancel.task).expect("step cancels");
+    for op in &decision.ops {
+        let Op::Cancel { task, .. } = op else { continue };
+        cancelled.push(*task).expect("step cancels");
     }
-    if let Err(words) =
-        check_batch(domain, env, row.project, tasks::Party::Task(task), &decision.batch, cancelled.as_slice())
-    {
+    if let Err(words) = check_batch(domain, env, row.project, tasks::Party::Task(task), &batch, cancelled.as_slice()) {
         super::holds::hold(domain, task, &words);
         return;
+    }
+    if !batch.is_empty() {
+        super::append_ops(&mut decision, Box::new([Op::Create { batch: Batch::Tasks(batch) }]));
     }
     let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return };
     let mut credits = List::uncapped();
@@ -240,10 +237,10 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunC
         .follow_steps
         .insert((task, step), Pending { row, made: made.into_boxed(), act, asked, more, credits })
         .expect("one pending follow step");
-    domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+    domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
 }
 /// Shared tail planner for start and skip of an ended entry. Keeps every owner's word.
-pub(crate) fn remake_tail(domain: &Domain, row: &mut forge::FollowRow, from: usize, ended: u64) -> Box<[StepCancel]> {
+pub(crate) fn remake_tail(domain: &Domain, row: &mut forge::FollowRow, from: usize, ended: u64) -> Box<[Op]> {
     let mut cancels = List::uncapped();
     for (at, entry) in row.queue.iter_mut().enumerate() {
         if at >= from {
@@ -254,7 +251,7 @@ pub(crate) fn remake_tail(domain: &Domain, row: &mut forge::FollowRow, from: usi
                 append(&mut reason, b"made again after change ");
                 append(&mut reason, &super::decimal(ended));
                 append(&mut reason, b" ended");
-                cancels.push(StepCancel { task, reason: reason.into_boxed(), grace: None }).expect("follow queue");
+                cancels.push(Op::Cancel { task, reason: reason.into_boxed(), grace: None }).expect("follow queue");
             }
             entry.change = None;
             if !matches_owner_hold(&entry.state) {
@@ -453,10 +450,7 @@ fn relay(
     let mut more = false;
     let Some(record) = domain.engine.core().tasks.task(task) else { return (asked.into_boxed(), more) };
     let tasks::Party::Task(owner) = record.requester else { return (asked.into_boxed(), more) };
-    let mut messages = List::with_capacity(env.limits.tasks.batch);
-    for message in core::mem::replace(&mut decision.messages, Box::new([])) {
-        messages.push(message).expect("message room");
-    }
+    let mut messages = List::with_capacity(super::message_room(decision, env.limits.tasks.batch));
     for question in &row.questions {
         if question.relayed.is_some() {
             continue;
@@ -475,9 +469,8 @@ fn relay(
         append(&mut words, b"):\n\n");
         append(&mut words, &question.words);
         messages
-            .push(StepMessage {
-                notice: None,
-                target: owner,
+            .push(Op::Message {
+                task: owner,
                 kind: tasks::MessageKind::Question,
                 words: forge::text::fit(
                     words.as_slice(),
@@ -488,7 +481,7 @@ fn relay(
             .expect("relay room");
         asked.push(question.number).expect("admitted questions");
     }
-    decision.messages = messages.into_boxed();
+    super::append_ops(decision, messages.into_boxed());
     (asked.into_boxed(), more)
 }
 fn person(
@@ -553,7 +546,7 @@ fn answer_questions(domain: &Domain, env: &Env<Limits>, row: &mut forge::FollowR
                     continue;
                 }
                 cancels
-                    .push(StepCancel {
+                    .push(Op::Cancel {
                         task: person,
                         reason: b"its follow change ended".as_slice().into(),
                         grace: None,
@@ -566,9 +559,8 @@ fn answer_questions(domain: &Domain, env: &Env<Limits>, row: &mut forge::FollowR
             && messages.room() > 0
         {
             messages
-                .push(StepMessage {
-                    notice: None,
-                    target: question.change,
+                .push(Op::Message {
+                    task: question.change,
                     kind: tasks::MessageKind::Answer { question: question.number },
                     words: forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), "…".as_bytes()),
                 })
@@ -578,8 +570,8 @@ fn answer_questions(domain: &Domain, env: &Env<Limits>, row: &mut forge::FollowR
         }
     }
     row.questions = kept.into_boxed();
-    decision.messages = messages.into_boxed();
-    decision.cancels = cancels.into_boxed();
+    super::append_ops(decision, messages.into_boxed());
+    super::append_ops(decision, cancels.into_boxed());
 }
 pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, first: Option<u64>) {
     let Some(mut pending) = domain.follow_steps.remove(&(task, step)) else { return };
@@ -651,15 +643,15 @@ pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, first: Option<u64>
     refresh(domain, &mut pending.row);
     domain.work.push(Work::Forge(forge::Event::Follow { row: pending.row }));
 }
-pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &jig_domain_core::StepRefusal) -> bool {
+pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> bool {
     if domain.follow_steps.remove(&(task, step)).is_none() {
         return false;
     }
     let mut words = List::uncapped();
     append(&mut words, b"the follow's step was refused: ");
     match why {
-        jig_domain_core::StepRefusal::Denied { findings, .. } => super::holds::findings(&mut words, findings),
-        jig_domain_core::StepRefusal::Refused(problem) => {
+        Why::Denied { findings, .. } => super::holds::findings(&mut words, findings),
+        Why::Problem(problem) => {
             let reason: &[u8] = if problem.why == tasks::Refusal::Tree {
                 b"lifetime task capacity".as_slice()
             } else if problem.why == tasks::Refusal::Funding {
@@ -677,7 +669,13 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &jig_domai
             };
             append(&mut words, reason);
         }
-        jig_domain_core::StepRefusal::Moved { .. } => append(&mut words, b"a delegate's revision moved"),
+        Why::Moved { .. } => append(&mut words, b"a delegate's revision moved"),
+        Why::Refusal(jig_domain_contract::ops::party::Refusal::NotOffered) => {
+            append(&mut words, b"operation not offered");
+        }
+        Why::Refusal(_) | Why::Note(_) | Why::HoldOwner { .. } | Why::Again { .. } | Why::Unavailable => {
+            append(&mut words, b"step admission failed");
+        }
     }
     super::holds::hold(domain, task, words.as_slice());
     true

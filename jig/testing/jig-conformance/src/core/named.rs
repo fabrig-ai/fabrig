@@ -45,6 +45,23 @@ pub(super) fn run(action: &ops::Op) -> Vec<r::Observed> {
     Vec::new()
 }
 
+pub(in crate::core) fn procedure(ops: &[ops::Op]) -> Vec<r::Observed> {
+    ops.iter()
+        .flat_map(|op| {
+            if let ops::Op::Amend {
+                task,
+                revision,
+                change: ops::Amending::Tasks { amendment, keep_parameters: false },
+            } = op
+            {
+                spec(*task, *revision, run_priority(amendment))
+            } else {
+                Vec::new()
+            }
+        })
+        .collect()
+}
+
 // Priority alone names no specification; it cannot fund a later amendment.
 fn spec(task: u64, revision: u64, priority: bool) -> Vec<r::Observed> {
     if priority { Vec::new() } else { vec![named(task, r::Revision::Spec(revision))] }

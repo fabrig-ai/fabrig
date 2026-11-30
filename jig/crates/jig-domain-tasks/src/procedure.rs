@@ -5,9 +5,7 @@
 //! finish after its delegates, hold, or wait for changed facts.
 #![expect(clippy::result_large_err, reason = "bounded owner refusal carries exact capacity diagnostics inline")]
 use crate::domain::{Domain, make_admitted, publish, record, task_mut};
-use crate::{
-    Active, Closing, Executor, Limits, Party, Phase, ProcedureDecision, ProcedureEnd, Refusal, Request, Stage,
-};
+use crate::{Active, Closing, Executor, Limits, Party, Phase, ProcedureDecision, Refusal, Request, Stage, StepEnd};
 use alloc::boxed::Box;
 use skein_lib::{Env, Queue, ReplyTo};
 
@@ -139,7 +137,7 @@ fn check(
         Ok(released) => released,
         Err(target) => return Err(problem(target, Refusal::Read)),
     };
-    if let ProcedureEnd::Result(result) = &decision.end {
+    if let StepEnd::Result(result) = &decision.end {
         let end = crate::End::Finished { result: result.clone(), cancel_delegates: false };
         if crate::run::ends::kept(domain, number).parks(&end) {
             return Err(domain.waiting_effect_problem(number).expect("kept task names its reason"));
@@ -330,18 +328,18 @@ fn check_words(task: &crate::TaskRecord, limits: &Limits, words: Option<&[u8]>) 
     Ok(())
 }
 
-fn end_step(domain: &mut Domain, env: &Env<Limits>, number: u64, end: ProcedureEnd, out: &mut Queue<Request>) {
+fn end_step(domain: &mut Domain, env: &Env<Limits>, number: u64, end: StepEnd, out: &mut Queue<Request>) {
     match end {
-        ProcedureEnd::Result(result) => {
+        StepEnd::Result(result) => {
             let executor = record(domain, number).expect("procedure task live").executor;
             let ending = crate::failed::ending(result, executor, &env.limits);
             task_mut(domain, number).expect("procedure task live").record.phase =
                 Phase::Closing(Closing { stage: Stage::Delegates, ending });
             publish(domain, env, number, out);
         }
-        ProcedureEnd::Hold(why) => crate::run::hold(domain, env, number, why, out),
-        ProcedureEnd::HoldFrom { why, source } => crate::run::hold_from(domain, env, number, why, Some(source), out),
-        ProcedureEnd::Wait => publish(domain, env, number, out),
+        StepEnd::Hold(why) => crate::run::hold(domain, env, number, why, out),
+        StepEnd::HoldFrom { why, source } => crate::run::hold_from(domain, env, number, why, Some(source), out),
+        StepEnd::Wait => publish(domain, env, number, out),
     }
 }
 
@@ -362,7 +360,7 @@ fn check_shape(limits: &Limits, number: u64, decision: &ProcedureDecision) -> Re
     {
         return Err(problem(number, Refusal::Batch));
     }
-    if let ProcedureEnd::HoldFrom { why, source } = &decision.end
+    if let StepEnd::HoldFrom { why, source } = &decision.end
         && (!crate::boundary::valid_hold(*why)
             || crate::placed::is_placed(*why)
             || !crate::hold_origin::valid(limits, *why, Some(source)))

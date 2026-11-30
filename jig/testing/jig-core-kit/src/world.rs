@@ -549,6 +549,13 @@ impl World {
             self.observer.systems(self.wall, &self.systems)?;
             if consume && let Some(mut event) = self.events.pop_front() {
                 self.start_input(&event);
+                if let root::Event::Engine(engine::In::Connector(
+                    _,
+                    jig::Up::Procedures(jig::procedures::Up::Step { decision, .. }),
+                )) = &event
+                {
+                    self.observer.procedure_step(self.wall, decision)?;
+                }
                 if !matches!(
                     event,
                     root::Event::StartBegin { .. }

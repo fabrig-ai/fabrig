@@ -17,7 +17,7 @@ pub use jig_domain_contract::ops::{
     Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultFollowups, ResultKind, ResultsWake, Spec, Stage,
     SubscriptionKind, SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
 };
-pub use jig_domain_contract::procedures::{ProcedureDecision, ProcedureEnd, ProcedureMessage};
+pub use jig_domain_contract::procedures::{ProcedureDecision, ProcedureMessage, StepEnd};
 pub use jig_domain_contract::resources::{Holding, Name};
 pub use jig_domain_contract::topics::NewsClass;
 use skein_lib::{List, ReplyTo, Wall};

@@ -13,6 +13,7 @@ use forge::change_words::{
 };
 #[cfg(test)]
 use forge::change_words::{REPAIR_PRESERVATION, context_fixed, landing_words, repair_words};
+use jig_domain_contract::ops::Op;
 
 use alloc::boxed::Box;
 use temper_engine_domain_forge_landing as landing;
@@ -38,6 +39,31 @@ pub(crate) use forge::routing::{
 
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
 use temper_engine_domain_translate::{Holdings, change_llm, in_subtree};
+fn create(delegate: jig_domain_core::Delegate) -> Op {
+    Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
+}
+
+fn append_ops(step: &mut ProcedureStep, added: Box<[Op]>) {
+    if added.is_empty() {
+        return;
+    }
+    let mut ops = List::from_boxed(core::mem::replace(&mut step.ops, Box::new([])));
+    ops.raise(ops.len().saturating_add(u32::try_from(added.len()).expect("bounded added operations")));
+    for op in added {
+        ops.push(op).expect("room for the added operations");
+    }
+    step.ops = ops.into_boxed();
+}
+
+fn message_room(step: &ProcedureStep, batch: u32) -> u32 {
+    let mut used = 0_u32;
+    for op in &step.ops {
+        let Op::Message { .. } = op else { continue };
+        used = used.saturating_add(1);
+    }
+    batch.checked_sub(used).expect("ordinary messages fit the step batch")
+}
+
 mod closer_route;
 pub(crate) mod copy_idle;
 pub(crate) mod follow_route;
@@ -2559,13 +2585,7 @@ fn change_start(
         if !out.is_empty() {
             domain.work.push(Work::ForgeSettings(out));
         }
-        domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep {
-            task,
-            step,
-            connector,
-            code,
-            decision: ProcedureStep::new(StepEnd::Wait),
-        }));
+        domain.work.push(super::procedure_step(connector, task, step, code, ProcedureStep::new(StepEnd::Wait)));
         return true;
     }
     let Some(entry) = domain.engine.core_mut().counters.reserve_connector_candidate() else { return false };
@@ -4209,7 +4229,7 @@ fn change_cancelled(domain: &Domain, task: u64) -> bool {
 }
 
 /// Explain a failed review in the same decision that holds its change.
-fn review_failure_message(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<jig_domain_core::StepMessage> {
+fn review_failure_message(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<Op> {
     let row = domain.forge.change(task)?;
     let context = domain.engine.core().tasks.delegation(task)?;
     let tasks::Party::Task(requester) = context.requester else { return None };
@@ -4233,12 +4253,7 @@ fn review_failure_message(domain: &Domain, env: &Env<Limits>, task: u64) -> Opti
             break;
         }
     }
-    Some(jig_domain_core::StepMessage {
-        notice: None,
-        target: requester,
-        kind: tasks::MessageKind::Words,
-        words: reason?,
-    })
+    Some(Op::Message { task: requester, kind: tasks::MessageKind::Words, words: reason? })
 }
 
 fn authority_hold_message(
@@ -4246,17 +4261,12 @@ fn authority_hold_message(
     env: &Env<Limits>,
     task: u64,
     cause: forge_change::AuthorityHold,
-) -> Option<jig_domain_core::StepMessage> {
+) -> Option<Op> {
     let context = domain.engine.core().tasks.delegation(task)?;
     let tasks::Party::Task(target) = context.requester else { return None };
     let mut words = List::with_capacity(env.limits.tasks.message_bytes);
     append(&mut words, &forge_change::authority_words(cause));
-    Some(jig_domain_core::StepMessage {
-        notice: None,
-        target,
-        kind: tasks::MessageKind::Words,
-        words: words.into_boxed(),
-    })
+    Some(Op::Message { task: target, kind: tasks::MessageKind::Words, words: words.into_boxed() })
 }
 
 fn producer_failure_words(domain: &Domain, task: u64) -> Option<(tasks::Hold, &[u8])> {
@@ -4407,17 +4417,17 @@ fn change_hold_step(
         (entry, words)
     } else if let Some(effect) = effect {
         (Some(effect.entry), effect.words.clone())
-    } else if let Some(message) = &message
-        && !message.words.is_empty()
+    } else if let Some(Op::Message { words, .. }) = &message
+        && !words.is_empty()
     {
-        (None, message.words.clone())
+        (None, words.clone())
     } else {
         (None, holds::change_fallback(&domain.forge, &env.limits.forge, task, change_hold))
     };
     let end = StepEnd::HoldFrom { why, source: Box::new(holds::source(domain, entry, words)) };
     let mut decision = ProcedureStep::new(end);
     if let Some(message) = message {
-        decision.messages = Box::new([message]);
+        decision.ops = Box::new([message]);
     }
     decision
 }
@@ -4586,16 +4596,16 @@ fn cancel_change_gates(domain: &Domain, task: u64, head: [u8; 32]) -> ProcedureS
         },
         None => None,
     };
-    let cancels: Box<[jig_domain_core::StepCancel]> = match child {
+    let cancels: Box<[Op]> = match child {
         Some(child) => {
             let mut reason = List::with_capacity(96);
             append(&mut reason, b"CI failed at head ");
             append(&mut reason, &commit_text(&head));
-            Box::new([jig_domain_core::StepCancel { task: child, reason: reason.into_boxed(), grace: None }])
+            Box::new([Op::Cancel { task: child, reason: reason.into_boxed(), grace: None }])
         }
         None => Box::new([]),
     };
-    ProcedureStep { cancels, ..ProcedureStep::new(StepEnd::Wait) }
+    ProcedureStep { ops: cancels, ..ProcedureStep::new(StepEnd::Wait) }
 }
 
 fn cancel_change_repair(domain: &Domain, task: u64, head: [u8; 32]) -> ProcedureStep {
@@ -4619,16 +4629,16 @@ fn cancel_change_repair(domain: &Domain, task: u64, head: [u8; 32]) -> Procedure
         },
         None => None,
     };
-    let cancels: Box<[jig_domain_core::StepCancel]> = match child {
+    let cancels: Box<[Op]> = match child {
         Some(child) => {
             let mut reason = List::with_capacity(96);
             append(&mut reason, b"CI passed at head ");
             append(&mut reason, &commit_text(&head));
-            Box::new([jig_domain_core::StepCancel { task: child, reason: reason.into_boxed(), grace: None }])
+            Box::new([Op::Cancel { task: child, reason: reason.into_boxed(), grace: None }])
         }
         None => Box::new([]),
     };
-    ProcedureStep { cancels, ..ProcedureStep::new(StepEnd::Wait) }
+    ProcedureStep { ops: cancels, ..ProcedureStep::new(StepEnd::Wait) }
 }
 
 fn cancel_moved_change_delegate(domain: &Domain, task: u64, head: [u8; 32]) -> ProcedureStep {
@@ -4654,16 +4664,16 @@ fn cancel_moved_change_delegate(domain: &Domain, task: u64, head: [u8; 32]) -> P
         },
         None => None,
     };
-    let cancels: Box<[jig_domain_core::StepCancel]> = match child {
+    let cancels: Box<[Op]> = match child {
         Some(child) => {
             let mut reason = List::with_capacity(96);
             append(&mut reason, b"the change's head moved to ");
             append(&mut reason, &commit_text(&head));
-            Box::new([jig_domain_core::StepCancel { task: child, reason: reason.into_boxed(), grace: None }])
+            Box::new([Op::Cancel { task: child, reason: reason.into_boxed(), grace: None }])
         }
         None => Box::new([]),
     };
-    ProcedureStep { cancels, ..ProcedureStep::new(StepEnd::Wait) }
+    ProcedureStep { ops: cancels, ..ProcedureStep::new(StepEnd::Wait) }
 }
 
 fn change_result_bound(domain: &Domain, task: u64) -> u32 {
@@ -4727,12 +4737,12 @@ fn cancel_completed_change(domain: &Domain, env: &Env<Limits>, task: u64, reason
         for delegate in &row.delegates {
             if !change_cancelled(domain, *delegate) {
                 cancels
-                    .push(jig_domain_core::StepCancel { task: *delegate, reason: reason.into(), grace: None })
+                    .push(Op::Cancel { task: *delegate, reason: reason.into(), grace: None })
                     .expect("live delegates bound the completed change's cancels");
             }
         }
     }
-    ProcedureStep { cancels: cancels.into_boxed(), ..ProcedureStep::new(StepEnd::Wait) }
+    ProcedureStep { ops: cancels.into_boxed(), ..ProcedureStep::new(StepEnd::Wait) }
 }
 
 // The deployment cancels the procedure through its task control path
@@ -4807,12 +4817,12 @@ fn delegate_change_step(
     let kept = (kind, close_at);
     if relay::continuing_asker(domain, task, kind) {
         let decision = append_change_replies(domain, env, task, ProcedureStep::new(StepEnd::Wait));
-        domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+        domain.work.push(super::procedure_step(connector, task, step, code, decision));
         return;
     }
     let mut decision = append_change_replies(domain, env, task, ProcedureStep::new(StepEnd::Wait));
     if let StepEnd::Hold(_) | StepEnd::HoldFrom { .. } = &decision.end {
-        domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+        domain.work.push(super::procedure_step(connector, task, step, code, decision));
         return;
     }
     let Some(delegate) = change_delegate(domain, env, task, kind, catch_up_head) else {
@@ -4830,7 +4840,7 @@ fn delegate_change_step(
             pending.passing = None;
         }
         let decision = append_change_replies(domain, env, task, held);
-        domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+        domain.work.push(super::procedure_step(connector, task, step, code, decision));
         return;
     };
     if let Some(pending) = domain.forge_delegating.get_mut(&(task, step)) {
@@ -4844,9 +4854,9 @@ fn delegate_change_step(
             )
             .expect("one forge procedure delegate");
     }
-    decision.batch = Box::new([delegate]);
+    append_ops(&mut decision, Box::new([create(delegate)]));
     decision.started_from = producer_started_from(domain, env, task, kind);
-    domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+    domain.work.push(super::procedure_step(connector, task, step, code, decision));
 }
 
 fn producer_started_from(domain: &Domain, env: &Env<Limits>, task: u64, kind: forge_change::Delegate) -> Box<[u64]> {
@@ -4875,7 +4885,7 @@ fn cancel_change_producer(domain: &Domain, task: u64) -> ProcedureStep {
         append(&mut reason, &forge::hex(*byte));
     }
     ProcedureStep {
-        cancels: Box::new([jig_domain_core::StepCancel { task: child, reason: reason.into_boxed(), grace: None }]),
+        ops: Box::new([Op::Cancel { task: child, reason: reason.into_boxed(), grace: None }]),
         ..ProcedureStep::new(StepEnd::Wait)
     }
 }
@@ -5034,15 +5044,15 @@ fn change_decision_from_read(
     let hold =
         if let forge_change::Decision::Hold(_) = choice { Some(change_hold_event(task, &decision.end)) } else { None };
     if let Some(words) = close_refusal
-        && let Some(message) = decision.messages.first_mut()
+        && let Some(Op::Message { words: message, .. }) = decision.ops.first_mut()
     {
-        message.words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), b"...");
+        *message = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), b"...");
     }
     let mut decision = append_change_replies(domain, env, task, decision);
     if let Some(cancel) = cancel_close {
-        decision.cancels = Box::new([cancel]);
+        append_ops(&mut decision, Box::new([cancel]));
     }
-    domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+    domain.work.push(super::procedure_step(connector, task, step, code, decision));
     // The Words copy goes first if admitted. A refused or stale step cannot lose
     // the hold; jig ignores an identical hold already admitted by that step.
     if let Some(hold) = hold {

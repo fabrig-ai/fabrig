@@ -1,6 +1,6 @@
 use jig_domain_tasks::{
     self as tasks, Active, Ending, Event, Executor, Hold, HoldKind, Holding, KeptStart, MessageKind, Name, Party,
-    Phase, ProcedureDecision, ProcedureEnd, Refusal, Release, ResourceKind, Taken, TaskResult,
+    Phase, ProcedureDecision, Refusal, Release, ResourceKind, StepEnd, Taken, TaskResult,
 };
 use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY as REQUESTER, Reply, World, done, response, step, task};
 
@@ -27,8 +27,8 @@ fn pending() -> World {
     world
 }
 
-fn result() -> ProcedureEnd {
-    ProcedureEnd::Result(TaskResult::Report { words: Box::new([7]) })
+fn result() -> StepEnd {
+    StepEnd::Result(TaskResult::Report { words: Box::new([7]) })
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn a_kept_start_procedure_made_with_a_pending_dependency_is_active_and_kept() {
     let decision = ProcedureDecision { batch: Box::new([task(4, &[])]), ..ProcedureDecision::new(result()) };
     assert!(matches!(step(&mut world, PROCEDURE, decision), Reply::Refused(problem) if problem.why == Refusal::Kept));
     assert_eq!(world.records, before, "the done step and its batch are refused whole");
-    assert_eq!(step(&mut world, PROCEDURE, ProcedureDecision::new(ProcedureEnd::Hold(Hold::Drift))), Reply::Done);
+    assert_eq!(step(&mut world, PROCEDURE, ProcedureDecision::new(StepEnd::Hold(Hold::Drift))), Reply::Done);
     assert!(matches!(world.record(PROCEDURE).phase, Phase::Held { .. }));
     assert_eq!(
         response(&mut world, |reply_to| Event::Release {
@@ -58,7 +58,7 @@ fn a_kept_start_procedure_made_with_a_pending_dependency_is_active_and_kept() {
         step(
             &mut world,
             PROCEDURE,
-            ProcedureDecision::new(ProcedureEnd::Result(TaskResult::Failure { reason: Box::new([8]) }))
+            ProcedureDecision::new(StepEnd::Result(TaskResult::Failure { reason: Box::new([8]) }))
         ),
         Reply::Done
     );
@@ -69,7 +69,7 @@ fn a_kept_start_procedure_made_with_a_pending_dependency_is_active_and_kept() {
 #[test]
 fn a_kept_start_procedure_goes_on_when_its_dependency_is_done() {
     let mut world = pending();
-    assert_eq!(step(&mut world, PROCEDURE, ProcedureDecision::new(ProcedureEnd::Wait)), Reply::Done);
+    assert_eq!(step(&mut world, PROCEDURE, ProcedureDecision::new(StepEnd::Wait)), Reply::Done);
     world.activations.remove(&PROCEDURE);
     done(&mut world, DEPENDENCY);
     let notices: Vec<_> =
@@ -179,7 +179,7 @@ fn a_kept_starts_job_with_a_pending_dependency_waits() {
         step(
             &mut world,
             PROCEDURE,
-            ProcedureDecision { batch: Box::new([dependency, job]), ..ProcedureDecision::new(ProcedureEnd::Wait) }
+            ProcedureDecision { batch: Box::new([dependency, job]), ..ProcedureDecision::new(StepEnd::Wait) }
         ),
         Reply::Made(vec![DEPENDENCY, job_number])
     );

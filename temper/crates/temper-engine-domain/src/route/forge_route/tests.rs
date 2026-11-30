@@ -1,5 +1,10 @@
 use super::{commit_text, landing_words};
 use alloc::boxed::Box;
+use jig_domain_contract::{
+    Connector, Up,
+    ops::{Amending, Batch, Op},
+    procedures,
+};
 
 mod ask_dropped;
 mod call_room;
@@ -17,6 +22,23 @@ mod round_ends;
 mod settling;
 mod settling_due;
 mod taking;
+
+fn has_create(ops: &[Op]) -> bool {
+    for op in ops {
+        let Op::Create { .. } = op else { continue };
+        return true;
+    }
+    false
+}
+
+fn amendment_count(ops: &[Op]) -> u32 {
+    let mut count = 0_u32;
+    for op in ops {
+        let Op::Amend { .. } = op else { continue };
+        count = count.saturating_add(1);
+    }
+    count
+}
 
 const SHA1: [u8; 32] = [
     0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
@@ -194,12 +216,7 @@ fn a_tracked_task_naming_its_own_goal_branch_holds_g_in_the_home() {
     while let Some(work) = domain.work.pop() {
         if let Work::Connector(
             _,
-            jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Resource {
-                project,
-                name,
-                role,
-                hold,
-            }),
+            Up::Resources(jig_domain_contract::resources::Up::Resource { project, name, role, hold }),
         ) = work
             && name == goal_resource
         {
@@ -296,11 +313,7 @@ fn holdings_asks_keep_the_refused_symbol() {
     super::super::asks::ask(&mut domain, &env, &mut decision, connector, ask);
     let Some(super::Work::Connector(
         _,
-        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Holdings {
-            refused,
-            holdings,
-            request: answered,
-        }),
+        Up::Resources(jig_domain_contract::resources::Up::Holdings { refused, holdings, request: answered }),
     )) = domain.work.pop()
     else {
         panic!("holdings answer")
@@ -340,8 +353,9 @@ fn a_closer_waits_for_its_goals_branch_making() {
     super::closer_route::start_closer_step(&mut domain, &env, &mut decision, &context);
     let mut step = None;
     while let Some(work) = domain.work.pop() {
-        if let Work::Core(jig_domain_core::Event::ProcedureStep { task: GOAL_DELEGATE, decision, .. }) = work {
-            step = Some((decision.end, decision.batch.is_empty()));
+        if let Work::Connector(_, Up::Procedures(procedures::Up::Step { task: GOAL_DELEGATE, decision, .. })) = work {
+            let no_create = !has_create(&decision.ops);
+            step = Some((decision.end, no_create));
         }
     }
     assert_eq!(step, Some((super::StepEnd::Wait, true)));
@@ -1883,10 +1897,8 @@ fn a_finding_blame_mark_reaches_the_core_as_a_milestone_parts_mark() {
     out.push(forge::Request::PartMarked { task: 812 });
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(&mut domain, &env, &mut decision, &mut out);
-    let Some(Work::Connector(
-        jig_domain_contract::Connector(connector),
-        jig_domain_contract::Up::Parts(jig_domain_contract::parts::Up::Marked { tasks }),
-    )) = domain.work.pop()
+    let Some(Work::Connector(Connector(connector), Up::Parts(jig_domain_contract::parts::Up::Marked { tasks }))) =
+        domain.work.pop()
     else {
         panic!("finding marks the milestone's parts")
     };
@@ -2317,8 +2329,10 @@ fn a_held_tier_keeps_its_words_and_a_release_steps_it_again() {
             entry: None,
         },
     );
-    let Some(Work::Core(event)) = domain.work.pop() else { panic!("hold tier") };
-    let jig_domain_core::Event::ProcedureStep { decision, .. } = &event else { panic!("held step") };
+    let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. }))) = domain.work.pop() else {
+        panic!("held step")
+    };
+    let Up::Procedures(procedures::Up::Step { decision, .. }) = &up else { unreachable!() };
     assert_eq!(
         decision.end,
         super::StepEnd::HoldFrom {
@@ -2330,8 +2344,8 @@ fn a_held_tier_keeps_its_words_and_a_release_steps_it_again() {
             }),
         }
     );
-    assert!(decision.messages.is_empty());
-    drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(&env), event));
+    assert!(decision.ops.is_empty());
+    drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
     let tasks::Phase::Held { why, source, .. } = &domain.engine.core().tasks.task(task).unwrap().phase else {
         panic!("held tier")
     };
@@ -2359,10 +2373,12 @@ fn a_done_tier_ends_with_the_verdicts_words() {
             entry: None,
         },
     );
-    let Some(Work::Core(event)) = domain.work.pop() else { panic!("finish tier") };
-    let jig_domain_core::Event::ProcedureStep { decision, .. } = &event else { panic!("done step") };
+    let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. }))) = domain.work.pop() else {
+        panic!("done step")
+    };
+    let Up::Procedures(procedures::Up::Step { decision, .. }) = &up else { unreachable!() };
     assert_eq!(decision.end, super::StepEnd::Result(tasks::TaskResult::Report { words: Box::from(words.as_slice()) }));
-    drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(&env), event));
+    drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
     let tasks::Phase::Closing(closing) = &domain.engine.core().tasks.task(task).unwrap().phase else {
         panic!("closing tier")
     };
@@ -2662,7 +2678,7 @@ fn offer_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, t
         env,
         &mut decision,
         domain.config.forge_connector,
-        jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::Start { context, step, chat: None }),
+        jig_domain_contract::Ask::Procedures(procedures::Ask::Start { context, step, chat: None }),
     );
     crate::decision::accept_routed(
         &mut domain.journal,
@@ -2712,10 +2728,12 @@ fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
             entry: None,
         },
     );
-    let Some(Work::Core(event)) = domain.work.pop() else { panic!("wait tier step") };
-    let jig_domain_core::Event::ProcedureStep { decision, .. } = &event else { panic!("wait step") };
+    let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. }))) = domain.work.pop() else {
+        panic!("wait step")
+    };
+    let Up::Procedures(procedures::Up::Step { decision, .. }) = &up else { unreachable!() };
     assert_eq!(decision.end, super::StepEnd::Wait);
-    drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(&env), event));
+    drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
     assert!(domain.engine.core().tasks.procedure_due(task).is_none());
     forge_request(&mut domain, &env, forge::Request::WakeProcedure { task });
     let Some(Work::Tasks(event @ tasks::Event::WakeProcedure { .. })) = domain.work.pop() else { panic!("wake tier") };
@@ -3457,19 +3475,17 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
     offer_fixture_procedure(&mut domain, task);
     assert_eq!(domain.engine.core().tasks.restore_failure(), None);
     let mut decision = super::ProcedureStep::new(super::StepEnd::Wait);
-    decision.messages = Box::new([jig_domain_core::StepMessage {
-        notice: None,
-        target: LIVE_DELEGATE,
+    decision.ops = Box::new([Op::Message {
+        task: LIVE_DELEGATE,
         kind: tasks::MessageKind::Words,
         words: b"Already in the step".as_slice().into(),
     }]);
     let decision = super::relay::apply(&mut domain, &env, task, decision);
-    let [ordinary, notice] = decision.messages.as_ref() else { panic!("one ordinary message and one notice") };
-    assert_eq!(ordinary.notice, None);
-    assert_eq!(ordinary.words.as_ref(), b"Already in the step");
+    let [Op::Message { words, .. }] = decision.ops.as_ref() else { panic!("one ordinary message") };
+    let [notice] = decision.notices.as_ref() else { panic!("one notice") };
+    assert_eq!(words.as_ref(), b"Already in the step");
     assert_eq!(notice.target, REQUESTER);
-    assert_eq!(notice.notice, Some(QUESTION));
-    assert_eq!(notice.kind, tasks::MessageKind::Words);
+    assert_eq!(notice.question, QUESTION);
     assert_eq!(
         notice.words.as_ref(),
         b"Your answer to question 25 is held until this change has message room; held since 1970-01-01T00:00:02Z."
@@ -3503,9 +3519,13 @@ fn a_live_resolution_keeps_its_words_and_takes_one_amendment_with_the_last_reaso
         );
         let original = domain.engine.core().tasks.task(LIVE_DELEGATE).unwrap().spec.clone();
         let decision = live_amendment_step(&mut domain, &env, task);
-        let [amendment] = decision.amendments.as_ref() else { panic!("one amendment: {:?}", decision.amendments) };
-        assert_eq!(amendment.task, LIVE_DELEGATE);
-        assert_eq!(amendment.revision, 4);
+        let [Op::Amend { task: amended, revision, change: Amending::Tasks { amendment, keep_parameters: false } }] =
+            decision.ops.as_ref()
+        else {
+            panic!("one amendment: {:?}", decision.ops)
+        };
+        assert_eq!(*amended, LIVE_DELEGATE);
+        assert_eq!(*revision, 4);
         let mut expected = original.clone();
         let change = domain.engine.core().tasks.task(task).unwrap();
         let questions = domain
@@ -3522,9 +3542,9 @@ fn a_live_resolution_keeps_its_words_and_takes_one_amendment_with_the_last_reaso
         assert!(kept.starts_with(b"Resolve the merge conflict."));
         assert!(kept.ends_with(b"made merge result: left file"));
         expected.words = word_parts(&[kept, &block]);
-        assert_eq!(amendment.amendment.spec.as_ref(), Some(&expected));
+        assert_eq!(amendment.spec.as_ref(), Some(&expected));
         assert_eq!(
-            amendment.amendment.reason,
+            amendment.reason,
             super::delegate_amendment_words(task, 2, b"Drop the file", env.limits.tasks.message_bytes)
         );
         assert_eq!(
@@ -3546,8 +3566,11 @@ fn dependencies_alone_still_amend_a_live_repairs_context() {
     );
     let original = domain.engine.core().tasks.task(LIVE_DELEGATE).unwrap().spec.clone();
     let decision = live_amendment_step(&mut domain, &env, task);
-    let [amendment] = decision.amendments.as_ref() else { panic!("one amendment: {:?}", decision.amendments) };
-    let spec = amendment.amendment.spec.as_ref().unwrap();
+    let [Op::Amend { change: Amending::Tasks { amendment, keep_parameters: false }, .. }] = decision.ops.as_ref()
+    else {
+        panic!("one amendment: {:?}", decision.ops)
+    };
+    let spec = amendment.spec.as_ref().unwrap();
     assert_eq!(super::before_context(&spec.words), super::before_context(&original.words));
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().spec.words.as_ref(), b"live goal");
     assert!(skein_lib::bytes::find(&spec.words, b"at spec revision 1.").is_some());
@@ -3566,7 +3589,7 @@ fn an_amendment_leaves_gates_and_absent_delegates_alone() {
     ] {
         let (mut domain, env, task) =
             live_delegate_amendment(kind, tasks::Phase::Active(tasks::Active::Idle), true, &[b"Drop the file"]);
-        assert!(live_amendment_step(&mut domain, &env, task).amendments.is_empty(), "{kind:?}");
+        assert_eq!(amendment_count(&live_amendment_step(&mut domain, &env, task).ops), 0, "{kind:?}");
     }
 }
 
@@ -3595,10 +3618,10 @@ fn a_live_delegates_context_without_fixed_line_room_is_left_unchanged() {
     assert!(pinned > 0);
     env.limits.tasks.spec_bytes =
         u32::try_from(pinned + super::before_context(&original.words).len() + fixed - 1).unwrap();
-    assert!(live_amendment_step(&mut domain, &env, task).amendments.is_empty());
+    assert_eq!(amendment_count(&live_amendment_step(&mut domain, &env, task).ops), 0);
     assert_eq!(domain.engine.core().tasks.task(LIVE_DELEGATE).unwrap().spec, original);
     env.limits.tasks.spec_bytes += 1;
-    assert_eq!(live_amendment_step(&mut domain, &env, task).amendments.len(), 1, "the fixed lines fit exactly");
+    assert_eq!(amendment_count(&live_amendment_step(&mut domain, &env, task).ops), 1, "the fixed lines fit exactly");
 }
 
 #[test]
@@ -4431,16 +4454,19 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
             &env,
             &mut decision,
             connector,
-            jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::StepRefused {
+            jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
                 task,
                 step,
-                why: jig_domain_core::StepRefusal::Refused(tasks::Problem {
-                    task: None,
-                    why: tasks::Refusal::Llm { model: 0, why: fault },
-                    blocked_by: None,
-                    recipe: None,
-                    capacity: None,
-                }),
+                why: jig_domain_contract::ops::Refused {
+                    at: None,
+                    why: jig_domain_contract::ops::Why::Problem(tasks::Problem {
+                        task: None,
+                        why: tasks::Refusal::Llm { model: 0, why: fault },
+                        blocked_by: None,
+                        recipe: None,
+                        capacity: None,
+                    }),
+                },
             }),
         );
         match role {
@@ -4794,10 +4820,10 @@ fn a_live_room_refusal_rearms_the_change_delegate() {
         &env,
         &mut decision,
         connector,
-        jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::StepRefused {
+        jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
             task,
             step,
-            why: jig_domain_core::StepRefusal::Refused(problem),
+            why: jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(problem) },
         }),
     );
     let Some(Work::Forge(forge::Event::DelegateAdmissionRefused {
@@ -4902,7 +4928,7 @@ fn idle_change_procedure() -> (super::Domain, skein_lib::Env<super::Limits>, u64
             read: None,
             task,
             step,
-            decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+            decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
         },
     );
     assert!(domain.engine.core().tasks.procedure_due(task).is_none());
@@ -4930,6 +4956,10 @@ fn failed_change_procedure() -> (super::Domain, skein_lib::Env<super::Limits>, u
 fn apply_change_task_work(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) {
     use super::Work;
     while let Some(work) = domain.work.pop() {
+        if let Work::Connector(connector, up) = work {
+            drop(super::step_engine(domain, env, jig_domain_core::engine::In::Connector(connector, up)));
+            continue;
+        }
         let event = if let Work::Core(event) = work {
             event
         } else {
@@ -4958,7 +4988,9 @@ fn a_refused_change_step_still_holds_its_task_with_the_failure_words() {
     use super::{Work, forge_change, tasks};
     let (mut domain, env, task) = failed_change_procedure();
     super::change_decision(&mut domain, &env, task, forge_change::Decision::Hold(forge_change::Cause::Failed));
-    let Some(Work::Core(jig_domain_core::Event::ProcedureStep { step, connector, .. })) = domain.work.pop() else {
+    let Some(Work::Connector(Connector(connector), Up::Procedures(procedures::Up::Step { step, .. }))) =
+        domain.work.pop()
+    else {
         panic!("a fenced change step precedes its unfenced hold")
     };
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -4967,10 +4999,13 @@ fn a_refused_change_step_still_holds_its_task_with_the_failure_words() {
         &env,
         &mut decision,
         connector,
-        jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::StepRefused {
+        jig_domain_contract::Ask::Procedures(procedures::Ask::StepRefused {
             task,
             step,
-            why: jig_domain_core::StepRefusal::Refused(tasks::Problem::new(Some(task), tasks::Refusal::Busy)),
+            why: jig_domain_contract::ops::Refused {
+                at: None,
+                why: jig_domain_contract::ops::Why::Problem(tasks::Problem::new(Some(task), tasks::Refusal::Busy)),
+            },
         }),
     );
     apply_change_task_work(&mut domain, &env);
@@ -5425,7 +5460,7 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
                 task,
                 step,
                 read: None,
-                decision: tasks::ProcedureDecision::new(tasks::ProcedureEnd::Wait),
+                decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
             },
         );
     }
@@ -6095,10 +6130,12 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
         code,
         &(change::Delegate::Repair(change::Repair::Ci), None, None),
     );
-    let Some(super::Work::Core(jig_domain_core::Event::ProcedureStep { decision, .. })) = domain.work.pop() else {
+    let Some(super::Work::Connector(_, Up::Procedures(procedures::Up::Step { decision, .. }))) = domain.work.pop()
+    else {
         panic!("delegate step")
     };
-    let delegate = decision.batch.first().expect("repair described");
+    let [Op::Create { batch: Batch::Tasks(batch) }] = decision.ops.as_ref() else { panic!("repair described") };
+    let [delegate] = batch.as_ref() else { panic!("one repair") };
     let expected = b"\nRulings, newest first:\nAmended to spec revision 1: Drop the file\nIts current spec, at revision 1:\nDrop it";
     assert!(delegate.spec.words.ends_with(expected));
     assert!(

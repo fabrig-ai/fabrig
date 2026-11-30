@@ -2,11 +2,10 @@
 
 pub use crate::engine::store::Write;
 pub use jig_domain_contract::ops::Carried;
-pub use jig_domain_contract::procedures::StepRefusal;
 pub use jig_domain_contract::resources::{HoldingsNeed, HoldingsRefusal};
 
 use crate::waits::Figures;
-use crate::{CallKey, CallPart, ProcedureStep, RunCharter};
+use crate::{CallKey, CallPart, RunCharter};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
@@ -731,14 +730,6 @@ pub enum Event {
         key: CallKey,
         part: CallPart,
     },
-    /// A numbered connector's procedure choice in the core's vocabulary.
-    ProcedureStep {
-        task: u64,
-        step: u64,
-        connector: u16,
-        code: u32,
-        decision: ProcedureStep,
-    },
     /// An account refresh or grant.
     Account(accounts::Event),
     /// A live view.
@@ -870,8 +861,7 @@ impl Event {
             | Self::RunGuides { .. }
             | Self::ConnectorRepair { .. }
             | Self::PersonTask { .. }
-            | Self::NamedAnswer { .. }
-            | Self::ProcedureStep { .. } => false,
+            | Self::NamedAnswer { .. } => false,
         }
     }
 }
