@@ -1276,6 +1276,7 @@ pub(crate) fn run_workspace(
         return Some(RunWorkspace {
             size,
             workspace: ForgeWorkspace {
+                documents: None,
                 rerun: rerun_bound(domain, context.project),
                 hook_timeout_max_seconds: hook_timeout_max_seconds(domain, context.project),
                 repositories: Box::new([repository]),
@@ -1474,6 +1475,7 @@ pub(crate) fn run_workspace(
     Some(RunWorkspace {
         size: u32::try_from(workspace_bytes).ok()?,
         workspace: ForgeWorkspace {
+            documents: None,
             rerun: rerun_bound(domain, context.project),
             hook_timeout_max_seconds: hook_timeout_max_seconds(domain, context.project),
             repositories: repositories.into_boxed(),

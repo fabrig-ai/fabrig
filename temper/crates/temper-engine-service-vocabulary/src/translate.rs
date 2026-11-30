@@ -40,7 +40,7 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
         v1::Ask::Reds => engine::wire::Ask::Reds,
         v1::Ask::Results(results) => engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?),
         v1::Ask::Landed(v1::Head { head }) => engine::wire::Ask::Landed { head },
-        v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind }) => {
+        v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents }) => {
             let offer = match offer {
                 Some(facts) => Some(forge::OfferFacts {
                     title: facts.title,
@@ -61,6 +61,10 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
                 expected,
                 commit,
                 copy: forge::CopyPush { offer, rewind, exit: None },
+                documents: match documents {
+                    Some(change) => Some(worker_wire::documents_change_to_domain(change)),
+                    None => None,
+                },
             }
         }
     })
@@ -135,7 +139,7 @@ pub(crate) fn workspace_items(
     tokens: &crate::forge::tokens::Tokens,
     limits: &v1::Limits,
 ) -> Result<Option<v1::Items>, v1::Problem> {
-    if workspace.repositories.is_empty() {
+    if workspace.repositories.is_empty() && workspace.documents.is_none() {
         return Ok(None);
     }
     let mut repositories = List::with_capacity(limits.items_repositories);
@@ -148,6 +152,10 @@ pub(crate) fn workspace_items(
         repositories,
         rerun: workspace.rerun,
         hook_timeout_max_seconds: workspace.hook_timeout_max_seconds,
+        documents: match &workspace.documents {
+            Some(item) => Some(documents_item(item, forges, tokens, limits)?),
+            None => None,
+        },
     }))
 }
 fn repository_item(
@@ -158,17 +166,13 @@ fn repository_item(
     limits: &v1::Limits,
 ) -> Result<v1::Repository, v1::Problem> {
     let forge = forges.get(repository.provider.forge).ok_or(problem(v1::paths::REPOSITORY_REMOTE))?;
-    let base = forge.git.as_ref();
-    let length = base.len().checked_add(repository.owner.len()).ok_or(problem(v1::paths::REPOSITORY_REMOTE))?;
-    let length = length.checked_add(repository.name.len()).ok_or(problem(v1::paths::REPOSITORY_REMOTE))?;
-    let length = length.checked_add(6).ok_or(problem(v1::paths::REPOSITORY_REMOTE))?;
-    if length > skein_lib::usize_of(limits.repository_remote) {
-        return Err(problem(v1::paths::REPOSITORY_REMOTE));
-    }
-    let mut remote = Writer::new(length);
-    for segment in [base, b"/", &repository.owner, b"/", &repository.name, b".git"] {
-        remote.put(segment).expect("measured remote");
-    }
+    let remote = git_remote(
+        &forge.git,
+        &repository.owner,
+        &repository.name,
+        limits.repository_remote,
+        v1::paths::REPOSITORY_REMOTE,
+    )?;
     let access = if repository.prefixes.is_empty() {
         match &repository.push {
             Some(push) => v1::Access::Writable(v1::Writable {
@@ -200,7 +204,7 @@ fn repository_item(
         save: if save || repository.copy.is_some() { repository.save.clone() } else { None },
         tag: repository.tag,
         name: repository.name.clone(),
-        remote: remote.finish(),
+        remote,
         git: forge.git_program.clone(),
         start: start(&repository.start, limits)?,
         access,
@@ -211,6 +215,51 @@ fn repository_item(
         },
     })
 }
+fn documents_item(
+    item: &engine::DocumentsItem,
+    forges: &crate::forges::Forges,
+    tokens: &crate::forge::tokens::Tokens,
+    limits: &v1::Limits,
+) -> Result<v1::DocumentsItem, v1::Problem> {
+    let path = v1::paths::DOCUMENTS_ITEM_REMOTE;
+    let forge = forges.get(item.provider.forge).ok_or(problem(path))?;
+    let remote = git_remote(&forge.git, &item.owner, &item.repository, limits.documents_item_remote, path)?;
+    Ok(v1::DocumentsItem {
+        tag: item.tag,
+        name: item.name.clone(),
+        remote,
+        git: forge.git_program.clone(),
+        identity: item.identity,
+        account: match forge.kind {
+            settings::Kind::GitHub => crate::forge::tokens::account(tokens, forge.number, &item.owner),
+            settings::Kind::Forgejo => None,
+        },
+        reference: item.reference.clone(),
+        start: item.start,
+        writable: item.writable,
+    })
+}
+
+fn git_remote(
+    base: &[u8],
+    owner: &[u8],
+    repository: &[u8],
+    limit: u32,
+    path: v1::Path,
+) -> Result<Box<[u8]>, v1::Problem> {
+    let length = base.len().checked_add(owner.len()).ok_or(problem(path))?;
+    let length = length.checked_add(repository.len()).ok_or(problem(path))?;
+    let length = length.checked_add(6).ok_or(problem(path))?;
+    if length > skein_lib::usize_of(limit) {
+        return Err(problem(path));
+    }
+    let mut remote = Writer::new(length);
+    for segment in [base, b"/", owner, b"/", repository, b".git"] {
+        remote.put(segment).expect("measured remote");
+    }
+    Ok(remote.finish())
+}
+
 fn start(start: &engine::ForgeStart, limits: &v1::Limits) -> Result<v1::Start, v1::Problem> {
     use engine::ForgeStart;
     Ok(match start {
@@ -258,29 +307,38 @@ pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Opti
         }
     }
     let mut saved_outcomes = List::uncapped();
-    let saved = match saved {
+    let (saved, documents) = match saved {
         Some(saved) => {
-            let mut tags = List::with_capacity(saved.repositories.len());
-            for repository in saved.repositories.into_boxed() {
-                let kept = match repository.landing {
-                    v1::Landing::Landed(_) => true,
-                    v1::Landing::Conflicted(_)
-                    | v1::Landing::Explained(_)
-                    | v1::Landing::Moved
-                    | v1::Landing::Failed
-                    | v1::Landing::Refused
-                    | v1::Landing::Unchanged => repository.from_saved,
-                };
-                if kept {
-                    tags.push(repository.tag).expect("bounded tags");
+            let documents = match saved.documents {
+                Some(outcome) => Some(Box::new(copy_landing(outcome))),
+                None => None,
+            };
+            // A documents-only report does not replace the last saved repository set.
+            if documents.is_some() && saved.repositories.is_empty() {
+                (None, documents)
+            } else {
+                let mut tags = List::with_capacity(saved.repositories.len());
+                for repository in saved.repositories.into_boxed() {
+                    let kept = match repository.landing {
+                        v1::Landing::Landed(_) => true,
+                        v1::Landing::Conflicted(_)
+                        | v1::Landing::Explained(_)
+                        | v1::Landing::Moved
+                        | v1::Landing::Failed
+                        | v1::Landing::Refused
+                        | v1::Landing::Unchanged => repository.from_saved,
+                    };
+                    if kept {
+                        tags.push(repository.tag).expect("bounded tags");
+                    }
+                    saved_outcomes
+                        .push(forge::CopySaved { tag: repository.tag, outcome: copy_landing(repository.landing) })
+                        .expect("bounded saved outcomes");
                 }
-                saved_outcomes
-                    .push(forge::CopySaved { tag: repository.tag, outcome: copy_landing(repository.landing) })
-                    .expect("bounded saved outcomes");
+                (Some(tags.into_boxed()), documents)
             }
-            Some(tags.into_boxed())
         }
-        None => None,
+        None => (None, None),
     };
     let preparation = match preparation {
         Some(v1::Preparation::Missing(missed)) => {
@@ -295,6 +353,7 @@ pub fn parts(left: Option<v1::Left>, saved: Option<v1::Saved>, preparation: Opti
     };
     engine::Parts {
         pushed: pushed.into_boxed(),
+        documents,
         saved,
         preparation,
         copy: if saved_outcomes.is_empty() && replayed.is_empty() {
@@ -429,6 +488,7 @@ mod tests {
         let way = Some(b"land".as_slice().into());
         let hook = Some(Box::<[u8]>::from([b'd'; 40]));
         let bytes = temper_protocol_worker_wire::ask(&v1::Ask::Admit(v1::Admit {
+            documents: None,
             tag: 4,
             branch: b"offer".as_slice().into(),
             expected: Some([2; 32]),

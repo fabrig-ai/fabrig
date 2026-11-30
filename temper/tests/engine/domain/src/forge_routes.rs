@@ -2365,6 +2365,7 @@ impl World {
         self.ask_admission(
             attempt,
             worker_wire::Admit {
+                documents: None,
                 offer: None,
                 rewind: false,
                 tag,

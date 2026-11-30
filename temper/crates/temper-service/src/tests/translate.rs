@@ -200,7 +200,7 @@ fn the_heads_a_run_landed_reach_the_roots_pushed_heads() {
 fn saved(landing: wire::Landing, from_saved: bool) -> wire::Saved {
     let mut repositories = List::with_capacity(1);
     repositories.push(wire::SavedRepository { tag: 7, from_saved, landing }).unwrap();
-    wire::Saved { repositories }
+    wire::Saved { repositories, documents: None }
 }
 fn conflicted() -> wire::Landing {
     wire::Landing::Conflicted(wire::Files { files: List::with_capacity(0) })
@@ -325,7 +325,7 @@ fn a_repositorys_account_reaches_the_workers_domain() {
     let mut repositories = List::with_capacity(1);
     let repository = original.repositories.get(0).unwrap().clone();
     repositories.push(wire::Repository { account: Some(19), ..repository }).unwrap();
-    let items = wire::Items { repositories, rerun: None, hook_timeout_max_seconds: 3600 };
+    let items = wire::Items { documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 };
     let bytes = temper_protocol_worker_wire::items(&items);
     let decoded = wire::Items::decode(&limits, &mut skein_lib::Reader::new(&bytes)).unwrap();
     assert_eq!(translate::workspace(Some(&decoded)), expected);
@@ -417,5 +417,163 @@ fn a_merged_start_carries_its_branch_and_heads_in_order() {
             branch: b"main".as_slice().into(),
             heads: Box::new([[4; 32], [3; 32], [4; 32]])
         }
+    );
+}
+
+#[test]
+fn documents_assignment_reaches_the_worker_with_every_member() {
+    use jig_domain_host::LinkDown;
+    use jig_protocol_engine_workers::Event;
+    use skein_lib::{Time, Token};
+    use temper_worker_domain::wire::DocumentsItem;
+
+    let settings = fixtures::engine();
+    let encoding = fixtures::encoding(&settings);
+    let mut forge = fixtures::forges().into_iter().next().unwrap();
+    forge.kind = crate::settings::Kind::GitHub;
+    forge.git = b"https://forge.example".as_slice().into();
+    forge.git_program = Some(b"project-git".as_slice().into());
+    let forges = fixtures::forge_table(&[forge]);
+    let identity = fixtures::configured_engine().identities.into_iter().next().unwrap();
+    let mut values = fixtures::values_with_identity(identity.number, b"test-credential");
+    values.tokens = crate::forge::tokens::Tokens::new(&settings);
+    values.tokens.keep(&identity, 1);
+    values.tokens.forges.get_mut(&identity.forge).unwrap().made.push((b"acme".as_slice().into(), 41)).unwrap();
+
+    for (writable, start) in [(true, None), (true, Some([7; 32])), (false, Some([9; 32]))] {
+        let home = fixtures::repository(7, b"acme", b"shop");
+        let mut run = fixtures::assignment_with(home.clone());
+        let reference = b"refs/temper/7/d7".as_slice();
+        run.workspace.documents = Some(root::DocumentsItem {
+            tag: home.tag,
+            name: b"documents-2".as_slice().into(),
+            provider: home.provider,
+            owner: home.owner,
+            repository: home.name,
+            identity: identity.number,
+            reference: reference.into(),
+            start,
+            writable,
+        });
+        if writable && start.is_none() {
+            run.workspace.repositories = Box::new([]);
+        }
+        let Event::Down { down: LinkDown::Assign { assignment }, parts, .. } =
+            crate::assignment::down(run, &forges, &encoding, &values, Token::new(43), Time::ZERO).unwrap()
+        else {
+            panic!("run assignment and its workspace items");
+        };
+        let worker = crate::worker_route::items(&assignment, &parts, &encoding.limits).unwrap();
+        assert_eq!(worker.repositories.len(), usize::from(!(writable && start.is_none())));
+        assert_eq!(
+            worker.documents,
+            Some(DocumentsItem {
+                tag: home.tag,
+                name: b"documents-2".as_slice().into(),
+                remote: b"https://forge.example/acme/shop.git".as_slice().into(),
+                git: Some(b"project-git".as_slice().into()),
+                identity: identity.number,
+                account: Some(41),
+                reference: reference.into(),
+                start,
+                writable,
+            })
+        );
+    }
+}
+
+#[test]
+fn documents_save_reaches_the_engine_without_replacing_saved_repository_tags() {
+    use jig_domain_host::{Ending, LinkUp, RunAnswer, Work};
+    use skein_lib::Token;
+    use temper_engine_domain_forge::{CopyDiagnostic, CopyLanding, CopyPushFailure, CopyPushReason};
+    use temper_worker_domain::wire::{self as worker, Landing, PushDiagnostic, PushFailure, PushReason};
+    let limits = fixtures::wire_limits();
+    let token = Token::new(21);
+    let detail = b"notes.txt: not a Markdown file";
+    let answer = RunAnswer {
+        read: None,
+        refused: Box::new([]),
+        turns: 0,
+        spent: 0,
+        ending: Ending::Parked { work: Work { left: None, saved: Some(token) } },
+    };
+    for (outcome, expected) in [
+        (Landing::Landed { commit: [7; 32] }, CopyLanding::Landed { commit: [7; 32] }),
+        (
+            Landing::Explained {
+                failure: PushFailure {
+                    repository: None,
+                    reason: PushReason::Refused,
+                    diagnostic: PushDiagnostic::new(detail, 0),
+                },
+            },
+            CopyLanding::Explained(CopyPushFailure {
+                repository: None,
+                reason: CopyPushReason::Refused,
+                diagnostic: CopyDiagnostic { output: detail.as_slice().into(), cut: 0 },
+            }),
+        ),
+        (Landing::Moved, CopyLanding::Moved),
+    ] {
+        let work = worker::Work {
+            documents: Some(Box::new(outcome)),
+            landed: Box::new([]),
+            replayed: Box::new([]),
+            saved: None,
+        };
+        let parts = crate::worker_route::answer_parts(&answer, &work, None);
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].token, token);
+        let up = LinkUp::Answer { run: Token::new(7), attempt: Token::new(2), answer: answer.clone() };
+        assert_eq!(
+            crate::workers::parts(&up, &parts, &limits),
+            Some(root::Parts { documents: Some(Box::new(expected)), ..root::Parts::none() })
+        );
+    }
+}
+
+#[test]
+fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
+    use temper_worker_domain::wire as worker;
+    let branch = b"refs/temper/7/d7".as_slice();
+    let patch = b"--- a/design.md\n+++ b/design.md\n@@ -1 +1 @@\n-Old\n+New\n".as_slice();
+    let ask = worker::Ask::Admit {
+        tag: 7,
+        branch: branch.into(),
+        expected: Some([2; 32]),
+        commit: [3; 32],
+        offer: None,
+        rewind: false,
+        documents: Some(worker::DocumentsChange {
+            files: Box::new([
+                worker::EditedDocument { name: b"added.md".as_slice().into(), edit: worker::DocumentEdit::Added },
+                worker::EditedDocument { name: b"design.md".as_slice().into(), edit: worker::DocumentEdit::Changed },
+                worker::EditedDocument { name: b"old.md".as_slice().into(), edit: worker::DocumentEdit::Removed },
+            ]),
+            patch: patch.into(),
+            cut: 31,
+        }),
+    };
+    let bytes = crate::worker_route::translate::ask(ask);
+    let decoded = temper_engine_service::translate::ask(&bytes, &fixtures::wire_limits());
+    assert_eq!(
+        decoded,
+        Some(root::wire::Ask::Admit {
+            tag: 7,
+            branch: branch.into(),
+            expected: Some([2; 32]),
+            commit: [3; 32],
+            copy: temper_engine_domain_forge::CopyPush::default(),
+            documents: Some(root::DocumentsChange {
+                files: Box::new([
+                    root::EditedDocument { name: b"added.md".as_slice().into(), edit: root::DocumentEdit::Added },
+                    root::EditedDocument { name: b"design.md".as_slice().into(), edit: root::DocumentEdit::Changed },
+                    root::EditedDocument { name: b"old.md".as_slice().into(), edit: root::DocumentEdit::Removed },
+                ]),
+                patch: patch.into(),
+                cut: 31,
+            }),
+        })
     );
 }

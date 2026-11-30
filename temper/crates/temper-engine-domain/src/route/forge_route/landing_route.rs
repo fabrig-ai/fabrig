@@ -901,6 +901,7 @@ pub(super) fn prepare_workspace(
     checkout.prefixes = branches.into_boxed();
     checkout.save = None;
     let workspace = super::ForgeWorkspace {
+        documents: None,
         rerun: super::rerun_bound(domain, project),
         hook_timeout_max_seconds: super::hook_timeout_max_seconds(domain, project),
         repositories: Box::new([checkout]),

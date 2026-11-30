@@ -55,7 +55,12 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
             jobs::assign(domain, env, job, Err(wire::Undecodable), Err(wire::Undecodable), out);
         }
         Event::Link(host::LinkDown::Assign { assignment }) => {
-            let items = wire::Workspace { hook_timeout_max_seconds: 3600, rerun: None, repositories: Box::new([]) };
+            let items = wire::Workspace {
+                documents: None,
+                hook_timeout_max_seconds: 3600,
+                rerun: None,
+                repositories: Box::new([]),
+            };
             assign(domain, env, assignment, Ok(items), out);
         }
         Event::Link(host::LinkDown::Acknowledge { run, attempt }) => {
@@ -203,7 +208,7 @@ fn refuse(run: Token, attempt: Token, refusal: host::Refusal, out: &mut Queue<Re
         spent: 0,
         ending: host::Ending::Refused(refusal),
     };
-    let work = wire::Work { landed: Box::new([]), saved: None, replayed: Box::new([]) };
+    let work = wire::Work { documents: None, landed: Box::new([]), saved: None, replayed: Box::new([]) };
     out.push(Request::Answer { run, attempt, answer, work, preparation: None });
 }
 

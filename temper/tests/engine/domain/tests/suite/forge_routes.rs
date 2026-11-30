@@ -4264,6 +4264,7 @@ fn a_tracked_goals_changes_install_their_landing_topic_alone_without_agent_calls
             cancel_delegates: false,
         },
         engine::Parts {
+            documents: None,
             copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed {

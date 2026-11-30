@@ -17,6 +17,7 @@ record Writable by hand
 record Prefixes by hand
 enum Access by hand
 record Repository by hand
+record DocumentsItem by hand
 record Items by hand
 record Landed = temper_engine_domain_forge::Pushed to domain
 record Files by hand
@@ -47,6 +48,9 @@ record CheckResults = e::wire::CheckResults to domain {
 record Head
 enum FinishHook by hand
 record OfferFacts by hand
+enum DocumentEdit = e::DocumentEdit to domain
+record EditedDocument = e::EditedDocument to domain
+record DocumentsChange = e::DocumentsChange to domain { files slice }
 record Admit by hand
 enum Ask by hand
 record Red = e::RunRed { head via own::head }

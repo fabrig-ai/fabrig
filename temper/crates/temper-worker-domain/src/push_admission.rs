@@ -91,7 +91,7 @@ pub(crate) fn start(
                 false,
             ),
         };
-        let ask = wire::Ask::Admit { tag, branch, expected, commit: commit.raw(), offer, rewind };
+        let ask = wire::Ask::Admit { documents: None, tag, branch, expected, commit: commit.raw(), offer, rewind };
         out.push(Request::AdmitAsk { client, cookie, ask });
     } else {
         reply(domain, env, hold, Err(b"the attempt is not hosted".as_slice().into()));

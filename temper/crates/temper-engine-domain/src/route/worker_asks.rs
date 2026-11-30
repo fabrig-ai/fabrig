@@ -34,7 +34,7 @@ pub(super) fn take_up(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
     let answer = match *ask {
-        Ask::Admit { tag, branch, expected, commit, copy } => {
+        Ask::Admit { tag, branch, expected, commit, copy, .. } => {
             forge_route::push_admission::ask(domain, env, decision, asking, tag, &branch, expected, commit, copy);
             return;
         }

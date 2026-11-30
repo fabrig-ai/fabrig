@@ -44,6 +44,7 @@ pub enum Ask {
         expected: Option<[u8; 32]>,
         commit: [u8; 32],
         copy: temper_engine_domain_forge::CopyPush,
+        documents: Option<crate::DocumentsChange>,
     },
     Landed {
         head: [u8; 32],

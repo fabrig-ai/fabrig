@@ -268,6 +268,7 @@ mod tests {
             Event::Worker(WorkerInput::Ask {
                 asking,
                 decoded: Some(Box::new(crate::wire::Ask::Admit {
+                    documents: None,
                     tag,
                     branch: branch.as_slice().into(),
                     expected,

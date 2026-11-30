@@ -110,6 +110,7 @@ fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]
     let tag = run.workspace.repositories[0].tag;
     let commit_id = translate::commit(commit);
     let saved = wire::Saved {
+        documents: None,
         repositories: skein_lib::List::from_boxed(Box::new([wire::SavedRepository {
             tag,
             from_saved: false,
@@ -164,6 +165,7 @@ fn ask_offer(
     world.ask_admission(
         (CHANNEL, run.task, run.attempt),
         wire::Admit {
+            documents: None,
             tag: item.tag,
             branch: branch.into(),
             expected: Some(translate::commit(expected)),
@@ -1110,6 +1112,7 @@ fn replay_chat(
         world.ask_admission(
             (CHANNEL, task, run.attempt),
             wire::Admit {
+                documents: None,
                 tag: item.tag,
                 branch: Box::from(copy_branch),
                 expected: Some(head),

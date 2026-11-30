@@ -10,13 +10,13 @@ use skein_lib::{ReplyTo, Token};
 pub(crate) use temper_engine_domain_boundary::delivery_output;
 pub use temper_engine_domain_boundary::{
     APPROVALS_SUBJECT, Application, ApplicationAnswer, ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize,
-    Approvals, Assignment, BriefBody, BriefKind, BriefSection, CheckpointWhy, Checkpointed, Event, Fact,
-    ForgeBriefKind, ForgeRead, ForgeReadAnswer, ForgeRepository, ForgeStart, ForgeWorkspace, JobDiagnostic,
-    JobDiagnosticEnding, JournalStop, Link, Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation,
-    ProjectChartersDiagnostic, ProjectChartersFault, Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd,
-    SetupOutcome, StartWork, StoreInput, StoreRequest, TRIALS_SUBJECT, TrialRow, TryAnswer, Unsettled, WorkApproval,
-    WorkClassesDiagnostic, WorkCommand, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput, WorkerRequest,
-    YourReview,
+    Approvals, Assignment, BriefBody, BriefKind, BriefSection, CheckpointWhy, Checkpointed, DocumentEdit,
+    DocumentsChange, DocumentsItem, EditedDocument, Event, Fact, ForgeBriefKind, ForgeRead, ForgeReadAnswer,
+    ForgeRepository, ForgeStart, ForgeWorkspace, JobDiagnostic, JobDiagnosticEnding, JournalStop, Link, Missing,
+    OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation, ProjectChartersDiagnostic, ProjectChartersFault,
+    Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartWork, StoreInput,
+    StoreRequest, TRIALS_SUBJECT, TrialRow, TryAnswer, Unsettled, WorkApproval, WorkClassesDiagnostic, WorkCommand,
+    WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput, WorkerRequest, YourReview,
 };
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,

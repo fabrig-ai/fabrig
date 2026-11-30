@@ -261,6 +261,7 @@ impl Workspace {
         let [checkout::Landing::Landed { commit }] = landings.as_ref() else { panic!("file is pushed: {landings:?}") };
         let parts = if unfinished {
             engine::Parts {
+                documents: None,
                 copy: None,
                 saved: Some(Box::new([repository.tag])),
                 pushed: Box::new([]),
@@ -268,6 +269,7 @@ impl Workspace {
             }
         } else {
             engine::Parts {
+                documents: None,
                 copy: None,
                 saved: None,
                 pushed: Box::new([forge_top::Pushed { tag: repository.tag, commit: commit.raw(), checked: true }]),

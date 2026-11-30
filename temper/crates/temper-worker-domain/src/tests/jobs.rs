@@ -522,6 +522,7 @@ fn merge_and_close_jobs_wait_for_admission_before_delivering() {
             assert_eq!(
                 *ask,
                 wire::Ask::Admit {
+                    documents: None,
                     offer: None,
                     rewind: false,
                     tag: 1,

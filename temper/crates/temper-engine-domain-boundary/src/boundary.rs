@@ -91,7 +91,9 @@ pub enum BriefBody {
     Missing(brief::GatherMissing),
 }
 
-pub use temper_engine_domain_forge::workspace::{ForgeRepository, ForgeStart, ForgeWorkspace};
+pub use temper_engine_domain_forge::workspace::{
+    DocumentEdit, DocumentsChange, DocumentsItem, EditedDocument, ForgeRepository, ForgeStart, ForgeWorkspace,
+};
 
 pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowToolAnswer, RedToolAnswer};
 pub use temper_engine_domain_translate::{
@@ -117,10 +119,6 @@ pub enum SetupEnd {
 /// store answers are always taken (jig's `domain/root.md`, 3).
 /// The input union, with one variant for each typed peer.
 #[derive(Hash, Debug)]
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(clippy::large_enum_variant, reason = "worker ingress carries its complete bounded value before routing")
-)]
 pub enum Event {
     /// Take the checked at-once raises supplied by the service's environment.
     LimitsRaised,
@@ -231,6 +229,8 @@ pub enum Link {
 pub struct Parts {
     /// Outcomes for a copy's own record, rather than jig's saved-start resources.
     pub copy: Option<Box<forge::CopyWork>>,
+    /// The documents save outcome, separate from the set of repository tags.
+    pub documents: Option<Box<forge::CopyLanding>>,
     /// Full set of repository tags with saved work after this terminal, when the worker made
     /// a save; absent preserves the previous set.
     pub saved: Option<Box<[u64]>>,
@@ -259,7 +259,7 @@ impl Parts {
     /// A record that carries no application part.
     #[must_use]
     pub fn none() -> Parts {
-        Parts { copy: None, saved: None, pushed: Box::new([]), preparation: None }
+        Parts { copy: None, documents: None, saved: None, pushed: Box::new([]), preparation: None }
     }
 }
 

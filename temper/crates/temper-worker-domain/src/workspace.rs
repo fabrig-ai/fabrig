@@ -277,7 +277,7 @@ fn work_parts(
         }
         None => None,
     };
-    (wire::Work { landed: landed.into_boxed(), saved, replayed }, preparation)
+    (wire::Work { documents: None, landed: landed.into_boxed(), saved, replayed }, preparation)
 }
 
 /// The engine is done with the answer of the run `run`'s attempt `attempt`,
