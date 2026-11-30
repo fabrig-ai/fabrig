@@ -1501,6 +1501,25 @@ pub fn repository_file_to_record(value: &temper_engine_domain::ways::RepositoryF
 }
 
 #[must_use]
+pub fn settings_combine_to_record(value: &temper_engine_domain_forge::LandingCombine) -> temper_client_protocol_wire::v1::SettingsCombine {
+    match value {
+        temper_engine_domain_forge::LandingCombine::Merge => temper_client_protocol_wire::v1::SettingsCombine::Merge,
+        temper_engine_domain_forge::LandingCombine::Squash => temper_client_protocol_wire::v1::SettingsCombine::Squash,
+    }
+}
+
+#[must_use]
+pub fn held_combine_to_record(value: &temper_engine_domain::ways::HeldCombine) -> temper_client_protocol_wire::v1::HeldCombine {
+    let temper_engine_domain::ways::HeldCombine { home: field_000000, revision: field_000001, main: field_000002, other: field_000003 } = value;
+    temper_client_protocol_wire::v1::HeldCombine {
+        home: field_000000.clone(),
+        revision: crate::family::file_revision_to_record(field_000001),
+        main: settings_combine_to_record(field_000002),
+        other: settings_combine_to_record(field_000003)
+    }
+}
+
+#[must_use]
 pub fn actor_to_record(value: &temper_engine_domain::ways::Actor) -> temper_client_protocol_wire::v1::Actor {
     match value {
         temper_engine_domain::ways::Actor::Person => temper_client_protocol_wire::v1::Actor::Person,
@@ -3904,7 +3923,13 @@ pub fn area_row_to_record(value: &temper_engine_domain_forge::AreaRow) -> temper
     temper_client_protocol_wire::v1::AreaRow {
         name: field_000000.clone(),
         words: field_000001.clone(),
-        owner: area_owner_to_record(field_000002),
+        owner: match field_000002 {
+            Some(item) => {
+                let converted = area_owner_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
         holder: match field_000003 {
             Some(item) => {
                 let converted = holder_to_record(item);
@@ -3916,7 +3941,7 @@ pub fn area_row_to_record(value: &temper_engine_domain_forge::AreaRow) -> temper
 }
 
 pub fn findings_to_record(value: &temper_engine_domain_forge::Findings) -> Result<temper_client_protocol_wire::v1::Findings, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::Findings { project: field_000000, rows: field_000001, areas: field_000002, triager: field_000003, holder: field_000004, cut: field_000005 } = value;
+    let temper_engine_domain_forge::Findings { project: field_000000, rows: field_000001, areas: field_000002, triager: field_000003, holder: field_000004, cut: field_000005, areas_from: field_000006 } = value;
     Ok(temper_client_protocol_wire::v1::Findings {
         project: *field_000000,
         rows: {
@@ -3947,7 +3972,14 @@ pub fn findings_to_record(value: &temper_engine_domain_forge::Findings) -> Resul
             None => None,
         },
         holder: holder_to_record(field_000004),
-        cut: *field_000005
+        cut: *field_000005,
+        areas_from: match field_000006 {
+            Some(item) => {
+                let converted = crate::family::file_revision_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

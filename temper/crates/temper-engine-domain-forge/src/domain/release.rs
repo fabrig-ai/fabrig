@@ -320,6 +320,7 @@ fn outputs(
             | Request::FollowStalled { .. }
             | Request::Marked { .. }
             | Request::FullTableFact { .. }
+            | Request::UnreadableAreas { .. }
             | Request::CatchUpLanding { .. }
             | Request::CatchUpMade { .. }
             | Request::MarkedForges

@@ -28,7 +28,7 @@ AreaCharterNamed: ceilings encoded=36 decoded=32; at_most(3) encoded=7 decoded=3
 AreaOwner: ceilings encoded=37 decoded=32; at_most(3) encoded=9 decoded=3
 AreaParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 AreaRole: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-AreaRow: ceilings encoded=567 decoded=544; at_most(3) encoded=33 decoded=9
+AreaRow: ceilings encoded=568 decoded=544; at_most(3) encoded=34 decoded=9
 AreaTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Asked: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 Attention: ceilings encoded=526 decoded=512; at_most(3) encoded=24 decoded=3
@@ -162,7 +162,7 @@ FindingRoute: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingRow: ceilings encoded=1048 decoded=960; at_most(3) encoded=106 decoded=18
 FindingState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FindingWords: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
-Findings: ceilings encoded=143278 decoded=155296; at_most(3) encoded=451 decoded=828
+Findings: ceilings encoded=143371 decoded=155360; at_most(3) encoded=470 decoded=831
 FindingsFilter: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FindingsFull: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 FindingsGoal: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -225,6 +225,8 @@ GoalPart: ceilings encoded=1064 decoded=1024; at_most(3) encoded=53 decoded=6
 GoalReport: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 GroupFailed: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 HandFinding: ceilings encoded=248 decoded=232; at_most(3) encoded=22 decoded=6
+HeldAreas: ceilings encoded=916 decoded=1088; at_most(3) encoded=47 decoded=63
+HeldCombine: ceilings encoded=338 decoded=320; at_most(3) encoded=24 decoded=6
 HeldFaults: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 HeldRead: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 HeldRecord: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
@@ -502,7 +504,7 @@ SetUpFirst: ceilings encoded=8261 decoded=8448; at_most(3) encoded=26 decoded=57
 SetUpRefusal: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 SetUpRefused: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 SetUpStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-SettingAnswer: ceilings encoded=1072880 decoded=1073920; at_most(3) encoded=202 decoded=384
+SettingAnswer: ceilings encoded=1074136 decoded=1075328; at_most(3) encoded=275 decoded=453
 SettingEdit: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 SettingRead: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 SettingUp: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0

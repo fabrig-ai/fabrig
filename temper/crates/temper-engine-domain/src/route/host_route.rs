@@ -952,21 +952,26 @@ pub(crate) fn settings(domain: &mut Domain, to: ReplyTo, answer: Box<jig_domain_
     let forge_people = inventory::forge_people(domain.engine.core(), &domain.forge, flight.task, &answer);
     let offer = inventory::offer(domain.engine.core(), flight.task, &answer);
     let delivery = match see {
-        Some(see) => HostDelivery::See {
-            to,
-            line: see.line.clone(),
-            from: *from,
-            answer: Box::new(SeeAnswer::Settings(Box::new(SeeSettings {
-                answer: *answer,
-                repositories,
-                people,
-                forge_people,
-                offer,
-                application,
-                requested: *requested,
-                project_landing_rule,
-            }))),
-        },
+        Some(see) => {
+            // This read is authorized even if kind 14 is absent. Answer with the areas in force.
+            let answer = if let Some((Setting::Application { kind: 14, scope, number: 1 }, 0)) = *asked
+                && scope != 0
+            {
+                SeeAnswer::Areas(Box::new(temper_engine_domain_see::forge::areas(&domain.forge, scope)))
+            } else {
+                SeeAnswer::Settings(Box::new(SeeSettings {
+                    answer: *answer,
+                    repositories,
+                    people,
+                    forge_people,
+                    offer,
+                    application,
+                    requested: *requested,
+                    project_landing_rule,
+                }))
+            };
+            HostDelivery::See { to, line: see.line.clone(), from: *from, answer: Box::new(answer) }
+        }
         None => HostDelivery::Settings {
             to,
             repositories,

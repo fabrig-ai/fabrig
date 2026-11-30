@@ -1,10 +1,11 @@
 //! The forge's answers to `see` addresses (temper/docs/design/domain/agent/ask-temper.md, 1).
-use crate::{RepositoryIdentity, SeeChecks, SeeGates, SeeLanding, SeeRepository};
+use crate::{RepositoryIdentity, SeeAreaSource, SeeAreas, SeeChecks, SeeGates, SeeLanding, SeeRepository};
 use alloc::boxed::Box;
 use skein_forge::api;
 use skein_lib::{List, Writer};
 use temper_engine_domain_forge::{Domain, Repository, RepositoryGates};
 use temper_engine_domain_store::CallAnswer;
+use temper_protocol_temper_dir::{AreasFile, FileArea, write_areas};
 
 #[cfg(test)]
 mod tests;
@@ -39,6 +40,35 @@ pub fn gates(forge: &Domain, project: u32, repository: &Repository) -> SeeGates 
         SeeChecks::None
     };
     SeeGates { repository: repository_answer(forge, project, repository), source }
+}
+
+#[must_use]
+pub fn areas(forge: &Domain, project: u32) -> SeeAreas {
+    let in_force = forge.project_areas(project);
+    let source = if let Some(source) = in_force.source {
+        let mut ignored = List::with_capacity(16);
+        for stored in forge.project_area_owners(project) {
+            let mut found = false;
+            for area in &in_force.areas {
+                if area.name == stored.name {
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                ignored.push(stored.clone()).expect("judged area count");
+            }
+        }
+        SeeAreaSource::File { commit: source.revision.commit, ignored: ignored.into_boxed() }
+    } else {
+        let mut rows = List::with_capacity(16);
+        for area in &in_force.areas {
+            rows.push(FileArea { name: area.name.clone(), words: area.words.clone(), line: 0 })
+                .expect("judged area count");
+        }
+        SeeAreaSource::Settings(write_areas(&AreasFile { areas: rows.into_boxed() }))
+    };
+    SeeAreas { areas: in_force.areas, source }
 }
 
 fn repository_answer(forge: &Domain, project: u32, repository: &Repository) -> SeeRepository {

@@ -179,5 +179,8 @@ the forge's (`../domain/forge/temper-dir.md`, 7).
 
 ## 10. Later
 
-- **`areas.toml`** and the other files of
-  `../draft/temper-dir-settings.md`, section 4, each its own design.
+- **Kind 5 and kind 4's tries leave the store** once every deployment
+  temper reads from carries its files (`../draft/temper-dir-settings.md`,
+  section 9). The draft's other files are designed where each belongs:
+  `areas-file.md`; `way-file.md`, 6, for `combine`; and
+  `../domain/agent/project-charters.md`, 3, for the triager's words.

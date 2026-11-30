@@ -2551,6 +2551,7 @@ impl World {
                 | top::Request::ResourceRefused { .. }
                 | top::Request::HeadRefused { .. }
                 | top::Request::FullTableFact { .. }
+                | top::Request::UnreadableAreas { .. }
                 | top::Request::CatchUpLanding { .. }
                 | top::Request::CatchUpMade { .. }
                 | top::Request::LostReadFailed { .. }

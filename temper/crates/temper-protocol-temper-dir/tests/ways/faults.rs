@@ -524,6 +524,10 @@ fn project_defaults_faults_pin_the_member_or_reference() {
         ),
         ("[defaults]\nreaches = []\n".to_owned(), 3, "`reaches`: a classes table"),
         ("[defaults]\nquestions = 'down'\n".to_owned(), 3, "`questions`: `up` or `none`"),
+        ("[defaults]\ncombine = []\n".to_owned(), 3, "`combine`: a table of `main` and `other`"),
+        ("[defaults]\ncombine = { main = 'rebase' }\n".to_owned(), 3, "`combine.main`: `merge` or `squash`"),
+        ("[defaults.combine]\nother = true\n".to_owned(), 3, "`combine.other`: `merge` or `squash`"),
+        ("[defaults.combine]\nheld = 'merge'\n".to_owned(), 3, "unknown key `held`"),
         (format!("{SET}{SET}"), 6, "`name`: path set `docs` is defined twice"),
         (SET.replace("docs/**", "docs/**z"), 4, "`patterns`: path patterns of 1 to 80 bytes"),
         (

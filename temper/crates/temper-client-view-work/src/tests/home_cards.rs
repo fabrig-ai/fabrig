@@ -650,6 +650,7 @@ fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingK
                 triager: None,
                 holder,
                 cut: false,
+                areas_from: None,
             };
             f::root_event(
                 &mut root,

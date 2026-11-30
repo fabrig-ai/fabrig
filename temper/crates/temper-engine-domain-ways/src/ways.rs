@@ -81,6 +81,15 @@ pub struct WaysDocument {
     pub files: Box<[RepositoryFile]>,
 }
 
+/// The project's train methods held by its home's `ways.toml` (temper/docs/design/domain/landing-share.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HeldCombine {
+    pub home: Box<[u8]>,
+    pub revision: temper_engine_domain_forge_vocabulary::ChecksRevision,
+    pub main: temper_engine_domain_forge_vocabulary::LandingCombine,
+    pub other: temper_engine_domain_forge_vocabulary::LandingCombine,
+}
+
 /// The saved and in-force sources of a repository's gates and tiers
 /// (temper/docs/design/client/forge/records.md, A project's ways).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

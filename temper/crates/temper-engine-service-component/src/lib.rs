@@ -201,6 +201,10 @@ pub struct SetupStep {
 pub enum Note {
     ProjectCharters(temper_engine_domain::ProjectChartersDiagnostic),
     WorkClassesUnreadable(temper_engine_domain::WorkClassesDiagnostic),
+    UnreadableAreas {
+        project: u32,
+        commit: skein_forge::api::Commit,
+    },
     ForgeTable {
         words: Box<[u8]>,
     },

@@ -567,9 +567,13 @@ impl Project {
             f::Read::ProgramEnvironment => {
                 wire::program_environment_answer(&f::ProgramEnvironmentAnswer { environment: Box::new([]) })
             }
-            f::Read::Setting(_) => {
-                wire::setting_answer(&f::SettingAnswer { files: List::with_capacity(0), value: None, revision: None })
-            }
+            f::Read::Setting(_) => wire::setting_answer(&f::SettingAnswer {
+                areas_from: None,
+                combine_from: None,
+                files: List::with_capacity(0),
+                value: None,
+                revision: None,
+            }),
             other => panic!("unexpected family read: {other:?}"),
         }
     }
@@ -626,6 +630,7 @@ impl Project {
                 triager: None,
                 holder: f::Holder::Party(f::HolderParty { number: PARTY }),
                 cut: false,
+                areas_from: None,
             }),
             f::Watch::Trials => {
                 let record = f::Trials { rows: List::with_capacity(0) };
