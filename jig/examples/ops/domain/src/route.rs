@@ -51,11 +51,6 @@ pub(crate) fn work(
             engine_out(domain, env, decision, out, work);
         }
         Work::Finish => {}
-        Work::Advance => {
-            let mut out = Queue::uncapped();
-            engine::advance(domain.engine_at(env), &env.with(env.limits.core), &mut out);
-            engine_out(domain, env, decision, out, work);
-        }
         Work::Infrastructure(event) => {
             let mut out = Queue::uncapped();
             infrastructure::step(&mut domain.infrastructure, &env.with(env.limits.infrastructure), event, &mut out);

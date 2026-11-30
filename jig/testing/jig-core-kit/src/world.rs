@@ -367,6 +367,7 @@ impl World {
         {
             if !self.domain.ready()
                 || self.stopped
+                || timer == core::Timer::Advance
                 || timer == core::Timer::Activate && !self.domain.journal_mut().idle()
             {
                 break;
@@ -815,6 +816,7 @@ impl World {
                 if !self.store.loading() && self.domain.ready() {
                     if let Some(timer) =
                         engine::due(self.domain.engine(), env.now, env.wall, self.domain.timer_admission(&env.limits))
+                        && timer != core::Timer::Advance
                         && (timer != core::Timer::Activate || self.domain.journal_mut().idle())
                     {
                         self.events.push_back(root::Event::Timer(timer));

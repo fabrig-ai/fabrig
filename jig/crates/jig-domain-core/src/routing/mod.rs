@@ -811,8 +811,15 @@ fn unused_act_carrying(carrying: Option<crate::Carrying>, out: Queue<Request>) -
     application_routes::first(application_routes::number(carried), out)
 }
 
-/// Fire one due child timer, returning its whole bounded request batch.
+/// Fire one due timer, returning its whole bounded request batch.
+#[expect(clippy::too_many_lines, reason = "the timer vocabulary routes each owner's requests exhaustively")]
 pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> {
+    if timer == Timer::Advance {
+        if core.stopping {
+            return stopping::empty();
+        }
+        return resume_fleet(core, env);
+    }
     core.start_input();
     if !core.ready() {
         return stopping::empty();
@@ -824,6 +831,7 @@ pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> 
     }
     let oldest = core.current.oldest;
     let mut out = match timer {
+        Timer::Advance => unreachable!("advance uses the resumption route"),
         Timer::Activate => {
             let Some(context) = core.take_due(env.now, env.wall) else { return stopping::empty() };
             return decide(core, env, Work::Activate(context));

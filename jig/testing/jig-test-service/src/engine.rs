@@ -498,7 +498,10 @@ fn release(engine: &mut Engine) {
 
 fn fire(engine: &mut Engine) {
     let due = engine::due(engine.domain.engine(), engine.env.now, engine.env.wall, engine.timer_admission());
-    if let Some(timer) = due {
+    // The root fires Advance only from release, after earlier outputs drain.
+    if let Some(timer) = due
+        && timer != core::Timer::Advance
+    {
         engine.step(root::Event::Timer(timer));
         return;
     }

@@ -570,6 +570,14 @@ fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
     assert_ne!(engine::due(&engine, env.now, env.wall, Admit::Finishing), Some(Timer::Activate));
     assert_ne!(engine::next_deadline(&engine, env.now, env.wall, Admit::Finishing), Some(env.now));
 
+    fresh(&mut engine.core_mut().counters, Family::Message).expect("a message dirties the header");
+    assert_eq!(engine::due(&engine, env.now, env.wall, Admit::Finishing), Some(Timer::Advance));
+    assert_eq!(
+        engine::due(&engine, env.now, env.wall, Admit::All),
+        Some(Timer::Activate),
+        "activation precedes advance"
+    );
+
     out.clear();
     engine::fire(&mut engine, &env, Timer::Activate, &mut out);
     assert_eq!(engine.core().tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));

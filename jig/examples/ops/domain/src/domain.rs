@@ -271,7 +271,6 @@ pub(crate) enum Work {
     #[cfg(test)]
     CoreForTest(crate::test_support::CoreEvent),
     Engine(In),
-    Advance,
     Finish,
     Infrastructure(infrastructure::Event),
     Observability(observability::Event),
@@ -321,11 +320,11 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     }
     let mut decision = domain.journal.decide();
     domain.wrote = false;
-    let finish_only = match &first {
-        Work::Finish => true,
+    let stopping_finish = match &first {
+        Work::Finish => domain.stopping,
         #[cfg(test)]
         Work::CoreForTest(_) => false,
-        Work::Event(_) | Work::Engine(_) | Work::Advance | Work::Infrastructure(_) | Work::Observability(_) => false,
+        Work::Event(_) | Work::Engine(_) | Work::Infrastructure(_) | Work::Observability(_) => false,
     };
     let mut work = Queue::uncapped();
     work.push(first);
@@ -356,7 +355,7 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     assert!(decision_work_finished, "decision_work_finished: complete synchronous route");
     let mut out = Queue::uncapped();
     engine::seal(&mut domain.engine, domain.wrote, &mut out);
-    if finish_only {
+    if stopping_finish {
         assert!(!domain.wrote && out.is_empty(), "stopping continuation makes no commit");
     }
     crate::route::engine_out(domain, env, &mut decision, out, &mut work);
@@ -410,10 +409,15 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
     }
     if domain.journal.idle() && domain.ready() {
         let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
-        if engine::due(&domain.engine, env.now, env.wall, admit) == Some(core::Timer::Activate) {
-            decide(domain, env, Work::Event(Event::Timer(core::Timer::Activate)));
-        } else if !engine::idle(&domain.engine) || timers_due(domain, env) {
-            decide(domain, env, Work::Advance);
+        let timer = engine::due(&domain.engine, env.now, env.wall, admit);
+        if let Some(timer @ (core::Timer::Activate | core::Timer::Advance)) = timer {
+            decide(domain, env, Work::Event(Event::Timer(timer)));
+        } else if !engine::idle(&domain.engine) {
+            // Other timers have their own delivery pass. Keep ready resumption here
+            // even when such a timer masks Advance in the engine's query.
+            decide(domain, env, Work::Event(Event::Timer(core::Timer::Advance)));
+        } else if timers_due(domain, env) {
+            decide(domain, env, Work::Finish);
         }
     }
 }
