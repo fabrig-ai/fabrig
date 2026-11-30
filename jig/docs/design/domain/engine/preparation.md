@@ -116,7 +116,12 @@ pub struct Items {
     pub size: u32,                         // the most bytes it hands over for the assignment
     pub writes: Box<[effects::Write]>,     // each resource the run writes, with its writer hold
     pub holds: Box<[resources::Name]>,     // the writer slots the claim takes for them
+    pub optional: Box<[OptionalWrite]>,    // writes the workspace can do without
     pub credentials: Box<[u32]>,           // the application's credentials they need, by number
+}
+pub struct OptionalWrite {
+    pub write: effects::Write,
+    pub hold: Option<resources::Name>,     // the writer slot only this write needs
 }
 pub struct PartRef { pub connector: u16, pub part: Token, pub size: u32 }
 pub enum Ask { /* briefs.md, 1.4's, but: */ Drop { task: u64, part: Token } }  // a section or a workspace
@@ -146,6 +151,12 @@ no section.
   Otherwise the writes go to the run's admission, the credentials to its
   grants and its readiness, and the holds to its claim's writer slots
   (`executors.md`, 1, steps 1 to 3, and 5).
+- **A write the run can go without** is judged there too, each on top of
+  the required writes, in plan order, and counted with them in the bounds:
+  one admitted joins the run's writes, its hold its writer slots; one
+  refused is dropped with its hold and holds nothing, and the claim tells
+  its connector so (section 4). Temper's forge names a run's branch push so,
+  and a run its grants don't let push gets a read-only checkout, not a hold.
 - **Named, never copied.** The engine holds a workspace by its `PartRef`,
   its connector, its token and its size, and names it so with the run it
   prepares (section 5): the root takes it from
@@ -179,8 +190,9 @@ its checks (section 3), with no answer of the root's between them.
 // jig-domain-contract's parts, beside section 3's
 pub enum Ask {
     /* … */
-    Claim { task: u64, attempt: u64, part: Token },     // ◆ take what this workspace holds, answered by Up::Claim
-    Claimed { task: u64, attempt: u64, part: Token },   // · the run is claimed with it
+    // `optional`: in the workspace's `optional` order, true where the write was kept
+    Claim { task: u64, attempt: u64, part: Token, optional: Box<[bool]> },    // ◆ take what this workspace holds, answered by Up::Claim
+    Claimed { task: u64, attempt: u64, part: Token, optional: Box<[bool]> },  // · the run is claimed with it
 }
 pub enum Up {
     /* … */
@@ -269,10 +281,7 @@ pub enum Up {
 
 ## 6. Later
 
-- **What a run may modify,** as a value of the preparation context
-  (`temper/docs/design/draft/jig-domain-api.md`, 6.6): temper's forge asks
-  the engine whether a run may push to a branch
-  (`Core::connector_run_write_admit`), a judgement over the task's grants
-  and the implication table of its connectors' kinds, which no value of the
-  context carries; it stays a call of temper's root until the operations'
-  reads (`temper/docs/design/draft/jig-domain-api.md`, 7.2).
+- Nothing: what a run may modify (`temper/docs/design/draft/jig-domain-api.md`,
+  6.6) is the preparation's run-wide verdict and its workspace's writes it
+  can go without (sections 3 and 4), and no root asks the engine whether a
+  run may push.
