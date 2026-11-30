@@ -384,6 +384,7 @@ fn approvals(alone: bool) -> w::Approvals {
             can_sign: List::with_capacity(0),
             can_sign_more: 0,
             size: None,
+            bound: None,
         })
         .expect("one review");
     }

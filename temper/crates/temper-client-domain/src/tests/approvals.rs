@@ -11,6 +11,7 @@ pub(super) const GOAL: u64 = 9;
 // The fixture has one approval row and two rows past the bound.
 const ONE: u32 = 1;
 const MORE: u32 = 2;
+const SIGN_OFF_AT: u64 = 86_401_000_000_000;
 pub(super) fn row(task: u64, project: u32, goal: Option<u64>) -> w::ApprovalRow {
     w::ApprovalRow {
         task,
@@ -39,6 +40,7 @@ pub(super) fn row(task: u64, project: u32, goal: Option<u64>) -> w::ApprovalRow 
         can_sign: List::from_boxed(Box::new([w::ApprovalPerson { person: f::PARTY, name: b"Ann".as_slice().into() }])),
         can_sign_more: 3,
         size: None,
+        bound: None,
     }
 }
 pub(super) fn opening(out: &Queue<Request>) -> Option<Token> {
@@ -141,7 +143,8 @@ fn approvals_are_watched_once_for_the_session_and_end_with_it() {
         assert_eq!(window, c::Window { rows: 0, after: None });
         assert_eq!((record.family, record.version), (wire::FORGE, wire::CLIENT_VERSION));
         assert_eq!(wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch, w::Watch::Approvals);
-        deliver(&mut root, watch, &[row(CHANGE, f::PROJECT, Some(GOAL))], MORE);
+        let waiting = w::ApprovalRow { bound: Some(SIGN_OFF_AT), ..row(CHANGE, f::PROJECT, Some(GOAL)) };
+        deliver(&mut root, watch, &[waiting], MORE);
         assert_eq!(
             root.forge().approvals().rows(),
             [approvals::Row {
@@ -168,6 +171,7 @@ fn approvals_are_watched_once_for_the_session_and_end_with_it() {
                 can_sign: Box::new([approvals::ApprovalPerson { person: f::PARTY, name: b"Ann".as_slice().into() }]),
                 can_sign_more: 3,
                 size: None,
+                bound: Some(Wall::from_nanos(SIGN_OFF_AT)),
             }]
         );
         assert_eq!(root.forge().approvals().more(), MORE);

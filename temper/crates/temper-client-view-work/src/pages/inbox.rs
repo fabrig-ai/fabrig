@@ -685,6 +685,11 @@ pub(super) fn card_since(card: &Card, row: Option<&InboxEntry>) -> Option<skein_
 pub(super) fn overdue(row: Option<&InboxEntry>, times: &mut Times) -> bool {
     let Some(row) = row else { return false };
     let Some(Bound::At { at, then: AtBound::Overdue }) = row.bound else { return false };
+    overdue_at(Some(at), times)
+}
+
+pub(super) fn overdue_at(at: Option<skein_lib::Wall>, times: &mut Times) -> bool {
+    let Some(at) = at else { return false };
     if at <= times.now {
         return true;
     }

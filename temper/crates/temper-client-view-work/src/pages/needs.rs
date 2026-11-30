@@ -451,11 +451,14 @@ fn from(
     times: &mut Times,
     linked: bool,
 ) {
-    let row = match need {
-        needs::Need::Card(card) => super::inbox::need_row(root, card.object),
-        needs::Need::Approval(_) => None,
+    let (row, overdue) = match need {
+        needs::Need::Card(card) => {
+            let row = super::inbox::need_row(root, card.object);
+            (row, super::inbox::overdue(row, times))
+        }
+        needs::Need::Approval(row) => (None, super::inbox::overdue_at(row.bound, times)),
     };
-    let overdue = if super::inbox::overdue(row, times) { super::inbox::overdue_words(w) } else { Box::default() };
+    let overdue = if overdue { super::inbox::overdue_words(w) } else { Box::default() };
     if linked
         && let Some(group) =
             root.pages().needs().findings().group(temper_client_domain::pages::findings::Need::Existing(need))

@@ -164,7 +164,7 @@ pub fn approval_size_to_domain(record: temper_client_protocol_wire::v1::Approval
 
 #[must_use]
 pub fn approval_row_to_domain(record: temper_client_protocol_wire::v1::ApprovalRow) -> crate::forge::approvals::Row {
-    let temper_client_protocol_wire::v1::ApprovalRow { task: field_000000, project: field_000001, goal: field_000002, forge: field_000003, kind: field_000004, owner: field_000005, name: field_000006, pull: field_000007, address: field_000008, title: field_000009, since: field_000010, scope: field_000011, rule: field_000012, role: field_000013, required: field_000014, counted: field_000015, sets: field_000016, whole: field_000017, yours: field_000018, signed: field_000019, can_sign: field_000020, can_sign_more: field_000021, size: field_000022 } = record;
+    let temper_client_protocol_wire::v1::ApprovalRow { task: field_000000, project: field_000001, goal: field_000002, forge: field_000003, kind: field_000004, owner: field_000005, name: field_000006, pull: field_000007, address: field_000008, title: field_000009, since: field_000010, scope: field_000011, rule: field_000012, role: field_000013, required: field_000014, counted: field_000015, sets: field_000016, whole: field_000017, yours: field_000018, signed: field_000019, can_sign: field_000020, can_sign_more: field_000021, size: field_000022, bound: field_000023 } = record;
     crate::forge::approvals::Row {
         task: field_000000,
         project: field_000001,
@@ -224,6 +224,13 @@ pub fn approval_row_to_domain(record: temper_client_protocol_wire::v1::ApprovalR
         size: match field_000022 {
             Some(item) => {
                 let converted = approval_size_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        bound: match field_000023 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_domain(item);
                 Some(converted)
             }
             None => None,

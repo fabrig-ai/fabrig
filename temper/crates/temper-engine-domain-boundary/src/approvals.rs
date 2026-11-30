@@ -40,6 +40,8 @@ pub struct ApprovalRow {
     pub can_sign: Box<[ApprovalPerson]>,
     pub can_sign_more: u32,
     pub size: Option<ApprovalSize>,
+    /// When the sign-off wait goes overdue.
+    pub bound: Option<Wall>,
 }
 
 /// The forge's counts narrowed for an approval row (client/forge/records.md, `approvals`).

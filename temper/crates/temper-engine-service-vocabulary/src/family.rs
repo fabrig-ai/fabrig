@@ -1862,6 +1862,10 @@ pub fn approvals(document: root::Approvals, forges: &crate::forges::Forges, limi
                 Some(value) => Some(maps::approval_size_to_record(value)),
                 None => None,
             },
+            bound: match row.bound {
+                Some(at) => Some(convert::wall_to_record(&at)),
+                None => None,
+            },
         })
         .ok()?;
     }

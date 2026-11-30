@@ -238,6 +238,7 @@ fn approvals(name: &str) -> Box<[u8]> {
                 can_sign: List::with_capacity(0),
                 can_sign_more: 0,
                 size: Some(w::ApprovalSize { files: 4, additions: 142, deletions: 18, cut: false }),
+                bound: None,
             })
             .expect("two approvals");
         }

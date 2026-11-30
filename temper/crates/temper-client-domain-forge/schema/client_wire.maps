@@ -23,7 +23,7 @@ enum ApprovalYours = f::approvals::Yours
 record ApprovalSet = f::approvals::ApprovalSet
 record ApprovalPerson = f::approvals::ApprovalPerson
 record ApprovalSize = f::approvals::Size
-record ApprovalRow = f::approvals::Row { since via s::wall, sets slice, signed slice, can_sign slice }
+record ApprovalRow = f::approvals::Row { since via s::wall, sets slice, signed slice, can_sign slice, bound via s::wall }
 # The shared reaches crate owns this map.
 enum ClassSubject by hand
 record ToBegin

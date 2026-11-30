@@ -1,8 +1,9 @@
 //! Each watcher's changes waiting on a person's approval (domain/forge/change/questions.md, 2).
 use crate::{Domain, Limits};
 use alloc::boxed::Box;
+use jig_domain_core::{AtBound, Bound, WaitKind};
 use jig_domain_people::Role;
-use skein_lib::{Env, List};
+use skein_lib::{Env, List, Wall};
 use temper_engine_domain_forge::{self as forge, settings};
 use temper_engine_domain_translate::forge_people;
 
@@ -139,7 +140,19 @@ pub(super) fn row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Op
             Some(size) => Some(narrow(size)),
             None => None,
         },
+        bound: sign_off_bound(domain, wait.task),
     })
+}
+
+fn sign_off_bound(domain: &Domain, task: u64) -> Option<Wall> {
+    for wait in domain.engine.task_wait_facts(task) {
+        if wait.kind == WaitKind::SignOff
+            && let Bound::At { at, then: AtBound::Overdue } = wait.bound
+        {
+            return Some(at);
+        }
+    }
+    None
 }
 
 fn person(domain: &Domain, person: u64) -> ApprovalPerson {

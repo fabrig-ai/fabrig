@@ -2397,6 +2397,7 @@ fn walk_review(root: &mut Domain) {
                     can_sign: Box::new([]),
                     can_sign_more: 0,
                     size: None,
+                    bound: None,
                 }]),
             },
         }),

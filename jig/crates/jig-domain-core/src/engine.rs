@@ -52,6 +52,13 @@ impl Engine {
         self.core.tasks.task(task).is_some()
     }
 
+    /// The task's own wait facts, without the task document's line limit.
+    #[must_use]
+    pub fn task_wait_facts(&self, task: u64) -> Box<[crate::Wait]> {
+        let Some(row) = self.core.tasks.task(task) else { return Box::new([]) };
+        self.core.inspection_wait_facts(row)
+    }
+
     /// Shared access to the core for the application's reads.
     #[must_use]
     pub fn core(&self) -> &Core {

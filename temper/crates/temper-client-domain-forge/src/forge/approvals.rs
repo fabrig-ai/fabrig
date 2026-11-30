@@ -54,6 +54,8 @@ pub struct Row {
     pub can_sign: Box<[ApprovalPerson]>,
     pub can_sign_more: u32,
     pub size: Option<Size>,
+    /// When the sign-off wait goes overdue.
+    pub bound: Option<Wall>,
 }
 /// A path set touched by this approval's change (temper/docs/design/client/forge/README.md, 4.1).
 #[derive(Clone, PartialEq, Eq, Debug)]

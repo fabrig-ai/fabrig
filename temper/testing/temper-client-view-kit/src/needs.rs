@@ -720,6 +720,7 @@ pub fn approval_row() -> d::forge::approvals::Row {
         can_sign: Box::new([]),
         can_sign_more: 0,
         size: None,
+        bound: None,
     }
 }
 

@@ -1214,6 +1214,7 @@ fn approval(project: u32, rng: &mut Rng) -> w::ApprovalRow {
         can_sign: List::with_capacity(0),
         can_sign_more: 0,
         size,
+        bound: None,
     }
 }
 fn budget() -> c::Budget {

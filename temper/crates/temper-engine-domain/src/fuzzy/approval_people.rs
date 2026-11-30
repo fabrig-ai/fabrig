@@ -116,6 +116,7 @@ fn check_context(row: &crate::ApprovalRow, me: u64, words: &Words) {
             deletions: size.deletions,
             cut: size.cut,
         }),
+        bound: row.bound,
     };
     let env = client_env();
     let mut root = client_fixture(me, &env);

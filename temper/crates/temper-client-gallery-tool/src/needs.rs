@@ -605,6 +605,7 @@ fn approval(name: &str, me: u64) -> temper_client_protocol_wire::v1::Approvals {
         } else {
             None
         },
+        bound: None,
     };
     w::Approvals { rows: List::from_boxed(Box::new([row])), more: 0 }
 }

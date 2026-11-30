@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x8e, 0xb5, 0x54, 0x9a, 0x57, 0xb5, 0xba, 0xa8, 0x67, 0xd4, 0x8c, 0xe5, 0xd5, 0xbb, 0xb0, 0xfa, 0xc9, 0x04, 0x70,
-    0xec, 0xc0, 0xb2, 0xe1, 0x76, 0x26, 0x2f, 0x90, 0xae, 0x2d, 0xeb, 0xc5, 0x31,
+    0xbe, 0xb9, 0x4f, 0x72, 0x54, 0xaf, 0xb1, 0x56, 0x26, 0x0e, 0x5f, 0x1a, 0x2f, 0x8c, 0x25, 0x56, 0x29, 0x3b, 0xea,
+    0xdc, 0xc5, 0xad, 0xe0, 0x4f, 0x84, 0x8c, 0x7d, 0x02, 0xed, 0x19, 0x13, 0xb4,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2582,6 +2582,7 @@ pub mod paths {
     pub const APPROVAL_ROW_CAN_SIGN: Path = Path::new("ApprovalRow.can_sign");
     pub const APPROVAL_ROW_CAN_SIGN_MORE: Path = Path::new("ApprovalRow.can_sign_more");
     pub const APPROVAL_ROW_SIZE: Path = Path::new("ApprovalRow.size");
+    pub const APPROVAL_ROW_BOUND: Path = Path::new("ApprovalRow.bound");
     pub const APPROVAL_ROW_TAIL: Path = Path::new("ApprovalRow (tail)");
     pub const APPROVALS_ROWS: Path = Path::new("Approvals.rows");
     pub const APPROVALS_MORE: Path = Path::new("Approvals.more");
@@ -6604,6 +6605,7 @@ pub struct ApprovalRow {
     pub can_sign: List<ApprovalPerson>,
     pub can_sign_more: u32,
     pub size: Option<ApprovalSize>,
+    pub bound: Option<u64>,
 }
 
 // Record: ApprovalRow.
@@ -6637,11 +6639,13 @@ impl ApprovalRow {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("ApprovalSize"),
         skein_codec::bounds::Node::Option { item: 26 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 22, 24, 25, 27] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 28 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 22, 24, 25, 27, 29] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 108;
+    pub const ENCODED_AT_ZERO: u64 = 117;
 }
 
 impl Record for ApprovalRow {
@@ -6689,6 +6693,7 @@ impl Record for ApprovalRow {
         field::write(field::Sequence { limit: limits.approval_row_can_sign.min(CEILINGS.approval_row_can_sign), minimum: 12, item: field::Nested }, &self.can_sign, limits, out, paths::APPROVAL_ROW_CAN_SIGN)?;
         field::write(field::U32, &self.can_sign_more, limits, out, paths::APPROVAL_ROW_CAN_SIGN_MORE)?;
         field::write(field::Optional { item: field::Nested }, &self.size, limits, out, paths::APPROVAL_ROW_SIZE)?;
+        field::write(field::Optional { item: field::U64 }, &self.bound, limits, out, paths::APPROVAL_ROW_BOUND)?;
         Ok(())
     }
 
@@ -6717,6 +6722,7 @@ impl Record for ApprovalRow {
             can_sign: field::read(field::Sequence { limit: limits.approval_row_can_sign.min(CEILINGS.approval_row_can_sign), minimum: 12, item: field::Nested }, limits, reader, paths::APPROVAL_ROW_CAN_SIGN)?,
             can_sign_more: field::read(field::U32, limits, reader, paths::APPROVAL_ROW_CAN_SIGN_MORE)?,
             size: field::read(field::Optional { item: field::Nested }, limits, reader, paths::APPROVAL_ROW_SIZE)?,
+            bound: field::read(field::Optional { item: field::U64 }, limits, reader, paths::APPROVAL_ROW_BOUND)?,
         })
     }
 }
@@ -6764,7 +6770,7 @@ impl Record for Approvals {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::APPROVALS_VERSION)?;
-        field::write(field::Sequence { limit: limits.approvals_rows.min(CEILINGS.approvals_rows), minimum: 87, item: field::Nested }, &self.rows, limits, out, paths::APPROVALS_ROWS)?;
+        field::write(field::Sequence { limit: limits.approvals_rows.min(CEILINGS.approvals_rows), minimum: 88, item: field::Nested }, &self.rows, limits, out, paths::APPROVALS_ROWS)?;
         field::write(field::U32, &self.more, limits, out, paths::APPROVALS_MORE)?;
         Ok(())
     }
@@ -6772,7 +6778,7 @@ impl Record for Approvals {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         field::version(reader, VERSION, paths::APPROVALS_VERSION)?;
         Ok(Self {
-            rows: field::read(field::Sequence { limit: limits.approvals_rows.min(CEILINGS.approvals_rows), minimum: 87, item: field::Nested }, limits, reader, paths::APPROVALS_ROWS)?,
+            rows: field::read(field::Sequence { limit: limits.approvals_rows.min(CEILINGS.approvals_rows), minimum: 88, item: field::Nested }, limits, reader, paths::APPROVALS_ROWS)?,
             more: field::read(field::U32, limits, reader, paths::APPROVALS_MORE)?,
         })
     }

@@ -4350,6 +4350,7 @@ fn trials_encode_the_whole_document_in_its_order_and_with_its_bounds() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "the same document pins row fields, optional sizes and delivery bounds")]
 fn approvals_encode_each_row_with_its_kind_and_files_address() {
+    const SIGN_OFF_AT: skein_lib::Wall = skein_lib::Wall::from_nanos(86_400_000_000_009);
     let forgejo = fixtures::forges().first().unwrap().clone();
     let mut github = forgejo.clone();
     github.number = 2;
@@ -4406,6 +4407,7 @@ fn approvals_encode_each_row_with_its_kind_and_files_address() {
                 2 => Some(root::ApprovalSize { files: u32::MAX, additions: 142, deletions: 18, cut: true }),
                 _ => None,
             },
+            bound: if forge == 1 { Some(SIGN_OFF_AT) } else { None },
         })
         .unwrap();
     }
@@ -4449,6 +4451,11 @@ fn approvals_encode_each_row_with_its_kind_and_files_address() {
             None => None,
         };
         assert_eq!(size, row.size);
+        let bound = match actual.bound {
+            Some(at) => Some(skein_lib::Wall::from_nanos(at)),
+            None => None,
+        };
+        assert_eq!(bound, row.bound);
     }
     for limits in [w::Limits { approvals_rows: 3, ..w::CEILINGS }, w::Limits { approval_row_title: 0, ..w::CEILINGS }] {
         assert!(family::approvals(document.clone(), &forges, &limits).is_none());

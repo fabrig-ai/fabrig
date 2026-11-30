@@ -208,6 +208,40 @@ fn needs_you_marks_only_overdue_bounds_after_the_age() {
 }
 
 #[test]
+fn approval_cards_mark_overdue_after_age_at_the_bound() {
+    use crate::{look, words::Times};
+    // The approval fixture's age changes on minute boundaries from the epoch.
+    const AGE_TICK: skein_lib::Wall = skein_lib::Wall::from_nanos(3_660_000_000_000);
+    const AFTER_DUE: skein_lib::Wall = skein_lib::Wall::from_nanos(DUE + 1);
+    const AGE: &str = "A change · an approval · 1 h";
+    const OVERDUE: &str = "A change · an approval · 1 h · Overdue";
+
+    let words = f::browser_words();
+    for (bound, now, next, line, marked) in [
+        (Some(AT_DUE), BEFORE_DUE, AT_DUE, AGE, false),
+        (Some(AT_DUE), AT_DUE, AGE_TICK, OVERDUE, true),
+        (Some(AT_DUE), AFTER_DUE, AGE_TICK, OVERDUE, true),
+        (None, AT_DUE, AGE_TICK, AGE, false),
+    ] {
+        let mut root = kinds(&[]);
+        approvals(&mut root, &[d::forge::approvals::Row { bound, ..approval_row() }], 0);
+        let mut times = Times::new(now);
+        let tree = inbox_tree(&root, &words, &mut times);
+        let (index, node) = tree
+            .nodes()
+            .iter()
+            .enumerate()
+            .find(|(_, node)| node.styles.as_slice().contains(&look::ASK_META))
+            .expect("approval mono line");
+        let named = core::str::from_utf8(node.name.as_deref().unwrap()).unwrap();
+        assert!(named.ends_with(line), "approval mono line: {named:?}");
+        let meta = f::inbox::subtree(&tree, index);
+        assert_eq!(meta.iter().any(|part| part.styles.as_slice().contains(&look::NEED_OVERDUE)), marked);
+        assert_eq!(times.next, Some(next), "redraw at the bound or the next age tick");
+    }
+}
+
+#[test]
 fn terminal_inbox_marks_overdue_after_the_wait() {
     use crate::words::{Shell, Times};
     let root = bounded_needs();

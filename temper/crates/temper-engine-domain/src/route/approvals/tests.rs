@@ -11,6 +11,11 @@ use skein_lib::{Queue, Wall};
 
 fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
     let (mut domain, env) = crate::tests::resume_fixture::root();
+    restore_watcher(&mut domain, &env, role, known);
+    (domain, env)
+}
+
+fn restore_watcher(domain: &mut Domain, env: &Env<Limits>, role: Option<Role>, known: bool) {
     let mut holdings = List::with_capacity(2);
     if let Some(role) = role {
         holdings.push(people::Holding { person: 1, role }).unwrap();
@@ -18,8 +23,8 @@ fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
     // A second maintainer keeps a one-person approval possible even when the watcher has no account.
     holdings.push(people::Holding { person: 2, role: Role::Maintainer }).unwrap();
     crate::tests::restore_people(
-        &mut domain,
-        &env,
+        domain,
+        env,
         [
             people::Stored::Person {
                 number: 1,
@@ -37,7 +42,6 @@ fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
         ],
         None,
     );
-    (domain, env)
 }
 
 pub(crate) fn approval(role: u32, required: u32, counted: bool) -> forge::ShortApproval {
@@ -75,6 +79,66 @@ pub(crate) fn wait(short: Box<[forge::ShortApproval]>) -> forge::ApprovalWait {
         size: None,
         short,
     }
+}
+
+const SIGN_OFF_FLOOR_NS: u64 = 10;
+// jig-test-profile's sign-off figure is 24 hours, in nanoseconds.
+const SIGN_OFF_NS: u64 = 86_400_000_000_000;
+
+fn idle_approval() -> (Domain, Env<Limits>, forge::ApprovalWait) {
+    use jig_domain_tasks as tasks;
+    let executor = tasks::Executor::Procedure { connector: 0, code: 1 };
+    let (domain, env, task) = crate::tests::live_task(None, executor);
+    let core = domain.engine.core();
+    let mut change = core.tasks.task(task).unwrap().clone();
+    change.phase = tasks::Phase::Active(tasks::Active::Idle);
+    let funding = *core.tasks.funding(change.funder).unwrap();
+    let records = [
+        crate::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ledger(funding))),
+        crate::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(change)))),
+    ];
+    let (mut domain, env) =
+        crate::tests::resume_fixture::root_with_records(crate::tests::resume_fixture::config(7), &env.limits, &records);
+    restore_watcher(&mut domain, &env, Some(Role::Maintainer), true);
+    let mut waiting = wait(Box::new([approval(1, 1, false)]));
+    waiting.task = task;
+    (domain, env, waiting)
+}
+
+#[test]
+fn approval_bound_matches_the_cores_floored_sign_off_wait() {
+    use jig_domain_contract::{Connector, Up, procedures};
+    use jig_domain_core::{Reported, ReportedBound, WaitObject};
+    for (ready, expected) in [(7, SIGN_OFF_FLOOR_NS + SIGN_OFF_NS), (18, 18 + SIGN_OFF_NS)] {
+        let (mut domain, mut env, waiting) = idle_approval();
+        let task = waiting.task;
+        test_access::core_mut(&mut domain.engine)
+            .set_wait_floor(WaitKind::SignOff, Wall::from_nanos(SIGN_OFF_FLOOR_NS));
+        env.wall = Wall::from_nanos(ready.max(SIGN_OFF_FLOOR_NS));
+        let waits = List::from_boxed(Box::new([Reported {
+            kind: WaitKind::SignOff,
+            object: WaitObject::Procedure { step: 1, things: List::with_capacity(0) },
+            since: Wall::from_nanos(ready),
+            bound: ReportedBound::Figure(AtBound::Overdue),
+        }]));
+        jig_domain_core::engine::step(
+            &mut domain.engine,
+            &crate::limits::environment_core(&env),
+            jig_domain_core::Event::Connector(Connector(0), Up::Procedures(procedures::Up::Waits { task, waits })),
+            &mut Queue::uncapped(),
+        );
+        let expected = Wall::from_nanos(expected);
+        let listed = domain.engine.core().waits(task);
+        let sign_off = listed.own.iter().find(|wait| wait.kind == WaitKind::SignOff).expect("listed sign-off wait");
+        assert_eq!(sign_off.bound, Bound::At { at: expected, then: AtBound::Overdue });
+        assert_eq!(row(&domain, &waiting, 1).unwrap().bound, Some(expected));
+    }
+}
+
+#[test]
+fn approval_without_a_reported_sign_off_has_no_bound() {
+    let (domain, _, waiting) = idle_approval();
+    assert_eq!(row(&domain, &waiting, 1).unwrap().bound, None);
 }
 
 #[test]
