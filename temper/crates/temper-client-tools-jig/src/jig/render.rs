@@ -717,9 +717,12 @@ pub fn settings_refusal(why: &contract::Refusal, text: u32) -> Box<[u8]> {
 }
 
 fn plain_task(reading: &crate::jig::runner::reads::Reading) -> bool {
-    reading.called.call.tool == 3
+    reading.task_details.is_none() && single_task(reading)
+}
+
+fn single_task(reading: &crate::jig::runner::reads::Reading) -> bool {
+    reading.called.call.tool == crate::jig::rows::TASK_AT
         && reading.person.is_none()
-        && reading.task_details.is_none()
         && reading.pages.len() == 1
         && reading.documents.is_empty()
         && reading.specification.is_none()

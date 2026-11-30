@@ -351,7 +351,22 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                     number: 56,
                     root: "Row",
                     variant: Some("documents"),
-                    keys: &[KeyRange { from: &[crate::keys::DOCUMENTS], to: &[57] }],
+                    keys: &[KeyRange { from: &[crate::keys::DOCUMENTS], to: &[crate::keys::PENDING_DOCUMENTS_CHANGE] }],
+                },
+                ValueType {
+                    number: 57,
+                    root: "Row",
+                    variant: Some("pending_documents_change"),
+                    keys: &[KeyRange {
+                        from: &[crate::keys::PENDING_DOCUMENTS_CHANGE],
+                        to: &[crate::keys::PENDING_OFFER_DOCUMENTS],
+                    }],
+                },
+                ValueType {
+                    number: 58,
+                    root: "Row",
+                    variant: Some("pending_offer_documents"),
+                    keys: &[KeyRange { from: &[crate::keys::PENDING_OFFER_DOCUMENTS], to: &[59] }],
                 },
                 ValueType {
                     number: 41,
@@ -435,7 +450,13 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                 Keys { from: &[crate::keys::DOT_TEMPER_REVISION], to: &[crate::keys::COPY], root: "Row" },
                 Keys { from: &[crate::keys::COPY], to: &[crate::keys::KEPT_DOCUMENTS], root: "Row" },
                 Keys { from: &[crate::keys::KEPT_DOCUMENTS], to: &[crate::keys::DOCUMENTS], root: "Row" },
-                Keys { from: &[crate::keys::DOCUMENTS], to: &[57], root: "Row" },
+                Keys { from: &[crate::keys::DOCUMENTS], to: &[crate::keys::PENDING_DOCUMENTS_CHANGE], root: "Row" },
+                Keys {
+                    from: &[crate::keys::PENDING_DOCUMENTS_CHANGE],
+                    to: &[crate::keys::PENDING_OFFER_DOCUMENTS],
+                    root: "Row",
+                },
+                Keys { from: &[crate::keys::PENDING_OFFER_DOCUMENTS], to: &[59], root: "Row" },
                 Keys { from: &[127], to: &[128], root: "Row" },
                 Keys { from: &[128], to: &[129], root: "Row" },
                 Keys { from: &[129], to: &[130], root: "Row" },

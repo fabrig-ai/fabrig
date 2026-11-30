@@ -198,7 +198,7 @@ fn stage_items(
     }
     let token = Token::new(domain.next_items);
     domain.next_items = domain.next_items.checked_add(1).expect("a u64 of items outlasts the worker");
-    let old = domain.items.insert(token, entry).expect("checked for room above");
+    let old = domain.items.insert(token, Box::new(entry)).expect("checked for room above");
     assert!(old.is_none(), "each items' token is new");
     let old = domain.items_by_run.insert((run, attempt), token).expect("room for each staged run");
     assert!(old.is_none(), "the root dropped an attempt it hosts");
@@ -321,7 +321,7 @@ pub(crate) struct Workspace {
     /// Each repository's directory, what the agent calls it, and whether it
     /// may be written, in the assignment's order.
     roots: Box<[Root]>,
-    documents: Option<Root>,
+    documents: Option<Box<Root>>,
     conflicts: Box<[checkout::Conflicts]>,
     state: State,
     report_write: Option<(Token, Write)>,
@@ -401,7 +401,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
         repositories,
         roots: roots.into_boxed(),
         documents: if let Some(item) = &spec.documents {
-            Some(Root { name: item.name.clone(), writable: item.writable, head: None, qualified: None })
+            Some(Box::new(Root { name: item.name.clone(), writable: item.writable, head: None, qualified: None }))
         } else {
             None
         },

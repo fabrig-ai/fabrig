@@ -1442,6 +1442,12 @@ impl World {
         {
             self.close_hook_plan_comparison(*before, *after);
         }
+        if self.is_close_hook_story()
+            && let Op::Write(skein_forge::api::Write::CreateBranch { branch, .. }) = op
+            && branch.as_ref() == b"temper/1/g1"
+        {
+            self.close_hook_restore_plan_hold();
+        }
         if self.hold_workload_close(call, repository, op) {
             return;
         }

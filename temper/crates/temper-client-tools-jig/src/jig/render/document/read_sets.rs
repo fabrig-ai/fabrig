@@ -172,7 +172,7 @@ pub(super) fn encode(
         super::subjects::encode_inbox_read(reading, limits, wall, out);
         return;
     }
-    let compound = reading.called.call.tool == 1 || reading.called.call.tool == 3 || reading.called.call.tool == 4;
+    let compound = call.tool == 1 || (call.tool == 3 && !super::super::single_task(reading)) || call.tool == 4;
     if compound {
         out.object_start();
     }

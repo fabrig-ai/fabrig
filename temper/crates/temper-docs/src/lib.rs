@@ -402,18 +402,18 @@ pub static PAGES: [Page; 82] = [
         text: include_str!("../help/reference/ctl-waits.md"),
     },
     Page {
-        name: "ctl-documents",
-        kind: Kind::Reference,
-        title: "temper ctl documents",
-        summary: "Read a task’s documents, versions and changes.",
-        text: include_str!("../help/reference/ctl-documents.md"),
-    },
-    Page {
         name: "ctl-task",
         kind: Kind::Reference,
         title: "temper ctl task",
         summary: "Tasks: read one and its parts, and act on it.",
         text: include_str!("../help/reference/ctl-task.md"),
+    },
+    Page {
+        name: "ctl-documents",
+        kind: Kind::Reference,
+        title: "temper ctl documents",
+        summary: "Documents: read a task's files, their versions and their changes.",
+        text: include_str!("../help/reference/ctl-documents.md"),
     },
     Page {
         name: "ctl-chat",

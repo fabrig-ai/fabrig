@@ -2304,8 +2304,8 @@ fn limits_require_workspaces_repositories_and_representable_hold_slots() {
     assert!(!valid(&Limits { workspaces: 0, ..LIMITS }));
     assert!(!valid(&Limits { preparations: 0, ..LIMITS }));
     assert!(!valid(&Limits { repositories: 0, ..LIMITS }));
-    assert!(valid(&Limits { workspaces: u32::MAX / 2, ..LIMITS }));
-    assert!(!valid(&Limits { workspaces: u32::MAX / 2 + 1, ..LIMITS }));
+    assert!(valid(&Limits { workspaces: u32::MAX / 2, repositories: 1, ..LIMITS }));
+    assert!(!valid(&Limits { workspaces: u32::MAX / 2 + 1, repositories: 1, ..LIMITS }));
 }
 
 fn explained(fault: Fault) -> Landing {
@@ -3448,17 +3448,27 @@ fn concurrent_prepares_share_one_store_maker() {
     }
 }
 
+/// Use fresh remotes to fill empty slots, retaining earlier entries.
+fn fill_store_table(h: &mut Harness) {
+    let slots = h.domain.cache.stores().capacity();
+    let used = h.domain.cache.stores().len();
+    for number in used..slots {
+        let name = skein_lib::Decimal::of(u64::from(number));
+        let name = name.as_bytes();
+        let mut repo = repository(b"a", false);
+        repo.remote = remote(name);
+        let hold = h.ready(10, spec(name, Box::new([repo])));
+        h.one(Event::Release { hold });
+    }
+    assert!(h.domain.cache.stores().is_full());
+}
+
 #[test]
 fn a_failed_or_cancelled_store_passes_to_only_the_oldest_waiter() {
     for fault in [Fault::Broken, Fault::Cancelled, Fault::Missing { missing: Missing::Repository }] {
         let mut h = Harness::new(Limits { workspaces: 3, preparations: 3, repositories: 1, ..LIMITS });
         // Fill the table so every making, including a successor's, carries aside.
-        for name in [b"x", b"y", b"z"] {
-            let mut repo = repository(b"a", false);
-            repo.remote = remote(name);
-            let hold = h.ready(10, spec(name, Box::new([repo])));
-            h.one(Event::Release { hold });
-        }
+        fill_store_table(&mut h);
         let (first, store) = h.begin(1, one(b"a"));
         let Op::Store { aside: Some(_), .. } = store else { panic!("a full table evicts a remote") };
         let second = waiting(&mut h, 2, one(b"b"));
@@ -3632,6 +3642,7 @@ fn a_full_store_table_replaces_only_an_unborrowed_slot_under_a_new_token() {
     other.repositories[0].remote = remote(b"b");
     let idle = h.ready(2, other);
     h.one(Event::Release { hold: idle });
+    fill_store_table(&mut h);
     let mut replacement = one(b"new");
     replacement.repositories[0].remote = remote(b"c");
     let (_, op) = h.begin(3, replacement);
@@ -3664,8 +3675,8 @@ fn a_damaged_fetch_rebuilds_its_workspace_but_never_its_store() {
 }
 #[test]
 fn store_capacity_must_fit_even_when_hold_capacity_fits() {
-    assert!(valid(&Limits { workspaces: 1, preparations: 1, repositories: u32::MAX, ..LIMITS }));
-    assert!(!valid(&Limits { workspaces: 2, preparations: 2, repositories: u32::MAX, ..LIMITS }));
+    assert!(valid(&Limits { workspaces: 1, preparations: 1, repositories: u32::MAX - 1, ..LIMITS }));
+    assert!(!valid(&Limits { workspaces: 2, preparations: 2, repositories: u32::MAX - 1, ..LIMITS }));
 }
 
 #[test]
