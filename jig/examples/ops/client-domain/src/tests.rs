@@ -7,9 +7,7 @@
 )]
 #[path = "tests_client.rs"]
 mod client_surface;
-use crate as support_domain;
-#[path = "tests_support.rs"]
-mod support;
+use crate::testing as support;
 use crate::{Address, Answered, Ask, Event, Limits, infrastructure};
 use jig_client::contract::{self, Delivery, DocumentText, HeldRole, Me, MeParty, Needs, PartyKind, WatchEvent};
 use skein_lib::{Duration, Env, List, Queue, RequestEnvelope, Time, Token, Wall};

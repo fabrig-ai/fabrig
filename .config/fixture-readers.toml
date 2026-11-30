@@ -133,7 +133,7 @@ filter = "all()"
 
 # fixtures/deadlines.rs: tests/suite/deadline_spans.rs and parties.rs import propose/decide/clock.
 [[fixture]]
-paths = ["jig/tests/core/src/fixtures/*.rs"]
+paths = ["jig/testing/jig-core-kit/src/fixtures/deadlines.rs"]
 [[fixture.reader]]
 pair = "default"
 package = "jig-core-world"

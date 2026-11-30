@@ -8,13 +8,12 @@ use smith_protocol_translate::Endpoints;
 
 const ID: &[u8] = b"id";
 const PLACE: u32 = 2; // An ordinary turn following the opening.
-#[expect(clippy::disallowed_macros, reason = "the test compares words against the published vocabulary in the tree")]
-const VOCABULARY: &str = include_str!("../../../../../smith/testing/smith-shapes/vocabulary.txt");
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test selects the vocabulary line and joins its case tables")]
 fn stored_answers_agree_with_the_shapes_world_and_vocabulary() {
-    let answer_words = VOCABULARY.lines().find_map(|line| line.strip_prefix("answer ")).expect("answer vocabulary");
+    let answer_words =
+        smith_shapes::VOCABULARY_TEXT.lines().find_map(|line| line.strip_prefix("answer ")).expect("answer vocabulary");
     let endpoints = Endpoints::new(List::with_capacity(0));
     let cases = file_outcomes().into_iter().chain(command_outcomes()).map(owned);
     for returned in cases.chain(invalid_answers()).chain(session_answers()) {

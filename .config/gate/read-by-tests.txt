@@ -11,9 +11,7 @@ temper/crates/temper-docs/reference/README.md
 temper/crates/temper-client-tools/formats/**/*.md
 temper/crates/temper-config-shell/formats/**/*.md
 temper/crates/temper-protocol-temper-dir/formats/**/*.md
-jig/docs/design/protocol/store/README.md
-jig/docs/design/protocol/store/records.md
-jig/docs/design/protocol/store/opening.md
+jig/crates/jig-protocol-store/refusals.md
 smith/docs/design/**
 smith/crates/smith-agent-shell/README.md
 smith/benchmarks/README.md

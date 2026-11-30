@@ -394,10 +394,10 @@ them.
 
 - **The families:** `jig-client-wire` and `jig-public-wire`
   (`jig/crates/jig-client-protocol-wire`), `jig-engine-cursor`
-  (`jig/crates/jig-protocol-engine-clients`), `temper-client-wire` and
+  (`jig/crates/jig-protocol-engine-clients-codec`), `temper-client-wire` and
   `temper-public-wire` (`temper/crates/temper-client-protocol-wire`),
   and the reference UI's `jig-client-view-records`
-  (`jig/crates/jig-client-view`).
+  (`jig/crates/jig-client-view-codec`).
 - **Their versions are frozen** (`../draft/archive/layouts-both-ways.md`, 3),
   with no kept text, no patch, no bridge and no list of layouts: a
   layout is the family's fingerprint, and the gate refuses a landing

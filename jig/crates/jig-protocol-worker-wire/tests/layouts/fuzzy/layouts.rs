@@ -13,11 +13,17 @@ use skein_world::{
 };
 use wire::layouts::{Cause, Plans};
 
-#[path = "../../../../../crates/jig-protocol-worker-wire/src/tests/layout_samples.rs"]
+#[expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    reason = "sample fixtures edit text and read ASCII schema identifiers"
+)]
+#[path = "../../../src/tests/layout_samples.rs"]
 mod samples;
 use samples::{DOWN, ROOM, Shim, UP, draw, frame, older, parse, put, richer, stated};
 
 #[test]
+#[expect(clippy::disallowed_macros, reason = "this_test! names the calling package for campaign replay")]
 fn fuzzy_every_frame_round_trips_through_the_worker_layout_or_is_refused() -> Result<(), Case<Infallible>> {
     cases(this_test!("fuzzy_every_frame_round_trips_through_the_worker_layout_or_is_refused"), [0x2280_5eed], |seed| {
         check_round_trips(seed);
@@ -25,6 +31,7 @@ fn fuzzy_every_frame_round_trips_through_the_worker_layout_or_is_refused() -> Re
     })
 }
 
+#[expect(clippy::arithmetic_side_effects, reason = "each tally is bounded by 48 frames per kind")]
 fn check_round_trips(seed: u64) {
     let engine = parse(wire::SCHEMA);
     let worker = parse(&richer(&older(wire::SCHEMA)));
@@ -39,9 +46,9 @@ fn check_round_trips(seed: u64) {
     let mut rng = Rng::new(seed);
 
     for rule in wire::KINDS {
-        let mut accepted = 0;
-        let mut refused = 0;
-        for _ in 0..48 {
+        let mut accepted = 0_u32;
+        let mut refused = 0_u32;
+        for _ in 0_u32..48 {
             let original = frame(&engine, *rule, &mut rng, false);
             let (_, old) = original.split_first().expect("tagged sample");
             if rule.kind < DOWN {
@@ -96,6 +103,7 @@ fn check_round_trips(seed: u64) {
 }
 
 #[test]
+#[expect(clippy::disallowed_macros, reason = "this_test! names the calling package for campaign replay")]
 fn drawn_worker_frames_arrive_whole_or_are_refused() -> Result<(), Case<Infallible>> {
     cases(this_test!("drawn_worker_frames_arrive_whole_or_are_refused"), [0x2216_0100], |seed| {
         check_receive(seed);
@@ -103,6 +111,7 @@ fn drawn_worker_frames_arrive_whole_or_are_refused() -> Result<(), Case<Infallib
     })
 }
 
+#[expect(clippy::arithmetic_side_effects, reason = "the tally is bounded by the schema's u16 variant count")]
 fn check_receive(seed: u64) {
     let engine = parse(wire::SCHEMA);
     let worker = parse(&richer(wire::SCHEMA));
@@ -116,7 +125,7 @@ fn check_receive(seed: u64) {
     let mut bytes = Buffer::with_capacity(ROOM);
     let mut current = Buffer::with_capacity(ROOM);
     let mut rng = Rng::new(seed);
-    let mut sampled = 0;
+    let mut sampled = 0_u32;
     for tag in 0..count {
         let variant = worker.variant(VariantIx::new(first.index().checked_add(tag).expect("worker variant index")));
         let name = worker.spelled(variant.name);
@@ -127,7 +136,7 @@ fn check_receive(seed: u64) {
         sampled += 1;
         let tag = u8::try_from(tag).expect("worker kind tag");
         let kind = UP.checked_add(u16::from(tag)).expect("worker kind");
-        for _ in 0..12 {
+        for _ in 0_u32..12 {
             bytes.clear();
             put(&mut bytes, &[tag]);
             draw(&worker, variant.record.expect("worker kind payload"), &mut rng, &mut bytes, false);

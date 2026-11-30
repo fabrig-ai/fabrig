@@ -1,9 +1,14 @@
 //! Copy this shell with its host: platform facts enter, host duties leave.
-#![cfg(target_arch = "wasm32")]
 #![forbid(unsafe_code)]
+pub mod mapping;
+
+#[cfg(target_arch = "wasm32")]
 use jig_client_shell_web::{adapter, look, sign_in};
+#[cfg(target_arch = "wasm32")]
 use skein_lib::Queue;
+#[cfg(target_arch = "wasm32")]
 use skein_ui::{Act, NodeId, Owner, look::Names};
+#[cfg(target_arch = "wasm32")]
 use skein_ui_web::{
     Look, fetch, history,
     inbox::Inbox,
@@ -12,13 +17,19 @@ use skein_ui_web::{
     store::Store,
     timer, title, transport, wasm_bindgen,
 };
+#[cfg(target_arch = "wasm32")]
 use std::{cell::RefCell, rc::Rc};
+#[cfg(target_arch = "wasm32")]
 mod host;
+#[cfg(target_arch = "wasm32")]
 mod limits;
-mod mapping;
+#[cfg(target_arch = "wasm32")]
 mod records;
+#[cfg(target_arch = "wasm32")]
 const OWNER: Owner = jig_client_view::Owner::Application { number: jig_client_test_domain::FIRST }.opaque();
+#[cfg(target_arch = "wasm32")]
 const NAMES: &[Names<'_>] = &[look::NAMES, Names { owner: OWNER, prefix: b"jig-test", styles: &[], regions: &[] }];
+#[cfg(target_arch = "wasm32")]
 enum Report {
     Start,
     Due,
@@ -28,6 +39,7 @@ enum Report {
     Place(Box<[u8]>),
     Returned(Box<[u8]>),
 }
+#[cfg(target_arch = "wasm32")]
 struct Shell {
     host: host::Host,
     page: Rc<RefCell<Page<'static>>>,
@@ -38,6 +50,7 @@ struct Shell {
     timer: timer::web::Timer,
     title: title::web::Title,
 }
+#[cfg(target_arch = "wasm32")]
 #[wasm_bindgen(start)]
 pub fn start() {
     if !look::restart().install("app") {
@@ -92,6 +105,7 @@ pub fn start() {
     inbox.start(Box::new(move |inbox| shell.turn(inbox)));
     inbox.raise(Report::Start);
 }
+#[cfg(target_arch = "wasm32")]
 impl Shell {
     fn turn(&mut self, inbox: &Inbox<Report>) {
         let (now, wall) = platform::clocks();

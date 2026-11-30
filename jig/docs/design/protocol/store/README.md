@@ -166,7 +166,7 @@ skein-io                        files: the ring, or the simulator's disk
 - **The manifest,** a file per generation, written by io's durable
   replace into the generation's directory before `active` names it,
   and never changed: a record of the component's own schema
-  (`Manifest`, beside the format row in `component-v3.schema`, `records.md`, 3),
+  (`Manifest`, beside the format row in `jig/crates/jig-protocol-store-families/schema/component-v3.schema`, `records.md`, 3),
   encoded and versioned as every record. It names:
   - `generation`, the generation's number, and `from`, the one it was
     upgraded from, none for a first start's or a restored generation's;
@@ -199,74 +199,30 @@ skein-io                        files: the ring, or the simulator's disk
   untouched (`records.md`, 3). The operator stops the service, moves `store/`, `secrets/` and
   `transcripts/` out of the deployment's directory together (its
   transcripts belong to its tasks), and starts again, which is a first
-  start. The refusal's text says so, naming
-  the directory:
-
-  > `<deployment>` holds a store from an older build, in the layout
-  > before generations (`store/`, `secrets/` or `transcripts/` at its
-  > top), and this start has changed nothing in it. No build translates
-  > a store from before generations, build `<bridge>` included, so every
-  > start refuses this one until it is moved. To start afresh, stop the service, move
-  > `store/`, `secrets/` and `transcripts/` out of `<deployment>`
-  > together, and start again: nothing is deleted, and the next start
-  > makes a new, empty store. The new store has no tasks, sign-ins,
-  > accounts or keys, and every client signs in again.
-
+  start. The refusal's text says so, naming the directory
+  (`jig/crates/jig-protocol-store/refusals.md`, 1).
 - **`OpenRefusal::Format`** refuses another version of a family (`records.md`, 3),
-  putting the family's lower-case name in place of <family>:
-
-  > `<deployment>` holds a store whose <family> family is at another
-  > version than this build's, and this start has changed nothing in it.
-  > No build translates a store from before the baseline, build
-  > `<bridge>` included, so every start refuses this one until it is
-  > moved. To start afresh, stop the service,
-  > move `active`, `generations/` and `transcripts/` out of `<deployment>`
-  > together, and start again: nothing is deleted, and the next start
-  > makes a new, empty store. The new store has no tasks, sign-ins,
-  > accounts or keys, and every client signs in again.
-
+  putting the family's lower-case name in place of <family>
+  (`jig/crates/jig-protocol-store/refusals.md`, 1).
 - **`OpenRefusal::Deployment`** refuses a format row naming another
-  deployment than its header (`records.md`, 3):
-
-  > The store in `<deployment>` names another deployment than its header
-  > does, so its files come from two deployments, and this start has
-  > changed nothing in it. Restore `<deployment>` whole from one backup,
-  > or, to start afresh, stop the service, move `active`, `generations/`
-  > and `transcripts/` out of `<deployment>` together, and start again:
-  > nothing is deleted, and the next start makes a new, empty store.
-
+  deployment than its header (`records.md`, 3); see its words
+  (`jig/crates/jig-protocol-store/refusals.md`, 1).
 - **`OpenRefusal::Numbers`** refuses a recovered last commit other than
-  the one the header records (`commits.md`, section 1):
-
-  > The store in `<deployment>` does not end at the commit its header
-  > records, so a file was lost, cut or restored apart from the others,
-  > and this start has changed nothing in it. Restore `<deployment>` whole
-  > from one backup, or, to start afresh, stop the service, move `active`,
-  > `generations/` and `transcripts/` out of `<deployment>` together, and
-  > start again: nothing is deleted, and the next start makes a new,
-  > empty store.
-
+  the one the header records (`commits.md`, section 1); see its words
+  (`jig/crates/jig-protocol-store/refusals.md`, 1).
 - **`OpenRefusal::Failed`** stops an open when a file fails or a store
-  cannot recover (`opening.md`):
-
-  > A file in `<deployment>` could not be read or written, or its store
-  > could not be recovered, while this start opened it, and the start
-  > stopped there. Check the disk's space and the directory's permissions,
-  > and start again. If the next start fails the same way, restore
-  > `<deployment>` from a backup.
+  cannot recover (`opening.md`); see its words
+  (`jig/crates/jig-protocol-store/refusals.md`, 1).
 
 - **Each `Older` names its own layout's fix,** in a sentence its
   refusal's text carries whole:
-  - `Directory`: "To start afresh, stop the service, move `store/`,
-    `secrets/` and `transcripts/` out of `<deployment>` together, and
-    start again: nothing is deleted, and the next start makes a new,
-    empty store."
-  - `Layout` and `Unleveled`: "To start afresh, stop the
-    service, move `active`, `generations/` and `transcripts/` out of
-    `<deployment>` together, and start again: nothing is deleted, and
-    the next start makes a new, empty store."
-  - `Floor` and `Unregistered`, the stores the bridge can upgrade:
-    "Start build `<bridge>` on it and let it open, then this build."
+  - `Directory` says to stop the service, move `store/`, `secrets/` and
+    `transcripts/` out of the deployment together, and start afresh
+    (`jig/crates/jig-protocol-store/refusals.md`, 1).
+  - `Layout` and `Unleveled` say to do the same with `active`, `generations/`
+    and `transcripts/` (`jig/crates/jig-protocol-store/refusals.md`, 2 and 3).
+  - `Floor` and `Unregistered`, the stores the bridge can upgrade, say to
+    start the bridge first (`jig/crates/jig-protocol-store/refusals.md`, 3).
     `Behind` also names that build, which brings the store to this
     build's levels (`opening.md`, 1.8; `<bridge>` is `records.md`, 3's
     `FLOOR_BRIDGE`).
