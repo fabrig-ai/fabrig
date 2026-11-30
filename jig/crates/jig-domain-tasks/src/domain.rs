@@ -432,6 +432,18 @@ impl Domain {
         record(self, number)
     }
 
+    /// Install the kinds the parent checked at Link and return both durable rows, without
+    /// republishing the task or changing its last-change wall (domain/engine/settings-store.md, 1).
+    #[must_use]
+    pub fn restore_delegation(&mut self, number: u64, kinds: Box<[crate::AuthorityExecutor]>) -> (Stored, Stored) {
+        assert!(self.checked(), "bringing delegation follows the link check and precedes activation");
+        let task = task_mut(self, number).expect("widened task is live");
+        let published = task.published.as_mut().expect("restored task has a published row");
+        published.authority.delegation.kinds.clone_from(&kinds);
+        task.record.authority.delegation.kinds = kinds;
+        (Stored::Live(Box::new(task.record.clone())), cold(task))
+    }
+
     /// The park an uninterrupted timer activation can carry through its next park.
     #[must_use]
     pub fn quiet_wake(&self, number: u64) -> Option<crate::NewsWait> {
@@ -1709,15 +1721,17 @@ pub(crate) fn save_cold(task: &Task, out: &mut Queue<Request>) {
         }
     };
     if changed {
-        out.push(Request::Save {
-            record: Stored::LiveCold {
-                number: task.record.number,
-                spec: Box::new(task.record.spec.clone()),
-                contract: task.record.contract.clone(),
-                authority: task.record.authority.clone(),
-                instructions: task.record.instructions.clone(),
-            },
-        });
+        out.push(Request::Save { record: cold(task) });
+    }
+}
+
+fn cold(task: &Task) -> Stored {
+    Stored::LiveCold {
+        number: task.record.number,
+        spec: Box::new(task.record.spec.clone()),
+        contract: task.record.contract.clone(),
+        authority: task.record.authority.clone(),
+        instructions: task.record.instructions.clone(),
     }
 }
 
