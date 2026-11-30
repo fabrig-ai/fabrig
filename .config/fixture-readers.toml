@@ -257,12 +257,12 @@ filter = "all()"
 # tls-world pki::Chain selects the alternate chains.
 [[fixture]]
 paths = [
-    "skein/tests/tls/fixtures/big.der",
-    "skein/tests/tls/fixtures/ca.der",
-    "skein/tests/tls/fixtures/client.der",
-    "skein/tests/tls/fixtures/self.der",
+    "skein/testing/skein-tls-fixtures/fixtures/big.der",
+    "skein/testing/skein-tls-fixtures/fixtures/ca.der",
+    "skein/testing/skein-tls-fixtures/fixtures/client.der",
+    "skein/testing/skein-tls-fixtures/fixtures/self.der",
 ]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-tls-world"
@@ -275,8 +275,8 @@ filter = "all()"
 # tls-world pki::Chain::Untrusted; temper-forge-setup-shell suite/fetch.rs passes pki::OTHER to
 # the refusal table.
 [[fixture]]
-paths = ["skein/tests/tls/fixtures/other.der"]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+paths = ["skein/testing/skein-tls-fixtures/fixtures/other.der"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-tls-world"
@@ -290,17 +290,17 @@ pair = "default"
 package = "temper-forge-setup-shell"
 filter = "binary(=suite) & test(=fetch::local_tls_fetch)"
 
-# skein-tls tests::fixture; tls-world pki::{ROOT,INTERMEDIATE,LEAF,KEY,roots,client,server};
+# skein-tls step tests; tls-world pki::{ROOT,INTERMEDIATE,LEAF,KEY,roots,client,server};
 # fake-peers transport::{ROOT,native::config}; their world, shell and application callers.
 # Package/profile supersets keep shared callers covered.
 [[fixture]]
 paths = [
-    "skein/tests/tls/fixtures/root.der",
-    "skein/tests/tls/fixtures/intermediate.der",
-    "skein/tests/tls/fixtures/leaf.der",
-    "skein/tests/tls/fixtures/leaf.key",
+    "skein/testing/skein-tls-fixtures/fixtures/root.der",
+    "skein/testing/skein-tls-fixtures/fixtures/intermediate.der",
+    "skein/testing/skein-tls-fixtures/fixtures/leaf.der",
+    "skein/testing/skein-tls-fixtures/fixtures/leaf.key",
 ]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "github-conformance"
@@ -532,8 +532,8 @@ filter = "all()"
 
 # src/tests/rs256.rs calls tests::fixture() for RSA size refusals.
 [[fixture]]
-paths = ["skein/tests/tls/fixtures/rsa-*.der"]
-regenerate = ["skein/tests/tls/fixtures/make.sh"]
+paths = ["skein/testing/skein-tls-fixtures/fixtures/rsa-*.der"]
+regenerate = ["skein/testing/skein-tls-fixtures/fixtures/make.sh"]
 [[fixture.reader]]
 pair = "default"
 package = "skein-tls"

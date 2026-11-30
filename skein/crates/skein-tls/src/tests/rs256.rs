@@ -3,8 +3,8 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use skein_lib::base64::{Alphabet, decode};
+use skein_tls_fixtures::{KEY, RSA_1024, RSA_2050, RSA_3072};
 
-use super::fixture;
 use crate::rs256::integers;
 use crate::{RS256_KEY_BYTES, rs256_public_pkcs1, sign_rs256, verify_rs256};
 
@@ -103,10 +103,10 @@ fn refused_app_keys() -> [(&'static str, Vec<u8>); 9] {
         ("trailing zero", trailing),
         ("version one", version_one),
         ("past the key bound", oversized),
-        ("P-256 PKCS#8", fixture("leaf.key")),
-        ("1024-bit PKCS#1", fixture("rsa-1024.der")),
-        ("2050-bit PKCS#1", fixture("rsa-2050.der")),
-        ("3072-bit PKCS#1", fixture("rsa-3072.der")),
+        ("P-256 PKCS#8", Vec::from(KEY)),
+        ("1024-bit PKCS#1", Vec::from(RSA_1024)),
+        ("2050-bit PKCS#1", Vec::from(RSA_2050)),
+        ("3072-bit PKCS#1", Vec::from(RSA_3072)),
     ]
 }
 
@@ -170,7 +170,7 @@ fn pkcs8_refuses_bad_keys_other_forms_and_a_1024_bit_key() {
     let mut bad = test_key(true);
     *bad.last_mut().expect("key byte") ^= 1;
     let key = test_key(true);
-    let key1024 = fixture("rsa-1024.der");
+    let key1024 = RSA_1024;
     let length = key1024.len();
     let mut small = Vec::from([0x30, 0x82]);
     small.extend_from_slice(
@@ -181,7 +181,7 @@ fn pkcs8_refuses_bad_keys_other_forms_and_a_1024_bit_key() {
         0x82,
     ]);
     small.extend_from_slice(&u16::try_from(length).expect("length").to_be_bytes());
-    small.extend_from_slice(&key1024);
+    small.extend_from_slice(key1024);
     let oversized = Vec::from([0; crate::RS256_PKCS8_KEY_BYTES.checked_add(1).expect("past bound")]);
     for (label, bytes) in [
         ("empty", Vec::new()),

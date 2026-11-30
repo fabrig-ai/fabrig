@@ -1986,6 +1986,7 @@ dependencies = [
  "skein-oauth",
  "skein-oauth-accounts",
  "skein-tls",
+ "skein-tls-fixtures",
 ]
 
 [[package]]
@@ -3506,6 +3507,7 @@ dependencies = [
  "skein-llm",
  "skein-oauth",
  "skein-shell",
+ "skein-tls-fixtures",
 ]
 
 [[package]]
@@ -3652,6 +3654,7 @@ dependencies = [
  "skein-link",
  "skein-rows",
  "skein-tls",
+ "skein-tls-fixtures",
  "skein-world",
 ]
 
@@ -3753,6 +3756,7 @@ dependencies = [
  "skein-link",
  "skein-rows",
  "skein-tls",
+ "skein-tls-fixtures",
 ]
 
 [[package]]
@@ -3961,6 +3965,7 @@ dependencies = [
  "skein-llm",
  "skein-rows",
  "skein-tls",
+ "skein-tls-fixtures",
 ]
 
 [[package]]
@@ -4278,7 +4283,12 @@ dependencies = [
  "skein-lib",
  "skein-rows",
  "skein-rustls-std",
+ "skein-tls-fixtures",
 ]
+
+[[package]]
+name = "skein-tls-fixtures"
+version = "0.0.0"
 
 [[package]]
 name = "skein-tls-kit"
@@ -4288,6 +4298,7 @@ dependencies = [
  "skein-heap",
  "skein-lib",
  "skein-tls",
+ "skein-tls-fixtures",
 ]
 
 [[package]]
@@ -6420,6 +6431,7 @@ dependencies = [
  "skein-shell",
  "skein-sim",
  "skein-tls",
+ "skein-tls-fixtures",
  "skein-ui",
  "skein-ui-screen",
  "skein-ui-screen-terminal",

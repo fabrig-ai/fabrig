@@ -80,6 +80,7 @@ members = [
     "skein/testing/skein-json-kit",
     "skein/testing/skein-http-kit",
     "skein/testing/skein-tls-kit",
+    "skein/testing/skein-tls-fixtures",
     "skein/testing/skein-llm-kit",
     "skein/testing/skein-fake-peers-kit",
     "skein/testing/skein-forge-kit",
@@ -570,6 +571,7 @@ skein-protocol-kit = { path = "skein/testing/skein-protocol-kit" }
 skein-json-kit = { path = "skein/testing/skein-json-kit" }
 skein-http-kit = { path = "skein/testing/skein-http-kit" }
 skein-tls-kit = { path = "skein/testing/skein-tls-kit" }
+skein-tls-fixtures = { path = "skein/testing/skein-tls-fixtures" }
 skein-llm-kit = { path = "skein/testing/skein-llm-kit" }
 skein-fake-peers-kit = { path = "skein/testing/skein-fake-peers-kit" }
 skein-forge-kit = { path = "skein/testing/skein-forge-kit" }
