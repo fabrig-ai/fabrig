@@ -1,4 +1,5 @@
 use super::*;
+use jig_domain_core::test_access;
 use jig_domain_people::{ApplicationScope, Role};
 
 #[test]
@@ -38,7 +39,10 @@ fn limit_holds_read_returns_the_kept_revision_and_only_visible_projects() {
     use crate::route::forge_route::limit_holds;
     let (mut domain, env, task) = live_task(None, jig_domain_tasks::Executor::Procedure { connector: 0, code: 1 });
     let (mut auth, _) = reader(Some(Role::Owner));
-    ::core::mem::swap(&mut domain.engine.core_mut().people, &mut auth.engine.core_mut().people);
+    ::core::mem::swap(
+        &mut test_access::core_mut(&mut domain.engine).people,
+        &mut test_access::core_mut(&mut auth.engine).people,
+    );
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let row = forge::LimitHold {
         task,
@@ -83,7 +87,10 @@ fn limit_holds_read_returns_the_kept_revision_and_only_visible_projects() {
         }
     );
     let (mut auth, _) = reader_in(Some(Role::Member), PROJECT + 1);
-    ::core::mem::swap(&mut domain.engine.core_mut().people, &mut auth.engine.core_mut().people);
+    ::core::mem::swap(
+        &mut test_access::core_mut(&mut domain.engine).people,
+        &mut test_access::core_mut(&mut auth.engine).people,
+    );
     assert_eq!(
         read_forge(
             &mut domain,

@@ -28,7 +28,7 @@ watch's subject, its digest (4). It needs no key.
 | `follow show --project PROJECT FOLLOW` | one follow whole: its setting, its task, its lag's entries oldest first, each with its change and state, its skips with their reasons and its parity (`../../domain/forge/follows.md`, section 7) | the forge's family |
 | `qa passes --project PROJECT` | the project's QA passes: the cleared main, the marks covered, the tester, its outcome and findings | the forge's family |
 | `hold list --project PROJECT` | the project's placed holds: owner, mode, scope, reason, what lifts it, the tasks it holds and exempts, and whether the party may lift it | `holds{project}` |
-| `chat show TASK [--before CURSOR]` | a conversation: turns, words and, where the run's host gives it, provisional text, in order, a page from its end | `activity{n}`, `run{n}`, through `thread` |
+| `chat show TASK [--before CURSOR]` | a conversation: its asked words where the page holds its start, then turns, words and, where the run's host gives it, provisional text, in order, a page from its end | `activity{n}`, `run{n}`, through `thread`; `task{n}` and its specification's text for the asked words |
 | `task activity TASK [--before CURSOR] [--limit COUNT]` | a task's activity, a page from its end | `activity{n}` |
 | `task turn TASK TURN [--part PART] [--from OFFSET]` | one turn of the task, TURN as `A.T`, attempt A, turn T, whole: its text, each call and its result | `turn{n, attempt, turn}` (jig's `client/domain/contract/reads.md`, section 1) |
 | `task notes TASK --project PROJECT [--after CURSOR]` | a page of the notes of the task's own scope, each whole, as a chat's document pane reads them: number, revision, description, body | `notes{project, task}` (jig's `client/domain/contract/reads.md`, section 1) |
@@ -49,7 +49,7 @@ watch's subject, its digest (4). It needs no key.
 | `revision show REVISION` | a revision: the revision it was made against, when, who decided it (a party, the release or the first start), the proposal it came from, whether it moved running work, and its items, each set with its value whole (or its size, too large, to read with `settings show`), removed or reset, and what it replaced (`was:` its value whole or its size, its default, removed, or not offered), a project's policy item with the policy it set and the one it replaced, temper's kinds' set items read at that revision from the forge and printed whole in text and JSON, their replaced explicit values read at the preceding set found in retained history, with size metadata when unavailable or too large, the forge keeping those values for a restore (jig's `domain/engine/settings.md`, 10); a revision forgotten past the history names the oldest kept | `revision{n}`, the forge’s `RevisionSetting { kind, scope, number, revision }` |
 | `proposal show PROPOSAL` | a proposal of any kind, including its settings review: current values, origins, proposed values and the newest revision, each value whole: one past the review document's bound is read whole with `setting{…, proposal}` (jig's `domain/engine/settings.md`, 10) and the current one with `setting{…}`, so a review never shows a value as too large; a retained decided or withdrawn proposal keeps its state; an automatically replaced task proposal is unknown (7) | `proposal{proposer, number}`, `settings`, `setting{…}` |
 | `revision list [--before REVISION]` | the history a page, newest first: each revision's record and its items without values, cut at the page's bound with how many more; the last page says whether older ones were forgotten | `revisions` |
-| `push list` | the party's devices that pushes go to: each its number, label, when it was added and its push service's origin, never its endpoint whole or its keys (`../../domain/forge/attention.md`, 7.1) | the forge's `devices` |
+| `push list` | the party's devices that pushes go to: each its number, label, when it was added and its push service's origin, never its endpoint whole or its keys (`../../domain/forge/being-told.md`, 1) | the forge's `devices` |
 | `offer list [--project PROJECT]` | every standing offer of the party's chats holding a copy, newest last: each its chat, number, way, title, prompt and whether the chat is attended (`../../domain/copies/following.md`, 7) | the forge's `offers` |
 | `deployment census` | deployment document's store census (jig's `client/domain/contract/documents.md`, 1), printed by `results.md`, 1 and 2 | `deployment` |
 
@@ -129,6 +129,24 @@ watch's subject, its digest (4). It needs no key.
   summaries to `task turn TASK TURN`. Those payloads consume no conversation
   text budget. Conversational text shares the bounded window in order;
   an oversized reply keeps its archived part number and continuation.
+- **A conversation opens with its request.** Where `chat show`'s page
+  holds the conversation's start, its first line with no older page,
+  it prints first the task's asked words, its specification's words,
+  as a chat's page draws its request (`../pages/chat/conversation.md`,
+  1): a run's brief may sit in its system text, which a conversation
+  leaves to `task turn`, and its first turn's words be the run's cue,
+  so the turns alone never say what was asked. Text prints them as
+  `task show` does, `asked: WORDS`, filled by the same specification
+  reads when the overview is cut and ending a rest with its `task text
+  TASK --field specification --from OFFSET` call (`results.md`, 4),
+  ahead of the first line. JSON's `asked` is `{"words": TEXT,
+  "read_on": CALL}`, `read_on` null when the words are whole. A page
+  with an older one, or a task whose specification's words are empty,
+  prints no such line, and JSON's `asked` is null. The words are the
+  specification's as it stands, an amendment's once amended. The turns
+  print as they did, a run's cue and a brief in its first message
+  among them: the asked words are what the task was asked, the turns
+  what each run was given.
 - **A turn too large for a page** comes in a page by its size in place
   of its bytes (jig's `client/domain/contract/documents.md`, 1). `task
   activity`, `chat show` and `task show --activity` print it as one

@@ -414,9 +414,15 @@ impl World {
         let parent = u64::from_str_radix(parent.get(16..32).ok_or("invalid fixture sha")?, 16)?;
         let mut f = self.forge.borrow_mut();
         let config = f.config.clone();
-        let commit =
-            domain::commit_tree(&mut f.domain, &config, parent, None, files.into_boxed_slice(), message.as_bytes())
-                .map_err(|_| "fixture commit refused")?;
+        let commit = domain::commit_tree(
+            &mut f.domain,
+            &config,
+            Some(parent),
+            None,
+            files.into_boxed_slice(),
+            message.as_bytes(),
+        )
+        .map_err(|_| "fixture commit refused")?;
         drop(f);
         self.call(repo, BOT, a::Op::Git(a::Git::Push { branch: boxed(branch.as_bytes()), commit, expected: None }))?;
         let mut bytes = [0; 32];

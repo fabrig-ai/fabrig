@@ -317,18 +317,20 @@ fn classes_record_canonicalizes_sparse_kinds_before_ordered_narrows() {
             subject: Subject::Kind(Kind::Findings),
             words: b"\"r\" \\a routine red".as_slice().into(),
             class: Class::Decide,
+            act: None,
         },
         Item {
             subject: Subject::Kind(Kind::Wording),
             words: "réviser le titre".as_bytes().into(),
             class: Class::AskAway,
+            act: None,
         },
     ];
     let sparse = Classes {
         items: Box::new([
-            Item { subject: Subject::Kind(Kind::Tests), words: Box::default(), class: Class::Decide },
+            Item { subject: Subject::Kind(Kind::Tests), words: Box::default(), class: Class::Decide, act: None },
             detail[0].clone(),
-            Item { subject: Subject::Kind(Kind::Wording), words: Box::default(), class: Class::Ask },
+            Item { subject: Subject::Kind(Kind::Wording), words: Box::default(), class: Class::Ask, act: None },
             detail[1].clone(),
         ]),
         sets: Box::default(),
@@ -344,7 +346,7 @@ fn classes_record_canonicalizes_sparse_kinds_before_ordered_narrows() {
             (Kind::Findings, Class::AskAway),
         ]
         .into_iter()
-        .map(|(kind, class)| Item { subject: Subject::Kind(kind), words: Box::default(), class })
+        .map(|(kind, class)| Item { subject: Subject::Kind(kind), words: Box::default(), class, act: None })
         .chain(detail)
         .collect(),
         sets: Box::default(),
@@ -407,6 +409,7 @@ mod fuzzy {
                     subject: Subject::Kind(kind),
                     words: Box::default(),
                     class: pick(&mut rng, &CLASSES),
+                    act: None,
                 })
                 .collect();
             let mut narrows = Vec::new();
@@ -419,6 +422,7 @@ mod fuzzy {
                     subject: Subject::Kind(pick(&mut rng, &KINDS)),
                     words,
                     class: pick(&mut rng, &CLASSES),
+                    act: None,
                 });
             }
             let canonical = Classes { items: base.iter().chain(&narrows).cloned().collect(), sets: Box::default() };

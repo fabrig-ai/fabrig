@@ -632,6 +632,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::ApplicationPart { .. }
                 | top::Request::ApplicationDone { .. }
                 | top::Request::ApplicationAgain { .. }
+                | top::Request::FollowAnswer { .. }
                 | top::Request::LandingNews { .. }
                 | top::Request::WorkLanded { .. }
                 | top::Request::AskDropped { .. }

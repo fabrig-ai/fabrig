@@ -21,7 +21,7 @@ impl Core {
     /// Decide whether this named answer belongs to the current durable
     /// claim, retaining it only while that claim still owns the call.
     #[must_use]
-    pub fn decide_named_call(&mut self, key: CallKey, part: CallPart) -> bool {
+    pub(crate) fn decide_named_call(&mut self, key: CallKey, part: CallPart) -> bool {
         self.start_input();
         // The application can also decide a synchronous call in its admission step.
         if !self.pending_calls.contains_key(&key)

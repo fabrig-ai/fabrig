@@ -207,7 +207,7 @@ impl Engine {
                     );
                     self.account_keys.push(*carried);
                 }
-                self.apply(root::Event::Engine(core::engine::In::Party(*event)));
+                self.apply(root::Event::Engine(core::Event::Party(*event)));
             }
             Request::Application(request) => {
                 match jig_test_service::family::to_root(
@@ -280,23 +280,22 @@ impl Engine {
         None
     }
     fn apply(&mut self, mut event: root::Event) {
-        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })) = &event {
+        if let root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })) = &event {
             *self.taken.entry(*watcher).or_default() += 1;
         }
         self.rules.domain(&event).expect("no authentication secret in a root input");
-        let to = if let root::Event::Engine(core::engine::In::Party(
+        let to = if let root::Event::Engine(core::Event::Party(
             core::engine::party::In::SignIn { reply_to, .. } | core::engine::party::In::SignOut { reply_to, .. },
         ))
         | root::Event::Application { reply_to, .. } = &mut event
         {
             Some(reply_to)
-        } else if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act { act, .. })) =
-            &mut event
+        } else if let root::Event::Engine(core::Event::Party(core::engine::party::In::Act { act, .. })) = &mut event
             && let jig_domain_contract::ops::Actor::Party { reply, .. } = &mut act.by
         {
             Some(reply)
         } else if let root::Event::ReadApplication { reply, .. }
-        | root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+        | root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply, .. },
             ..
         })) = &mut event
@@ -312,7 +311,7 @@ impl Engine {
         }
         let watcher = if let root::Event::WatchApplication { watcher, .. } = &event {
             Some(*watcher)
-        } else if let root::Event::Engine(core::engine::In::Party(event)) = &event {
+        } else if let root::Event::Engine(core::Event::Party(event)) = &event {
             watcher(event)
         } else {
             None
@@ -324,7 +323,7 @@ impl Engine {
         }
         if matches!(
             &event,
-            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act { act, carrying: None, .. }))
+            root::Event::Engine(core::Event::Party(core::engine::party::In::Act { act, carrying: None, .. }))
                 if !act.compound && matches!(act.ops.as_slice(), [jig_domain_contract::ops::Op::AccountSignIn { .. }])
         ) && let Some(burst) = &mut self.account_sign_in_burst
         {

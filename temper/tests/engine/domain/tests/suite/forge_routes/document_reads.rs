@@ -44,7 +44,7 @@ fn commit(world: &mut World, parent: u64, files: Box<[raw::File]>) -> u64 {
     fake::commit_tree(
         &mut world.fake,
         &world.fake_env.limits,
-        parent,
+        Some(parent),
         None,
         files,
         b"Write the plan\n\nThe body is not a subject.",

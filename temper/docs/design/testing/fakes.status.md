@@ -5,7 +5,8 @@
 Unlisted sections have no known gap.
 
 
-- **Not yet:** 6: a fake mail sink, as mail itself (`../domain/forge/attention.md`, 7.4).
+- **Not yet:** 6: a fake mail sink, as mail itself (`../domain/forge/being-told.md`, 4).
+- **Not yet:** 3: the fake git program doesn't take `Tracked`'s scans, `UpdateIndex` (a merge's commit past `conflicts`), any of `Contents`' invocations (`../protocol/git-operations.md`, 1.15), `TreeMerge`'s own steps (its head's read, refused for its committer; its types, import, connected check, tree commits and restore), the paged `Unmerged` read (`diff-files --name-only -z --diff-filter=U` with its own index set by `GIT_INDEX_FILE`, refused by the broken rule `unexpected environment name`), or a push with `remote.origin.promisor=true` (a prepared head's lazy blobs): where the box or the one-process world reaches one, it exits as git's usage or the broken rule. The builders' test lists them.
 
 
 - **Not yet:**  the remaining GitHub real-loop stories remain `real-loop.status.md` (Not yet).
@@ -26,4 +27,3 @@ Unlisted sections have no known gap.
   `Feed`, and the user's request of 11-04 asked that no crate under
   `temper/crates` do so. No reason is recorded, and no debt item holds
   them.
-

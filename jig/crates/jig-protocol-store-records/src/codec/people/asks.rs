@@ -337,6 +337,7 @@ pub fn ask_to_record(value: &domain::PartyIntent, limits: &wire::Limits) -> Resu
         | Op::Seen { .. }
         | Op::PauseWorker { .. }
         | Op::Propose { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -626,6 +627,7 @@ fn operation_to_record(op: &Op, limits: &wire::Limits) -> Result<wire::Operation
         | Op::TakePerson { .. }
         | Op::HandBackPerson { .. }
         | Op::AnswerPerson { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

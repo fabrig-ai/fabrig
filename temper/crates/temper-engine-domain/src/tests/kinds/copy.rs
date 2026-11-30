@@ -1,6 +1,7 @@
 use super::*;
 use crate::tests::projection_settled::{funded_task, start_task};
 use jig_domain_contract::recipes as r;
+use jig_domain_core::test_access;
 use jig_domain_people::{ApplicationScope, Role};
 use jig_domain_tasks as tasks;
 use temper_engine_domain_ways::{RECIPE_CHANGE, RECIPE_OFFERS};
@@ -126,7 +127,7 @@ fn a_copy_watch_refuses_a_scope_naming_another_project() {
     limits.people.projects = 3;
     let (mut domain, env, holder, _) = paired_in(root_with_config(config, limits), Some(Role::Observer), IMMEDIATE);
     jig_domain_people::step(
-        &mut domain.engine.core_mut().people,
+        &mut test_access::core_mut(&mut domain.engine).people,
         &env.with(env.limits.people),
         jig_domain_people::Event::Roles {
             project: OTHER_PROJECT,
@@ -177,7 +178,7 @@ fn paired_in(root: (Domain, Env<RootLimits>), role: Option<Role>, text: &[u8]) -
     );
     for (task, why, words) in [(holder, tasks::Hold::Waited, IDLE), (change, tasks::Hold::Procedure, REPAIR)] {
         tasks::step(
-            &mut domain.engine.core_mut().tasks,
+            &mut test_access::core_mut(&mut domain.engine).tasks,
             &env.with(env.limits.tasks),
             tasks::Event::HoldFrom {
                 task,
@@ -257,7 +258,8 @@ fn make_pair(domain: &mut Domain, env: &Env<RootLimits>, text: &[u8]) -> u64 {
             recipe(LAND, RECIPE_CHANGE, text),
         ]),
     };
-    let task = crate::fresh(&mut domain.engine.core_mut().counters, Family::Task).expect("fixture task number");
+    let task = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, Family::Task)
+        .expect("fixture task number");
     let mut new = funded_task(task, PROJECT, tasks::Executor::Agent { charter: 1 }, held_assignment().run.authority);
     new.recipe = Some(PAIR.into());
     new.recipes = Some(Box::new(recipes));

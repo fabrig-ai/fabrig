@@ -1,8 +1,8 @@
 //! Repair verdicts during a pending step and recovery on release read the
 //! delegate's durable terminal (temper/docs/design/domain/forge/change/repairs.md, 1).
 use super::{
-    Decision, Delivery, Domain, Env, Limits, ProcedureStep, Record, StepEnd, Token, Work, emit, forge, forge_change,
-    tasks,
+    Decision, Delivery, Domain, Env, Limits, ProcedureStep, Record, StepEnd, Token, emit, entry_numbers, forge,
+    forge_change, tasks,
 };
 use crate::boundary::Read;
 use alloc::boxed::Box;
@@ -31,10 +31,11 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     super::super::forge_event(domain, env, decision, result_event(task, child, kind, ending, ended.ended_at));
     // The earlier gather may have read a live repair, or no gather may remain.
     // Read current standing under the same step fence in either case.
-    if let Some(entry) = domain.engine.core_mut().counters.reserve_connector_candidate() {
-        let step = super::change_step(domain, env, task, entry, repository, &base, false);
-        domain.work.push(Work::Forge(step));
-    } else {
+    if !entry_numbers::reserve(
+        domain,
+        env,
+        entry_numbers::Candidate::Change { task, repository, base, mode: entry_numbers::Change::Refresh },
+    ) {
         super::start_refused(domain, task);
     }
 }

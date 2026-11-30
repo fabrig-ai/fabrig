@@ -114,7 +114,7 @@ fn offered_question(driver: &mut Driver, asker: &engine::Assignment, target: u64
         SEND_QUESTION,
         engine::Tool::Message { target, form: engine::MessageForm::Question, words: QUESTION_WORDS.into() },
     );
-    let Some(engine::CallAnswer::Sent { message }) = driver.answered(SEND_QUESTION) else {
+    let Some(engine::CallAnswer::Sent { message, deferred: false }) = driver.answered(SEND_QUESTION) else {
         panic!("asker's question: {:?}", driver.answered(SEND_QUESTION));
     };
     let number = *message;
@@ -126,6 +126,8 @@ fn offered_question(driver: &mut Driver, asker: &engine::Assignment, target: u64
         holder: tasks::EscalationHolder::Person(OWNER),
         since: driver.env.wall,
         relay: None,
+        holding: None,
+        context: None,
     });
     driver.store.seed(Box::new([live_record(row)]), Box::new([]));
     d::InboxObject::Question { message: number }

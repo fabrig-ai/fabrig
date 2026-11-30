@@ -164,20 +164,25 @@ fn route(
             tasks::Party::Task(parent) => parent,
             tasks::Party::Person(_) | tasks::Party::Deployment { .. } => break,
         };
-        let Some((holder, deciding, tasks_left)) = core.tasks.delegation_row(parent) else {
-            return fallback(core, context.project);
+        let ancestor = match core.tasks.delegation_row(parent) {
+            Some((holder, deciding, tasks_left)) => {
+                if passed
+                    && (deciding || standing_requester(core, holder) || job_requester(core, context.task, holder))
+                    && holder.project == context.project
+                    && translate::task_holder_covers(&core.authority, &needed, holder, tasks_left, distance)
+                {
+                    return Some(tasks::EscalationHolder::Task(parent));
+                }
+                Some(holder)
+            }
+            // A spent task cannot decide, but it still has a requester.
+            None => core.tasks.task(parent),
         };
-        if passed
-            && (deciding || standing_requester(core, holder) || job_requester(core, context.task, holder))
-            && holder.project == context.project
-            && translate::task_holder_covers(&core.authority, &needed, holder, tasks_left, distance)
-        {
-            return Some(tasks::EscalationHolder::Task(parent));
-        }
         if after == Some(tasks::EscalationHolder::Task(parent)) {
             passed = true;
         }
-        above = holder.requester;
+        let Some(ancestor) = ancestor else { break };
+        above = ancestor.requester;
         distance = distance.checked_add(1)?;
     }
     if passed && context.requester != 0 && covers(core, limits, context.project, context.requester, requester_role) {

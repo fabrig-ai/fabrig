@@ -217,7 +217,7 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
             return;
         }
         let Some(request) = decided::overturn(project, number, &env.limits.forge) else { return };
-        let words = decided::overturn_words(&row.question, &row.took);
+        let words = decided::overturn_words(&row.question, &row.took, row.goal);
         if jig_client::contract::Text::new(words.clone(), env.limits.client.domain.text).is_err() {
             return;
         }

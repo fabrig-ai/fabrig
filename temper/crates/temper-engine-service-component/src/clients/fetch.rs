@@ -122,7 +122,7 @@ impl Web {
         ))
     }
 
-    /// A push needs the status and Retry-After, never the response's body (attention.md, 7.3).
+    /// A push needs the status and Retry-After, never the response's body (domain/forge/being-told.md, 3).
     pub(crate) fn push(sealed: skein_push::Sealed, transport: &Transport, deadline: Time, limits: &Limits) -> Self {
         let mut headers = List::with_capacity(8);
         let start = bytes::find(&sealed.origin, b"://").expect("sealed origin").checked_add(3).expect("origin bound");

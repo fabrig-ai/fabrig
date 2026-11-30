@@ -81,10 +81,12 @@ fn a_members_set_visibility_is_refused() {
         panic!("public projects")
     };
     assert!(projects.projects.is_empty());
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+        },
+    )));
 }
 
 #[test]
@@ -249,7 +251,7 @@ fn the_public_watermark_alone_refuses_public_reads_and_does_not_refuse_signed_in
         world.public_offer(story::event(500, story::read(2, None)));
         world.public_offer(story::event(501, story::read(2, None)));
         let signed = world.session();
-        world.public_offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+        world.public_offer(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(502)), sign_in: signed },
             read: core::reads::Read::Project { project: 99 },
         })));

@@ -727,6 +727,7 @@ fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing(
             subject: Subject::Kind(Kind::Dependency),
             words: Box::new([]),
             class: Class::AskAway,
+            act: None,
         }]),
         sets: Box::new([]),
     });

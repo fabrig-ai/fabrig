@@ -79,13 +79,49 @@ impl Domain {
             places,
             reads_project,
             bindings,
-            origin.recipe_origin(),
+            (origin.recipe_origin(), None),
         )
+    }
+    /// Check a person's making with the pool that will open before it.
+    pub fn check_make_opening_pool(
+        &self,
+        limits: &Limits,
+        context: crate::CompoundContext,
+        person: u64,
+        member: &New,
+    ) -> Result<(), Refusal> {
+        if !self.ready() {
+            return Err(Refusal::NotReady);
+        }
+        let creator = Party::Person(person);
+        let funder = crate::Funder::Pool { project: context.project, period: context.period, person };
+        if context.by != creator || member.funder != funder {
+            return Err(Refusal::Funding);
+        }
+        let mut admission = crate::CompoundAdmission::new(self, 1);
+        admission.opening_pool(context)?;
+        let numbers = admission.funding(funder).ok_or(Refusal::Funding)?;
+        match check_with_result_proposal(
+            self,
+            limits,
+            creator,
+            core::slice::from_ref(member),
+            None,
+            None,
+            Some(person),
+            &[],
+            false,
+            &[],
+            (RecipeOrigin::Party, Some((funder, numbers))),
+        ) {
+            Ok(()) => Ok(()),
+            Err(problem) => Err(problem.why),
+        }
     }
 }
 
 fn problem(task: Option<u64>, why: Refusal) -> Problem {
-    Problem { task, why, blocked_by: None, recipe: None, capacity: None }
+    Problem { task, why, blocked_by: None, recipe: None, capacity: None, deferral: None }
 }
 
 pub(crate) fn check(
@@ -97,7 +133,19 @@ pub(crate) fn check(
     bindings: &[Option<CharterBinding>],
     origin: RecipeOrigin,
 ) -> Result<(), Problem> {
-    check_with_result_proposal(domain, limits, creator, batch, None, None, None, &[], reads_project, bindings, origin)
+    check_with_result_proposal(
+        domain,
+        limits,
+        creator,
+        batch,
+        None,
+        None,
+        None,
+        &[],
+        reads_project,
+        bindings,
+        (origin, None),
+    )
 }
 
 /// Preflight an agent verdict's own delegates after its current run reservation and charge settle.
@@ -121,7 +169,7 @@ pub(crate) fn check_direct_followups(
         &[],
         reads_project,
         bindings,
-        RecipeOrigin::Delegate,
+        (RecipeOrigin::Delegate, None),
     )
 }
 
@@ -146,7 +194,7 @@ pub(crate) fn check_result_followups(
         &[],
         reads_project,
         bindings,
-        RecipeOrigin::Delegate,
+        (RecipeOrigin::Delegate, None),
     )
 }
 
@@ -166,7 +214,7 @@ fn check_with_result_proposal(
     places: &[crate::DependencyPlace],
     reads_project: bool,
     bindings: &[Option<CharterBinding>],
-    origin: RecipeOrigin,
+    (origin, pool): (RecipeOrigin, Option<(crate::Funder, crate::Numbers)>),
 ) -> Result<(), Problem> {
     let size = u32::try_from(batch.len()).unwrap_or(u32::MAX);
     if size == 0 {
@@ -281,7 +329,7 @@ fn check_with_result_proposal(
         }
     }
     crate::holds::check_batch(domain, limits, creator, batch)?;
-    if !crate::funders::can_reserve(domain, creator, batch, result_proposal, direct_finish) {
+    if !crate::funders::can_reserve(domain, creator, batch, result_proposal, direct_finish, pool) {
         return Err(problem(None, Refusal::Funding));
     }
     crate::waits::check_batch(domain, limits, creator, batch)?;

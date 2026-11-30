@@ -1,5 +1,5 @@
 //! Delegation brought by a release (jig/docs/design/domain/engine/settings-store.md, 1).
-use crate::{Core, Key, Limits, Record, Request, Write, admission::policy, settings};
+use crate::{Core, Key, Limits, Output, Record, Write, admission::policy, engine::Request, settings};
 use alloc::boxed::Box;
 use jig_domain_authority::{Executor, Policy};
 use jig_domain_people as people;
@@ -7,7 +7,7 @@ use settings::{Edit, Value};
 use skein_lib::{Env, List, Map, Queue};
 
 impl Core {
-    pub(super) fn bring_delegation(&mut self, env: &Env<Limits>, before_link: u32, out: &mut Queue<Request>) {
+    pub(super) fn bring_delegation(&mut self, env: &Env<Limits>, before_link: u32, out: &mut Queue<Output>) {
         let given = core::mem::replace(&mut self.brought, Box::new([]));
         if given.is_empty() {
             return;
@@ -109,7 +109,7 @@ fn include(kinds: &mut Box<[Executor]>, brought: &[Executor], limit: u32) -> Opt
     Some(true)
 }
 
-fn save(mut saves: Map<Key, people::Stored>, before_link: u32, out: &mut Queue<Request>) {
+fn save(mut saves: Map<Key, people::Stored>, before_link: u32, out: &mut Queue<Output>) {
     if saves.is_empty() {
         return;
     }
@@ -117,21 +117,24 @@ fn save(mut saves: Map<Key, people::Stored>, before_link: u32, out: &mut Queue<R
     for position in 0..out.len() {
         let request = out.pop().expect("queued link output");
         let replacement = match &request {
-            Request::Write(Write::Save(row)) if position >= before_link => saves.remove(&row.key()),
-            Request::Write(
-                Write::Save(_)
-                | Write::Erase(_)
-                | Write::DropTranscript { .. }
-                | Write::DropHistory { .. }
-                | Write::CopySettingsRevision(_)
-                | Write::Wires,
+            Output::Port(Request::Write(Write::Save(row))) if position >= before_link => saves.remove(&row.key()),
+            Output::Port(
+                Request::Write(
+                    Write::Save(_)
+                    | Write::Erase(_)
+                    | Write::DropTranscript { .. }
+                    | Write::DropHistory { .. }
+                    | Write::CopySettingsRevision(_)
+                    | Write::Wires,
+                )
+                | Request::Ask(..)
+                | Request::Held(_)
+                | Request::Now(_),
             )
-            | Request::Ask { .. }
-            | Request::Held(_)
-            | Request::Now(_) => None,
+            | Output::Host(_) => None,
         };
         match replacement {
-            Some(row) => out.push(Request::Write(Write::Save(Record::People(row)))),
+            Some(row) => out.push(Output::Port(Request::Write(Write::Save(Record::People(row))))),
             None => out.push(request),
         }
     }
@@ -139,6 +142,6 @@ fn save(mut saves: Map<Key, people::Stored>, before_link: u32, out: &mut Queue<R
         let (key, _) = saves.first().expect("counted policy saves");
         let key = key.clone();
         let row = saves.remove(&key).expect("counted policy save");
-        out.push(Request::Write(Write::Save(Record::People(row))));
+        out.push(Output::Port(Request::Write(Write::Save(Record::People(row)))));
     }
 }

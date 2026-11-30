@@ -378,31 +378,31 @@ Map item 35: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/de
 
 ### 3.36 "The brief on Home" in Settings
 
-Map item 36: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 7.
+Map item 36: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 8.
 
 ### 3.37 A status run's kept row
 
-Map item 37: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 7.
+Map item 37: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 8.
 
 ### 3.38 A stock project's room, shared
 
-Map item 38: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 7.
+Map item 38: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 8.
 
 ### 3.39 What lands on a goal's branch and then on main
 
-Map item 39: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 7.
+Map item 39: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 8.
 
 ### 3.40 What ends the Away switch
 
-Map item 40: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 7.
+Map item 40: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 8.
 
 ### 3.41 The classes per person
 
-Map item 41: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 7.
+Map item 41: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 8.
 
 ### 3.42 What code decides, listed
 
-Map item 42: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 7.
+Map item 42: `temper/docs/design/domain/forge/README.md`, 11 → `temper/docs/design/domain/forge/attention.md`, 8.
 
 ### 3.43 A queue's throughput
 

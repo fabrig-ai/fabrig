@@ -1,4 +1,4 @@
-pub(crate) use crate::test_configuration as configuration;
+pub(crate) use temper_configuration_fixtures::configuration;
 
 pub(crate) fn worker_document(directory: &std::path::Path) -> (Vec<u8>, temper_config_shell::File) {
     let (agent, _) = configuration::typed_documents(directory, "/missing/temper");

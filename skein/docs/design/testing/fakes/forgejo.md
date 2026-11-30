@@ -195,9 +195,11 @@ and what the two layers share (`github.md`, section 3), and holds no clock of it
     "graph":[{"commit", "parent", "merge_parent"}]}`. An absent parent is
     `null`.
   - `commit`: `{"parent", "tree", "message"}`; `merge`: `{"parent",
-    "merge_parent", "tree", "message"}`; `commit-tree`: `{"parent", "tree",
-    "message"}` with optional `"merging"`. Each answers `{"commit":N|null}`;
-    trees carry `[{"path", "content"}]` as above.
+    "merge_parent", "tree", "message"}`; `commit-tree`: `{"tree",
+    "message"}` with optional `"parent"` and `"merging"`, a root commit
+    where `"parent"` is absent, as git's `commit-tree` without `-p`
+    makes one, and `"merging"` beside a `"parent"` alone. Each answers
+    `{"commit":N|null}`; trees carry `[{"path", "content"}]` as above.
   - `ancestor`: `{"ancestor", "commit"}` answers `{"ancestor":true|false}`.
   - `push-new`: `{"repository", "branch", "commit"}` answers
     `{"existing":N|null}`, the head when the branch exists, or `null` when
@@ -216,8 +218,9 @@ and what the two layers share (`github.md`, section 3), and holds no clock of it
   - An `objects` call asking for more commits than `max_response_items`
     is `422`, before the store is read.
   - A body other than one object, an unknown, repeated or missing member,
-    a wrong type, invalid base64, or both `"branch"` and `"commit"` on a
-    fetch is malformed, `422`.
+    a wrong type, invalid base64, both `"branch"` and `"commit"` on a
+    fetch, or a `"merging"` with no `"parent"` on a `commit-tree` is
+    malformed, `422`.
 - **The setup's routes** (accounts, tokens, organizations, a repository's
   read by id, collaborators and hooks, and the admin's repository search,
   in id order and paged by number as Forgejo pages it) are served from this

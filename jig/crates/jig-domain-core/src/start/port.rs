@@ -1,13 +1,13 @@
 //! Serve the core's start script through its ports (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
 
 use super::{Action, ApplicationWhy, Failure, Phase, RestoreRange, SweepInput};
+use crate::engine::{Peer, Request};
 use crate::{
-    Core, Held, Limits, Now, Record, Request,
+    Core, Limits, Output, Record,
     engine::{Resume, application, store},
-    vocabulary::connector_ask,
 };
 use alloc::boxed::Box;
-use jig_domain_contract::{Ask, Connector, Up, lifecycle, resources, settings};
+use jig_domain_contract::{Ask, Connector, Up, effects, lifecycle, resources, settings};
 use skein_lib::{Env, Queue, Token};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -56,7 +56,7 @@ fn halt(core: &mut Core) {
     core.start.fill = None;
 }
 
-pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &mut Queue<Request>) {
+pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &mut Queue<Output>) {
     match input {
         store::In::Opened { pending } => {
             if !core.stopping {
@@ -88,9 +88,12 @@ pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &
     }
 }
 
-pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, up: Up, out: &mut Queue<Request>) {
+pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, up: Up, out: &mut Queue<Output>) {
     let restoring = core.start.port.wait == Wait::Restored(number);
     match up {
+        Up::Effects(effects::Up::EntryNumbers(up)) => {
+            crate::routing::connectors::entry_numbers(core, number.0, up, out);
+        }
         Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }) => {
             if restoring {
                 finish(core, env, Phase::RestoreConnector { connector: number.0 }, out);
@@ -132,7 +135,8 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
             | lifecycle::Up::Released { .. }
             | lifecycle::Up::Adopted { .. }
             | lifecycle::Up::Decided { .. }
-            | lifecycle::Up::Collaborators { .. },
+            | lifecycle::Up::Collaborators { .. }
+            | lifecycle::Up::Adopt { .. },
         )
         | Up::Resources(_)
         | Up::Effects(_)
@@ -151,7 +155,7 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
     }
 }
 
-pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, resume: Resume, out: &mut Queue<Request>) {
+pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, resume: Resume, out: &mut Queue<Output>) {
     if core.start.port.wait != Wait::Resume {
         return;
     }
@@ -199,36 +203,41 @@ pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, resume: Resume, out: &m
     }
 }
 
-fn report(out: &mut Queue<Request>, report: application::Out) {
-    out.push(Request::Now(Box::new(Now::Application(report))));
+fn report(out: &mut Queue<Output>, report: application::Out) {
+    out.push(Output::Port(Request::Now(Peer::Application(report))));
 }
 
-fn done(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Request>) -> Action {
+fn done(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Output>) -> Action {
     let mut requests = Queue::uncapped();
     let action = core.start_done(env, phase, &mut requests);
     append_started(&action, requests, out);
     action
 }
 
-fn append_requests(mut requests: Queue<Request>, out: &mut Queue<Request>) {
+fn append_requests(mut requests: Queue<Output>, out: &mut Queue<Output>) {
+    if !requests.is_empty() && out.is_empty() && requests.capacity() <= out.capacity() {
+        requests.raise(out.capacity());
+        *out = requests;
+        return;
+    }
     for _ in 0..requests.len() {
         out.push(requests.pop().expect("start request count"));
     }
 }
 
-fn append_started(action: &Action, requests: Queue<Request>, out: &mut Queue<Request>) {
+fn append_started(action: &Action, requests: Queue<Output>, out: &mut Queue<Output>) {
     match action {
         Action::Refused(_) => {}
         Action::Step(_) | Action::Idle | Action::Commit(_) => append_requests(requests, out),
     }
 }
 
-fn finish(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Request>) {
+fn finish(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Output>) {
     let action = done(core, env, phase, out);
     drive(core, env, action, out);
 }
 
-fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue<Request>) {
+fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue<Output>) {
     core.start.port.wait = Wait::Ready;
     // Only AdoptRuns and Open can complete two consecutive phases without waiting.
     for _ in 0_u8..3 {
@@ -236,7 +245,7 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
             Action::Step(phase) => phase,
             Action::Commit(continuation) => {
                 core.start.port.wait = Wait::Resume;
-                out.push(Request::Held(Box::new(Held::Resume(Resume(Token::new(continuation.sequence))))));
+                out.push(Output::Port(Request::Held(Peer::Resume(Resume(Token::new(continuation.sequence))))));
                 return;
             }
             Action::Refused(failure) => {
@@ -259,18 +268,19 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
             Phase::RestoreConnector { connector } => {
                 let connector = Connector(connector);
                 core.start.port.wait = Wait::Restored(connector);
-                out.push(connector_ask(connector.0, Ask::Lifecycle(lifecycle::Ask::Restore)));
+                let interests = core.tasks.topic_interests(connector.0);
+                out.push(Output::Port(Request::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { interests }))));
                 return;
             }
             Phase::Switch => {
                 core.start.port.wait = Wait::Switched;
-                out.push(Request::Held(Box::new(Held::Store(store::Out::Switch))));
+                out.push(Output::Port(Request::Held(Peer::Store(store::Out::Switch))));
                 return;
             }
             Phase::Wires => {
                 action = done(core, env, phase, out);
                 match &action {
-                    Action::Commit(_) => out.push(Request::Write(store::Write::Wires)),
+                    Action::Commit(_) => out.push(Output::Port(Request::Write(store::Write::Wires))),
                     Action::Step(_) | Action::Refused(_) | Action::Idle => {}
                 }
             }
@@ -280,13 +290,13 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
     unreachable!("start reaches a port or opens after its immediate phases");
 }
 
-fn refused(core: &mut Core, failure: Failure, out: &mut Queue<Request>) {
+fn refused(core: &mut Core, failure: Failure, out: &mut Queue<Output>) {
     let phase = core.start_phase().expect("a refusal names the phase it stopped in");
     halt(core);
     report(out, application::Out::Refused { phase, failure });
 }
 
-fn begin_walk(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Request>) {
+fn begin_walk(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Output>) {
     let ranges: Box<[RestoreRange]> = match phase {
         Phase::LoadCore => Box::new(RestoreRange::LIVE),
         Phase::LoadInbox => Box::new([RestoreRange::Census(core.census(&env.limits))]),
@@ -308,11 +318,11 @@ fn begin_walk(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<
     load(core, None, out);
 }
 
-fn load(core: &mut Core, after: Option<store::Cursor>, out: &mut Queue<Request>) {
+fn load(core: &mut Core, after: Option<store::Cursor>, out: &mut Queue<Output>) {
     let ranges = core.start.port.ranges.as_ref().expect("a page has its walk's ranges").clone();
     let load = core.loads.name();
     core.start.port.wait = Wait::Load(load);
-    out.push(Request::Held(Box::new(Held::Store(store::Out::Load {
+    out.push(Output::Port(Request::Held(Peer::Store(store::Out::Load {
         load,
         range: store::Range::Start { ranges, after },
     }))));
@@ -323,7 +333,7 @@ fn page(
     env: &Env<Limits>,
     items: Box<[store::Item]>,
     next: Option<store::Cursor>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let phase = core.start_phase().expect("a start load belongs to a phase");
     match phase {
@@ -370,7 +380,7 @@ fn page(
     }
 }
 
-fn sweep(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>) {
+fn sweep(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>) {
     let mut page = core.start.port.sweep.take().expect("a sweep continues from its last page");
     for _ in 0..page.items.len() {
         let item = page.items.pop().expect("sweep page item count");

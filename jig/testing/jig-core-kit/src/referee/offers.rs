@@ -46,17 +46,14 @@ impl Referee {
         self.made = made;
     }
     pub fn inbound(&mut self, event: &mut root::Event) {
-        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
-            watcher,
-            sign_in,
-            subject,
-            ..
+        if let root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
+            watcher, sign_in, subject, ..
         })) = event
             && let Some(party) = self.people.get(sign_in)
         {
             self.watches.insert(watcher.raw(), (*party, crate::watches::named_subject(subject, *party)));
         }
-        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+        if let root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { sign_in, .. },
             read,
         })) = event
@@ -71,10 +68,7 @@ impl Referee {
                 },
             ));
         }
-        if let root::Event::CoreForTest(core::Event::Act { act, carrying: None, .. })
-        | root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
-            act, carrying: None, ..
-        })) = event
+        if let root::Event::Engine(core::Event::Party(core::engine::party::In::Act { act, carrying: None, .. })) = event
             && !act.compound
             && let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, .. } = &mut act.by
             && let [op] = act.ops.as_slice()
@@ -338,6 +332,8 @@ fn read_subject(read: &core::reads::Read) -> Option<Subject> {
         | core::reads::Read::Settings
         | core::reads::Read::Setting { .. }
         | core::reads::Read::Revision { .. }
+        | core::reads::Read::RevisionMetadata { .. }
+        | core::reads::Read::ProjectProposal { .. }
         | core::reads::Read::Revisions { .. }
         | core::reads::Read::Spend { .. } => None,
     }

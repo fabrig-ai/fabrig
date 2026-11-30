@@ -120,7 +120,7 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// A person's devices (temper/docs/design/domain/forge/attention.md, 7.1).
+    /// A person's devices (temper/docs/design/domain/forge/being-told.md, 1).
     #[must_use]
     pub const fn devices(&self) -> u32 {
         self.bindings.saturating_mul(crate::DEVICES)

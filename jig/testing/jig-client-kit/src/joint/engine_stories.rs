@@ -148,13 +148,23 @@ fn a_large_document_and_a_large_goal_cross_the_wire() {
     story.session.driver.send(
         Time::ZERO,
         clock(Time::ZERO),
-        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::run_act(
-            jig_domain_core::CallKey { task: chat, attempt: assignment.attempt, completion: 1, position: 0 },
-            skein_lib::ReplyTo::new(Token::new(9_900)),
-            DOCUMENT_PROJECT,
-            note(DOCUMENT_PROJECT, chat, assignment.attempt, b"Draft", body.clone(), 0),
-            None,
-        )),
+        jig_test_domain::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Run {
+                    call: jig_domain_core::CallKey {
+                        task: chat,
+                        attempt: assignment.attempt,
+                        completion: 1,
+                        position: 0,
+                    },
+                    reply: skein_lib::ReplyTo::new(Token::new(9_900)),
+                },
+                jig_domain_people::ApplicationScope::Project(DOCUMENT_PROJECT),
+                note(DOCUMENT_PROJECT, chat, assignment.attempt, b"Draft", body.clone(), 0),
+            )),
+            carrying: None,
+            models: Box::new([]),
+        })),
     );
     let client::ReadValue::Notes(notes) = story.read(client::Read::Notes {
         scope: client::NoteScope::Project(DOCUMENT_PROJECT),
@@ -239,16 +249,27 @@ pub(super) fn action(
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::run_act(
-            jig_domain_core::CallKey { task: assignment.task, attempt: assignment.attempt, completion, position: 0 },
-            skein_lib::ReplyTo::new(Token::new(9_900 + u64::from(completion))),
-            1,
-            action,
-            None,
-        )),
+        jig_test_domain::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Run {
+                    call: jig_domain_core::CallKey {
+                        task: assignment.task,
+                        attempt: assignment.attempt,
+                        completion,
+                        position: 0,
+                    },
+                    reply: skein_lib::ReplyTo::new(Token::new(9_900 + u64::from(completion))),
+                },
+                jig_domain_people::ApplicationScope::Project(1),
+                action,
+            )),
+            carrying: None,
+            models: Box::new([]),
+        })),
     );
 }
 
+// The same note goes through an engine write, a correction through the view and an engine recall.
 #[test]
 fn a_note_written_corrected_by_a_person_and_recalled() {
     let mut world = configured(8517, vec![Box::new([Script::Wait])], |configuration, owner| {
@@ -334,7 +355,7 @@ fn a_note_written_corrected_by_a_person_and_recalled() {
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Read {
+        jig_test_domain::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Read {
             reader: jig_domain_core::reads::Reader::Run {
                 to: skein_lib::ReplyTo::new(Token::new(9_902)),
                 key: jig_domain_core::CallKey {
@@ -346,7 +367,7 @@ fn a_note_written_corrected_by_a_person_and_recalled() {
                 standing: jig_domain_core::reads::Standing::Itself,
             },
             read: jig_domain_core::reads::Read::Recall { by: jig_domain_notes::Recall::Name { name }, page: 0 },
-        }),
+        })),
     );
     assert!(matches!(world.front().session.driver.world.answers.last(),
         Some((_, _, jig_domain_core::CallPart::NoteRecalled { entries, more: false }))
@@ -392,39 +413,49 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
     world.front().session.driver.send(
         now,
         clock(now),
-        root::Event::CoreForTest(jig_domain_core::Event::run_act(
-            jig_domain_core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
-            skein_lib::ReplyTo::new(Token::new(9801)),
-            1,
-            ops::Op::Create {
-                batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
-                    recipe: None,
-                    recipes: None,
-                    charter: None,
-                    charter_scope: tasks::CharterScope::Project,
-                    deadline: jig_domain_tasks::Deadline::Named,
-                    label: 0,
-                    flags: jig_domain_tasks::Flags::PLAIN,
-                    tracked: None,
-                    budget: jig_domain_people::Budget::Named,
-                    executor: tasks::Executor::Agent { charter: 1 },
-                    spec: tasks::Spec {
-                        job: None,
-                        asks: false,
-                        words: b"retry this delegate".as_slice().into(),
-                        parameters: Box::new([]),
-                        inputs: Box::new([]),
+        root::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Run {
+                    call: jig_domain_core::CallKey {
+                        task: assignment.task,
+                        attempt: assignment.attempt,
+                        completion: 1,
+                        position: 0,
                     },
-                    contract: tasks::Contract::Report { words: 128 },
-                    authority,
-                    llm: None,
-                    symbolic_grants: Box::new([]),
-                    dependencies: Box::new([]),
-                    wake: Some(tasks::WakePolicy::DEFAULT),
-                }])),
-            },
-            None,
-        )),
+                    reply: skein_lib::ReplyTo::new(Token::new(9801)),
+                },
+                jig_domain_people::ApplicationScope::Project(1),
+                ops::Op::Create {
+                    batch: ops::Batch::Tasks(Box::new([jig_domain_core::Delegate {
+                        recipe: None,
+                        recipes: None,
+                        charter: None,
+                        charter_scope: tasks::CharterScope::Project,
+                        deadline: jig_domain_tasks::Deadline::Named,
+                        label: 0,
+                        flags: jig_domain_tasks::Flags::PLAIN,
+                        tracked: None,
+                        budget: jig_domain_people::Budget::Named,
+                        executor: tasks::Executor::Agent { charter: 1 },
+                        spec: tasks::Spec {
+                            job: None,
+                            asks: false,
+                            words: b"retry this delegate".as_slice().into(),
+                            parameters: Box::new([]),
+                            inputs: Box::new([]),
+                        },
+                        contract: tasks::Contract::Report { words: 128 },
+                        authority,
+                        llm: None,
+                        symbolic_grants: Box::new([]),
+                        dependencies: Box::new([]),
+                        wake: Some(tasks::WakePolicy::DEFAULT),
+                    }])),
+                },
+            )),
+            carrying: None,
+            models: Box::new([]),
+        })),
     );
     let child = match &world.front().session.driver.world.answers.last().expect("delegate answer").2 {
         jig_domain_core::CallPart::Delegated(numbers) => numbers[0].task,

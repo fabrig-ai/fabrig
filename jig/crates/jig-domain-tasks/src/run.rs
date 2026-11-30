@@ -806,7 +806,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         crate::closing::cancel_tree(domain, env, number, grace.by, &grace.reason, out);
     }
     crate::standing::after_run(domain, env, number, out);
-    // The numbered reminder must precede any preparation caused by unread words.
+    // An owed-question notice takes the park before unread words can prepare a run.
     if !park && !defer_wake && (!parked || !kept.owes) {
         crate::wake::after_run(domain, env, number, out);
     }
@@ -814,7 +814,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         && !narrowed
         && !park
         && !defer_wake
-        && crate::stuck::park(domain, env, number, previous_tries, out);
+        && crate::stuck::park(domain, env, number, out);
     let words = end_kind == crate::EndKind::Parked
         && !narrowed
         && !park
@@ -835,7 +835,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     }
     crate::closer::take_available(domain, env, number, out);
     publish(domain, env, number, out);
-    if words || question && record(domain, number).expect("stuck task live").phase == Phase::Active(Active::Due) {
+    if words {
         crate::domain::activate(domain, number, out);
     }
     if nothing_awaited && record(domain, number).expect("idle task live").phase == Phase::Active(Active::Idle) {
@@ -1045,19 +1045,6 @@ fn exceeded(domain: &mut Domain, number: u64, exceeded: crate::Exceeded) -> Phas
     Phase::Held { was: Was::Active(Active::Due), why, source: None }
 }
 
-/// The walk has exhausted its run tries. Hold it without ending its delegates.
-pub(crate) fn hold_stuck(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    task: u64,
-    reason: Box<[u8]>,
-    out: &mut Queue<Request>,
-) {
-    let phase = failure(domain, env, task, Class::Run, Some(reason));
-    task_mut(domain, task).expect("stuck task live").record.phase = phase;
-    publish(domain, env, task, out);
-}
-
 /// A fence-taken directing word earns one idle wake, never a poll
 /// (domain/tasks/lifecycle.md, 2).
 fn words_left_unrecorded(domain: &mut Domain, number: u64) -> bool {
@@ -1093,7 +1080,7 @@ pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord) -> bool 
     {
         return false;
     }
-    if !domain.open_questions(row.number).is_empty() {
+    if crate::questions::holdings::has_question(domain, row) {
         return false;
     }
     if let Some(proposal) = &row.proposal {

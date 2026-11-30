@@ -2,7 +2,6 @@
 use crate::settings_support::{self as support, OWNER, SEED, ask, sign_in};
 use jig_core_world::world::World;
 use jig_domain_core::{self as core, documents, reads};
-use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, PauseMode, PauseState};
 use jig_domain_people as people;
 use jig_test_domain as root;
@@ -10,23 +9,25 @@ use skein_lib::{Duration, ReplyTo, Token};
 
 const CHANNEL: Token = Token::new(7);
 fn linked(world: &mut World) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: CHANNEL,
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::new([]),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(CHANNEL),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 fn pause(world: &mut World, signed: u64) -> PauseState {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read: reads::Read::Deployment,
     })));
@@ -63,7 +64,10 @@ fn each_owner_pause_ask_is_carried_and_its_document_follows_the_worker() {
     }
     assert_eq!(world.worker_pauses.len(), 3, "a repeated ask is carried again");
     for state in [PauseState::Draining, PauseState::Drained, PauseState::Paused] {
-        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Paused { channel: CHANNEL, state })));
+        world.send(root::Event::Engine(jig_domain_core::Event::Host(
+            jig_domain_core::engine::host::Channel(CHANNEL),
+            jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Paused { state }),
+        )));
         assert_eq!(pause(&mut world, signed), state);
     }
     assert_eq!(
@@ -80,10 +84,10 @@ fn each_owner_pause_ask_is_carried_and_its_document_follows_the_worker() {
     );
     assert_eq!(world.worker_pauses.last(), Some(&(CHANNEL, PauseMode::Resume)));
     assert_eq!(pause(&mut world, signed), PauseState::Paused);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Paused {
-        channel: CHANNEL,
-        state: PauseState::Taking,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(CHANNEL),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Paused { state: PauseState::Taking }),
+    )));
     assert_eq!(pause(&mut world, signed), PauseState::Taking);
 }
 
@@ -106,10 +110,12 @@ fn unlinked_workers_and_nonowners_are_refused_before_a_pause_is_carried() {
         );
     }
     linked(&mut world);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: people::DEPLOYMENT,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: people::DEPLOYMENT,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
+        },
+    )));
     assert_eq!(
         ask(
             &mut world,

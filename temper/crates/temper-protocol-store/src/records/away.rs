@@ -29,6 +29,7 @@ pub(super) fn encode_decided(row: &d::Decided) -> w::Decided {
         why: row.why.clone(),
         overturned: row.overturned,
         reach: encode_reach(row.reach),
+        goal: row.goal,
         answered: match &row.answered {
             Some(answered) => Some(crate::generated::store::decided_answer_to_record(answered)),
             None => None,
@@ -54,6 +55,7 @@ pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable>
         why,
         overturned,
         reach,
+        goal,
         answered,
         suggestion,
     } = row;
@@ -93,6 +95,7 @@ pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable>
         why,
         overturned,
         reach,
+        goal,
         answered: match answered {
             Some(answered) => Some(crate::generated::store::decided_answer_to_domain(answered)),
             None => None,

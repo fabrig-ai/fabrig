@@ -141,7 +141,7 @@ fn answer_plan(
 
 fn ask_plan_and_wait(world: &mut World, chat: &engine::Assignment, run: &engine::Assignment) -> u64 {
     const PLAN: &[u8] = b"Add CSV export with a header. Go ahead?";
-    let engine::CallAnswer::Sent { message } = call(
+    let engine::CallAnswer::Sent { message, deferred: false } = call(
         world,
         run,
         NESTED_GOAL_CALL + 2,
@@ -598,7 +598,7 @@ fn a_goals_advisor_is_admitted() {
 fn a_goal_asks_its_requester_and_the_person_sees_the_question() {
     use jig_domain_core::{documents, reads};
     let (mut world, chat, run) = running_goal();
-    let engine::CallAnswer::Sent { message } = call(
+    let engine::CallAnswer::Sent { message, deferred: false } = call(
         &mut world,
         &run,
         94,
@@ -867,7 +867,7 @@ fn an_agreed_brief_cuts_at_a_whole_character() {
 #[test]
 fn an_agreed_goals_change_before_the_answer_is_refused_by_name() {
     let (mut world, chat, run) = running_goal_with_agreement(true);
-    let engine::CallAnswer::Sent { message } = call(
+    let engine::CallAnswer::Sent { message, deferred: false } = call(
         &mut world,
         &run,
         NESTED_GOAL_CALL,

@@ -8,7 +8,7 @@ use alloc::{vec, vec::Vec};
 use temper_client_protocol_wire::v1::Record;
 
 fn item(subject: Subject, words: &[u8], class: Class) -> Item {
-    Item { subject, words: words.into(), class }
+    Item { subject, words: words.into(), class, act: None }
 }
 fn own(kind: Kind, class: Class) -> Item {
     item(Subject::Kind(kind), b"", class)
@@ -167,7 +167,10 @@ fn stocks_and_away_follow_the_way() {
         own(Kind::Dependency, Class::Ask),
         own(Kind::Departure, Class::Ask),
         own(Kind::Findings, Class::Ask),
-        item(Subject::Kind(Kind::Findings), b"a repair goal for a routine red after landing", Class::Decide),
+        Item {
+            act: Some(Act::Repair),
+            ..item(Subject::Kind(Kind::Findings), b"a repair goal for a routine red after landing", Class::Decide)
+        },
     ];
     for (name, way, items, away) in [
         ("you approve", Way::YouApprove, &[][..], false),
@@ -221,6 +224,56 @@ fn routine_repairs_decide_only_under_the_stock_item() {
     assert_eq!(approve.class, Class::AskAway);
     assert!(!approve.decided());
     assert_eq!(approve.under, 0);
+}
+
+#[test]
+fn stock_marks_only_the_routine_repair_item() {
+    for way in [Way::AgentsReview, Way::DraftFirst] {
+        let classes = Classes::stock(way);
+        assert_eq!(classes.acting(Act::Repair), 8);
+        assert_eq!(classes.items[7].act, Some(Act::Repair));
+        assert!(classes.items[..7].iter().all(|item| item.act.is_none()));
+    }
+    assert_eq!(Classes::stock(Way::YouApprove).acting(Act::Repair), 0);
+    let unmarked = table(&[own(Kind::Findings, Class::Ask)], &[]);
+    assert_eq!(unmarked.acting(Act::Repair), 0);
+}
+
+#[test]
+fn check_names_wrong_subject_and_duplicate_act() {
+    let findings = own(Kind::Findings, Class::Ask);
+    let routine = Item { act: Some(Act::Repair), ..item(Subject::Kind(Kind::Findings), b"routine", Class::Decide) };
+    for (classes, expected) in [
+        (table(&[findings.clone(), routine.clone()], &[]), Ok(())),
+        (table(&[Item { act: Some(Act::Repair), ..findings.clone() }], &[]), Ok(())),
+        (
+            table(&[findings.clone(), Item { subject: Subject::Kind(Kind::Wording), ..routine.clone() }], &[]),
+            Err(Refusal::ActSubject { item: 2 }),
+        ),
+        (
+            table(&[Item { subject: Subject::Set(1), ..routine.clone() }], &[set(1, &[b"src/**"])]),
+            Err(Refusal::ActSubject { item: 1 }),
+        ),
+        (
+            table(&[findings, routine.clone(), Item { words: b"other".as_slice().into(), ..routine }], &[]),
+            Err(Refusal::ActTwice { item: 3 }),
+        ),
+    ] {
+        assert_eq!(classes.check(), expected);
+    }
+}
+
+#[test]
+fn stop_asking_about_findings_keeps_the_routine_repair_act() {
+    let classes = Classes::stock(Way::AgentsReview);
+    let subject = Subject::Kind(Kind::Findings);
+    let request = Ask { kind: Kind::Findings, ..ask(&[]) };
+    let offered = offers(&classes, &judge(&classes, &request));
+    assert_eq!(offered.as_ref(), &[Offer::Decide(subject)]);
+    let proposed = narrowed(&classes, &judge(&classes, &request), offered[0], b"").expect("checked proposal");
+    assert!(judge(&proposed, &request).decided());
+    assert_eq!(proposed.items[7].act, Some(Act::Repair));
+    assert!(proposed.items[..7].iter().all(|item| item.act.is_none()));
 }
 
 #[test]

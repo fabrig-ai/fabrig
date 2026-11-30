@@ -699,8 +699,8 @@ fn classes_follow_way_then_defaults_then_kind_eight_without_the_floor() {
     let room = Room::new();
     let input_classes = Classes {
         items: Box::new([
-            Item { subject: Subject::Kind(Kind::Wording), words: name(b""), class: Class::Decide },
-            Item { subject: Subject::Set(1), words: name(b"docs / conventions"), class: Class::Ask },
+            Item { subject: Subject::Kind(Kind::Wording), words: name(b""), class: Class::Decide, act: None },
+            Item { subject: Subject::Set(1), words: name(b"docs / conventions"), class: Class::Ask, act: None },
         ]),
         sets: Box::new([PathSet { number: 1, name: name(b"docs"), patterns: Box::new([name(b"docs/**")]) }]),
     };
@@ -746,6 +746,7 @@ fn sparse_kind_eight_preserves_twenty_narrows_only_in_work_records() {
                 subject: Subject::Kind(Kind::Findings),
                 class: Class::Decide,
                 words: format!("routine red {index}").into_bytes().into(),
+                act: None,
             })
             .collect(),
         sets: Box::default(),

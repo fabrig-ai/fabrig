@@ -39,6 +39,8 @@ fn merge_key(kind: &MessageKind) -> Option<(u8, u64)> {
         | MessageKind::Words
         | MessageKind::Question
         | MessageKind::QuestionAnswered { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
         | MessageKind::QuestionEnded { .. }
@@ -161,6 +163,28 @@ pub(crate) fn room_staged(
     count: u32,
     bytes: usize,
 ) -> bool {
+    room_after_disarming(domain, staged, limits, task, count, bytes, None)
+}
+
+pub(crate) fn room_replacing_subscription(
+    domain: &Domain,
+    limits: &Limits,
+    task: u64,
+    bytes: usize,
+    replacing: Option<u64>,
+) -> bool {
+    room_after_disarming(domain, &crate::compound::Staged::new(0), limits, task, 1, bytes, replacing)
+}
+
+fn room_after_disarming(
+    domain: &Domain,
+    staged: &crate::compound::Staged,
+    limits: &Limits,
+    task: u64,
+    count: u32,
+    bytes: usize,
+    replacing: Option<u64>,
+) -> bool {
     let Some(record) = staged.record(domain, task) else {
         return false;
     };
@@ -177,7 +201,7 @@ pub(crate) fn room_staged(
     }
     let Some(reserved) = delegates.checked_add(stall_credits) else { return false };
     let Some(reserved) = reserved.checked_add(record.questions.len()) else { return false };
-    let Some(waiting) = waiting_room(record.inbox, &record.unrecorded, bytes) else { return false };
+    let Some(waiting) = waiting_room(record.inbox, &record.unrecorded, bytes, replacing) else { return false };
     let owed_credit = record.spec.asks && !record.asked_requester && !waiting.reminder;
     let Some(reserved) = reserved.checked_add(usize::from(owed_credit)) else { return false };
     let Some(received) = received_credits(record.requester, &record.question_lines, &record.questions)
@@ -187,14 +211,16 @@ pub(crate) fn room_staged(
     };
     let Some(reserved) = reserved.checked_add(received) else { return false };
     let Some(reserved) = reserved.checked_add(usize::from(record.proposal.is_some())) else { return false };
-    let Some((subscription_count, subscription_bytes)) = crate::subscriptions::credit(&record, limits) else {
+    let Some((subscription_count, subscription_bytes)) =
+        crate::subscriptions::credit_replacing(&record, limits, replacing)
+    else {
         return false;
     };
     let Some(total_count) = record.inbox.len().checked_add(record.unrecorded.len()) else { return false };
     let Some(total_count) = total_count.checked_add(reserved) else {
         return false;
     };
-    let total_count = total_count.saturating_sub(waiting.extra_count);
+    let total_count = total_count.saturating_sub(waiting.extra_count).saturating_sub(waiting.disarmed);
     let Some(total_count) = total_count.checked_add(subscription_count) else { return false };
     let Some(total_count) = total_count.checked_add(skein_lib::length::usize_of(count)) else {
         return false;
@@ -229,13 +255,18 @@ struct WaitingRoom {
     extra_count: usize,
     extra_bytes: usize,
     reminder: bool,
+    disarmed: usize,
 }
 
-fn waiting_room(inbox: &[Word], unrecorded: &[Word], bytes: usize) -> Option<WaitingRoom> {
-    let mut used = WaitingRoom { bytes, extra_count: 0, extra_bytes: 0, reminder: false };
+fn waiting_room(inbox: &[Word], unrecorded: &[Word], bytes: usize, replacing: Option<u64>) -> Option<WaitingRoom> {
+    let mut used = WaitingRoom { bytes, extra_count: 0, extra_bytes: 0, reminder: false, disarmed: 0 };
     // Amendment, grace and Met each have a separately priced slot. A notice
     // that the task may go on cannot consume a sender's room (domain/tasks/messages.md, 2).
     for word in inbox {
+        if replacing.is_some() && crate::subscriptions::hint_of(&word.kind) == replacing {
+            used.disarmed = used.disarmed.checked_add(1)?;
+            continue;
+        }
         used.bytes = used.bytes.checked_add(crate::word_payload_bytes(word)?)?;
         match crate::message_family(&word.kind) {
             MessageFamily::Separate(_) => {
@@ -342,6 +373,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     }
     let Some(task) = staged.record(domain, number) else {
@@ -351,6 +383,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     };
     let (authorized, kept) = match access {
@@ -392,6 +425,7 @@ fn check(
                 blocked_by: None,
                 recipe: None,
                 capacity: None,
+                deferral: None,
             }));
         }
     };
@@ -402,6 +436,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     }
     let available = match task.phase {
@@ -427,6 +462,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     }
     let word_bound =
@@ -438,6 +474,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         }));
     }
     let answer = match spoken {
@@ -468,6 +505,7 @@ fn check(
                     blocked_by: None,
                     recipe: None,
                     capacity: None,
+                    deferral: None,
                 }));
             }
             match word.from {
@@ -513,6 +551,7 @@ fn check(
             blocked_by: None,
             recipe: None,
             capacity: Some(capacity),
+            deferral: None,
         }));
     };
     let asked_by = if prepared.word.kind == MessageKind::Question {
@@ -525,6 +564,7 @@ fn check(
                     blocked_by: None,
                     recipe: None,
                     capacity: None,
+                    deferral: None,
                 }));
             }
         };
@@ -534,6 +574,7 @@ fn check(
                 why: Refusal::Busy,
                 blocked_by: None,
                 capacity: Some(crate::Capacity { cause: crate::capacity::inbox(source, &env.limits), ..capacity }),
+                deferral: None,
                 recipe: None,
             }));
         }
@@ -759,11 +800,7 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
             unrecorded.insert(word.number, word);
         }
         for word in core::mem::replace(&mut task.inbox, Box::new([])) {
-            let unoffered = match outstanding {
-                Some(offered) => !offered.contains(&word.number),
-                None => false,
-            };
-            if word.number > number || unoffered || task.refused.contains(&word.number) {
+            if !fence_takes(word.number, number, outstanding, &task.refused) {
                 kept.push(word).expect("retained subset fits");
             } else if keeps_words && crate::directing_words(task, &word) {
                 unrecorded.insert(word.number, word);
@@ -778,9 +815,7 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
         for line in &mut task.question_lines {
             if let Some(resolution) = &mut line.resolution
                 && let Some(notice) = &resolution.notice
-                && notice.number <= number
-                && offered_notice(outstanding, notice.number)
-                && !task.refused.contains(&notice.number)
+                && fence_takes(notice.number, number, outstanding, &task.refused)
             {
                 resolution.notice = None;
             }
@@ -788,7 +823,10 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
     }
 }
 
-fn offered_notice(outstanding: Option<&[u64]>, number: u64) -> bool {
+pub(crate) fn fence_takes(number: u64, read: u64, outstanding: Option<&[u64]>, refused: &[u64]) -> bool {
+    if number > read || refused.contains(&number) {
+        return false;
+    }
     match outstanding {
         Some(offered) => offered.contains(&number),
         None => true,

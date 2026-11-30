@@ -8,7 +8,9 @@
 
 use std::fs;
 
-use fabrig_boundary::codecs::{Allowance, Exception, VersionAllowance, findings, packages, version_findings};
+use fabrig_boundary::codecs::{
+    Allowance, Exception, VersionAllowance, dependency_prefix_findings, findings, packages, version_findings,
+};
 use serde_json::Value;
 use skein_scratch::Scratch;
 
@@ -70,6 +72,60 @@ fn only_normal_dependencies_count_under_any_target() {
         let packages = packages(&metadata.to_string()).expect("fixture metadata");
         assert_eq!(findings(&packages, &[], &[]), expected, "kind {kind}, target {target}");
     }
+}
+
+fn box_dependency_findings(name: &str, dependencies: &Value) -> Vec<String> {
+    let scratch = scratch(&[]);
+    let metadata = serde_json::json!({
+        "workspace_members": [name],
+        "packages": [{
+            "id": name, "name": name,
+            "manifest_path": scratch.path().join(name).join("Cargo.toml"),
+            "dependencies": dependencies
+        }]
+    });
+    let packages = packages(&metadata.to_string()).expect("fixture metadata");
+    dependency_prefix_findings(&packages, "temper-box-machine", "temper-", "temper-forge-setup")
+}
+
+#[test]
+fn box_reports_forbidden_dependencies_by_package_name_under_any_target() {
+    let failures = box_dependency_findings(
+        "temper-box-machine",
+        &serde_json::json!([
+            {"name": "temper-other", "kind": null, "target": null},
+            {"name": "temper-target", "kind": null, "target": "cfg(target_os = \"linux\")"},
+            {"name": "temper-renamed", "kind": null, "rename": "renamed"}
+        ]),
+    );
+    assert_eq!(
+        failures,
+        [
+            "temper-box-machine: forbidden normal dependency on temper-other",
+            "temper-box-machine: forbidden normal dependency on temper-renamed",
+            "temper-box-machine: forbidden normal dependency on temper-target",
+        ]
+    );
+}
+
+#[test]
+fn box_allows_setup_other_prefixes_and_non_normal_dependencies() {
+    let failures = box_dependency_findings(
+        "temper-box-machine",
+        &serde_json::json!([
+            {"name": "temper-test", "kind": "dev"},
+            {"name": "temper-build", "kind": "build"},
+            {"name": "temper-forge-setup", "kind": null},
+            {"name": "skein-lib", "kind": null}
+        ]),
+    );
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn box_missing_from_workspace_is_a_finding() {
+    let failures = box_dependency_findings("skein-lib", &serde_json::json!([]));
+    assert_eq!(failures, ["temper-box-machine: missing workspace package"]);
 }
 
 #[test]

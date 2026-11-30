@@ -95,7 +95,7 @@ fn answer(started: &mut Started, command: Command, private: bool, code: u8, stdo
     started.exited(child, code);
     started.closed(child, &pipes);
 }
-fn copy(started: &mut Started) {
+pub(super) fn copy(started: &mut Started) {
     opened(started, Fd::new(3), b"gitdirs/7/app", OpenHow::DirectoryNoFollow, DIR);
     opened(started, DIR, b"index", OpenHow::ReadNoFollow, SOURCE);
     opened(started, DIR, b"temper-scan", OpenHow::CreateNoFollow { mode: Some(0o600) }, COPY);
@@ -120,7 +120,7 @@ fn copy(started: &mut Started) {
     closed(started, SOURCE);
     closed(started, DIR);
 }
-fn scan(started: &mut Started, paths: &[&[u8]], marked: Option<&[u8]>) {
+pub(super) fn scan(started: &mut Started, paths: &[&[u8]], marked: Option<&[u8]>) {
     for path in paths {
         let path_in_tree = invocation::joined(&[b"workspaces/7/app/", path]);
         opened(started, Fd::new(3), &path_in_tree, OpenHow::ReadNoFollow, FILE);
@@ -131,8 +131,13 @@ fn scan(started: &mut Started, paths: &[&[u8]], marked: Option<&[u8]>) {
         closed(started, FILE);
     }
 }
-fn removed(started: &mut Started) {
+pub(super) fn removed(started: &mut Started) {
     opened(started, Fd::new(3), b"gitdirs/7/app", OpenHow::DirectoryNoFollow, DIR);
+    assert_eq!(
+        started.file_operation(),
+        Op::Remove { dir: DIR, name: b"temper-scan.lock".as_slice().into(), directory: false }
+    );
+    started.complete_err(Error::NotFound);
     assert_eq!(
         started.file_operation(),
         Op::Remove { dir: DIR, name: b"temper-scan".as_slice().into(), directory: false }

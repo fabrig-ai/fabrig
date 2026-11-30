@@ -58,6 +58,7 @@ impl World {
             records
                 .push(Record::Forge {
                     row: Box::new(forge::Stored::Decided(forge::Decided {
+                        goal: None,
                         project: PROJECT,
                         number: u32::try_from(index.checked_add(1).unwrap()).unwrap(),
                         party: PARTY,

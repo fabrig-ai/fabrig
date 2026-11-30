@@ -17,10 +17,10 @@ use alloc::boxed::Box;
 use jig_domain_contract::{self as jig, Connector, Declaration, resources::ResourceKind};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::{self, Assembled, Channel, Hosting};
-use jig_domain_core::engine::{self, Admit, Engine, In, application, party, store as engine_store};
+use jig_domain_core::engine::{self, Admit, Engine, application, party, store as engine_store};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
-use skein_lib::{Decision, Env, Journal, List, Map, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Decision, Env, Journal, List, Map, Queue, ReplyTo, Time, Token, Wall};
 
 /// A store address owned by the core or one numbered connector.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -226,7 +226,7 @@ pub enum Request {
 #[derive(Debug)]
 pub enum Event {
     /// An input from a scripted engine peer.
-    Engine(In),
+    Engine(core::Event),
     /// A channel opening, record or loss in the hub vocabulary.
     Link { channel: Token, link: link::Event },
     /// The service begins its drain.
@@ -330,7 +330,13 @@ impl Event {
     /// A test peer's answer or observation on the connector port.
     #[must_use]
     pub fn connector_up(number: u16, up: jig::Up) -> Self {
-        Self::Engine(In::Connector(Connector(number), up))
+        Self::Engine(core::Event::Connector(Connector(number), up))
+    }
+
+    /// A test connector reports a hold without a resource source.
+    #[must_use]
+    pub fn connector_hold(number: u16, task: u64, why: tasks::Hold) -> Self {
+        Self::connector_up(number, jig::Up::Resources(jig::resources::Up::Hold { task, why, source: None }))
     }
 }
 
@@ -415,6 +421,10 @@ pub struct Domain {
     engine: Engine,
     scripted_part: Option<jig_domain_people::PartyIntent>,
     scripted_part_reply: Option<(Token, Option<jig_domain_people::Outcome>)>,
+    engine_now: Time,
+    engine_wall: Wall,
+    stopping: bool,
+    settling: bool,
     first: connector::Domain,
     second: connector::Domain,
     journal: Journal<Write, Delivery>,
@@ -453,9 +463,9 @@ impl Domain {
         numbered(self, number).delay_holding_reports(choices);
     }
 
-    pub fn take_holding_report(&mut self, number: u16) -> Option<In> {
+    pub fn take_holding_report(&mut self, number: u16) -> Option<core::Event> {
         let up = numbered(self, number).take_holding_report()?;
-        Some(In::Connector(Connector(number), jig::Up::Resources(up)))
+        Some(core::Event::Connector(Connector(number), jig::Up::Resources(up)))
     }
 
     #[must_use]
@@ -482,11 +492,11 @@ impl Domain {
         self.second.script_wait_reports();
     }
 
-    pub fn take_wait_report(&mut self) -> Option<In> {
+    pub fn take_wait_report(&mut self) -> Option<core::Event> {
         if let Some(up) = self.first.take_wait_report() {
-            return Some(In::Connector(Connector(1), jig::Up::Procedures(up)));
+            return Some(core::Event::Connector(Connector(1), jig::Up::Procedures(up)));
         }
-        Some(In::Connector(Connector(2), jig::Up::Procedures(self.second.take_wait_report()?)))
+        Some(core::Event::Connector(Connector(2), jig::Up::Procedures(self.second.take_wait_report()?)))
     }
 
     /// The latest report refusal delivered to the selected fake connector.
@@ -555,11 +565,6 @@ impl Domain {
         Some((2, self.second.take_project_release()?))
     }
 
-    /// Configure the composed core before the testing application's first step.
-    pub fn core_mut(&mut self) -> &mut core::Core {
-        self.engine.core_mut()
-    }
-
     /// Borrow the core's settings; the testing root only translates this lookup.
     #[must_use]
     pub fn settings(&self) -> &core::settings::Current {
@@ -589,6 +594,12 @@ impl Domain {
         assert_eq!(answered, token, "the connector answers this read");
         assert!(out.is_empty(), "a setting read has one answer");
         value
+    }
+
+    /// Whether the journal has no commit or output left to drain.
+    #[must_use]
+    pub fn journal_idle(&self) -> bool {
+        self.journal.idle()
     }
 
     /// The fixture's journal, for numbered writes made outside a root decision.
@@ -675,6 +686,10 @@ impl Domain {
             engine,
             scripted_part: None,
             scripted_part_reply: None,
+            engine_now: Time::ZERO,
+            engine_wall: Wall::EPOCH,
+            stopping: false,
+            settling: false,
             first,
             second,
             journal: Journal::uncapped(limits.journal.release, 0),
@@ -700,17 +715,40 @@ impl Domain {
         self.start_opened
     }
 
-    /// The client's current held-task context, admitted by the core's visibility rule.
-    #[must_use]
-    pub fn escalation(&self, person: u64, task: u64) -> Option<Box<tasks::EscalationContext>> {
-        let context = self.engine.core().tasks.escalation(task)?;
-        let role = self.engine.core().people.role(person, context.project);
-        if self.engine.core().escalation_visible(&context, person, role) { Some(context) } else { None }
-    }
-
     /// Release retired child slots after every complete application iteration.
     pub fn reclaim(&mut self) {
-        self.engine.core_mut().reclaim();
+        core::reclaim(&mut self.engine);
+    }
+
+    fn engine_at(&mut self, env: &Env<Limits>) -> &mut Engine {
+        self.engine_now = env.now;
+        self.engine_wall = env.wall;
+        &mut self.engine
+    }
+
+    fn step_engine(&mut self, env: &Env<Limits>, input: core::Event, out: &mut Queue<engine::Request>) {
+        match &input {
+            core::Event::Application(application::In::Stopping) => self.stopping = true,
+            core::Event::Application(application::In::Settling) => self.settling = true,
+            core::Event::Application(
+                application::In::Act { .. }
+                | application::In::Charters(_)
+                | application::In::MoveRecipes { .. }
+                | application::In::StartRecurring { .. }
+                | application::In::PersonTask { .. }
+                | application::In::Period { .. }
+                | application::In::Index { .. }
+                | application::In::Recall { .. },
+            )
+            | core::Event::Account(_)
+            | core::Event::Connector(..)
+            | core::Event::Host(..)
+            | core::Event::Hosting(_)
+            | core::Event::Party(_)
+            | core::Event::Resume(_)
+            | core::Event::Store(_) => {}
+        }
+        core::step(self.engine_at(env), &env.with(env.limits.core), input, out);
     }
 
     /// Engine timers use the same admission as new inputs.
@@ -726,13 +764,9 @@ impl Domain {
         self.journal.idle()
             && self.now.is_empty()
             && (!self.ready()
-                || (engine::due(
-                    &self.engine,
-                    self.engine.core().inspection_now(),
-                    self.engine.core().inspection_wall(),
-                    Admit::All,
-                ) != Some(core::Timer::Activate)
-                    && engine::idle(&self.engine)))
+                || (core::due(&self.engine, self.engine_now, self.engine_wall, Admit::All)
+                    != Some(core::Timer::Activate)
+                    && core::idle(&self.engine)))
     }
 }
 
@@ -743,10 +777,10 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
     let Ok(event) = stopping::defer(domain, event) else { return };
     match event {
         Event::StartBegin { pending } => {
-            decide(domain, env, Work::Engine(In::Store(engine_store::In::Opened { pending })));
+            decide(domain, env, Work::Engine(core::Event::Store(engine_store::In::Opened { pending })));
         }
         Event::ConnectorPage { number, records, after } => {
-            let event = restored_page(domain, number, records, after);
+            let event = connector::Event::RestoredPage { rows: records, after };
             decide(domain, env, Work::Connector { number, event });
         }
         Event::StartPageRefused { load, failure } => {
@@ -754,13 +788,13 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
                 let phase = domain.start_phase().expect("page belongs to the start");
                 if let Some(load) = load {
                     let result = engine_store::Answer::Failed(engine_store::Failure::Failed);
-                    decide(domain, env, Work::Engine(In::Store(engine_store::In::Loaded { load, result })));
+                    decide(domain, env, Work::Engine(core::Event::Store(engine_store::In::Loaded { load, result })));
                 }
                 domain.start_page_failure = Some((phase, failure));
             }
         }
-        Event::Link { channel, link } => decide(domain, env, Work::Engine(In::Host(Channel(channel), link))),
-        Event::Stop => decide(domain, env, Work::Engine(In::Application(application::In::Stopping))),
+        Event::Link { channel, link } => decide(domain, env, Work::Engine(core::Event::Host(Channel(channel), link))),
+        Event::Stop => decide(domain, env, Work::Engine(core::Event::Application(application::In::Stopping))),
         Event::Application { reply_to, sign_in, key, scope, number, digest, value, carried } => {
             decide(domain, env, Work::Application { reply_to, sign_in, key, scope, number, digest, value, carried });
         }
@@ -774,7 +808,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         }
         Event::Committed { number, fill } => {
             domain.journal.committed(number);
-            decide(domain, env, Work::Engine(In::Store(engine_store::In::Fill { bytes: fill })));
+            decide(domain, env, Work::Engine(core::Event::Store(engine_store::In::Fill { bytes: fill })));
         }
         Event::Failed { number } => domain.journal.failed(number),
         Event::ProjectionEffect { goal, number, effect } => {
@@ -787,11 +821,11 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         Event::Timer(timer) => decide(domain, env, Work::Timer(timer)),
         Event::CoreForTest(event) => decide(domain, env, Work::CoreForTest(event)),
         Event::Engine(input) => decide(domain, env, Work::Engine(input)),
-        Event::Store(answer) => decide(domain, env, Work::Engine(In::Store(answer))),
+        Event::Store(answer) => decide(domain, env, Work::Engine(core::Event::Store(answer))),
         Event::Credential { number, generation, valid } => decide(
             domain,
             env,
-            Work::Engine(In::Account(jig_domain_accounts::Event::Credential { number, generation, valid })),
+            Work::Engine(core::Event::Account(jig_domain_accounts::Event::Credential { number, generation, valid })),
         ),
         Event::WatchApplication { watcher, sign_in, scope, number, subject, window } => {
             decide(domain, env, Work::WatchApplication { watcher, sign_in, scope, number, subject, window });
@@ -800,7 +834,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             decide(domain, env, Work::ReadApplication { reply, sign_in, scope, number, subject, window });
         }
         Event::CallAnswered { to, call } => {
-            decide(domain, env, Work::Engine(In::Hosting(Hosting::Answered { to, answer: Some(call) })));
+            decide(domain, env, Work::Engine(core::Event::Hosting(Hosting::Answered { to, answer: Some(call) })));
         }
         Event::Connector { number, event } => decide(domain, env, Work::Connector { number, event }),
         Event::Turn { channel, task, attempt, turn, cumulative, read, transcript, opens_window, refused } => {
@@ -816,7 +850,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
                     refused: messages::refusals(refused),
                 },
             };
-            decide(domain, env, Work::Engine(In::Host(Channel(channel), host::In::Up(up))));
+            decide(domain, env, Work::Engine(core::Event::Host(Channel(channel), host::In::Up(up))));
         }
         Event::Answer { channel, task, attempt, cumulative, end, read, refused } => {
             decide(domain, env, Work::Answer { channel, task, attempt, cumulative, end, read, refused });
@@ -826,7 +860,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
 
 /// Route a scripted engine decision's outputs through the normal journal boundary.
 /// Test peers may step the engine several times before giving the decision back.
-pub fn accept_engine_outputs(domain: &mut Domain, env: &Env<Limits>, out: Queue<engine::Out>) {
+pub fn accept_engine_outputs(domain: &mut Domain, env: &Env<Limits>, out: Queue<engine::Request>) {
     decide(domain, env, Work::EngineOutputs(out));
 }
 
@@ -838,7 +872,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     }
     let mut decision = domain.journal.decide();
     domain.decision_wrote = false;
-    let mut finish_only = false;
+    let mut stopping_finish = false;
     let mut work = Queue::uncapped();
     work.push(first);
     for _ in 0..env.limits.routes {
@@ -846,10 +880,9 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             if !domain.ready() {
                 break;
             }
-            let requests = core::finish_decision(domain.engine.core_mut(), &env.with(env.limits.core));
-            let done = requests.is_empty();
-            let mut out = Queue::with_capacity(requests.len());
-            engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+            let mut out = Queue::uncapped();
+            core::finish(&mut domain.engine, &env.with(env.limits.core), &mut out);
+            let done = out.is_empty();
             route_engine(domain, &mut decision, out, &mut work);
             if done && work.is_empty() {
                 break;
@@ -862,7 +895,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::DocumentPrepare { token, subject } });
                 }
-                work.push(Work::Engine(In::Party(party::In::Watch {
+                work.push(Work::Engine(core::Event::Party(party::In::Watch {
                     watcher,
                     sign_in,
                     subject: core::documents::Watched::Application { scope, connector: number, subject: token },
@@ -874,7 +907,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::DocumentPrepare { token, subject } });
                 }
-                work.push(Work::Engine(In::Party(party::In::Read {
+                work.push(Work::Engine(core::Event::Party(party::In::Read {
                     reader: core::reads::Reader::Party { reply, sign_in },
                     read: core::reads::Read::Application { scope, connector: number, read: token, window },
                 })));
@@ -884,7 +917,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 if number == 1 || number == 2 {
                     work.push(Work::Connector { number, event: connector::Event::ApplicationPrepare { owner, value } });
                 }
-                work.push(Work::Engine(In::Party(party::In::Act {
+                work.push(Work::Engine(core::Event::Party(party::In::Act {
                     act: Box::new(jig_domain_contract::ops::Act::one(
                         jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
                         scope,
@@ -897,10 +930,10 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             Work::ConnectorFire { number } => {
                 let mut out = Queue::uncapped();
                 connector::fire(numbered(domain, number), &env.with(env.limits.connector), &mut out);
-                route_connector(domain, &mut decision, number, &mut out, &mut work);
+                route_connector(domain, env, &mut decision, number, &mut out, &mut work);
             }
             Work::ProjectionEffect { goal, number, effect } => {
-                let owner = domain.engine.core_mut().effect_owner();
+                let owner = routes::ask_effect_owner(domain, env, number);
                 work.push(Work::Connector {
                     number,
                     event: connector::Event::StageEffect {
@@ -912,7 +945,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             Work::TopicCall { to, key, number, topic } => topics::start(domain, to, key, number, topic, &mut work),
             Work::EffectCall { to, key, number, effect, deadline, proposal } => {
-                let owner = domain.engine.core_mut().effect_owner();
+                let owner = routes::ask_effect_owner(domain, env, number);
                 work.push(Work::Connector {
                     number,
                     event: connector::Event::StageEffect { owner, effect, start: None },
@@ -921,43 +954,37 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                     Some(reason) => core::EffectOrigin::Propose { to, key, reason, as_holder: false },
                     None => core::EffectOrigin::Call { to, key, deadline },
                 };
-                work.push(Work::Engine(In::Connector(
+                work.push(Work::Engine(core::Event::Connector(
                     Connector(number),
                     jig::Up::Effects(jig::effects::Up::Start { owner, origin }),
                 )));
             }
             Work::Timer(timer) => {
                 let mut out = Queue::uncapped();
-                engine::fire(&mut domain.engine, &env.with(env.limits.core), timer, &mut out);
+                core::fire(domain.engine_at(env), &env.with(env.limits.core), timer, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
-            Work::Engine(In::Party(party::In::PublicRead { reply, read })) => {
+            Work::Engine(core::Event::Party(party::In::PublicRead { reply, read })) => {
                 client_documents::public_start(domain, env, &mut decision, reply, read, &mut work);
             }
             Work::CoreForTest(event) => {
                 let mut out = Queue::uncapped();
-                test_support::step_core_for_test(&mut domain.engine, &env.with(env.limits.core), event, &mut out);
+                test_support::step_core_for_test(domain.engine_at(env), &env.with(env.limits.core), event, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Engine(input) => routes::step_engine(domain, env, &mut decision, input, &mut work),
             Work::EngineOutputs(out) => route_engine(domain, &mut decision, out, &mut work),
-            Work::Finish => finish_only = true,
-            Work::ResumeFleet => {
-                let requests = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
-                let mut out = Queue::with_capacity(requests.len());
-                engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
-                route_engine(domain, &mut decision, out, &mut work);
-            }
+            Work::Finish => stopping_finish = domain.stopping(),
             Work::Connector { number, event } => {
                 let mut requests = Queue::uncapped();
                 let connector = numbered(domain, number);
                 connector::step(connector, &env.with(env.limits.connector), event, &mut requests);
-                route_connector(domain, &mut decision, number, &mut requests, &mut work);
+                route_connector(domain, env, &mut decision, number, &mut requests, &mut work);
             }
             Work::ConnectorResume { number } => {
                 let mut requests = Queue::uncapped();
                 connector::resume(numbered(domain, number), &mut requests);
-                route_connector(domain, &mut decision, number, &mut requests, &mut work);
+                route_connector(domain, env, &mut decision, number, &mut requests, &mut work);
             }
             Work::Answer { channel, task, attempt, cumulative, end, read, refused } => {
                 let ended = host::Ended {
@@ -977,10 +1004,9 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                     part: None,
                 };
                 let mut out = Queue::uncapped();
-                engine::step(
-                    &mut domain.engine,
-                    &env.with(env.limits.core),
-                    In::Host(Channel(channel), host::In::Ended(Box::new(ended))),
+                domain.step_engine(
+                    env,
+                    core::Event::Host(Channel(channel), host::In::Ended(Box::new(ended))),
                     &mut out,
                 );
                 route_engine(domain, &mut decision, out, &mut work);
@@ -988,15 +1014,12 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
         }
     }
     assert!(work.is_empty(), "decision_work_finished: synchronous hand-offs finish before the next entrance");
-    if finish_only {
-        assert!(
-            !domain.decision_wrote && !domain.engine.core().counters.dirty(),
-            "stopping continuation makes no commit"
-        );
+    let mut out = Queue::uncapped();
+    core::seal(&mut domain.engine, domain.decision_wrote, &mut out);
+    if stopping_finish {
+        assert!(!domain.decision_wrote && out.is_empty(), "stopping continuation makes no commit");
     }
-    if let Some(header) = domain.engine.core_mut().decision_header(domain.decision_wrote) {
-        write(domain, &mut decision, Write::Save(Record::Core(header)));
-    }
+    route_engine(domain, &mut decision, out, &mut work);
     if !domain.start_stopped() {
         domain.journal.accept(decision);
         if let Some(commits) = domain.decision_numbering.take() {
@@ -1053,7 +1076,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
     for _ in 0..ready.len() {
         let delivery = ready.pop().expect("release count");
         match delivery {
-            Delivery::Resume(resume) => decide(domain, env, Work::Engine(In::Resume(resume))),
+            Delivery::Resume(resume) => decide(domain, env, Work::Engine(core::Event::Resume(resume))),
             Delivery::Store(engine_store::Out::Switch) if domain.rehearsing => domain.rehearsed = true,
             Delivery::Assemble(answer) => out.push(Request::Deliver(Delivery::Assemble(answer))),
             Delivery::Connector(number, released) => match number.0 {
@@ -1061,7 +1084,9 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
                 2 => decide(domain, env, Work::Connector { number: 2, event: connector::Event::Released(released) }),
                 _ => unreachable!("engine releases to a configured connector"),
             },
-            Delivery::Hosting(input) => step(domain, env, Event::Engine(In::Hosting(Hosting::Assembled(input)))),
+            Delivery::Hosting(input) => {
+                step(domain, env, Event::Engine(core::Event::Hosting(Hosting::Assembled(input))));
+            }
             other @ (Delivery::Party(_)
             | Delivery::Store(_)
             | Delivery::ConnectorLoad { .. }
@@ -1092,7 +1117,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
 
 fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
     if domain.stopping() {
-        if !engine::idle(&domain.engine) {
+        if !core::idle(&domain.engine) {
             decide(domain, env, Work::Finish);
         }
         return;
@@ -1106,20 +1131,22 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
             return;
         }
         let admit = domain.timer_admission(&env.limits);
-        let timer = engine::due(&domain.engine, env.now, env.wall, admit);
-        if timer == Some(core::Timer::Activate) {
-            decide(domain, env, Work::Timer(core::Timer::Activate));
-            return;
-        }
-        if !engine::idle(&domain.engine) || timers_due(domain, env, admit, timer) {
-            decide(domain, env, Work::ResumeFleet);
+        let timer = core::due(&domain.engine, env.now, env.wall, admit);
+        if let Some(timer @ (core::Timer::Activate | core::Timer::Advance)) = timer {
+            decide(domain, env, Work::Timer(timer));
+        } else if !core::idle(&domain.engine) {
+            // Other timers are delivered outside release. Resume here even when
+            // one of them masks Advance in the timer query.
+            decide(domain, env, Work::Timer(core::Timer::Advance));
+        } else if timers_due(domain, env, admit, timer) {
+            decide(domain, env, Work::Finish);
         }
     }
 }
 
 fn timers_due(domain: &Domain, env: &Env<Limits>, admit: Admit, timer: Option<core::Timer>) -> bool {
     if timer.is_some()
-        || (admit == Admit::Finishing && engine::due(&domain.engine, env.now, env.wall, Admit::All).is_some())
+        || (admit == Admit::Finishing && core::due(&domain.engine, env.now, env.wall, Admit::All).is_some())
     {
         return true;
     }
@@ -1185,36 +1212,13 @@ mod stopping;
 mod tests;
 mod topics;
 use routes::{route_connector, route_engine};
+#[path = "tests/support.rs"]
 pub mod test_support;
 
 mod limits;
 pub use limits::valid;
 mod admission;
 pub use admission::{Class, class, try_step};
-
-/// Supply the core's binding numbers along with the connector's own rows.
-fn restored_page(
-    domain: &Domain,
-    number: u16,
-    records: Box<[connector::Record]>,
-    after: Option<Box<[u8]>>,
-) -> connector::Event {
-    let mut rows = List::with_capacity(u32::try_from(records.len()).expect("bounded restore page"));
-    for record in records {
-        let mut interests = List::uncapped();
-        if let Some((topic, task)) = record.subscription()
-            && let Some(row) = domain.engine.core().tasks.task(task)
-        {
-            for interest in &row.subscriptions {
-                if interest.kind == (tasks::SubscriptionKind::Topic { connector: number, topic: u64::from(topic) }) {
-                    interests.push(interest.number).expect("restored subscription numbers");
-                }
-            }
-        }
-        rows.push(connector::RestoreRow { record, interests: interests.into_boxed() }).expect("one entry per row");
-    }
-    connector::Event::RestoredPage { rows: rows.into_boxed(), after }
-}
 
 /// Settings rows accompanying a deployment header in a seeded test store.
 #[must_use]

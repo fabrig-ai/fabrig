@@ -440,7 +440,7 @@ impl Protocol {
         forge::commit_tree(
             &mut self.joint.domain,
             &self.joint.fake_env.limits,
-            parent,
+            Some(parent),
             None,
             files.into_boxed_slice(),
             b"delivery",
@@ -726,6 +726,7 @@ impl Protocol {
                 | top::Request::Waits { .. }
                 | top::Request::Marked { .. } => {}
                 top::Request::ApplicationAgain { .. } => panic!("application capacity available"),
+                top::Request::FollowAnswer { .. } => panic!("only the root calls the follow tool"),
                 top::Request::Adopted { reply_to, result } => {
                     let outcome = match &result {
                         Ok(adopted) => jig_domain_people::Outcome::Adopted { project: adopted.repository.project },
@@ -1033,6 +1034,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::PendingOfferDocuments(row) => {
             top::Key::PendingOfferDocuments { name: row.name.clone(), order: row.order }
         }
+        top::Stored::Escalation(row) => top::Key::Escalation { task: row.task },
         top::Stored::Device(row) => top::Key::Device { party: row.party, number: row.number },
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         top::Stored::Away(row) => top::Key::Away { party: row.party, project: row.project },

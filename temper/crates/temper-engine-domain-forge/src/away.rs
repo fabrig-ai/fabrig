@@ -82,42 +82,6 @@ pub(crate) fn decided(
         None => judge(&project_classes, &ask),
     };
     let took = if reach.decided() { Some(words.clone()) } else { None };
-    let mut erases = List::with_capacity(env.limits.decided_per_project);
-    let mut count = 0_u32;
-    let mut highest = 0_u32;
-    let mut oldest = None;
-    for ((_, number), row) in d.decisions.range((project, 0)..=(project, u32::MAX)) {
-        highest = *number;
-        let age = env.wall.as_nanos().saturating_sub(row.at.as_nanos());
-        if age > DECIDED_KEPT_NS {
-            erases.push(*number).expect("bounded project decisions");
-        } else {
-            count = count.checked_add(1).expect("bounded decision rows");
-            if age > DECIDED_DAY_NS {
-                match oldest {
-                    Some((at, _)) if at <= row.at => {}
-                    Some(_) | None => oldest = Some((row.at, *number)),
-                }
-            }
-        }
-    }
-    let swept = !erases.is_empty();
-    for number in erases.into_boxed() {
-        d.decisions.remove(&(project, number));
-        out.push(Request::Erase { key: Key::Decided { project, number } });
-    }
-    if count >= env.limits.decided_per_project {
-        let Some((_, number)) = oldest else {
-            if swept {
-                out.push(Request::Marked { tasks: Box::new([decided_subject(project)]) });
-            }
-            out.push(Request::Decided { to, key, took: None, reach: Some(reach), question: None });
-            return;
-        };
-        d.decisions.remove(&(project, number));
-        out.push(Request::Erase { key: Key::Decided { project, number } });
-    }
-    let number = highest.checked_add(1).expect("project decision number fits u32");
     let question = match &answered {
         Some(answered) if took.is_some() => Some(QuestionDecision::Answer {
             asker: answered.asker,
@@ -137,7 +101,7 @@ pub(crate) fn decided(
     };
     let row = Decided {
         project,
-        number,
+        number: 0,
         party,
         task,
         at: env.wall,
@@ -147,13 +111,52 @@ pub(crate) fn decided(
         why,
         overturned: false,
         reach,
+        goal: None,
         answered,
         suggestion,
     };
-    d.decisions.insert((project, number), row.clone()).expect("admitted project's decision room");
-    out.push(Request::Save { record: Stored::Decided(row), release: None, read_afresh: None });
-    out.push(Request::Marked { tasks: Box::new([decided_subject(project)]) });
+    let (took, question) = if d.write_decided(env, row, out).is_some() { (took, question) } else { (None, None) };
     out.push(Request::Decided { to, key, took, reach: Some(reach), question });
+}
+
+struct DecidedSlot {
+    number: u32,
+    evict: Option<u32>,
+}
+
+fn decided_slot(
+    d: &Domain,
+    env: &Env<Limits>,
+    project: u32,
+    mut erases: Option<&mut List<u32>>,
+) -> Option<DecidedSlot> {
+    let mut count = 0_u32;
+    let mut highest = 0_u32;
+    let mut oldest = None;
+    for ((_, number), row) in d.decisions.range((project, 0)..=(project, u32::MAX)) {
+        highest = *number;
+        let age = env.wall.as_nanos().saturating_sub(row.at.as_nanos());
+        if age > DECIDED_KEPT_NS {
+            if let Some(erases) = &mut erases {
+                erases.push(*number).expect("bounded project decisions");
+            }
+        } else {
+            count = count.checked_add(1).expect("bounded decision rows");
+            if age > DECIDED_DAY_NS {
+                match oldest {
+                    Some((at, _)) if at <= row.at => {}
+                    Some(_) | None => oldest = Some((row.at, *number)),
+                }
+            }
+        }
+    }
+    let evict = if count >= env.limits.decided_per_project {
+        let (_, number) = oldest?;
+        Some(number)
+    } else {
+        None
+    };
+    Some(DecidedSlot { number: highest.checked_add(1).expect("project decision number fits u32"), evict })
 }
 
 /// Use the work's kinds and the project's sets (temper/docs/design/domain/ways/README.md, 8).
@@ -243,6 +246,49 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
 }
 
 impl Domain {
+    #[must_use]
+    pub fn person_away_at(&self, party: u64, project: u32, wall: Wall) -> bool {
+        match self.aways.get(&(party, project)) {
+            Some(row) => row.on_at(wall),
+            None => false,
+        }
+    }
+
+    /// Whether an admitted project can write a decision at this wall without erasing a row inside its day.
+    #[must_use]
+    pub fn decided_room(&self, env: &Env<Limits>, project: u32) -> bool {
+        decided_slot(self, env, project, None).is_some()
+    }
+
+    /// Sweep expired decisions and write an admitted project's row, replacing its number.
+    /// At the bound, only the oldest row past its day can make room.
+    #[must_use]
+    pub fn write_decided(&mut self, env: &Env<Limits>, mut row: Decided, out: &mut Queue<Request>) -> Option<u32> {
+        let project = row.project;
+        let mut erases = List::with_capacity(env.limits.decided_per_project);
+        let slot = decided_slot(self, env, project, Some(&mut erases));
+        let swept = !erases.is_empty();
+        for number in erases.into_boxed() {
+            self.decisions.remove(&(project, number));
+            out.push(Request::Erase { key: Key::Decided { project, number } });
+        }
+        let Some(slot) = slot else {
+            if swept {
+                out.push(Request::Marked { tasks: Box::new([decided_subject(project)]) });
+            }
+            return None;
+        };
+        if let Some(number) = slot.evict {
+            self.decisions.remove(&(project, number));
+            out.push(Request::Erase { key: Key::Decided { project, number } });
+        }
+        row.number = slot.number;
+        self.decisions.insert((project, slot.number), row.clone()).expect("admitted project's decision room");
+        out.push(Request::Save { record: Stored::Decided(row), release: None, read_afresh: None });
+        out.push(Request::Marked { tasks: Box::new([decided_subject(project)]) });
+        Some(slot.number)
+    }
+
     pub(crate) fn aways_view(&self, party: u64) -> AwaysView {
         let mut rows = List::with_capacity(self.aways.len());
         for (_, row) in self.aways.range((party, 0)..=(party, u32::MAX)) {
@@ -322,6 +368,7 @@ impl Domain {
                         reach: row.reach,
                         facts: None,
                         answered: row.answered.clone(),
+                        goal: row.goal,
                     })
                     .expect("document room checked");
                 }

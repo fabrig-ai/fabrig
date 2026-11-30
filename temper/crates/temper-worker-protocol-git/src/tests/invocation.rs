@@ -303,6 +303,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::SnapshotMerge { .. }
             | Command::SnapshotFetch { .. }
             | Command::SnapshotReachable { .. }
+            | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Remote { .. }
             | Command::UpdateRef { .. }
@@ -397,6 +398,7 @@ fn operation(command: &Command) -> git::Op {
 #[test]
 fn no_command_spawns_anywhere_but_the_worker_root() {
     let commit = fixtures::COMMIT;
+    let parents = invocation::MergeParents { first: commit, second: commit };
     let mut commands = skein_lib::List::uncapped();
     for (command, _) in rows() {
         commands.push(command).expect("uncapped commands");
@@ -404,9 +406,10 @@ fn no_command_spawns_anywhere_but_the_worker_root() {
     for command in [
         Command::Reds(crate::reds::CheckCommand::Pin),
         Command::SnapshotHead,
-        Command::SnapshotMerge { head: commit, second: None },
-        Command::SnapshotFetch { remote: Box::from(fixtures::REMOTE), head: commit, merging: None, second: commit },
-        Command::SnapshotReachable { head: commit, merging: None, second: commit },
+        Command::SnapshotMerge { head: commit, committed: None },
+        Command::SnapshotFetch { remote: Box::from(fixtures::REMOTE), head: commit, merging: None, parents },
+        Command::SnapshotReachable { head: commit, merging: None, parents },
+        Command::SnapshotCheck(invocation::SnapshotCheck::Drops { parents, tree: commit, base: commit }),
         Command::SnapshotReset { commit },
         Command::DiffPaths { before: commit, after: commit },
         Command::GoalTree { commit },

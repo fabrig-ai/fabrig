@@ -251,6 +251,7 @@ impl Reconciliation {
             | Stored::Away(_)
             | Stored::Decided(_)
             | Stored::Finding(_)
+            | Stored::Escalation(_)
             | Stored::Looked(_)
             | Stored::Dismissed { .. } => Ok(()),
             Stored::Flight { task, entry } => self.need(RecordKind::Flight, Need::Entry { task: *task, entry: *entry }),

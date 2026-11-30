@@ -1,4 +1,5 @@
 //! The root holds a closing task with the forge's release account (domain/forge/releases.md, 2).
+
 use super::{adopted, change_start_fixture, connector_event, restore_forge, task_change_row, task_event};
 use crate::{
     Decision, Work,
@@ -6,6 +7,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, resources};
+use jig_domain_core::test_access;
 use skein_lib::{Decimal, Queue, bytes};
 
 #[test]
@@ -23,7 +25,10 @@ fn release_failure_holds_with_the_forge_words_and_optional_entry() {
             ending: tasks::Ending::Failed { reason: Box::from(b"failed".as_slice()) },
         });
         let mut fresh = crate::Domain::new(crate::tests::resume_fixture::config(7), &env.limits).unwrap();
-        ::core::mem::swap(&mut domain.engine.core_mut().tasks, &mut fresh.engine.core_mut().tasks);
+        ::core::mem::swap(
+            &mut test_access::core_mut(&mut domain.engine).tasks,
+            &mut test_access::core_mut(&mut fresh.engine).tasks,
+        );
         for event in [
             tasks::Event::Restore { record: tasks::Stored::Live(Box::new(record)) },
             tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) },

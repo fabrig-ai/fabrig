@@ -104,26 +104,27 @@ fn amend(world: &mut World, cut: Option<Cut>, moved: bool) -> u64 {
 }
 
 fn reconnect(world: &mut World, key: core::CallKey) {
-    use jig_domain_fleet as fleet;
     use skein_lib::{Duration, Token};
-    world.send(jig_test_domain::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(CHANNEL),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(100),
-            slots: jig_test_profile::limits().core.fleet.slots,
-            workstreams: Box::new([]),
-            hosting: Box::new([Hosting {
-                run: Token::new(key.task),
-                attempt: Token::new(key.attempt),
-                phase: Phase::Active,
-            }]),
+    world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(CHANNEL)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: jig_test_profile::limits().core.fleet.slots,
+                workstreams: Box::new([]),
+                hosting: Box::new([Hosting {
+                    run: Token::new(key.task),
+                    attempt: Token::new(key.attempt),
+                    phase: Phase::Active,
+                }]),
+            },
         },
-    })));
+    )));
 }
 
 fn replay(world: &mut World, key: core::CallKey, tool: &[u8], input: &[u8]) {
@@ -138,7 +139,14 @@ fn release_moved(world: &mut World, cut: Option<Cut>) -> u64 {
     world.delegate();
     assert_eq!(world.procedure, Some(CHILD));
     for why in [tasks::Hold::Stopped, tasks::Hold::Budget] {
-        world.send(jig_test_domain::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task: CHILD, why })));
+        world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Connector(
+            jig_domain_contract::Connector(1),
+            jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                task: CHILD,
+                why,
+                source: None,
+            }),
+        )));
     }
     let input = format!(r#"{{"target":{CHILD},"revision":1}}"#);
     let before = world.store.applied;
@@ -183,19 +191,27 @@ fn held_notice(world: &mut World, cut: Option<Cut>) -> u64 {
         Cut::Durable(at) => Cut::Durable(before + at),
         Cut::Disk { .. } | Cut::Failed(_) => panic!("this memory scenario uses transaction cuts"),
     });
-    world.send(jig_test_domain::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
-        task: CHILD,
-        why: tasks::Hold::Budget,
-    })));
+    world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task: CHILD,
+            why: tasks::Hold::Budget,
+            source: None,
+        }),
+    )));
     let cut = cut.or_else(|| world.forked_cut().map(|cut| relative_cut(cut, before)));
     if cut.is_some() {
         assert!(world.reached_cut.is_some(), "hold reaches its cut");
         world.restart(190, false);
         reconnect(world, key);
-        world.send(jig_test_domain::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
-            task: CHILD,
-            why: tasks::Hold::Budget,
-        })));
+        world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Connector(
+            jig_domain_contract::Connector(1),
+            jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+                task: CHILD,
+                why: tasks::Hold::Budget,
+                source: None,
+            }),
+        )));
     }
     replay(world, key, b"subscribe", input.as_bytes());
     assert_eq!(

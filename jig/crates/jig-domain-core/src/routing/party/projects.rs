@@ -1,8 +1,9 @@
 //! One project decision includes its roster, policy, first period and answer
 //! (domain/people/acts.md, 1–3; domain/model.md, 6.1; client/domain/contract/requests.md, 2).
 use crate::engine::application;
+use crate::engine::{Peer, Request};
 use crate::{
-    Core, Event, Limits, Record, Request, Write,
+    Core, CoreEvent, Limits, Output, Record, Write,
     routing::{
         Work,
         party::dispatch::{Party, Routed},
@@ -23,11 +24,15 @@ pub(crate) fn visibility_request(core: &mut Core, env: &Env<Limits>, routed: &mu
         if public {
             core.visibility.public.insert(project, ()).expect("open project visibility fits the project bound");
             crate::public::publish(core, env.limits.public, project);
-            routed.out.push(Request::Write(Write::Save(Record::People(people::Stored::Public { project }))));
+            routed
+                .out
+                .push(Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Public { project })))));
         } else {
             let _previous = core.visibility.public.remove(&project);
             core.public_index.withdraw(project);
-            routed.out.push(Request::Write(Write::Erase(crate::Key::People(people::Key::Public(project)))));
+            routed
+                .out
+                .push(Output::Port(Request::Write(Write::Erase(crate::Key::People(people::Key::Public(project))))));
         }
         core.touch_project_parties(project);
         people::Outcome::VisibilitySet { project, public }
@@ -47,11 +52,11 @@ pub(crate) fn rename_request(core: &mut Core, env: &Env<Limits>, routed: &mut Ro
             let value =
                 crate::admission::policy::snapshot(policy, permissions, templates).expect("checked policy snapshot");
             let name = core.names.get(&project).expect("renamed project name").clone();
-            routed.out.push(Request::Write(Write::Save(Record::People(people::Stored::Policy {
+            routed.out.push(Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Policy {
                 project,
                 name,
                 value,
-            }))));
+            })))));
             core.touch_project_parties(project);
             decided(&mut routed.work, request, people::Outcome::Renamed { project });
         }
@@ -76,26 +81,28 @@ pub(crate) fn make_project_request(
         Ok(made) => {
             let project = made.project;
             let budget = made.policy.period_spend;
-            routed.out.push(Request::Write(Write::Save(Record::People(people::Stored::Policy {
+            routed.out.push(Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Policy {
                 project,
                 name: made.name,
                 value: made.policy,
-            }))));
-            routed.work.push(Work::Event(Event::People(people::Event::Roles {
+            })))));
+            routed.work.push(Work::Event(CoreEvent::People(people::Event::Roles {
                 project,
                 holdings: Box::new([people::Holding { person: maker, role: people::Role::Owner }]),
             })));
-            routed.work.push(Work::Event(Event::Tasks(tasks::Event::OpenPeriod {
+            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
                 reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
                 project,
                 period: 1,
                 budget,
             })));
-            routed.work.push(Work::Event(Event::Tasks(tasks::Event::PeriodNext { project, period: 1, next: None })));
+            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PeriodNext {
+                project,
+                period: 1,
+                next: None,
+            })));
             core.touch_party(maker);
-            routed
-                .out
-                .push(Request::Held(Box::new(crate::Held::Application(application::Out::ProjectMade { project }))));
+            routed.out.push(Output::Port(Request::Held(Peer::Application(application::Out::ProjectMade { project }))));
             decided(&mut routed.work, request, people::Outcome::ProjectMade { project });
         }
         Err(why) => decided(&mut routed.work, request, people::Outcome::refused(why)),
@@ -106,7 +113,7 @@ pub(crate) fn make_project_act(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     party: Party,
     name: Box<str>,
     policy: u32,
@@ -125,5 +132,5 @@ pub(crate) fn make_project_act(
 }
 
 fn decided(work: &mut Queue<Work>, request: Token, outcome: people::Outcome) {
-    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
+    work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
 }

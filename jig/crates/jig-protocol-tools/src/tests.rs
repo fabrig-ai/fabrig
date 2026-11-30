@@ -2,6 +2,7 @@ use crate::{Decoded, Problem, Why};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
 use jig_domain_people::operations as ops;
+mod deferrals;
 mod fixtures;
 mod llm;
 mod settings;
@@ -341,6 +342,7 @@ fn an_unproposable_part_renders_as_an_error_saying_no_proposal_could_be_accepted
         blocked_by: None,
         recipe: None,
         capacity: None,
+        deferral: None,
     });
     assert_eq!(
         crate::render(&part),
@@ -619,6 +621,16 @@ fn a_proposed_answer_names_the_holder_it_waits_for() {
             expected,
             "{holder:?}"
         );
+    }
+}
+
+#[test]
+fn a_sent_answer_distinguishes_a_deferred_question_from_a_message() {
+    const NUMBER: u64 = 41;
+    for (deferred, expected) in [(false, b"Sent message 41".as_slice()), (true, b"Question 41 deferred")] {
+        let rendered = crate::render(&core::CallPart::Sent { message: NUMBER, deferred });
+        assert_eq!(rendered.text.as_ref(), expected);
+        assert!(!rendered.error);
     }
 }
 

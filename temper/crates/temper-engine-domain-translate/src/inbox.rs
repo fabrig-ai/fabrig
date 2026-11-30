@@ -54,6 +54,8 @@ pub fn inbox_words(task: u64, word: &tasks::Word) -> Box<[u8]> {
         tasks::MessageKind::Met { dependency, removed } => return met_words(dependency, removed, &word.words),
         tasks::MessageKind::Words
         | tasks::MessageKind::Question
+        | tasks::MessageKind::DeferralMet { .. }
+        | tasks::MessageKind::QuestionReminder { .. }
         | tasks::MessageKind::PassedQuestion { .. }
         | tasks::MessageKind::PassedAnswer { .. }
         | tasks::MessageKind::Answer { .. }
@@ -195,6 +197,8 @@ pub fn inbox_sender(word: &tasks::Word) -> Box<[u8]> {
         | tasks::MessageKind::EffectNotMade { .. }
         | tasks::MessageKind::Met { .. }
         | tasks::MessageKind::Notice { .. }
+        | tasks::MessageKind::DeferralMet { .. }
+        | tasks::MessageKind::QuestionReminder { .. }
         | tasks::MessageKind::QuestionAnswered { .. }
         | tasks::MessageKind::QuestionOwed
         | tasks::MessageKind::NothingAwaited

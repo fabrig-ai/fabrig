@@ -96,12 +96,33 @@ pub struct QuestionOffer {
     pub holder: crate::EscalationHolder,
     pub since: Wall,
     pub relay: Option<QuestionRelay>,
+    pub holding: Option<crate::QuestionHolding>,
+    pub context: Option<crate::QuestionDeferral>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct QuestionRelay {
     pub entry: u64,
     pub words: Box<[u8]>,
+}
+
+/// A question holding's projected, core-numbered delivery (jig/docs/design/domain/tasks/deferrals.md, 5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HoldingEntryKind {
+    Reminder,
+    Met,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HoldingEntry {
+    pub question: u64,
+    pub kind: HoldingEntryKind,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct NumberedEntry {
+    pub entry: HoldingEntry,
+    pub number: u64,
 }
 
 /// Root-numbered notices for one asker's retired questions.
@@ -799,6 +820,21 @@ pub enum Event {
         right: u64,
     },
     /// Admit authenticated person words to a live chat and wake or relay after their commit.
+    /// A run defers a question at its current holding without sending a word.
+    Defer {
+        reply_to: ReplyTo,
+        project: u32,
+        task: u64,
+        attempt: u32,
+        asker: u64,
+        question: u64,
+        until: crate::DeferUntil,
+        words: Box<[u8]>,
+        at: Wall,
+        bound: Option<Wall>,
+        subscription: Option<u64>,
+        reads_project: bool,
+    },
     Message {
         reply_to: ReplyTo,
         project: u32,
@@ -1212,11 +1248,10 @@ pub enum Event {
     },
     /// Recheck left-alone parks after routing the change's own wakes.
     RecheckStuck,
-    /// Core supplies the oldest open question's bounded reason; no message is numbered.
-    QuestionParked {
+    /// The core has numbered the deliveries in this decision.
+    HoldingEntries {
         task: u64,
-        question: u64,
-        reason: Option<Box<[u8]>>,
+        entries: Box<[NumberedEntry]>,
     },
     /// A caller cancels its own unanswered question.
     CancelQuestion {
@@ -1356,11 +1391,10 @@ pub enum Request {
     },
     /// Route the change's own wakes before judging the affected parks.
     RecheckStuck,
-    /// Finish an exhausted park with words from the core's question cache.
-    QuestionParked {
+    /// Number a set of holding entries together before waking the holder.
+    HoldingEntriesDue {
         task: u64,
-        question: crate::OpenQuestion,
-        chain: Box<[crate::StuckLink]>,
+        entries: Box<[HoldingEntry]>,
     },
     /// Make the idle task's closer instead of numbering a notice (domain/tasks/lifecycle-endings.md, 3).
     CloserDue {
@@ -1416,6 +1450,11 @@ pub enum Request {
         reply_to: ReplyTo,
         task: u64,
         word: Word,
+    },
+    /// A question's holding and its condition committed without a delivery.
+    Deferred {
+        reply_to: ReplyTo,
+        question: u64,
     },
     /// Resolve an unrecoverable outbox entry with the release in one decision.
     ResolveUncertain {
@@ -1639,6 +1678,8 @@ pub fn message_family(kind: &MessageKind) -> MessageFamily {
         MessageKind::QuestionEnded { .. } => MessageFamily::Slot(Slot::QuestionEnded),
         MessageKind::Escalation { .. }
         | MessageKind::Proposal { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. } => MessageFamily::Virtual,
     }
@@ -1652,6 +1693,8 @@ pub fn procedure_input(kind: MessageKind) -> Option<ProcedureInput> {
         MessageKind::Result(result) => Some(ProcedureInput::Result(result)),
         MessageKind::Escalation { .. }
         | MessageKind::Proposal { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
         | MessageKind::SettingsDecision { .. }

@@ -29,7 +29,7 @@ pub struct Subscription {
     pub p256dh: [u8; 65],
     pub auth: [u8; 16],
 }
-// Endpoints and subscription keys never appear in a diagnostic (domain/forge/attention.md, 7.1).
+// Endpoints and subscription keys never appear in a diagnostic (domain/forge/being-told.md, 1).
 impl core::fmt::Debug for Browser {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Browser")

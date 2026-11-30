@@ -1,6 +1,9 @@
 //! The application's own delegate in a work (jig/docs/design/domain/tasks/recipes.md, 4).
 use jig_core_world::fixtures::{CONNECTOR, PROJECT, live_row, member};
-use jig_core_world::world::{Setup, World};
+use jig_core_world::{
+    test_support::request_seed,
+    world::{Setup, World},
+};
 use jig_domain_contract as jig;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
@@ -13,7 +16,14 @@ const AGENT: tasks::Executor = tasks::Executor::Agent { charter: 1 };
 const START: &[u8] = b"start";
 
 fn work(world: &mut World) -> u64 {
-    let seed = world.domain.core_mut().repair_seed(PROJECT).expect("project funds a work");
+    let env = world.env();
+    let seed = request_seed(
+        world.domain.engine_mut(),
+        &env.with(env.limits.core),
+        CONNECTOR,
+        jig::procedures::SeedAsk::Repair { project: PROJECT },
+    )
+    .expect("project funds a work");
     let number = seed.number();
     let agent = member(world, AGENT, b"start a work");
     let recipes = tasks::Recipes {
@@ -49,7 +59,7 @@ fn work(world: &mut World) -> u64 {
             maker: None,
             places: Box::new([]),
             creator: tasks::Party::Deployment { project: PROJECT },
-            reply: ReplyTo::new(Token::new(number)),
+            reply: Some(ReplyTo::new(Token::new(number))),
             batch: Box::new([tasks::New {
                 recipe: Some(START.into()),
                 recipes: Some(Box::new(recipes)),
@@ -122,14 +132,23 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     let row = live_row(&world, leaf);
     assert_eq!((row.work, row.recipe.as_deref(), row.application_delegate), (parent, None, false));
 
-    let seed = world.domain.core_mut().repair_seed(PROJECT).expect("task number for the application's delegate");
+    let env = world.env();
+    let seed = request_seed(
+        world.domain.engine_mut(),
+        &env.with(env.limits.core),
+        CONNECTOR,
+        jig::procedures::SeedAsk::Repair { project: PROJECT },
+    )
+    .expect("task number for the application's delegate");
     let number = seed.number();
     let context = world.domain.core().tasks.delegation(parent).expect("work root's delegation context");
     let child = member(&world, PROCEDURE, b"the application's own delegate");
-    let make = seed.delegate(parent, &context, CONNECTOR, CODE, child.spec, child.contract).expect("a funded delegate");
+    let mut make =
+        seed.delegate(parent, &context, CONNECTOR, CODE, child.spec, child.contract).expect("a funded delegate");
     let limits = world.env().limits.core;
     assert_eq!(world.domain.core().check_make(&limits, &make), Ok(()));
-    let make = world.domain.core_mut().bind_seeded_goal(make);
+    let jig::procedures::Up::MakeApplicationDelegate { reply, .. } = &mut make else { panic!("one seeded delegate") };
+    *reply = None;
     world.send(root::Event::connector_up(CONNECTOR, jig::Up::Procedures(make)));
     let row = live_row(&world, number);
     assert_eq!((row.work, row.recipe.as_deref(), row.application_delegate), (parent, None, true));

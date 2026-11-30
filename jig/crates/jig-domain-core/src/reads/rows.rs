@@ -164,6 +164,8 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
             | Read::Settings
             | Read::Setting { .. }
             | Read::Revision { .. }
+            | Read::RevisionMetadata { .. }
+            | Read::ProjectProposal { .. }
             | Read::Revisions { .. }
             | Read::Deployment
             | Read::Application { .. } => false,
@@ -220,6 +222,8 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
                 | Read::Settings
                 | Read::Setting { .. }
                 | Read::Revision { .. }
+                | Read::RevisionMetadata { .. }
+                | Read::ProjectProposal { .. }
                 | Read::Revisions { .. }
                 | Read::Deployment
                 | Read::Application { .. } => unreachable!("inbox subject comes from inbox read"),
@@ -875,6 +879,8 @@ fn object(
                     | tasks::MessageKind::Proposal { .. }
                     | tasks::MessageKind::SettingsDecision { .. }
                     | tasks::MessageKind::ProposalDecision { .. }
+                    | tasks::MessageKind::DeferralMet { .. }
+                    | tasks::MessageKind::QuestionReminder { .. }
                     | tasks::MessageKind::PassedQuestion { .. }
                     | tasks::MessageKind::PassedAnswer { .. }
                     | tasks::MessageKind::Escalation { .. }

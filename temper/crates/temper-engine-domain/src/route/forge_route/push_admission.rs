@@ -195,7 +195,7 @@ fn admit_documents(
 ) -> Answer {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
-    if !domain.core().current_proof(task, attempt) {
+    if !super::super::current_proof(domain, task, attempt) {
         return unadmitted(b"this is not the task's live attempt");
     }
     let Some(name) = destination else {
@@ -243,7 +243,7 @@ pub(crate) fn told_documents(
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
     let mut out = Queue::uncapped();
-    let answer = if domain.core().current_proof(task, attempt)
+    let answer = if super::super::current_proof(domain, task, attempt)
         && let Some(name) = documents_destination(domain, task, attempt)
     {
         match domain.forge.tell_documents_push(

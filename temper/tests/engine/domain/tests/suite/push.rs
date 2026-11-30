@@ -1,4 +1,4 @@
-//! Pushes cross the root's durability boundary, not the browser's (attention.md, 7.2).
+//! Pushes cross the root's durability boundary, not the browser's (domain/forge/being-told.md, 2).
 use jig_domain_authority as authority;
 use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token, Wall};

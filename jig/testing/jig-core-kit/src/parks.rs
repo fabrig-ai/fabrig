@@ -15,3 +15,11 @@ pub const STUCK_IN_A_CIRCLE: Kind = Kind { family: FAMILY, name: "a circle of qu
 pub const PARKS_ON_NOTHING: Kind = Kind { family: FAMILY, name: "a run parks with nothing to await" };
 pub const WATCHES_A_TASK_THAT_CAN_ANSWER: Kind =
     Kind { family: FAMILY, name: "a watch that can still bring the answer" };
+pub const REMINDER: Kind = Kind { family: FAMILY, name: "an unanswered holding wakes its holder by reminder" };
+pub const MET_BY_ANSWER: Kind = Kind { family: FAMILY, name: "an answer meets a deferral" };
+pub const MET_BY_TASK_END: Kind = Kind { family: FAMILY, name: "a task's end meets a deferral" };
+pub const MET_BY_TIME: Kind = Kind { family: FAMILY, name: "a time meets a deferral" };
+pub const DEAD_BY_QUESTION_END: Kind = Kind { family: FAMILY, name: "an unanswered question ends a deferral" };
+pub const DEAD_BY_UNREADABLE_WATCH: Kind = Kind { family: FAMILY, name: "an unreadable watch ends a deferral" };
+pub const DEAD_BY_UNSUBSCRIBE: Kind = Kind { family: FAMILY, name: "unsubscribing ends a deferral" };
+pub const DEFERRED_PASS_UP: Kind = Kind { family: FAMILY, name: "a deferred question passes up" };

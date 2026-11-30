@@ -189,28 +189,36 @@ pub(super) fn call(doc: &Document, name: Name, limits: &Limits) -> Result<Call, 
         }
         Name::Objects => objects_call(doc, limits.documents.inner),
         Name::Commit | Name::Merge | Name::CommitTree => {
-            let required: &[&[u8]] = if name == Name::Merge {
-                &[b"parent", b"tree", b"message", b"merge_parent"]
+            let (required, optional): (&[&[u8]], &[&[u8]]) = if name == Name::CommitTree {
+                (&[b"tree", b"message"], &[b"parent", b"merging"])
+            } else if name == Name::Merge {
+                (&[b"tree", b"message", b"parent", b"merge_parent"], &[])
             } else {
-                &[b"parent", b"tree", b"message"]
+                (&[b"tree", b"message", b"parent"], &[])
             };
-            let optional: &[&[u8]] = if name == Name::CommitTree { &[b"merging"] } else { &[] };
             let m = object(doc, 0, required, optional)?;
-            let parent = number(doc, m.at(0)?)?;
-            let tree = files(doc, m.at(1)?, limits)?;
-            let message = content(doc, m.at(2)?, limits.documents.body_bytes)?;
+            let tree = files(doc, m.at(0)?, limits)?;
+            let message = content(doc, m.at(1)?, limits.documents.body_bytes)?;
             match name {
-                Name::Commit => Ok(Call::Commit { parent, tree, message }),
-                Name::Merge => Ok(Call::Merge { parent, tree, message, merge_parent: number(doc, m.at(3)?)? }),
-                Name::CommitTree => Ok(Call::CommitTree {
-                    parent,
+                Name::Commit => Ok(Call::Commit { parent: number(doc, m.at(2)?)?, tree, message }),
+                Name::Merge => Ok(Call::Merge {
+                    parent: number(doc, m.at(2)?)?,
                     tree,
                     message,
-                    merging: match m.find(3) {
+                    merge_parent: number(doc, m.at(3)?)?,
+                }),
+                Name::CommitTree => {
+                    let parent = match m.find(2) {
                         Some(at) => Some(number(doc, at)?),
                         None => None,
-                    },
-                }),
+                    };
+                    let merging = match m.find(3) {
+                        Some(at) if parent.is_some() => Some(number(doc, at)?),
+                        Some(_) => return Err(()),
+                        None => None,
+                    };
+                    Ok(Call::CommitTree { parent, tree, message, merging })
+                }
                 Name::Clone
                 | Name::Fetch
                 | Name::PushNew

@@ -136,7 +136,8 @@ fn chat_prints_no_digest() {
     let argv = fixtures::extended(fixtures::CHAT_CALL, &["--json"]);
     let (mut root, call) = fixtures::read_call(argv.as_slice());
     root.serve(call, fixtures::activity_too_large());
-    root.deliver_run(fixtures::no_provisional());
+    root.deliver_chat_run(call);
+    root.omit_chat_request(call);
     let printed = root.answer(call).expect("chat answered");
     assert!(skein_lib::bytes::find(&printed.stdout, b"\"digest\":").is_none());
 }

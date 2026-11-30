@@ -56,6 +56,9 @@ pub(crate) fn category(kind: &MessageKind) -> u8 {
 /// Every message wakes an agent holding a pending escalation (domain/tasks/messages.md, 3).
 pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
     let task = record(domain, number).expect("inbox task live");
+    if crate::questions::holdings::quiet_delivery(domain, task, word) {
+        return WakeRule::Never;
+    }
     let agent = match task.executor {
         crate::Executor::Agent { .. } => true,
         crate::Executor::Person(_) | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => false,
@@ -87,6 +90,8 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
         | MessageKind::SettingsDecision { .. }
         | MessageKind::ProposalDecision { .. }
         | MessageKind::Proposal { .. }
+        | MessageKind::DeferralMet { .. }
+        | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
         | MessageKind::Escalation { .. } => WakeRule::Immediate,
@@ -260,6 +265,8 @@ pub(crate) fn after_message(
             | MessageKind::SettingsDecision { .. }
             | MessageKind::ProposalDecision { .. }
             | MessageKind::Proposal { .. }
+            | MessageKind::DeferralMet { .. }
+            | MessageKind::QuestionReminder { .. }
             | MessageKind::PassedQuestion { .. }
             | MessageKind::PassedAnswer { .. }
             | MessageKind::Escalation { .. }
@@ -393,7 +400,12 @@ pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out
             if record(domain, number).expect("decision holder live").phase != Phase::Active(Active::Idle) {
                 return;
             }
-            if crate::reasons::covered(&word, offered) && !refused.contains(&word.number) {
+            // A question delivery (and a holding entry) is taken only by a fence,
+            // unlike a decision offered under a part that covered it.
+            if !crate::questions::holdings::fenced_entry(&word.kind)
+                && crate::reasons::covered(&word, offered)
+                && !refused.contains(&word.number)
+            {
                 continue;
             }
             after_message(domain, env, number, None, word, out);

@@ -103,7 +103,7 @@
   scope, with no fields, its window unused; on the wire `Watching`'s
   `devices`, after its last variant, one subject for the deployment and
   each watcher's own rows, as `away`. Its document, `Devices`
-  (`../../domain/forge/attention.md`, 7.1): `rows`, at most 8, each
+  (`../../domain/forge/being-told.md`, 1): `rows`, at most 8, each
   `DeviceRow { number, label, at, endpoint }`, in number order. *The
   client watches it* while Telling you is open (`../pages/told.md`), and
   `temper ctl push list` reads it (`../ctl/tools-reads.md`, 1).

@@ -15,7 +15,7 @@ impl Domain {
         if self.journal.stopped() || self.start_stop().is_some() {
             return None;
         }
-        let report = if self.engine.core().stopping() || self.settling.active() {
+        let report = if self.stopping || self.settling.active() {
             None
         } else {
             match &self.start_report {
@@ -31,10 +31,10 @@ impl Domain {
             next =
                 earliest(next, engine::next_deadline(&self.engine, env.now, env.wall, timer_admit(self, &env.limits)));
         }
-        if self.engine.core().stopping() {
+        if self.stopping {
             return next;
         }
-        if self.ready() && !self.engine.core().settling() {
+        if self.ready() && !self.engine_settling {
             if self.has_milestone_restore() {
                 next = earliest(next, Some(env.now));
             }
@@ -48,7 +48,7 @@ impl Domain {
             next = earliest(next, self.forge.next_deadline());
             next = earliest(next, wall_deadline(self.forge.next_wall_deadline(), env.now, env.wall));
         }
-        if self.ready() && !self.engine.core().settling() {
+        if self.ready() && !self.engine_settling {
             next = earliest(next, wall_deadline(self.calendar.next_start(), env.now, env.wall));
             next = earliest(next, wall_deadline(self.trials.next_due(), env.now, env.wall));
         }

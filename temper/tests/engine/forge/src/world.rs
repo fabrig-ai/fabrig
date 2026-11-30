@@ -1639,7 +1639,7 @@ impl World {
     /// Push a complete tree as one commit, including an unchanged tree for history bounds.
     pub fn push_tree(&mut self, branch: &[u8], files: Box<[raw::File]>) {
         let parent = self.branch(branch);
-        let commit = forge::commit_tree(&mut self.forge, &self.forge_env.limits, parent, None, files, b"landing")
+        let commit = forge::commit_tree(&mut self.forge, &self.forge_env.limits, Some(parent), None, files, b"landing")
             .expect("fixture tree fits");
         self.external(raw::Op::Git(raw::Git::Push { branch: Box::from(branch), commit, expected: Some(parent) }), 1);
         self.record_wrong_candidate(commit);
@@ -1699,7 +1699,7 @@ impl World {
         let head = forge::commit_tree(
             &mut self.forge,
             &self.forge_env.limits,
-            before,
+            Some(before),
             merge,
             files.into_boxed_slice(),
             b"prepared",
@@ -1809,8 +1809,15 @@ impl World {
             .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
             .collect();
         files.push(raw::File { path: path.into(), content: content.into() });
-        forge::commit_tree(&mut self.forge, &self.forge_env.limits, parent, None, files.into_boxed_slice(), b"delivery")
-            .expect("scripted delivery commit")
+        forge::commit_tree(
+            &mut self.forge,
+            &self.forge_env.limits,
+            Some(parent),
+            None,
+            files.into_boxed_slice(),
+            b"delivery",
+        )
+        .expect("scripted delivery commit")
     }
 
     pub fn status(&mut self, branch: &[u8], check: raw::Check) {
@@ -1964,7 +1971,7 @@ impl World {
             let candidate = forge::commit_tree(
                 &mut self.forge,
                 &self.forge_env.limits,
-                base,
+                Some(base),
                 if squash { None } else { Some(head) },
                 files,
                 message.as_bytes(),
@@ -2385,6 +2392,7 @@ impl World {
                     self.keep_wait_report(task, waits);
                 }
                 top::Request::ApplicationAgain { .. } => panic!("application capacity available"),
+                top::Request::FollowAnswer { .. } => panic!("only the root calls the follow tool"),
                 top::Request::Adopted { reply_to, result } => {
                     let outcome = match &result {
                         Ok(adopted) => jig_domain_people::Outcome::Adopted { project: adopted.repository.project },
@@ -2887,6 +2895,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::PendingOfferDocuments(row) => {
             top::Key::PendingOfferDocuments { name: row.name.clone(), order: row.order }
         }
+        top::Stored::Escalation(row) => top::Key::Escalation { task: row.task },
         top::Stored::Device(row) => top::Key::Device { party: row.party, number: row.number },
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         top::Stored::Away(row) => top::Key::Away { party: row.party, project: row.project },

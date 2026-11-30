@@ -111,11 +111,12 @@ pub use drafts::{
     draft_path, drafts_subject,
 };
 pub use findings::{
-    AreaRow, BlameAct, BlameMove, BlameStrength, BlamedGoal, BlamedLanding, CheckFlake, FileFinding, FileFindingAnswer,
-    Filer, Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone, FindingKind,
-    FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature, FindingState, FindingWrite, Findings,
-    FindingsFilter, HandFinding, HandFindingAnswer, Holder, RepairAct, RepairJudging, Severity, Triage, TriageFinding,
-    TriageFindingAnswer, VerdictFiling, findings_subject, owner,
+    AreaRow, Because, BlameAct, BlameMove, BlameStrength, BlamedGoal, BlamedLanding, CheckFlake, EscalateAct,
+    Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingBlame, FindingCleared,
+    FindingClearing, FindingDone, FindingKind, FindingRefusal, FindingRepair, FindingReply, FindingRow,
+    FindingSignature, FindingState, FindingWrite, Findings, FindingsFilter, HandFinding, HandFindingAnswer, Holder,
+    RepairAct, RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject,
+    owner,
 };
 pub use follows::{
     FollowAct, FollowCommit, FollowEntry, FollowLag, FollowParity, FollowQuestion, FollowRefusal, FollowRow,
@@ -404,6 +405,7 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Away(row) => Key::Away { party: row.party, project: row.project },
         Stored::Decided(row) => Key::Decided { project: row.project, number: row.number },
         Stored::Finding(row) => Key::Finding { project: row.project, number: row.number },
+        Stored::Escalation(row) => Key::Escalation { task: row.task },
         Stored::Looked(row) => Key::Looked { party: row.party, project: row.project },
         Stored::Landing(row) => Key::Landing(row.landing.task),
         Stored::Receipt { key, .. } => Key::Receipt(key.clone()),
@@ -733,6 +735,13 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         Stored::Red(row) => skein_lib::len_u64(row.key.len())
             .checked_add(skein_lib::len_u64(row.head.len()))?
             .checked_add(skein_lib::len_u64(row.why.len())),
+        Stored::Escalation(row) => {
+            let numbers = skein_lib::len_u64(row.findings.len()).checked_mul(4)?;
+            match &row.repair {
+                Some(words) => numbers.checked_add(skein_lib::len_u64(words.len())),
+                None => Some(numbers),
+            }
+        }
         Stored::Finding(row) => {
             let mut bytes = skein_lib::len_u64(row.title.len()).checked_add(skein_lib::len_u64(row.body.len()))?;
             if let Some(signature) = &row.signature {

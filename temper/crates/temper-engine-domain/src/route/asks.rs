@@ -76,6 +76,9 @@ pub(super) fn connector_ask(
                 Delivery::Read { reply, answer: core::reads::Answer::None(core::reads::Why::Unknown) },
             );
         }
+        Ask::Procedures(procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. }) => {
+            unreachable!("seed replies return inline to their requesting route")
+        }
         Ask::Procedures(procedures::Ask::StepMade { task, step, first, .. }) => {
             step_made(domain, env, decision, task, step, first);
         }
@@ -155,7 +158,7 @@ pub(super) fn connector_ask(
             }
         }
         Ask::Procedures(procedures::Ask::Start { context, step, .. }) => {
-            if domain.engine.core().settling() {
+            if domain.engine_settling {
                 return;
             }
             let task = context.task;
@@ -415,6 +418,9 @@ pub(super) fn connector_ask(
                 ));
             }
         }
+        Ask::Topics(
+            topics::Ask::TopicNumbered { .. } | topics::Ask::CallNumbered { .. } | topics::Ask::CallReserved { .. },
+        ) => unreachable!("subscription exchanges answer in place"),
         Ask::Topics(topics::Ask::Subscribed { request, .. }) => {
             if connector == domain.config.forge_connector
                 && let Some(pending) = domain.forge_subscribing.remove(&request)
@@ -437,6 +443,10 @@ pub(super) fn connector_ask(
             if connector == domain.config.forge_connector {
                 drop(domain.forge_subscribing.remove(&request));
             }
+        }
+        Ask::Requests(requests::Ask::Kept { .. } | requests::Ask::Reserved { .. })
+        | Ask::Lifecycle(lifecycle::Ask::Adopted { .. }) => {
+            unreachable!("the connector takes these notifications in the step that asked for them")
         }
         Ask::Requests(requests::Ask::Call { owner, to, key, deadline: _ }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
@@ -468,7 +478,10 @@ pub(super) fn connector_ask(
             forward(domain, ask);
         }
         Ask::Effects(
-            ask @ (effects::Ask::Describe { .. }
+            ask @ (effects::Ask::EntryNumbered { .. }
+            | effects::Ask::EntryCandidateCeiling { .. }
+            | effects::Ask::Owner { .. }
+            | effects::Ask::Describe { .. }
             | effects::Ask::DescribeProposal { .. }
             | effects::Ask::Keep { .. }
             | effects::Ask::KeepProposal { .. }
@@ -499,7 +512,7 @@ pub(super) fn connector_ask(
                 super::kinds::ask(domain, env, decision, ask);
             }
         }
-        Ask::Lifecycle(lifecycle::Ask::Restore) => {
+        Ask::Lifecycle(lifecycle::Ask::Restore { .. }) => {
             assert_eq!(connector, domain.config.forge_connector, "the configured restore connector");
             crate::store_route::load_forge(domain, env, decision, None);
         }
@@ -608,7 +621,7 @@ pub(super) fn connector_released(
 #[cfg(test)]
 pub(crate) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, connector: u16, ask: Ask) {
     let mut outputs = skein_lib::Queue::with_capacity(1);
-    outputs.push(core::engine::Out::Ask(Connector(connector), ask));
+    outputs.push(core::Request::Ask(Connector(connector), ask));
     super::route_engine_requests(domain, env, decision, outputs);
 }
 

@@ -120,6 +120,7 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
         | forge::Key::LandedDraft { .. }
         | forge::Key::Away { .. }
         | forge::Key::Finding { .. }
+        | forge::Key::Escalation { .. }
         | forge::Key::Follow { .. }
         | forge::Key::Red { .. }
         | forge::Key::RedPass { .. }

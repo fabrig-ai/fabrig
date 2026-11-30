@@ -448,20 +448,15 @@ impl World {
         }
     }
 
-    fn question_parked(&mut self, task: u64, question: tasks::OpenQuestion, chain: &[tasks::StuckLink]) {
-        let reason = match self.records.get(&Key::Activity { task: question.asker, position: question.line }) {
-            Some(Stored::Activity(line)) => {
-                let tasks::Line::Words { words, .. } = &line.line else { panic!("question words") };
-                Some(tasks::open_question_reason(question, chain, words))
-            }
-            Some(_) | None => None,
-        };
-        tasks::step(
-            &mut self.domain,
-            &self.env,
-            Event::QuestionParked { task, question: question.number, reason },
-            &mut self.out,
-        );
+    fn holding_entries_due(&mut self, task: u64, entries: &[tasks::HoldingEntry]) {
+        let entries = entries
+            .iter()
+            .map(|&entry| {
+                self.message = self.message.checked_add(1).expect("holding entry number room");
+                tasks::NumberedEntry { entry, number: self.message }
+            })
+            .collect();
+        tasks::step(&mut self.domain, &self.env, Event::HoldingEntries { task, entries }, &mut self.out);
     }
 
     #[must_use]
@@ -502,7 +497,7 @@ impl World {
             }
             Request::CloserDue { task } => self.closer_due(*task),
             Request::RecheckStuck => tasks::step(&mut self.domain, &self.env, Event::RecheckStuck, &mut self.out),
-            Request::QuestionParked { task, question, chain } => self.question_parked(*task, *question, chain),
+            Request::HoldingEntriesDue { task, entries } => self.holding_entries_due(*task, entries),
             Request::QuestionOwedDue { task } | Request::NothingAwaitedDue { task } => {
                 self.message = self.message.checked_add(1).expect("reminder number room");
                 let event = if matches!(request, Request::QuestionOwedDue { .. }) {
@@ -556,6 +551,7 @@ impl World {
             | Request::ResolveUncertain { .. }
             | Request::WordsRecorded { .. }
             | Request::Sent { .. }
+            | Request::Deferred { .. }
             | Request::RecurringDue { .. }
             | Request::Relay { .. }
             | Request::EscalationsInspected { .. }
@@ -694,6 +690,7 @@ impl World {
             | Event::RoutedEscalation { .. }
             | Event::DecideEscalation { .. }
             | Event::Message { .. }
+            | Event::Defer { .. }
             | Event::PersonQuestion { .. }
             | Event::PersonQuestionAnswer { .. }
             | Event::ApplicationQuestionAnswer { .. }
@@ -709,7 +706,7 @@ impl World {
             | Event::Unsubscribe { .. }
             | Event::MetNotice { .. }
             | Event::QuestionOwedNotice { .. }
-            | Event::QuestionParked { .. }
+            | Event::HoldingEntries { .. }
             | Event::RecheckStuck
             | Event::NothingAwaitedNotice { .. }
             | Event::QuestionEndedNotice { .. }
@@ -725,6 +722,11 @@ impl World {
                     self.message = self.message.max(relay.entry);
                 }
             }
+            Event::HoldingEntries { entries, .. } => {
+                for entry in entries {
+                    self.message = self.message.max(entry.number);
+                }
+            }
             Event::QuestionEndedNotice { notices, .. } => {
                 for notice in notices {
                     self.message = self.message.max(notice.message);
@@ -737,6 +739,11 @@ impl World {
             | Event::QuestionOwedNotice { message, .. }
             | Event::NothingAwaitedNotice { message, .. } => {
                 self.message = self.message.max(*message);
+            }
+            Event::Defer { subscription, .. } => {
+                if let Some(number) = subscription {
+                    self.message = self.message.max(*number);
+                }
             }
             Event::Message { operation: tasks::Message { word, .. }, .. }
             | Event::PersonQuestion { word, .. }
@@ -825,7 +832,6 @@ impl World {
             | Event::SubscribeTopic { .. }
             | Event::Unsubscribe { .. }
             | Event::MetNotice { .. }
-            | Event::QuestionParked { .. }
             | Event::RecheckStuck
             | Event::CancelQuestion { .. }
             | Event::PersonStallNotice { .. }
@@ -1004,10 +1010,11 @@ impl World {
                 | Request::ResolveUncertain { .. }
                 | Request::WordsRecorded { .. }
                 | Request::Sent { .. }
+                | Request::Deferred { .. }
                 | Request::Relay { .. }
                 | Request::MetDue { .. }
                 | Request::QuestionOwedDue { .. }
-                | Request::QuestionParked { .. }
+                | Request::HoldingEntriesDue { .. }
                 | Request::RecheckStuck
                 | Request::CloserDue { .. }
                 | Request::NothingAwaitedDue { .. }
@@ -1106,7 +1113,7 @@ impl World {
                 | Request::EscalationNeeded { .. }
                 | Request::MetDue { .. }
                 | Request::QuestionOwedDue { .. }
-                | Request::QuestionParked { .. }
+                | Request::HoldingEntriesDue { .. }
                 | Request::RecheckStuck
                 | Request::CloserDue { .. }
                 | Request::NothingAwaitedDue { .. }
@@ -1140,6 +1147,7 @@ impl World {
                 Request::Lifted { reply_to, released } => self.reply(reply_to, Reply::Lifted { released }),
                 Request::PersonProposed { reply_to, .. }
                 | Request::Sent { reply_to, .. }
+                | Request::Deferred { reply_to, .. }
                 | Request::Done { reply_to }
                 | Request::ProposalDecided { reply_to, .. }
                 | Request::EscalationDecided { reply_to, .. } => self.reply(reply_to, Reply::Done),

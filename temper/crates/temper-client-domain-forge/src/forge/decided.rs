@@ -46,12 +46,24 @@ pub fn overturn_target(row: &w::Decision) -> u64 {
 }
 
 #[must_use]
-pub fn overturn_words(question: &[u8], took: &[u8]) -> Box<[u8]> {
+pub fn overturn_words(question: &[u8], took: &[u8], goal: Option<u64>) -> Box<[u8]> {
     // The smallest deployed composer admits 512 bytes (client/view.md, 4).
     // Keep the choice and instruction whole, cutting the question at a character boundary.
     let lead = b"I overturn your decision. ";
     let between = b" You took ";
-    let end = b". Ask me again with message, as a question, and wait for my answer.";
+    let goal_end;
+    let end: &[u8] = match goal {
+        Some(goal) => {
+            let number = skein_lib::Decimal::of(goal);
+            goal_end = skein_lib::bytes::concat(&[
+                b". Cancel goal ",
+                number.as_bytes(),
+                b" if it is still live; its findings come back to you, and their next repair asks me.",
+            ]);
+            &goal_end
+        }
+        None => b". Ask me again with message, as a question, and wait for my answer.",
+    };
     let fixed = lead
         .len()
         .checked_add(between.len())

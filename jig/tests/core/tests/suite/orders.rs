@@ -147,7 +147,7 @@ fn turn(task: u64, attempt: u64) -> root::Event {
 
 fn read_turn(driver: &mut World, reply: Token) -> root::Event {
     let (task, attempt) = run(driver);
-    driver.offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    driver.offer(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(reply), sign_in: driver.session() },
         read: reads::Read::Turn { task, attempt, turn: TURN },
     })));

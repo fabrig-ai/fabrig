@@ -509,12 +509,19 @@ world hosts both in one ring (`tiers.md`, 1.5); or over the forge's git route on
 forge's listener (skein's `testing/fakes/forgejo.md`, section 1), from the real
 loop (`real-loop.md`) and from another process.
 
-- **What it takes:** the invocations of ../protocol/git-operations.md, section 1, with
-  their settings (../protocol/git.md, section 3) and their environment
+- **What it takes:** every argument vector the git component builds:
+  the invocations of ../protocol/git-operations.md, section 1, and a
+  work's documents' preparation and save in a store
+  (../domain/documents/README.md, 3 and 4), with their settings
+  (../protocol/git.md, section 3) and their environment
   (../protocol/git.md, section 5), and `git version`, answered as git
   2.47 answers it (../protocol/git.md, section 3), and nothing else.
   Any other argument vector exits as git's usage error does, which fails
-  the test that caused it.
+  the test that caused it. The domain worlds answer each operation at
+  the domain face (below), so the box and the one-process world are the
+  first to run a vector by its argv: one the component builds and the
+  fake doesn't take yet is a gap this document's status names, and the
+  builders' test (*Checked*) keeps the two from parting unseen.
 - **What it does:** it acts on the repositories' files on the machine,
   keeping its git state in each repository's `.git` as skein's fake
   checkout keeps it, and reaches the fake forge through its typed
@@ -522,7 +529,14 @@ loop (`real-loop.md`) and from another process.
   ids (skein's `testing/fakes/forgejo.md`, section 1). skein's fake
   checkout keeps no ignore rules, so a copy's clean
   (../protocol/git-operations.md, 1.16) removes every untracked file, as
-  `clean -ffdxq` does.
+  `clean -ffdxq` does. A work's documents are made in the store as git
+  makes them: `hash-object` and `mktree` keep their blobs and tree in
+  the store's own directory, as git keeps loose objects, the same bytes
+  given the same id, until `commit-tree` stores their commit on the fake
+  forge, a root commit where no `-p` names a parent (skein's
+  `testing/fakes/forge.md`, section 3); the documents' ref is fetched
+  and pushed as a full ref under its lease, and `ls-tree` and `cat-file
+  --batch` read a fetched commit's files as git lists and prints them.
 - **What it prints:** what real git prints for those invocations: the
   porcelain lines, the NUL-separated paths and the ids ../protocol/git.md
   reads, and git's exit statuses; and, for the fake forge's refusals and
@@ -570,8 +584,8 @@ its own:
   the real loop's does, serves both.
 - **Its forge:** the listener is the host of the remote URL on git's
   command line, for a command that names its remote; for a local one,
-  the URL its clone wrote in `.git/temper-remote`, which holds no
-  secret. The credential is the `Authorization` git's `http.extraHeader`
+  the URL its clone wrote in `.git/temper-remote`, or in a store the URL
+  its bare clone wrote, neither holding a secret. The credential is the `Authorization` git's `http.extraHeader`
   carries (../protocol/git.md, section 5), forwarded as it is; the
   store's calls carry none (skein's `testing/fakes/forgejo.md`, section 1).
 - **Its exits:** what real git exits, for what real git does or
@@ -606,6 +620,13 @@ its own:
   missed and replayed, a replay that asks out of order, each write made
   once, the listener found from the URL and from `.git/temper-remote`,
   and each exit. The transcripts run on the core whatever its remote.
+  The builders' test names every command the git component builds, in
+  each of its shapes, so that a command added there is classified where
+  it is added: each the fake takes is admitted, built as the component
+  builds it for its operation, with its whole environment; each it
+  doesn't take yet answers git's usage, as this document's status lists
+  them. A work's documents saved and prepared through the box's own
+  entry, over the git route, and on the typed transport.
   The real loop's stories run the route against skein's forge peer; the
   process tier (`process-tier.md`) runs `temper-box fake git` from the playground's link.
 
@@ -712,12 +733,12 @@ real ones never do.
 
 ## 6. Push services and mail
 
-What a person is told while away (`../domain/forge/attention.md`,
-section 7) leaves the engine for a push service, and some day for a
+What a person is told while away (`../domain/forge/being-told.md`
+) leaves the engine for a push service, and some day for a
 mail server. Neither is reached by a test.
 
 - **At the root's boundary,** in the engine's and the client's worlds:
-  the root's push deliveries (`../domain/forge/attention.md`, 7.2) are
+  the root's push deliveries (`../domain/forge/being-told.md`, 2) are
   taken by the world, as a forge's calls are in the domain's tests,
   recorded with their party, device, topic and payload, and answered
   `Pushed` with the answer the story scripts, `Made` by default. So a
@@ -735,4 +756,4 @@ mail server. Neither is reached by a test.
   whose endpoint is the fake's, `http://ORIGIN/push/NAME`, and whose
   keys are a fixture's.
 - **A fake mail sink** is not built, nor is mail
-  (`../domain/forge/attention.md`, 7.4).
+  (`../domain/forge/being-told.md`, 4).

@@ -1,4 +1,4 @@
-//! The sender's admission, terminal and deadline rules (attention.md, 7.2–7.3).
+//! The sender's admission, terminal and deadline rules (domain/forge/being-told.md, 2–3).
 #![expect(clippy::disallowed_macros, clippy::disallowed_methods, reason = "ordinary tests drive bounded push streams")]
 use super::*;
 const PEM: &[u8] = include_bytes!("fixtures/vapid.pem");

@@ -98,14 +98,14 @@ pub fn worker_fault(world: &mut World, index: usize, fault: Fault) {
 pub fn restart(world: &mut World, seed: u64, engine: bool) {
     world.restart_from_fixture(crate::peers::fixture(seed, u32::from(engine)).0);
     // Account usability is an independently refreshed runtime capability.
-    world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Account(
-        jig_domain_accounts::Event::Component(jig_domain_accounts::FromComponent::Granted {
+    world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Account(jig_domain_accounts::Event::Component(
+        jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
             valid: Duration::from_secs(60),
-        }),
-    )));
+        },
+    ))));
 }
 
 /// The plan fixture with a story's own document row bound, set before the

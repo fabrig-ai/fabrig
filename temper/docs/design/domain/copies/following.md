@@ -215,6 +215,6 @@ Focused, in the engine's world and the forge's; temper-client-tools' tests.
 ## 10. Later
 
 - What a push and the digest do while a chat is attended
-  (`../forge/attention.md`, 7).
+  (`../forge/being-told.md`).
 - The pages' drawing of all of it, the user's design of the terminal and
   the web (`../../draft/one-door.execution.md`, C5 and C6).

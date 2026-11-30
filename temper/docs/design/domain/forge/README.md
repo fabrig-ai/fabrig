@@ -106,6 +106,7 @@ Documents:
 - `goal-plan.md`: a goal's own plan in `.goal/`: whose it is, its delivery, the prepared landing head that leaves it out, its check and its record.
 - `issues.md`: goals' issues on the forge.
 - `attention.md`: what reaches a person.
+- `being-told.md`: devices, push, mail and the digest.
 - `follows.md`: following another project's branch.
 - `dependencies.md`: dependencies between projects.
 - `drafts.md`: landed drafts.
@@ -443,11 +444,11 @@ whole.
 
 - Saved branches outside the task's saved set: `branches.md`, section 4.
 - A clean update's other words: `change/repairs-later.md`.
-- "The brief on Home" in Settings: `attention.md`, section 7.
-- A status run's kept row: `attention.md`, section 7.
-- A stock project's room, shared: `attention.md`, section 7.
+- "The brief on Home" in Settings: `attention.md`, section 8.
+- A status run's kept row: `attention.md`, section 8.
+- A stock project's room, shared: `attention.md`, section 8.
 
-- What lands on a goal's branch and then on main: `attention.md`, section 7.
+- What lands on a goal's branch and then on main: `attention.md`, section 8.
 - What a refused copy leaves: `adoption.md`, section 14.
 - A queue's throughput: `queues.md`, section 2.
 
@@ -488,9 +489,9 @@ whole.
 - Signed commits required: `adoption.md`, section 14.
 - Connecting a forge as another user: `adoption.md`, section 14.
 - Which checks are CI on GitHub, without required checks: `keeping-up.md`, section 6.
-- What ends the Away switch: `attention.md`, section 7.
-- The classes per person: `attention.md`, section 7.
-- What code decides, listed: `attention.md`, section 7.
+- What ends the Away switch: `attention.md`, section 8.
+- The classes per person: `attention.md`, section 8.
+- What code decides, listed: `attention.md`, section 8.
 - A refused `message` keeps no record: `change/questions.md`, section 3.
 - A passed-up question whose asker ends: `change/questions.md`, section 3.
 - A forge's run on a head replaced: `change/records.md`, section 1.

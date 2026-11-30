@@ -81,14 +81,19 @@ pub(super) fn project(records: &BTreeMap<core::Key, &core::Record>) -> r::Snapsh
                 for credit in &row.questions {
                     if let Some(tasks::QuestionOffer {
                         holder: tasks::EscalationHolder::Task(holder),
-                        relay: Some(relay),
+                        relay,
+                        holding,
                         ..
                     }) = &credit.offer
                     {
-                        snapshot.receipts.insert(r::Receipt::Word(*holder, relay.entry));
+                        if let Some(relay) = relay {
+                            snapshot.receipts.insert(r::Receipt::Word(*holder, relay.entry));
+                        }
+                        holding_receipts(&mut snapshot, *holder, holding.as_ref());
                     }
                 }
                 for position in &row.question_lines {
+                    holding_receipts(&mut snapshot, row.number, position.holding.as_ref());
                     if let Some(notice) = position.resolution.as_ref().and_then(|resolution| resolution.notice.as_ref())
                     {
                         snapshot.receipts.insert(r::Receipt::Word(row.number, notice.number));
@@ -217,6 +222,17 @@ pub(super) fn resolve(snapshot: &mut r::Snapshot, records: &BTreeMap<core::Key, 
     authority_acceptances.sort_by_key(|(at, ..)| *at);
     for (_, task, accepted) in authority_acceptances {
         snapshot.accepted_tasks.insert(task, accepted);
+    }
+}
+
+fn holding_receipts(snapshot: &mut r::Snapshot, holder: u64, holding: Option<&tasks::QuestionHolding>) {
+    if let Some(holding) = holding {
+        if let Some(number) = holding.reminder {
+            snapshot.receipts.insert(r::Receipt::Word(holder, number));
+        }
+        if let Some(number) = holding.deferral.as_ref().and_then(|deferral| deferral.met) {
+            snapshot.receipts.insert(r::Receipt::Word(holder, number));
+        }
     }
 }
 

@@ -763,6 +763,7 @@ fn asking_handover(way_class: &str, project_class: Class, always: Always, push: 
                 subject: Subject::Kind(Kind::Implementation),
                 words: Box::new([]),
                 class: project_class,
+                act: None,
             }]),
             sets: Box::new([]),
         },

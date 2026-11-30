@@ -1310,6 +1310,7 @@ pub(crate) fn check_cancel(
         blocked_by: None,
         recipe: None,
         capacity: None,
+        deferral: None,
     });
     if grace.is_some() != message.is_some() {
         return Err(problem);

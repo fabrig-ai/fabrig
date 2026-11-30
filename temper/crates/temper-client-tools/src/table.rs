@@ -200,6 +200,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::documents::SHOW,
     &crate::documents::VERSIONS,
     &crate::documents::CHANGE,
+    &rows::FINDING_ESCALATE,
     &crate::attention::ATTEND,
     &crate::attention::OFFERS,
 ];

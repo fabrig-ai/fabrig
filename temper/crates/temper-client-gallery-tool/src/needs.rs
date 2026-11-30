@@ -614,7 +614,8 @@ fn classes(root: &mut Domain, read: skein_lib::Token, name: &str, out: &mut Queu
     use temper_protocol_reaches::{Class, Classes, Item, PathSet, Subject, Way, classes_record};
     let mut classes = Classes::stock(Way::AgentsReview);
     if name == "needs-stop-asking-set" {
-        classes.items = Box::new([Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask }]);
+        classes.items =
+            Box::new([Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask, act: None }]);
         classes.sets = Box::new([PathSet {
             number: 1,
             name: Box::from(b"protocol core".as_slice()),

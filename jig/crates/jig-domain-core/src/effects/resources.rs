@@ -375,7 +375,7 @@ impl Core {
     /// Restore a connector's durable adoption before tasks open. This restores
     /// report state only; it cannot decide a hold or stop a live activation.
     #[must_use]
-    pub fn restore_resource_role(
+    pub(crate) fn restore_resource_role(
         &mut self,
         env: &Env<Limits>,
         project: u32,

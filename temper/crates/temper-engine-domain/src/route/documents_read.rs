@@ -4,7 +4,7 @@ use crate::{Delivery, DocumentsRead, ForgeReadAnswer, TaskDetails};
 use alloc::boxed::Box;
 use jig_domain_core::{
     documents::Document,
-    engine::{In, party},
+    engine::{Event, party},
     reads::{Answer as TaskAnswer, EndedValue, Read as TaskRead, Reader, Why},
 };
 use skein_forge::api::{Answer, Error};
@@ -36,7 +36,7 @@ pub(super) fn start(
         return;
     }
     // Use the same read as task show, including for a task retained only in the store.
-    domain.work.push(Work::Engine(In::Party(party::In::Read {
+    domain.work.push(Work::Engine(Event::Party(party::In::Read {
         reader: Reader::Party { reply, sign_in },
         read: TaskRead::Task { task },
     })));

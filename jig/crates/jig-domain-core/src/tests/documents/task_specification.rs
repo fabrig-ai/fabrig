@@ -1,4 +1,5 @@
 //! Specification source facts through the public task document constructor.
+use crate::engine::Peer;
 use crate::engine::store as engine_store;
 use crate::tests::*;
 use skein_lib::length::len_u64;
@@ -236,7 +237,7 @@ fn task_text_reads_live_sources_and_retained_suffixes_under_the_same_visibility(
     let (mut core, mut limits) = watch_core();
     limits.documents.text_bytes = 128;
     let read = Read::TaskText { task: 1, field: TaskTextField::Specification, from: 0 };
-    let Held::Party(crate::engine::party::Out::Read { answer: Answer::TaskText(page), .. }) =
+    let Peer::Party(crate::engine::party::Out::Read { answer: Answer::TaskText(page), .. }) =
         read_start(&mut core, &limits, 10, read)
     else {
         panic!("live source answered without store")
@@ -247,7 +248,7 @@ fn task_text_reads_live_sources_and_retained_suffixes_under_the_same_visibility(
     row.spec.words = Box::from(FAILURE_WORDS);
     for field in [TaskTextField::Specification, TaskTextField::Result] {
         let read = Read::TaskText { task: 99, field, from: 127 };
-        let Held::Store(engine_store::Out::Load { load, .. }) = read_start(&mut core, &limits, 10, read) else {
+        let Peer::Store(engine_store::Out::Load { load, .. }) = read_start(&mut core, &limits, 10, read) else {
             panic!("retained load")
         };
         let loaded = engine_store::Answer::Rows(engine_store::Rows::Read {

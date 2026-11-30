@@ -3,10 +3,7 @@
 use crate::Delivery;
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_core::engine::{
-    In,
-    host::{Channel, Down},
-};
+use jig_domain_core::engine::host::{Channel, Down};
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
@@ -99,9 +96,8 @@ pub(super) enum Work {
     },
     Timer(core::Timer),
     CoreForTest(crate::test_support::CoreEvent),
-    Engine(In),
-    EngineOutputs(Queue<core::engine::Out>),
-    ResumeFleet,
+    Engine(core::Event),
+    EngineOutputs(Queue<core::Request>),
     Finish,
     Connector {
         number: u16,

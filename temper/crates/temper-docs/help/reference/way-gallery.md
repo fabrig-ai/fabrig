@@ -409,7 +409,8 @@ Require two owners' approvals for changes touching these paths, whatever the way
           {
             "kind": "findings",
             "words": "a repair goal for a routine red after landing",
-            "class": "decide"
+            "class": "decide",
+            "act": "repair"
           }
         ],
         "sets": [

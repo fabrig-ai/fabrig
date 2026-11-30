@@ -1,4 +1,5 @@
 //! A receiving core with the small profile's document admission bounds.
+use core::engine::{self, Engine, Peer, application, party, store};
 use jig_domain_authority as authority;
 use jig_domain_core as core;
 use jig_domain_people as people;
@@ -79,7 +80,9 @@ fn configuration(limits: &core::Limits) -> core::Config {
         parts: Box::new([]),
         jobs: Box::new([]),
         charter_capabilities: None,
+        charter_room: None,
         kept_starts: Box::new([]),
+        person_answers: false,
 
         deployment: [31; 16],
         seed: 31,
@@ -159,64 +162,68 @@ fn configuration(limits: &core::Limits) -> core::Config {
     }
 }
 
+/// Start an empty receiving engine through its store, then sign in its owner.
 #[must_use]
-pub fn signed_small_core() -> (core::Core, Env<core::Limits>, u64) {
-    let env = small_env();
-    let mut core = core::Core::new(configuration(&env.limits), &[], &env.limits).expect("fixture core configuration");
-    let sign_in = start_and_sign(&mut core, &env);
-    (core, env, sign_in)
-}
-
-#[must_use]
-pub fn signed_small_engine() -> (core::engine::Engine, Env<core::Limits>, u64) {
-    let env = small_env();
-    let mut engine =
-        core::engine::Engine::new(configuration(&env.limits), &[], &env.limits).expect("fixture core configuration");
-    let sign_in = start_and_sign(engine.core_mut(), &env);
-    (engine, env, sign_in)
-}
-
-fn small_env() -> Env<core::Limits> {
-    Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_protocol_config_fixtures::small().core }
-}
-
-fn start_and_sign(core: &mut core::Core, env: &Env<core::Limits>) -> u64 {
-    let mut action = core.start_begin(false, env.wall);
-    let mut start_out = Queue::uncapped();
-    for _ in 0..32 {
-        action = match action {
-            core::start::Action::Step(core::start::Phase::Sweep) => {
-                core.start_sweep(env, core::start::SweepInput::Finished, &mut start_out)
+pub fn signed_small_engine() -> (Engine, Env<core::Limits>, u64) {
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_protocol_config_fixtures::small().core };
+    let mut engine = Engine::new(configuration(&env.limits), &[], &env.limits).expect("fixture core configuration");
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, core::Event::Store(store::In::Opened { pending: false }), &mut out);
+    let mut opened = false;
+    for _ in 0_u16..32 {
+        let Some(request) = out.pop() else { break };
+        let input = match request {
+            core::Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { .. } })) => {
+                core::Event::Store(store::In::Loaded {
+                    load,
+                    result: store::Answer::Rows(store::Rows::Start { items: Box::new([]), next: None }),
+                })
             }
-            core::start::Action::Step(phase) => core.start_done(env, phase, &mut start_out),
-            core::start::Action::Commit(token) => core.start_resume(env, token, &mut start_out),
-            core::start::Action::Idle => break,
-            core::start::Action::Refused(failure) => panic!("fixture start refused: {failure:?}"),
+            core::Request::Held(Peer::Store(store::Out::Switch)) => core::Event::Store(store::In::Switched),
+            core::Request::Held(Peer::Resume(resume)) => core::Event::Resume(resume),
+            core::Request::Now(Peer::Application(application::Out::Start { phase: None })) => {
+                opened = true;
+                continue;
+            }
+            core::Request::Write(_)
+            | core::Request::Now(
+                Peer::Application(
+                    application::Out::Start { phase: Some(_) }
+                    | application::Out::Workers(_)
+                    | application::Out::Providers(_)
+                    | application::Out::Catalogue { .. },
+                )
+                | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
+            ) => {
+                continue;
+            }
+            other => panic!("unexpected empty store start output: {other:?}"),
         };
+        engine::step(&mut engine, &env, input, &mut out);
     }
-    assert!(core.start_opened());
-    let mut out = core::step(
-        core,
-        env,
-        core::Event::Party(core::engine::party::In::SignIn {
+    assert!(opened && out.is_empty(), "fixture start opens and drains its outputs");
+    engine::step(
+        &mut engine,
+        &env,
+        core::Event::Party(party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(90)),
             identity: super::first_owner(),
         }),
+        &mut out,
     );
-    let mut sign_in = None;
-    while let Some(request) = out.pop() {
-        if let core::Request::Held(value) = request
-            && let core::Held::Party(core::engine::party::Out::Reply {
-                reply: people::Reply::SignedIn { sign_in: number, .. },
+    let sign_in = out
+        .iter()
+        .find_map(|request| match request {
+            core::Request::Held(Peer::Party(party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in, .. },
                 ..
-            }) = *value
-        {
-            sign_in = Some(number);
-        }
-    }
-    sign_in.expect("small core signs in")
+            })) => Some(*sign_in),
+            _ => None,
+        })
+        .expect("small engine signs in");
+    (engine, env, sign_in)
 }
 
 fn provider_setting(number: u32, name: &[u8], endpoint: u32) -> jig_domain_core::settings::ProviderSetting {

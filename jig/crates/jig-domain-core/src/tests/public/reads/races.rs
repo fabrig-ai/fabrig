@@ -141,10 +141,10 @@ fn a_read_of_a_project_not_yet_built_is_busy() {
     );
     // Do not start runtime input: the project is deliberately still in LoadCore.
     outputs(
-        crate::step(
+        crate::routing::step(
             &mut core,
             &environment(&limits),
-            Event::Party(crate::engine::party::In::PublicRead {
+            CoreEvent::Party(crate::engine::party::In::PublicRead {
                 reply: ReplyTo::new(Token::new(95)),
                 read: read(3, Some(1)),
             }),
@@ -152,10 +152,10 @@ fn a_read_of_a_project_not_yet_built_is_busy() {
         &[terminal(95, PublicAnswer::Busy)],
     );
     let read = PublicRead { project: None, ..read(1, None) };
-    let token = wait(crate::step(
+    let token = wait(crate::routing::step(
         &mut core,
         &environment(&limits),
-        Event::Party(crate::engine::party::In::PublicRead { reply: ReplyTo::new(Token::new(96)), read }),
+        CoreEvent::Party(crate::engine::party::In::PublicRead { reply: ReplyTo::new(Token::new(96)), read }),
     ));
     outputs(
         resume(&mut core, &environment(&limits), token),

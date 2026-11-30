@@ -1,45 +1,76 @@
 //! Consume host continuations and translate the outputs marked by the core.
 
-use super::Link;
 use crate::{
-    Event, Held, Now,
+    Core, CoreEvent, Limits, Output, PartKey,
     engine::{
-        Out, Peer,
-        host::{Channel, Down},
+        Peer, Request,
+        host::{Assemble, Channel, Down},
     },
-    host_work::HostWork,
 };
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
-use skein_lib::{Queue, Token};
+use skein_lib::{Env, Queue, ReplyTo, Token};
 
-/// Translate host outputs and hold each fleet callback until release.
-pub(in crate::engine) fn held(link: &mut Link, value: Held, out: &mut Queue<Out>) {
-    // Held notices can outlive their link; the protocol drops them for a closed link.
-    let (channel, down) = match value {
-        Held::ReadUsage { channel, read, source } => (channel, Down::Link(wire::LinkDown::ReadUsage { read, source })),
-        Held::ReadList { channel, read, endpoint, grant } => {
-            (channel, Down::Link(wire::LinkDown::ReadList { read, endpoint, grant }))
-        }
-        Held::Sources { channel, sources } => (channel, Down::Link(wire::LinkDown::Sources { sources })),
-        Held::PauseWorker { channel, mode } => (channel, Down::Link(wire::LinkDown::Pause { mode })),
-        Held::CheckSource { channel, name } => (channel, Down::Link(wire::LinkDown::Check { name })),
-        Held::SignOutSource { channel, name } => (channel, Down::Link(wire::LinkDown::SignOut { name })),
-        Held::Acknowledge { channel, run, attempt } => {
-            (channel, Down::Link(wire::LinkDown::Acknowledge { run, attempt }))
-        }
-        Held::AcknowledgePart { channel, run, attempt, part } => {
-            (channel, Down::Link(wire::LinkDown::PartKept { run, attempt, part }))
-        }
-        Held::AcknowledgeTurn { channel, run, attempt, turn } => {
-            (channel, Down::Link(wire::LinkDown::TurnKept { run, attempt, turn }))
-        }
-        Held::Cancel { channel, run, attempt } => (channel, Down::Link(wire::LinkDown::Cancel { run, attempt })),
-        Held::Grant { channel, run, attempt, grant } => {
-            (channel, Down::Link(wire::LinkDown::Grant { run, attempt, grant }))
-        }
+/// Outputs that still need the hosts' state after the batch has been selected.
+#[derive(Hash, Debug)]
+pub(crate) enum HostWork {
+    Assign { channel: Token, run: Token, attempt: Token },
+    Refuse { channel: Token, hello: Option<fleet::HelloRefused> },
+    Relay { task: u64, attempt: u64, word: jig_domain_tasks::Word },
+    TaskTerminalAcknowledged { task: u64, attempt: u64 },
+    TaskTurnKept { task: u64, attempt: u64, turn: u32 },
+    TaskPartKept { key: PartKey },
+    StopRun { task: u64, attempt: u64 },
+    CallBusy { to: ReplyTo },
+    PartBusy { key: PartKey },
+    Send { channel: Token, down: wire::LinkDown },
+    DropAssignment { task: u64 },
+}
 
-        Held::Assign { channel, run, attempt, .. } => {
+impl HostWork {
+    pub(crate) fn is_now(&self) -> bool {
+        match self {
+            Self::CallBusy { .. } | Self::PartBusy { .. } | Self::Send { .. } | Self::DropAssignment { .. } => true,
+            Self::Assign { .. }
+            | Self::Refuse { .. }
+            | Self::Relay { .. }
+            | Self::TaskTerminalAcknowledged { .. }
+            | Self::TaskTurnKept { .. }
+            | Self::TaskPartKept { .. }
+            | Self::StopRun { .. } => false,
+        }
+    }
+}
+
+/// Translate stateful host work only for outputs that survived start filtering.
+/// Process it at its position in the batch, then drain immediate follow-ups.
+pub(crate) fn emit(core: &mut Core, env: &Env<Limits>, batch: Queue<Output>, out: &mut Queue<Request>) {
+    if batch.is_empty() {
+        return;
+    }
+    let mut pending = Queue::uncapped();
+    emit_batch(core, batch, &mut pending, out);
+    for _ in 0..env.limits.routes {
+        let Some(event) = pending.pop() else { break };
+        let batch = crate::routing::step(core, env, event);
+        emit_batch(core, batch, &mut pending, out);
+    }
+    assert!(pending.is_empty(), "host continuations finish in one decision");
+}
+
+fn emit_batch(core: &mut Core, mut batch: Queue<Output>, pending: &mut Queue<CoreEvent>, out: &mut Queue<Request>) {
+    for _ in 0..batch.len() {
+        match batch.pop().expect("core output count") {
+            Output::Port(value) => out.push(value),
+            Output::Host(work) => translate(core, work, pending, out),
+        }
+    }
+}
+
+fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<CoreEvent>, out: &mut Queue<Request>) {
+    let link = &mut core.hosting.port;
+    let (channel, down) = match work {
+        HostWork::Assign { channel, run, attempt } => {
             let down = if let Some(job) = link.jobs.get(&run.raw()) {
                 assert_eq!(job.attempt, attempt.raw(), "current job assignment fence");
                 Down::AssignJob(job.clone())
@@ -50,8 +81,7 @@ pub(in crate::engine) fn held(link: &mut Link, value: Held, out: &mut Queue<Out>
             };
             (channel, down)
         }
-        Held::Inbound { channel, run, attempt, message } => (channel, Down::Message { run, attempt, word: message }),
-        Held::Relay { task, attempt, word, .. } => {
+        HostWork::Relay { task, attempt, word } => {
             let bytes = skein_lib::length::len_u64(word.words.len());
             link.hold_counted(
                 fleet::Event::Inbound { run: Token::new(task), attempt: Token::new(attempt), message: word },
@@ -60,7 +90,7 @@ pub(in crate::engine) fn held(link: &mut Link, value: Held, out: &mut Queue<Out>
             );
             return;
         }
-        Held::TaskTerminalAcknowledged { task, attempt } => {
+        HostWork::TaskTerminalAcknowledged { task, attempt } => {
             if let Some(job) = link.jobs.get(&task)
                 && job.attempt == attempt
             {
@@ -69,11 +99,11 @@ pub(in crate::engine) fn held(link: &mut Link, value: Held, out: &mut Queue<Out>
             link.hold(fleet::Event::Acknowledge { run: Token::new(task), attempt: Token::new(attempt) }, out);
             return;
         }
-        Held::TaskTurnKept { task, attempt, turn } => {
+        HostWork::TaskTurnKept { task, attempt, turn } => {
             link.hold(fleet::Event::TurnKept { run: Token::new(task), attempt: Token::new(attempt), turn }, out);
             return;
         }
-        Held::TaskPartKept { key } => {
+        HostWork::TaskPartKept { key } => {
             link.hold(
                 fleet::Event::PartKept {
                     run: Token::new(key.task),
@@ -84,47 +114,37 @@ pub(in crate::engine) fn held(link: &mut Link, value: Held, out: &mut Queue<Out>
             );
             return;
         }
-        Held::StopRun { task, attempt } => {
+        HostWork::StopRun { task, attempt } => {
             link.hold(fleet::Event::Cancel { run: Token::new(task), attempt: Token::new(attempt) }, out);
             return;
         }
-        Held::PartBusy { channel, run, attempt, part } => (channel, Down::PartBusy { run, attempt, part }),
-        Held::TurnBusy { channel, run, attempt, turn } => (channel, Down::TurnBusy { run, attempt, turn }),
-        Held::Refuse { channel, hello } => {
+        HostWork::Refuse { channel, hello } => {
             link.disconnect(channel);
             (channel, Down::Refuse { hello })
         }
-        Held::Hosting(_) => unreachable!("assembled outputs cross the hosts’ port"),
-        Held::Application(_) => unreachable!("classified by the application port"),
-        Held::Party(_) | Held::Resume(_) | Held::Connector(..) | Held::Store(_) => {
-            unreachable!("classified by the engine ports")
+        HostWork::CallBusy { to } => {
+            super::calls::answered(core, to, None, out);
+            return;
         }
-    };
-    out.push(Out::Held(Peer::Host(Channel(channel), down)));
-}
-
-pub(in crate::engine) fn now(link: &mut Link, value: Now, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
-    match value {
-        Now::Host(pending_work) => work(link, pending_work, out),
-        Now::Account(_) => unreachable!("accounts use the accounts port"),
-        Now::PartBusy { key } => pending.push(Event::Fleet(fleet::Event::PartBusy {
-            run: Token::new(key.task),
-            attempt: Token::new(key.attempt),
-            part: key.number,
-        })),
-        Now::Party(_) => unreachable!("classified by the parties’ port"),
-        Now::Hosting(_) => unreachable!("assembled outputs cross the hosts’ port"),
-        Now::Application(_) => unreachable!("classified by the application port"),
-    }
-}
-
-fn work(link: &Link, value: HostWork, out: &mut Queue<Out>) {
-    match value {
-        HostWork::CallBusy { .. } => unreachable!("call answers go directly to the fleet"),
+        HostWork::PartBusy { key } => {
+            pending.push(CoreEvent::Fleet(fleet::Event::PartBusy {
+                run: Token::new(key.task),
+                attempt: Token::new(key.attempt),
+                part: key.number,
+            }));
+            return;
+        }
         HostWork::Send { channel, down } => {
             if link.connected(channel) {
-                out.push(Out::Now(Peer::Host(Channel(channel), Down::Link(down))));
+                out.push(Request::Now(Peer::Host(Channel(channel), Down::Link(down))));
             }
+            return;
         }
-    }
+        HostWork::DropAssignment { task } => {
+            link.drop_assignment(task);
+            out.push(Request::Now(Peer::Hosting(Assemble::Dropped { task })));
+            return;
+        }
+    };
+    out.push(Request::Held(Peer::Host(Channel(channel), down)));
 }
