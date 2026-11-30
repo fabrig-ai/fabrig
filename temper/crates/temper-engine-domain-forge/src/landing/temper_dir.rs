@@ -2,8 +2,11 @@
 use super::{
     GatherRead, Pending, Stage, ask, decide, observe_tip, policy, read_failed, repository, step, wait_for_record,
 };
-use crate::domain::temper_dir::{FaultAt, covered, fault_words, guards, inherited_words, no_method, tree_fault};
-use crate::{Domain, LandingRow, Limits, Request, TemperDirEvidence};
+use crate::domain::temper_dir::{
+    FaultAt, Probed, Tip, covered, fault_words, guards, in_force, inherited_words, keep_temper_probe, probed,
+    tree_fault,
+};
+use crate::{Domain, LandingRow, Limits, Request, TemperDirCheck, TemperDirEvidence};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read};
 use skein_lib::{Env, List, Map, Queue, Token, len_u64};
@@ -58,6 +61,7 @@ impl Comparison {
 pub(super) struct Check {
     target: Target,
     touches: Box<[Touch]>,
+    sign_offs: Box<[bool]>,
     progress: Progress,
     trees: Map<Commit, Tree>,
     charter_revision: u64,
@@ -78,6 +82,7 @@ struct TreeJudgement {
 #[derive(Hash, Debug)]
 enum Progress {
     Comparing(u16),
+    Probing { member: u16, commit: Commit },
     Reading(Commit),
     Tip(Judgement),
     Checked(Judgement),
@@ -112,11 +117,13 @@ pub(super) fn evidence(p: &Pending, member: u16) -> TemperDirEvidence {
     let Progress::Checked(Judgement::Pass { covered }) = &check.progress else {
         unreachable!("a merge requires a completed pass")
     };
-    if *covered.get(usize::from(member)).expect("member coverage") {
-        TemperDirEvidence::Passed { tree: check.target.tree }
+    let index = usize::from(member);
+    let check_evidence = if *covered.get(index).expect("member coverage") {
+        TemperDirCheck::Passed { tree: check.target.tree }
     } else {
-        TemperDirEvidence::Uncovered
-    }
+        TemperDirCheck::Uncovered
+    };
+    TemperDirEvidence { check: check_evidence, sign_off: *check.sign_offs.get(index).expect("member sign-off") }
 }
 
 pub(super) fn start(
@@ -132,15 +139,19 @@ pub(super) fn start(
         step(d, env, p.task, p.entry, p.heard, out);
         return;
     }
-    let mut touches = List::with_capacity(u32::try_from(row.landing.members.len()).expect("bounded members"));
+    let members = u32::try_from(row.landing.members.len()).expect("bounded members");
+    let mut touches = List::with_capacity(members);
+    let mut sign_offs = List::with_capacity(members);
     for _ in &row.landing.members {
         touches.push(Touch::None).expect("one touch per member");
+        sign_offs.push(false).expect("one sign-off per member");
     }
     let check = Box::new(Check {
         target,
         touches: touches.into_boxed(),
+        sign_offs: sign_offs.into_boxed(),
         progress: Progress::Comparing(0),
-        trees: Map::with_capacity(env.limits.landing_members.saturating_add(2)),
+        trees: Map::with_capacity(members.saturating_mul(2).saturating_add(2)),
         charter_revision: d.charter_revision,
     });
     compare(d, env, owner, p, row, check, out);
@@ -163,21 +174,55 @@ fn compare(
         }
         let change = d.change(member.change).expect("member change");
         let repo = change.repository;
-        if !guards(change, d.repository(repo).expect("adopted member repository")) {
+        let repository = d.repository(repo).expect("adopted member repository");
+        if !guards(change, repository) {
             continue;
         }
+        let force = in_force(d, repository);
         let after = p.facts.get(index).expect("member facts").head;
-        if no_method(d, member.change, after, before) {
+        let position = u16::try_from(index).expect("member position");
+        let mut probe = probed(d, member.change, after, before);
+        if force && probe.is_none() {
+            // A joined member may have no probe at these endpoints (for example, after a restart).
+            for commit in [after, before] {
+                if let Some(read) = check.read(env, commit, true) {
+                    check.progress = Progress::Probing { member: position, commit };
+                    p.stage = Stage::TemperDir;
+                    p.temper_dir = Some(check);
+                    ask(d, env, owner, p, repo, read, out);
+                    return;
+                }
+            }
+            let head = check.tip(after).expect("member head was probed");
+            let base = check.tip(before).expect("member base was probed");
+            probe = Some(Probed::new(after, before, head, base));
+        }
+        let check_possible = match probe {
+            Some(probe) => probe.has_method(),
+            None => true,
+        };
+        let sign_off_possible = force
+            && match probe {
+                Some(probe) => probe.has_temper(),
+                None => false,
+            };
+        if !check_possible && !sign_off_possible {
+            if let Some(probe) = probe {
+                keep_temper_probe(d, member.change, probe);
+            }
             continue;
         }
-        let paths = p.paths.get(index).expect("member paths");
-        if let Some(diff) = &paths.comparison
-            && diff.before == before
-            && diff.after == after
-        {
-            *check.touches.get_mut(index).expect("member touch") = diff.touch;
+        if let Some(touch) = member_touch(&p, index, before, after, probe) {
+            if check_possible {
+                *check.touches.get_mut(index).expect("member touch") = touch;
+            }
+            if let Some(mut probe) = probe {
+                *check.sign_offs.get_mut(index).expect("member sign-off") = force && probe.sign_off(touch);
+                probe.touch = Some(touch);
+                keep_temper_probe(d, member.change, probe);
+            }
         } else {
-            check.progress = Progress::Comparing(u16::try_from(index).expect("member position"));
+            check.progress = Progress::Comparing(position);
             p.stage = Stage::TemperDir;
             p.temper_dir = Some(check);
             ask(d, env, owner, p, repo, Read::Compare { before, after }, out);
@@ -188,6 +233,20 @@ fn compare(
         read_tree(d, env, owner, p, row, check, out);
     } else {
         finish(d, owner, p, check, false, false, out);
+    }
+}
+
+fn member_touch(p: &Pending, index: usize, before: Commit, after: Commit, probe: Option<Probed>) -> Option<Touch> {
+    let paths = p.paths.get(index).expect("member paths");
+    if let Some(diff) = &paths.comparison
+        && diff.before == before
+        && diff.after == after
+    {
+        Some(diff.touch)
+    } else if let Some(probe) = probe {
+        probe.touch
+    } else {
+        None
     }
 }
 
@@ -221,6 +280,15 @@ pub(super) fn answered(
             p.paths.get_mut(usize::from(*index)).expect("member paths").comparison =
                 Some(Comparison::new(before, after, answer));
             compare(d, env, owner, p, row, check, out);
+        }
+        Progress::Probing { member, commit } => {
+            let tree = check.trees.get_mut(commit).expect("pending root");
+            if tree.reading.take(answer).is_err() || Tip::from_root(&tree.reading).is_none() {
+                read_failed(d, row, &p, answer.as_ref().err().copied(), out);
+            } else {
+                check.progress = Progress::Comparing(*member);
+                compare(d, env, owner, p, row, check, out);
+            }
         }
         Progress::Reading(commit) => {
             let tree = check.trees.get_mut(commit).expect("pending tree");
@@ -304,18 +372,22 @@ enum Assessment {
 
 impl Check {
     /// At `root_only`, read the listing just to establish coverage.
-    fn read(&mut self, env: &Env<Limits>, commit: Commit, root_only: bool) -> Option<Assessment> {
+    fn read(&mut self, env: &Env<Limits>, commit: Commit, root_only: bool) -> Option<Read> {
         if !self.trees.contains_key(&commit) {
             let reading = Reading::new(commit, env.limits.client.answer_bytes);
             let read = reading.next().expect("new reader lists the root");
             self.trees.insert(commit, Tree { reading, judged: None }).expect("bounded prefix reads");
-            return Some(Assessment::Read { commit, read });
+            return Some(read);
         }
         let tree = self.trees.get(&commit).expect("tree is kept");
         if root_only || tree.reading.method_present() == Some(false) {
             return None;
         }
-        Some(Assessment::Read { commit, read: tree.reading.next()? })
+        tree.reading.next()
+    }
+
+    fn tip(&self, commit: Commit) -> Option<Tip> {
+        Tip::from_root(&self.trees.get(&commit)?.reading)
     }
 
     fn method(&self, commit: Commit) -> bool {
@@ -344,12 +416,12 @@ fn assess(
 ) -> Assessment {
     let Target { tree, tip, .. } = check.target;
     if let Some(read) = check.read(env, tree, true) {
-        return read;
+        return Assessment::Read { commit: tree, read };
     }
     let method = check.method(tree);
     let base_method = if !method && could_cover(&check.touches, false, true) && tree != tip {
         if let Some(read) = check.read(env, tip, true) {
-            return read;
+            return Assessment::Read { commit: tip, read };
         }
         check.method(tip)
     } else {
@@ -359,13 +431,13 @@ fn assess(
         return Assessment::Uncovered { method, base_method };
     }
     if let Some(read) = check.read(env, tree, false) {
-        return read;
+        return Assessment::Read { commit: tree, read };
     }
     if check.fault(d, repo, tree).is_none() {
         return Assessment::Judged(pass(&check.touches, method, base_method));
     }
     if let Some(read) = check.read(env, tip, false) {
-        return read;
+        return Assessment::Read { commit: tip, read };
     }
     if let Some(fault) = check.fault(d, repo, tip) {
         let words = inherited_words(tip, fault);
@@ -444,7 +516,7 @@ fn search(
         let mid = green.saturating_add(distance / 2);
         let prefix = suspects.get(mid.saturating_sub(1)).expect("interior suspect boundary").prefix;
         if let Some(read) = check.read(env, prefix, false) {
-            return read;
+            return Assessment::Read { commit: prefix, read };
         }
         if check.fault(d, repo, prefix).is_some() {
             red = mid;

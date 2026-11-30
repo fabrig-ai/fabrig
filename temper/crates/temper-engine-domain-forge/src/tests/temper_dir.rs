@@ -198,20 +198,20 @@ fn decision(requests: &[Request]) -> (Decision, Option<&ChangeEvidence>) {
     panic!("no decision: {requests:?}");
 }
 
-fn merged(requests: &[Request], base: Commit, expected: TemperDirEvidence) {
+fn merged(requests: &[Request], base: Commit, expected: TemperDirCheck) {
     let (effect, evidence) = decision(requests);
     assert_eq!(effect, Decision::Effect(Effect::Merge { head: HEAD, base }));
     let evidence = evidence.expect("merge evidence");
-    assert_eq!((evidence.head, evidence.base_tip, evidence.temper_dir), (Some(HEAD), base, expected));
+    assert_eq!((evidence.head, evidence.base_tip, evidence.temper_dir.check), (Some(HEAD), base, expected));
 }
 
 #[test]
 fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
     for (path, whole, expected) in [
-        (b"src/main.rs".as_slice(), true, TemperDirEvidence::Uncovered),
-        (b".temper/hooks/config.toml".as_slice(), true, TemperDirEvidence::Uncovered),
-        (b"src/main.rs".as_slice(), false, TemperDirEvidence::Passed { tree: HEAD }),
-        (WAYS, true, TemperDirEvidence::Passed { tree: HEAD }),
+        (b"src/main.rs".as_slice(), true, TemperDirCheck::Uncovered),
+        (b".temper/hooks/config.toml".as_slice(), true, TemperDirCheck::Uncovered),
+        (b"src/main.rs".as_slice(), false, TemperDirCheck::Passed { tree: HEAD }),
+        (WAYS, true, TemperDirCheck::Passed { tree: HEAD }),
     ] {
         let mut d = fixture(first(), Way::Queue, b"main");
         gather(&mut d, BASE, Status::Passed);
@@ -235,8 +235,41 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
     }
     let mut d = fixture(first(), Way::Queue, b"goal");
     let done = gather(&mut d, BASE, Status::Passed);
-    merged(&done, BASE, TemperDirEvidence::Uncovered);
+    merged(&done, BASE, TemperDirCheck::Uncovered);
     assert!(d.steps.is_empty(), "another branch doesn't need a comparison");
+}
+
+#[test]
+fn a_partial_comparison_waits_for_the_owner_with_temper_at_either_tip() {
+    for present in [HEAD, BASE] {
+        let mut d = fixture(first(), Way::Queue, b"main");
+        let mut signers = skein_lib::Set::with_capacity(1);
+        signers.insert((temper_revision::PROJECT, REPO.forge)).expect("test project has an owner");
+        d.take_temper_dir_owner_signers(signers);
+        gather(&mut d, BASE, Status::Passed);
+        for tip in [HEAD, BASE] {
+            if tip == present {
+                directory(&mut d, tip, b".temper", b"hooks", EntryKind::Directory);
+            } else {
+                file_read(&mut d, tip, b".temper", Err(Error::Missing));
+            }
+        }
+        let requests = compare(&mut d, BASE, b"src/main.rs", false);
+        let mut review = None;
+        for request in &requests {
+            if let Request::Reviewed { task: CHANGE, temper_dir: Some(owner), evidence } = request {
+                review = Some((*owner, evidence));
+            }
+            assert!(!matches!(request, Request::Call { op: Op::Read(Read::File { .. }), .. }));
+        }
+        let (owner, evidence) = review.expect("known presence and an incomplete comparison require mapped reviews");
+        assert_eq!(evidence.temper_dir, TemperDirEvidence { check: TemperDirCheck::Uncovered, sign_off: true });
+        let mut out = Queue::uncapped();
+        d.temper_dir_reviewed(&env(), owner, &[], &mut out);
+        let requests = collected(out);
+        assert!(matches!(decision(&requests).0, Decision::Wait { .. }));
+        assert!(d.temper_dir_owner_short(d.change(CHANGE).expect("fixture change")));
+    }
 }
 
 #[test]
@@ -247,7 +280,7 @@ fn temper_dir_waits_to_read_until_the_queue_update_and_invalidates_a_moved_base(
     let compared = compare(&mut d, BASE, WAYS, true);
     let (effect, evidence) = decision(&compared);
     assert_eq!(effect, Decision::Effect(Effect::Update { head: HEAD, base: BASE }));
-    assert_eq!(evidence.expect("update evidence").temper_dir, TemperDirEvidence::Pending);
+    assert_eq!(evidence.expect("update evidence").temper_dir.check, TemperDirCheck::Pending);
     assert!(d.steps.is_empty(), "the probe reads no method file before updating");
 
     let mut d = fixture(gating(), Way::Turn, b"main");
@@ -263,7 +296,7 @@ fn temper_dir_waits_to_read_until_the_queue_update_and_invalidates_a_moved_base(
     compare(&mut d, MOVED, WAYS, true);
     // The head stayed the same; a pass at the old base cannot authorize this merge.
     let approved = good_tree(&mut d);
-    merged(&approved, MOVED, TemperDirEvidence::Passed { tree: HEAD });
+    merged(&approved, MOVED, TemperDirCheck::Passed { tree: HEAD });
 }
 
 #[test]
@@ -530,7 +563,7 @@ fn queue_holds_an_inherited_fault_and_rejudges_after_release() {
     let (requests, _) = own.judge(true);
     let (choice, evidence) = decision(&requests);
     assert_eq!(choice, Decision::Effect(Effect::Merge { head: own.head, base: own.base }));
-    assert_eq!(evidence.unwrap().temper_dir, TemperDirEvidence::Passed { tree: own.head });
+    assert_eq!(evidence.unwrap().temper_dir.check, TemperDirCheck::Passed { tree: own.head });
     assert_eq!(own.d.change(CHANGE).unwrap().change.repairs, 0);
 }
 

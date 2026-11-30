@@ -22,7 +22,7 @@ pub struct Unread;
 pub struct Reading {
     head: Commit,
     answer_bytes: u32,
-    root_read: bool,
+    root_present: Option<bool>,
     pub(crate) root_cut: bool,
     pub(crate) entries: Map<Box<[u8]>, Kept>,
     asked: u32,
@@ -89,7 +89,7 @@ impl Reading {
         Self {
             head,
             answer_bytes,
-            root_read: false,
+            root_present: None,
             root_cut: false,
             entries: Map::with_capacity(entries),
             asked: 0,
@@ -238,13 +238,19 @@ impl Reading {
         Ok(())
     }
 
+    /// Whether the `.temper/` listing exists, or `None` before it is read.
+    #[must_use]
+    pub const fn root_present(&self) -> Option<bool> {
+        self.root_present
+    }
+
     /// Whether the root listing names the method, without reading its files.
     /// An unread or cut listing may not establish absence.
     #[must_use]
     pub fn method_present(&self) -> Option<bool> {
         if self.has_method() {
             Some(true)
-        } else if self.root_read && !self.root_cut {
+        } else if self.root_present.is_some() && !self.root_cut {
             Some(false)
         } else {
             None
@@ -293,7 +299,7 @@ impl Reading {
     }
 
     fn pending(&self) -> Option<(&[u8], Target)> {
-        if !self.root_read {
+        if self.root_present.is_none() {
             return Some((ROOT, Target::Directory));
         }
         for path in DIRECTORIES {
@@ -333,7 +339,7 @@ impl Reading {
         match target {
             Target::Directory => {
                 if path == ROOT {
-                    self.root_read = true;
+                    self.root_present = Some(false);
                     return;
                 }
             }
@@ -357,7 +363,7 @@ impl Reading {
             let _previous = self.entries.insert(path, kept).expect("listings fit the four forge answers");
         }
         if path == ROOT {
-            self.root_read = true;
+            self.root_present = Some(true);
             self.root_cut = cut;
         } else {
             let slot = self.entries.get_mut(path).expect("the directory was listed");

@@ -1,7 +1,8 @@
-//! The root maps forge reviews for the method check independently of landing rules.
+//! The root maps owners' reviews for `.temper/` independently of landing rules.
 use super::approval_identity::{forge_with_only_temper, post_approval_read, settle};
 use super::light_rules::{change_row, pushed_path_change_after_adoption};
 use super::*;
+use skein_forge::api::{Commit, Read};
 use temper_engine_domain_forge_change::{Repair, State};
 
 // Exercise sign-off on a method that passes the judgement (temper/docs/design/protocol/way-file.md, 2 and 9).
@@ -15,6 +16,10 @@ pub(super) const METHOD: &[(&[u8], &[u8])] = &[
 ];
 
 fn world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
+    world_with_files(mode, sign_off, &[])
+}
+
+fn world_with_files(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8], &[u8])]) -> World {
     let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, StoryLimits::default())
         .with_landing_deployment(Box::new([engine::LandingRule {
             sets: Box::new([]),
@@ -41,6 +46,10 @@ fn world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
             }
         });
     forge_with_only_temper(&mut world);
+    for (path, body) in files {
+        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, body, 1)
+            .expect("seed landing tip before adoption");
+    }
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     super::rules_by_path::seed_signers(&mut world);
     world.adopt();
@@ -235,33 +244,90 @@ fn a_first_faulty_method_is_repaired_before_landing() {
     world.close();
 }
 
-#[test]
-fn a_hooks_only_change_lands_without_a_method_comparison() {
-    const MERGE_STEPS: u32 = 200;
-    let (mut world, task, head, base) =
-        pushed_path_change_after_adoption(connected(), b"main", &[(b".temper/hooks/close", b"#!/bin/sh\n")], None);
-    for _ in 0..MERGE_STEPS {
-        world.tick();
-        if world.merges != 0 {
-            break;
-        }
-    }
-    assert_eq!(world.merges, 1);
-    let (head, base) = (translate::commit(head), translate::commit(base));
+const DELIVER: &[u8] = b".temper/hooks/deliver";
+const HOOK_EDIT: &[(&[u8], &[u8])] = &[(DELIVER, b"#!/bin/sh\nexit 0\n")];
+const SOURCE_EDIT: &[(&[u8], &[u8])] = &[(b"src/main.rs", b"new source\n")];
+
+fn hooks_world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
+    world_with_files(mode, sign_off, &[(DELIVER, b"#!/bin/sh\n")])
+}
+
+fn change_on_main(world: World, edits: &[(&[u8], &[u8])]) -> (World, u64, Commit, Commit) {
+    let (world, task, head, base) = pushed_path_change_after_adoption(world, b"main", edits, None);
+    (world, task, translate::commit(head), translate::commit(base))
+}
+
+fn assert_methodless_reads(world: &World, head: Commit, base: Commit, expected_comparisons: usize) {
     let reads = world.forge_reads.as_ref().expect("recorded forge reads");
-    for commit in [head, base] {
-        assert!(
-            reads.iter().any(|(_, read)| matches!(read,
-                skein_forge::api::Read::File { path, head, .. } if path.as_ref() == b".temper" && *head == commit
-            )),
-            "probe each exact tip"
-        );
+    let probes: Vec<_> = reads
+        .iter()
+        .filter_map(|(_, read)| match read {
+            Read::File { path, head: tip, .. } if path.as_ref() == b".temper" && [head, base].contains(tip) => {
+                Some(*tip)
+            }
+            _ => None,
+        })
+        .collect();
+    // The post-landing home read can also list a tip, so check the landing probe's first two reads.
+    assert!(probes.starts_with(&[head, base]), "probe both exact tips: {probes:?}");
+    let comparisons = reads.iter().filter(|(_, read)| *read == Read::Compare { before: base, after: head }).count();
+    assert_eq!(comparisons, expected_comparisons, "comparisons of the landing pair");
+    let judged: Vec<_> = reads
+        .iter()
+        .filter(|(_, read)| {
+            matches!(read, Read::File { path, head: tip, .. }
+            if path.starts_with(b".temper/") && [head, base].contains(tip))
+        })
+        .collect();
+    assert!(judged.is_empty(), "the landing check must not read below the listing: {judged:?}");
+}
+
+fn assert_landed(world: &World, task: u64) {
+    assert_eq!(world.merges, 1);
+    assert!(matches!(change_row(world, task).change.state, State::Landed { .. }));
+}
+
+#[test]
+fn hooks_land_without_comparison_where_sign_off_is_not_in_force() {
+    use forge_top::Mode::{Connected, Fake};
+    for (mode, sign_off) in [(Fake, None), (Connected, Some(false))] {
+        let (mut world, task, head, base) = change_on_main(hooks_world(mode, sign_off), HOOK_EDIT);
+        settle(&mut world);
+        assert_landed(&world, task);
+        assert_methodless_reads(&world, head, base, 0);
+        world.close();
     }
-    assert!(
-        !reads.iter().any(|(_, read)| matches!(read, skein_forge::api::Read::Compare { .. })),
-        "methodless change must not compare its head to its base: {reads:?}"
-    );
+}
+
+#[test]
+fn hooks_without_method_wait_for_an_owners_approval() {
+    let (mut world, task, head, base) = change_on_main(hooks_world(forge_top::Mode::Connected, None), HOOK_EDIT);
     settle(&mut world);
-    assert!(matches!(change_row(&world, task).change.state, State::Landed { .. }));
+    let row = change_row(&world, task);
+    assert!(matches!(row.change.state, State::Queued { .. }));
+    assert!(!row.change.owns_turn);
+    assert_eq!(world.merges, 0);
+    post_approval_read(&mut world, task, 7);
+    settle(&mut world);
+    assert_landed(&world, task);
+    assert_methodless_reads(&world, head, base, 1);
+    world.close();
+}
+
+#[test]
+fn a_source_change_with_hooks_compares_without_waiting() {
+    let (mut world, task, head, base) = change_on_main(hooks_world(forge_top::Mode::Connected, None), SOURCE_EDIT);
+    settle(&mut world);
+    assert_landed(&world, task);
+    assert_methodless_reads(&world, head, base, 1);
+    world.close();
+}
+
+#[test]
+fn a_source_change_without_temper_does_not_compare() {
+    let (mut world, task, head, base) = change_on_main(connected(), SOURCE_EDIT);
+    settle(&mut world);
+    assert_landed(&world, task);
+    assert_methodless_reads(&world, head, base, 0);
     world.close();
 }
