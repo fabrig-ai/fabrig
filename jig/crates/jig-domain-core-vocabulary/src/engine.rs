@@ -110,6 +110,7 @@ fn connector_class(up: &Up) -> Class {
             | parts::Up::Freed
             | parts::Up::Public { .. }
             | parts::Up::Marked { .. }
+            | parts::Up::Signers { .. }
             | parts::Up::Planned { .. }
             | parts::Up::Claim { .. }
             | parts::Up::Sized { .. }

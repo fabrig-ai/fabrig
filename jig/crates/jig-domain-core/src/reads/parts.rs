@@ -340,7 +340,7 @@ fn watch_page(
     mut page: Box<TaskPage>,
     making: Making,
 ) -> Queue<Output> {
-    let _marked = core.watch_part_marks.remove(&watcher);
+    let _marked = core.changed_watches.remove(&watcher);
     let binding = core.watch_binding_mut(watcher).expect("making watch");
     binding.parts = retry::Wait::None;
     let (party, sign_in) = (binding.party, binding.sign_in);

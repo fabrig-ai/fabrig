@@ -172,6 +172,8 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 if let Some((connector, subject, scope, party, window)) = application_subject(core, watcher)
                     && !watch_closed(core, watcher)
                 {
+                    let rosters = document_rosters(core, scope, party);
+                    let signers = super::signers::document(core, connector, &rosters);
                     out.push(Output::Port(Request::Ask(
                         contract::Connector(connector),
                         contract::Ask::Parts(contract::parts::Ask::Document {
@@ -180,7 +182,8 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                             subject,
                             party,
                             window,
-                            rosters: document_rosters(core, scope, party),
+                            rosters,
+                            signers,
                         }),
                     )));
                     continue;
@@ -516,7 +519,7 @@ fn named_subject(subject: Watched, party: u64) -> Subject {
     }
 }
 
-fn application_subject(
+pub(super) fn application_subject(
     core: &Core,
     watcher: Token,
 ) -> Option<(u16, Token, jig_domain_people::ApplicationScope, u64, Window)> {
@@ -557,7 +560,7 @@ fn withdraw_terminal(core: &mut Core, watcher: Token) {
     }
 }
 fn forget_watch(core: &mut Core, watcher: Token) {
-    let _marked = core.watch_part_marks.remove(&watcher);
+    let _marked = core.changed_watches.remove(&watcher);
     withdraw_terminal(core, watcher);
     let Some(crate::routing::flight::Flight::Watch { binding, .. }) =
         core.land_kind(watcher, crate::routing::flight::Kind::Watch)

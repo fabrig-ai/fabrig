@@ -360,6 +360,15 @@ impl Failure {
 /// A charter document section's priority (domain/engine/settings.md, 9).
 pub const DOCUMENT_PRIORITY: u16 = 5;
 
+/// Display identity of a person counted by a connector in a project's document.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Signer {
+    pub project: u32,
+    pub person: u64,
+    pub login: Box<[u8]>,
+    pub name: Box<[u8]>,
+}
+
 /// What the engine asks of a document and parts connector.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
@@ -372,6 +381,8 @@ pub enum Ask {
         window: Window,
         /// Project rosters the watcher belongs to, within the document's scope.
         rosters: Box<[crate::settings::Roster]>,
+        /// This connector's counted people in those projects, including former members.
+        signers: Box<[Signer]>,
     },
     /// Notification: drop the subject's binding; no answer.
     DropDocument { subject: Token },
@@ -429,6 +440,11 @@ pub enum Up {
     /// Unasked: the tasks whose parts changed.
     Marked {
         tasks: List<u64>,
+    },
+    /// Unasked: replace the people counted in this project, or clear them when empty. No answer.
+    Signers {
+        project: u32,
+        persons: Box<[u64]>,
     },
     Planned {
         task: u64,

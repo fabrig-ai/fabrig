@@ -199,7 +199,8 @@ pub struct Core {
     pub(crate) view_names: skein_lib::Slab<WatchedSubject>,
     pub(crate) changed_views: skein_lib::Set<skein_lib::Id<WatchedSubject>>,
     pub(crate) application_watches: reads::application_watch::TaskWatches,
-    pub(crate) watch_part_marks: skein_lib::Set<skein_lib::Token>,
+    pub(crate) changed_watches: skein_lib::Set<skein_lib::Token>,
+    pub(crate) document_signers: Map<(u16, u32), Box<[u64]>>,
     pub(crate) part_load_limit: Option<u32>,
     pub(crate) loads: loads::Loads,
     /// Retained dependency results held for preparation.
@@ -494,7 +495,10 @@ impl Core {
             view_names: skein_lib::Slab::with_capacity(limits.views.watchers),
             changed_views: skein_lib::Set::with_capacity(limits.views.watchers),
             application_watches: reads::application_watch::TaskWatches::new(limits.tasks.tasks),
-            watch_part_marks: skein_lib::Set::with_capacity(limits.views.watchers),
+            changed_watches: skein_lib::Set::with_capacity(limits.views.watchers),
+            document_signers: Map::with_capacity(
+                limits.connectors.checked_mul(limits.authority.projects).expect("bounded connector project pairs"),
+            ),
             part_load_limit: None,
             loads: loads::Loads::new(limits.load_slots.saturating_add(2), limits.load_slots, limits.tasks.tasks),
             part_kinds: config.parts,

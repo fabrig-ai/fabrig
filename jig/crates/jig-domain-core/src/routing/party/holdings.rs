@@ -350,6 +350,7 @@ pub(crate) fn roles_route(
     core.touch_deployment();
     // Mark the old holders, including any removed below. The saved roster marks the new holders.
     core.touch_project_parties(project);
+    crate::routing::view::signers::roster_changed(core, project);
     let original = core.people_request(request).expect("party route");
     let mut applied = Queue::uncapped();
     crate::routing::step::step_people(

@@ -215,6 +215,10 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 view::part_marks::records(core, source, &tasks);
                 stopping::empty()
             }
+            parts::Up::Signers { project, persons } => {
+                view::signers::replace(core, source, project, persons, env.limits.people.holdings);
+                stopping::empty()
+            }
         },
         Up::Procedures(up) => match up {
             procedures::Up::Seed { .. } | procedures::Up::SeedPerson { .. } => {

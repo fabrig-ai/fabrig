@@ -3,6 +3,7 @@
 mod account_holds;
 mod entry_numbers;
 mod party_facts;
+mod signers;
 mod task_operations;
 
 use super::*;

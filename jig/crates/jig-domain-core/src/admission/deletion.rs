@@ -97,6 +97,9 @@ fn hide(core: &mut Core, project: u32) {
     }
     core.projects = projects;
     drop(core.names.remove(&project));
+    for &connector in &core.connectors {
+        drop(core.document_signers.remove(&(connector, project)));
+    }
 }
 
 fn keep(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u32, step: Option<people::DeletionStep>) {
