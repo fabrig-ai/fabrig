@@ -1843,6 +1843,12 @@ impl Domain {
         Some(row.for_project(project)?.role)
     }
 
+    /// Whether any repository tag can resolve to an adoption.
+    #[must_use]
+    pub fn has_adopted_repositories(&self) -> bool {
+        !self.repositories.is_empty()
+    }
+
     /// Resolve a deployment-wide saved repository tag within its project.
     #[must_use]
     pub fn repository_tag(&self, project: u32, tag: u64) -> Option<Repository> {

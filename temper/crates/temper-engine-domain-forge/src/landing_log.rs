@@ -99,10 +99,8 @@ pub(crate) fn landed(
             contains |= prior.task == task;
         }
         if !contains && landing.changes.len() < skein_lib::usize_of(limits.landing_members) {
-            let mut members = List::with_capacity(limits.landing_members);
-            for prior in &landing.changes {
-                members.push(prior.clone()).expect("retained members");
-            }
+            let mut members = List::from_boxed(core::mem::replace(&mut landing.changes, Box::new([])));
+            members.raise(limits.landing_members);
             members.push(logged.clone()).expect("member room checked");
             landing.changes = members.into_boxed();
             changed = true;
@@ -111,10 +109,8 @@ pub(crate) fn landed(
     }
     if !found {
         let count = limits.landings_kept.checked_add(limits.landings_pending).expect("checked landing count");
-        let mut landings = List::with_capacity(count.checked_add(1).expect("one new landing"));
-        for prior in &row.landings {
-            landings.push(prior.clone()).expect("retained ring");
-        }
+        let mut landings = List::from_boxed(core::mem::replace(&mut row.landings, Box::new([])));
+        landings.raise(count.checked_add(1).expect("one new landing"));
         landings
             .push(LoggedLanding { commit, branch, at: now, changes: Box::new([logged]), tiers: tiers.into_boxed() })
             .expect("ring room");
@@ -211,12 +207,12 @@ fn retain(row: &mut LandingLog, limits: &crate::Limits) {
         return;
     }
     let mut kept = List::with_capacity(limits.landings_kept.checked_add(limits.landings_pending).expect("checked log"));
-    for landing in &row.landings {
-        let drop = if pending(landing) { &mut pending_drop } else { &mut judged_drop };
+    for landing in core::mem::replace(&mut row.landings, Box::new([])) {
+        let drop = if pending(&landing) { &mut pending_drop } else { &mut judged_drop };
         if *drop > 0 {
             *drop = drop.checked_sub(1).expect("positive drop count");
         } else {
-            kept.push(landing.clone()).expect("bounded retained log");
+            kept.push(landing).expect("bounded retained log");
         }
     }
     row.landings = kept.into_boxed();

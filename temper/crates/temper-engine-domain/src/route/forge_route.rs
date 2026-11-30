@@ -739,6 +739,9 @@ pub(crate) fn project_goal(
 
 /// Move live changes that follow their goal, independently of its issue projection (domain/forge/queues.md).
 fn goal_priorities(domain: &mut Domain, feed: &jig_domain_core::ProjectionFeed) {
+    if domain.forge.changes().next().is_none() {
+        return;
+    }
     let priority = i32::try_from(feed.goal.priority).unwrap_or(i32::MAX);
     for task in &feed.plan {
         let Some(row) = domain.forge.change(task.number) else { continue };
@@ -806,7 +809,7 @@ fn projection_failed(domain: &mut Domain, goal: u64, closing: bool) {
 
 // Translate the plan's forge procedure parameters before those tasks activate.
 fn goal_topics(domain: &mut Domain, env: &Env<Limits>, feed: &jig_domain_core::ProjectionFeed) {
-    if feed.closing {
+    if feed.closing || !domain.forge.has_adopted_repositories() {
         return;
     }
     for child in &feed.plan {
