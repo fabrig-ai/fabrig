@@ -1987,6 +1987,7 @@ dependencies = [
  "skein-oauth",
  "skein-oauth-accounts",
  "skein-tls",
+ "skein-tls-kit",
 ]
 
 [[package]]

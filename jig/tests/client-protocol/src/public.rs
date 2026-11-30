@@ -17,9 +17,6 @@ use skein_lib::{
 use skein_shell::{Delegate, Host};
 use skein_world::{Memory, Referee};
 
-#[path = "../../../testing/jig-client-protocol-kit/src/native/config.rs"]
-mod config;
-
 pub const TITLE: &[u8] = b"Visible HTTP goal";
 
 struct Service(jig_test_service::Service);
@@ -328,7 +325,7 @@ fn document() -> Vec<u8> {
         index.lines,
         index.depth
     );
-    let mut document = config::document();
+    let mut document = native::engine_document();
     let start = skein_lib::bytes::find(&document, b"\"tasks.result_bytes\"").expect("native overrides");
     document.splice(start..start, extra.bytes());
     document
