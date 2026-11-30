@@ -6,6 +6,16 @@
   ports' inputs alone, the start from the store's open, and calling no
   entrance of the core's. [in flight: change 26211]
   4: jig's other kits and worlds the same. [in flight: change 26212]
+  4: the tests' access, `test_access`'s `core_mut` and `step_core`,
+  behind the `test-access` gate, every kit's and world's exclusive use
+  of the core through it, and `jig-boundary` refusing a production
+  manifest that enables it. [in flight: change 26265]
+- **Design departs:** 4: the tests' access is exclusive, where
+  `temper/docs/design/draft/jig-domain-api.md`, 4.5 has worlds read
+  and set up the engine as its peers do. Why: about 350 set-ups and
+  the fleet's host commands have no port yet; their move is a later
+  pass (`engine/vocabulary.md`, 3). Decided by goal 19175's requester,
+  2026-11-30.
 
 Section 5's keyed durable-row evidence and exhaustive forked cuts are
 present. Section 9's seven store sweeps run in fuzzy, sharing their

@@ -3,12 +3,16 @@
 2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
 - **Not yet:**
-  2.1: `finish`, `seal`, `advance` and `reclaim`, `reclaim` discarding
-  the children's unread facts; `ops`'s root and the test root ending
-  their decisions, making the owed decision and reclaiming by them.
-  [in flight: change 26201]
+  2.1: `finish`, `seal`, `advance` and `reclaim`; `ops`'s root and the
+  test root ending their decisions, making the owed decision and
+  reclaiming by them. [in flight: change 26201]
   2.1: temper's root on the same functions, its header reaching the
   journal as `seal`'s write. [in flight: change 26203]
+  2.1: the owed decision as the engine's `Timer::Advance` through `due`
+  and `fire`, `advance` gone. [in flight: change 26264]
+  2.3: `ops`'s root and the test root reading nothing of the core: a
+  connector's read admitted, a stale attempt dropped and a charter's
+  room judged without it. [in flight: change 26258]
   2.3, 2.6: the core world and its kits giving the engine its ports'
   inputs alone, the start from the store's open. [in flight: change 26211]
   2.3, 2.6: jig's other kits and worlds, and `ops`'s root's tests, the
@@ -16,8 +20,9 @@
   2.3, 2.6: temper's tests the same. [in flight: change 26213]
   2.2, 2.3: the core's routes making the engine's outputs themselves,
   host work translated at its place once the outputs are final; the
-  core's own `Request`, `Ask`, `Held` and `Now` gone, and its own event,
-  step, fire and entrances private. [in flight: change 26217]
+  core's own `Request`, `Ask`, `Held` and `Now` gone, its own event,
+  step, fire and entrances private, and `Engine::core_mut` gone.
+  [in flight: change 26217]
   2.1, 2.2: `In` and `Out` named `Event` and `Request`, the core's
   crate root re-exporting the engine's functions and enums.
   [in flight: change 26219]

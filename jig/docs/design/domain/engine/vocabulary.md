@@ -209,7 +209,8 @@ what the engine hears and asks for; what the core decides with inside is its own
   routes what it appends (connectors' projections answer, and write), and calls it again; only
   after the last does it know what the decision wrote, which `seal` needs.
 - **`reclaim(engine)`** at the iteration's reclaim point (`skein/docs/foundation/programming-model.md`,
-  2 and 5.2) frees the children's retired slots and discards their unread facts.
+  2 and 5.2) frees the children's retired slots. Their unread facts stay: only tests read or
+  discard them.
 - **`due(engine, now, wall, admit)` and `next_deadline(engine, now, wall, admit)`** keep today's
   timers, clocks and admission: `now` is the engine's clock and `wall` the wall's, since a
   sign-in expires on the wall. `Admit::All` admits every timer, as the core's `due` and
