@@ -3,14 +3,6 @@
 2026-11-30. Where the tree's code lags or departs from [goal.md](goal.md).
 
 
-- **Not yet:** 2, *The goal's words*, and 3, *The goal's words*: the page reads
-  a goal's last `Draft:` and `Chat:` lines by its own code, and Start goal
-  writes them after the words [in flight: change 25249].
-- **Not yet:** 3, *A form*, the foot, *Start*, *The goal's words*, *Its ends*,
-  *Where it opens* and *From a landed draft*: Start goal has no request, needs
-  a draft, gives every proposal the reason "Started from its draft", refuses no
-  typed provenance line, and Goals' link reads "Start one from a draft" [in
-  flight: change 25267].
 - **Not yet:** 3, *From a landed draft*: no landed draft opens the sheet,
   and no `started` is sent [in flight: change 664].
 - **Departs:** 3: a party whose `me` gives the project no creating bound still

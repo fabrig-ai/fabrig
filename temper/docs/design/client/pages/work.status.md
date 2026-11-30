@@ -4,9 +4,6 @@
 
 
 
-- **Not yet:** 1, *Goals*, *Its intro* and *Its filters*: the lede says "A
-  goal turns a draft into landed work", and the link reads "Start one from a
-  draft" [in flight: change 25267].
 - **Not yet:** 1, *Work*: a landing is marked the main one by the forge's
   default branch rather than the repository's landing branch [in flight:
   change 8087].
