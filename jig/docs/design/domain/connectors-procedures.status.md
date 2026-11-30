@@ -8,4 +8,4 @@
   bound and no `room` record in the task's waits.
 - **Not yet:** 1.3: every effect of a step within its one decision.
   1.7: a procedure told to drain.
-- **Not yet:** 1.3: a step as an envelope around its operations: `ProcedureStep` keeps a list per kind (`batch`, `amendments`, `cancels`, `messages`, `proposals`), a notice is a `StepMessage` naming its question, no step is checked against authority's table, and a refusal is a `StepRefusal`; temper's root sends its forge's steps as the pass-through's `Event::ProcedureStep`.
+- **Not yet:** 1.3: a step as an envelope around its operations: `ProcedureStep` keeps a list per kind (`batch`, `amendments`, `cancels`, `messages`, `proposals`), a notice is a `StepMessage` naming its question, no step is checked against authority's table, and a refusal is a `StepRefusal`; temper's root sends its forge's steps as the pass-through's `Event::ProcedureStep` [in flight: change 25036].

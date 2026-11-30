@@ -2,7 +2,7 @@
 
 2026-11-30. Where the tree's code lags or departs from [operations.md](operations.md).
 
-- **Not yet:** 1, 3 and 5: a procedure as an actor: authority's table has no procedure's row, and a procedure's step is no act, refused in its own `StepRefusal`.
+- **Not yet:** 1, 3 and 5: a procedure as an actor: authority's table has no procedure's row, and a procedure's step is no act, refused in its own `StepRefusal` [in flight: change 25036].
 - **Design departs:** 1: a procedure's step holds its notices in its envelope beside its operations, where `temper/docs/design/draft/jig-domain-api.md`, 7.4 lists the envelope as its words, the dependencies it started from, its operations and its end. Why: a notice spends the room its task's question kept and goes to that answer's sender alone, which no other actor's message does (section 7). Decided by the goal's designer, 2026-11-30.
 - **Design departs:** 1: an act has a scope beside its actor and operations, where `temper/docs/design/draft/jig-domain-api.md`, 7.1 gives an act its actor and operations alone. Why: a party's role is per project and the people child never sees a task, so a party's act must say its project, which a run's call can't; one scope per act keeps the operations one (section 7). Decided by the goal's designer, 2026-11-29.
 - **Design departs:** 1: an act's numbers are today's (a task's, an attempt's, a sign-in's, a step's), and a run's actor names its call alone, where the draft's 7.1 types them as skein-lib's `Id` and names a run's task and attempt beside its call. Why: `Id` is a slab's handle, which can't hold a number the store keeps, and a call's name holds its task and attempt (section 7). Decided by the goal's designer, 2026-11-29.
