@@ -729,7 +729,7 @@ fn reply_counts_and_source_cut_survive_both_inbox_documents() {
             }))
         } else {
             contract::Delivery::Inbox(Box::new({
-                let counts = contract::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0 };
+                let counts = contract::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0, words: 0 };
                 crate::tests::documents::inbox(
                     entries,
                     counts

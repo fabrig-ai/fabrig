@@ -288,7 +288,7 @@ fn me() -> w::Owned {
         charters: skein_lib::List::with_capacity(0),
         party: w::MeParty { number: 17, kind: w::PartyKind::Person, login: text(), name: text() },
         projects: Box::new([]),
-        needs: w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         updates: w::Count { value: 0, limited: false },
         results_seen: 0,

@@ -55,6 +55,8 @@ pub enum SeenThrough {
     Results { through: u64 },
     /// One conversation seen through this position.
     Conversation { task: u64, through: u64 },
+    /// Words seen at one task, through this message number.
+    Words { task: u64, through: u64 },
 }
 
 /// A party and its project role.

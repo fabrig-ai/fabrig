@@ -141,6 +141,7 @@ mod fuzzy {
     mod settings;
     mod stories;
     mod watches;
+    mod words;
     mod workload;
 }
 

@@ -71,6 +71,7 @@ pub(super) fn encode_page(page: &c::WaitPage, call: &Call, out: &mut Encoder, bu
 
 pub(super) fn entry_kind(value: c::WaitedFor) -> &'static [u8] {
     match value {
+        c::WaitedFor::Words => b"words",
         c::WaitedFor::Question => b"question",
         c::WaitedFor::Proposal => b"proposal",
         c::WaitedFor::Escalation => b"escalation",

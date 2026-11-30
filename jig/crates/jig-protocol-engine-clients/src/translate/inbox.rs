@@ -49,6 +49,7 @@ fn row(
 }
 fn card(value: &d::Card, models: &[crate::Model], limits: &w::Limits) -> Result<w::Card, w::Problem> {
     Ok(match value {
+        d::Card::Words(value) => w::Card::Words(Box::new(objects::words(value))),
         d::Card::Question(value) => w::Card::Question(Box::new(objects::question(models, value, limits)?)),
         d::Card::Proposal(value) => w::Card::Proposal(Box::new(objects::proposal(models, value, limits)?)),
         d::Card::Escalation(value) => w::Card::Escalation(Box::new(objects::escalation(value, models, limits)?)),

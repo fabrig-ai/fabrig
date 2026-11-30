@@ -314,6 +314,17 @@ pub(in crate::codec) fn wire_failure_class(value: &c::FailureClass) -> w::Failur
     }
 }
 
+pub(in crate::codec) fn wire_words(value: &c::Words) -> w::Words {
+    w::Words {
+        task: value.task,
+        message: value.message,
+        addressed: value.addressed,
+        from: wire_requester(&value.from),
+        at: value.at.as_nanos(),
+        words: wire_document_text(&value.words),
+    }
+}
+
 pub(in crate::codec) fn wire_question(value: &c::Question, limits: &w::Limits) -> Result<w::Question, w::Problem> {
     Ok(w::Question {
         task: facts::chip(&value.task, limits)?,
@@ -336,6 +347,7 @@ pub(in crate::codec) fn wire_needs(value: &c::Needs) -> w::Needs {
         proposals: value.proposals,
         escalations: value.escalations,
         person_tasks: value.person_tasks,
+        words: value.words,
     }
 }
 

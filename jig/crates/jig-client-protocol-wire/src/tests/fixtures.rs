@@ -279,7 +279,7 @@ pub fn frame_party(limits: &Limits) -> MeParty {
 }
 
 pub fn needs() -> Needs {
-    Needs { questions: u32::MAX, proposals: u32::MAX, escalations: u32::MAX, person_tasks: u32::MAX }
+    Needs { questions: u32::MAX, proposals: u32::MAX, escalations: u32::MAX, person_tasks: u32::MAX, words: u32::MAX }
 }
 
 pub fn count() -> Count {

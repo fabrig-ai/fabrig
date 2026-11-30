@@ -34,7 +34,7 @@ fn cards(world: &mut World<Test, Scripted>) -> TaskLine {
         panic!("held fixture is a task")
     };
     let mut frame = super::frame(7);
-    frame.needs = Needs { questions: 1, proposals: 1, escalations: 1, person_tasks: 1 };
+    frame.needs = Needs { questions: 1, proposals: 1, escalations: 1, person_tasks: 1, words: 0 };
     frame.needs_total = 4;
     frame.updates.value = 2;
     world.front().engine.act(Time::ZERO, Wall::EPOCH, Change::Me(frame)).expect("golden frame fits");

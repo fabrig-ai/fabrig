@@ -347,7 +347,7 @@ fn absent_groups_have_no_empty_lists() {
                 up: jig_client::Up::Watched {
                     watch: watch.expect("inbox watch"),
                     event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new({
-                        let counts = c::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0 };
+                        let counts = c::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0, words: 0 };
                         crate::tests::documents::inbox(
                             skein_lib::List::with_capacity(0),
                             counts
@@ -430,7 +430,7 @@ fn an_update_omits_its_project_metadata_before_its_title_arrives() {
                 up: jig_client::Up::Watched {
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new({
-                        let counts = c::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0 };
+                        let counts = c::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0, words: 0 };
                         crate::tests::documents::inbox(
                             entries,
                             counts
@@ -476,7 +476,7 @@ fn updates_do_not_repeat_the_playground_project() {
                 up: jig_client::Up::Watched {
                     watch: watch.expect("inbox watch"),
                     event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new({
-                        let counts = c::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0 };
+                        let counts = c::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0, words: 0 };
                         crate::tests::documents::inbox(
                             entries,
                             counts

@@ -247,6 +247,17 @@ impl Core {
     pub fn waiting_entries(&self, limits: &Limits, row: &tasks::TaskRecord) -> Box<[people::Entry]> {
         let capacity = waiting_capacity(limits).expect("validated task inbox projection bound");
         let mut entries = List::with_capacity(capacity);
+        for word in &row.inbox {
+            if let Some(address) = tasks::words_address(row, word) {
+                add(
+                    &mut entries,
+                    row,
+                    person_whom(row.project, address),
+                    people::EntryKind::Words { message: word.number },
+                    word.at,
+                );
+            }
+        }
         match &row.phase {
             tasks::Phase::Ended(_) | tasks::Phase::Closing(_) => return entries.into_boxed(),
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
@@ -396,6 +407,11 @@ impl Core {
         }
         entries.into_boxed()
     }
+}
+
+pub(crate) fn words_for(core: &Core, person: u64, row: &tasks::TaskRecord, address: tasks::PersonAddress) -> bool {
+    let Some(role) = core.people.role(person, row.project) else { return false };
+    core.open_project(row.project) && crate::admission::person_task::address_matches(address, person, Some(role))
 }
 
 pub(crate) fn person_whom(project: u32, address: tasks::PersonAddress) -> people::Whom {

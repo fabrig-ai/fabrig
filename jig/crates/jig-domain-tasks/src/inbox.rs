@@ -816,6 +816,41 @@ pub(crate) fn take(task: &mut crate::TaskRecord, read: Option<u64>, outstanding:
     }
 }
 
+/// The reader of a words message held in the live inbox, if it is a person's.
+#[must_use]
+pub fn words_address(task: &crate::TaskRecord, word: &Word) -> Option<crate::PersonAddress> {
+    if word.kind != MessageKind::Words {
+        return None;
+    }
+    if let Phase::Ended(_) = task.phase {
+        return None;
+    }
+    if let crate::Executor::Person(address) = task.executor {
+        return Some(match task.taken_by {
+            Some(person) => crate::PersonAddress::Person(person),
+            None => address,
+        });
+    }
+    if let Some(crate::Passed { requester: true, .. }) = word.passed
+        && let Party::Person(person) = task.requester
+    {
+        return Some(crate::PersonAddress::Person(person));
+    }
+    None
+}
+
+pub(crate) fn take_words(domain: &mut Domain, env: &Env<Limits>, number: u64, through: u64, out: &mut Queue<Request>) {
+    let task = &mut task_mut(domain, number).expect("admitted words task still live").record;
+    let mut kept = List::with_capacity(u32::try_from(task.inbox.len()).expect("bounded inbox count"));
+    for word in core::mem::replace(&mut task.inbox, Box::new([])) {
+        if word.number > through || words_address(task, &word).is_none() {
+            kept.push(word).expect("retained subset fits");
+        }
+    }
+    task.inbox = kept.into_boxed();
+    publish(domain, env, number, out);
+}
+
 pub(crate) fn fence_takes(number: u64, read: u64, outstanding: Option<&[u64]>, refused: &[u64]) -> bool {
     if number > read || refused.contains(&number) {
         return false;

@@ -17,9 +17,14 @@ pub enum InboxPhrase {
     Result,
     Project,
     Activity,
+    Words,
+    FromTask,
+    FromPerson,
+    FromDeployment,
+    AddressedTo,
     GoalContextPending,
 }
-pub const ALL: [InboxPhrase; 10] = [
+pub const ALL: [InboxPhrase; 15] = [
     InboxPhrase::Question,
     InboxPhrase::TaskProposal,
     InboxPhrase::PartyProposal,
@@ -29,6 +34,11 @@ pub const ALL: [InboxPhrase; 10] = [
     InboxPhrase::Result,
     InboxPhrase::Project,
     InboxPhrase::Activity,
+    InboxPhrase::Words,
+    InboxPhrase::FromTask,
+    InboxPhrase::FromPerson,
+    InboxPhrase::FromDeployment,
+    InboxPhrase::AddressedTo,
     InboxPhrase::GoalContextPending,
 ];
 impl InboxPhrase {
@@ -46,19 +56,39 @@ impl InboxPhrase {
                 Self::Result => 8206,
                 Self::Project => 8207,
                 Self::Activity => 8208,
+                Self::Words => 8210,
+                Self::FromTask => 8211,
+                Self::FromPerson => 8212,
+                Self::FromDeployment => 8213,
+                Self::AddressedTo => 8214,
                 Self::GoalContextPending => 8209,
             },
         }
     }
     fn holes(self) -> u32 {
         match self {
-            Self::Question | Self::Escalation | Self::Reply | Self::Result | Self::Project | Self::Activity => 1,
+            Self::Words
+            | Self::FromTask
+            | Self::FromPerson
+            | Self::FromDeployment
+            | Self::AddressedTo
+            | Self::Question
+            | Self::Escalation
+            | Self::Reply
+            | Self::Result
+            | Self::Project
+            | Self::Activity => 1,
             Self::TaskProposal | Self::PartyProposal => 2,
             Self::PersonTask | Self::GoalContextPending => 0,
         }
     }
     fn label(self) -> &'static [u8] {
         match self {
+            Self::Words => b"Words message: ",
+            Self::FromTask => b"From task: ",
+            Self::FromPerson => b"From person: ",
+            Self::FromDeployment => b"From deployment project: ",
+            Self::AddressedTo => b"Addressed to task: ",
             Self::Question => b"Question message: ",
             Self::TaskProposal => b"Task proposer: ",
             Self::PartyProposal => b"Party proposer: ",
@@ -74,7 +104,7 @@ impl InboxPhrase {
 }
 #[must_use]
 pub fn shapes() -> Box<[PhraseShape]> {
-    let mut values = List::with_capacity(10);
+    let mut values = List::with_capacity(15);
     for phrase in ALL {
         let mut holes = List::with_capacity(phrase.holes());
         for _ in 0..phrase.holes() {
@@ -88,7 +118,7 @@ pub fn shapes() -> Box<[PhraseShape]> {
 }
 #[must_use]
 pub fn language() -> Language {
-    let mut values = List::with_capacity(10);
+    let mut values = List::with_capacity(15);
     for phrase in ALL {
         let mut segments = List::with_capacity(
             phrase.holes().checked_mul(2).expect("closed holes fit").checked_add(1).expect("closed label fits"),

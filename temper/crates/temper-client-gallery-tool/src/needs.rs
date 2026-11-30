@@ -111,6 +111,7 @@ pub fn domain(name: &str) -> Domain {
         proposals: u32::from(name == "needs-proposal"),
         escalations: u32::from(list(name) || name == "needs-held" || name == "needs-funds"),
         person_tasks: 0,
+        words: 0,
     };
     let prototype = source
         .pages()

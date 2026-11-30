@@ -97,6 +97,7 @@ mod hold_words;
 pub use hold_words::{HOLD_WORDS, HoldWords, hold_words};
 mod holds;
 mod inbox;
+pub use inbox::words_address;
 mod words;
 pub use words::directing_words;
 mod deferrals;

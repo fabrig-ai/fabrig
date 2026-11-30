@@ -106,6 +106,7 @@ fn expected(object: ObjectKey, words: &[u8], project: u32) -> c::Ask {
         | ObjectKey::Proposal(_)
         | ObjectKey::Escalation(_)
         | ObjectKey::Result(_)
+        | ObjectKey::Words { .. }
         | ObjectKey::Note { .. } => panic!("answer fixture"),
     };
     c::Ask::Answer { project, on }

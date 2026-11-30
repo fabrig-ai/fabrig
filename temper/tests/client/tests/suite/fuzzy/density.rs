@@ -1111,7 +1111,7 @@ fn frame(projects: u32) -> c::Me {
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
         party: c::MeParty { number: 1, kind: c::PartyKind::Person, login: text(b"person"), name: text(b"Person") },
         projects: List::from_boxed(projects.into_boxed_slice()),
-        needs: c::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: c::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         updates: c::Count { value: 0, limited: false },
         results_seen: 0,

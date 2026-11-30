@@ -48,6 +48,9 @@ pub(in crate::codec) fn wire_object_key(value: &c::ObjectKey) -> w::ObjectKey {
             w::ObjectKey::Proposal(w::ObjectKeyProposal { value: wire_proposal_key(value) })
         }
         c::ObjectKey::Escalation(value) => w::ObjectKey::Escalation(w::ObjectKeyEscalation { value: *(value) }),
+        c::ObjectKey::Words { task, message } => {
+            w::ObjectKey::Words(w::ObjectKeyWords { task: *task, message: *message })
+        }
         c::ObjectKey::Question { task, message } => {
             w::ObjectKey::Question(w::ObjectKeyQuestion { task: *(task), message: *(message) })
         }

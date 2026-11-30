@@ -19,7 +19,8 @@ pub fn index_key(scope: &Scope, party: u64, cursor: documents::Cursor, activity:
         documents::InboxObject::Proposal { proposer: Proposer::Party(proposer), number } if proposer == party => {
             tasks::UpdateObject::Proposal { proposal: tasks::Newest::of(number) }
         }
-        documents::InboxObject::Question { .. }
+        documents::InboxObject::Words { .. }
+        | documents::InboxObject::Question { .. }
         | documents::InboxObject::Proposal { .. }
         | documents::InboxObject::Escalation { .. }
         | documents::InboxObject::PersonTask => return None,
@@ -38,18 +39,22 @@ pub fn inbox_position(party: u64, group: Group, cursor: documents::Cursor, activ
         documents::Cursor::Inbox { task, object, at } => {
             let key = match group {
                 Group::Updates | Group::Results | Group::Replies => return None,
-                Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks => {
-                    match object {
-                        documents::InboxObject::Proposal { proposer: Proposer::Party(_), number } => {
-                            Key::Tasks(tasks::Key::PersonProposal(number))
-                        }
-                        documents::InboxObject::Question { .. }
-                        | documents::InboxObject::Proposal { proposer: Proposer::Task(_), .. }
-                        | documents::InboxObject::Escalation { .. }
-                        | documents::InboxObject::PersonTask => Key::Tasks(tasks::Key::Live(task)),
-                        documents::InboxObject::Result { .. } | documents::InboxObject::Reply { .. } => return None,
+                Group::Needs
+                | Group::Proposals
+                | Group::Escalations
+                | Group::Questions
+                | Group::PersonTasks
+                | Group::Words => match object {
+                    documents::InboxObject::Proposal { proposer: Proposer::Party(_), number } => {
+                        Key::Tasks(tasks::Key::PersonProposal(number))
                     }
-                }
+                    documents::InboxObject::Words { .. }
+                    | documents::InboxObject::Question { .. }
+                    | documents::InboxObject::Proposal { proposer: Proposer::Task(_), .. }
+                    | documents::InboxObject::Escalation { .. }
+                    | documents::InboxObject::PersonTask => Key::Tasks(tasks::Key::Live(task)),
+                    documents::InboxObject::Result { .. } | documents::InboxObject::Reply { .. } => return None,
+                },
             };
             Some(Position::Inbox { at, task, object, key })
         }

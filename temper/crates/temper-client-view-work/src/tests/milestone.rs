@@ -209,6 +209,11 @@ impl Harness {
                                 cut: false,
                             })))
                         }
+                        c::Read::Words { task, message } => self
+                            .cards
+                            .iter()
+                            .find(|(object, _)| *object == (c::ObjectKey::Words { task, message }))
+                            .map(|(_, value)| value.clone()),
                         c::Read::Question { task, message } => self
                             .cards
                             .iter()

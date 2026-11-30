@@ -634,6 +634,7 @@ pub(in crate::tests) fn reread(domain: &mut Fixture, body: Body, what: Read) {
 
         Body::PersonTask(document) => ReadValue::PersonTask(document),
         Body::Proposal(_)
+        | Body::Words(_)
         | Body::Question(_)
         | Body::Result(_)
         | Body::Ended(_)

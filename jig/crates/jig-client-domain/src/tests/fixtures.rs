@@ -309,7 +309,7 @@ pub(crate) fn me(party: u64, retention: Duration) -> Up {
                 name: contract::DocumentText::complete(text()),
             },
             projects: List::with_capacity(0),
-            needs: contract::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+            needs: contract::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
             needs_total: 0,
             updates: contract::Count { value: 0, limited: false },
             results_seen: 0,

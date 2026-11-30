@@ -796,6 +796,7 @@ pub fn step_with_charters(
                 out,
             );
         }
+        Event::TakeWords { task, through } => crate::inbox::take_words(domain, env, task, through, out),
         Event::TakePerson { reply_to, task, person } => {
             crate::person::take(domain, env, reply_to, task, person, out);
         }

@@ -140,15 +140,17 @@ fn line(root: &Domain, need: f::Need<'_>, w: &Words) -> Option<Line> {
                 match asked.kind {
                     ask::Kind::Question => recommended(&asked),
                     ask::Kind::Held | ask::Kind::Funds { .. } if can_release(card) => First::Release,
-                    ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::Proposal | ask::Kind::PersonTask => {
-                        First::Answer
-                    }
+                    ask::Kind::Words
+                    | ask::Kind::Held
+                    | ask::Kind::Funds { .. }
+                    | ask::Kind::Proposal
+                    | ask::Kind::PersonTask => First::Answer,
                 }
             };
             let text = match asked.kind {
                 ask::Kind::Held | ask::Kind::Funds { .. } => ask::question(&asked, w).unwrap_or(asked.short),
                 ask::Kind::PersonTask => crate::common::chat::row_title(&asked.title),
-                ask::Kind::Question | ask::Kind::Proposal => asked.short,
+                ask::Kind::Words | ask::Kind::Question | ask::Kind::Proposal => asked.short,
             };
             let since = match root.pages().needs().findings().group(need) {
                 Some(group) => Some(group.oldest()),

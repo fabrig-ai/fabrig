@@ -913,7 +913,8 @@ fn inbox_context_keeps_all_six_raw_objects_groups_counts_and_full_width_identiti
                 assert_eq!(position, u64::MAX);
                 &[u64::MAX]
             }
-            InboxObject::Question { .. }
+            InboxObject::Words { .. }
+            | InboxObject::Question { .. }
             | InboxObject::Proposal { .. }
             | InboxObject::Escalation { .. }
             | InboxObject::PersonTask

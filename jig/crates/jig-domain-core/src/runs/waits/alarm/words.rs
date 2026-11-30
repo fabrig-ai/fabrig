@@ -111,6 +111,7 @@ fn object(wait: &Wait, out: &mut Words) {
             match kind {
                 EntryKind::Proposal { number, .. } => out.named(b": proposal ", *number),
                 EntryKind::Escalation { revision } => out.named(b": escalation ", *revision),
+                EntryKind::Words { message } => out.named(b": words ", *message),
                 EntryKind::Question { message } => out.named(b": question ", *message),
                 EntryKind::PersonTask => out.named(b": person task ", wait.task),
                 EntryKind::Reply { message } | EntryKind::ChatReply { message } => out.named(b": reply ", *message),

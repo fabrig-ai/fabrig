@@ -41,7 +41,7 @@ fn me_preserves_roles_pools_and_independent_owner_counts() {
         source.projects = List::with_capacity(1);
         source.projects.push(member(role)).unwrap();
         source.needs =
-            Needs { questions: u32::MAX, proposals: u32::MAX, escalations: u32::MAX, person_tasks: u32::MAX };
+            Needs { questions: u32::MAX, proposals: u32::MAX, escalations: u32::MAX, person_tasks: u32::MAX, words: 0 };
         source.needs_total = 3;
         source.results_seen = u64::MAX;
         source.cut = true;

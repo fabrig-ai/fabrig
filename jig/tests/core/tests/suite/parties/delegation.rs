@@ -388,7 +388,7 @@ fn a_partys_gathering_ends_with_its_procedures_result() {
     assert_eq!(row.phase, tasks::Phase::Ended(tasks::Ending::Done(result)));
 }
 
-fn question_world(seed: u64) -> World {
+pub(super) fn question_world(seed: u64) -> World {
     let mut world = gathering_world(seed, Some(people::Role::Member), true, false, None, true);
     let mut parent = gathering();
     parent.authority.tools = jig_domain_core::ToolFamilies::JIG.message.0;

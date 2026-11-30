@@ -82,6 +82,7 @@ pub enum InboxObject {
     PersonTask,
     Reply { message: u64 },
     Result { position: u64 },
+    Words { message: u64 },
 }
 
 /// Why a watch ended.

@@ -38,6 +38,7 @@ pub(crate) fn sync(domain: &mut Ui, env: &Env<crate::Config>, out: &mut Queue<Re
             }
             ObjectKey::Proposal(_)
             | ObjectKey::Escalation(_)
+            | ObjectKey::Words { .. }
             | ObjectKey::Question { .. }
             | ObjectKey::PersonTask(_)
             | ObjectKey::Result(_)

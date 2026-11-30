@@ -1029,6 +1029,10 @@ pub fn seen_through_to_record(value: &jig_domain_people::Seen) -> jig_client_pro
             task: *field_000000,
             through: *field_000001
         }),
+        jig_domain_people::Seen::Words { task: field_000000, through: field_000001 } => jig_client_protocol_wire::v44::SeenThrough::Words(jig_client_protocol_wire::v44::SeenWords {
+            task: *field_000000,
+            through: *field_000001
+        }),
     }
 }
 
@@ -1044,6 +1048,13 @@ pub fn seen_through_to_domain(record: jig_client_protocol_wire::v44::SeenThrough
         jig_client_protocol_wire::v44::SeenThrough::Conversation(held) => {
             let jig_client_protocol_wire::v44::SeenConversation { task: field_000000, through: field_000001 } = held;
             jig_domain_people::Seen::Conversation {
+                task: field_000000,
+                through: field_000001
+            }
+        },
+        jig_client_protocol_wire::v44::SeenThrough::Words(held) => {
+            let jig_client_protocol_wire::v44::SeenWords { task: field_000000, through: field_000001 } = held;
+            jig_domain_people::Seen::Words {
                 task: field_000000,
                 through: field_000001
             }
@@ -2818,6 +2829,9 @@ pub fn inbox_object_to_record(value: &jig_domain_core_vocabulary::documents::Inb
         jig_domain_core_vocabulary::documents::InboxObject::Result { position: field_000000 } => jig_client_protocol_wire::v44::InboxObject::Result(jig_client_protocol_wire::v44::InboxObjectResult {
             position: *field_000000
         }),
+        jig_domain_core_vocabulary::documents::InboxObject::Words { message: field_000000 } => jig_client_protocol_wire::v44::InboxObject::Words(jig_client_protocol_wire::v44::InboxObjectWords {
+            message: *field_000000
+        }),
     }
 }
 
@@ -2884,12 +2898,13 @@ pub fn pool_ledger_to_record(value: &jig_domain_core_vocabulary::documents::Ledg
 
 #[must_use]
 pub fn needs_to_record(value: &jig_domain_people::Needs) -> jig_client_protocol_wire::v44::Needs {
-    let jig_domain_people::Needs { questions: field_000000, proposals: field_000001, escalations: field_000002, person_tasks: field_000003 } = value;
+    let jig_domain_people::Needs { questions: field_000000, proposals: field_000001, escalations: field_000002, person_tasks: field_000003, words: field_000004 } = value;
     jig_client_protocol_wire::v44::Needs {
         questions: *field_000000,
         proposals: *field_000001,
         escalations: *field_000002,
-        person_tasks: *field_000003
+        person_tasks: *field_000003,
+        words: *field_000004
     }
 }
 

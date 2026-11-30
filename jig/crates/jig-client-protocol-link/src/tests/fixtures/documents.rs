@@ -45,7 +45,7 @@ pub fn frame() -> c::Me {
             name: c::DocumentText { bytes: text(b""), cut: false },
         },
         projects: List::with_capacity(0),
-        needs: c::Needs { questions: 7, proposals: 7, escalations: 7, person_tasks: 7 },
+        needs: c::Needs { questions: 7, proposals: 7, escalations: 7, person_tasks: 7, words: 0 },
         needs_total: 7,
         updates: c::Count { value: 7, limited: false },
         results_seen: 7,

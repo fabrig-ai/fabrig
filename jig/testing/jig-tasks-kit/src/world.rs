@@ -645,6 +645,7 @@ impl World {
             | Event::RecurringBatch { .. }
             | Event::Procedure { .. }
             | Event::WakeProcedure { .. }
+            | Event::TakeWords { .. }
             | Event::TakePerson { .. }
             | Event::HandBackPerson { .. }
             | Event::AnswerPerson { .. }
@@ -777,6 +778,7 @@ impl World {
             | Event::RecurringBatch { .. }
             | Event::Procedure { .. }
             | Event::WakeProcedure { .. }
+            | Event::TakeWords { .. }
             | Event::TakePerson { .. }
             | Event::HandBackPerson { .. }
             | Event::AnswerPerson { .. }

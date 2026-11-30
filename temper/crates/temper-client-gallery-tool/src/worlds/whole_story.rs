@@ -55,6 +55,7 @@ fn me(name: &str) -> c::Me {
             name == "home-step-scale" || (across(name) && !quiet(name) && name != "all-home-one-project"),
         ),
         person_tasks: 0,
+        words: 0,
     };
     me.needs_total = me.needs.questions + me.needs.escalations;
     me

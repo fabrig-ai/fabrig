@@ -13,6 +13,7 @@ pub fn owner_facts(object: &Object) -> Option<&jig_client::contract::Proposal> {
             | Body::Chip(_)
             | Body::Task(_)
             | Body::Escalation(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)

@@ -62,6 +62,7 @@ pub(in crate::codec) fn wire_whom(value: &c::Whom) -> w::Whom {
 
 pub(in crate::codec) fn wire_waited_for(value: &c::WaitedFor) -> w::WaitedFor {
     match value {
+        c::WaitedFor::Words => w::WaitedFor::Words,
         c::WaitedFor::Question => w::WaitedFor::Question,
         c::WaitedFor::Proposal => w::WaitedFor::Proposal,
         c::WaitedFor::Escalation => w::WaitedFor::Escalation,

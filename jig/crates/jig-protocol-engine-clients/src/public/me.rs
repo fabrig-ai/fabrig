@@ -14,6 +14,7 @@ pub(super) fn frame(document: &Document) -> Option<&Frame> {
         | Document::Lines(_)
         | Document::Proposal(_)
         | Document::Escalation(_)
+        | Document::Words(_)
         | Document::Question(_)
         | Document::PersonTask(_)
         | Document::Result(_)

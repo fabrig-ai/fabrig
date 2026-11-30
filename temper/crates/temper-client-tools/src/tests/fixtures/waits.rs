@@ -118,7 +118,7 @@ pub(crate) fn waiting_goal() -> c::Task {
 }
 pub(crate) fn inbox_counts(needs: u32, updates: u32) -> client::Latest {
     client::Latest::Jig(c::Delivery::Inbox(Box::new({
-        let counts = c::Needs { questions: needs, proposals: 0, escalations: 0, person_tasks: 0 };
+        let counts = c::Needs { questions: needs, proposals: 0, escalations: 0, person_tasks: 0, words: 0 };
         crate::tests::documents::inbox(
             List::with_capacity(EMPTY),
             counts

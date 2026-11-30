@@ -8,6 +8,7 @@ use temper_client_domain::pages::inbox::{Card, QuestionWords};
 
 #[derive(Debug)]
 pub enum Kind {
+    Words,
     Question,
     Proposal,
     Held,
@@ -35,6 +36,7 @@ pub fn read<'a>(card: &'a Card, w: &Words) -> Asked<'a> {
 #[must_use]
 pub fn read_parts<'a>(card: &'a Card, w: &Words, whole: bool) -> Asked<'a> {
     let mut kind = match card.group {
+        InboxGroup::Words => Kind::Words,
         InboxGroup::Questions => Kind::Question,
         InboxGroup::Proposals => Kind::Proposal,
         InboxGroup::Escalations => Kind::Held,
@@ -126,7 +128,7 @@ pub fn read_parts<'a>(card: &'a Card, w: &Words, whole: bool) -> Asked<'a> {
             None => title.clone(),
         },
         Kind::PersonTask => title.clone(),
-        Kind::Question | Kind::Proposal => short,
+        Kind::Words | Kind::Question | Kind::Proposal => short,
     };
     Asked { card, kind, title, source, parsed, short, cut }
 }
@@ -144,7 +146,11 @@ pub fn title_in_from(card: &Card) -> bool {
             },
             None => true,
         },
-        InboxGroup::Questions | InboxGroup::Proposals | InboxGroup::Results | InboxGroup::Replies => false,
+        InboxGroup::Words
+        | InboxGroup::Questions
+        | InboxGroup::Proposals
+        | InboxGroup::Results
+        | InboxGroup::Replies => false,
     }
 }
 
@@ -166,7 +172,7 @@ pub fn question(asked: &Asked<'_>, w: &Words) -> Option<Box<[u8]>> {
                 })
             }
         }
-        Kind::Proposal => Some(asked.short.clone()),
+        Kind::Words | Kind::Proposal => Some(asked.short.clone()),
     }
 }
 
@@ -260,6 +266,7 @@ fn title_for(card: &Card, w: &Words, numbered: Word) -> Box<[u8]> {
 pub fn need_kind(group: InboxGroup) -> Word {
     match group {
         InboxGroup::Proposals => Word::HomeProposal,
+        InboxGroup::Words => Word::Message,
         InboxGroup::Questions => Word::HomeQuestion,
         InboxGroup::Escalations => Word::HomeHeld,
         InboxGroup::PersonTasks => Word::HomePersonTask,
@@ -280,6 +287,7 @@ pub fn person_in_words(card: &Card) -> Option<&jig_client::contract::PersonTask>
         }
         ReadValue::Task(_)
         | ReadValue::Proposal(_)
+        | ReadValue::Words(_)
         | ReadValue::Question(_)
         | ReadValue::Escalation(_)
         | ReadValue::Settings(_)

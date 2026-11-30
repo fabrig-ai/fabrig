@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x43, 0x6a, 0xa0, 0xce, 0x5d, 0x7b, 0xe2, 0x88, 0x5a, 0x7d, 0xbe, 0xc4, 0x05, 0x52, 0xb1, 0x82, 0x6d, 0xb7, 0x6e,
-    0x68, 0xd2, 0xff, 0x67, 0x6e, 0x59, 0x38, 0x68, 0x77, 0xad, 0xbc, 0xe9, 0xf7,
+    0x04, 0x8f, 0xcc, 0x88, 0x81, 0xfd, 0xb2, 0x42, 0xe6, 0xe4, 0x32, 0x70, 0xe1, 0x3d, 0x96, 0x7c, 0x8f, 0x20, 0x69,
+    0x38, 0x32, 0xa1, 0xf1, 0x60, 0xac, 0x8b, 0xfc, 0x0f, 0xf1, 0x0d, 0x02, 0xd6,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3244,6 +3244,9 @@ pub mod paths {
     pub const SEEN_CONVERSATION_TASK: Path = Path::new("SeenConversation.task");
     pub const SEEN_CONVERSATION_THROUGH: Path = Path::new("SeenConversation.through");
     pub const SEEN_CONVERSATION_TAIL: Path = Path::new("SeenConversation (tail)");
+    pub const SEEN_WORDS_TASK: Path = Path::new("SeenWords.task");
+    pub const SEEN_WORDS_THROUGH: Path = Path::new("SeenWords.through");
+    pub const SEEN_WORDS_TAIL: Path = Path::new("SeenWords (tail)");
     pub const SEEN_THROUGH_TAG: Path = Path::new("SeenThrough (tag)");
     pub const NOTE_SCOPE_PROJECT_VALUE: Path = Path::new("NoteScopeProject.value");
     pub const NOTE_SCOPE_PROJECT_TAIL: Path = Path::new("NoteScopeProject (tail)");
@@ -3777,6 +3780,9 @@ pub mod paths {
     pub const READ_QUESTION_TASK: Path = Path::new("ReadQuestion.task");
     pub const READ_QUESTION_MESSAGE: Path = Path::new("ReadQuestion.message");
     pub const READ_QUESTION_TAIL: Path = Path::new("ReadQuestion (tail)");
+    pub const READ_WORDS_TASK: Path = Path::new("ReadWords.task");
+    pub const READ_WORDS_MESSAGE: Path = Path::new("ReadWords.message");
+    pub const READ_WORDS_TAIL: Path = Path::new("ReadWords (tail)");
     pub const READ_PERSON_TASK_TASK: Path = Path::new("ReadPersonTask.task");
     pub const READ_PERSON_TASK_TAIL: Path = Path::new("ReadPersonTask (tail)");
     pub const READ_RESULT_TASK: Path = Path::new("ReadResult.task");
@@ -4103,6 +4109,9 @@ pub mod paths {
     pub const OBJECT_KEY_QUESTION_TASK: Path = Path::new("ObjectKeyQuestion.task");
     pub const OBJECT_KEY_QUESTION_MESSAGE: Path = Path::new("ObjectKeyQuestion.message");
     pub const OBJECT_KEY_QUESTION_TAIL: Path = Path::new("ObjectKeyQuestion (tail)");
+    pub const OBJECT_KEY_WORDS_TASK: Path = Path::new("ObjectKeyWords.task");
+    pub const OBJECT_KEY_WORDS_MESSAGE: Path = Path::new("ObjectKeyWords.message");
+    pub const OBJECT_KEY_WORDS_TAIL: Path = Path::new("ObjectKeyWords (tail)");
     pub const OBJECT_KEY_PERSON_TASK_VALUE: Path = Path::new("ObjectKeyPersonTask.value");
     pub const OBJECT_KEY_PERSON_TASK_TAIL: Path = Path::new("ObjectKeyPersonTask (tail)");
     pub const OBJECT_KEY_RESULT_VALUE: Path = Path::new("ObjectKeyResult.value");
@@ -4548,6 +4557,8 @@ pub mod paths {
     pub const ENDED_PAGE_TAIL: Path = Path::new("EndedPage (tail)");
     pub const INBOX_OBJECT_QUESTION_MESSAGE: Path = Path::new("InboxObjectQuestion.message");
     pub const INBOX_OBJECT_QUESTION_TAIL: Path = Path::new("InboxObjectQuestion (tail)");
+    pub const INBOX_OBJECT_WORDS_MESSAGE: Path = Path::new("InboxObjectWords.message");
+    pub const INBOX_OBJECT_WORDS_TAIL: Path = Path::new("InboxObjectWords (tail)");
     pub const INBOX_OBJECT_PROPOSAL_PROPOSER: Path = Path::new("InboxObjectProposal.proposer");
     pub const INBOX_OBJECT_PROPOSAL_NUMBER: Path = Path::new("InboxObjectProposal.number");
     pub const INBOX_OBJECT_PROPOSAL_TAIL: Path = Path::new("InboxObjectProposal (tail)");
@@ -4585,6 +4596,7 @@ pub mod paths {
     pub const NEEDS_PROPOSALS: Path = Path::new("Needs.proposals");
     pub const NEEDS_ESCALATIONS: Path = Path::new("Needs.escalations");
     pub const NEEDS_PERSON_TASKS: Path = Path::new("Needs.person_tasks");
+    pub const NEEDS_WORDS: Path = Path::new("Needs.words");
     pub const NEEDS_TAIL: Path = Path::new("Needs (tail)");
     pub const TEMPLATE_NUMBER: Path = Path::new("Template.number");
     pub const TEMPLATE_SHOWN: Path = Path::new("Template.shown");
@@ -4912,6 +4924,13 @@ pub mod paths {
     pub const QUESTION_ACTS: Path = Path::new("Question.acts");
     pub const QUESTION_ENDING: Path = Path::new("Question.ending");
     pub const QUESTION_TAIL: Path = Path::new("Question (tail)");
+    pub const WORDS_TASK: Path = Path::new("Words.task");
+    pub const WORDS_MESSAGE: Path = Path::new("Words.message");
+    pub const WORDS_ADDRESSED: Path = Path::new("Words.addressed");
+    pub const WORDS_FROM: Path = Path::new("Words.from");
+    pub const WORDS_AT: Path = Path::new("Words.at");
+    pub const WORDS_WORDS: Path = Path::new("Words.words");
+    pub const WORDS_TAIL: Path = Path::new("Words (tail)");
     pub const OPTION_LINE_NUMBER: Path = Path::new("OptionLine.number");
     pub const OPTION_LINE_WORDS: Path = Path::new("OptionLine.words");
     pub const OPTION_LINE_WORDS_MAX: Path = Path::new("OptionLine.words_max");
@@ -20208,11 +20227,66 @@ impl Record for SeenConversation {
     }
 }
 
+// Type: SeenWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SeenWords {
+    pub task: u64,
+    pub through: u64,
+}
+
+// Record: SeenWords.
+impl SeenWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for SeenWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::SEEN_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SeenWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SeenWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::SEEN_WORDS_TASK)?;
+        field::write(field::U64, &self.through, limits, out, paths::SEEN_WORDS_THROUGH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::SEEN_WORDS_TASK)?,
+            through: field::read(field::U64, limits, reader, paths::SEEN_WORDS_THROUGH)?,
+        })
+    }
+}
+
 // Type: SeenThrough.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SeenThrough {
     Results(SeenResults),
     Conversation(SeenConversation),
+    Words(SeenWords),
 }
 
 // Record: SeenThrough.
@@ -20220,7 +20294,8 @@ impl SeenThrough {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("SeenResults"),
         skein_codec::bounds::Node::Named("SeenConversation"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+        skein_codec::bounds::Node::Named("SeenWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -20252,6 +20327,7 @@ impl Record for SeenThrough {
         match self {
             Self::Results(value) => { field::put(out, &[0], paths::SEEN_THROUGH_TAG)?; value.write(limits, out) },
             Self::Conversation(value) => { field::put(out, &[1], paths::SEEN_THROUGH_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[2], paths::SEEN_THROUGH_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -20260,7 +20336,8 @@ impl Record for SeenThrough {
         match tag {
             0 => Ok(Self::Results(SeenResults::read(limits, reader)?)),
             1 => Ok(Self::Conversation(SeenConversation::read(limits, reader)?)),
-            2..=u8::MAX => Err(Problem { path: paths::SEEN_THROUGH_TAG, reason: skein_codec::Reason::Tag }),
+            2 => Ok(Self::Words(SeenWords::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::SEEN_THROUGH_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -31805,6 +31882,7 @@ pub enum InboxGroup {
     PersonTasks,
     Results,
     Replies,
+    Words,
 }
 
 // Record: InboxGroup.
@@ -31816,7 +31894,8 @@ impl InboxGroup {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -31852,6 +31931,7 @@ impl Record for InboxGroup {
             Self::PersonTasks => field::put(out, &[3], paths::INBOX_GROUP_TAG),
             Self::Results => field::put(out, &[4], paths::INBOX_GROUP_TAG),
             Self::Replies => field::put(out, &[5], paths::INBOX_GROUP_TAG),
+            Self::Words => field::put(out, &[6], paths::INBOX_GROUP_TAG),
         }
     }
 
@@ -31864,7 +31944,8 @@ impl Record for InboxGroup {
             3 => Ok(Self::PersonTasks),
             4 => Ok(Self::Results),
             5 => Ok(Self::Replies),
-            6..=u8::MAX => Err(Problem { path: paths::INBOX_GROUP_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::Words),
+            7..=u8::MAX => Err(Problem { path: paths::INBOX_GROUP_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -32127,6 +32208,60 @@ impl Record for ReadQuestion {
         Ok(Self {
             task: field::read(field::U64, limits, reader, paths::READ_QUESTION_TASK)?,
             message: field::read(field::U64, limits, reader, paths::READ_QUESTION_MESSAGE)?,
+        })
+    }
+}
+
+// Type: ReadWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ReadWords {
+    pub task: u64,
+    pub message: u64,
+}
+
+// Record: ReadWords.
+impl ReadWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for ReadWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::READ_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReadWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ReadWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::READ_WORDS_TASK)?;
+        field::write(field::U64, &self.message, limits, out, paths::READ_WORDS_MESSAGE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::READ_WORDS_TASK)?,
+            message: field::read(field::U64, limits, reader, paths::READ_WORDS_MESSAGE)?,
         })
     }
 }
@@ -38917,6 +39052,60 @@ impl Record for ObjectKeyQuestion {
     }
 }
 
+// Type: ObjectKeyWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ObjectKeyWords {
+    pub task: u64,
+    pub message: u64,
+}
+
+// Record: ObjectKeyWords.
+impl ObjectKeyWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for ObjectKeyWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::OBJECT_KEY_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ObjectKeyWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ObjectKeyWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::OBJECT_KEY_WORDS_TASK)?;
+        field::write(field::U64, &self.message, limits, out, paths::OBJECT_KEY_WORDS_MESSAGE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::OBJECT_KEY_WORDS_TASK)?,
+            message: field::read(field::U64, limits, reader, paths::OBJECT_KEY_WORDS_MESSAGE)?,
+        })
+    }
+}
+
 // Type: ObjectKeyPersonTask.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ObjectKeyPersonTask {
@@ -39081,6 +39270,7 @@ pub enum ObjectKey {
     PersonTask(ObjectKeyPersonTask),
     Result(ObjectKeyResult),
     Note(ObjectKeyNote),
+    Words(ObjectKeyWords),
 }
 
 // Record: ObjectKey.
@@ -39093,7 +39283,8 @@ impl ObjectKey {
         skein_codec::bounds::Node::Named("ObjectKeyPersonTask"),
         skein_codec::bounds::Node::Named("ObjectKeyResult"),
         skein_codec::bounds::Node::Named("ObjectKeyNote"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Named("ObjectKeyWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -39130,6 +39321,7 @@ impl Record for ObjectKey {
             Self::PersonTask(value) => { field::put(out, &[4], paths::OBJECT_KEY_TAG)?; value.write(limits, out) },
             Self::Result(value) => { field::put(out, &[5], paths::OBJECT_KEY_TAG)?; value.write(limits, out) },
             Self::Note(value) => { field::put(out, &[6], paths::OBJECT_KEY_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[7], paths::OBJECT_KEY_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -39143,7 +39335,8 @@ impl Record for ObjectKey {
             4 => Ok(Self::PersonTask(ObjectKeyPersonTask::read(limits, reader)?)),
             5 => Ok(Self::Result(ObjectKeyResult::read(limits, reader)?)),
             6 => Ok(Self::Note(ObjectKeyNote::read(limits, reader)?)),
-            7..=u8::MAX => Err(Problem { path: paths::OBJECT_KEY_TAG, reason: skein_codec::Reason::Tag }),
+            7 => Ok(Self::Words(ObjectKeyWords::read(limits, reader)?)),
+            8..=u8::MAX => Err(Problem { path: paths::OBJECT_KEY_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -42871,6 +43064,7 @@ pub enum WaitedFor {
     Proposal,
     Escalation,
     PersonTask,
+    Words,
 }
 
 // Record: WaitedFor.
@@ -42880,7 +43074,8 @@ impl WaitedFor {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -42914,6 +43109,7 @@ impl Record for WaitedFor {
             Self::Proposal => field::put(out, &[1], paths::WAITED_FOR_TAG),
             Self::Escalation => field::put(out, &[2], paths::WAITED_FOR_TAG),
             Self::PersonTask => field::put(out, &[3], paths::WAITED_FOR_TAG),
+            Self::Words => field::put(out, &[4], paths::WAITED_FOR_TAG),
         }
     }
 
@@ -42924,7 +43120,8 @@ impl Record for WaitedFor {
             1 => Ok(Self::Proposal),
             2 => Ok(Self::Escalation),
             3 => Ok(Self::PersonTask),
-            4..=u8::MAX => Err(Problem { path: paths::WAITED_FOR_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Words),
+            5..=u8::MAX => Err(Problem { path: paths::WAITED_FOR_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -47346,6 +47543,56 @@ impl Record for InboxObjectQuestion {
     }
 }
 
+// Type: InboxObjectWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct InboxObjectWords {
+    pub message: u64,
+}
+
+// Record: InboxObjectWords.
+impl InboxObjectWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for InboxObjectWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::INBOX_OBJECT_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxObjectWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxObjectWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.message, limits, out, paths::INBOX_OBJECT_WORDS_MESSAGE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            message: field::read(field::U64, limits, reader, paths::INBOX_OBJECT_WORDS_MESSAGE)?,
+        })
+    }
+}
+
 // Type: InboxObjectProposal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct InboxObjectProposal {
@@ -47559,6 +47806,7 @@ pub enum InboxObject {
     PersonTask,
     Turn(InboxObjectTurn),
     Result(InboxObjectResult),
+    Words(InboxObjectWords),
 }
 
 // Record: InboxObject.
@@ -47570,7 +47818,8 @@ impl InboxObject {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("InboxObjectTurn"),
         skein_codec::bounds::Node::Named("InboxObjectResult"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
+        skein_codec::bounds::Node::Named("InboxObjectWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -47606,6 +47855,7 @@ impl Record for InboxObject {
             Self::PersonTask => field::put(out, &[3], paths::INBOX_OBJECT_TAG),
             Self::Turn(value) => { field::put(out, &[4], paths::INBOX_OBJECT_TAG)?; value.write(limits, out) },
             Self::Result(value) => { field::put(out, &[5], paths::INBOX_OBJECT_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[6], paths::INBOX_OBJECT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -47618,7 +47868,8 @@ impl Record for InboxObject {
             3 => Ok(Self::PersonTask),
             4 => Ok(Self::Turn(InboxObjectTurn::read(limits, reader)?)),
             5 => Ok(Self::Result(InboxObjectResult::read(limits, reader)?)),
-            6..=u8::MAX => Err(Problem { path: paths::INBOX_OBJECT_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::Words(InboxObjectWords::read(limits, reader)?)),
+            7..=u8::MAX => Err(Problem { path: paths::INBOX_OBJECT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -47990,6 +48241,7 @@ pub struct Needs {
     pub proposals: u32,
     pub escalations: u32,
     pub person_tasks: u32,
+    pub words: u32,
 }
 
 // Record: Needs.
@@ -47999,11 +48251,12 @@ impl Needs {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for Needs {
@@ -48032,6 +48285,7 @@ impl Record for Needs {
         field::write(field::U32, &self.proposals, limits, out, paths::NEEDS_PROPOSALS)?;
         field::write(field::U32, &self.escalations, limits, out, paths::NEEDS_ESCALATIONS)?;
         field::write(field::U32, &self.person_tasks, limits, out, paths::NEEDS_PERSON_TASKS)?;
+        field::write(field::U32, &self.words, limits, out, paths::NEEDS_WORDS)?;
         Ok(())
     }
 
@@ -48041,6 +48295,7 @@ impl Record for Needs {
             proposals: field::read(field::U32, limits, reader, paths::NEEDS_PROPOSALS)?,
             escalations: field::read(field::U32, limits, reader, paths::NEEDS_ESCALATIONS)?,
             person_tasks: field::read(field::U32, limits, reader, paths::NEEDS_PERSON_TASKS)?,
+            words: field::read(field::U32, limits, reader, paths::NEEDS_WORDS)?,
         })
     }
 }
@@ -48779,7 +49034,7 @@ impl Me {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 100;
+    pub const ENCODED_AT_ZERO: u64 = 104;
 }
 
 impl Record for Me {
@@ -51932,6 +52187,76 @@ impl Record for Question {
     }
 }
 
+// Type: Words.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Words {
+    pub task: u64,
+    pub message: u64,
+    pub addressed: u64,
+    pub from: Requester,
+    pub at: u64,
+    pub words: DocumentText,
+}
+
+// Record: Words.
+impl Words {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("Requester"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("DocumentText"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 46;
+}
+
+impl Record for Words {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Words")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Words")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::WORDS_TASK)?;
+        field::write(field::U64, &self.message, limits, out, paths::WORDS_MESSAGE)?;
+        field::write(field::U64, &self.addressed, limits, out, paths::WORDS_ADDRESSED)?;
+        field::write(field::Nested, &self.from, limits, out, paths::WORDS_FROM)?;
+        field::write(field::U64, &self.at, limits, out, paths::WORDS_AT)?;
+        field::write(field::Nested, &self.words, limits, out, paths::WORDS_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::WORDS_TASK)?,
+            message: field::read(field::U64, limits, reader, paths::WORDS_MESSAGE)?,
+            addressed: field::read(field::U64, limits, reader, paths::WORDS_ADDRESSED)?,
+            from: field::read(field::Nested, limits, reader, paths::WORDS_FROM)?,
+            at: field::read(field::U64, limits, reader, paths::WORDS_AT)?,
+            words: field::read(field::Nested, limits, reader, paths::WORDS_WORDS)?,
+        })
+    }
+}
+
 // Type: OptionLine.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct OptionLine {
@@ -52272,6 +52597,7 @@ pub enum Card {
     PersonTask(Box<PersonTask>),
     Result(Box<ResultDocument>),
     LeftOff,
+    Words(Box<Words>),
 }
 
 // Record: Card.
@@ -52288,7 +52614,9 @@ impl Card {
         skein_codec::bounds::Node::Named("ResultDocument"),
         skein_codec::bounds::Node::Boxed { item: 8, size: size_of::<ResultDocument>() },
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[1, 3, 5, 7, 9, 10] },
+        skein_codec::bounds::Node::Named("Words"),
+        skein_codec::bounds::Node::Boxed { item: 11, size: size_of::<Words>() },
+        skein_codec::bounds::Node::Enum { variants: &[1, 3, 5, 7, 9, 10, 12] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -52324,6 +52652,7 @@ impl Record for Card {
             Self::PersonTask(value) => { field::put(out, &[3], paths::CARD_TAG)?; value.write(limits, out) },
             Self::Result(value) => { field::put(out, &[4], paths::CARD_TAG)?; value.write(limits, out) },
             Self::LeftOff => field::put(out, &[5], paths::CARD_TAG),
+            Self::Words(value) => { field::put(out, &[6], paths::CARD_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -52336,7 +52665,8 @@ impl Record for Card {
             3 => Ok(Self::PersonTask(Box::new(PersonTask::read(limits, reader)?))),
             4 => Ok(Self::Result(Box::new(ResultDocument::read(limits, reader)?))),
             5 => Ok(Self::LeftOff),
-            6..=u8::MAX => Err(Problem { path: paths::CARD_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::Words(Box::new(Words::read(limits, reader)?))),
+            7..=u8::MAX => Err(Problem { path: paths::CARD_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -73207,6 +73537,7 @@ pub enum Read {
     TaskText(ReadTaskText),
     ActivityBeside(ReadActivityBeside),
     Waits(ReadWaits),
+    Words(ReadWords),
 }
 
 // Record: Read.
@@ -73236,7 +73567,8 @@ impl Read {
         skein_codec::bounds::Node::Named("ReadTaskText"),
         skein_codec::bounds::Node::Named("ReadActivityBeside"),
         skein_codec::bounds::Node::Named("ReadWaits"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23] },
+        skein_codec::bounds::Node::Named("ReadWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -73290,6 +73622,7 @@ impl Record for Read {
             Self::TaskText(value) => { field::put(out, &[21], paths::READ_TAG)?; value.write(limits, out) },
             Self::ActivityBeside(value) => { field::put(out, &[22], paths::READ_TAG)?; value.write(limits, out) },
             Self::Waits(value) => { field::put(out, &[23], paths::READ_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[24], paths::READ_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -73320,7 +73653,8 @@ impl Record for Read {
             21 => Ok(Self::TaskText(ReadTaskText::read(limits, reader)?)),
             22 => Ok(Self::ActivityBeside(ReadActivityBeside::read(limits, reader)?)),
             23 => Ok(Self::Waits(ReadWaits::read(limits, reader)?)),
-            24..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
+            24 => Ok(Self::Words(ReadWords::read(limits, reader)?)),
+            25..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -74363,6 +74697,7 @@ pub enum ReadValue {
     Revisions(RevisionsPage),
     TaskText(TaskText),
     Waits(WaitPage),
+    Words(Words),
 }
 
 // Record: ReadValue.
@@ -74393,7 +74728,8 @@ impl ReadValue {
         skein_codec::bounds::Node::Named("RevisionsPage"),
         skein_codec::bounds::Node::Named("TaskText"),
         skein_codec::bounds::Node::Named("WaitPage"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24] },
+        skein_codec::bounds::Node::Named("Words"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -74447,6 +74783,7 @@ impl Record for ReadValue {
             Self::Revisions(value) => { field::put(out, &[21], paths::READ_VALUE_TAG)?; value.write(limits, out) },
             Self::TaskText(value) => { field::put(out, &[22], paths::READ_VALUE_TAG)?; value.write(limits, out) },
             Self::Waits(value) => { field::put(out, &[23], paths::READ_VALUE_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[24], paths::READ_VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -74477,7 +74814,8 @@ impl Record for ReadValue {
             21 => Ok(Self::Revisions(RevisionsPage::read(limits, reader)?)),
             22 => Ok(Self::TaskText(TaskText::read(limits, reader)?)),
             23 => Ok(Self::Waits(WaitPage::read(limits, reader)?)),
-            24..=u8::MAX => Err(Problem { path: paths::READ_VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            24 => Ok(Self::Words(Words::read(limits, reader)?)),
+            25..=u8::MAX => Err(Problem { path: paths::READ_VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -75290,6 +75628,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "InboxObjectQuestion", nodes: InboxObjectQuestion::SHAPE },
     skein_codec::bounds::Declaration { name: "InboxObjectResult", nodes: InboxObjectResult::SHAPE },
     skein_codec::bounds::Declaration { name: "InboxObjectTurn", nodes: InboxObjectTurn::SHAPE },
+    skein_codec::bounds::Declaration { name: "InboxObjectWords", nodes: InboxObjectWords::SHAPE },
     skein_codec::bounds::Declaration { name: "InboxPage", nodes: InboxPage::SHAPE },
     skein_codec::bounds::Declaration { name: "InboxReadGroup", nodes: InboxReadGroup::SHAPE },
     skein_codec::bounds::Declaration { name: "InboxSelection", nodes: InboxSelection::SHAPE },
@@ -75419,6 +75758,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ObjectKeyQuestion", nodes: ObjectKeyQuestion::SHAPE },
     skein_codec::bounds::Declaration { name: "ObjectKeyResult", nodes: ObjectKeyResult::SHAPE },
     skein_codec::bounds::Declaration { name: "ObjectKeyTask", nodes: ObjectKeyTask::SHAPE },
+    skein_codec::bounds::Declaration { name: "ObjectKeyWords", nodes: ObjectKeyWords::SHAPE },
     skein_codec::bounds::Declaration { name: "ObjectPage", nodes: ObjectPage::SHAPE },
     skein_codec::bounds::Declaration { name: "Offered", nodes: Offered::SHAPE },
     skein_codec::bounds::Declaration { name: "Open", nodes: Open::SHAPE },
@@ -75662,6 +76002,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ReadTurn", nodes: ReadTurn::SHAPE },
     skein_codec::bounds::Declaration { name: "ReadValue", nodes: ReadValue::SHAPE },
     skein_codec::bounds::Declaration { name: "ReadWaits", nodes: ReadWaits::SHAPE },
+    skein_codec::bounds::Declaration { name: "ReadWords", nodes: ReadWords::SHAPE },
     skein_codec::bounds::Declaration { name: "Readiness", nodes: Readiness::SHAPE },
     skein_codec::bounds::Declaration { name: "Recipient", nodes: Recipient::SHAPE },
     skein_codec::bounds::Declaration { name: "RecipientParty", nodes: RecipientParty::SHAPE },
@@ -75795,6 +76136,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "SeenConversation", nodes: SeenConversation::SHAPE },
     skein_codec::bounds::Declaration { name: "SeenResults", nodes: SeenResults::SHAPE },
     skein_codec::bounds::Declaration { name: "SeenThrough", nodes: SeenThrough::SHAPE },
+    skein_codec::bounds::Declaration { name: "SeenWords", nodes: SeenWords::SHAPE },
     skein_codec::bounds::Declaration { name: "Served", nodes: Served::SHAPE },
     skein_codec::bounds::Declaration { name: "Session", nodes: Session::SHAPE },
     skein_codec::bounds::Declaration { name: "SessionEnd", nodes: SessionEnd::SHAPE },
@@ -76009,6 +76351,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WordResultApproved", nodes: WordResultApproved::SHAPE },
     skein_codec::bounds::Declaration { name: "WordResultChange", nodes: WordResultChange::SHAPE },
     skein_codec::bounds::Declaration { name: "WordResultVerdict", nodes: WordResultVerdict::SHAPE },
+    skein_codec::bounds::Declaration { name: "Words", nodes: Words::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkRecipes", nodes: WorkRecipes::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkerPause", nodes: WorkerPause::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkerPauseMode", nodes: WorkerPauseMode::SHAPE },

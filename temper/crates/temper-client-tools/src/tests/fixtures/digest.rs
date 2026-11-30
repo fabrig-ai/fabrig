@@ -99,7 +99,7 @@ pub(crate) fn inbox_window(needs: u32, updates: u32, more: bool) -> c::Inbox {
         rows.push(row.clone()).expect("bounded first window");
     }
     {
-        let counts = c::Needs { questions: needs, proposals: 0, escalations: 0, person_tasks: 0 };
+        let counts = c::Needs { questions: needs, proposals: 0, escalations: 0, person_tasks: 0, words: 0 };
         crate::tests::documents::inbox(
             rows,
             counts

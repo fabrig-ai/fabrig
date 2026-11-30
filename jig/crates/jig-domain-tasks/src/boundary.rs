@@ -679,6 +679,11 @@ pub enum Event {
         read: Option<u64>,
         decision: ProcedureDecision,
     },
+    /// Take a checked prefix of the words held for a person.
+    TakeWords {
+        task: u64,
+        through: u64,
+    },
     /// Root-authenticated role holder takes an active person task from every role inbox.
     TakePerson {
         reply_to: ReplyTo,

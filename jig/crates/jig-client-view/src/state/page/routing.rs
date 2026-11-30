@@ -221,6 +221,7 @@ pub(crate) fn document_read(key: ObjectKey) -> Read {
         ObjectKey::Task(task) => Read::Task { task },
         ObjectKey::Proposal(proposal) => Read::Proposal { proposal },
         ObjectKey::Escalation(task) => Read::Escalation { task },
+        ObjectKey::Words { task, message } => Read::Words { task, message },
         ObjectKey::Question { task, message } => Read::Question { task, message },
         ObjectKey::PersonTask(task) => Read::PersonTask { task },
         ObjectKey::Result(task) => Read::Result { task },
@@ -254,6 +255,7 @@ pub(crate) fn names(
                     | Body::Ended(_)
                     | Body::Proposal(_)
                     | Body::Escalation(_)
+                    | Body::Words(_)
                     | Body::Question(_)
                     | Body::PersonTask(_)
                     | Body::Result(_)
@@ -464,6 +466,7 @@ pub(crate) fn read_result(
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -565,6 +568,10 @@ fn read_value(
         ReadValue::Ended(value) => read_body(domain, value.key, Body::Ended(value)),
         ReadValue::Proposal(proposal) => owner_proposal_read(domain, env, proposal, out, lent),
         ReadValue::Escalation(value) => owner_escalation_read(domain, value),
+        ReadValue::Words(words) => {
+            let key = ObjectKey::Words { task: words.task, message: words.message };
+            read_body(domain, key, Body::Words(words));
+        }
         ReadValue::Question(question) => {
             let key = ObjectKey::Question { task: question.task.task, message: question.message };
             read_body(domain, key, Body::Question(question));
@@ -632,6 +639,7 @@ fn owner_project_read_valid(domain: &Ui, token: Token, result: &ReadResult) -> b
             | ReadValue::Task(_)
             | ReadValue::Proposal(_)
             | ReadValue::Escalation(_)
+            | ReadValue::Words(_)
             | ReadValue::Question(_)
             | ReadValue::PersonTask(_)
             | ReadValue::Result(_)
@@ -662,6 +670,7 @@ fn owner_project_read_valid(domain: &Ui, token: Token, result: &ReadResult) -> b
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -700,6 +709,7 @@ fn owner_inbox_read_valid(
             | ReadValue::Ended(_)
             | ReadValue::Proposal(_)
             | ReadValue::Escalation(_)
+            | ReadValue::Words(_)
             | ReadValue::Question(_)
             | ReadValue::PersonTask(_)
             | ReadValue::Result(_)
@@ -730,6 +740,7 @@ fn owner_inbox_read_valid(
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -795,6 +806,7 @@ fn received_value(
             | Read::Task { .. }
             | Read::Proposal { .. }
             | Read::Escalation { .. }
+            | Read::Words { .. }
             | Read::Question { .. }
             | Read::PersonTask { .. }
             | Read::Result { .. }
@@ -827,6 +839,7 @@ fn received_value(
                 | Read::Task { .. }
                 | Read::Proposal { .. }
                 | Read::Escalation { .. }
+                | Read::Words { .. }
                 | Read::Question { .. }
                 | Read::PersonTask { .. }
                 | Read::Result { .. }
@@ -857,6 +870,7 @@ fn received_value(
         | ReadValue::Ended(_)
         | ReadValue::Proposal(_)
         | ReadValue::Escalation(_)
+        | ReadValue::Words(_)
         | ReadValue::Question(_)
         | ReadValue::PersonTask(_)
         | ReadValue::Result(_)
@@ -981,6 +995,7 @@ fn ended_read_valid(domain: &Ui, token: Token, result: &ReadResult, lent: &jig_c
         | ReadValue::Ended(_)
         | ReadValue::Proposal(_)
         | ReadValue::Escalation(_)
+        | ReadValue::Words(_)
         | ReadValue::Question(_)
         | ReadValue::PersonTask(_)
         | ReadValue::Result(_)
@@ -1007,6 +1022,7 @@ fn ended_read_task(what: &Read) -> Option<u64> {
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -1036,6 +1052,7 @@ fn spend_read_project(what: &Read) -> Option<u32> {
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
@@ -1082,6 +1099,7 @@ fn owner_escalation_read_valid(domain: &Ui, token: Token, result: &ReadResult, l
             | ReadValue::Ended(_)
             | ReadValue::Proposal(_)
             | ReadValue::Project(_)
+            | ReadValue::Words(_)
             | ReadValue::Question(_)
             | ReadValue::PersonTask(_)
             | ReadValue::Result(_)
@@ -1111,6 +1129,7 @@ fn owner_escalation_read_valid(domain: &Ui, token: Token, result: &ReadResult, l
         | Read::Me
         | Read::Task { .. }
         | Read::Proposal { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
