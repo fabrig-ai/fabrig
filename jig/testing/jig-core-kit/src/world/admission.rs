@@ -88,6 +88,9 @@ impl World {
     fn observe_durable(&mut self, before: u64) -> Result<(), String> {
         self.observer.durable(self.wall, &self.store)?;
         if self.store.applied != before {
+            if let Some(wakes) = &mut self.holding_wakes {
+                wakes.committed(&self.store);
+            }
             self.check_durable()?;
         }
         Ok(())

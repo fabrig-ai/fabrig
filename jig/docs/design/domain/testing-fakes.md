@@ -624,7 +624,9 @@ a sweep configuring each fault accepts each.
 - **The fixing work** removes the `#[ignore]` and the exclusion together
   (the draft, 6), and its row leaves the table: the scenario runs as a
   regression, under its name. P43's, `a_coordinator_watching_its_asker_is_woken`,
-  runs so in the core world, held past its run tries with its child's
-  question's words (`tasks/stuck.md`, 5), and the parks' sweep draws
-  `PARKS_WITH_A_QUESTION_OPEN` while the requester watches
-  (`testing-workloads.md`, 4).
+  runs so in the core world: the child's question wakes the coordinator.
+  It reads the question and parks, which brings one numbered reminder.
+  It reads that and parks again, staying idle without spending a run try
+  until the question passes up at its bound (`tasks/deferrals.md`, 5 and 6).
+  The parks' sweep draws `PARKS_WITH_A_QUESTION_OPEN` while the requester
+  watches (`testing-workloads.md`, 4).

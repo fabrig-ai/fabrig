@@ -420,6 +420,7 @@ fn withdrawing_an_unknown_proposal_is_refused_unknown() {
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         })
     );
 }

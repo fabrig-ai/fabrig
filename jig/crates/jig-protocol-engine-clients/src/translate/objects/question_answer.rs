@@ -24,7 +24,10 @@ pub fn message_kind(value: &t::MessageKind) -> Result<w::MessageKind, w::Problem
             w::MessageKind::QuestionEnded(w::MessageKindAnswer { question: *question })
         }
         t::MessageKind::Words => w::MessageKind::Words,
-        t::MessageKind::Question | t::MessageKind::PassedQuestion { .. } => w::MessageKind::Question,
+        t::MessageKind::Question
+        | t::MessageKind::PassedQuestion { .. }
+        | t::MessageKind::DeferralMet { .. }
+        | t::MessageKind::QuestionReminder { .. } => w::MessageKind::Question,
         t::MessageKind::Escalation { task, revision } => {
             w::MessageKind::Escalation(w::MessageKindEscalation { task: *task, revision: *revision })
         }

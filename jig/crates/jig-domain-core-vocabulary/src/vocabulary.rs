@@ -201,6 +201,11 @@ pub enum ToolKind {
         target: u64,
         question: u64,
     },
+    /// A reference granted only to defer this question at its current holder.
+    DeferQuestion {
+        target: u64,
+        question: u64,
+    },
     /// The message family alone, without a reference to another task.
     MarkRead,
     Control,

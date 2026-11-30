@@ -54,6 +54,7 @@ fn all_capabilities_can_be_used_from_the_contract_alone() {
                     blocked_by: None,
                     recipe: None,
                     capacity: None,
+                    deferral: None,
                 }),
             },
         }),

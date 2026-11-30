@@ -106,6 +106,7 @@ pub enum CallPart {
     /// Message entered its target's inbox.
     Sent {
         message: u64,
+        deferred: bool,
     },
     /// Directing words recorded by this task's run, and names that matched none.
     WordsRecorded {
@@ -212,7 +213,7 @@ impl CallPart {
                 *task != 0 && *task <= deployment.tasks && *revision != 0
             }
             CallPart::NoteDeleted { name } => *name != 0 && *name <= deployment.messages,
-            CallPart::Sent { message } => *message != 0 && *message <= deployment.messages,
+            CallPart::Sent { message, .. } => *message != 0 && *message <= deployment.messages,
             CallPart::WordsRecorded { recorded, unknown } => recording_valid(recorded, unknown),
             CallPart::NoteWritten { name, revision, lines, added, first, recorded, unknown, .. } => {
                 *name != 0

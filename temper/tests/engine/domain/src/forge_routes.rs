@@ -3642,7 +3642,7 @@ impl World {
             panic!("live producer")
         };
         let tasks::Party::Task(target) = row.requester else { panic!("producer's change") };
-        let engine::CallAnswer::Sent { message } = self.scripted_call(
+        let engine::CallAnswer::Sent { message, deferred: false } = self.scripted_call(
             producer,
             number,
             engine::Tool::Message { target, form: engine::MessageForm::Question, words: words.into() },
