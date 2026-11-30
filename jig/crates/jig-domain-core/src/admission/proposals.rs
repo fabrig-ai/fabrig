@@ -92,7 +92,7 @@ fn distance(core: &Core, limits: &Limits, proposer: u64, holder: u64) -> Option<
     for depth in 1..=limits.tasks.depth.saturating_add(1) {
         match next {
             tasks::Party::Task(task) if task == holder => return Some(depth),
-            tasks::Party::Task(task) => next = core.tasks.delegation(task)?.requester,
+            tasks::Party::Task(task) => next = core.tasks.task(task)?.requester,
             tasks::Party::Person(_) | tasks::Party::Deployment { .. } => return None,
         }
     }
@@ -154,15 +154,19 @@ fn holder(
             tasks::Owner::Task { task } => tasks::ProposalHolder::Task(task),
         });
     }
+    if let Some(tasks::ProposalHolder::Policy { .. }) = after {
+        return None;
+    }
     let context = core.tasks.delegation(proposer)?;
     let mut needed = core.proposal_admit_action(context.project, action, decision).ok()?;
     let gathering = proposal_budget::root(action, as_holder).is_some();
     let (kind, policy_kind) = kind(action);
     let policy_kind = policy_kind?;
+    let policy = tasks::ProposalHolder::Policy { project: context.project, kind };
     let mut next = context.requester;
-    let mut distance = 1_u32;
     let mut passed = after.is_none();
-    for _ in 0..bounds.0.saturating_add(1) {
+    let mut requester = None;
+    for distance in 1..=bounds.0.saturating_add(1) {
         match next {
             tasks::Party::Task(task) => {
                 let holder = tasks::ProposalHolder::Task(task);
@@ -172,41 +176,41 @@ fn holder(
                 if after == Some(holder) {
                     passed = true;
                 }
-                next = match core.tasks.delegation(task) {
-                    Some(context) => context.requester,
-                    None => return Some(tasks::ProposalHolder::Policy { project: context.project, kind }),
+                // Coverage needs delegation room; following the requester only needs the row.
+                let Some(row) = core.tasks.task(task) else {
+                    let Some(root) = core.tasks.root(proposer) else { return Some(policy) };
+                    let Some(root) = core.tasks.task(root) else { return Some(policy) };
+                    requester = Some(root.requester);
+                    break;
                 };
-                distance = distance.checked_add(1)?;
+                next = row.requester;
             }
-            tasks::Party::Person(person) => {
-                let holder = tasks::ProposalHolder::Person(person);
-                let funded = if gathering && passed {
-                    let mut funded = false;
-                    if let Some(role) = core.people.role(person, context.project)
-                        && core.authority.escalations_held(context.project, role.number())
-                        && let Ok(Some(given)) = core.resolve_proposal_budget(action, as_holder, person, role)
-                    {
-                        needed.budget.spend = given.amount;
-                        funded = true;
-                    }
-                    funded
-                } else {
-                    passed
-                };
-                if funded && covers_person(core, bounds, &needed, person, context.project, policy_kind) {
-                    return Some(holder);
-                }
-                if after == Some(holder) {
-                    // The next recipient is the final policy group.
-                }
-                return Some(tasks::ProposalHolder::Policy { project: context.project, kind });
-            }
-            tasks::Party::Deployment { .. } => {
-                return Some(tasks::ProposalHolder::Policy { project: context.project, kind });
+            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => {
+                requester = Some(next);
+                break;
             }
         }
     }
-    None
+    let requester = requester?;
+    if passed && let tasks::Party::Person(person) = requester {
+        let funded = if gathering {
+            let mut funded = false;
+            if let Some(role) = core.people.role(person, context.project)
+                && core.authority.escalations_held(context.project, role.number())
+                && let Ok(Some(given)) = core.resolve_proposal_budget(action, as_holder, person, role)
+            {
+                needed.budget.spend = given.amount;
+                funded = true;
+            }
+            funded
+        } else {
+            true
+        };
+        if funded && covers_person(core, bounds, &needed, person, context.project, policy_kind) {
+            return Some(tasks::ProposalHolder::Person(person));
+        }
+    }
+    Some(policy)
 }
 
 impl Core {
@@ -298,7 +302,7 @@ impl Core {
         let Some(depth) = distance(self, limits, proposer, holder) else { return Err(tasks::Refusal::Reference) };
         if covers_task(self, &needed, holder, depth, project) { Ok(()) } else { Err(tasks::Refusal::Funding) }
     }
-    /// Revisit each pending holder after a project policy or role change.
+    /// Revisit pending task and person holders after a project policy or role change.
     #[must_use]
     pub fn proposal_recheck_project(&self, limits: &Limits, project: u32, decision: Wall) -> Queue<tasks::Event> {
         let mut out = Queue::uncapped();
@@ -309,8 +313,12 @@ impl Core {
             let Some(record) = self.tasks.task(view.number) else { continue };
             let Some(proposal) = &record.proposal else { continue };
             let current = match proposal.state {
-                tasks::ProposalState::Pending { holder, .. } => holder,
-                tasks::ProposalState::Accepted { .. }
+                tasks::ProposalState::Pending {
+                    holder: holder @ (tasks::ProposalHolder::Task(_) | tasks::ProposalHolder::Person(_)),
+                    ..
+                } => holder,
+                tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Policy { .. }, .. }
+                | tasks::ProposalState::Accepted { .. }
                 | tasks::ProposalState::Rejected { .. }
                 | tasks::ProposalState::Withdrawn => continue,
             };

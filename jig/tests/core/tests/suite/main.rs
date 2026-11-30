@@ -84,6 +84,7 @@ mod procedure_waits;
 mod project_waits;
 mod projections;
 mod projects;
+mod proposal_routes;
 mod provider_accounts_open;
 mod provider_funding_open;
 mod read_filters;
