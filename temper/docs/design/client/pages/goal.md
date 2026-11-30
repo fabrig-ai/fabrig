@@ -352,8 +352,8 @@ funding as they were.
   line. "Always ask" appends the exact line `Asks: always`, last;
   "As the project says" adds no asking line. Nothing stores the choice
   apart from these words. The words are within `long_text` where they hold a
-  request or a chat's snapshot, else within `text`, and refused in place past
-  it, as a Name or a Draft past `text` is.
+  request or a chat's snapshot, else within `text`, and are refused in place
+  past it, as a Name or a Draft past its bound is.
 - **Its ends:** `Judged::Create`: sent, and on its answer to the goal's page, which
   shows planning. `Judged::Propose`: sent, the sheet closes, toast "Proposed to
   WHOM: it starts once accepted." `Judged::Refused`, `NotOffered` or a refused
