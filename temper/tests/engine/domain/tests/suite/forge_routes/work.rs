@@ -146,7 +146,7 @@ pub(super) fn call(command: Command, way: Option<&[u8]>) -> StartWork {
     }
 }
 
-fn application(world: &mut World, key: u8, reply: u64, request: Application) -> ApplicationAnswer {
+fn send_application(world: &mut World, key: u8, reply: u64, request: Application) {
     world.send(engine::Event::Party(engine::PartyInput::Application {
         scope: people::ApplicationScope::Project(PROJECT),
         reply_to: ReplyTo::new(Token::new(reply)),
@@ -156,6 +156,10 @@ fn application(world: &mut World, key: u8, reply: u64, request: Application) -> 
         carried: None,
         request,
     }));
+}
+
+fn application(world: &mut World, key: u8, reply: u64, request: Application) -> ApplicationAnswer {
+    send_application(world, key, reply, request);
     for _ in 0..BOUND {
         if let Some((_, answer)) =
             world.work_answers.as_ref().expect("recording work answers").iter().rev().find(|(to, _)| to.raw() == reply)

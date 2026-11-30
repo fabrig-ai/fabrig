@@ -381,8 +381,9 @@ NotDrawn: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Offer: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 OfferGoal: ceilings encoded=4853 decoded=5016; at_most(3) encoded=59 decoded=66
 OfferLanding: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+OfferRefusalWords: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 OfferRequester: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-OfferStarted: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
+OfferStarted: ceilings encoded=149 decoded=128; at_most(3) encoded=45 decoded=24
 OfferWork: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OfferedWay: ceilings encoded=4524 decoded=4600; at_most(3) encoded=50 decoded=66
 Offers: ceilings encoded=543431 decoded=545792; at_most(3) encoded=115 decoded=219

@@ -709,6 +709,9 @@ pub fn copy_offer_state_to_record(value: &temper_engine_domain_forge_vocabulary:
         temper_engine_domain_forge_vocabulary::CopyOfferState::Started { task: field_000000 } => crate::v25::CopyOfferState::Started(crate::v25::OfferWork {
             task: *field_000000
         }),
+        temper_engine_domain_forge_vocabulary::CopyOfferState::Starting { task: field_000000 } => crate::v25::CopyOfferState::Starting(crate::v25::OfferWork {
+            task: *field_000000
+        }),
     }
 }
 
@@ -722,6 +725,12 @@ pub fn copy_offer_state_to_domain(record: crate::v25::CopyOfferState) -> temper_
         crate::v25::CopyOfferState::Started(held) => {
             let crate::v25::OfferWork { task: field_000000 } = held;
             temper_engine_domain_forge_vocabulary::CopyOfferState::Started {
+                task: field_000000
+            }
+        },
+        crate::v25::CopyOfferState::Starting(held) => {
+            let crate::v25::OfferWork { task: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::CopyOfferState::Starting {
                 task: field_000000
             }
         },
@@ -1158,8 +1167,133 @@ pub fn copy_turn_to_domain(record: crate::v25::CopyTurn) -> temper_engine_domain
     }
 }
 
+pub fn milestone_start_to_record(value: &temper_engine_domain_forge_vocabulary::MilestoneStart) -> Result<crate::v25::MilestoneStart, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::MilestoneStart { offer: field_000000, project: field_000001, person: field_000002, sign_in: field_000003, key: field_000004, digest: field_000005, budget: field_000006, milestone: field_000007, way: field_000008, after: field_000009, documents: field_000010, goals: field_000011, made: field_000012, refusal: field_000013 } = value;
+    Ok(crate::v25::MilestoneStart {
+        offer: *field_000000,
+        project: *field_000001,
+        person: *field_000002,
+        sign_in: *field_000003,
+        key: *field_000004,
+        digest: *field_000005,
+        budget: match field_000006 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        milestone: *field_000007,
+        way: field_000008.clone(),
+        after: match field_000009 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        documents: match field_000010 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        goals: {
+            let source = field_000011;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::MILESTONE_START_GOALS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = offer_goal_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        made: {
+            let source = field_000012;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::MILESTONE_START_MADE.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        refusal: match field_000013 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn milestone_start_to_domain(record: crate::v25::MilestoneStart) -> temper_engine_domain_forge_vocabulary::MilestoneStart {
+    let crate::v25::MilestoneStart { offer: field_000000, project: field_000001, person: field_000002, sign_in: field_000003, key: field_000004, digest: field_000005, budget: field_000006, milestone: field_000007, way: field_000008, after: field_000009, documents: field_000010, goals: field_000011, made: field_000012, refusal: field_000013 } = record;
+    temper_engine_domain_forge_vocabulary::MilestoneStart {
+        offer: field_000000,
+        project: field_000001,
+        person: field_000002,
+        sign_in: field_000003,
+        key: field_000004,
+        digest: field_000005,
+        budget: match field_000006 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        milestone: field_000007,
+        way: field_000008,
+        after: match field_000009 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        documents: match field_000010 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        goals: {
+            let source = field_000011;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = offer_goal_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        made: {
+            let source = field_000012;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        refusal: match field_000013 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn copy_record_to_record(value: &temper_engine_domain_forge_vocabulary::CopyRecord) -> Result<crate::v25::CopyRecord, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013, offers: field_000014, older_offers: field_000015, tracked_from: field_000016 } = value;
+    let temper_engine_domain_forge_vocabulary::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013, offers: field_000014, older_offers: field_000015, tracked_from: field_000016, milestones: field_000017 } = value;
     Ok(crate::v25::CopyRecord {
         task: *field_000000,
         repository: *field_000001,
@@ -1243,13 +1377,23 @@ pub fn copy_record_to_record(value: &temper_engine_domain_forge_vocabulary::Copy
             }
             translated
         },
-        tracked_from: *field_000016
+        tracked_from: *field_000016,
+        milestones: {
+            let source = field_000017;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::COPY_RECORD_MILESTONES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = milestone_start_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
     })
 }
 
 #[must_use]
 pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> temper_engine_domain_forge_vocabulary::CopyRecord {
-    let crate::v25::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013, offers: field_000014, older_offers: field_000015, tracked_from: field_000016 } = record;
+    let crate::v25::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013, offers: field_000014, older_offers: field_000015, tracked_from: field_000016, milestones: field_000017 } = record;
     temper_engine_domain_forge_vocabulary::CopyRecord {
         task: field_000000,
         repository: field_000001,
@@ -1333,7 +1477,17 @@ pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> temper_engine_do
             }
             Box::from(translated)
         },
-        tracked_from: field_000016
+        tracked_from: field_000016,
+        milestones: {
+            let source = field_000017;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = milestone_start_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
     }
 }
 
@@ -4704,6 +4858,9 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::Lan
         temper_engine_domain_forge_vocabulary::LandRefusal::Started { task: field_000000 } => crate::v25::LandRefusal::Started(crate::v25::OfferWork {
             task: *field_000000
         }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::Words { words: field_000000 } => crate::v25::LandRefusal::Words(crate::v25::OfferRefusalWords {
+            words: field_000000.clone()
+        }),
     })
 }
 
@@ -4784,6 +4941,12 @@ pub fn land_refusal_to_domain(record: crate::v25::LandRefusal) -> temper_engine_
                 task: field_000000
             }
         },
+        crate::v25::LandRefusal::Words(held) => {
+            let crate::v25::OfferRefusalWords { words: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::Words {
+                words: field_000000
+            }
+        },
     }
 }
 
@@ -4814,7 +4977,7 @@ pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabula
             offer: *field_000001,
             reason: land_refusal_to_record(field_000002)?
         }),
-        temper_engine_domain_forge_vocabulary::ApplicationOutcome::OfferStarted { task: field_000000, after: field_000001 } => crate::v25::ApplicationOutcome::OfferStarted(crate::v25::OfferStarted {
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::OfferStarted { task: field_000000, after: field_000001, goals: field_000002 } => crate::v25::ApplicationOutcome::OfferStarted(crate::v25::OfferStarted {
             task: *field_000000,
             after: match field_000001 {
                 Some(item) => {
@@ -4822,6 +4985,16 @@ pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabula
                     Some(converted)
                 }
                 None => None,
+            },
+            goals: {
+                let source = field_000002;
+                let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::OFFER_STARTED_GOALS.problem(skein_codec::Reason::Bound)) };
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source.as_ref() {
+                    let converted = *item;
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
             }
         }),
     })
@@ -4879,7 +5052,7 @@ pub fn application_outcome_to_domain(record: crate::v25::ApplicationOutcome, con
             }
         },
         crate::v25::ApplicationOutcome::OfferStarted(held) => {
-            let crate::v25::OfferStarted { task: field_000000, after: field_000001 } = held;
+            let crate::v25::OfferStarted { task: field_000000, after: field_000001, goals: field_000002 } = held;
             temper_engine_domain_forge_vocabulary::ApplicationOutcome::OfferStarted {
                 task: field_000000,
                 after: match field_000001 {
@@ -4888,6 +5061,16 @@ pub fn application_outcome_to_domain(record: crate::v25::ApplicationOutcome, con
                         Some(converted)
                     }
                     None => None,
+                },
+                goals: {
+                    let source = field_000002;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
                 }
             }
         },

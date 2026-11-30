@@ -158,6 +158,7 @@ record SupersededOffer
 record CopyBusy
 record WayNotExit { exits slice }
 record RecipeChanged
+record OfferRefusalWords
 enum LandRefusal = f::LandRefusal
 enum Request by hand
 record Requesting by hand

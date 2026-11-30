@@ -112,6 +112,9 @@ pub struct Domain {
     pub(crate) settings_parts: Map<u64, crate::route::settings_parts::Held>,
     pub(crate) settings_restarted: skein_lib::Set<(u64, u64)>,
     pub(crate) kinds_stock: Option<Box<[forge::settings::Stock]>>,
+    pub(crate) milestone_caller: Option<crate::route::land_offer::milestone::Caller>,
+    pub(crate) milestone_restores: Queue<(u64, u32)>,
+    pub(crate) milestone_replies: skein_lib::Set<Token>,
     pub(crate) application_carried: Option<jig_domain_core::Carried>,
     pub(crate) application_playground: Option<crate::route::playground::Context>,
     pub(crate) playground_contexts: Map<Token, crate::route::playground::Context>,
@@ -741,6 +744,9 @@ impl Domain {
             settings_parts: Map::with_capacity(limits.tasks.tasks),
             settings_restarted: skein_lib::Set::with_capacity(limits.tasks.tasks),
             kinds_stock,
+            milestone_caller: None,
+            milestone_restores: Queue::uncapped(),
+            milestone_replies: skein_lib::Set::with_capacity(limits.forge.adoptions),
             application_carried: None,
             application_playground: None,
             playground_contexts: Map::with_capacity(limits.forge.applications),
@@ -948,7 +954,7 @@ impl Domain {
             && self.forge_effects.is_empty()
             && self.brief_connectors.is_empty()
             && self.brief_document_titles.is_empty()
-            && !self.forge.is_ready()
+            && !self.forge_work_ready()
     }
 
     /// Every kept job item has been offered: a job awaiting a worker's answer
@@ -967,7 +973,15 @@ impl Domain {
     /// never cancels work or advances a timer.
     #[must_use]
     pub fn forge_work_ready(&self) -> bool {
-        self.forge.is_ready()
+        self.forge.is_ready() || self.has_milestone_restore()
+    }
+
+    pub(crate) fn has_milestone_restore(&self) -> bool {
+        self.ready()
+            && !self.settling.active()
+            && !self.engine.core().stopping()
+            && !self.milestone_restores.is_empty()
+            && self.milestone_replies.len() < self.milestone_replies.capacity()
     }
 
     /// Pure snapshot query for the latest allocated deployment counters; these may run ahead of
@@ -1355,6 +1369,13 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
         return;
     }
     if domain.ready() {
+        if domain.has_milestone_restore() {
+            let (holder, offer) = domain.milestone_restores.pop().expect("a restored accept is ready");
+            crate::route::land_offer::milestone::restore(domain, env, holder, offer);
+            let decision = route(domain, env);
+            close(domain, env, decision, out);
+            return;
+        }
         if domain.forge.is_ready() {
             domain.settled = None;
             let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -1534,6 +1555,9 @@ fn released_into(
         }
         Delivery::TakeForgeAdoption { repository, request } => {
             domain.work.push(Work::Forge(forge::Event::TakeAdoption { repository, request }));
+        }
+        Delivery::MilestoneNext { request, place } => {
+            crate::route::land_offer::milestone::next(domain, env, decision, request, place);
         }
         Delivery::ForgeCommitted { entry } => {
             domain.work.push(Work::Forge(forge::Event::Released(jig_domain_contract::Released::Make { entry })));

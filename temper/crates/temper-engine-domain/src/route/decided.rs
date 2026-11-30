@@ -240,18 +240,23 @@ pub(crate) fn person(domain: &Domain, task: u64) -> Option<u64> {
             if tasks::gathering::executor(parent.executor) {
                 return match parent.requester {
                     tasks::Party::Person(person) => Some(person),
-                    tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
+                    tasks::Party::Task(_) => chat_person(tasks, requester),
+                    tasks::Party::Deployment { .. } => None,
                 };
             }
             if let Some(person) = change_person(domain, row, requester, parent) {
                 return Some(person);
             }
-            let chat = tasks.task(tasks.served_chat(task)?)?;
-            match chat.requester {
-                tasks::Party::Person(person) => Some(person),
-                tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
-            }
+            chat_person(tasks, task)
         }
+    }
+}
+
+fn chat_person(tasks: &tasks::Domain, served: u64) -> Option<u64> {
+    let chat = tasks.task(tasks.served_chat(served)?)?;
+    match chat.requester {
+        tasks::Party::Person(person) => Some(person),
+        tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
     }
 }
 

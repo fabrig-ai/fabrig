@@ -12,7 +12,7 @@ const PROMPTS: [&[u8]; 3] = [
     b"Start this milestone? Its goals: shape; reads, after shape; pages, after shape and reads. Each goal lands after CI, once up to date. It may spend up to 60.",
 ];
 
-const GOALS: &[u8] = b"# Goals\n\n## shape: The store's new shape\nBudget: 20\n\nRewrite the store to the shape the draft names.\n\n## reads: Reads of the new shape\nAfter: shape\nBudget: 20\n\nThe reads the pages draw.\n\n## pages: Draw the pages\nAfter: shape, reads\nBudget: 20\n";
+pub(super) const GOALS: &[u8] = b"# Goals\n\n## shape: The store's new shape\nBudget: 20\n\nRewrite the store to the shape the draft names.\n\n## reads: Reads of the new shape\nAfter: shape\nBudget: 20\n\nThe reads the pages draw.\n\n## pages: Draw the pages\nAfter: shape, reads\nBudget: 20\n";
 
 fn goals_on_wire(file: &[u8]) -> wire::DeliveryGoals {
     use engine::wire::goals;
@@ -137,9 +137,10 @@ fn three_exits_keep_independent_offers_and_land_the_pinned_commit() {
         (197, 1, LandRefusal::Superseded { newest: 4 }),
         (198, 2, LandRefusal::Superseded { newest: 6 }),
         (199, 3, LandRefusal::Superseded { newest: 5 }),
-        (200, 5, LandRefusal::DelegateNotAccepted),
+        (200, 5, LandRefusal::Words { words: b"offer 5's goals need 60; --budget gives 40".as_slice().into() }),
     ] {
-        let request = accept_request(task, number);
+        let request =
+            forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(4_000), ..accept_request(task, number) };
         assert_eq!(
             application(&mut world, key, u64::from(key), Application::AcceptOffer(request)),
             ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused { task, offer: number, reason })

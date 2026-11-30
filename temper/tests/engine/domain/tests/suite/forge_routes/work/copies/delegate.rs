@@ -31,10 +31,11 @@ fn accept(world: &mut World, key: u8, chat: u64, offer: u32) -> ApplicationAnswe
 }
 
 fn work_task(answer: &ApplicationAnswer, after: Option<u64>) -> u64 {
-    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, after: waits }) = answer else {
+    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, after: waits, goals }) = answer else {
         panic!("delegate offer did not start: {answer:?}");
     };
     assert_eq!(*waits, after);
+    assert!(goals.is_empty());
     *task
 }
 

@@ -99,7 +99,9 @@ fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> Optio
 fn started(domain: &Domain, copy: &forge::CopyRecord) -> Box<[forge::CopyStartedView]> {
     let mut rows = List::with_capacity(forge::COPY_OFFER_HISTORY.saturating_add(forge::COPY_EXIT_LIMIT));
     for old in &copy.older_offers {
-        if let Some(task) = old.started
+        if let Some(start) = copy.milestone_start(old.number) {
+            rows.push(starting_view(start)).expect("bounded offer history");
+        } else if let Some(task) = old.started
             && let Some(way) = &old.way
         {
             rows.push(started_view(domain, old.number, way, task)).expect("bounded offer history");
@@ -107,13 +109,24 @@ fn started(domain: &Domain, copy: &forge::CopyRecord) -> Box<[forge::CopyStarted
     }
     for entry in &copy.offers {
         let offer = &entry.offer;
-        if let Some(task) = offer.state.started()
+        if let Some(start) = copy.milestone_start(offer.number) {
+            rows.push(starting_view(start)).expect("bounded exits");
+        } else if let Some(task) = offer.state.started()
             && let Some(way) = &offer.way
         {
             rows.push(started_view(domain, offer.number, way, task)).expect("bounded exits");
         }
     }
     rows.into_boxed()
+}
+
+fn starting_view(start: &forge::MilestoneStart) -> forge::CopyStartedView {
+    forge::CopyStartedView {
+        offer: start.offer,
+        task: start.milestone,
+        way: start.way.clone(),
+        state: b"starting".as_slice().into(),
+    }
 }
 
 fn started_view(domain: &Domain, offer: u32, way: &[u8], task: u64) -> forge::CopyStartedView {

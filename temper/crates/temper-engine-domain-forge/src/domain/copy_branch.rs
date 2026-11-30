@@ -257,6 +257,13 @@ pub(super) fn end_reads(d: &mut Domain, task: u64) {
 
 pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     if let Some(copy) = d.copies.remove(&task) {
+        for start in &copy.milestones {
+            assert_eq!(
+                d.milestone_keys.remove(&(start.person, start.key)),
+                Some((task, start.offer)),
+                "a departing copy owned this accept key"
+            );
+        }
         if let Some(linked) = copy.change
             && !linked.landed
         {
@@ -475,6 +482,78 @@ fn remember(older: &mut List<OlderOffer>, offer: CopyOffer, keep_from: u32) {
                 started: offer.state.started(),
             })
             .expect("history is bounded by the offer numbers");
+    }
+}
+
+impl Domain {
+    /// Once made, the gathering and the next act are durable in the same decision.
+    pub fn save_milestone_start(&mut self, holder: u64, start: crate::MilestoneStart, out: &mut Queue<Request>) {
+        let row = self.copies.get_mut(&holder).expect("the accepting chat keeps its copy");
+        if let Some(offer) = row.mutable_offer(start.offer) {
+            offer.state = CopyOfferState::Starting { task: start.milestone };
+        }
+        for kept in &mut row.milestones {
+            if kept.offer == start.offer {
+                *kept = start;
+                save(row, out);
+                return;
+            }
+        }
+        let mut starts = List::with_capacity(crate::COPY_MILESTONE_LIMIT);
+        for kept in core::mem::replace(&mut row.milestones, Box::new([])) {
+            starts.push(kept).expect("bounded starting milestones");
+        }
+        assert_eq!(
+            self.milestone_keys.insert((start.person, start.key), (holder, start.offer)),
+            Ok(None),
+            "one indexed accept"
+        );
+        starts.push(start).expect("checked before making the gathering");
+        row.milestones = starts.into_boxed();
+        save(row, out);
+    }
+
+    pub fn finish_milestone_start(&mut self, holder: u64, number: u32, success: bool, out: &mut Queue<Request>) {
+        let Some(row) = self.copies.get_mut(&holder) else { return };
+        let mut starts = List::with_capacity(crate::COPY_MILESTONE_LIMIT);
+        for kept in core::mem::replace(&mut row.milestones, Box::new([])) {
+            if kept.offer != number {
+                starts.push(kept).expect("bounded starting milestones");
+                continue;
+            }
+            assert_eq!(
+                self.milestone_keys.remove(&(kept.person, kept.key)),
+                Some((holder, number)),
+                "the terminal releases this accept key"
+            );
+            let base = row.base;
+            if let Some(offer) = row.mutable_offer(number) {
+                offer.state = if success {
+                    CopyOfferState::Started { task: kept.milestone }
+                } else if offer.base == base {
+                    CopyOfferState::Standing
+                } else {
+                    CopyOfferState::Retired
+                };
+            } else if success {
+                for old in &mut row.older_offers {
+                    if old.number == number {
+                        old.started = Some(kept.milestone);
+                        break;
+                    }
+                }
+            }
+        }
+        row.milestones = starts.into_boxed();
+        save(row, out);
+    }
+
+    /// An unfinished accept owns its key even when the flight is not live after a restart.
+    #[must_use]
+    pub fn milestone_accept(&self, person: u64, key: [u8; 16]) -> Option<(u64, &crate::MilestoneStart)> {
+        let &(holder, offer) = self.milestone_keys.get(&(person, key))?;
+        let copy = self.copies.get(&holder).expect("indexed copy");
+        Some((holder, copy.milestone_start(offer).expect("indexed accept")))
     }
 }
 

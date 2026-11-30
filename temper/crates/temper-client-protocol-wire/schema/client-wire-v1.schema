@@ -198,13 +198,14 @@ record Attend { chat: u64 leave: bool = false }
 record AcceptOffer was LandOffer { project: u32 task: u64 offer: u32 budget: OpenBudget }
 record OfferLanding { task: u64 }
 record OfferWork { task: u64 }
-record OfferStarted { task: u64 after: option u64 = none }
+record OfferStarted { task: u64 after: option u64 = none goals: list 16 u64 = [] }
 record OfferRequester { person: u64 }
 record SupersededOffer { newest: u32 }
 record CopyBusy { change: u64 }
 record WayNotExit { way: text 32 exits: list 64 text 32 again: option u32 }
 record RecipeChanged { way: text 32 offered_revision: u64 current_revision: u64 again: option u32 }
-enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged, delegate_not_accepted, started: OfferWork }
+record OfferRefusalWords { words: bytes 1024 }
+enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged, delegate_not_accepted, started: OfferWork, words: OfferRefusalWords }
 record LandRefused { task: u64 offer: u32 reason: LandRefusal }
 enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_away: SetAway, overturn: Overturn, try_account: TryAccount, set_draft: SetDraft, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, open_change: OpenChange, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, attend: Attend }
 versioned record Requesting { request: Request }

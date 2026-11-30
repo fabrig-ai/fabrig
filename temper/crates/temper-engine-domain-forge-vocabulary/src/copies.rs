@@ -216,11 +216,15 @@ pub struct CopyRecord {
     pub asks: Box<[u64]>,
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
+    pub milestones: Box<[MilestoneStart]>,
 }
 
 /// The way catalogue names at most this many ways in a revision.
 pub const COPY_EXIT_LIMIT: u32 = 16;
 pub const COPY_OFFER_HISTORY: u32 = 256;
+
+/// Bound the unfinished accepts retained by one copy, including superseded offers.
+pub const COPY_MILESTONE_LIMIT: u32 = COPY_EXIT_LIMIT;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyExitOffer {
@@ -257,6 +261,17 @@ impl CopyRecord {
             }
         }
         false
+    }
+
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step lookups use loops, not callbacks")]
+    pub fn milestone_start(&self, offer: u32) -> Option<&MilestoneStart> {
+        for start in &self.milestones {
+            if start.offer == offer {
+                return Some(start);
+            }
+        }
+        None
     }
 
     #[must_use]
@@ -324,8 +339,32 @@ impl CopyRecord {
             asks: Box::new([]),
             saves_after: 0,
             turn: None,
+            milestones: Box::default(),
         }
     }
+}
+
+/// A milestone accept's checkpoint (temper/docs/design/domain/copies/offers.md, 3.3).
+/// The accepting party's key and the length of `made` name the next act.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct MilestoneStart {
+    pub offer: u32,
+    pub project: u32,
+    pub person: u64,
+    /// The core's numbered session, never its credential.
+    pub sign_in: u64,
+    pub key: [u8; 16],
+    pub digest: [u8; 32],
+    /// None means `AsAllowed`.
+    pub budget: Option<u64>,
+    pub milestone: u64,
+    pub way: Box<[u8]>,
+    pub after: Option<u64>,
+    pub documents: Option<Commit>,
+    pub goals: Box<[OfferGoal]>,
+    pub made: Box<[u64]>,
+    /// Set before issuing the compensating Cancel.
+    pub refusal: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -458,6 +497,7 @@ pub enum CopyOfferState {
     Landed,
     Retired,
     Started { task: u64 },
+    Starting { task: u64 },
 }
 
 impl CopyOfferState {
@@ -465,7 +505,7 @@ impl CopyOfferState {
     pub const fn started(self) -> Option<u64> {
         match self {
             Self::Started { task } => Some(task),
-            Self::Standing | Self::Superseded | Self::Landed | Self::Retired => None,
+            Self::Standing | Self::Superseded | Self::Landed | Self::Retired | Self::Starting { .. } => None,
         }
     }
 }

@@ -1201,7 +1201,7 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
 
     let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
     let single_offer = family.current.replacen(" recipe_digest: option fixed 32 = none", "", 1).replacen(
-        " offers: list 16 CopyExitOffer = [] older_offers: list 256 OlderOffer = [] tracked_from: u32 = 0",
+        " offers: list 16 CopyExitOffer = [] older_offers: list 256 OlderOffer = [] tracked_from: u32 = 0 milestones: list 16 MilestoneStart = []",
         "",
         1,
     );

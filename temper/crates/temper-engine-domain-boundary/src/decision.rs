@@ -140,6 +140,11 @@ pub enum Delivery {
     ForgeCommitted {
         entry: u64,
     },
+    /// Continue the accept only after the preceding act and its place commit.
+    MilestoneNext {
+        request: Token,
+        place: u8,
+    },
     /// Let the forge read an adoption only once its role seed is committed.
     TakeForgeAdoption {
         repository: skein_forge::api::Repository,
@@ -601,6 +606,7 @@ impl Decision {
             | Delivery::MoveStanding { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::ForgeCommitted { .. }
+            | Delivery::MilestoneNext { .. }
             | Delivery::TakeForgeAdoption { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Bound { .. }

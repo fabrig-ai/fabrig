@@ -10,3 +10,4 @@
 - **Not yet:** 3.1 and 3.2: an accept of a delegate exit's offer is refused [in flight: change 26541].
 - **Not yet:** 3.2, *What `takes` gives it*, *branch*: a start's branch is made at its base's tip [in flight: change 26544].
 - **Not yet:** 3.3: no accept makes a milestone [in flight: change 26542].
+- **Design departs:** 3.3, *Resumed, not repeated*: a restart resumes on its own only while the accepting sign-in lives, and otherwise on the person's same-key retry.

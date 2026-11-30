@@ -207,6 +207,9 @@ pub(super) fn connector_ask(
         ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
             if connector == domain.config.forge_connector {
                 if let Ask::Requests(requests::Ask::PartAnswered { request, outcome }) = &ask {
+                    if super::land_offer::milestone::answered(domain, env, decision, *request, outcome) {
+                        return;
+                    }
                     super::land_offer::creation(domain, env, *request, outcome);
                 }
                 forward(domain, ask);

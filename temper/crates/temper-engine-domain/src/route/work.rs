@@ -294,15 +294,10 @@ pub(super) fn delegate_exit_member(
     resolved: Resolved,
 ) -> Result<Member, Refusal> {
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
-    let mut member = members::fill(
-        domain,
-        wall,
-        Requester::Person(person),
-        members::Place::Offer(repository),
-        &resolved.recipes,
-        recipe,
-        call,
-    )?;
+    // A gathering takes no task parameters; an agent or a change takes the copy's repository.
+    let place =
+        if call.command == Command::Milestone { members::Place::Root } else { members::Place::Offer(repository) };
+    let mut member = members::fill(domain, wall, Requester::Person(person), place, &resolved.recipes, recipe, call)?;
     member.delegate.recipes = Some(Box::new(resolved.recipes));
     Ok(member)
 }

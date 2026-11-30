@@ -14,6 +14,9 @@ mod delegate;
 #[path = "copies/exits.rs"]
 mod exits;
 
+#[path = "copies/milestone.rs"]
+mod milestone;
+
 #[path = "copies/multiple.rs"]
 mod multiple;
 pub(crate) use multiple::seeded_multiple_exits;
@@ -706,7 +709,8 @@ fn assert_seeded_accept(
                 forge_top::CopyOfferState::Landed
                 | forge_top::CopyOfferState::Retired
                 | forge_top::CopyOfferState::Superseded
-                | forge_top::CopyOfferState::Started { .. },
+                | forge_top::CopyOfferState::Started { .. }
+                | forge_top::CopyOfferState::Starting { .. },
                 _,
             ) => {
                 assert!(matches!(answer, ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused { .. })));

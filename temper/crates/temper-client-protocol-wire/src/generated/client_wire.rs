@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x8c, 0x85, 0x5b, 0x41, 0x28, 0x2c, 0x98, 0xef, 0x2e, 0x13, 0xe2, 0x1b, 0x05, 0x77, 0x1d, 0xc7, 0x5a, 0xef, 0xd5,
-    0xce, 0x2b, 0x8e, 0xa9, 0x52, 0x12, 0x94, 0x91, 0xfd, 0x68, 0xce, 0x22, 0xe2,
+    0x6f, 0x78, 0xf4, 0xdb, 0x5f, 0x83, 0x53, 0xfe, 0x25, 0x2e, 0xd3, 0x5b, 0xd5, 0x57, 0x3a, 0xb8, 0x05, 0x78, 0x1b,
+    0x7d, 0x30, 0x2d, 0x59, 0x01, 0x66, 0x14, 0x85, 0x55, 0xf1, 0x58, 0x1a, 0x5d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -129,10 +129,12 @@ pub struct Limits {
     pub started_ignored: u32,
     pub started_ignored_item: u32,
     pub work_refused_words: u32,
+    pub offer_started_goals: u32,
     pub way_not_exit_way: u32,
     pub way_not_exit_exits: u32,
     pub way_not_exit_exits_item: u32,
     pub recipe_changed_way: u32,
+    pub offer_refusal_words_words: u32,
     pub group_failed_why: u32,
     pub set_up_failed_why: u32,
     pub connected_login: u32,
@@ -535,10 +537,12 @@ pub const CEILINGS: Limits = Limits {
     started_ignored: 3,
     started_ignored_item: 4_608,
     work_refused_words: 4_608,
+    offer_started_goals: 16,
     way_not_exit_way: 32,
     way_not_exit_exits: 64,
     way_not_exit_exits_item: 32,
     recipe_changed_way: 32,
+    offer_refusal_words_words: 1_024,
     group_failed_why: 256,
     set_up_failed_why: 256,
     connected_login: 1_024,
@@ -941,10 +945,12 @@ pub const LIMIT_NAMES: &[&str] = &[
     "started_ignored",
     "started_ignored_item",
     "work_refused_words",
+    "offer_started_goals",
     "way_not_exit_way",
     "way_not_exit_exits",
     "way_not_exit_exits_item",
     "recipe_changed_way",
+    "offer_refusal_words_words",
     "group_failed_why",
     "set_up_failed_why",
     "connected_login",
@@ -1351,10 +1357,12 @@ impl Limits {
             self.started_ignored,
             self.started_ignored_item,
             self.work_refused_words,
+            self.offer_started_goals,
             self.way_not_exit_way,
             self.way_not_exit_exits,
             self.way_not_exit_exits_item,
             self.recipe_changed_way,
+            self.offer_refusal_words_words,
             self.group_failed_why,
             self.set_up_failed_why,
             self.connected_login,
@@ -1762,10 +1770,12 @@ impl Limits {
             started_ignored: self.started_ignored.min(most),
             started_ignored_item: self.started_ignored_item.min(most),
             work_refused_words: self.work_refused_words.min(most),
+            offer_started_goals: self.offer_started_goals.min(most),
             way_not_exit_way: self.way_not_exit_way.min(most),
             way_not_exit_exits: self.way_not_exit_exits.min(most),
             way_not_exit_exits_item: self.way_not_exit_exits_item.min(most),
             recipe_changed_way: self.recipe_changed_way.min(most),
+            offer_refusal_words_words: self.offer_refusal_words_words.min(most),
             group_failed_why: self.group_failed_why.min(most),
             set_up_failed_why: self.set_up_failed_why.min(most),
             connected_login: self.connected_login.min(most),
@@ -2170,10 +2180,12 @@ const LIMIT_PATHS: &[Path] = &[
     paths::STARTED_IGNORED,
     paths::STARTED_IGNORED,
     paths::WORK_REFUSED_WORDS,
+    paths::OFFER_STARTED_GOALS,
     paths::WAY_NOT_EXIT_WAY,
     paths::WAY_NOT_EXIT_EXITS,
     paths::WAY_NOT_EXIT_EXITS,
     paths::RECIPE_CHANGED_WAY,
+    paths::OFFER_REFUSAL_WORDS_WORDS,
     paths::GROUP_FAILED_WHY,
     paths::SET_UP_FAILED_WHY,
     paths::CONNECTED_LOGIN,
@@ -2992,6 +3004,7 @@ pub mod paths {
     pub const OFFER_WORK_TAIL: Path = Path::new("OfferWork (tail)");
     pub const OFFER_STARTED_TASK: Path = Path::new("OfferStarted.task");
     pub const OFFER_STARTED_AFTER: Path = Path::new("OfferStarted.after");
+    pub const OFFER_STARTED_GOALS: Path = Path::new("OfferStarted.goals");
     pub const OFFER_STARTED_TAIL: Path = Path::new("OfferStarted (tail)");
     pub const OFFER_REQUESTER_PERSON: Path = Path::new("OfferRequester.person");
     pub const OFFER_REQUESTER_TAIL: Path = Path::new("OfferRequester (tail)");
@@ -3008,6 +3021,8 @@ pub mod paths {
     pub const RECIPE_CHANGED_CURRENT_REVISION: Path = Path::new("RecipeChanged.current_revision");
     pub const RECIPE_CHANGED_AGAIN: Path = Path::new("RecipeChanged.again");
     pub const RECIPE_CHANGED_TAIL: Path = Path::new("RecipeChanged (tail)");
+    pub const OFFER_REFUSAL_WORDS_WORDS: Path = Path::new("OfferRefusalWords.words");
+    pub const OFFER_REFUSAL_WORDS_TAIL: Path = Path::new("OfferRefusalWords (tail)");
     pub const LAND_REFUSAL_TAG: Path = Path::new("LandRefusal (tag)");
     pub const LAND_REFUSED_TASK: Path = Path::new("LandRefused.task");
     pub const LAND_REFUSED_OFFER: Path = Path::new("LandRefused.offer");
@@ -14401,6 +14416,7 @@ impl Record for OfferWork {
 pub struct OfferStarted {
     pub task: u64,
     pub after: Option<u64>,
+    pub goals: List<u64>,
 }
 
 // Record: OfferStarted.
@@ -14409,11 +14425,13 @@ impl OfferStarted {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, offer_started_goals), item: 3, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 17;
+    pub const ENCODED_AT_ZERO: u64 = 21;
 }
 
 impl Record for OfferStarted {
@@ -14440,6 +14458,7 @@ impl Record for OfferStarted {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.task, limits, out, paths::OFFER_STARTED_TASK)?;
         field::write(field::Optional { item: field::U64 }, &self.after, limits, out, paths::OFFER_STARTED_AFTER)?;
+        field::write(field::Sequence { limit: limits.offer_started_goals.min(CEILINGS.offer_started_goals), minimum: 8, item: field::U64 }, &self.goals, limits, out, paths::OFFER_STARTED_GOALS)?;
         Ok(())
     }
 
@@ -14447,6 +14466,7 @@ impl Record for OfferStarted {
         Ok(Self {
             task: field::read(field::U64, limits, reader, paths::OFFER_STARTED_TASK)?,
             after: field::read(field::Optional { item: field::U64 }, limits, reader, paths::OFFER_STARTED_AFTER)?,
+            goals: field::read(field::Sequence { limit: limits.offer_started_goals.min(CEILINGS.offer_started_goals), minimum: 8, item: field::U64 }, limits, reader, paths::OFFER_STARTED_GOALS)?,
         })
     }
 }
@@ -14724,6 +14744,56 @@ impl Record for RecipeChanged {
     }
 }
 
+// Type: OfferRefusalWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OfferRefusalWords {
+    pub words: Box<[u8]>,
+}
+
+// Record: OfferRefusalWords.
+impl OfferRefusalWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_refusal_words_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for OfferRefusalWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::OFFER_REFUSAL_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferRefusalWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferRefusalWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.offer_refusal_words_words.min(CEILINGS.offer_refusal_words_words) }, &self.words, limits, out, paths::OFFER_REFUSAL_WORDS_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Bytes { limit: limits.offer_refusal_words_words.min(CEILINGS.offer_refusal_words_words) }, limits, reader, paths::OFFER_REFUSAL_WORDS_WORDS)?,
+        })
+    }
+}
+
 // Type: LandRefusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum LandRefusal {
@@ -14740,6 +14810,7 @@ pub enum LandRefusal {
     RecipeChanged(RecipeChanged),
     DelegateNotAccepted,
     Started(OfferWork),
+    Words(OfferRefusalWords),
 }
 
 // Record: LandRefusal.
@@ -14758,7 +14829,8 @@ impl LandRefusal {
         skein_codec::bounds::Node::Named("RecipeChanged"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("OfferWork"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+        skein_codec::bounds::Node::Named("OfferRefusalWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -14801,6 +14873,7 @@ impl Record for LandRefusal {
             Self::RecipeChanged(value) => { field::put(out, &[10], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
             Self::DelegateNotAccepted => field::put(out, &[11], paths::LAND_REFUSAL_TAG),
             Self::Started(value) => { field::put(out, &[12], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[13], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -14820,7 +14893,8 @@ impl Record for LandRefusal {
             10 => Ok(Self::RecipeChanged(RecipeChanged::read(limits, reader)?)),
             11 => Ok(Self::DelegateNotAccepted),
             12 => Ok(Self::Started(OfferWork::read(limits, reader)?)),
-            13..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            13 => Ok(Self::Words(OfferRefusalWords::read(limits, reader)?)),
+            14..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -41109,6 +41183,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Offer", nodes: Offer::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferGoal", nodes: OfferGoal::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferLanding", nodes: OfferLanding::SHAPE },
+    skein_codec::bounds::Declaration { name: "OfferRefusalWords", nodes: OfferRefusalWords::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferRequester", nodes: OfferRequester::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferStarted", nodes: OfferStarted::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferWork", nodes: OfferWork::SHAPE },
@@ -41432,10 +41507,12 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.started_ignored,
     CEILINGS.started_ignored_item,
     CEILINGS.work_refused_words,
+    CEILINGS.offer_started_goals,
     CEILINGS.way_not_exit_way,
     CEILINGS.way_not_exit_exits,
     CEILINGS.way_not_exit_exits_item,
     CEILINGS.recipe_changed_way,
+    CEILINGS.offer_refusal_words_words,
     CEILINGS.group_failed_why,
     CEILINGS.set_up_failed_why,
     CEILINGS.connected_login,

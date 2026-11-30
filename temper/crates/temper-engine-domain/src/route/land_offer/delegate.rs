@@ -125,7 +125,7 @@ fn prepare(
     }
 }
 
-fn refusal(why: work::Refusal) -> forge::ApplicationOutcome {
+pub(super) fn refusal(why: work::Refusal) -> forge::ApplicationOutcome {
     if let work::Refusal::Core(why) = why {
         return forge::ApplicationOutcome::CoreRefused(why);
     }

@@ -1156,6 +1156,9 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge::LandRefusal) -
         temper_engine_domain_forge::LandRefusal::Started { task: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::Started(temper_client_protocol_wire::v1::OfferWork {
             task: *field_000000
         }),
+        temper_engine_domain_forge::LandRefusal::Words { words: field_000000 } => temper_client_protocol_wire::v1::LandRefusal::Words(temper_client_protocol_wire::v1::OfferRefusalWords {
+            words: field_000000.clone()
+        }),
     })
 }
 

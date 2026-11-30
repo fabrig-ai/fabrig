@@ -17,6 +17,38 @@ pub(super) struct Admission {
     pub(super) carried: Option<core::Carried>,
 }
 
+pub(super) fn start_client(domain: &mut Domain, env: &Env<Limits>, admission: Admission, request: Application) {
+    if let Some((holder, start)) = pending_milestone(domain, env, admission.sign_in, admission.key) {
+        let same = if let Application::AcceptOffer(call) = request {
+            super::land_offer::milestone::same_request(holder, start, admission.digest, call)
+        } else {
+            false
+        };
+        if !same {
+            return_unused(domain, admission.carried);
+            key_conflict(domain, admission.reply_to);
+            return;
+        }
+    }
+    start(domain, admission, request);
+}
+
+pub(super) fn pending_milestone<'a>(
+    domain: &'a Domain,
+    env: &Env<Limits>,
+    sign_in: u64,
+    key: [u8; 16],
+) -> Option<(u64, &'a forge::MilestoneStart)> {
+    let person = domain.core().people.person(sign_in, env.now, env.wall)?;
+    domain.forge.milestone_accept(person, key)
+}
+
+pub(super) fn key_conflict(domain: &mut Domain, to: ReplyTo) {
+    let reply = people::Reply::Refused(people::Refusal::KeyConflict);
+    let request = Request::Party(PartyRequest::Deliver(Delivery::WebReply { to, reply }));
+    assert!(super::now(domain, request), "key conflict output door reserved");
+}
+
 pub(super) fn start(domain: &mut Domain, admission: Admission, request: Application) {
     assert!(domain.application.is_none(), "one application admission value");
     let owner = Token::new(domain.next_application_owner);
@@ -95,6 +127,9 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
     if request == Application::Forge(forge::Ask::StartPlayground) {
         domain.application_playground = Some(super::playground::Context { sign_in, key, carried });
     }
+    if let Application::AcceptOffer(_) = &request {
+        domain.milestone_caller = Some(super::land_offer::milestone::Caller { sign_in, key, digest });
+    }
     domain.application_carried = carried;
     domain.application = Some((owner, request));
     domain.work.push(Work::Engine(jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
@@ -136,11 +171,13 @@ pub(super) fn admitted(
             super::opened::admitted(domain, env, decision, request, token, retention, person, call);
         }
         Application::AcceptOffer(call) => {
+            let caller = domain.milestone_caller.take().expect("the accept has its original key");
             super::land_offer::admitted(
                 domain,
                 env,
                 decision,
                 super::work::Admission { request, token, retention },
+                caller,
                 person,
                 call,
             );
@@ -155,8 +192,9 @@ pub(super) fn admitted(
         }
         Application::Tier(call) => {
             return_unused(domain, carried);
-            if domain.engine.core().people.role(person, call.project) != Some(people::Role::Owner)
-                && domain.engine.core().people.role(person, people::DEPLOYMENT) != Some(people::Role::Owner)
+            let people = &domain.engine.core().people;
+            if people.role(person, call.project) != Some(people::Role::Owner)
+                && people.role(person, people::DEPLOYMENT) != Some(people::Role::Owner)
             {
                 let refused = forge::ApplicationOutcome::CoreRefused(people::Refusal::Role { held: role });
                 answer_finding(domain, env, decision, request, token, forge::Answered::Adopt(refused));
@@ -255,7 +293,7 @@ fn answer_finding(
     forge_route::outputs(domain, env, decision, &mut out);
 }
 
-fn return_unused(domain: &mut Domain, carried: Option<core::Carried>) {
+pub(super) fn return_unused(domain: &mut Domain, carried: Option<core::Carried>) {
     if let Some(carried) = carried {
         let delivery = Delivery::CarriedUnused { number: carried.number };
         assert!(
@@ -298,6 +336,7 @@ pub(super) fn drop(domain: &mut Domain, owner: Token) {
         assert_eq!(*held, owner, "drop names the application owner");
         domain.application = None;
         domain.application_playground = None;
+        domain.milestone_caller = None;
         domain.application_carried = None;
     }
 }

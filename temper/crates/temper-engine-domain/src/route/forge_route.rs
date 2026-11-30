@@ -152,6 +152,11 @@ pub(crate) fn restore_page(
     let forge_env = crate::translate::environment_forge(env);
     for row in rows {
         let Record::Forge { row } = row else { unreachable!("the forge's live range returns only forge rows") };
+        if let forge::Stored::Copy(copy) = row.as_ref() {
+            for start in &copy.milestones {
+                domain.milestone_restores.push((copy.task, start.offer));
+            }
+        }
         let mut output = Queue::uncapped();
         match domain.forge.restore_start_row(&forge_env, domain.config.forge_connector, *row, &mut output) {
             forge::RestoreRow::Kept => outputs(domain, env, decision, &mut output),

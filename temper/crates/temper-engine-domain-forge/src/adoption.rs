@@ -26,11 +26,20 @@ pub struct DelegateOpening {
     pub documents: Option<api::Commit>,
 }
 
+/// Where an admitted accept is working; the plan is held only until act one commits.
+#[derive(Hash, Debug)]
+pub struct MilestoneOpening {
+    pub holder: u64,
+    pub offer: u32,
+    pub plan: Option<Box<crate::MilestoneStart>>,
+}
+
 #[derive(Hash, Debug)]
 pub(crate) enum Opening {
     Change,
     Offer(Box<crate::HandedOffer>),
     Delegate(DelegateOpening),
+    Milestone(MilestoneOpening),
     Work(WorkDescription),
 }
 
@@ -200,6 +209,7 @@ impl Domain {
             | crate::LandRefusal::Started { .. }
             | crate::LandRefusal::Busy { .. }
             | crate::LandRefusal::HeadMoved { .. }
+            | crate::LandRefusal::Words { .. }
             | crate::LandRefusal::DelegateNotAccepted => {
                 unreachable!("only a stale exit can be offered again")
             }
@@ -223,7 +233,7 @@ impl Domain {
     pub fn opening_offer(&self, request: Token) -> Option<&crate::HandedOffer> {
         match self.application.pending.get(&request)?.opening.as_ref()? {
             Opening::Offer(offer) => Some(offer),
-            Opening::Change | Opening::Delegate(_) | Opening::Work(_) => None,
+            Opening::Change | Opening::Delegate(_) | Opening::Milestone(_) | Opening::Work(_) => None,
         }
     }
 
@@ -247,7 +257,44 @@ impl Domain {
     pub fn opening_delegate(&self, request: Token) -> Option<DelegateOpening> {
         match self.application.pending.get(&request)?.opening.as_ref()? {
             Opening::Delegate(start) => Some(*start),
-            Opening::Change | Opening::Offer(_) | Opening::Work(_) => None,
+            Opening::Change | Opening::Offer(_) | Opening::Milestone(_) | Opening::Work(_) => None,
+        }
+    }
+
+    pub fn milestone_opening(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        start: MilestoneOpening,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        if !self.opening(env, request, token, retention, None, out) {
+            return false;
+        }
+        self.application.pending.get_mut(&request).expect("reserved accept").opening = Some(Opening::Milestone(start));
+        true
+    }
+
+    pub fn opening_milestone(&mut self, request: Token) -> Option<&mut MilestoneOpening> {
+        match self.application.pending.get_mut(&request)?.opening.as_mut()? {
+            Opening::Milestone(start) => Some(start),
+            Opening::Change | Opening::Offer(_) | Opening::Delegate(_) | Opening::Work(_) => None,
+        }
+    }
+
+    pub fn milestone_answered(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        outcome: Result<ApplicationOutcome, people::Again>,
+        out: &mut Queue<Request>,
+    ) {
+        let pending = self.application.pending.remove(&request).expect("reserved accept");
+        match outcome {
+            Ok(answer) => finish(self, env, request, pending, answer, out),
+            Err(why) => again(request, why, out),
         }
     }
 
@@ -453,8 +500,9 @@ pub(crate) fn answered(
                 }
                 Opening::Delegate(start) => {
                     crate::domain::copy_branch::started(d, start.holder, start.offer, first, out);
-                    ApplicationOutcome::OfferStarted { task: first, after: start.after }
+                    ApplicationOutcome::OfferStarted { task: first, after: start.after, goals: Box::default() }
                 }
+                Opening::Milestone(_) => unreachable!("the engine answers the milestone accept"),
                 Opening::Work(WorkDescription { way, source, ignored }) => {
                     ApplicationOutcome::Work(crate::WorkOutcome::Started { task: first, way, source, ignored })
                 }

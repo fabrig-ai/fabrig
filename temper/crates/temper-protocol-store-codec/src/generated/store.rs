@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xe3, 0x9f, 0xcf, 0x02, 0xfd, 0x1d, 0xa5, 0x41, 0xc3, 0xea, 0x66, 0x86, 0x80, 0x6e, 0xc0, 0x68, 0x36, 0xd7, 0x11,
-    0x43, 0x9f, 0xe5, 0x5a, 0x4e, 0xf9, 0x40, 0x52, 0xc9, 0x7f, 0x01, 0xa6, 0xac,
+    0xad, 0x21, 0xaf, 0xc7, 0x2c, 0x00, 0x3f, 0x1b, 0xe2, 0xd9, 0x6e, 0xc5, 0x34, 0x43, 0xe2, 0x33, 0x17, 0xa7, 0xb3,
+    0x37, 0xd0, 0x2b, 0x13, 0x12, 0x3f, 0x20, 0x7b, 0xa9, 0x33, 0xd0, 0xc6, 0x66,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -56,11 +56,16 @@ pub struct Limits {
     pub copy_offer_hook_some: u32,
     pub copy_offer_goals: u32,
     pub older_offer_way_some: u32,
+    pub milestone_start_way: u32,
+    pub milestone_start_goals: u32,
+    pub milestone_start_made: u32,
+    pub milestone_start_refusal_some: u32,
     pub copy_record_conflicts: u32,
     pub copy_record_conflicts_item: u32,
     pub copy_record_asks: u32,
     pub copy_record_offers: u32,
     pub copy_record_older_offers: u32,
+    pub copy_record_milestones: u32,
     pub limit_hold_member: u32,
     pub landings_topic_branch: u32,
     pub release_row_comment_some: u32,
@@ -198,10 +203,12 @@ pub struct Limits {
     pub work_started_ignored: u32,
     pub work_started_ignored_item: u32,
     pub work_refused_words: u32,
+    pub offer_started_goals: u32,
     pub way_not_exit_way: u32,
     pub way_not_exit_exits: u32,
     pub way_not_exit_exits_item: u32,
     pub recipe_changed_way: u32,
+    pub offer_refusal_words_words: u32,
     pub binding_address: u32,
     pub binding_subject: u32,
     pub landing_member_gates: u32,
@@ -526,11 +533,16 @@ pub const CEILINGS: Limits = Limits {
     copy_offer_hook_some: 64,
     copy_offer_goals: 16,
     older_offer_way_some: 32,
+    milestone_start_way: 32,
+    milestone_start_goals: 16,
+    milestone_start_made: 16,
+    milestone_start_refusal_some: 1_024,
     copy_record_conflicts: 64,
     copy_record_conflicts_item: 4_096,
     copy_record_asks: 4,
     copy_record_offers: 16,
     copy_record_older_offers: 256,
+    copy_record_milestones: 16,
     limit_hold_member: 128,
     landings_topic_branch: 4_096,
     release_row_comment_some: 1_048_576,
@@ -668,10 +680,12 @@ pub const CEILINGS: Limits = Limits {
     work_started_ignored: 3,
     work_started_ignored_item: 4_608,
     work_refused_words: 4_608,
+    offer_started_goals: 16,
     way_not_exit_way: 32,
     way_not_exit_exits: 64,
     way_not_exit_exits_item: 32,
     recipe_changed_way: 32,
+    offer_refusal_words_words: 1_024,
     binding_address: 254,
     binding_subject: 255,
     landing_member_gates: 64,
@@ -996,11 +1010,16 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_offer_hook_some",
     "copy_offer_goals",
     "older_offer_way_some",
+    "milestone_start_way",
+    "milestone_start_goals",
+    "milestone_start_made",
+    "milestone_start_refusal_some",
     "copy_record_conflicts",
     "copy_record_conflicts_item",
     "copy_record_asks",
     "copy_record_offers",
     "copy_record_older_offers",
+    "copy_record_milestones",
     "limit_hold_member",
     "landings_topic_branch",
     "release_row_comment_some",
@@ -1138,10 +1157,12 @@ pub const LIMIT_NAMES: &[&str] = &[
     "work_started_ignored",
     "work_started_ignored_item",
     "work_refused_words",
+    "offer_started_goals",
     "way_not_exit_way",
     "way_not_exit_exits",
     "way_not_exit_exits_item",
     "recipe_changed_way",
+    "offer_refusal_words_words",
     "binding_address",
     "binding_subject",
     "landing_member_gates",
@@ -1470,11 +1491,16 @@ impl Limits {
             self.copy_offer_hook_some,
             self.copy_offer_goals,
             self.older_offer_way_some,
+            self.milestone_start_way,
+            self.milestone_start_goals,
+            self.milestone_start_made,
+            self.milestone_start_refusal_some,
             self.copy_record_conflicts,
             self.copy_record_conflicts_item,
             self.copy_record_asks,
             self.copy_record_offers,
             self.copy_record_older_offers,
+            self.copy_record_milestones,
             self.limit_hold_member,
             self.landings_topic_branch,
             self.release_row_comment_some,
@@ -1612,10 +1638,12 @@ impl Limits {
             self.work_started_ignored,
             self.work_started_ignored_item,
             self.work_refused_words,
+            self.offer_started_goals,
             self.way_not_exit_way,
             self.way_not_exit_exits,
             self.way_not_exit_exits_item,
             self.recipe_changed_way,
+            self.offer_refusal_words_words,
             self.binding_address,
             self.binding_subject,
             self.landing_member_gates,
@@ -1945,11 +1973,16 @@ impl Limits {
             copy_offer_hook_some: self.copy_offer_hook_some.min(most),
             copy_offer_goals: self.copy_offer_goals.min(most),
             older_offer_way_some: self.older_offer_way_some.min(most),
+            milestone_start_way: self.milestone_start_way.min(most),
+            milestone_start_goals: self.milestone_start_goals.min(most),
+            milestone_start_made: self.milestone_start_made.min(most),
+            milestone_start_refusal_some: self.milestone_start_refusal_some.min(most),
             copy_record_conflicts: self.copy_record_conflicts.min(most),
             copy_record_conflicts_item: self.copy_record_conflicts_item.min(most),
             copy_record_asks: self.copy_record_asks.min(most),
             copy_record_offers: self.copy_record_offers.min(most),
             copy_record_older_offers: self.copy_record_older_offers.min(most),
+            copy_record_milestones: self.copy_record_milestones.min(most),
             limit_hold_member: self.limit_hold_member.min(most),
             landings_topic_branch: self.landings_topic_branch.min(most),
             release_row_comment_some: self.release_row_comment_some.min(most),
@@ -2087,10 +2120,12 @@ impl Limits {
             work_started_ignored: self.work_started_ignored.min(most),
             work_started_ignored_item: self.work_started_ignored_item.min(most),
             work_refused_words: self.work_refused_words.min(most),
+            offer_started_goals: self.offer_started_goals.min(most),
             way_not_exit_way: self.way_not_exit_way.min(most),
             way_not_exit_exits: self.way_not_exit_exits.min(most),
             way_not_exit_exits_item: self.way_not_exit_exits_item.min(most),
             recipe_changed_way: self.recipe_changed_way.min(most),
+            offer_refusal_words_words: self.offer_refusal_words_words.min(most),
             binding_address: self.binding_address.min(most),
             binding_subject: self.binding_subject.min(most),
             landing_member_gates: self.landing_member_gates.min(most),
@@ -2417,11 +2452,16 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_OFFER_HOOK,
     paths::COPY_OFFER_GOALS,
     paths::OLDER_OFFER_WAY,
+    paths::MILESTONE_START_WAY,
+    paths::MILESTONE_START_GOALS,
+    paths::MILESTONE_START_MADE,
+    paths::MILESTONE_START_REFUSAL,
     paths::COPY_RECORD_CONFLICTS,
     paths::COPY_RECORD_CONFLICTS,
     paths::COPY_RECORD_ASKS,
     paths::COPY_RECORD_OFFERS,
     paths::COPY_RECORD_OLDER_OFFERS,
+    paths::COPY_RECORD_MILESTONES,
     paths::LIMIT_HOLD_MEMBER,
     paths::LANDINGS_TOPIC_BRANCH,
     paths::RELEASE_ROW_COMMENT,
@@ -2559,10 +2599,12 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WORK_STARTED_IGNORED,
     paths::WORK_STARTED_IGNORED,
     paths::WORK_REFUSED_WORDS,
+    paths::OFFER_STARTED_GOALS,
     paths::WAY_NOT_EXIT_WAY,
     paths::WAY_NOT_EXIT_EXITS,
     paths::WAY_NOT_EXIT_EXITS,
     paths::RECIPE_CHANGED_WAY,
+    paths::OFFER_REFUSAL_WORDS_WORDS,
     paths::BINDING_ADDRESS,
     paths::BINDING_SUBJECT,
     paths::LANDING_MEMBER_GATES,
@@ -3047,6 +3089,21 @@ pub mod paths {
     pub const COPY_TURN_ATTEMPT: Path = Path::new("CopyTurn.attempt");
     pub const COPY_TURN_START: Path = Path::new("CopyTurn.start");
     pub const COPY_TURN_TAIL: Path = Path::new("CopyTurn (tail)");
+    pub const MILESTONE_START_OFFER: Path = Path::new("MilestoneStart.offer");
+    pub const MILESTONE_START_PROJECT: Path = Path::new("MilestoneStart.project");
+    pub const MILESTONE_START_PERSON: Path = Path::new("MilestoneStart.person");
+    pub const MILESTONE_START_SIGN_IN: Path = Path::new("MilestoneStart.sign_in");
+    pub const MILESTONE_START_KEY: Path = Path::new("MilestoneStart.key");
+    pub const MILESTONE_START_DIGEST: Path = Path::new("MilestoneStart.digest");
+    pub const MILESTONE_START_BUDGET: Path = Path::new("MilestoneStart.budget");
+    pub const MILESTONE_START_MILESTONE: Path = Path::new("MilestoneStart.milestone");
+    pub const MILESTONE_START_WAY: Path = Path::new("MilestoneStart.way");
+    pub const MILESTONE_START_AFTER: Path = Path::new("MilestoneStart.after");
+    pub const MILESTONE_START_DOCUMENTS: Path = Path::new("MilestoneStart.documents");
+    pub const MILESTONE_START_GOALS: Path = Path::new("MilestoneStart.goals");
+    pub const MILESTONE_START_MADE: Path = Path::new("MilestoneStart.made");
+    pub const MILESTONE_START_REFUSAL: Path = Path::new("MilestoneStart.refusal");
+    pub const MILESTONE_START_TAIL: Path = Path::new("MilestoneStart (tail)");
     pub const COPY_RECORD_TASK: Path = Path::new("CopyRecord.task");
     pub const COPY_RECORD_REPOSITORY: Path = Path::new("CopyRecord.repository");
     pub const COPY_RECORD_BASE: Path = Path::new("CopyRecord.base");
@@ -3064,6 +3121,7 @@ pub mod paths {
     pub const COPY_RECORD_OFFERS: Path = Path::new("CopyRecord.offers");
     pub const COPY_RECORD_OLDER_OFFERS: Path = Path::new("CopyRecord.older_offers");
     pub const COPY_RECORD_TRACKED_FROM: Path = Path::new("CopyRecord.tracked_from");
+    pub const COPY_RECORD_MILESTONES: Path = Path::new("CopyRecord.milestones");
     pub const COPY_RECORD_TAIL: Path = Path::new("CopyRecord (tail)");
     pub const LIMIT_HOLD_TASK: Path = Path::new("LimitHold.task");
     pub const LIMIT_HOLD_MEMBER: Path = Path::new("LimitHold.member");
@@ -3835,6 +3893,7 @@ pub mod paths {
     pub const OFFER_LANDING_TAIL: Path = Path::new("OfferLanding (tail)");
     pub const OFFER_STARTED_TASK: Path = Path::new("OfferStarted.task");
     pub const OFFER_STARTED_AFTER: Path = Path::new("OfferStarted.after");
+    pub const OFFER_STARTED_GOALS: Path = Path::new("OfferStarted.goals");
     pub const OFFER_STARTED_TAIL: Path = Path::new("OfferStarted (tail)");
     pub const OFFER_REQUESTER_PERSON: Path = Path::new("OfferRequester.person");
     pub const OFFER_REQUESTER_TAIL: Path = Path::new("OfferRequester (tail)");
@@ -3851,6 +3910,8 @@ pub mod paths {
     pub const RECIPE_CHANGED_CURRENT_REVISION: Path = Path::new("RecipeChanged.current_revision");
     pub const RECIPE_CHANGED_AGAIN: Path = Path::new("RecipeChanged.again");
     pub const RECIPE_CHANGED_TAIL: Path = Path::new("RecipeChanged (tail)");
+    pub const OFFER_REFUSAL_WORDS_WORDS: Path = Path::new("OfferRefusalWords.words");
+    pub const OFFER_REFUSAL_WORDS_TAIL: Path = Path::new("OfferRefusalWords (tail)");
     pub const LAND_REFUSAL_TAG: Path = Path::new("LandRefusal (tag)");
     pub const LAND_REFUSED_TASK: Path = Path::new("LandRefused.task");
     pub const LAND_REFUSED_OFFER: Path = Path::new("LandRefused.offer");
@@ -8008,6 +8069,7 @@ pub enum CopyOfferState {
     Landed,
     Retired,
     Started(OfferWork),
+    Starting(OfferWork),
 }
 
 // Record: CopyOfferState.
@@ -8018,7 +8080,8 @@ impl CopyOfferState {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("OfferWork"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Named("OfferWork"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -8053,6 +8116,7 @@ impl Record for CopyOfferState {
             Self::Landed => field::put(out, &[2], paths::COPY_OFFER_STATE_TAG),
             Self::Retired => field::put(out, &[3], paths::COPY_OFFER_STATE_TAG),
             Self::Started(value) => { field::put(out, &[4], paths::COPY_OFFER_STATE_TAG)?; value.write(limits, out) },
+            Self::Starting(value) => { field::put(out, &[5], paths::COPY_OFFER_STATE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -8064,7 +8128,8 @@ impl Record for CopyOfferState {
             2 => Ok(Self::Landed),
             3 => Ok(Self::Retired),
             4 => Ok(Self::Started(OfferWork::read(limits, reader)?)),
-            5..=u8::MAX => Err(Problem { path: paths::COPY_OFFER_STATE_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::Starting(OfferWork::read(limits, reader)?)),
+            6..=u8::MAX => Err(Problem { path: paths::COPY_OFFER_STATE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -8691,6 +8756,114 @@ impl Record for CopyTurn {
     }
 }
 
+// Type: MilestoneStart.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MilestoneStart {
+    pub offer: u32,
+    pub project: u32,
+    pub person: u64,
+    pub sign_in: u64,
+    pub key: [u8; 16],
+    pub digest: [u8; 32],
+    pub budget: Option<u64>,
+    pub milestone: u64,
+    pub way: Box<[u8]>,
+    pub after: Option<u64>,
+    pub documents: Option<[u8; 32]>,
+    pub goals: List<OfferGoal>,
+    pub made: List<u64>,
+    pub refusal: Option<Box<[u8]>>,
+}
+
+// Record: MilestoneStart.
+impl MilestoneStart {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(16),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, milestone_start_way) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Named("OfferGoal"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, milestone_start_goals), item: 14, size: size_of::<OfferGoal>() },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, milestone_start_made), item: 16, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, milestone_start_refusal_some) },
+        skein_codec::bounds::Node::Option { item: 18 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 15, 17, 19] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 148;
+}
+
+impl Record for MilestoneStart {
+    type Limits = Limits;
+    const TAIL: Path = paths::MILESTONE_START_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MilestoneStart")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "MilestoneStart")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.offer, limits, out, paths::MILESTONE_START_OFFER)?;
+        field::write(field::U32, &self.project, limits, out, paths::MILESTONE_START_PROJECT)?;
+        field::write(field::U64, &self.person, limits, out, paths::MILESTONE_START_PERSON)?;
+        field::write(field::U64, &self.sign_in, limits, out, paths::MILESTONE_START_SIGN_IN)?;
+        field::write(field::Fixed::<16>, &self.key, limits, out, paths::MILESTONE_START_KEY)?;
+        field::write(field::Fixed::<32>, &self.digest, limits, out, paths::MILESTONE_START_DIGEST)?;
+        field::write(field::Optional { item: field::U64 }, &self.budget, limits, out, paths::MILESTONE_START_BUDGET)?;
+        field::write(field::U64, &self.milestone, limits, out, paths::MILESTONE_START_MILESTONE)?;
+        field::write(field::Bytes { limit: limits.milestone_start_way.min(CEILINGS.milestone_start_way) }, &self.way, limits, out, paths::MILESTONE_START_WAY)?;
+        field::write(field::Optional { item: field::U64 }, &self.after, limits, out, paths::MILESTONE_START_AFTER)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.documents, limits, out, paths::MILESTONE_START_DOCUMENTS)?;
+        field::write(field::Sequence { limit: limits.milestone_start_goals.min(CEILINGS.milestone_start_goals), minimum: 25, item: field::Nested }, &self.goals, limits, out, paths::MILESTONE_START_GOALS)?;
+        field::write(field::Sequence { limit: limits.milestone_start_made.min(CEILINGS.milestone_start_made), minimum: 8, item: field::U64 }, &self.made, limits, out, paths::MILESTONE_START_MADE)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.milestone_start_refusal_some.min(CEILINGS.milestone_start_refusal_some) } }, &self.refusal, limits, out, paths::MILESTONE_START_REFUSAL)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            offer: field::read(field::U32, limits, reader, paths::MILESTONE_START_OFFER)?,
+            project: field::read(field::U32, limits, reader, paths::MILESTONE_START_PROJECT)?,
+            person: field::read(field::U64, limits, reader, paths::MILESTONE_START_PERSON)?,
+            sign_in: field::read(field::U64, limits, reader, paths::MILESTONE_START_SIGN_IN)?,
+            key: field::read(field::Fixed::<16>, limits, reader, paths::MILESTONE_START_KEY)?,
+            digest: field::read(field::Fixed::<32>, limits, reader, paths::MILESTONE_START_DIGEST)?,
+            budget: field::read(field::Optional { item: field::U64 }, limits, reader, paths::MILESTONE_START_BUDGET)?,
+            milestone: field::read(field::U64, limits, reader, paths::MILESTONE_START_MILESTONE)?,
+            way: field::read(field::Bytes { limit: limits.milestone_start_way.min(CEILINGS.milestone_start_way) }, limits, reader, paths::MILESTONE_START_WAY)?,
+            after: field::read(field::Optional { item: field::U64 }, limits, reader, paths::MILESTONE_START_AFTER)?,
+            documents: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::MILESTONE_START_DOCUMENTS)?,
+            goals: field::read(field::Sequence { limit: limits.milestone_start_goals.min(CEILINGS.milestone_start_goals), minimum: 25, item: field::Nested }, limits, reader, paths::MILESTONE_START_GOALS)?,
+            made: field::read(field::Sequence { limit: limits.milestone_start_made.min(CEILINGS.milestone_start_made), minimum: 8, item: field::U64 }, limits, reader, paths::MILESTONE_START_MADE)?,
+            refusal: field::read(field::Optional { item: field::Bytes { limit: limits.milestone_start_refusal_some.min(CEILINGS.milestone_start_refusal_some) } }, limits, reader, paths::MILESTONE_START_REFUSAL)?,
+        })
+    }
+}
+
 // Type: CopyRecord.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CopyRecord {
@@ -8711,6 +8884,7 @@ pub struct CopyRecord {
     pub offers: List<CopyExitOffer>,
     pub older_offers: List<OlderOffer>,
     pub tracked_from: u32,
+    pub milestones: List<MilestoneStart>,
 }
 
 // Record: CopyRecord.
@@ -8742,11 +8916,13 @@ impl CopyRecord {
         skein_codec::bounds::Node::Named("OlderOffer"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_record_older_offers), item: 23, size: size_of::<OlderOffer>() },
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25] },
+        skein_codec::bounds::Node::Named("MilestoneStart"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_record_milestones), item: 26, size: size_of::<MilestoneStart>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 644;
+    pub const ENCODED_AT_ZERO: u64 = 648;
 }
 
 impl Record for CopyRecord {
@@ -8788,6 +8964,7 @@ impl Record for CopyRecord {
         field::write(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 116, item: field::Nested }, &self.offers, limits, out, paths::COPY_RECORD_OFFERS)?;
         field::write(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, &self.older_offers, limits, out, paths::COPY_RECORD_OLDER_OFFERS)?;
         field::write(field::U32, &self.tracked_from, limits, out, paths::COPY_RECORD_TRACKED_FROM)?;
+        field::write(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 96, item: field::Nested }, &self.milestones, limits, out, paths::COPY_RECORD_MILESTONES)?;
         Ok(())
     }
 
@@ -8810,6 +8987,7 @@ impl Record for CopyRecord {
             offers: field::read(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 116, item: field::Nested }, limits, reader, paths::COPY_RECORD_OFFERS)?,
             older_offers: field::read(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, limits, reader, paths::COPY_RECORD_OLDER_OFFERS)?,
             tracked_from: field::read(field::U32, limits, reader, paths::COPY_RECORD_TRACKED_FROM)?,
+            milestones: field::read(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 96, item: field::Nested }, limits, reader, paths::COPY_RECORD_MILESTONES)?,
         })
     }
 }
@@ -22984,6 +23162,7 @@ impl Record for OfferLanding {
 pub struct OfferStarted {
     pub task: u64,
     pub after: Option<u64>,
+    pub goals: List<u64>,
 }
 
 // Record: OfferStarted.
@@ -22992,11 +23171,13 @@ impl OfferStarted {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, offer_started_goals), item: 3, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 17;
+    pub const ENCODED_AT_ZERO: u64 = 21;
 }
 
 impl Record for OfferStarted {
@@ -23023,6 +23204,7 @@ impl Record for OfferStarted {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.task, limits, out, paths::OFFER_STARTED_TASK)?;
         field::write(field::Optional { item: field::U64 }, &self.after, limits, out, paths::OFFER_STARTED_AFTER)?;
+        field::write(field::Sequence { limit: limits.offer_started_goals.min(CEILINGS.offer_started_goals), minimum: 8, item: field::U64 }, &self.goals, limits, out, paths::OFFER_STARTED_GOALS)?;
         Ok(())
     }
 
@@ -23030,6 +23212,7 @@ impl Record for OfferStarted {
         Ok(Self {
             task: field::read(field::U64, limits, reader, paths::OFFER_STARTED_TASK)?,
             after: field::read(field::Optional { item: field::U64 }, limits, reader, paths::OFFER_STARTED_AFTER)?,
+            goals: field::read(field::Sequence { limit: limits.offer_started_goals.min(CEILINGS.offer_started_goals), minimum: 8, item: field::U64 }, limits, reader, paths::OFFER_STARTED_GOALS)?,
         })
     }
 }
@@ -23307,6 +23490,56 @@ impl Record for RecipeChanged {
     }
 }
 
+// Type: OfferRefusalWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OfferRefusalWords {
+    pub words: Box<[u8]>,
+}
+
+// Record: OfferRefusalWords.
+impl OfferRefusalWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_refusal_words_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for OfferRefusalWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::OFFER_REFUSAL_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferRefusalWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferRefusalWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.offer_refusal_words_words.min(CEILINGS.offer_refusal_words_words) }, &self.words, limits, out, paths::OFFER_REFUSAL_WORDS_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Bytes { limit: limits.offer_refusal_words_words.min(CEILINGS.offer_refusal_words_words) }, limits, reader, paths::OFFER_REFUSAL_WORDS_WORDS)?,
+        })
+    }
+}
+
 // Type: LandRefusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum LandRefusal {
@@ -23323,6 +23556,7 @@ pub enum LandRefusal {
     RecipeChanged(RecipeChanged),
     DelegateNotAccepted,
     Started(OfferWork),
+    Words(OfferRefusalWords),
 }
 
 // Record: LandRefusal.
@@ -23341,7 +23575,8 @@ impl LandRefusal {
         skein_codec::bounds::Node::Named("RecipeChanged"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("OfferWork"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+        skein_codec::bounds::Node::Named("OfferRefusalWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -23384,6 +23619,7 @@ impl Record for LandRefusal {
             Self::RecipeChanged(value) => { field::put(out, &[10], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
             Self::DelegateNotAccepted => field::put(out, &[11], paths::LAND_REFUSAL_TAG),
             Self::Started(value) => { field::put(out, &[12], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Words(value) => { field::put(out, &[13], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -23403,7 +23639,8 @@ impl Record for LandRefusal {
             10 => Ok(Self::RecipeChanged(RecipeChanged::read(limits, reader)?)),
             11 => Ok(Self::DelegateNotAccepted),
             12 => Ok(Self::Started(OfferWork::read(limits, reader)?)),
-            13..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            13 => Ok(Self::Words(OfferRefusalWords::read(limits, reader)?)),
+            14..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -49731,6 +49968,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "MilestoneLanding", nodes: MilestoneLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneOutcome", nodes: MilestoneOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "MilestoneRow", nodes: MilestoneRow::SHAPE },
+    skein_codec::bounds::Declaration { name: "MilestoneStart", nodes: MilestoneStart::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelEffort", nodes: ModelEffort::SHAPE },
     skein_codec::bounds::Declaration { name: "Name", nodes: Name::SHAPE },
     skein_codec::bounds::Declaration { name: "NamePast", nodes: NamePast::SHAPE },
@@ -49746,6 +49984,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "OfferFacts", nodes: OfferFacts::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferGoal", nodes: OfferGoal::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferLanding", nodes: OfferLanding::SHAPE },
+    skein_codec::bounds::Declaration { name: "OfferRefusalWords", nodes: OfferRefusalWords::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferRequester", nodes: OfferRequester::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferStarted", nodes: OfferStarted::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferWork", nodes: OfferWork::SHAPE },
@@ -50030,11 +50269,16 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_offer_hook_some,
     CEILINGS.copy_offer_goals,
     CEILINGS.older_offer_way_some,
+    CEILINGS.milestone_start_way,
+    CEILINGS.milestone_start_goals,
+    CEILINGS.milestone_start_made,
+    CEILINGS.milestone_start_refusal_some,
     CEILINGS.copy_record_conflicts,
     CEILINGS.copy_record_conflicts_item,
     CEILINGS.copy_record_asks,
     CEILINGS.copy_record_offers,
     CEILINGS.copy_record_older_offers,
+    CEILINGS.copy_record_milestones,
     CEILINGS.limit_hold_member,
     CEILINGS.landings_topic_branch,
     CEILINGS.release_row_comment_some,
@@ -50172,10 +50416,12 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.work_started_ignored,
     CEILINGS.work_started_ignored_item,
     CEILINGS.work_refused_words,
+    CEILINGS.offer_started_goals,
     CEILINGS.way_not_exit_way,
     CEILINGS.way_not_exit_exits,
     CEILINGS.way_not_exit_exits_item,
     CEILINGS.recipe_changed_way,
+    CEILINGS.offer_refusal_words_words,
     CEILINGS.binding_address,
     CEILINGS.binding_subject,
     CEILINGS.landing_member_gates,

@@ -1008,8 +1008,8 @@ pub fn answer(
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OfferLanding { task })) => {
             w::Outcome::OfferLanding(w::OfferLanding { task })
         }
-        Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OfferStarted { task, after })) => {
-            w::Outcome::OfferStarted(w::OfferStarted { task, after })
+        Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OfferStarted { task, after, goals })) => {
+            w::Outcome::OfferStarted(w::OfferStarted { task, after, goals: List::from_boxed(goals) })
         }
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::LandRefused { task, offer, reason })) => {
             w::Outcome::LandRefused(w::LandRefused { task, offer, reason: maps::land_refusal_to_record(&reason).ok()? })

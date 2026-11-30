@@ -1,0 +1,331 @@
+//! A chat's milestone accept, cut only at committed acts (copies/offers.md, 3.3).
+use super::super::super::{
+    decided,
+    work_documents::{edit, save},
+};
+use super::{
+    multiple::{GOALS, deliver_exit},
+    *,
+};
+use forge_top::{CopyOfferState as State, LandRefusal};
+
+const MILESTONE: &[u8] = b"milestone";
+const BUDGET: u64 = 6_000;
+const ACCEPT: u8 = 187;
+const GOAL_WORDS: [&[u8]; 3] = [
+    b"The store's new shape\n\nRewrite the store to the shape the draft names.",
+    b"Reads of the new shape\n\nThe reads the pages draw.",
+    b"Draw the pages\n\n",
+];
+
+struct Offered {
+    world: World,
+    call: forge_top::AcceptOffer,
+    documents: u64,
+    after: Option<u64>,
+}
+
+fn offered(wait: bool) -> Offered {
+    // Keep the stock work and lower only the fake LLM prices so a goal with 20 can run.
+    let mut model = stock::box_model();
+    model.input_price = 1;
+    model.cached_price = 1;
+    model.cache_write_price = None;
+    model.output_price = 1;
+    model.price_unit = 1_000_000;
+    let limits = temper_engine_domain_world::forge_routes::box_limits();
+    let mut defaults = goal_branch::stock_defaults();
+    defaults.models[0].model = model.clone();
+    for charter in &mut defaults.charters {
+        charter.policy.model = model.clone();
+    }
+    defaults.rules.minimum_run_spend = 1;
+    let mut world = World::configured_stock_limits(&defaults, &model, &limits);
+    world.fake_env.limits.limits.files = 16;
+    world.fake_env.limits.limits.content_bytes = 2048;
+    let mut world = adopted(world);
+    host_stock(&mut world);
+    let (chat, _, _) = started(start(&mut world, 180, chat_request()), b"chat");
+    let mut run = first_turn(&mut world, chat);
+    if wait {
+        deliver_exit(&mut world, &run, b"land", b"Separate draft to land");
+        run = say(&mut world, chat, 181);
+    }
+    let documents = save(&mut world, &run, None, b"goals.md", GOALS, edit(b"goals.md", wire::DocumentEdit::Added));
+    deliver_exit(&mut world, &run, MILESTONE, b"Milestone patch");
+    let after = if wait {
+        let answer = application(&mut world, 182, 182, Application::AcceptOffer(accept_request(chat, 1)));
+        let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task }) = answer else { panic!("{answer:?}") };
+        Some(task)
+    } else {
+        None
+    };
+    world.drain_cut();
+    let call = forge_top::AcceptOffer {
+        budget: forge_top::OpenBudget::Amount(BUDGET),
+        ..accept_request(chat, 1 + u32::from(wait))
+    };
+    Offered { world, call, documents, after }
+}
+
+fn send(world: &mut World, call: forge_top::AcceptOffer) {
+    send_application(world, ACCEPT, u64::from(ACCEPT), Application::AcceptOffer(call));
+}
+
+fn checkpoint(world: &mut World, call: forge_top::AcceptOffer, count: usize) -> forge_top::MilestoneStart {
+    for _ in 0..BOUND {
+        if let Some(progress) = copy(world, call.task).milestone_start(call.offer) {
+            assert!(progress.made.len() <= count, "the engine did not expose the committed cut");
+            if progress.made.len() == count {
+                assert_eq!(progress.key, [ACCEPT; 16]);
+                assert_eq!(
+                    copy(world, call.task).offer(call.offer).expect("the accepted offer").state,
+                    State::Starting { task: progress.milestone }
+                );
+                return progress.clone();
+            }
+        }
+        world.tick();
+    }
+    panic!("accept never made it to place {count}: {:?}", world.work_answers);
+}
+
+fn whole(world: &mut World, call: forge_top::AcceptOffer) -> (u64, Box<[u64]>) {
+    for _ in 0..BOUND {
+        if let State::Started { task } = copy(world, call.task).offer(call.offer).expect("the accepted offer").state {
+            assert!(copy(world, call.task).milestone_start(call.offer).is_none());
+            let row = live_task(world, task);
+            assert_eq!(row.concluded.expect("the milestone is whole").by, 1);
+            assert_eq!(row.requester, tasks::Party::Task(call.task));
+            assert_eq!(row.funder, world.root.core().person_pool(PROJECT, 1).0);
+            assert_eq!(row.spec.words.as_ref(), b"The chat's edit\n\nChecked changes");
+            assert_eq!(row.numbers.budget, BUDGET);
+            return (task, row.delegates.clone());
+        }
+        world.tick();
+    }
+    panic!("accept never became whole: {:?}", world.work_answers);
+}
+
+#[test]
+fn milestone_accept_resumes_on_its_live_session_after_the_gathering_and_after_one_goal() {
+    let Offered { mut world, call, documents, after } = offered(false);
+    let later = say(&mut world, call.task, 181);
+    let changed = save(
+        &mut world,
+        &later,
+        Some(documents),
+        b"extra.md",
+        b"Not part of the offer",
+        edit(b"extra.md", wire::DocumentEdit::Added),
+    );
+    assert_ne!(changed, documents);
+    reply(&mut world, &later, engine::Parts::none());
+    let before = world.root.deployment().tasks;
+    send(&mut world, call);
+    let first = checkpoint(&mut world, call, 0);
+    assert_eq!(first.milestone, before + 1);
+    world.crash_restart(1);
+    let second = checkpoint(&mut world, call, 1);
+    assert_eq!(second.milestone, first.milestone);
+    world.crash_restart(2);
+    // No client request is sent until the original keyed answer is already durable.
+    let (milestone, goals) = whole(&mut world, call);
+    assert_eq!(milestone, first.milestone);
+    assert_eq!(goals.len(), 3);
+    assert_eq!(goals[0], second.made[0]);
+    let after_shape = [goals[0]];
+    let after_reads = [goals[0], goals[1]];
+    for ((&goal, words), depends) in goals.iter().zip(GOAL_WORDS).zip([&[][..], &after_shape[..], &after_reads[..]]) {
+        let row = live_task(&world, goal);
+        assert_eq!(row.requester, tasks::Party::Task(milestone));
+        assert_eq!(row.funder, tasks::Funder::Task(milestone));
+        assert_eq!(row.spec.words.as_ref(), words);
+        assert_eq!(row.numbers.budget, 2_000);
+        assert_eq!(row.dependencies.as_ref(), depends);
+        let Some(Record::Forge { row }) =
+            world.store.rows.get(&engine::Key::Forge(forge_top::Key::Documents { work: goal }))
+        else {
+            panic!("goal {goal} did not get documents");
+        };
+        let forge_top::Stored::Documents(start) = row.as_ref() else { panic!("documents row") };
+        assert_eq!(start.head, Some(translate::commit(documents)));
+        assert_eq!(start.source, Some(call.task));
+    }
+    let allocated = world.root.deployment().tasks;
+    let answer = application(&mut world, ACCEPT, 190, Application::AcceptOffer(call));
+    assert_eq!(
+        answer,
+        ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task: milestone, goals: goals.clone(), after })
+    );
+    assert_eq!(world.root.deployment().tasks, allocated);
+    assert_eq!(
+        application(&mut world, 191, 191, Application::AcceptOffer(call)),
+        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+            task: call.task,
+            offer: call.offer,
+            reason: LandRefusal::Started { task: milestone },
+        })
+    );
+    for (&goal, key) in goals.iter().zip([192, 193, 194]) {
+        cancel_task_with_key(&mut world, goal, key);
+    }
+    world.drain_cut();
+    let row = world.store.rows.get(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(milestone))));
+    assert!(
+        matches!(row, Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row))))
+        if matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words }))
+            if words.as_ref() == b"Concluded: 0 done, 0 failed, 3 cancelled.")),
+        "{row:?}"
+    );
+    world.close();
+}
+
+#[test]
+fn milestone_accept_with_a_live_change_makes_the_goals_wait_for_it() {
+    let Offered { mut world, call, after, .. } = offered(true);
+    let kept = after.expect("chat's live change");
+    let answer = application(&mut world, ACCEPT, 187, Application::AcceptOffer(call));
+    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, after, goals }) = answer else {
+        panic!("{answer:?}")
+    };
+    assert_eq!(after, Some(kept));
+    assert!(live_task(&world, task).dependencies.is_empty());
+    for (i, &goal) in goals.iter().enumerate() {
+        let row = live_task(&world, goal);
+        assert_eq!(row.dependencies.as_ref(), &[&goals[..i], &[kept]].concat());
+        assert!(row.waiting_on.contains(&kept));
+    }
+    cancel_task(&mut world, kept);
+    world.close();
+}
+
+fn act(world: &mut World, key: u8, op: Op) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(Act::one(
+            Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(key))),
+                sign_in: world.signed_in.expect("the owner is signed in"),
+                key: [key; 16],
+            },
+            ApplicationScope::Project(PROJECT),
+            op,
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+}
+
+#[test]
+fn a_refused_milestone_goal_cancels_the_tree_and_leaves_the_offer_standing() {
+    let Offered { mut world, call, .. } = offered(false);
+    send(&mut world, call);
+    let made = checkpoint(&mut world, call, 1);
+    let role =
+        match world.store.rows.get(&engine::Key::Core(jig_domain_core::Key::People(people::Key::Policy(PROJECT)))) {
+            Some(Record::Core(jig_domain_core::Record::People(people::Stored::Policy { value, .. }))) => {
+                value.roles.iter().find(|role| role.number == 0).expect("stock owner role").clone()
+            }
+            other => panic!("project's held policy: {other:?}"),
+        };
+    let mut lower = role.clone();
+    lower.authority.spend = 1_900;
+    act(&mut world, 188, Op::ChangePolicy { change: people::PolicyChange::Role(lower) });
+    let refused = application(&mut world, ACCEPT, 189, Application::AcceptOffer(call));
+    let ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused { reason: LandRefusal::Words { words }, .. }) =
+        &refused
+    else {
+        panic!("{refused:?}")
+    };
+    assert!(words.starts_with(b"offer 1's goal `reads` was refused: "), "{words:?}");
+    assert!(words.ends_with(b"19 left"), "{}", String::from_utf8_lossy(words));
+    for task in [made.milestone, made.made[0]] {
+        let phase = &live_task(&world, task).phase;
+        let ending = match phase {
+            tasks::Phase::Closing(closing) => &closing.ending,
+            tasks::Phase::Ended(ending) => ending,
+            other => panic!("task {task} was not cancelled: {other:?}"),
+        };
+        let tasks::Ending::Cancelled { reason, .. } = ending else { panic!("task {task} ended: {ending:?}") };
+        assert_eq!(reason, words);
+    }
+    assert_eq!(copy(&world, call.task).offer(call.offer).expect("the accepted offer").state, State::Standing);
+    assert_eq!(application(&mut world, ACCEPT, 190, Application::AcceptOffer(call)), refused);
+    act(&mut world, 191, Op::ChangePolicy { change: people::PolicyChange::Role(role) });
+    let retry = application(&mut world, 192, 192, Application::AcceptOffer(call));
+    assert!(
+        matches!(retry, ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, ref goals, .. }) if task != made.milestone && goals.len() == 3)
+    );
+    world.close();
+}
+
+#[test]
+fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
+    let Offered { mut world, call, .. } = offered(false);
+    let answer = application(&mut world, ACCEPT, 187, Application::AcceptOffer(call));
+    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, goals, .. }) = answer else {
+        panic!("{answer:?}")
+    };
+    let goal = first_turn(&mut world, goals[0]);
+    let question = b"Which store layout should I use?";
+    let answer = world.scripted_call(
+        &goal,
+        1,
+        engine::Tool::Message { target: task, form: engine::MessageForm::Question, words: question.as_slice().into() },
+    );
+    let engine::CallAnswer::Sent { message } = answer else { panic!("{answer:?}") };
+    world.drain_cut();
+    assert!(
+        live_task(&world, call.task).inbox.iter().any(|word| word.number == message && word.words.as_ref() == question)
+    );
+    assert!(live_task(&world, task).inbox.is_empty());
+    let needs = world.root.core().people.inbox_needs(1).expect("person's inbox");
+    assert!(
+        needs.iter().any(|entry| entry.task == call.task && entry.kind == (people::EntryKind::Question { message }))
+    );
+    let words = b"Use the layout in the draft";
+    act(
+        &mut world,
+        188,
+        Op::Message {
+            task: call.task,
+            words: words.as_slice().into(),
+            kind: MessageKind::Answer { question: message },
+        },
+    );
+    world.drain_cut();
+    assert!(live_task(&world, goal.task).inbox.iter().any(|word| word.words.as_ref() == words && word.kind == (tasks::MessageKind::Answer { question: message })));
+    let answer = world.scripted_call(&goal, 2, decided::tool(temper_protocol_reaches::Kind::Wording));
+    assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(_), .. }), "{answer:?}");
+    assert!(decided::rows(&world).iter().any(|row| row.task == goal.task && row.party == 1));
+    world.close();
+}
+
+#[test]
+fn a_signed_out_milestone_accept_waits_for_its_persons_same_key_retry() {
+    let Offered { mut world, call, .. } = offered(false);
+    send(&mut world, call);
+    let first = checkpoint(&mut world, call, 0);
+    let sign_in = world.signed_in.take().expect("accepting sign-in");
+    world.send(engine::Event::Party(engine::PartyInput::SignOut { reply_to: ReplyTo::new(Token::new(188)), sign_in }));
+    world.drain_cut();
+    world.crash_restart(1);
+    world.until(Until::Ready);
+    world.drain_cut();
+    assert_eq!(copy(&world, call.task).milestone_start(call.offer), Some(&first));
+    world.sign_in();
+    assert_ne!(world.signed_in, Some(sign_in));
+    let other = forge_top::AcceptOffer { budget: forge_top::OpenBudget::Amount(BUDGET + 1), ..call };
+    send(&mut world, other);
+    world.drain_cut();
+    assert!(world.web_replies.contains(&people::Reply::Refused(people::Refusal::KeyConflict)));
+    assert_eq!(copy(&world, call.task).milestone_start(call.offer), Some(&first));
+    let answer = application(&mut world, ACCEPT, 191, Application::AcceptOffer(call));
+    assert!(
+        matches!(answer, ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, ref goals, .. })
+        if task == first.milestone && goals.len() == 3),
+        "{answer:?}"
+    );
+    world.close();
+}

@@ -1,5 +1,6 @@
 //! Accept an offer, as the requester of a copy (temper/docs/design/domain/copies/offers.md, 3).
 mod delegate;
+pub(crate) mod milestone;
 
 use super::{
     Decision, Domain, Limits, core, forge, forge_route, opened, people, tasks,
@@ -29,9 +30,13 @@ pub(super) fn admitted(
     env: &Env<Limits>,
     decision: &mut Decision,
     admission: Admission,
+    caller: milestone::Caller,
     person: u64,
     call: forge::AcceptOffer,
 ) {
+    if milestone::resume_admitted(domain, env, decision, admission, person, caller, call) {
+        return;
+    }
     if domain.tasks().task(call.task).is_none() && domain.forge.copy(call.task).is_none() {
         // Release erases the copy's live row; jig's ended task still names its holds.
         let read = crate::boundary::Read::LandHolder(ReadHolder { admission, call });
@@ -65,7 +70,11 @@ pub(super) fn admitted(
             domain.forge.opening(&judge, request, token, retention, Some(why), &mut out);
         }
         ExitCheck::Delegate(exit) => {
-            delegate::start(domain, env, admission, person, call, &offer, after, *exit, &mut out);
+            if milestone::gathering(&exit) {
+                milestone::start(domain, env, admission, person, caller, call, offer, after, *exit, &mut out);
+            } else {
+                delegate::start(domain, env, admission, person, call, &offer, after, *exit, &mut out);
+            }
         }
         ExitCheck::Landing => {
             if let Some(change) = repair {
@@ -230,6 +239,9 @@ fn select(
         return Err(No::NotRequester { person: requester });
     }
     let copy = copy.ok_or(No::NoOffer)?;
+    if let Some(start) = copy.milestone_start(call.offer) {
+        return Err(No::Started { task: start.milestone });
+    }
     let Some(offer) = copy.offer(call.offer) else {
         return Err(missing_offer(copy, call.offer));
     };
@@ -237,7 +249,9 @@ fn select(
         forge::CopyOfferState::Retired => return Err(No::Retired),
         forge::CopyOfferState::Landed => return Err(No::Landed),
         forge::CopyOfferState::Superseded => return Err(No::Superseded { newest: offer.number }),
-        forge::CopyOfferState::Started { task } => return Err(No::Started { task }),
+        forge::CopyOfferState::Started { task } | forge::CopyOfferState::Starting { task } => {
+            return Err(No::Started { task });
+        }
         forge::CopyOfferState::Standing => {}
     }
     let mut after = None;

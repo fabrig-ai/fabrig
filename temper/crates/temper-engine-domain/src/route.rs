@@ -235,7 +235,21 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.work.push(Work::Engine(In::Party(party::In::Whose { reply_to, sign_in })));
         }
         Event::Party(crate::PartyInput::Act { act, carrying, models, kinds }) => {
-            party_act(domain, act, carrying, models, kinds);
+            if let Actor::Party { sign_in, key, .. } = act.by
+                && applications::pending_milestone(domain, env, sign_in, key).is_some()
+            {
+                let carried = match carrying {
+                    Some(core::Carrying::Key(value)) => Some(value),
+                    Some(core::Carrying::Application { carried, .. }) => carried,
+                    Some(core::Carrying::Settings(_) | core::Carrying::Proposed(_) | core::Carrying::Model(_))
+                    | None => None,
+                };
+                let Actor::Party { reply, .. } = act.by else { unreachable!("party key conflict") };
+                applications::return_unused(domain, carried);
+                applications::key_conflict(domain, reply);
+            } else {
+                party_act(domain, act, carrying, models, kinds);
+            }
         }
         Event::Party(crate::PartyInput::SignOut { reply_to, sign_in }) => {
             domain.work.push(Work::Engine(In::Party(party::In::SignOut { reply_to, sign_in })));
@@ -245,7 +259,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         }
         Event::Party(crate::PartyInput::Application { reply_to, sign_in, key, digest, scope, request, carried }) => {
             let admission = applications::Admission { reply_to, sign_in, key, digest, scope, carried };
-            applications::start(domain, admission, request);
+            applications::start_client(domain, env, admission, request);
         }
         Event::Party(crate::PartyInput::ForgeRead { reply, sign_in, scope, query }) => {
             domain.work.push(Work::ForgeRead { reply, sign_in, scope, query });

@@ -341,6 +341,7 @@ pub struct Domain {
     pub(crate) holds: Map<Name, Hold>,
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
+    pub(crate) milestone_keys: Map<(u64, [u8; 16]), (u64, u32)>,
     attendance: copy_attention::Attendance,
     pub(crate) documents: Map<u64, crate::Documents>,
     // One payload per unsettled correction, bounded by the ledger's admission.
@@ -1220,6 +1221,7 @@ impl Domain {
             holds: Map::with_capacity(l.holds),
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
+            milestone_keys: Map::with_capacity(l.tasks.saturating_mul(crate::COPY_MILESTONE_LIMIT)),
             attendance: copy_attention::Attendance::new(l.tasks),
             documents: Map::with_capacity(l.tasks),
             pending_documents_changes: Map::uncapped(),
@@ -11607,6 +11609,13 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
             d.repositories.insert(row.provider, Box::new(row)).expect("restored repository within limits");
         }
         Stored::Copy(row) => {
+            for start in &row.milestones {
+                assert_eq!(
+                    d.milestone_keys.insert((start.person, start.key), (row.task, start.offer)),
+                    Ok(None),
+                    "distinct restored accept keys"
+                );
+            }
             d.copies.insert(row.task, *row).expect("restored copy room checked");
         }
         Stored::Hold(row) => {

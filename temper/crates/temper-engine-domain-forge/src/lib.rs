@@ -30,7 +30,7 @@ pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
 use temper_engine_domain_forge_vocabulary::address;
 pub use temper_engine_domain_forge_vocabulary::*;
 mod adoption;
-pub use adoption::{DelegateOpening, WorkDescription};
+pub use adoption::{DelegateOpening, MilestoneOpening, WorkDescription};
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod approvals;
 mod change_history;

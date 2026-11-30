@@ -959,6 +959,7 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         | Delivery::MoveStanding { .. }
         | Delivery::FindingsOwned { .. }
         | Delivery::ForgeCommitted { .. }
+        | Delivery::MilestoneNext { .. }
         | Delivery::TakeForgeAdoption { .. }
         | Delivery::Hosting(_)
         | Delivery::Resume(_)

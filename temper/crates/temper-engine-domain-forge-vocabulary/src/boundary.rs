@@ -785,7 +785,7 @@ pub enum ApplicationOutcome {
     Work(WorkOutcome),
     OfferLanding { task: u64 },
     LandRefused { task: u64, offer: u32, reason: LandRefusal },
-    OfferStarted { task: u64, after: Option<u64> },
+    OfferStarted { task: u64, after: Option<u64>, goals: Box<[u64]> },
 }
 
 /// A way request's retained answer. Replaying the key does not reread the way.
@@ -847,6 +847,7 @@ pub enum LandRefusal {
     RecipeChanged { way: Box<[u8]>, offered_revision: u64, current_revision: u64, again: Option<u32> },
     DelegateNotAccepted,
     Started { task: u64 },
+    Words { words: Box<[u8]> },
 }
 
 /// The repository facts shown by the adoption's terminal (client/forge/records.md).

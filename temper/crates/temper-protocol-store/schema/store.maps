@@ -104,7 +104,8 @@ record CopyChange = d::CopyChange
 record CopyReplay
 enum CopyDue = d::CopyDue
 record CopyTurn = d::CopyTurn
-record CopyRecord = d::CopyRecord { conflicts slice, asks slice, offers slice, older_offers slice }
+record MilestoneStart = d::MilestoneStart { goals slice, made slice }
+record CopyRecord = d::CopyRecord { conflicts slice, asks slice, offers slice, older_offers slice, milestones slice }
 record LimitHold = d::LimitHold { at via s::wall }
 record LandingsTopic
 record CiTopic
@@ -332,12 +333,13 @@ record WorkMoved
 enum WorkOutcome = d::WorkOutcome
 record WorkAnswer stands for outcome
 record OfferLanding
-record OfferStarted
+record OfferStarted { goals slice }
 record OfferRequester
 record SupersededOffer
 record CopyBusy
 record WayNotExit { exits slice }
 record RecipeChanged
+record OfferRefusalWords
 enum LandRefusal = d::LandRefusal
 record LandRefused
 enum ApplicationOutcome = d::ApplicationOutcome { adopted tuple, core_refused tuple, forge_refused tuple, make_refused tuple, follow tuple, open_refused tuple, work tuple }
