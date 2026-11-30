@@ -14,14 +14,14 @@ use skein_codec::{
 #[derive(Debug)]
 pub(crate) struct Decoder {
     layouts: Box<Layouts>,
-    legacy_work: Option<Digest>,
+    unregistered_work: Option<Digest>,
 }
 impl Decoder {
     pub(crate) fn load(store: &mut Store) -> Result<Self, OpenRefusal> {
         let mut layouts = Box::new(Layouts::new());
         layouts.prepared_schemas = store.prepared_schemas;
         rows::open(store, &mut layouts, false)?;
-        Ok(Self { layouts, legacy_work: None })
+        Ok(Self { layouts, unregistered_work: None })
     }
 
     pub(crate) fn family(&mut self) {
@@ -35,7 +35,7 @@ impl Decoder {
 
     // Work rows without their own registration carry the retention layout id (13).
     // The first Work registration uses that same id, so those rows need no rewrite.
-    fn legacy_work_schema(&mut self, id: u16) -> Option<&Schema> {
+    fn unregistered_work_schema(&mut self, id: u16) -> Option<&Schema> {
         if id != jig_protocol_store_tasks::tasks_v13::VERSION
             || self.layouts.orders.contains_key(&(Box::from(TASKS_FAMILY), WORK_TYPE))
         {
@@ -45,11 +45,11 @@ impl Decoder {
         if retention.root.as_ref() != b"Row" || retention.variant.as_deref() != Some(b"retention") {
             return None;
         }
-        let digest = match self.legacy_work {
+        let digest = match self.unregistered_work {
             Some(digest) => digest,
             None => {
                 let digest = texts::keep(&mut self.layouts, jig_protocol_store_tasks::SCHEMA.as_bytes(), false)?;
-                self.legacy_work = Some(digest);
+                self.unregistered_work = Some(digest);
                 digest
             }
         };
@@ -99,7 +99,7 @@ impl Decoder {
             return decode_root(schema, root, value, bytes);
         }
         if family == TASKS_FAMILY && number == WORK_TYPE {
-            let schema = self.legacy_work_schema(id).ok_or(id)?;
+            let schema = self.unregistered_work_schema(id).ok_or(id)?;
             let root = schema.root(b"Row", Some(b"work")).ok_or(id)?;
             return decode_root(schema, root, value, bytes);
         }

@@ -297,7 +297,7 @@ fn way_started_gathering() -> (jig_domain_tasks::TaskRecord, jig_domain_core_voc
         start: name.clone(),
         recipes: Box::new(tasks::Recipes {
             name: name.clone(),
-            source: Box::from(b".temper/ways.toml".as_slice()),
+            source: Box::from(b"ways.toml".as_slice()),
             revision: 1,
             parameters: Box::new([]),
             recipes: Box::new([tasks::Recipe {
@@ -357,10 +357,10 @@ fn rehearsal_decodes_the_work_of_a_way_started_gathering() {
         id: jig_protocol_store_tasks::tasks_v13::VERSION,
     };
     let layout = crate::keys::encode_own(&layout, fixtures::KEY_LIMIT).unwrap();
-    for legacy in [true, false] {
+    for before_registration in [true, false] {
         let mut source = Disk::new(&[]);
         let mut store = registered(&source);
-        if legacy {
+        if before_registration {
             store.owner_sets(release);
         }
         let events = source.open(&mut store);
@@ -373,7 +373,7 @@ fn rehearsal_decodes_the_work_of_a_way_started_gathering() {
         ]);
         let events = source.request(&mut store, fixtures::commit(1, writes));
         let [Event::Committed { .. }] = events.as_ref() else { panic!("{events:?}") };
-        assert_eq!(fixtures::get_kv(&mut store, &layout).is_none(), legacy);
+        assert_eq!(fixtures::get_kv(&mut store, &layout).is_none(), before_registration);
         assert_served_work(&mut source, &mut store, &work);
 
         let items = source.items();
@@ -384,8 +384,8 @@ fn rehearsal_decodes_the_work_of_a_way_started_gathering() {
         let mut store = registered(&restarted);
         let events = restarted.open(&mut store);
         let Some(Event::Opened { pending, .. }) = events.first() else { panic!("{events:?}") };
-        assert_eq!(*pending, legacy);
-        if legacy {
+        assert_eq!(*pending, before_registration);
+        if before_registration {
             let events = restarted.request(&mut store, Request::Switch { owner: Token::new(1) });
             let [Event::Switched { .. }] = events.as_ref() else { panic!("{events:?}") };
         }
