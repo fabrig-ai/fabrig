@@ -2,10 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [gates.md](gates.md).
 
-- **Not yet:** 2, *An approval*, and 3, *The root checks approval
-  eligibility*: reviews and eligibility read a box's link and seeds
-  alone, so outside a box no owner who signs in counts [in flight:
-  change 27102].
 
 
 - **Not yet:** 1: a follow's check, dispatched by its change with the

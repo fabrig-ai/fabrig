@@ -2,8 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [served.md](served.md).
 
-- **Not yet:** 1, `GET /forges/N/link`: no route, and `/forges/N/link`
-  is the bundle's [in flight: change 27104].
 
 - **Not yet:**  the native-queue position remains `README.status.md`, 2.1.
   the panel's gate amendment remains `README.status.md`, 2.3.  the counted approval and person-task cards remain `README.status.md`, 4.

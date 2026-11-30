@@ -2,9 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [acts.md](acts.md).
 
-- **Not yet:** 2, the roster an application's root judges: no
-  `Refusal::NotAPerson`, and no root refuses a roster *not a person*
-  [in flight: change 27110].
 
 
 

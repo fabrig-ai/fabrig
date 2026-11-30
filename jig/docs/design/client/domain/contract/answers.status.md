@@ -2,8 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [answers.md](answers.md).
 
-- **Not yet:** 1, *not a person*: no such refusal on the wire or in
-  the store [in flight: change 27110].
 
 
 Section 1 has no known gap in a program declaration's name-taken

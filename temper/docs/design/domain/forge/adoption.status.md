@@ -2,14 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [adoption.md](adoption.md).
 
-- **Not yet:** 3, *People the forge knows* and *Who a forge's user is*:
-  adoption skips the box's link's user alone, and `forge_person` and
-  `person_forge_user` read no person's own link [in flight: change
-  27102].
-- **Not yet:** 3, *An owner gives a role*: temper's root judges no
-  `SetRoles`, and jig has no `NotAPerson` [in flight: change 27110].
-- **Not yet:** 3, *An owner gives a role*: no `temper ctl project role`
-  [in flight: change 27123].
 
 - **Not yet:** 13: a new request drops at most one expired answer, and
   is answered busy while kept answers and pending requests fill

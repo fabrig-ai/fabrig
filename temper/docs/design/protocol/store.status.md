@@ -2,8 +2,6 @@
 
 2026-11-30. Where temper's code lags or departs from [store.md](store.md).
 
-- **Not yet:** 2, *People's own links*: no family 59 `PersonLink`, and
-  family 25's `Forge` keeps no `link_client` [in flight: change 27102].
 
 - **Not yet:** 2: tag 15's rows are never erased early to make room for
   a newer request, and only one expired row goes per request [in flight:
