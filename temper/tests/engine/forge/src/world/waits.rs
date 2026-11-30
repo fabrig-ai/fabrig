@@ -1,16 +1,66 @@
 //! Kept procedure reports (temper/docs/design/testing/engine-checks.md, 3.2).
 use super::{List, Wall, World, top};
-use jig_domain_core::{Figures, Reported, check_report, reported_wait};
+use jig_domain_core::{AtBound, Bound, Figures, ReportRefusal, Reported, Wait, check_report, reported_wait};
 use jig_inspect::{Taking, check_outcomes, check_records};
 use skein_world::inspect::{Inspection, Moment};
 use temper_engine_domain_forge_change::State;
 use temper_engine_domain_forge_landing::Phase;
 
+pub(super) struct KeptReport {
+    waits: Box<[Reported]>,
+    // Projection uses the world's fixed wait figures and changes only on replacement.
+    records: Result<Box<[Wait]>, ReportRefusal>,
+    latest_since: Wall,
+    inverted_bound: bool,
+    next_outcome: Option<Wall>,
+}
+
+impl KeptReport {
+    fn new(task: u64, waits: Box<[Reported]>, figures: Figures) -> Self {
+        let records: Result<Box<[Wait]>, _> = check_report(&waits, figures)
+            .map(|()| waits.iter().map(|wait| reported_wait(task, wait, wait.since, figures, None)).collect());
+        let mut latest_since = Wall::EPOCH;
+        let mut inverted_bound = false;
+        let mut next_outcome = None;
+        if let Ok(records) = &records {
+            for record in records {
+                latest_since = latest_since.max(record.since);
+                if let Bound::At { at, then } = record.bound {
+                    inverted_bound |= at < record.since;
+                    if then != AtBound::Overdue {
+                        next_outcome = Some(next_outcome.map_or(at, |prior: Wall| prior.min(at)));
+                    }
+                }
+            }
+        }
+        Self { waits, records, latest_since, inverted_bound, next_outcome }
+    }
+
+    fn check(&self, task: u64, taking: Taking, moment: Moment, wall: Wall) -> Result<(), String> {
+        let records = self.records.as_deref().map_err(|why| {
+            Inspection::new("engine", temper_engine_inspect::KINDS).finding(
+                moment,
+                &format!("task {task}"),
+                &format!("wait report refused: {why:?}"),
+            )
+        })?;
+        // With no adapter waits or core floor, only an inverted bound or a future
+        // since can fail the record check. Use the full judge to name the first one.
+        if self.inverted_bound || self.latest_since > wall {
+            check_records(task, &[], records, false, moment, wall, |_| None)?;
+        }
+        if self.next_outcome.is_some_and(|bound| bound < wall) {
+            check_outcomes(task, records, wall, taking, moment)?;
+        }
+        Ok(())
+    }
+}
+
 impl World {
     /// The last nonempty report for this task, independently of `observe_waits`.
     #[must_use]
     pub fn wait_report(&self, task: u64) -> &[Reported] {
-        self.wait_reports.get(&task).map_or(&[], Box::as_ref)
+        self.wait_reports.get(&task).map_or(&[], |report| &report.waits)
     }
 
     /// Start of the outage the connector has recorded for the fixture's forge.
@@ -23,7 +73,8 @@ impl World {
         if waits.is_empty() || procedure(&self.top, task).is_none() {
             self.wait_reports.remove(&task);
         } else {
-            self.wait_reports.insert(task, waits.into_boxed());
+            let report = KeptReport::new(task, waits.into_boxed(), self.env.limits.waits);
+            self.wait_reports.insert(task, report);
         }
     }
 
@@ -42,7 +93,8 @@ impl World {
     }
 
     pub(super) fn check_wait_reports(&self, moment: Moment) -> Result<(), String> {
-        for (&task, waits) in &self.wait_reports {
+        let wall = self.wall();
+        for (&task, report) in &self.wait_reports {
             let taking = if self.wait_outcomes_withheld {
                 Taking::Withheld
             } else if self.owed.contains(&task) {
@@ -51,7 +103,7 @@ impl World {
             } else {
                 procedure(&self.top, task).expect("kept report belongs to a live procedure")
             };
-            check_wait_report(task, waits, self.env.limits.waits, taking, moment, self.wall())?;
+            report.check(task, taking, moment, wall)?;
         }
         Ok(())
     }
@@ -88,14 +140,5 @@ pub fn check_wait_report(
     moment: Moment,
     wall: Wall,
 ) -> Result<(), String> {
-    check_report(waits, figures).map_err(|why| {
-        Inspection::new("engine", temper_engine_inspect::KINDS).finding(
-            moment,
-            &format!("task {task}"),
-            &format!("wait report refused: {why:?}"),
-        )
-    })?;
-    let records: Vec<_> = waits.iter().map(|wait| reported_wait(task, wait, wait.since, figures, None)).collect();
-    check_records(task, &[], &records, false, moment, wall, |_| None)?;
-    check_outcomes(task, &records, wall, taking, moment)
+    KeptReport::new(task, waits.into(), figures).check(task, taking, moment, wall)
 }
