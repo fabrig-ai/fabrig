@@ -349,6 +349,56 @@ fn step_fixture_routes_restoration_notices_to_the_forge() {
 }
 
 #[test]
+fn step_fixture_hands_charter_holder_and_hold_notices_in_order() {
+    const CHARTER: u32 = 1;
+    const LABEL: u32 = 3;
+    let (story, resource) = Story::with_writer();
+    let [mut agent, ledger, writer, person] = story.restart_rows(&resource);
+    let Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) = &mut agent else {
+        panic!("expected a live resource holder");
+    };
+    row.executor = tasks::Executor::Agent { charter: CHARTER };
+    row.label = LABEL;
+    let (_, _, _, mut notices) = super::resume_fixture::start_core_with_records(
+        super::resume_fixture::config(7),
+        &story.env.limits,
+        &[agent, ledger, writer, person],
+    );
+    let notice = notices.pop();
+    let Some(core::Request::Ask(
+        connector,
+        Ask::Effects(effects::Ask::CharterHolder { project, charter, label, task }),
+    )) = notice
+    else {
+        panic!("expected the charter holder first, got {notice:?}");
+    };
+    assert_eq!(
+        (connector, project, charter, label, task),
+        (story.connector, PROJECT, CHARTER, LABEL, Some(story.task))
+    );
+    let notice = notices.pop();
+    let Some(core::Request::Ask(connector, Ask::Resources(resources::Ask::HoldTaken { task, resource: held, .. }))) =
+        notice
+    else {
+        panic!("expected the resource hold next, got {notice:?}");
+    };
+    assert_eq!((connector, task, &held), (story.connector, story.task, &resource));
+    let notice = notices.pop();
+    let Some(core::Request::Ask(
+        connector,
+        Ask::Resources(resources::Ask::WriterTaken { task, resource: written, writer }),
+    )) = notice
+    else {
+        panic!("expected the writer last, got {notice:?}");
+    };
+    assert_eq!(
+        (connector, task, written, writer),
+        (story.connector, None, resource, resources::Writer::Effect { entry: ENTRY })
+    );
+    assert!(notices.is_empty(), "no duplicate notices: {notices:?}");
+}
+
+#[test]
 fn a_restart_rebuilds_forge_facts_from_core_rows() {
     let (mut story, resource) = Story::with_writer();
     let started = story.activate();

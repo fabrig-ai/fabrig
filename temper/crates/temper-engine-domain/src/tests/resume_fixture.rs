@@ -78,6 +78,26 @@ pub fn root_with_records(
     limits: &engine::Limits,
     records: &[engine::Record],
 ) -> (engine::Domain, Env<engine::Limits>) {
+    let (mut root, env, commits, notices) = start_core_with_records(config, limits, records);
+    root.start_wall = Some(env.wall);
+    restore_forge(&mut root, &env, records, notices);
+    // Startup uses a separate fixture store. Only restored numbering
+    // carries over to the runtime journal these tests measure.
+    root.journal = engine::Journal::uncapped(1, commits);
+    root.sent_commit = commits;
+    root.durable_commit = commits;
+    root.core_header_loaded = true;
+    root.opened = true;
+    assert!(root.ready(), "fixture store restored");
+    (root, env)
+}
+
+/// Start the core, leaving its notices in the order handed to the connector driver.
+pub(super) fn start_core_with_records(
+    config: engine::Config,
+    limits: &engine::Limits,
+    records: &[engine::Record],
+) -> (engine::Domain, Env<engine::Limits>, u64, Queue<jig_domain_core::Request>) {
     // Model a later start: the store supplies the complete project rows and
     // their deployment high-water mark, rather than configuration reseeding.
     let mut rows = List::uncapped();
@@ -129,17 +149,7 @@ pub fn root_with_records(
         &mut notices,
     )
     .expect("the restored deployment reports its numbering");
-    root.start_wall = Some(env.wall);
-    restore_forge(&mut root, &env, records, notices);
-    // Startup uses a separate fixture store. Only restored numbering
-    // carries over to the runtime journal these tests measure.
-    root.journal = engine::Journal::uncapped(1, commits);
-    root.sent_commit = commits;
-    root.durable_commit = commits;
-    root.core_header_loaded = true;
-    root.opened = true;
-    assert!(root.ready(), "fixture store restored");
-    (root, env)
+    (root, env, commits, notices)
 }
 
 fn restore_forge(

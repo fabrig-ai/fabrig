@@ -125,7 +125,7 @@ pub fn start_engine_with_reports(
     mut reports: skein_lib::Queue<(jig_domain_contract::Connector, jig_domain_contract::Up)>,
     notices: &mut skein_lib::Queue<jig_domain_core::Request>,
 ) -> Option<u64> {
-    use jig_domain_contract::{Ask, Up, lifecycle, procedures, resources};
+    use jig_domain_contract::{Ask, Up, effects, lifecycle, procedures, resources};
     use jig_domain_core::engine::{self as api, Peer, application, store};
     use skein_lib::{List, Queue};
     use std::collections::BTreeMap;
@@ -184,7 +184,8 @@ pub fn start_engine_with_reports(
             }
             notice @ jig_domain_core::Request::Ask(
                 _,
-                Ask::Procedures(procedures::Ask::Restored { .. })
+                Ask::Effects(effects::Ask::CharterHolder { .. })
+                | Ask::Procedures(procedures::Ask::Restored { .. })
                 | Ask::Resources(resources::Ask::HoldTaken { .. } | resources::Ask::WriterTaken { .. }),
             ) => {
                 notices.push(notice);
