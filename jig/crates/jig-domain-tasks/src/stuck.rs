@@ -195,7 +195,7 @@ fn candidate(domain: &Domain, row: &TaskRecord) -> bool {
     row.phase == Phase::Active(Active::Idle)
         && row.wake.questions
         && crate::words::keeping(domain, row)
-        && crate::run::ends::for_record(domain, row).finishes_alone()
+        && crate::run::ends::for_record(row).finishes_alone()
         && holdings::can_remind(domain, row)
 }
 

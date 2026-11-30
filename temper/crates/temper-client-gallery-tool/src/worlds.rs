@@ -256,7 +256,13 @@ fn providers(w: World) -> List<c::ProviderOffer> {
     rows
 }
 fn needs(w: World) -> c::Needs {
-    c::Needs { proposals: u32::from(w == Solo), questions: u32::from(w == Solo), escalations: 0, person_tasks: 0 }
+    c::Needs {
+        proposals: u32::from(w == Solo),
+        questions: u32::from(w == Solo),
+        escalations: 0,
+        person_tasks: 0,
+        words: 0,
+    }
 }
 /// The gallery's T10 is Ask temper beside ordinary chats.
 fn asking_chip(chip: &mut c::Chip) {
@@ -1821,7 +1827,7 @@ fn inbox_document(w: World) -> c::Inbox {
                 1,
                 match object {
                     c::ObjectKey::Proposal(_) => offset(w, -12),
-                    c::ObjectKey::Question { .. } => offset(w, -18),
+                    c::ObjectKey::Words { .. } | c::ObjectKey::Question { .. } => offset(w, -18),
                     c::ObjectKey::Task(task) => document(w, *task).last_activity,
                     c::ObjectKey::Escalation(_)
                     | c::ObjectKey::PersonTask(_)
@@ -1832,6 +1838,7 @@ fn inbox_document(w: World) -> c::Inbox {
                     c::ObjectKey::Task(task) => Some(Box::new(reply_line(w, *task))),
                     c::ObjectKey::Proposal(_)
                     | c::ObjectKey::Escalation(_)
+                    | c::ObjectKey::Words { .. }
                     | c::ObjectKey::Question { .. }
                     | c::ObjectKey::PersonTask(_)
                     | c::ObjectKey::Result(_)
@@ -2064,6 +2071,7 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
         | c::Read::Me
         | c::Read::Turn { .. }
         | c::Read::Escalation { .. }
+        | c::Read::Words { .. }
         | c::Read::PersonTask { .. }
         | c::Read::Result { .. }
         | c::Read::Ended { .. }
@@ -4312,7 +4320,7 @@ fn base_frame(person: &str, project: &str) -> c::Me {
         charters: List::with_capacity(0),
         party: c::MeParty { number: 73, kind: c::PartyKind::Person, login: doc(person), name: doc(person) },
         projects,
-        needs: c::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: c::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         updates: c::Count { value: 0, limited: false },
         results_seen: 0,
@@ -4523,6 +4531,7 @@ fn inbox_window(w: World, window: u32, project: Option<u32>) -> c::Inbox {
         let group = match row.group() {
             c::InboxGroup::Proposals
             | c::InboxGroup::Questions
+            | c::InboxGroup::Words
             | c::InboxGroup::Escalations
             | c::InboxGroup::PersonTasks => &mut needs,
             c::InboxGroup::Replies | c::InboxGroup::Results => &mut updates,
@@ -5052,7 +5061,7 @@ pub(super) fn changes_world(name: &str) -> Domain {
     let project = if name == "changes-landed-only" { "hello" } else { "fabrig" };
     let mut me = base_frame("Owner", project);
     me.needs_total = if name == "changes-landed-only" { 1 } else { 3 };
-    me.needs = c::Needs { questions: me.needs_total, proposals: 0, escalations: 0, person_tasks: 0 };
+    me.needs = c::Needs { questions: me.needs_total, proposals: 0, escalations: 0, person_tasks: 0, words: 0 };
     deliver(&mut root, skein_lib::Token::new(0), c::Delivery::Me(Box::new(me)), &mut out);
 
     for _ in 0..256 {

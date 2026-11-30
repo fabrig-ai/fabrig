@@ -4,6 +4,7 @@
 
 
 
+
 - **Not yet:** 1: a connector's refusal for its own full table of
   answers, a `Limit` of kind `ApplicationAnswers`: jig's `LimitKind`
   (`jig-domain-people/src/refusals.rs`) has no such kind, and no

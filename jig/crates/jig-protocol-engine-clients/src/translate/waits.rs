@@ -109,6 +109,7 @@ fn object(value: &d::WaitObject, task: u64) -> Result<w::WaitObject, w::Problem>
     Ok(match value {
         d::WaitObject::Entry { kind, at } => {
             let (kind, number) = match *kind {
+                EntryKind::Words { message } => (w::WaitedFor::Words, message),
                 EntryKind::Question { message } => (w::WaitedFor::Question, message),
                 EntryKind::Proposal { number, .. } => (w::WaitedFor::Proposal, number),
                 EntryKind::Escalation { revision } => (w::WaitedFor::Escalation, revision),

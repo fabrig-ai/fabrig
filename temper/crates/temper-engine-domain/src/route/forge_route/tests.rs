@@ -3447,6 +3447,7 @@ fn live_delegate_amendment(
                 at: env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             })
             .unwrap();
     }
@@ -3512,6 +3513,7 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     }]);
     reset_tasks_for_restore(&mut domain, &env, 7);
     for record in [record, asker] {
@@ -5961,6 +5963,7 @@ fn a_prepare_inbox_answer_precedes_a_live_child_without_a_record() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     }]);
     assert_eq!(read_preparation(&mut domain, &env, &row, &context), Preparation::Idle);
     prepare_child(&mut domain, &env, row.landing.task, tasks::Phase::Active(tasks::Active::Due));

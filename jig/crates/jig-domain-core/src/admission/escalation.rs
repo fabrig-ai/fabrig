@@ -91,12 +91,12 @@ fn job_requester(core: &Core, task: u64, requester: &tasks::TaskRecord) -> bool 
 }
 
 /// A standing agent's requester ends it, but it still decides its delegates' holds.
-fn standing_requester(core: &Core, row: &tasks::TaskRecord) -> bool {
+fn standing_requester(row: &tasks::TaskRecord) -> bool {
     if row.flags.ended_by != tasks::EndedBy::Standing || !row.waiting_on.is_empty() {
         return false;
     }
     for credit in &row.questions {
-        if core.tasks.question_is_for(row.requester, credit.asked) {
+        if credit.addressed() == row.requester {
             return false;
         }
     }
@@ -167,7 +167,7 @@ fn route(
         let ancestor = match core.tasks.delegation_row(parent) {
             Some((holder, deciding, tasks_left)) => {
                 if passed
-                    && (deciding || standing_requester(core, holder) || job_requester(core, context.task, holder))
+                    && (deciding || standing_requester(holder) || job_requester(core, context.task, holder))
                     && holder.project == context.project
                     && translate::task_holder_covers(&core.authority, &needed, holder, tasks_left, distance)
                 {

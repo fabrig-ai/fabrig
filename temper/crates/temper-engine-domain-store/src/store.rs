@@ -152,6 +152,7 @@ pub enum CallAnswer {
     Sent {
         message: u64,
         deferred: bool,
+        passed: Option<jig_domain_core::MessagePass>,
     },
     /// Reciprocal task references were installed.
     Introduced,
@@ -380,7 +381,9 @@ impl CallAnswer {
             Self::EffectRefused(problem) => Part::EffectRefused(problem.clone()),
             Self::ControlRefused(problem) => Part::ControlRefused(problem.clone()),
             Self::ControlDenied { answer } => Part::ControlDenied { answer: *answer },
-            Self::Sent { message, deferred } => Part::Sent { message: *message, deferred: *deferred },
+            Self::Sent { message, deferred, passed } => {
+                Part::Sent { message: *message, deferred: *deferred, passed: *passed }
+            }
             Self::Introduced => Part::Introduced,
             Self::MessageRefused(problem) => Part::MessageRefused(problem.clone()),
             Self::Subscribed { subscription } => Part::Subscribed { subscription: *subscription },
@@ -455,7 +458,9 @@ impl CallAnswer {
             Part::EffectRefused(problem) => Self::EffectRefused(problem.clone()),
             Part::ControlRefused(problem) => Self::ControlRefused(problem.clone()),
             Part::ControlDenied { answer } => Self::ControlDenied { answer: *answer },
-            Part::Sent { message, deferred } => Self::Sent { message: *message, deferred: *deferred },
+            Part::Sent { message, deferred, passed } => {
+                Self::Sent { message: *message, deferred: *deferred, passed: *passed }
+            }
             Part::Introduced => Self::Introduced,
             Part::MessageRefused(problem) => Self::MessageRefused(problem.clone()),
             Part::Subscribed { subscription } => Self::Subscribed { subscription: *subscription },

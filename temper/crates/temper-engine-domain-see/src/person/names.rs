@@ -17,6 +17,7 @@ pub(super) fn make(core: &jig_domain_core::Core, project: u32, gathered: &Gather
             | documents::Document::Lines(_)
             | documents::Document::Proposal(_)
             | documents::Document::Escalation(_)
+            | documents::Document::Words(_)
             | documents::Document::Question(_)
             | documents::Document::PersonTask(_)
             | documents::Document::Result(_)

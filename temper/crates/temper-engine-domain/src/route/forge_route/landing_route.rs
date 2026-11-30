@@ -525,6 +525,7 @@ pub(super) fn refusal_words(why: Option<tasks::Refusal>) -> &'static [u8] {
         Some(tasks::Refusal::Account { .. }) => b"Account",
         Some(tasks::Refusal::Grace) => b"Grace",
         Some(tasks::Refusal::Goals) => b"Goals",
+        Some(tasks::Refusal::Unread { .. }) => b"Unread",
         Some(tasks::Refusal::Unproposable) => b"Unproposable",
         Some(tasks::Refusal::PersonRevision { .. }) => b"PersonRevision",
         Some(tasks::Refusal::ResourceUnavailable) => b"ResourceUnavailable",

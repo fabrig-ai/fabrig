@@ -13,9 +13,9 @@ use crate::{HoldKind, ResourceKind};
 use alloc::boxed::Box;
 pub use jig_domain_contract::ops::{
     Active, Bound, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline, End, Ending, Exceeded, Executor,
-    FieldRule, Hold, HoldSource, JobSpec, Message, MessageKind, New, NoticeState, Parameter, Party, PersonAddress,
-    Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultFollowups, ResultKind, ResultsWake, Spec, Stage,
-    SubscriptionKind, SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
+    FieldRule, Hold, HoldSource, JobSpec, Message, MessageKind, New, NoticeState, Parameter, Party, Passed,
+    PersonAddress, Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultFollowups, ResultKind, ResultsWake,
+    Spec, Stage, SubscriptionKind, SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
 };
 pub use jig_domain_contract::procedures::{DelegationContext, ProcedureDecision, ProcedureMessage, StepEnd};
 pub use jig_domain_contract::resources::{Holding, Name};
@@ -28,6 +28,15 @@ use skein_lib::{List, ReplyTo, Wall};
 pub struct KeptStart {
     pub connector: u16,
     pub code: u32,
+}
+
+/// What a connector's procedure reads (jig/docs/design/domain/connectors-procedures.md, 1.1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ProcedureTakes {
+    pub connector: u16,
+    pub code: u32,
+    pub words: bool,
+    pub questions: bool,
 }
 
 /// The shared inbox classification (domain/tasks/messages.md, sections 1–3).
@@ -88,6 +97,8 @@ pub struct QuestionCredit {
     /// Position of the question activity in the owning task record.
     pub line: u64,
     pub offer: Option<QuestionOffer>,
+    /// The addressed task before admission passed the question to its reader.
+    pub passed: Option<Passed>,
 }
 
 /// The current holder and its new waiting interval. Only a task needs a relay word.
@@ -685,6 +696,11 @@ pub enum Event {
         /// Last message in the prefix offered to this step, or none for an empty inbox.
         read: Option<u64>,
         decision: ProcedureDecision,
+    },
+    /// Take a checked prefix of the words held for a person.
+    TakeWords {
+        task: u64,
+        through: u64,
     },
     /// Root-authenticated role holder takes an active person task from every role inbox.
     TakePerson {

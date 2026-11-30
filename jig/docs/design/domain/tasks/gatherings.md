@@ -158,24 +158,30 @@ section 4), and its requester ends it with `Conclude` (section 3).
   taken as it arrives, so the delegates it has over its life are bounded
   by its delegates live at once, never by its inbox (`messages.md`, 2).
   The results stay in the store, and its record counts their endings.
-  Words a party sends it wait in its inbox as any task's, within its
-  bounds; it reads none.
+- **It reads nothing:** the core declares that it takes neither words
+  nor questions (`messages.md`, 5, *Who reads, by its executor*), so
+  what a task sends it passes up, by the rule every task that reads
+  none of a kind follows (`messages.md`, 5): to its requesting person,
+  as an entry of their inbox (`../people/README.md`, section 5), held
+  at the gathering within its inbox's bounds; under a deployment's
+  gathering, refused at its sender's entrance, `Unread`. A party's
+  words to it are not offered (`../people/acts.md`, 1).
 - **It decides nothing,** as no procedure does (`proposals.md`): its
   delegates' proposals and escalations pass it to its requester.
-- **It answers no question:** a question a delegate asks its requester,
-  the gathering, in the question form, goes to the gathering's
-  requester where that is a person. It is an entry of that person's
-  inbox as a question from the delegate (`../people/README.md`, section
-  5), waiting until they answer it, as a conversation's question to its
-  person waits; their answer reaches the delegate as its requester's
-  answer, in the answer form, and the gathering's inbox holds neither.
-  The gathering's own answer to it is refused, as a conversation's is.
-  Where the gathering's requester is the deployment, the question waits
-  in its inbox, which no run reads. Where it is a task, the question
-  goes to that task as a question its own delegate asks it does: where
-  that task is a conversation, it waits with the conversation for the
-  conversation's person, who answers it (`../people/README.md`, section
-  5), as the conversation's own delegates' questions do.
+- **It answers no question,** as that rule has it: a question a
+  delegate asks its requester, the gathering, in the question form, is
+  held at the gathering for its requesting person, an entry of their
+  inbox as a question from the delegate, waiting until they answer it,
+  as a conversation's question to its person waits. Where the
+  gathering's requester is another task, the question passes to the
+  first reader above it (`messages.md`, 5). Where that reader is a
+  conversation and the application offers direct answers to its person,
+  the question waits with the conversation for that person. The answer
+  reaches the delegate as its requester's answer, in the answer form,
+  and the gathering's inbox holds neither the question nor its answer.
+  The gathering's own answer is refused. Under a deployment's
+  gathering the question is refused at the delegate's entrance, since
+  nothing above reads it.
 - **It spends nothing of its own.** It has no run; what it spends is its
   delegates' (`../authority-budgets.md`, section 1).
 
@@ -195,9 +201,13 @@ concluded with delegates live and ended with the last of them, its
 words counting each ending; a batch beneath it refused once concluded; a
 cancel of it concluded or not; a hold that keeps it from ending until
 its release; more delegates over its life than its inbox holds; the
-latch across a restart; a delegate's question to it reaching its
-person's inbox, answered there and refused to the gathering, and one
-under a deployment's gathering waiting in its inbox. A gathering with
+latch across a restart; a delegate's words and question to it reaching
+its person's inbox, the question answered there and refused to the
+gathering, the words marked read, both kept across a restart, and both
+refused at the delegate's entrance under a deployment's gathering;
+words passing it and a procedure beneath it that takes none, to its
+person, and a procedure that takes none passing them to the agent
+task above it in a work. A gathering with
 a closer: refused where its delegation lacks the closer's procedure;
 concluded with no delegate, making its closer and ended by the
 closer's success with its result; a root's batch beneath it admitted

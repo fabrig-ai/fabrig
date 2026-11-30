@@ -241,7 +241,8 @@ fn is_question(root: &dyn Root, row: &c::InboxEntry) -> bool {
             }
             false
         }
-        c::InboxObject::Proposal { .. }
+        c::InboxObject::Words { .. }
+        | c::InboxObject::Proposal { .. }
         | c::InboxObject::Escalation { .. }
         | c::InboxObject::Reply { .. }
         | c::InboxObject::Result { .. } => false,

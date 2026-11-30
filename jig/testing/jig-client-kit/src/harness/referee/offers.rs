@@ -61,6 +61,7 @@ impl Offers {
             | ReadValue::EndedPage(_)
             | ReadValue::Task(_)
             | ReadValue::Escalation(_)
+            | ReadValue::Words(_)
             | ReadValue::Question(_)
             | ReadValue::PersonTask(_)
             | ReadValue::Result(_)

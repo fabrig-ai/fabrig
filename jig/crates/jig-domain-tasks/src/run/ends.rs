@@ -22,7 +22,7 @@ impl Domain {
     #[must_use]
     pub fn waiting_effect_problem(&self, task: u64) -> Option<crate::Problem> {
         let row = record(self, task)?;
-        let kept = for_record(self, row);
+        let kept = for_record(row);
         if kept.dependencies {
             Some(crate::Problem::naming(Some(task), crate::Refusal::Kept, &row.waiting_on))
         } else {
@@ -36,13 +36,13 @@ impl Domain {
 
 pub(crate) fn kept(domain: &Domain, task: u64) -> Kept {
     match record(domain, task) {
-        Some(row) => for_record(domain, row),
+        Some(row) => for_record(row),
         None => pending(&[], Flags::PLAIN),
     }
 }
 
-pub(crate) fn for_record(domain: &Domain, row: &crate::TaskRecord) -> Kept {
-    for_question(row, question_in(domain, row))
+pub(crate) fn for_record(row: &crate::TaskRecord) -> Kept {
+    for_question(row, own_question(row))
 }
 
 /// Publication borrows its row mutably; the question was read before that borrow.
@@ -73,24 +73,9 @@ pub(crate) fn pending(dependencies: &[u64], flags: Flags) -> Kept {
 /// The oldest unanswered question addressed to this task's requester (domain/tasks/lifecycle-endings.md, 1).
 #[must_use]
 pub fn own_question(row: &crate::TaskRecord) -> Option<u64> {
-    question(row, row.requester)
-}
-
-pub(crate) fn question_in(domain: &Domain, row: &crate::TaskRecord) -> Option<u64> {
-    if row.questions.is_empty() {
-        return None;
-    }
-    question(row, domain.question_target(row.requester))
-}
-
-pub(crate) fn question_at(domain: &Domain, task: u64) -> Option<u64> {
-    question_in(domain, record(domain, task)?)
-}
-
-fn question(row: &crate::TaskRecord, target: crate::Party) -> Option<u64> {
     let mut first = None;
     for credit in &row.questions {
-        if credit.asked == row.requester || credit.asked == target {
+        if credit.addressed() == row.requester {
             first = Some(match first {
                 Some(old) => core::cmp::min(old, credit.number),
                 None => credit.number,
@@ -98,6 +83,10 @@ fn question(row: &crate::TaskRecord, target: crate::Party) -> Option<u64> {
         }
     }
     first
+}
+
+pub(crate) fn question_at(domain: &Domain, task: u64) -> Option<u64> {
+    own_question(record(domain, task)?)
 }
 
 /// Each caller asks its own question; a new reason to keep a task answers every one.

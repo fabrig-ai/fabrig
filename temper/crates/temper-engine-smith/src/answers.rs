@@ -980,11 +980,13 @@ fn rendered(
             text.add(b"Done")?;
             false
         }
-        CallAnswer::Sent { message, deferred } => {
+        CallAnswer::Sent { message, deferred, passed } => {
             if *deferred {
                 text.add(b"Question ")?;
                 text.number(*message)?;
                 text.add(b" deferred")?;
+            } else if let Some(pass) = passed {
+                passed_receipt(&mut text, *message, pass)?;
             } else {
                 text.add(b"Message ")?;
                 text.number(*message)?;
@@ -1058,6 +1060,27 @@ fn rendered(
         CallAnswer::Remember(remembered) => crate::remember::render(&mut text, remembered)?,
     };
     text.finish(error)
+}
+
+fn passed_receipt(text: &mut Text, message: u64, pass: &jig_domain_core::MessagePass) -> Result<(), Problem> {
+    text.add(b"Sent message ")?;
+    text.number(message)?;
+    text.add(b"; task ")?;
+    text.number(pass.addressed)?;
+    text.add(if pass.question { b" reads no questions" } else { b" reads no words" })?;
+    text.add(b", so it went to ")?;
+    match pass.reader {
+        jig_domain_tasks::Party::Task(task) => {
+            text.add(b"task ")?;
+            text.number(task)
+        }
+        jig_domain_tasks::Party::Person(person) => {
+            text.add(b"person ")?;
+            text.number(person)?;
+            text.add(b"'s inbox")
+        }
+        jig_domain_tasks::Party::Deployment { .. } => unreachable!("the deployment is not a reader"),
+    }
 }
 
 fn core_refused(text: &mut Text, call: &CallRefusal, tool: &[u8]) -> Result<(), Problem> {
@@ -1467,6 +1490,9 @@ fn task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> Result<
 #[expect(clippy::too_many_lines, reason = "the exhaustive tasks refusal vocabulary stays together")]
 fn ordinary_task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> Result<(), Problem> {
     use jig_domain_tasks::Refusal;
+    if let Refusal::Unread { .. } = problem.why {
+        return text.add(&problem.words());
+    }
     if let Refusal::Circle { .. } | Refusal::DependencyEnded { .. } | Refusal::Kept = problem.why {
         return dependency_problem(text, problem);
     }
@@ -1574,6 +1600,7 @@ fn ordinary_task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -
             return text.add(b"; nothing was made; call again");
         }
         Refusal::Holds => text.add(b"resource hold limit"),
+        Refusal::Unread { .. } => unreachable!("unread names the original task above"),
         Refusal::Unproposable => text.add(b"no one may accept this proposal"),
         Refusal::PersonRevision { .. } => text.add(b"older person task revision"),
         // As jig-protocol-tools' render names each fault.

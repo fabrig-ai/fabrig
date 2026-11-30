@@ -359,6 +359,7 @@ fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started:
                     }
                 }
                 people::EntryKind::PersonTask
+                | people::EntryKind::Words { .. }
                 | people::EntryKind::Reply { .. }
                 | people::EntryKind::ChatReply { .. } => {}
             }

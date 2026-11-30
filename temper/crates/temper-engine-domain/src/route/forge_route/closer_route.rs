@@ -471,6 +471,7 @@ fn short_refusal(why: tasks::Refusal, left: u64, minimum: u64, room: u32) -> Sho
         | Refusal::Account { .. }
         | Refusal::Grace
         | Refusal::Goals
+        | Refusal::Unread { .. }
         | Refusal::Unproposable
         | Refusal::PersonRevision { .. }
         | Refusal::ResourceUnavailable

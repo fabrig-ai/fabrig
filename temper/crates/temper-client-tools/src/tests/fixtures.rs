@@ -221,7 +221,7 @@ pub(crate) fn me(party: u64) -> c::Me {
             name: document_text(b"Pat"),
         },
         projects,
-        needs: c::Needs { questions: 1, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: c::Needs { questions: 1, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 1,
         updates: c::Count { value: 0, limited: false },
         results_seen: 0,

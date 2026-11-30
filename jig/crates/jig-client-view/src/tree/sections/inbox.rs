@@ -37,6 +37,8 @@ pub fn header(b: &mut Builder, client: &Borrowed<'_>, words: &Words, bindings: &
                 .expect("inbox count fits")
                 .checked_add(u64::from(page.needs.escalations))
                 .expect("inbox count fits")
+                .checked_add(u64::from(page.needs.words))
+                .expect("inbox count fits")
                 .checked_add(u64::from(page.needs.person_tasks))
                 .expect("inbox count fits");
             (count, page.updates)
@@ -176,13 +178,18 @@ fn filters(b: &mut Builder, client: &Borrowed<'_>, words: &Words, bindings: &mut
     filter(b, words, bindings, JigPhrase::AllKinds, &[], Filter { kind: None, ..current });
     for kind in [
         InboxGroup::Questions,
+        InboxGroup::Words,
         InboxGroup::Proposals,
         InboxGroup::Escalations,
         InboxGroup::PersonTasks,
         InboxGroup::Results,
         InboxGroup::Replies,
     ] {
+        if kind == InboxGroup::Words && inbox.needs.words == 0 && current.kind != Some(kind) {
+            continue;
+        }
         let phrase = match kind {
+            InboxGroup::Words => JigPhrase::InboxWords,
             InboxGroup::Questions => JigPhrase::Question,
             InboxGroup::Proposals => JigPhrase::Proposal,
             InboxGroup::Escalations => JigPhrase::Escalation,
@@ -207,7 +214,12 @@ fn filters(b: &mut Builder, client: &Borrowed<'_>, words: &Words, bindings: &mut
     }
 }
 
-fn owner_text(b: &mut Builder, words: &Words, phrase: crate::words::inbox_words::InboxPhrase, holes: &[Hole]) {
+pub(crate) fn owner_text(
+    b: &mut Builder,
+    words: &Words,
+    phrase: crate::words::inbox_words::InboxPhrase,
+    holes: &[Hole],
+) {
     let saying =
         words.book().say(words.language(), phrase.id(), holes).expect("whole Inbox words and typed holes checked");
     b.text(Run::Plain, &saying.text);
@@ -223,6 +235,7 @@ fn owner_entry(
     use crate::words::inbox_words::InboxPhrase;
     let task = entry.task_number();
     let (kind, a, value) = match entry.object {
+        InboxObject::Words { message } => (57, task, message),
         InboxObject::Question { message } => (50, task, message),
         InboxObject::Proposal { proposer, number } => match proposer {
             Proposer::Task(task) => (51, task, number),
@@ -235,6 +248,7 @@ fn owner_entry(
     };
     b.key(skein_ui::Key { owner: crate::Owner::Jig.opaque(), kind, a, b: value });
     match entry.object {
+        InboxObject::Words { message } => owner_text(b, words, InboxPhrase::Words, &[Hole::Number(message)]),
         InboxObject::Question { message } => owner_text(b, words, InboxPhrase::Question, &[Hole::Number(message)]),
         InboxObject::Proposal { proposer, number } => match proposer {
             Proposer::Task(task) => {
@@ -265,7 +279,9 @@ fn owner_entry(
         owner_text(b, words, InboxPhrase::Activity, &[Hole::Number(activity)]);
     }
     crate::tree::fragments::result::link(b, client, &entry.task, words, bindings);
-    if let Some(id) = client.objects().find(entry.card_key())
+    if let Some(jig_client::contract::Card::Words(document)) = &entry.card {
+        cards::words_card(b, words, document);
+    } else if let Some(id) = client.objects().find(entry.card_key())
         && !client.owes(id)
     {
         cards::card(b, client, id, &cards::Place::Elsewhere, words, bindings);

@@ -81,6 +81,9 @@ impl CompoundTask<'_> {
         }
     }
     fn wake(&mut self, word: &crate::Word) {
+        if crate::inbox::silent(self.executor, self.requester, word) {
+            return;
+        }
         let wakes = match self.executor {
             Executor::Person(_) | Executor::Job { .. } => false,
             Executor::Procedure { .. } | Executor::Agent { .. } => match crate::message_family(&word.kind) {
@@ -225,7 +228,8 @@ impl Staged {
             let credit = crate::inbox::question_credit(domain, source, plan.number, &plan.prepared.word);
             let requester = self.record(domain, source).expect("admitted sender").requester;
             let row = self.row_mut(domain, source);
-            row.asked_requester |= requester == Party::Task(plan.number);
+            let addressed = if let Some(passed) = credit.passed { passed.task } else { plan.number };
+            row.asked_requester |= requester == Party::Task(addressed);
             let mut credits = skein_lib::List::with_capacity(limits.inbox_messages);
             for credit in &row.questions {
                 credits.push(credit.clone()).expect("bounded credits");
@@ -246,7 +250,7 @@ impl Staged {
 
     pub(crate) fn record<'a>(&'a self, domain: &'a crate::Domain, number: u64) -> Option<CompoundTask<'a>> {
         let base = self.base(domain, number)?;
-        let mut row = borrowed(base, crate::run::ends::question_in(domain, base));
+        let mut row = borrowed(base, crate::run::ends::own_question(base));
         for (at, plan) in self.plans.as_slice().iter().enumerate() {
             if let Plan::Cancel(cancel) = plan
                 && let Some(selected) = cancel.closing()

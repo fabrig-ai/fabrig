@@ -206,7 +206,7 @@ fn valid_op(limits: &Limits, scope: ApplicationScope, op: &Op) -> bool {
         Op::Restore { reason, .. } => reason.len() <= skein_lib::length::usize_of(limits.words),
         Op::Seen { seen } => match seen {
             Seen::Results { .. } => true,
-            Seen::Conversation { task, .. } => *task != 0,
+            Seen::Conversation { task, .. } | Seen::Words { task, .. } => *task != 0,
         },
         Op::AccountChange {
             change: crate::AccountChange::DeclareProgram { name, .. } | crate::AccountChange::LoginProgram { name, .. },

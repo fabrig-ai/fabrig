@@ -447,6 +447,7 @@ fn procedure_with_question(direct_answers: bool) -> (Core, Limits) {
         asked: row.requester,
         line,
         offer: None,
+        passed: None,
     }]);
     row.question_lines = Box::new([tasks::QuestionLine {
         message: PROCEDURE_QUESTION,

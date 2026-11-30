@@ -168,7 +168,8 @@ fn an_answer_starts_a_fresh_owner_that_recalls_its_plan_with_ordered_successful_
         952,
         engine::Tool::Message { target: director.task, form: engine::MessageForm::Question, words: PLAN.into() },
     );
-    let Some(engine::CallAnswer::Sent { message: question, deferred: false }) = driver.answered(952).cloned() else {
+    let Some(engine::CallAnswer::Sent { message: question, deferred: false, .. }) = driver.answered(952).cloned()
+    else {
         panic!("question sent")
     };
     driver.send(protocol::turn(Token::new(7), a, first.attempt, 1, 0, None, b"old planning turn"));

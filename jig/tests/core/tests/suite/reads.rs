@@ -320,7 +320,7 @@ fn message(
         None,
     ));
     match world.answers.last() {
-        Some((_, _, core::CallPart::Sent { message, deferred: false })) => *message,
+        Some((_, _, core::CallPart::Sent { message, deferred: false, .. })) => *message,
         other => panic!("message admitted: {other:?}"),
     }
 }
@@ -1221,7 +1221,8 @@ fn an_application_answers_as_the_conversation_even_across_restart() {
         Some(core::Request::Ask(source, jig::Ask::Requests(jig::requests::Ask::Reserved { request: got, reserved: true })))
         if source == connector && got == request
     ));
-    let core::CallPart::Sent { message, deferred: false } = application_answer(&mut world, key, delegate, question)
+    let core::CallPart::Sent { message, deferred: false, passed: None } =
+        application_answer(&mut world, key, delegate, question)
     else {
         panic!("application answer: {:?}", world.answers.last());
     };
@@ -1319,7 +1320,8 @@ fn with_the_switch_off_the_application_uses_the_ordinary_answer() {
     let delegate = chat_task(&world);
     let question = task_only_question(&mut world, director, delegate);
     let key = run_key(&world, delegate, 1);
-    let core::CallPart::Sent { message, deferred: false } = application_answer(&mut world, key, director, question)
+    let core::CallPart::Sent { message, deferred: false, passed: None } =
+        application_answer(&mut world, key, director, question)
     else {
         panic!("ordinary answer: {:?}", world.answers.last());
     };

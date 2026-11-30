@@ -82,6 +82,7 @@ impl Domain {
                     | EntryKind::Proposal { .. }
                     | EntryKind::Escalation { .. }
                     | EntryKind::Question { .. }
+                    | EntryKind::Words { .. }
                     | EntryKind::PersonTask => {}
                 }
                 insert_newest(&mut visible, entry);
@@ -163,14 +164,15 @@ impl Domain {
         let counts = self.need_counts(person)?;
         let total = counts.questions.checked_add(counts.proposals).expect("validated task projection bound");
         let total = total.checked_add(counts.escalations).expect("validated task projection bound");
-        Some(total.checked_add(counts.person_tasks).expect("validated task projection bound"))
+        let total = total.checked_add(counts.person_tasks).expect("validated task projection bound");
+        Some(total.checked_add(counts.words).expect("validated task projection bound"))
     }
 
     /// Every live addressed need by kind, independent of the recent cache's capacity.
     #[must_use]
     pub fn need_counts(&self, person: u64) -> Option<Needs> {
         self.identity(person)?;
-        let mut counts = Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 };
+        let mut counts = Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 };
         for (_, tallies) in &self.needs {
             let mut person_task = false;
             for tally in tallies {
@@ -179,6 +181,7 @@ impl Domain {
                 }
                 let count = match tally.kind {
                     EntryKind::Question { .. } => &mut counts.questions,
+                    EntryKind::Words { .. } => &mut counts.words,
                     EntryKind::Proposal { .. } => &mut counts.proposals,
                     EntryKind::Escalation { .. } => &mut counts.escalations,
                     EntryKind::PersonTask => &mut counts.person_tasks,
@@ -426,6 +429,7 @@ fn update_key(update: Update) -> (Wall, u64, u64, u8) {
             | EntryKind::Proposal { .. }
             | EntryKind::Escalation { .. }
             | EntryKind::Question { .. }
+            | EntryKind::Words { .. }
             | EntryKind::PersonTask => unreachable!("notice update kind"),
         },
         Update::ChatReply(reply) => match reply.entry.kind {
@@ -434,6 +438,7 @@ fn update_key(update: Update) -> (Wall, u64, u64, u8) {
             | EntryKind::Proposal { .. }
             | EntryKind::Escalation { .. }
             | EntryKind::Question { .. }
+            | EntryKind::Words { .. }
             | EntryKind::PersonTask => unreachable!("chat update kind"),
         },
     };
@@ -482,6 +487,7 @@ fn matches_notice(kind: EntryKind) -> bool {
         | EntryKind::Proposal { .. }
         | EntryKind::Escalation { .. }
         | EntryKind::Question { .. }
+        | EntryKind::Words { .. }
         | EntryKind::PersonTask => false,
     }
 }
@@ -580,6 +586,7 @@ fn unread_reply(domain: &Domain, person: u64, entry: Entry) -> bool {
         EntryKind::Proposal { .. }
         | EntryKind::Escalation { .. }
         | EntryKind::Question { .. }
+        | EntryKind::Words { .. }
         | EntryKind::PersonTask => return false,
     };
     entry.whom == Whom::Person(person) && role(domain, person, entry.project).is_some() && message > seen
@@ -587,6 +594,7 @@ fn unread_reply(domain: &Domain, person: u64, entry: Entry) -> bool {
 
 pub(super) fn mark_seen(domain: &mut Domain, limits: &Limits, party: u64, seen: Seen, out: &mut Queue<Request>) {
     match seen {
+        Seen::Words { .. } => {} // The tasks child took the words; there is no position to save.
         Seen::Results { through } => {
             if through <= *domain.results_seen.get(&party).unwrap_or(&0) {
                 return;
@@ -713,6 +721,7 @@ fn entry_source(entry: Entry) -> NeedSource {
             Proposer::Task(task) => NeedSource::Task(task),
         },
         EntryKind::Question { .. }
+        | EntryKind::Words { .. }
         | EntryKind::Escalation { .. }
         | EntryKind::PersonTask
         | EntryKind::Reply { .. }
@@ -732,6 +741,7 @@ fn replace_needs(domain: &mut Domain, limits: &Limits, source: NeedSource, entri
             EntryKind::Proposal { .. }
             | EntryKind::Escalation { .. }
             | EntryKind::Question { .. }
+            | EntryKind::Words { .. }
             | EntryKind::PersonTask => {}
         }
         tallies.push(*entry).expect("root bounds each task's need recipients");
@@ -780,6 +790,7 @@ pub(super) fn replace_waiting(
             | EntryKind::Proposal { .. }
             | EntryKind::Escalation { .. }
             | EntryKind::Question { .. }
+            | EntryKind::Words { .. }
             | EntryKind::PersonTask => {}
         }
     }

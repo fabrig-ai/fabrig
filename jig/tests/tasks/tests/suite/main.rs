@@ -20,6 +20,7 @@ mod memory;
 mod met;
 mod open;
 mod pace;
+mod passed;
 mod person;
 mod placed;
 mod procedures;
@@ -42,6 +43,7 @@ mod fuzzy {
     mod amendments;
     mod attempt_sources;
     mod lifecycle;
+    mod passed;
     mod recipes;
     mod standing;
 }

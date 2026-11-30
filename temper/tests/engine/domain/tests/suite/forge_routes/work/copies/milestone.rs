@@ -275,7 +275,13 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
         1,
         engine::Tool::Message { target: task, form: engine::MessageForm::Question, words: question.as_slice().into() },
     );
-    let engine::CallAnswer::Sent { message, deferred: false } = answer else { panic!("{answer:?}") };
+    let engine::CallAnswer::Sent { message, deferred: false, passed: Some(passed) } = answer else {
+        panic!("{answer:?}");
+    };
+    assert_eq!(
+        passed,
+        jig_domain_core::MessagePass { addressed: task, reader: tasks::Party::Task(call.task), question: true }
+    );
     world.drain_cut();
     assert!(
         live_task(&world, call.task).inbox.iter().any(|word| word.number == message && word.words.as_ref() == question)

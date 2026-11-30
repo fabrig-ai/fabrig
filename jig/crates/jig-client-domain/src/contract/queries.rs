@@ -53,6 +53,7 @@ pub enum Whom {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WaitedFor {
     Question,
+    Words,
     Proposal,
     Escalation,
     PersonTask,

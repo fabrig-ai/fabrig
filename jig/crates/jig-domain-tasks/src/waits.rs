@@ -904,7 +904,7 @@ pub(crate) fn lift(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reque
             Was::Active(active) => Phase::Active(*active),
             Was::Closing(closing) => Phase::Closing(closing.clone()),
         };
-        let resume = crate::run::ends::for_record(domain, row).amended(row.executor, resume);
+        let resume = crate::run::ends::for_record(row).amended(row.executor, resume);
         match check_waits(domain, &Staged::new(0), &env.limits, number, &resume, &row.waiting_on) {
             Ok(()) => {
                 task_mut(domain, number).expect("circle held task").record.phase = resume;
@@ -1112,6 +1112,7 @@ fn circle_cut(why: &Refusal) -> bool {
         Refusal::Account { .. }
         | Refusal::Grace
         | Refusal::Goals
+        | Refusal::Unread { .. }
         | Refusal::Unproposable
         | Refusal::PersonRevision { .. }
         | Refusal::ResourceUnavailable

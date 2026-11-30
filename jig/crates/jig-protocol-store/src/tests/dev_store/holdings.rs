@@ -102,6 +102,7 @@ fn rows(marked: bool) -> [Record; 6] {
         answerer: tasks::Party::Task(HOLDER),
         asked: tasks::Party::Task(HOLDER),
         line: 11,
+        passed: None,
         offer: Some(tasks::QuestionOffer {
             holder: tasks::EscalationHolder::Task(COVER),
             since: SINCE,
@@ -111,7 +112,7 @@ fn rows(marked: bool) -> [Record; 6] {
         }),
     }]);
     let Record::Core(core::CoreRecord::Call(mut sent)) = fixtures::call(HOLDER, 1) else { panic!("sent") };
-    sent.part = core::CallPart::Sent { message: QUESTION, deferred: marked };
+    sent.part = core::CallPart::Sent { message: QUESTION, deferred: marked, passed: None };
     let Record::Core(core::CoreRecord::Call(mut refused)) = fixtures::call(COVER, 2) else { panic!("refused") };
     let mut problem = tasks::Problem::new(Some(ASKER), tasks::Refusal::State);
     problem.deferral = marked.then_some(tasks::DeferralRefusal::AtBound { question: 19, bound: Wall::from_nanos(25) });

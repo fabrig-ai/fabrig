@@ -79,14 +79,7 @@ pub fn render(part: &CallPart) -> Rendered {
             };
             text(&[b"Already decided: proposal ", Decimal::of(*proposal).as_bytes(), b" was ", outcome], false)
         }
-        CallPart::Sent { message, deferred } => {
-            let number = Decimal::of(*message);
-            if *deferred {
-                text(&[b"Question ", number.as_bytes(), b" deferred"], false)
-            } else {
-                text(&[b"Sent message ", number.as_bytes()], false)
-            }
-        }
+        CallPart::Sent { message, deferred, passed } => sent(*message, *deferred, *passed),
         CallPart::Subscribed { subscription } => text(&[b"Subscribed ", Decimal::of(*subscription).as_bytes()], false),
         CallPart::Delegated(numbers) => delegated(numbers),
         CallPart::NoteDeleted { name } => text(&[b"Deleted note ", Decimal::of(*name).as_bytes()], false),
@@ -125,6 +118,38 @@ pub fn render(part: &CallPart) -> Rendered {
         ),
     }
 }
+fn sent(message: u64, deferred: bool, passed: Option<core::MessagePass>) -> Rendered {
+    let number = Decimal::of(message);
+    if deferred {
+        text(&[b"Question ", number.as_bytes(), b" deferred"], false)
+    } else if let Some(pass) = passed {
+        let name = Decimal::of(pass.addressed);
+        let kind: &[u8] = if pass.question { b"questions" } else { b"words" };
+        let (prefix, reader, suffix) = match pass.reader {
+            jig_domain_tasks::Party::Task(task) => (b"task ".as_slice(), task, b"".as_slice()),
+            jig_domain_tasks::Party::Person(person) => (b"person ".as_slice(), person, b"'s inbox".as_slice()),
+            jig_domain_tasks::Party::Deployment { .. } => unreachable!("the deployment is not a reader"),
+        };
+        text(
+            &[
+                b"Sent message ",
+                number.as_bytes(),
+                b"; task ",
+                name.as_bytes(),
+                b" reads no ",
+                kind,
+                b", so it went to ",
+                prefix,
+                Decimal::of(reader).as_bytes(),
+                suffix,
+            ],
+            false,
+        )
+    } else {
+        text(&[b"Sent message ", number.as_bytes()], false)
+    }
+}
+
 fn refused(call: &CallRefusal) -> Rendered {
     match &call.refused.why {
         RefusalWhy::Refusal(why) => settings_refused(why),
@@ -388,6 +413,9 @@ fn task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
 
 fn ordinary_task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
     use jig_domain_tasks::Refusal;
+    if let Refusal::Unread { .. } = problem.why {
+        return text(&[b"Refused: ", &problem.words()], true);
+    }
     if let Refusal::Busy = problem.why {
         return task_busy(problem);
     }

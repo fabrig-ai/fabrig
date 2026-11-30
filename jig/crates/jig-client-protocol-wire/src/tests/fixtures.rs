@@ -11,8 +11,8 @@ use skein_lib::{List, Writer};
 pub use stream::*;
 pub use task_values::{authority, task};
 
-// Shortest current Me: fixed fields and empty values, including the charter-list count.
-const ME_ZERO_BYTES: u32 = 95;
+// Shortest Me: fixed fields, including all five needs counts, and empty values.
+const ME_ZERO_BYTES: u32 = 99;
 
 // The all-zero Task includes two absent option tags, a four-byte empty waits list prefix,
 // and a four-byte zero wait count. Its tail adds zero work (8), two absent
@@ -279,7 +279,7 @@ pub fn frame_party(limits: &Limits) -> MeParty {
 }
 
 pub fn needs() -> Needs {
-    Needs { questions: u32::MAX, proposals: u32::MAX, escalations: u32::MAX, person_tasks: u32::MAX }
+    Needs { questions: u32::MAX, proposals: u32::MAX, escalations: u32::MAX, person_tasks: u32::MAX, words: u32::MAX }
 }
 
 pub fn count() -> Count {

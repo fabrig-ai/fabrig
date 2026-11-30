@@ -8,6 +8,7 @@ pub fn facts(object: &Object) -> Option<&jig_client::contract::Question> {
         Some(Body::Question(document)) => Some(document),
         Some(
             Body::Ended(_)
+            | Body::Words(_)
             | Body::Chip(_)
             | Body::Task(_)
             | Body::Proposal(_)

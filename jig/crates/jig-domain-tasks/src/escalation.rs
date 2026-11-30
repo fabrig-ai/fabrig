@@ -125,6 +125,7 @@ fn word(domain: &Domain, row: &crate::TaskRecord, revision: u64, entry: u64, sin
         at: since,
         hits: 1,
         eligible: true,
+        passed: None,
     }
 }
 

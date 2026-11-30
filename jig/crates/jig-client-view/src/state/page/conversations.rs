@@ -116,7 +116,7 @@ pub fn about(
 
         Some(Body::Proposal(value)) => (Some(value.project), Some(value.reason.bytes.clone())),
         Some(Body::Note { project, document }) => (Some(*project), Some(document.description.bytes.clone())),
-        Some(Body::Ended(_)) | None => (None, None),
+        Some(Body::Ended(_) | Body::Words(_)) | None => (None, None),
     };
     let mut project = project.or(object.project);
     if project.is_none() {

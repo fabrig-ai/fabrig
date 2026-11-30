@@ -290,6 +290,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::NothingAwaitedNotice { .. }
         | tasks::Event::QuestionEndedNotice { .. }
         | tasks::Event::CancelQuestion { .. }
+        | tasks::Event::TakeWords { .. }
         | tasks::Event::PassQuestion { .. }
         | tasks::Event::Restore { .. }
         | tasks::Event::Check

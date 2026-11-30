@@ -610,6 +610,7 @@ fn check_amend_fields(
         at: env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     };
     let before = old.settings();
     let release = if releasing {
@@ -1102,6 +1103,7 @@ fn check_release_with_authority(
             at: env.wall,
             hits: 1,
             eligible: false,
+            passed: None,
         };
         let Some(prepared) =
             crate::inbox::prepare_staged(domain, staged, &env.limits, number, word, crate::inbox::Admission::Refusable)

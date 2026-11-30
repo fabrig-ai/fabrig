@@ -141,6 +141,7 @@ fn source_read(what: &c::Read) -> reads::Read {
         | c::Read::TaskText { .. }
         | c::Read::Proposal { .. }
         | c::Read::Escalation { .. }
+        | c::Read::Words { .. }
         | c::Read::PersonTask { .. }
         | c::Read::Result { .. }
         | c::Read::Ended { .. }

@@ -145,7 +145,16 @@ fn word(h: &mut Harness, task: u64, from: Party, number: u64, kind: MessageKind)
         project: 1,
         operation: crate::Message {
             task,
-            word: crate::Word { number, from, kind, words: Box::new([1]), at: Wall::EPOCH, hits: 1, eligible: true },
+            word: crate::Word {
+                number,
+                from,
+                kind,
+                words: Box::new([1]),
+                at: Wall::EPOCH,
+                hits: 1,
+                eligible: true,
+                passed: None,
+            },
         },
     })
 }
@@ -354,6 +363,7 @@ fn two_person_answers_in_one_compound_are_refused_whole() {
                     at: Wall::EPOCH,
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             })
         })

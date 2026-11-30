@@ -756,6 +756,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
             tasks::Word {
                 number: 9,
@@ -765,6 +766,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         ];
         let messages = messages(1, &words);
@@ -789,6 +791,7 @@ mod tests {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         };
         let started = messages(1, &[met]);
         assert_eq!(started[0].sender.as_ref(), b"2");

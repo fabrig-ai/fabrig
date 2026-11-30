@@ -531,6 +531,7 @@ mod tests {
             at: env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         }]);
         let questions = question(change::Stands::Taken);
         let taken = take(&row, 12, &questions, None, None, env.limits.tasks.message_bytes);

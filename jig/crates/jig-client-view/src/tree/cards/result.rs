@@ -157,6 +157,7 @@ pub fn reply(
             crate::state::objects::Body::Ended(_)
             | crate::state::objects::Body::Proposal(_)
             | crate::state::objects::Body::Escalation(_)
+            | crate::state::objects::Body::Words(_)
             | crate::state::objects::Body::Question(_)
             | crate::state::objects::Body::PersonTask(_)
             | crate::state::objects::Body::Result(_)
