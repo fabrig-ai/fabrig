@@ -128,7 +128,8 @@ fn restore(
             let asked = settings::Asked { kind: key.kind, scope: key.scope, number: key.number, edit: edit.clone() };
             let why = match way_refusal(domain, None, &asked) {
                 Some(_) => Some(settings::Refusal::Way.words()),
-                None => project_refusal(domain, &asked).or(owner_refusal_words(
+                // Restoring a pending proposal is not accepting it.
+                None => project_refusal(domain, &asked, false).or(owner_refusal_words(
                     domain.core(),
                     &settings::Bounds { roles: owner_roles, ..*bounds },
                     &asked,
@@ -196,7 +197,7 @@ fn judge(
         settings::Judged::Accept { .. } | settings::Judged::Same => {
             match way_refusal(domain, Some(owner), &asked)
                 .or(approval_refusal(domain, &asked))
-                .or(project_refusal(domain, &asked))
+                .or(project_refusal(domain, &asked, true))
                 .or(owner_refusal_words(domain.core(), &settings::Bounds { roles: owner_roles, ..*bounds }, &asked))
             {
                 Some(why) => application::Judged::Refuse { why },
@@ -206,7 +207,7 @@ fn judge(
     }
 }
 
-fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
+fn project_refusal(domain: &Domain, asked: &settings::Asked, check_file_held_gates: bool) -> Option<Box<[u8]>> {
     let settings::Edit::Set(value) = &asked.edit else { return None };
     let core = domain.core();
     let forge = &domain.forge;
@@ -237,7 +238,7 @@ fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>
         }
         return None;
     }
-    project_settings::refusal(core, forge, asked, standing_owner)
+    project_settings::refusal(core, forge, asked, standing_owner, check_file_held_gates)
 }
 
 impl Domain {

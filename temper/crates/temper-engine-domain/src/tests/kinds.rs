@@ -2037,6 +2037,16 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
     }
 }
 
+fn sized_landing(value: settings::Value) -> settings::SizedValue {
+    let size = if let settings::Value::Landing(v) = &value {
+        settings::landing_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
+    } else {
+        let settings::Value::Gates(v) = &value else { panic!("landing setting fixture") };
+        settings::gates_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
+    };
+    settings::SizedValue { value, size }
+}
+
 fn judge_landing_value(
     domain: &mut Domain,
     env: &Env<RootLimits>,
@@ -2044,21 +2054,23 @@ fn judge_landing_value(
     scope: u32,
     value: settings::Value,
 ) -> connector::Judged {
-    let size = if let settings::Value::Landing(v) = &value {
-        settings::landing_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
-    } else {
-        let settings::Value::Gates(v) = &value else { panic!("landing setting fixture") };
-        settings::gates_record(v).measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")
-    };
-    domain.kinds = Box::new([KindValue { kind, scope, number: 1, value: settings::SizedValue { value, size } }]);
-    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    judge(
+    domain.kinds = Box::new([KindValue { kind, scope, number: 1, value: sized_landing(value) }]);
+    judge_landing_item(
         domain,
         env,
-        &mut decision,
         None,
-        Box::new([application::Item { kind, scope, number: 1, edit: application::Edit::Set(Box::new([])) }]),
-    );
+        application::Item { kind, scope, number: 1, edit: application::Edit::Set(Box::new([])) },
+    )
+}
+
+fn judge_landing_item(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    proposal: Option<u64>,
+    item: application::Item,
+) -> connector::Judged {
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    judge(domain, env, &mut decision, proposal, Box::new([item]));
     let answer = answer(domain)[0].clone();
     crate::domain::close(domain, env, decision, &mut Queue::uncapped());
     answer
@@ -2194,6 +2206,187 @@ fn gates_settings_name_a_repository_of_another_project() {
         } else {
             let connector::Judged::Accept { .. } = judged else { panic!("valid landing setting accepted") };
         }
+    }
+}
+
+const GATES_KIND: u32 = 5;
+const GATES_NUMBER: u32 = 1;
+const CI_REPOSITORY: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 21 };
+const SETTINGS_REPOSITORY: skein_forge::api::Repository = skein_forge::api::Repository { forge: 1, repository: 22 };
+const CI_COMMIT: skein_forge::api::Commit = [
+    0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xde, 0xad, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0,
+];
+const REFUSED_CI_COMMIT: skein_forge::api::Commit = [0xcd; 32];
+const FILE_HOLDS_GATES: &[u8] =
+    b"repository org/repo's gates and tiers are in .temper/ci.toml at 0123456789ab: change them by a landing";
+
+fn gates_value(repositories: Box<[forge::RepositoryGates]>) -> settings::SizedValue {
+    sized_landing(settings::Value::Gates(settings::ProjectGates { repositories }))
+}
+
+fn repository_gates(repository: skein_forge::api::Repository, workflow: &[u8]) -> forge::RepositoryGates {
+    forge::RepositoryGates {
+        repository,
+        gates: Box::new([temper_engine_domain_forge_landing::Gate {
+            name: b"test".as_slice().into(),
+            workflow: workflow.into(),
+            ignored: Box::default(),
+            blocking: true,
+            base: false,
+            report: None,
+        }]),
+        tiers: Box::default(),
+    }
+}
+
+fn gates_revision(has_file: bool, refused: bool) -> forge::RepositoryRevision {
+    forge::RepositoryRevision {
+        repository: CI_REPOSITORY,
+        project: PROJECT,
+        number: 1,
+        commit: Some(CI_COMMIT),
+        files: if has_file {
+            Box::new([forge::DotTemperFile {
+                path: b".temper/ci.toml".as_slice().into(),
+                bytes: b"format = 1\n".as_slice().into(),
+            }])
+        } else {
+            Box::default()
+        },
+        observed: if refused { 2 } else { 1 },
+        refused: if refused {
+            Some(forge::DotTemperRefusal {
+                commit: Some(REFUSED_CI_COMMIT),
+                observed: 2,
+                words: b"read refused".as_slice().into(),
+            })
+        } else {
+            None
+        },
+    }
+}
+
+fn gates_root(
+    revision: Option<forge::RepositoryRevision>,
+    stored: Option<settings::SizedValue>,
+) -> (Domain, Env<RootLimits>) {
+    let (mut domain, env) = root();
+    let forge_env = env.with(env.limits.forge);
+    domain.forge.restore_begin(env.wall);
+    let mut out = Queue::uncapped();
+    for provider in [CI_REPOSITORY, SETTINGS_REPOSITORY] {
+        let mut row = owned_repository(provider.forge);
+        row.project = PROJECT;
+        row.home = provider == CI_REPOSITORY;
+        row.provider = provider;
+        if !row.home {
+            row.name = b"other".as_slice().into();
+        }
+        forge::step(
+            &mut domain.forge,
+            &forge_env,
+            forge::Event::Restore { record: forge::Stored::Repository(row) },
+            &mut out,
+        );
+    }
+    if let Some(revision) = revision {
+        let record = forge::Stored::RepositoryRevision(revision);
+        forge::step(&mut domain.forge, &forge_env, forge::Event::Restore { record }, &mut out);
+    }
+    if let Some(value) = stored {
+        let record = forge::Stored::Setting(settings::SettingRow {
+            key: settings::SettingKey {
+                kind: GATES_KIND,
+                scope: PROJECT,
+                number: GATES_NUMBER,
+                slot: settings::SettingSlot::Change,
+            },
+            edit: settings::Edit::Set(value),
+        });
+        forge::step(&mut domain.forge, &forge_env, forge::Event::Restore { record }, &mut out);
+    }
+    (domain, env)
+}
+
+fn gates_item(edit: application::Edit) -> application::Item {
+    application::Item { kind: GATES_KIND, scope: PROJECT, number: GATES_NUMBER, edit }
+}
+
+fn judge_gates_value(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    value: settings::SizedValue,
+    proposal: Option<u64>,
+) -> connector::Judged {
+    domain.kinds = Box::new([KindValue { kind: GATES_KIND, scope: PROJECT, number: GATES_NUMBER, value }]);
+    let item = gates_item(application::Edit::Set(Box::default()));
+    if let Some(proposal) = proposal {
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        ask(
+            domain,
+            env,
+            &mut decision,
+            jig_domain_contract::settings::Ask::KeepProposal { proposal, items: Box::new([item.clone()]) },
+        );
+        committed_writes(domain, env, decision);
+        domain.kinds = Box::default();
+    }
+    judge_landing_item(domain, env, proposal, item)
+}
+
+fn assert_file_holds_gates(proposal: Option<u64>) {
+    let stored = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"old.yml")]));
+    for (stored, refused_read) in [(None, false), (Some(stored), true)] {
+        let (mut domain, env) = gates_root(Some(gates_revision(true, refused_read)), stored);
+        let value = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"new.yml")]));
+        let judged = judge_gates_value(&mut domain, &env, value, proposal);
+        assert_eq!(judged, connector::Judged::Refuse { why: FILE_HOLDS_GATES.into() });
+    }
+}
+
+#[test]
+fn applying_gates_cannot_add_or_change_a_file_held_entry() {
+    assert_file_holds_gates(None);
+}
+
+#[test]
+fn accepting_gates_cannot_add_or_change_a_file_held_entry() {
+    assert_file_holds_gates(Some(PROPOSAL));
+}
+
+#[test]
+fn applying_gates_can_keep_or_remove_a_file_held_entry() {
+    let held = repository_gates(CI_REPOSITORY, b"old.yml");
+    let stored = gates_value(Box::new([held.clone(), repository_gates(SETTINGS_REPOSITORY, b"old.yml")]));
+    let other = repository_gates(SETTINGS_REPOSITORY, b"new.yml");
+    for value in [gates_value(Box::new([other.clone(), held])), gates_value(Box::new([other]))] {
+        let (mut domain, env) = gates_root(Some(gates_revision(true, false)), Some(stored.clone()));
+        let judged = judge_gates_value(&mut domain, &env, value, None);
+        let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
+    }
+}
+
+#[test]
+fn removing_or_resetting_kind_five_is_good_with_a_file() {
+    let stored = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"old.yml")]));
+    let (mut domain, env) = gates_root(Some(gates_revision(true, false)), Some(stored));
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    // Batch the edits so the root judges them both instead of forwarding a remove-only ask.
+    let items = Box::new([application::Edit::Remove, application::Edit::Reset].map(gates_item));
+    judge(&mut domain, &env, &mut decision, None, items);
+    let accepted = connector::Judged::Accept { size: 0, charters: Box::default() };
+    assert_eq!(answer(&mut domain).as_ref(), &[accepted.clone(), accepted]);
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+}
+
+#[test]
+fn applying_gates_can_change_entries_without_a_last_good_file() {
+    let value = gates_value(Box::new([repository_gates(CI_REPOSITORY, b"new.yml")]));
+    for revision in [None, Some(gates_revision(false, false)), Some(gates_revision(false, true))] {
+        let (mut domain, env) = gates_root(revision, None);
+        let judged = judge_gates_value(&mut domain, &env, value.clone(), None);
+        let connector::Judged::Accept { .. } = judged else { panic!("{judged:?}") };
     }
 }
 
