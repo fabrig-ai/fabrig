@@ -41,7 +41,7 @@ pub(crate) use forge::routing::{
 };
 
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
-use temper_engine_domain_translate::{Holdings, change_llm, in_subtree};
+use temper_engine_domain_translate::{Holdings, change_llm, forge_people, in_subtree};
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
 }
@@ -227,39 +227,6 @@ fn seeded_role(domain: &Domain, project: u32, permission: skein_forge::api::Perm
     None
 }
 
-/// Who a forge's user is in a project: the one lookup, by forge and user
-/// (domain/forge/adoption.md). The link's person first, else the party whose key names
-/// that pair, with their role there, else unknown.
-pub(super) fn forge_person(domain: &Domain, project: u32, forge: u16, user: u64) -> Option<(u64, people::Role)> {
-    if let Some(link) = domain.forge.link(forge)
-        && link.user == user
-    {
-        let role = domain.engine.core().people.role(link.person, project)?;
-        return Some((link.person, role));
-    }
-    domain.engine.core().people.role_for_identity(forge::user_key(forge, user), project)
-}
-
-/// The user a party is on a forge: the one `forge_person` answers them for, else unknown.
-pub(super) fn person_forge_user(domain: &Domain, project: u32, forge: u16, person: u64) -> Option<u64> {
-    let user = match domain.forge.link(forge) {
-        Some(link) if link.person == person => link.user,
-        Some(_) | None => {
-            let identity = domain.engine.core().people.identity(person)?;
-            let (identity_forge, user) = forge::key_user(&identity.key)?;
-            if identity_forge != forge {
-                return None;
-            }
-            user
-        }
-    };
-    let (known, _) = forge_person(domain, project, forge, user)?;
-    if known != person {
-        return None;
-    }
-    Some(user)
-}
-
 /// A person's account on each forge of the project's repositories (domain/agent/agents.md, 1).
 pub(super) fn person_forges(domain: &Domain, project: u32, person: u64) -> Box<[PersonForge]> {
     let repositories = domain.forge.readable_repositories(project);
@@ -271,7 +238,7 @@ pub(super) fn person_forges(domain: &Domain, project: u32, person: u64) -> Box<[
         if !seen.insert(forge).expect("at most one forge per repository") {
             continue;
         }
-        let user = person_forge_user(domain, project, forge, person);
+        let user = forge_people::person_forge_user(&domain.core().people, &domain.forge, project, forge, person);
         let writer = match user {
             Some(user) => domain.forge.is_writer(forge, user),
             None => false,
@@ -281,15 +248,6 @@ pub(super) fn person_forges(domain: &Domain, project: u32, person: u64) -> Box<[
             .expect("at most one forge per repository");
     }
     forges.into_boxed()
-}
-
-/// Whether a party counts as a person for approvals on a forge of a project: known
-/// there, as a user who isn't its retained writer (domain/forge/adoption.md and domain/forge/change/gates.md, 3).
-pub(super) fn forge_human(domain: &Domain, project: u32, forge: u16, person: u64) -> bool {
-    match person_forge_user(domain, project, forge, person) {
-        Some(user) => !domain.forge.is_writer(forge, user),
-        None => false,
-    }
 }
 
 pub(crate) fn watch_names(
@@ -1738,9 +1696,13 @@ fn landing_reviewers(
         if superseded {
             continue;
         }
-        let Some((person, role)) =
-            forge_person(domain, domain.forge.repository(row.repository)?.project, row.repository.forge, review.author)
-        else {
+        let Some((person, role)) = forge_people::forge_person(
+            &domain.core().people,
+            &domain.forge,
+            domain.forge.repository(row.repository)?.project,
+            row.repository.forge,
+            review.author,
+        ) else {
             unmapped
                 .push(forge::UnmappedReview { account: review.author, head: review.commit, verdict: review.verdict })
                 .ok()?;

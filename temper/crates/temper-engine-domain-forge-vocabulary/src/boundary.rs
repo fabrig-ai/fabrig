@@ -3407,13 +3407,7 @@ pub fn is_root_read(owner: Token) -> bool {
 }
 
 /// The connector's output to the root, including child API calls.
-#[cfg_attr(
-    target_arch = "wasm32",
-    expect(
-        clippy::large_enum_variant,
-        reason = "change decisions and stored records travel inline; only wasm32 exceeds the size gap"
-    )
-)]
+/// Change decisions and stored records travel inline.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
     /// An answer or fact for the engine's connector port.

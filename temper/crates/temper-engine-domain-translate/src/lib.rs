@@ -22,6 +22,7 @@ pub mod calls;
 pub mod change_llm;
 pub mod configuration;
 pub mod document;
+pub mod forge_people;
 pub mod landing_policy;
 pub mod landing_result;
 pub mod prepare;

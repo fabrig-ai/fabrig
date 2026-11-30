@@ -7326,6 +7326,7 @@ dependencies = [
  "temper-engine-forge-world",
  "temper-protocol-member-message",
  "temper-protocol-reaches",
+ "temper-protocol-temper-dir",
  "temper-protocol-ways",
  "temper-protocol-worker-wire",
 ]
