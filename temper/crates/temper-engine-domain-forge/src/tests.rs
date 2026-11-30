@@ -38,6 +38,7 @@ mod findings;
 pub(crate) mod fixtures;
 mod flight;
 pub(crate) mod follow_check;
+mod follows_waits;
 mod goal_branch;
 mod goal_plan;
 mod goal_start;
@@ -679,6 +680,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::HoldDropped { .. }
         | Request::LinkNoted { .. }
         | Request::Waits { .. }
+        | Request::FollowStalled { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
         | Request::Adopted { .. }
@@ -795,6 +797,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::HoldDropped { .. }
         | Request::LinkNoted { .. }
         | Request::Waits { .. }
+        | Request::FollowStalled { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
         | Request::Resource { .. }
@@ -905,6 +908,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::HoldDropped { .. }
         | Request::LinkNoted { .. }
         | Request::Waits { .. }
+        | Request::FollowStalled { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
         | Request::Resource { .. }

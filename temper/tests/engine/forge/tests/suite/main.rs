@@ -82,6 +82,11 @@ mod fuzzy {
     mod write_records;
 
     #[test]
+    fn a_follow_outlasts_sign_off_and_keeps_watching_after_skip() {
+        super::waits::a_follow_outlasts_sign_off_and_keeps_watching_after_skip();
+    }
+
+    #[test]
     fn tier_runner_bound_leaves_no_overdue_report() {
         let test = skein_world::this_test!("tier_runner_bound_leaves_no_overdue_report");
         skein_world::sweep::cases(test, 1..=4, super::waits::tier_runner_bound).expect("tier runner wait cases");

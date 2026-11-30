@@ -22,6 +22,10 @@ fn procedure_wait_vocabulary_names_only_known_codes() {
     }
     assert_eq!(parts.wait_thing(waits::THING_TASK), Some((b"task".as_slice(), b" ".as_slice())));
     assert_eq!(parts.wait_thing(waits::THING_PULL), Some((b"pull request".as_slice(), b" #".as_slice())));
+    assert_eq!(parts.wait_step(401), Some(b"reading its source".as_slice()));
+    assert_eq!(parts.wait_step(402), Some(b"watching its source".as_slice()));
+    assert_eq!(parts.wait_step(403), Some(b"waiting for its owner".as_slice()));
+    assert_eq!(parts.wait_thing(17), Some((b"person".as_slice(), b" ".as_slice())));
     assert_eq!(parts.wait_step(UNKNOWN), None);
     assert_eq!(parts.wait_thing(UNKNOWN), None);
 }

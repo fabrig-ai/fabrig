@@ -247,9 +247,14 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunC
         super::append_ops(&mut decision, Box::new([Op::Create { batch: Batch::Tasks(batch) }]));
     }
     let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return };
+    let record = domain.engine.core().tasks.task(task).expect("live follow");
+    let released = record.due_reason == tasks::Why::Released;
     let mut credits = List::uncapped();
-    for credit in &domain.engine.core().tasks.task(task).expect("live follow").questions {
+    for credit in &record.questions {
         credits.push(credit.number).expect("live credits");
+    }
+    if released {
+        domain.forge.release_follow_wait(task);
     }
     let credits = credits.into_boxed();
     domain
@@ -708,7 +713,11 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
         match &task.phase {
             tasks::Phase::Closing(closing) => row.stopped = Some(ending(&closing.ending)),
             tasks::Phase::Ended(end) => row.stopped = Some(ending(end)),
-            tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => return,
+            tasks::Phase::Held { .. } => {
+                domain.forge.hold_follow_wait(number);
+                return;
+            }
+            tasks::Phase::Waiting | tasks::Phase::Active(_) => return,
         }
         forge::follows::remaking(&mut row);
         domain.work.push(Work::Forge(forge::Event::Follow { row }));

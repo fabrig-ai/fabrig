@@ -3635,6 +3635,11 @@ pub enum Request {
         task: u64,
         waits: List<jig_domain_core_vocabulary::Reported>,
     },
+    /// The follow's source read exhausted its step figure.
+    FollowStalled {
+        task: u64,
+        words: Box<[u8]>,
+    },
     /// Changed panel subjects, bounded by `MARKED` (domain/root.md, 9).
     Marked {
         tasks: Box<[u64]>,

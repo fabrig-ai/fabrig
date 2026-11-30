@@ -173,3 +173,75 @@ fn a_held_answer_reports_its_dependency_and_the_blockers_since() {
     assert_eq!(record.bound, Bound::None(Unbounded::Behind(DEPENDENCY)));
     world.check().expect("whole at the relay's quiet point");
 }
+
+pub(super) fn a_follow_outlasts_sign_off_and_keeps_watching_after_skip() {
+    use super::follows;
+    use skein_lib::Duration;
+
+    const FOLLOW_TASK: u64 = 70;
+    const QUIET: u64 = 25 * 3600;
+    const FOLLOW_WATCHING: u32 = 402;
+    const FOLLOW_OWNER: u32 = 403;
+    const SKIP: &[u8] = b"not needed on the target";
+    let mut world = follows::world(16);
+    let mut row = follows::row(&world).clone();
+    row.task = Some(FOLLOW_TASK);
+    world.event(top::Event::Follow { row });
+    let watching = world.wait_report(FOLLOW_TASK).to_vec();
+    world.run_for(QUIET);
+    world.check().expect("a quiet source does not hold a follow");
+    let [report] = world.wait_report(FOLLOW_TASK) else { panic!("a standing report for the quiet source") };
+    assert_eq!(report.object, WaitObject::Procedure { step: FOLLOW_WATCHING, things: List::with_capacity(0) });
+    assert_eq!(report.bound, ReportedBound::None(Unbounded::Standing));
+    assert_eq!(world.wait_report(FOLLOW_TASK), watching);
+
+    let after = follows::push(&mut world, b"src/update.c", b"new work");
+    let mut row = follows::row(&world).clone();
+    let entry = row.queue.first_mut().expect("queued source landing");
+    entry.change = Some(CHANGE);
+    entry.state = top::FollowState::Ended(b"cancelled without landing".as_slice().into());
+    // In this world the root is scripted: deliver its step marking the entry ended.
+    let since = world.wall();
+    world.event(top::Event::Follow { row });
+    let [report] = world.wait_report(FOLLOW_TASK) else { panic!("one owner wait") };
+    assert_eq!(
+        report.object,
+        WaitObject::Procedure {
+            step: FOLLOW_OWNER,
+            things: List::from_boxed(Box::new([Thing { what: 17, number: 4, owner: None }])),
+        }
+    );
+    assert_eq!(report.since, since);
+    let at = Wall::from_nanos(since.as_nanos() + LIMITS.waits.sign_off.as_nanos());
+    assert_eq!(report.bound, ReportedBound::At { at, then: AtBound::Overdue });
+    let overdue = Wall::from_nanos(at.as_nanos() + Duration::from_secs(1).as_nanos());
+    world.run_until_wall(overdue);
+    assert!(world.wall() > at);
+    world.check().expect("only the overdue owner wait may stand past its bound");
+    assert_eq!(
+        world.wait_report(FOLLOW_TASK).first().expect("owner still owes a word").bound,
+        ReportedBound::At { at, then: AtBound::Overdue }
+    );
+
+    let request = skein_lib::Token::new(73);
+    let mut row = follows::row(&world).clone();
+    let act = top::FollowAct::Skip { after, reason: SKIP.into() };
+    world.event(top::Event::FollowAct {
+        request,
+        token: request,
+        retention: Some(Duration::from_secs(60)),
+        project: row.project,
+        follow: row.follow,
+        act: act.clone(),
+        authorized: true,
+    });
+    row = follows::row(&world).clone();
+    assert_eq!(row.pending.take(), Some(act));
+    row.queue = Box::new([]);
+    row.skips = Box::new([top::follows::FollowSkip { after, reason: SKIP.into() }]);
+    world.event(top::Event::Follow { row });
+    let [report] = world.wait_report(FOLLOW_TASK) else { panic!("skip restores the standing wait") };
+    assert_eq!(report.bound, ReportedBound::None(Unbounded::Standing));
+    assert_eq!(world.follow_lag(1).count, 0);
+    assert!(!world.take_seen().iter().any(|r| matches!(r, top::Request::FollowStalled { task: FOLLOW_TASK, .. })));
+}

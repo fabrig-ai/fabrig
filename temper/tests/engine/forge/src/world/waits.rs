@@ -78,6 +78,16 @@ impl World {
         }
     }
 
+    pub(super) fn drop_retired_follow_report(&mut self, key: &top::Key, live: Option<u64>) {
+        if let top::Key::Follow { .. } = key
+            && let Some(top::Stored::Follow(prior)) = self.stored.get(key)
+            && let Some(task) = prior.task
+            && Some(task) != live
+        {
+            self.wait_reports.remove(&task);
+        }
+    }
+
     pub(super) fn drop_ended_wait_report(&mut self, key: &top::Key) {
         let task = match key {
             top::Key::Change(task)
@@ -102,7 +112,7 @@ impl World {
         for (&task, report) in &self.wait_reports {
             let taking = if self.wait_outcomes_withheld {
                 Taking::Withheld
-            } else if self.owed.contains(&task) {
+            } else if self.owed.contains(&task) && self.top.follow_task(task).is_none() {
                 // The forge has handed the next act (including taking a due hold) to the script.
                 Taking::Held
             } else {
@@ -125,6 +135,11 @@ fn procedure(top: &top::Domain, task: u64) -> Option<Taking> {
             return None;
         }
         matches!(row.landing.phase, Phase::Held { .. })
+    } else if let Some(row) = top.follow_task(task) {
+        if row.stopped.is_some() {
+            return None;
+        }
+        top.inspection_follow_held(task)
     } else if let Some(row) = top.tier_task(task) {
         row.held.is_some()
     } else {

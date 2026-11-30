@@ -2383,6 +2383,9 @@ impl World {
                 | top::Request::MarkedForges
                 | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. } => {}
+                stalled @ top::Request::FollowStalled { .. } => {
+                    self.seen.push(stalled).expect("world output capacity");
+                }
                 top::Request::Waits { task, waits } => {
                     if self.observe_waits {
                         self.seen

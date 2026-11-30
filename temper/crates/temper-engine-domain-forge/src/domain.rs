@@ -1518,6 +1518,7 @@ impl Domain {
             crate::findings::judging::deadline(self),
             self.room.deadline,
             crate::closer::deadline(self),
+            crate::waits::follow::deadline(self),
             crate::tiers::wait::deadline(self),
             release_reads::deadline(self),
             goal_branch::read_deadline(self),
@@ -1587,6 +1588,7 @@ impl Domain {
         self.full.dirty
             || self.tier_ops.dirty
             || crate::follows::waiting(self)
+            || (self.room.ready && self.wait_reports.pending())
             || self.next_handoff().is_some()
             || !self.procedure_wakes.is_empty()
             || crate::room::waiting(self)
@@ -2252,7 +2254,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 save_hold(out, hold.clone());
             }
         }
-        Event::Follow { row } => crate::follows::register(d, row, out),
+        Event::Follow { row } => crate::follows::register(d, env, row, out),
         Event::TierTask { repository, tier, number, task } => {
             crate::tiers::task(d, env, repository, tier, number, Some(task), out);
         }
@@ -3092,6 +3094,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::playground::expire(d, env.now, out);
     brief::expire(d, env.now, out);
     crate::follows::fire(d, env.now);
+    crate::waits::follow::fire(d, env, out);
     crate::temper_revision::fire(d, env);
     crate::repository_revision::fire(d, env);
     crate::goal_plan::fire(d, env.now);
@@ -3421,6 +3424,9 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             skein_forge_client::Request::Read { owner, result } => {
                 if let Some(read) = d.lost.get_mut(&owner) {
                     read.last_answer = result.as_ref().err().copied();
+                }
+                if let Err(error) = &result {
+                    crate::follows::refused(d, owner, *error);
                 }
                 if outage::read_ended(d, env, owner, &result) {
                     if let Err(error) = result {

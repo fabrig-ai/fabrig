@@ -913,6 +913,7 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
                 code @ (forge_route::CHANGE_CODE
                 | forge_route::LANDING_CODE
                 | forge_route::GOAL_CLOSER_CODE
+                | forge_route::FOLLOW_CODE
                 | forge_route::AFTER_LANDING_CODE),
         } = task.executor
             && connector == domain.config.forge_connector
@@ -926,6 +927,10 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
                     live.push(task.number).expect("live procedure is among live tasks");
                     if code == forge_route::GOAL_CLOSER_CODE {
                         domain.forge.bind_closer_project(task.number, task.project);
+                    } else if code == forge_route::FOLLOW_CODE
+                        && let tasks::Phase::Held { .. } = task.phase
+                    {
+                        domain.forge.hold_follow_wait(task.number);
                     }
                 }
             }

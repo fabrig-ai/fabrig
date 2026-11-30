@@ -45,6 +45,10 @@ pub const CLOSER_LANDING: u32 = 302;
 pub const CLOSER_REPORTING: u32 = 303;
 pub const CLOSER_MAKING: u32 = 304;
 
+pub const FOLLOW_READING: u32 = 401;
+pub const FOLLOW_WATCHING: u32 = 402;
+pub const FOLLOW_OWNER: u32 = 403;
+
 pub const TIER_BRANCH: u32 = 502;
 pub const TIER_DISPATCHING: u32 = 503;
 pub const TIER_RUNNER: u32 = 504;
@@ -73,6 +77,7 @@ pub const THING_WRITE_ENTRY: u32 = 12;
 pub const THING_HELD_ANSWER: u32 = 13;
 pub const THING_MESSAGE_ROOM: u32 = 14;
 pub const THING_FRESH_READS: u32 = 16;
+pub const THING_PERSON: u32 = 17;
 
 #[must_use]
 pub const fn step_name(code: u32) -> Option<&'static [u8]> {
@@ -117,6 +122,9 @@ pub const fn step_name(code: u32) -> Option<&'static [u8]> {
         CLOSER_CLOSING => Some(b"closing"),
         CLOSER_REPORTING => Some(b"reporting"),
         CLOSER_MAKING => Some(b"its goal branch's making"),
+        FOLLOW_READING => Some(b"reading its source"),
+        FOLLOW_WATCHING => Some(b"watching its source"),
+        FOLLOW_OWNER => Some(b"waiting for its owner"),
         TIER_BRANCH => Some(b"making its branch"),
         TIER_DISPATCHING => Some(b"dispatching"),
         TIER_RUNNER => Some(b"waiting for a runner"),
@@ -147,6 +155,7 @@ pub const fn thing_name(code: u32) -> Option<&'static [u8]> {
         THING_WRITE_ENTRY => Some(b"branch write"),
         THING_HELD_ANSWER => Some(b"held answer to question"),
         THING_MESSAGE_ROOM => Some(b"message room of task"),
+        THING_PERSON => Some(b"person"),
         _ => None,
     }
 }
@@ -176,6 +185,18 @@ mod tests {
 
     fn named(code: u32, number: &[u8]) -> Box<[u8]> {
         skein_lib::bytes::concat(&[thing_name(code).expect("named thing"), b" ", number, thing_suffix(code)])
+    }
+
+    #[test]
+    fn names_the_follow_steps_and_a_person() {
+        assert_eq!(super::step_name(401), Some(b"reading its source".as_slice()));
+        assert_eq!(super::step_name(402), Some(b"watching its source".as_slice()));
+        assert_eq!(super::step_name(403), Some(b"waiting for its owner".as_slice()));
+        assert_eq!(named(17, b"4").as_ref(), b"person 4");
+        assert_eq!(
+            (super::FOLLOW_READING, super::FOLLOW_WATCHING, super::FOLLOW_OWNER, super::THING_PERSON),
+            (401, 402, 403, 17)
+        );
     }
 
     #[test]
