@@ -213,6 +213,7 @@ pub(super) mod goal_landing;
 mod goal_plan_close;
 #[path = "forge_routes/prepared_landing.rs"]
 mod prepared_landing;
+mod work_documents;
 
 #[path = "forge_routes/goal_landing_held.rs"]
 mod goal_landing_held;

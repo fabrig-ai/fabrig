@@ -360,6 +360,7 @@ pub fn dot_goal_to_record(value: &temper_engine_domain_forge_vocabulary::DotGoal
         temper_engine_domain_forge_vocabulary::DotGoal::Unrecorded => crate::v25::DotGoal::Unrecorded,
         temper_engine_domain_forge_vocabulary::DotGoal::Goal => crate::v25::DotGoal::Goal,
         temper_engine_domain_forge_vocabulary::DotGoal::Project => crate::v25::DotGoal::Project,
+        temper_engine_domain_forge_vocabulary::DotGoal::Documents => crate::v25::DotGoal::Documents,
     }
 }
 
@@ -369,6 +370,7 @@ pub fn dot_goal_to_domain(record: crate::v25::DotGoal) -> temper_engine_domain_f
         crate::v25::DotGoal::Unrecorded => temper_engine_domain_forge_vocabulary::DotGoal::Unrecorded,
         crate::v25::DotGoal::Goal => temper_engine_domain_forge_vocabulary::DotGoal::Goal,
         crate::v25::DotGoal::Project => temper_engine_domain_forge_vocabulary::DotGoal::Project,
+        crate::v25::DotGoal::Documents => temper_engine_domain_forge_vocabulary::DotGoal::Documents,
     }
 }
 
@@ -717,9 +719,56 @@ pub fn copy_offer_state_to_domain(record: crate::v25::CopyOfferState) -> temper_
     }
 }
 
+pub fn documents_to_record(value: &temper_engine_domain_forge_vocabulary::Documents) -> Result<crate::v25::Documents, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::Documents { work: field_000000, repository: field_000001, reference: field_000002, head: field_000003, saved: field_000004 } = value;
+    Ok(crate::v25::Documents {
+        work: *field_000000,
+        repository: repository_to_record(field_000001),
+        reference: field_000002.clone(),
+        head: match field_000003 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        saved: match field_000004 {
+            Some(item) => {
+                let converted = copy_save_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn documents_to_domain(record: crate::v25::Documents) -> temper_engine_domain_forge_vocabulary::Documents {
+    let crate::v25::Documents { work: field_000000, repository: field_000001, reference: field_000002, head: field_000003, saved: field_000004 } = record;
+    temper_engine_domain_forge_vocabulary::Documents {
+        work: field_000000,
+        repository: repository_to_domain(field_000001),
+        reference: field_000002,
+        head: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        saved: match field_000004 {
+            Some(item) => {
+                let converted = copy_save_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 #[must_use]
 pub fn copy_offer_to_record(value: &temper_engine_domain_forge_vocabulary::CopyOffer) -> crate::v25::CopyOffer {
-    let temper_engine_domain_forge_vocabulary::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007, way: field_000008, revision: field_000009, recipe: field_000010, spend: field_000011, prompt: field_000012, hook: field_000013 } = value;
+    let temper_engine_domain_forge_vocabulary::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007, way: field_000008, revision: field_000009, recipe: field_000010, spend: field_000011, prompt: field_000012, hook: field_000013, documents: field_000014 } = value;
     crate::v25::CopyOffer {
         number: *field_000000,
         commit: *field_000001,
@@ -758,13 +807,20 @@ pub fn copy_offer_to_record(value: &temper_engine_domain_forge_vocabulary::CopyO
                 Some(converted)
             }
             None => None,
+        },
+        documents: match field_000014 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
 
 #[must_use]
 pub fn copy_offer_to_domain(record: crate::v25::CopyOffer) -> temper_engine_domain_forge_vocabulary::CopyOffer {
-    let crate::v25::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007, way: field_000008, revision: field_000009, recipe: field_000010, spend: field_000011, prompt: field_000012, hook: field_000013 } = record;
+    let crate::v25::CopyOffer { number: field_000000, commit: field_000001, base: field_000002, finish: field_000003, title: field_000004, body: field_000005, repairs: field_000006, state: field_000007, way: field_000008, revision: field_000009, recipe: field_000010, spend: field_000011, prompt: field_000012, hook: field_000013, documents: field_000014 } = record;
     temper_engine_domain_forge_vocabulary::CopyOffer {
         number: field_000000,
         commit: field_000001,
@@ -798,6 +854,13 @@ pub fn copy_offer_to_domain(record: crate::v25::CopyOffer) -> temper_engine_doma
         },
         prompt: field_000012,
         hook: match field_000013 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        documents: match field_000014 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
@@ -13037,18 +13100,18 @@ pub fn dot_temper_revision_to_domain(record: crate::v25::DotTemperRevision) -> t
 }
 
 #[must_use]
-pub fn goal_plan_file_to_record(value: &temper_engine_domain_forge_vocabulary::GoalPlanFile) -> crate::v25::GoalPlanFile {
-    let temper_engine_domain_forge_vocabulary::GoalPlanFile { name: field_000000, bytes: field_000001 } = value;
-    crate::v25::GoalPlanFile {
+pub fn document_file_to_record(value: &temper_engine_domain_forge_vocabulary::DocumentFile) -> crate::v25::DocumentFile {
+    let temper_engine_domain_forge_vocabulary::DocumentFile { name: field_000000, bytes: field_000001 } = value;
+    crate::v25::DocumentFile {
         name: field_000000.clone(),
         bytes: field_000001.clone()
     }
 }
 
 #[must_use]
-pub fn goal_plan_file_to_domain(record: crate::v25::GoalPlanFile) -> temper_engine_domain_forge_vocabulary::GoalPlanFile {
-    let crate::v25::GoalPlanFile { name: field_000000, bytes: field_000001 } = record;
-    temper_engine_domain_forge_vocabulary::GoalPlanFile {
+pub fn document_file_to_domain(record: crate::v25::DocumentFile) -> temper_engine_domain_forge_vocabulary::DocumentFile {
+    let crate::v25::DocumentFile { name: field_000000, bytes: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::DocumentFile {
         name: field_000000,
         bytes: field_000001
     }

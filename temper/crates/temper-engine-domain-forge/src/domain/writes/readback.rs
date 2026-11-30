@@ -198,6 +198,10 @@ pub(crate) fn restart(d: &mut Domain, out: &mut Queue<Request>) {
     let mut needed = List::uncapped();
     let mut comparisons = List::uncapped();
     for (name, row) in &d.writes {
+        // Documents' uncertain pushes need a full-ref read, not a branch read.
+        if super::documents::is_ref(name) {
+            continue;
+        }
         for entry in &row.entries {
             if entry.state != WriteState::Uncertain {
                 continue;

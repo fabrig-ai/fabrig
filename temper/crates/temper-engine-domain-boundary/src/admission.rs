@@ -130,6 +130,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::Claim { .. }
             | forge::Event::CopyAssigned { .. }
             | forge::Event::CopyAnswered { .. }
+            | forge::Event::DocumentsAnswered { .. }
             | forge::Event::Answered { .. }
             | forge::Event::Finished { .. }
             | forge::Event::Lost { .. }

@@ -26,7 +26,7 @@ pub(crate) struct World {
     seen: Vec<Read>,
     pub(crate) saved: Vec<DotTemperRevision>,
     pub(super) erased: Vec<Key>,
-    pub(super) plans: Vec<GoalPlan>,
+    pub(super) plans: Vec<KeptDocuments>,
 }
 
 impl World {
@@ -84,7 +84,7 @@ impl World {
                 self.calls.push((call, repository, read));
             } else if let Request::SaveTemperRevision { row, .. } = request {
                 self.saved.push(row);
-            } else if let Request::Save { record: Stored::GoalPlan(row), .. } = request {
+            } else if let Request::Save { record: Stored::KeptDocuments(row), .. } = request {
                 self.plans.push(row);
             } else if let Request::Erase { key } = request {
                 self.erased.push(key);

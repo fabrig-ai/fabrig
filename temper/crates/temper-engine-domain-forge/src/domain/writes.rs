@@ -8,6 +8,7 @@ use skein_forge_client::{Resource, What as ClientWhat};
 use skein_lib::List;
 use temper_engine_domain_forge_vocabulary::writes::{Full, Operation, Sender, WRITES, WriteState, Writes, Written};
 
+pub(super) mod documents;
 pub(super) mod kept;
 pub(crate) mod outbox;
 
@@ -298,6 +299,9 @@ impl Domain {
         push: CopyPush,
         out: &mut Queue<Request>,
     ) -> Result<(), Box<[u8]>> {
+        if documents::is_ref(name) {
+            return Err(b"a documents ref needs a documents push".as_slice().into());
+        }
         let copy = match copy_branch::admission(self, name, expected, commit, sender, push) {
             Ok(copy) => copy,
             Err(words) => return Err(Box::from(words)),
@@ -346,6 +350,11 @@ impl Domain {
                 .expect("uncapped branch write records");
         }
         let row = self.writes.get_mut(name).expect("the branch has its record");
+        let documents_ref = documents::is_ref(name);
+        if documents_ref {
+            // Keep a refusal for duplicate end asks, until the next admission.
+            prune_refused(row);
+        }
         let order = row.next;
         let Some(next) = order.checked_add(1) else {
             return Err(Full { name: name.clone(), senders: senders(row) });
@@ -354,7 +363,9 @@ impl Domain {
         // when the record has no settled link to that worker's first lease.
         let mut leased = false;
         let mut facts = List::uncapped();
-        if let (Sender::Attempt { .. }, Operation::Push { before: Some(expected), .. }) = (sender, &operation) {
+        if !documents_ref
+            && let (Sender::Attempt { .. }, Operation::Push { before: Some(expected), .. }) = (sender, &operation)
+        {
             for prior in &mut row.entries {
                 if prior.state.unsettled()
                     && let Operation::Push { after, .. } = prior.operation
@@ -669,8 +680,11 @@ impl Domain {
         for (name, row) in &self.writes {
             for entry in &row.entries {
                 if entry.sender == sender && entry.state.unsettled() {
-                    work.push((name.clone(), entry.order)).expect("uncapped readbacks");
-                    if lost && entry.state != WriteState::Uncertain && changed.last() != Some(name) {
+                    let documents_ref = documents::is_ref(name);
+                    if !documents_ref {
+                        work.push((name.clone(), entry.order)).expect("uncapped readbacks");
+                    }
+                    if (lost || documents_ref) && entry.state != WriteState::Uncertain && changed.last() != Some(name) {
                         changed.push(name.clone()).expect("one change per record");
                     }
                 }

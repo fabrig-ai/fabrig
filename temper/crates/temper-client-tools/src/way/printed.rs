@@ -79,7 +79,7 @@ fn text(content: &Content<'_>, out: &mut Text) {
             if **kind == w::Command::Chat {
                 out.put(b"\nchat: ");
                 out.put(&work.source);
-                out.put(b"\nYour chat saves its copy at each turn's end.\n");
+                out.put(b"\nYour chat saves its copy and its documents at each turn's end, where whoever can read the repository can read them.\n");
             } else {
                 out.put(b"\nway: ");
                 out.put(&work.way);

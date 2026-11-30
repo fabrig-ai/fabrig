@@ -81,7 +81,10 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::Follow(row) => w::Value::Follow(Box::new(follows::encode(row))),
         d::Stored::Closer(row) => w::Value::Closer(closer::encode(row)),
         d::Stored::PersonBrief(row) => w::Value::PersonBrief(status::encode_person_brief(row)),
-        d::Stored::GoalPlan(row) => w::Value::GoalPlan(goal_plan::encode(row)),
+        d::Stored::Documents(row) => {
+            w::Value::Documents(crate::generated::store::documents_to_record(row).expect(FITS))
+        }
+        d::Stored::KeptDocuments(row) => w::Value::KeptDocuments(goal_plan::encode(row)),
         d::Stored::DotTemperRevision(row) => {
             w::Value::DotTemperRevision(crate::generated::store::dot_temper_revision_to_record(row).expect(FITS))
         }
@@ -171,7 +174,8 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         w::Value::Follow(row) => d::Stored::Follow(follows::decode(*row, bounds)?),
         w::Value::Closer(row) => d::Stored::Closer(closer::decode(row)),
         w::Value::PersonBrief(row) => d::Stored::PersonBrief(status::decode_person_brief(row)),
-        w::Value::GoalPlan(row) => d::Stored::GoalPlan(goal_plan::decode(row)?),
+        w::Value::Documents(row) => d::Stored::Documents(crate::generated::store::documents_to_domain(row)),
+        w::Value::KeptDocuments(row) => d::Stored::KeptDocuments(goal_plan::decode(row)?),
         w::Value::DotTemperRevision(row) => {
             let mut bytes = 0_u64;
             for file in &row.files {

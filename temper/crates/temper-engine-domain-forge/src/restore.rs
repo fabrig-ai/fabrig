@@ -524,12 +524,19 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
             d.person_briefs.capacity(),
             d.person_briefs.contains_key(&(row.party, row.project)),
         ),
-        Stored::GoalPlan(row) => room(
-            K::GoalPlan,
-            Rows(K::GoalPlan),
+        Stored::Documents(row) => room(
+            K::Documents,
+            Rows(K::Documents),
+            d.documents.len(),
+            d.documents.capacity(),
+            d.documents.contains_key(&row.work),
+        ),
+        Stored::KeptDocuments(row) => room(
+            K::KeptDocuments,
+            Rows(K::KeptDocuments),
             d.goal_plans.rows.len(),
             d.goal_plans.rows.capacity(),
-            d.goal_plans.rows.contains_key(&row.goal),
+            d.goal_plans.rows.contains_key(&row.work),
         ),
         Stored::DotTemperRevision(row) => room(
             K::DotTemperRevision,

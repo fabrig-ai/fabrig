@@ -189,6 +189,7 @@ fn numbered_brief_kind(kind: u16) -> ForgeBriefKind {
         3 => ForgeBriefKind::Pull,
         4 => ForgeBriefKind::Home,
         5 => ForgeBriefKind::Exits,
+        6 => ForgeBriefKind::Documents,
         _ => unreachable!("unknown fixed forge section kind"),
     }
 }
@@ -310,8 +311,8 @@ fn plan_home_access(
     env: &Env<Limits>,
     context: &parts::Preparation,
     parent: Option<u64>,
-    design: bool,
-    dot_goal: forge::DotGoal,
+    design: Option<forge::DotGoal>,
+    documents: Option<u64>,
     plan: &mut List<parts::Section>,
 ) {
     let Some(home) = domain.forge.home(context.project) else { return };
@@ -322,10 +323,17 @@ fn plan_home_access(
     {
         return;
     }
-    if !design && forge_route::unheld_run_branch(domain, &env.limits, context.root, context.task, home) != Some(true) {
+    if design.is_none()
+        && forge_route::unheld_run_branch(domain, &env.limits, context.root, context.task, home) != Some(true)
+    {
         return;
     }
-    let source = forge::BriefSource::Home { repository: home.provider, design, dot_goal };
+    let source = forge::BriefSource::Home {
+        repository: home.provider,
+        design: design.is_some(),
+        dot_goal: design.unwrap_or_default(),
+        documents,
+    };
     let limit = forge_brief_budget(&ForgeBriefKind::Home, &domain.limits.brief);
     plan_forge_section(domain, context.task, source, None, 5, limit, plan);
 }
@@ -370,8 +378,8 @@ pub(crate) fn finish_brief_plan(
     env: &Env<Limits>,
     context: &parts::Preparation,
     workspace: parts::Workspace,
-    design: bool,
-    dot_goal: forge::DotGoal,
+    design: Option<forge::DotGoal>,
+    documents: Option<(u64, Option<forge::BriefCommit>)>,
 ) {
     let parent = match context.requester {
         ops::Party::Task(parent) => Some(parent),
@@ -386,7 +394,16 @@ pub(crate) fn finish_brief_plan(
             let source = forge::BriefSource::Exits { project: context.project };
             plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
         }
-        plan_home_access(domain, env, context, parent, design, dot_goal, &mut plan);
+        let mut home_documents = None;
+        if let Some((directory, head)) = documents {
+            if design.is_some() {
+                home_documents = Some(directory);
+            } else {
+                let source = forge::BriefSource::Documents { directory, head };
+                plan_forge_section(domain, context.task, source, None, 5, forge::DOCUMENTS_SECTION_BYTES, &mut plan);
+            }
+        }
+        plan_home_access(domain, env, context, parent, design, home_documents, &mut plan);
         bind_documents(domain, context, &mut plan);
         if let Some(parent) = parent {
             plan_delegate(domain, context, parent, &mut plan);
@@ -449,6 +466,7 @@ fn forge_brief_kind(source: forge::BriefSource) -> ForgeBriefKind {
         forge::BriefSource::Document => unreachable!("documents are planned by PlanDocument"),
         forge::BriefSource::Home { .. } => ForgeBriefKind::Home,
         forge::BriefSource::Exits { .. } => ForgeBriefKind::Exits,
+        forge::BriefSource::Documents { .. } => ForgeBriefKind::Documents,
         forge::BriefSource::Ci { .. } => ForgeBriefKind::Ci,
         forge::BriefSource::Reviews { .. } | forge::BriefSource::Request { .. } => ForgeBriefKind::Reviews,
         forge::BriefSource::Pull { .. } => ForgeBriefKind::Pull,
@@ -462,6 +480,7 @@ pub(crate) fn forge_brief_name(kind: u16) -> &'static [u8] {
         3 => b"pull",
         4 => b"home",
         5 => b"exits",
+        6 => b"documents",
         _ => {
             assert!(kind >= DOCUMENT_KINDS, "forge brief kind");
             b"document"
@@ -474,6 +493,7 @@ fn forge_kind_number(kind: &ForgeBriefKind) -> u16 {
         ForgeBriefKind::Document(_) => unreachable!("document kinds carry their charter index"),
         ForgeBriefKind::Home => 4,
         ForgeBriefKind::Exits => 5,
+        ForgeBriefKind::Documents => 6,
         ForgeBriefKind::Ci => 1,
         ForgeBriefKind::Reviews => 2,
         ForgeBriefKind::Pull => 3,
@@ -485,6 +505,7 @@ fn forge_brief_budget(kind: &ForgeBriefKind, brief: &BriefLimits) -> u32 {
         ForgeBriefKind::Document(_) => brief.budgets.document,
         ForgeBriefKind::Home => forge::HOME_SECTION_BYTES,
         ForgeBriefKind::Exits => brief.read_bytes,
+        ForgeBriefKind::Documents => forge::DOCUMENTS_SECTION_BYTES,
         ForgeBriefKind::Ci => brief.budgets.ci,
         ForgeBriefKind::Reviews => brief.budgets.reviews,
         ForgeBriefKind::Pull => brief.budgets.pull,

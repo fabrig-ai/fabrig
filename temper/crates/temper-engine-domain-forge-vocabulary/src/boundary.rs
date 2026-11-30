@@ -46,7 +46,9 @@ pub enum BriefSource {
     /// A pull request against its base at a pinned head.
     Pull { item: BriefItem, head: BriefCommit },
     /// A goal's design delivery and plan, or why a task can only read its project's adopted home.
-    Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal },
+    Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal, documents: Option<u64> },
+    /// The copy's own documents, or a change's read-only snapshot of its goal's plan.
+    Documents { directory: u64, head: Option<BriefCommit> },
     /// The chat's exits from the project's newest good ways revision.
     Exits { project: u32 },
 }
@@ -889,6 +891,7 @@ pub enum DotGoal {
     Unrecorded,
     Goal,
     Project,
+    Documents,
 }
 
 /// Exclusive write hold and its current writer.
@@ -2155,23 +2158,33 @@ pub struct DotTemperRefusal {
     pub words: Box<[u8]>,
 }
 
-/// The snapshot of a goal's plan (temper/docs/design/domain/forge/goal-plan.md, 7).
+/// The last settled head and save of a work's documents (temper/docs/design/domain/documents/README.md, 2 and 4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct GoalPlan {
-    pub goal: u64,
+pub struct Documents {
+    pub work: u64,
+    pub repository: skein_forge::api::Repository,
+    pub reference: Box<[u8]>,
+    pub head: Option<skein_forge::api::Commit>,
+    pub saved: Option<crate::CopySave>,
+}
+
+/// The snapshot of a work's documents (temper/docs/design/domain/forge/goal-plan.md, 7).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct KeptDocuments {
+    pub work: u64,
     pub repository: skein_forge::api::Repository,
     pub commit: skein_forge::api::Commit,
-    pub state: GoalPlanState,
+    pub state: KeptState,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum GoalPlanState {
+pub enum KeptState {
     Reading,
-    Kept { files: Box<[GoalPlanFile]>, left: u64 },
+    Kept { files: Box<[DocumentFile]>, left: u64 },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct GoalPlanFile {
+pub struct DocumentFile {
     pub name: Box<[u8]>,
     pub bytes: Box<[u8]>,
 }
@@ -2280,7 +2293,8 @@ pub enum Stored {
     },
     ProjectFacts(crate::ProjectFacts),
     DotTemperRevision(DotTemperRevision),
-    GoalPlan(GoalPlan),
+    KeptDocuments(KeptDocuments),
+    Documents(Documents),
     PersonBrief(crate::PersonBrief),
     Looked(crate::Looked),
     Away(crate::Away),
@@ -2397,7 +2411,8 @@ pub enum Key {
     DotTemperRevision { project: u32 },
     // Store family 54 follows DotTemperRevision in the startup walk.
     Copy(u64),
-    GoalPlan { goal: u64 },
+    KeptDocuments { work: u64 },
+    Documents { work: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
@@ -2926,6 +2941,13 @@ pub enum Event {
         task: u64,
         attempt: u64,
         work: Box<crate::CopyWork>,
+    },
+    /// The final save of a writable documents item, from its fenced attempt.
+    DocumentsAnswered {
+        name: Name,
+        task: u64,
+        attempt: u64,
+        outcome: crate::CopyLanding,
     },
     /// Release slots and confirm each branch, head and checked-delivery flag.
     Answered {

@@ -198,6 +198,7 @@ pub struct OfferFacts {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOffer {
+    pub documents: Option<Commit>,
     pub number: u32,
     pub commit: Commit,
     pub base: Commit,

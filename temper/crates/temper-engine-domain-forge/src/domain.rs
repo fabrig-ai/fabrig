@@ -26,6 +26,7 @@ mod change_reads;
 mod ci_news;
 pub(crate) mod connection_wait;
 pub(crate) mod copy_branch;
+
 pub(crate) mod copy_repair;
 #[cfg(test)]
 mod frozen;
@@ -338,6 +339,7 @@ pub struct Domain {
     pub(crate) holds: Map<Name, Hold>,
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
+    pub(crate) documents: Map<u64, crate::Documents>,
     copy_idle_at: Option<skein_lib::Wall>,
     copy_idle_candidates: Queue<u64>,
     pub(crate) subscriptions: Map<(u64, Topic), Subscriber>,
@@ -1208,6 +1210,7 @@ impl Domain {
             holds: Map::with_capacity(l.holds),
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
+            documents: Map::with_capacity(l.tasks),
             copy_idle_at: None,
             copy_idle_candidates: Queue::uncapped(),
             subscriptions: Map::with_capacity(l.subscriptions),
@@ -1383,6 +1386,7 @@ impl Domain {
         self.change_due.raise(limits.changes.checked_add(limits.tasks).expect("checked task capacity"));
         self.closing.raise(limits.tasks, limits.repositories);
         self.goal_plans.raise(limits.tasks);
+        self.documents.raise(limits.tasks);
         self.holds.raise(limits.holds);
         self.lost.raise(limits.holds);
         self.makings.raise(limits.holds);
@@ -2539,6 +2543,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 crate::BriefSource::Document => env.limits.client.answer_bytes,
                 crate::BriefSource::Ci { .. } => env.limits.client.answer_bytes.min(ci_budget / 5).max(1),
                 crate::BriefSource::Home { .. }
+                | crate::BriefSource::Documents { .. }
                 | crate::BriefSource::Exits { .. }
                 | crate::BriefSource::Request { .. }
                 | crate::BriefSource::Reviews { .. }
@@ -2595,6 +2600,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
         }
         Event::Unnamed { task } => {
+            if writes::documents::erase(d, task, out) {
+                release::first_write(d);
+            }
             if crate::goal_plan::erase(d, task, out) {
                 release::first_write(d);
             }
@@ -2618,6 +2626,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::CopyAssigned { task, turn } => copy_branch::assigned(d, task, turn, out),
         Event::CopyAnswered { task, attempt, work } => copy_branch::answered(d, env, task, attempt, *work, out),
+        Event::DocumentsAnswered { name, task, attempt, outcome } => {
+            d.documents_answered(env.wall, &name, crate::Sender::Attempt { task, attempt }, outcome, out);
+        }
         Event::Answered { task, attempt, pushed } => answered(d, env, task, attempt, &pushed, out),
         Event::Finished { task, attempt, lost } => d.finished(task, attempt, lost, out),
         Event::Lost { task, attempt } => lost(d, env, task, attempt, out),
@@ -11618,7 +11629,10 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         Stored::PersonBrief(row) => {
             d.person_briefs.insert((row.party, row.project), row).expect("restored person brief room checked");
         }
-        Stored::GoalPlan(row) => d.goal_plans.restore(row),
+        Stored::KeptDocuments(row) => d.goal_plans.restore(row),
+        Stored::Documents(row) => {
+            d.documents.insert(row.work, row).expect("bounded documents on restore");
+        }
         Stored::DotTemperRevision(row) => {
             d.temper_revisions.rows.insert(row.project, row).expect("restored revision room checked");
         }
@@ -12669,10 +12683,17 @@ impl Domain {
                     }
                 }
             }
-            RecordKind::GoalPlan => {
+            RecordKind::KeptDocuments => {
                 for (_, row) in &self.goal_plans.rows {
-                    if need.repository(row.repository) || need.task(row.goal, None) {
-                        return Key::GoalPlan { goal: row.goal };
+                    if need.repository(row.repository) {
+                        return Key::KeptDocuments { work: row.work };
+                    }
+                }
+            }
+            RecordKind::Documents => {
+                for (_, row) in &self.documents {
+                    if need.repository(row.repository) {
+                        return Key::Documents { work: row.work };
                     }
                 }
             }

@@ -90,6 +90,7 @@ use landing_route::{describe_landing_effect, landing_decision};
 pub(super) mod reds;
 pub(crate) use reds::landed_for_run;
 pub use reds::{RunRed, reds_for_run};
+pub(crate) mod documents;
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;
 mod reads;
@@ -888,7 +889,7 @@ fn copy_closed(row: &tasks::TaskRecord) -> bool {
     }
 }
 
-fn subscribe_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64) {
+pub(crate) fn subscribe_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64) {
     let topic = forge::Topic::Copy { holder };
     let Some(task) = domain.tasks().task(holder) else { return };
     if copy_closed(task) || domain.forge.topic_subscriber(holder, &topic).is_some() {
@@ -956,6 +957,7 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
                 previous = Some(subscriber.clone());
             }
             Work::GoalSubscribe(_)
+            | Work::DocumentsAnswered(_)
             | Work::LandingAdmission { .. }
             | Work::ForgeLimitHold { .. }
             | Work::ForgeLimitRelease { .. }
@@ -1472,10 +1474,21 @@ pub(crate) fn run_workspace(
         }
         repositories.push(workspace_repository(item, push, save)?).ok()?;
     }
+    let documents =
+        documents::workspace(domain, env, context, root, inherited, designs.as_slice(), repositories.as_slice());
+    if let Some(item) = &documents {
+        for bytes in [&item.name, &item.owner, &item.repository, &item.reference] {
+            workspace_bytes = workspace_bytes.checked_add(skein_lib::len_u64(bytes.len()))?;
+        }
+        workspace_bytes = workspace_bytes.checked_add(u64::try_from(size_of::<crate::DocumentsItem>()).ok()?)?;
+        if workspace_bytes > u64::from(env.limits.journal.run_bytes) {
+            return None;
+        }
+    }
     Some(RunWorkspace {
         size: u32::try_from(workspace_bytes).ok()?,
         workspace: ForgeWorkspace {
-            documents: None,
+            documents,
             rerun: rerun_bound(domain, context.project),
             hook_timeout_max_seconds: hook_timeout_max_seconds(domain, context.project),
             repositories: repositories.into_boxed(),
@@ -3352,7 +3365,7 @@ fn change_branch(
     }
     Ok(match domain.forge.dot_goal(&name) {
         forge::DotGoal::Goal => ChangeHead::Prepared(branch),
-        forge::DotGoal::Project | forge::DotGoal::Unrecorded => ChangeHead::Held(branch),
+        forge::DotGoal::Project | forge::DotGoal::Unrecorded | forge::DotGoal::Documents => ChangeHead::Held(branch),
     })
 }
 

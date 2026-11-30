@@ -2381,8 +2381,11 @@ impl World {
         attempt: (Token, u64, u64),
         ask: worker_wire::Admit,
     ) -> Option<worker_wire::Answer> {
-        let branch = ask.branch.clone();
-        let (number, event) = self.protocol.admit(attempt, ask);
+        self.ask_worker(attempt, &worker_wire::Ask::Admit(ask))
+    }
+
+    pub fn ask_worker(&mut self, attempt: (Token, u64, u64), ask: &worker_wire::Ask) -> Option<worker_wire::Answer> {
+        let (number, event) = self.protocol.ask_worker(attempt, ask);
         self.send(event);
         for _ in 0..STEPS {
             if let Some(answer) = self.push_answers.remove(&number) {
@@ -2400,7 +2403,7 @@ impl World {
             self.changed_tasks.clear();
             self.tick_at_now(None, true, false);
         }
-        panic!("push ask {number} for {attempt:?} to {branch:?} did not answer");
+        panic!("push ask {number} for {attempt:?} did not answer");
     }
 
     /// A worker push is leased on the head it just read, including absence.

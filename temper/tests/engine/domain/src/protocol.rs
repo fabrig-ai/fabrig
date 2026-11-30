@@ -242,15 +242,23 @@ fn fixture_call(
 }
 
 impl Protocol {
-    /// Ask with a fresh link number, as the scripted worker before a push.
     pub fn admit(
         &mut self,
-        (channel, run, attempt): (Token, u64, u64),
+        attempt: (Token, u64, u64),
         ask: temper_protocol_worker_wire::v1::Admit,
+    ) -> (u64, engine::Event) {
+        self.ask_worker(attempt, &temper_protocol_worker_wire::v1::Ask::Admit(ask))
+    }
+
+    /// Ask with a fresh link number, as the scripted worker before or after a push.
+    pub fn ask_worker(
+        &mut self,
+        (channel, run, attempt): (Token, u64, u64),
+        ask: &temper_protocol_worker_wire::v1::Ask,
     ) -> (u64, engine::Event) {
         self.serial += 1;
         let number = self.serial;
-        let bytes = temper_protocol_worker_wire::ask(&temper_protocol_worker_wire::v1::Ask::Admit(ask));
+        let bytes = temper_protocol_worker_wire::ask(ask);
         (
             number,
             up(

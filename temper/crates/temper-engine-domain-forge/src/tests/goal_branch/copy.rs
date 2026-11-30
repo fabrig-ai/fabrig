@@ -261,6 +261,7 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     assert_eq!(
         row.offer,
         Some(CopyOffer {
+            documents: None,
             number: 1,
             commit: AFTER,
             base: TIP,
@@ -461,6 +462,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
         let mut d = ready_copy(None);
         let row = d.copies.get_mut(&HOLDER).unwrap();
         row.offer = Some(CopyOffer {
+            documents: None,
             number: 1,
             commit: TIP,
             base: TIP,

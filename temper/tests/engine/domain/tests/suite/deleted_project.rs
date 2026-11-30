@@ -413,7 +413,8 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::PersonBrief { .. }
         | forge::Key::ProjectFacts { .. }
         | forge::Key::DotTemperRevision { .. }
-        | forge::Key::GoalPlan { .. }
+        | forge::Key::KeptDocuments { .. }
+        | forge::Key::Documents { .. }
         | forge::Key::Looked { .. }
         | forge::Key::Away { .. }
         | forge::Key::Decided { .. }
@@ -480,6 +481,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         forge::Stored::PullState(row) => name_is(&row.name, repository),
         forge::Stored::Ci(row) => row.repository == repository,
         forge::Stored::Entry { entry, .. } => entry.repository == repository,
+        forge::Stored::Documents(row) => row.repository == repository,
         forge::Stored::Copy(row) => forge::untag(row.repository) == Some((repository.forge, repository.repository)),
         forge::Stored::Client(row) => match row {
             client::Stored::Live(row) => row.watch.resource.repository == repository,
@@ -558,7 +560,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::PersonBrief(_)
         | forge::Stored::ProjectFacts(_)
         | forge::Stored::DotTemperRevision(_)
-        | forge::Stored::GoalPlan(_)
+        | forge::Stored::KeptDocuments(_)
         | forge::Stored::Looked(_)
         | forge::Stored::Away(_)
         | forge::Stored::Decided(_)

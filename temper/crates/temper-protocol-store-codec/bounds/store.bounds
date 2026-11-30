@@ -113,11 +113,11 @@ CopyFrom: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 CopyHold: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyIntent: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
 CopyLanding: ceilings encoded=4198405 decoded=4210688; at_most(3) encoded=33 decoded=57
-CopyOffer: ceilings encoded=249402 decoded=249248; at_most(3) encoded=172 decoded=18
+CopyOffer: ceilings encoded=249435 decoded=249248; at_most(3) encoded=205 decoded=18
 CopyOfferState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CopyPushFailure: ceilings encoded=530 decoded=512; at_most(3) encoded=21 decoded=3
 CopyPushReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-CopyRecord: ceilings encoded=4710598 decoded=4723136; at_most(3) encoded=609 decoded=156
+CopyRecord: ceilings encoded=4710631 decoded=4723136; at_most(3) encoded=642 decoded=156
 CopyRef: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CopyRepair: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 CopyReplay: ceilings encoded=64 decoded=0; at_most(3) encoded=64 decoded=0
@@ -147,6 +147,8 @@ Dismissed: ceilings encoded=37 decoded=0; at_most(3) encoded=37 decoded=0
 DispatchInput: ceilings encoded=1048839 decoded=1048831; at_most(3) encoded=14 decoded=6
 DispatchWrite: ceilings encoded=10492753 decoded=10492981; at_most(3) encoded=60 decoded=120
 DispatchedKey: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
+DocumentFile: ceilings encoded=65672 decoded=65664; at_most(3) encoded=14 decoded=6
+Documents: ceilings encoded=4199489 decoded=4211712; at_most(3) encoded=96 decoded=60
 DotGoal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DotTemperFile: ceilings encoded=65596 decoded=65588; at_most(3) encoded=14 decoded=6
 DotTemperRefusal: ceilings encoded=1069 decoded=1024; at_most(3) encoded=48 decoded=3
@@ -244,9 +246,6 @@ GateRemark: ceilings encoded=1048620 decoded=1048576; at_most(3) encoded=47 deco
 GateReport: ceilings encoded=49 decoded=0; at_most(3) encoded=49 decoded=0
 Gating: ceilings encoded=8228 decoded=8192; at_most(3) encoded=60 decoded=24
 GoalFrom: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
-GoalPlan: ceilings encoded=266683 decoded=266624; at_most(3) encoded=62 decoded=3
-GoalPlanFile: ceilings encoded=65672 decoded=65664; at_most(3) encoded=14 decoded=6
-GoalPlanState: ceilings encoded=266637 decoded=266624; at_most(3) encoded=16 decoded=3
 GoalView: ceilings encoded=134440998 decoded=134479872; at_most(3) encoded=143 decoded=219
 HeadBeside: ceilings encoded=65 decoded=0; at_most(3) encoded=65 decoded=0
 Held: ceilings encoded=262174 decoded=262144; at_most(3) encoded=33 decoded=3
@@ -318,7 +317,9 @@ JudgedPaths: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 Judgement: ceilings encoded=8253 decoded=8192; at_most(3) encoded=67 decoded=6
 Judging: ceilings encoded=16489 decoded=16384; at_most(3) encoded=135 decoded=30
 KeepAsking: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
-KeptGoalPlan: ceilings encoded=266636 decoded=266624; at_most(3) encoded=15 decoded=3
+KeptDocuments: ceilings encoded=266683 decoded=266624; at_most(3) encoded=62 decoded=3
+KeptFiles: ceilings encoded=266636 decoded=266624; at_most(3) encoded=15 decoded=3
+KeptState: ceilings encoded=266637 decoded=266624; at_most(3) encoded=16 decoded=3
 Kind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Kinds: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 LandRefusal: ceilings encoded=2350 decoded=3104; at_most(3) encoded=38 decoded=60

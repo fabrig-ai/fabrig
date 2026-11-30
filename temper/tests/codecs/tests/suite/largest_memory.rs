@@ -106,7 +106,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             SettingsGate,
             SettingsTier,
             RepositoryGates,
-            GoalPlanFile,
+            DocumentFile,
             Row,
         ]
     );

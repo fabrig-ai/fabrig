@@ -813,13 +813,27 @@ fn a_program_grants_charter_keeps_its_source_account() {
 }
 
 #[test]
-fn a_first_attempt_requests_saves_from_its_charters_resume_policy() {
+fn a_first_attempt_saves_writable_documents_without_enabling_repository_saves() {
     let settings = fixtures::engine();
     let encoding = fixtures::encoding(&settings);
     let values = fixtures::values_with_identity(1, b"forge-token");
-    for resume in [false, true] {
+    for (resume, documents) in [(false, None), (false, Some(false)), (false, Some(true)), (true, None)] {
         let mut run = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
         run.run.policy.resume = resume;
+        if let Some(writable) = documents {
+            let item = &run.workspace.repositories[0];
+            run.workspace.documents = Some(temper_engine_domain::DocumentsItem {
+                tag: item.tag,
+                provider: item.provider,
+                identity: item.identity,
+                owner: item.owner.clone(),
+                repository: item.name.clone(),
+                name: b"documents".as_slice().into(),
+                reference: b"refs/temper/temper/7/d7".as_slice().into(),
+                start: Some([6; 32]),
+                writable,
+            });
+        }
         let jig_protocol_engine_workers::Event::Down { down: host::LinkDown::Assign { assignment }, parts, .. } =
             crate::assignment::down(
                 run,
@@ -838,7 +852,21 @@ fn a_first_attempt_requests_saves_from_its_charters_resume_policy() {
             &mut skein_lib::Reader::new(&parts[0].bytes),
         )
         .unwrap();
-        assert_eq!(assignment.assignment.save, resume);
+        assert_eq!(assignment.assignment.save, resume || documents == Some(true));
+        assert_eq!(
+            match &items.documents {
+                Some(item) => Some(item.writable),
+                None => None,
+            },
+            documents
+        );
+        if let Some(documents) = &items.documents {
+            let home = items.repositories.get(0).unwrap();
+            assert_eq!(
+                (&documents.remote, &documents.git, documents.identity, documents.account),
+                (&home.remote, &home.git, home.identity, home.account)
+            );
+        }
         assert_eq!(items.repositories.get(0).unwrap().save.is_some(), resume);
         assert!(!decoded_charter(&assignment.assignment.charter).resume, "the first attempt has no transcript yet");
     }

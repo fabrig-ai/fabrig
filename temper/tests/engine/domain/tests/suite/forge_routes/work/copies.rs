@@ -253,6 +253,10 @@ fn stock_chat_gets_checked_copy_tools_and_inherits_shell() {
         let (task, _, _) = started(start(&mut world, START_CHAT, chat_request()), b"chat");
         let run = first_turn(&mut world, task);
         let [item] = run.workspace.repositories.as_ref() else { panic!("one home") };
+        let documents = run.workspace.documents.as_ref().expect("a chat with a copy writes its own documents");
+        assert_eq!(documents.reference.as_ref(), format!("refs/temper/temper/{task}/d{task}").as_bytes());
+        assert_eq!((documents.tag, documents.start, documents.writable), (item.tag, None, true));
+        super::super::work_documents::assert_line(&run, &super::super::work_documents::chat_line("documents"));
         assert!(item.delivers);
         assert!(item.copy.is_some() && item.landing.is_none(), "deliver to the offer, not to a goal's design");
         assert_eq!(run.charter, 17);
@@ -1152,6 +1156,7 @@ fn ordinary_chat_keeps_its_original_workspace() {
     assert_eq!(item.start, engine::ForgeStart::Base(b"main".as_slice().into()));
     assert_eq!(item.push.as_deref(), Some(format!("temper/{}/r{}", run.task, run.task).as_bytes()));
     assert_eq!(item.save.as_deref(), Some(format!("temper/{}/s{}", run.task, run.task).as_bytes()));
+    assert!(run.workspace.documents.is_none());
     assert!(item.copy.is_none() && item.pin.is_none());
     world.work_answers = Some(Vec::new());
     let request =

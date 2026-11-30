@@ -100,6 +100,7 @@ fn paired(role: Option<Role>, text: &[u8]) -> (Domain, Env<RootLimits>, u64, u64
     row.saved = Some(forge::CopySave { at: env.wall, outcome: forge::CopyLanding::Failed });
     row.next_offer = 3;
     row.offer = Some(forge::CopyOffer {
+        documents: None,
         number: 2,
         commit: HEAD,
         base: BASE,

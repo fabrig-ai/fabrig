@@ -146,7 +146,7 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
     } else {
         None
     };
-    let (design, dot_goal) = match &workspace {
+    let design = match &workspace {
         Some(workspace) if !workspace.designs.is_empty() => {
             let mut dot_goal = forge::DotGoal::Unrecorded;
             if let Some(home) = domain.forge.home(context.project) {
@@ -157,18 +157,35 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
                     }
                 }
             }
-            (true, dot_goal)
+            Some(dot_goal)
         }
-        Some(_) | None => (false, forge::DotGoal::Unrecorded),
+        Some(_) | None => None,
     };
+    let mut documents = None;
     let workspace = match workspace {
-        Some(workspace) => match keep_workspace(domain, env, context.task, workspace) {
-            Some(items) => parts::Workspace::Items(items),
-            None => parts::Workspace::Unprepared,
-        },
+        Some(workspace) => {
+            let document_brief = if let Some(item) = &workspace.workspace.documents {
+                Some((
+                    forge_route::documents::directory_index(&workspace.workspace.repositories),
+                    match item.start {
+                        Some(commit) => Some(forge::BriefCommit(commit)),
+                        None => None,
+                    },
+                ))
+            } else {
+                None
+            };
+            match keep_workspace(domain, env, context.task, workspace) {
+                Some(items) => {
+                    documents = document_brief;
+                    parts::Workspace::Items(items)
+                }
+                None => parts::Workspace::Unprepared,
+            }
+        }
         None => parts::Workspace::Unprepared,
     };
-    finish_brief_plan(domain, env, &context, workspace, design, dot_goal);
+    finish_brief_plan(domain, env, &context, workspace, design, documents);
 }
 
 fn keep_workspace(
@@ -181,11 +198,16 @@ fn keep_workspace(
     for name in &workspace.names {
         holds.push(forge_route::hub_name(domain.config.forge_connector, name, &env.limits.tasks)?).ok()?;
     }
-    let mut credentials = List::with_capacity(env.limits.forge.resources_per_task);
+    let mut credentials = List::with_capacity(env.limits.forge.resources_per_task.saturating_add(1));
     for repository in &workspace.workspace.repositories {
         if !credentials.as_slice().contains(&repository.identity) {
             credentials.push(repository.identity).expect("one identity per repository");
         }
+    }
+    if let Some(documents) = &workspace.workspace.documents
+        && !credentials.as_slice().contains(&documents.identity)
+    {
+        credentials.push(documents.identity).expect("one extra identity for documents");
     }
     let token = domain.fresh_part();
     let items = parts::Items {

@@ -110,7 +110,8 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
         | forge::Key::PersonBrief { .. }
         | forge::Key::ProjectFacts { .. }
         | forge::Key::DotTemperRevision { .. }
-        | forge::Key::GoalPlan { .. }
+        | forge::Key::KeptDocuments { .. }
+        | forge::Key::Documents { .. }
         | forge::Key::Looked { .. }
         | forge::Key::Device { .. }
         | forge::Key::LandedDraft { .. }

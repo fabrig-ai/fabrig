@@ -313,6 +313,16 @@ pub fn tree_branch(
     Some(bytes::concat(&parts))
 }
 
+/// The directory for one assignment, numbered past its repository names.
+#[must_use]
+pub fn documents_directory(index: u64) -> Box<[u8]> {
+    if index == 1 {
+        Box::from(b"documents".as_slice())
+    } else {
+        bytes::concat(&[b"documents-", Decimal::of(index).as_bytes()])
+    }
+}
+
 /// An engine-owned copy or offer ref (temper/docs/design/domain/copies/README.md, 2).
 #[must_use]
 pub fn copy_ref(prefix: &[u8], branch: &[u8]) -> Option<(u64, u64)> {

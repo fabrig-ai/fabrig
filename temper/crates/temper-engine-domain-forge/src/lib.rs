@@ -199,7 +199,7 @@ pub use tiers::tier_report_words;
 mod topics;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod verification;
-pub use brief::{HOME_SECTION_BYTES, hex, home_access_reason};
+pub use brief::{DOCUMENTS_SECTION_BYTES, HOME_SECTION_BYTES, hex, home_access_reason};
 pub use commit::commit_text;
 pub use domain::full::Reservation as RoomReservation;
 pub use domain::{

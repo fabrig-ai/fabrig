@@ -14,7 +14,7 @@ fn keep(w: &mut World, tip: Commit) {
     w.event(Event::LimitsRaised);
     assert_eq!(
         w.plans.last(),
-        Some(&GoalPlan { goal: GOAL, repository: REPO, commit: tip, state: GoalPlanState::Reading })
+        Some(&KeptDocuments { work: GOAL, repository: REPO, commit: tip, state: KeptState::Reading })
     );
 }
 
@@ -41,11 +41,11 @@ fn listing(head: Commit, path: &[u8], entries: Vec<Entry>) -> Answer {
     Answer::Directory { head, path: path.into(), entries: entries.into(), truncated: false }
 }
 
-fn kept(w: &World, tip: Commit) -> (&[GoalPlanFile], u64) {
+fn kept(w: &World, tip: Commit) -> (&[DocumentFile], u64) {
     let row = w.plans.last().expect("saved plan");
-    assert_eq!((row.goal, row.repository, row.commit), (GOAL, REPO, tip));
+    assert_eq!((row.work, row.repository, row.commit), (GOAL, REPO, tip));
     assert_eq!(w.d.goal_plan(GOAL), Some(row));
-    let GoalPlanState::Kept { files, left } = &row.state else { panic!("not kept: {:?}", row.state) };
+    let KeptState::Kept { files, left } = &row.state else { panic!("not kept: {:?}", row.state) };
     (files, *left)
 }
 
@@ -163,7 +163,7 @@ fn a_goal_plan_restarts_at_its_saved_commit_and_can_be_replaced() {
     ask(&mut w, source, PLAN);
     let reading = w.plans.last().unwrap().clone();
     w.advance(PLAN, b"new tip");
-    w.restart_with(Some(Stored::GoalPlan(reading)));
+    w.restart_with(Some(Stored::KeptDocuments(reading)));
     let (call, read) = ask(&mut w, source, ROOT);
     let answer = w.answer_for(REPO, &read);
     w.answer(call, answer);
@@ -191,7 +191,7 @@ fn unname_and_repository_release_erase_goal_plans_and_ignore_late_answers() {
             w.event(Event::ForgetAdoption { repository: REPO, restore: None });
         }
         assert_eq!(w.d.goal_plan(GOAL), None);
-        assert!(w.erased.contains(&Key::GoalPlan { goal: GOAL }));
+        assert!(w.erased.contains(&Key::KeptDocuments { work: GOAL }));
         let answer = w.answer_for(REPO, &read);
         w.answer(call, answer);
         w.settle();

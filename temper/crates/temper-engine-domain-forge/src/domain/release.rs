@@ -206,6 +206,7 @@ pub(crate) fn repository(d: &mut Domain, env: &Env<Limits>, repository: Reposito
     crate::landing::erase_repository_receipts(d, repository, &mut groups);
     crate::drafts::erase_repository(d, repository, &mut writes);
     crate::goal_plan::erase_repository(d, repository, &mut writes);
+    super::writes::documents::erase_repository(d, repository, &mut writes);
     erasures(&mut writes, &mut groups, out);
     applications(d, repository, &mut groups);
     d.repositories.remove(&repository);

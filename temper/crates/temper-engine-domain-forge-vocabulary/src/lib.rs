@@ -392,7 +392,8 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Milestone(row) => Key::Milestone(row.task),
         Stored::ProjectFacts(row) => Key::ProjectFacts { project: row.project },
         Stored::DotTemperRevision(row) => Key::DotTemperRevision { project: row.project },
-        Stored::GoalPlan(row) => Key::GoalPlan { goal: row.goal },
+        Stored::KeptDocuments(row) => Key::KeptDocuments { work: row.work },
+        Stored::Documents(row) => Key::Documents { work: row.work },
         Stored::PersonBrief(row) => Key::PersonBrief { party: row.party, project: row.project },
         Stored::Device(row) => Key::Device { party: row.party, number: row.number },
         Stored::LandedDraft(row) => Key::LandedDraft { repository: row.repository, path: row.path.clone() },
@@ -925,11 +926,15 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             }
             Some(held)
         }
-        Stored::GoalPlan(row) => match &row.state {
-            GoalPlanState::Reading => Some(0),
-            GoalPlanState::Kept { files, .. } => {
+        Stored::Documents(row) => bytes(&row.reference).checked_add(match &row.saved {
+            Some(CopySave { outcome: CopyLanding::Explained(failure), .. }) => bytes(&failure.diagnostic.output),
+            Some(_) | None => 0,
+        }),
+        Stored::KeptDocuments(row) => match &row.state {
+            KeptState::Reading => Some(0),
+            KeptState::Kept { files, .. } => {
                 let mut held =
-                    skein_lib::len_u64(files.len()).checked_mul(u64::try_from(size_of::<GoalPlanFile>()).ok()?)?;
+                    skein_lib::len_u64(files.len()).checked_mul(u64::try_from(size_of::<DocumentFile>()).ok()?)?;
                 for file in files {
                     held = held.checked_add(bytes(&file.name))?.checked_add(bytes(&file.bytes))?;
                 }

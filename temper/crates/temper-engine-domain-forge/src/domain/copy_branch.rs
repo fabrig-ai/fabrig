@@ -605,6 +605,7 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(Commit, CopyWrit
                     None => (None, 0, Box::default(), None, Box::default(), None),
                 };
                 row.offer = Some(CopyOffer {
+                    documents: None,
                     number: row.next_offer,
                     commit,
                     base,
@@ -672,6 +673,7 @@ mod tests {
         let mut out = Queue::uncapped();
         let mut row = CopyRecord::new(HOLDER, 1, BASE);
         let offer = CopyOffer {
+            documents: None,
             number: 1,
             commit: HEAD,
             base: BASE,

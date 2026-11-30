@@ -94,6 +94,7 @@ record CopySave = d::CopySave { at via s::wall }
 enum FinishHook = d::FinishHook
 record CopyRepair = d::CopyRepair
 enum CopyOfferState = d::CopyOfferState
+record Documents = d::Documents
 record CopyOffer = d::CopyOffer
 record CopyChange = d::CopyChange
 record CopyReplay
@@ -719,6 +720,6 @@ record Writes = wr::Writes { entries slice }
 record DotTemperFile = d::DotTemperFile
 record DotTemperRefusal = d::DotTemperRefusal
 record DotTemperRevision = d::DotTemperRevision { files slice }
-record GoalPlanFile = d::GoalPlanFile
+record DocumentFile = d::DocumentFile
 enum Value by hand
 record Row by hand

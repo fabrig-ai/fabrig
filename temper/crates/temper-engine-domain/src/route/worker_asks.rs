@@ -35,15 +35,30 @@ pub(super) fn take_up(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
     let answer = match *ask {
-        Ask::Admit { tag, branch, expected, commit, copy, .. } => {
-            forge_route::push_admission::ask(domain, env, decision, asking, tag, &branch, expected, commit, copy);
+        Ask::Admit { tag, branch, expected, commit, copy, documents } => {
+            forge_route::push_admission::ask(
+                domain,
+                env,
+                decision,
+                asking,
+                tag,
+                &branch,
+                expected,
+                commit,
+                copy,
+                documents.is_some(),
+            );
+            return;
+        }
+        Ask::Documents(outcome) => {
+            forge_route::push_admission::told_documents(domain, env, decision, asking, outcome);
             return;
         }
         Ask::Results(results) => {
             forge_route::reds::check_results(domain, env, decision, task, attempt, results);
             Answer::Kept
         }
-        ask @ (Ask::Reds | Ask::Landed { .. } | Ask::Documents(_)) => wire::answer(domain, task, attempt, ask),
+        ask @ (Ask::Reds | Ask::Landed { .. }) => wire::answer(domain, task, attempt, ask),
     };
     let delivery = Delivery::Host(Box::new(HostDelivery::Asked { asking, answer }));
     let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));
