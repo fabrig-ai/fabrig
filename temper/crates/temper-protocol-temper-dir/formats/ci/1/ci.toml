@@ -1,0 +1,32 @@
+[[gates]]
+name = "focused"
+workflow = "gate.yml"
+blocking = true
+ignored = ["docs", "examples/generated"]
+base = true
+report = { artifact = "gate-results", format = "junit", fuzzy = "Fuzzy", matched = "Matched", rest = "Rest" }
+gate_retries = 0
+gate_timeout_ms = 60000
+
+[[gates]]
+name = "audit"
+workflow = "audit.yml"
+blocking = false
+
+[[tiers]]
+name = "fuzzy"
+workflow = "fuzzy.yml"
+artifact = "failed-tests"
+format = "lines"
+branch = "goal"
+
+[[tiers]]
+name = "weekly"
+workflow = "weekly.yml"
+artifact = "weekly-results"
+format = "junit"
+ignored = ["notes"]
+branch = "release"
+span_ms = 604800000
+description = "Check \"weekly\" results in reports\\weekly."
+tier_retries = 255

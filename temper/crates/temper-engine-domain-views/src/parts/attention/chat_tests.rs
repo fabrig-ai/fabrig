@@ -244,6 +244,7 @@ fn a_goals_change_part_does_not_carry_its_failure_or_reds() {
         }),
         cleared: None,
         repair: None,
+        escalation: None,
     };
     let env = Env { now: Time::ZERO, wall: NOW, limits: temper_engine_step_kit::start::limits().forge };
     forge::step(

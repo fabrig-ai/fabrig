@@ -3,6 +3,7 @@ pub use jig_domain_core_vocabulary::runs::waits::*;
 
 pub(crate) mod alarm;
 mod own;
+pub(crate) use own::received;
 pub(crate) mod reports;
 
 pub(crate) use reports::report;

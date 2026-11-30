@@ -2349,9 +2349,95 @@ fn forge_setting_page(value: Option<Box<[u8]>>) -> jig_client::Readout {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     jig_client::Readout::Family {
         family: wire::FORGE,
-        record: Some(wire::setting_answer(&w::SettingAnswer { revision: None, value })),
+        record: Some(wire::setting_answer(&w::SettingAnswer { files: List::with_capacity(0), revision: None, value })),
     }
 }
+fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
+    use temper_client_protocol_wire::v1 as w;
+    let taken = w::FileRevision { number: 7, commit: b"abcdabcdabcd1111111111111111111111111111".as_slice().into() };
+    let later = w::FileRevision { number: 8, commit: b"dcbaabcdabcd2222222222222222222222222222".as_slice().into() };
+    list([
+        w::RepositoryFile {
+            forge: 1,
+            repository: 7,
+            name: b"team/taken".as_slice().into(),
+            stored: w::FileState::Held(taken.clone()),
+            taken: Some(taken.clone()),
+            refused: None,
+        },
+        w::RepositoryFile {
+            forge: 1,
+            repository: 8,
+            name: b"team/waiting".as_slice().into(),
+            stored: w::FileState::Held(later.clone()),
+            taken: None,
+            refused: None,
+        },
+        w::RepositoryFile {
+            forge: 1,
+            repository: 9,
+            name: b"team/removed".as_slice().into(),
+            stored: w::FileState::Absent(later),
+            taken: Some(taken),
+            refused: Some(w::FileRefusal {
+                commit: Some(b"deadbeefabcd3333333333333333333333333333".as_slice().into()),
+                words: b"tier needs a workflow".as_slice().into(),
+            }),
+        },
+    ])
+}
+
+#[test]
+fn project_settings_show_repository_files_without_changing_the_apply_value() {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    for (kind, name, golden_stem) in
+        [(4, "project-landing", "project_landing_files"), (5, "project-gates", "project_gates_files")]
+    {
+        let setting = c::Setting::Application { kind, scope: 1, number: 1 };
+        let bytes = forge_value(kind);
+        let page = jig_client::Readout::Family {
+            family: wire::FORGE,
+            record: Some(wire::setting_answer(&w::SettingAnswer {
+                value: Some(bytes.clone()),
+                revision: Some(5),
+                files: file_rows(),
+            })),
+        };
+        for (json, historical) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut root = fixtures::signed_in(fixtures::PARTY);
+            let mut argv = vec!["settings", "show", name, "1"];
+            if historical {
+                argv.extend(["--revision", "5"]);
+            }
+            let call = root.submit_prepared(fixtures::call(&argv), json, None);
+            if !historical {
+                root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: 5 }));
+            }
+            if historical {
+                let w::Read::RevisionSetting(query) = forge_query(&root, call) else { panic!("revision read") };
+                assert_eq!((query.kind, query.scope, query.number, query.revision), (kind, 1, 1, 5));
+            } else {
+                let w::Read::Setting(query) = forge_query(&root, call) else { panic!("current read") };
+                assert_eq!((query.kind, query.scope, query.number), (kind, 1, 1));
+            }
+            // Even a historical reply with file rows must not display them.
+            root.serve_readout(call, page.clone());
+            let answer = root.answer(call).unwrap();
+            assert_eq!(answer.status, 0);
+            let text = core::str::from_utf8(&answer.stdout).unwrap();
+            if historical {
+                assert!(!text.contains("team/"), "{text}");
+                assert!(!text.contains("\"files\":"), "{text}");
+            } else if json {
+                assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), bytes);
+                golden(&format!("{golden_stem}_json"), &answer.stdout);
+            } else {
+                golden(golden_stem, &answer.stdout);
+            }
+        }
+    }
+}
+
 fn forge_query(root: &fixtures::Harness, call: u32) -> temper_client_protocol_wire::v1::Read {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let (_, jig_client::Readable::Family { scope, record, .. }) = root.family_reads.get(&call).expect("forge read")

@@ -59,7 +59,7 @@ pub(super) fn text(
                 | c::ReadValue::Revision(_)
                 | c::ReadValue::Revisions(_)),
             )) => {
-                super::settings::text(value, call, limits, vocabulary, out);
+                super::settings::text(value, call, limits, vocabulary, reading.application.shown.as_ref(), out);
                 if call.tool == crate::jig::rows::SETTINGS_AT {
                     super::settings::inventory_limits(reading, vocabulary, out);
                 }
@@ -211,7 +211,7 @@ pub(super) fn encode(
                 | c::ReadValue::Setting(_)
                 | c::ReadValue::Revision(_)
                 | c::ReadValue::Revisions(_)),
-            )) => super::settings::encode(value, out),
+            )) => super::settings::encode_read(value, reading, out),
 
             Readout::Jig(c::ReadResult::Value(value @ c::ReadValue::Proposal(_))) => {
                 super::proposal::encode(value, reading, out, budget);

@@ -16,12 +16,18 @@ pub use repairs::restored_repairs;
 
 pub use landing::{repair_refusal, turn_refusal};
 
-/// Refuse a follow, project dependency or gates table that refers to unavailable resources.
+/// Refuse unavailable resources, and file-held gates when judging an apply or acceptance.
 #[must_use]
-pub fn refusal(core: &Core, forge: &forge::Domain, asked: &settings::Asked, standing_owner: bool) -> Option<Box<[u8]>> {
+pub fn refusal(
+    core: &Core,
+    forge: &forge::Domain,
+    asked: &settings::Asked,
+    standing_owner: bool,
+    check_file_held_gates: bool,
+) -> Option<Box<[u8]>> {
     follows::refusal(core, forge, asked, standing_owner)
         .or(dependencies::refusal(core, asked))
-        .or(landing::gates_refusal(forge, asked))
+        .or(landing::gates_refusal(forge, asked, check_file_held_gates))
 }
 
 /// Name an area owner or triager absent from the project or deployment.

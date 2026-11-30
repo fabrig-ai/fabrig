@@ -101,15 +101,14 @@ fn opened() -> Event {
 }
 
 #[test]
-fn the_hello_marks_a_different_forge_layout_not_served() {
-    use temper_client_protocol_wire::{CLIENT_LAYOUT, CLIENT_VERSION, FORGE};
-    const OTHER_LAYOUT: [u8; 32] = {
-        let mut layout = CLIENT_LAYOUT;
-        layout[0] ^= 1;
-        layout
-    };
+fn the_hello_marks_the_previous_forge_layout_not_served() {
+    use temper_client_protocol_wire::{CLIENT_VERSION, FORGE};
+    const PREVIOUS_LAYOUT: [u8; 32] = [
+        0x32, 0xaa, 0x2a, 0x02, 0x4d, 0x4f, 0x94, 0x6c, 0xda, 0x95, 0xb0, 0x96, 0x0d, 0x7d, 0x9b, 0xfd, 0xd6, 0xbd,
+        0x7b, 0x76, 0x37, 0x06, 0x3d, 0x0e, 0x37, 0x5d, 0x22, 0x2e, 0x75, 0x23, 0x35, 0x90,
+    ];
     const OWNERS: &[jig_client::Spoken] =
-        &[jig_client::Spoken { family: FORGE, version: CLIENT_VERSION, layout: OTHER_LAYOUT }];
+        &[jig_client::Spoken { family: FORGE, version: CLIENT_VERSION, layout: PREVIOUS_LAYOUT }];
     let mut limits = f::limits();
     limits.client.domain.owners = OWNERS;
     let env = f::env(&limits);

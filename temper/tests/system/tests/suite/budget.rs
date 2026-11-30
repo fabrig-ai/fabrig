@@ -126,7 +126,8 @@ fn budget_questions_and_answers_reach_each_owners_queries_once() {
     each_query(&agent, b::ANSWER, 1);
     let a = b::latest(&root, a.task);
     let agent = run(&mut root, &a, finish());
-    each_query(&agent, b::ANSWER, 0);
+    // The owner keeps the answer until it records it (jig/docs/design/domain/tasks/messages.md, 2).
+    each_query(&agent, b::ANSWER, 1);
     let director = b::latest(&root, director.task);
     let agent = run(&mut root, &director, finish());
     // The chat is notified; it never relays the person's answer with a model tool.

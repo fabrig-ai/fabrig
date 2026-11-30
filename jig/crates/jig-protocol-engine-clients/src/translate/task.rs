@@ -297,6 +297,8 @@ pub fn document(value: &d::Task, models: &[crate::Model], limits: &w::Limits) ->
         nearest: super::waits::nearest(value.nearest),
         waits: super::waits::list(&value.waits)?,
         wait_count: value.wait_count,
+        received: super::waits::list(&value.received)?,
+        received_count: value.received_count,
         chip: chips::chip(&value.chip, limits)?,
         goal: value.goal,
         priority: value.priority,

@@ -55,6 +55,7 @@ fn a_full_waits_page_carries_its_wall_rows_and_cursor() {
             since: 3,
             bound: w::WaitBound::At(w::WaitAtBound { at: 17, then: w::AtBound::Hold }),
             hears: Some(w::EscalationHolder::Person(w::EscalationHolderPerson { value: 2 })),
+            deferral: None,
         };
         rows.push(w::WaitRow { chip: fixtures::chip_record(), wait }).unwrap();
         expected
@@ -67,6 +68,7 @@ fn a_full_waits_page_carries_its_wall_rows_and_cursor() {
                     since: Wall::from_nanos(3),
                     bound: c::waits::Bound::At { at: Wall::from_nanos(17), then: c::AtBound::Hold },
                     hears: Some(c::EscalationHolder::Person(2)),
+                    deferral: None,
                 },
             })
             .unwrap();
@@ -83,4 +85,44 @@ fn a_full_waits_page_carries_its_wall_rows_and_cursor() {
             after: Some(c::Cursor::new(Box::new(after), 3).unwrap()),
         }))
     );
+}
+
+#[test]
+fn a_question_wait_carries_its_deferral_as_supplied() {
+    let limits = fixtures::limits();
+    let wait = w::Wait {
+        task: 7,
+        kind: w::WaitKind::Question,
+        object: w::WaitObject::Question(w::WaitQuestion { number: 11, answerer: 2 }),
+        since: 3,
+        bound: w::WaitBound::At(w::WaitAtBound { at: 17, then: w::AtBound::PassUp }),
+        hears: Some(w::EscalationHolder::Task(w::EscalationHolderTask { value: 2 })),
+        deferral: None,
+    };
+    let words = "Attendre la réponse".as_bytes();
+    for (wire, client) in [
+        (w::WaitUntil::Answer(w::WaitUntilAnswer { question: 13 }), c::DeferUntil::Answer { question: 13 }),
+        (w::WaitUntil::Task(w::WaitUntilTask { task: 19 }), c::DeferUntil::Task { task: 19 }),
+        (w::WaitUntil::At(w::WaitUntilAt { at: 9 }), c::DeferUntil::At { at: Wall::from_nanos(9) }),
+    ] {
+        let source =
+            w::Wait { deferral: Some(w::WaitDeferral { until: wire, words: words.into(), since: 5 }), ..wait.clone() };
+        let expected = c::WaitDeferral {
+            until: client,
+            words: c::Text::new(words.into(), 200).unwrap(),
+            since: Wall::from_nanos(5),
+        };
+        assert_eq!(translated_wait(source, &limits).deferral, Some(expected));
+    }
+    assert_eq!(translated_wait(wait, &limits).deferral, None);
+}
+
+fn translated_wait(wait: w::Wait, limits: &crate::Limits) -> c::Wait {
+    let rows = List::from_boxed(Box::new([w::WaitRow { chip: fixtures::chip_record(), wait }]));
+    let wire = w::ReadValue::Waits(w::WaitPage { now: 11, rows, after: None });
+    let bytes = wire.encode(limits.wire()).expect("waits page fits");
+    let c::ReadValue::Waits(page) = reads::value(&bytes, limits).expect("waits page decodes") else {
+        panic!("waits page")
+    };
+    page.rows.as_slice().first().expect("one wait").wait.clone()
 }

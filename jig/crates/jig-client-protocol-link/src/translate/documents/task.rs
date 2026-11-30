@@ -220,6 +220,8 @@ pub(crate) fn task_from_record(value: w::Task, limits: &Limits) -> Result<c::Tas
         nearest: crate::translate::waits::nearest(value.nearest),
         waits: crate::translate::waits::list(value.waits, limits)?,
         wait_count: value.wait_count,
+        received: crate::translate::waits::list(value.received, limits)?,
+        received_count: value.received_count,
         chip: chip_fields(&value.chip, limits)?,
         goal: opt0,
         priority: opt1,

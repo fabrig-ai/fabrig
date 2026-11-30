@@ -21,6 +21,8 @@ mod change;
 mod check_temper_dir;
 #[path = "tests/brief.rs"]
 mod ci_brief;
+mod ci_checks;
+pub(crate) mod ci_start;
 mod close_delegate;
 mod closer;
 mod completed_reads;
@@ -63,6 +65,7 @@ mod refusals;
 mod release;
 mod release_room;
 mod removal;
+pub(crate) mod repository_revision;
 mod requires;
 pub(crate) mod restore_fit;
 mod runs;
@@ -672,6 +675,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ConversionAskDropped { .. }
         | Request::LandingUnmade { .. }
         | Request::LandingRead(_)
+        | Request::StartupWarning { .. }
         | Request::HoldDropped { .. }
         | Request::LinkNoted { .. }
         | Request::Waits { .. }
@@ -707,6 +711,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
         | Request::ReplayJudgement { .. }
+        | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::Reviewed { .. }
@@ -786,6 +791,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ConversionAskDropped { .. }
         | Request::LandingUnmade { .. }
         | Request::LandingRead(_)
+        | Request::StartupWarning { .. }
         | Request::HoldDropped { .. }
         | Request::LinkNoted { .. }
         | Request::Waits { .. }
@@ -822,6 +828,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
         | Request::ReplayJudgement { .. }
+        | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::Reviewed { .. }
@@ -894,6 +901,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ConversionAskDropped { .. }
         | Request::LandingUnmade { .. }
         | Request::LandingRead(_)
+        | Request::StartupWarning { .. }
         | Request::HoldDropped { .. }
         | Request::LinkNoted { .. }
         | Request::Waits { .. }
@@ -930,6 +938,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
         | Request::ReplayJudgement { .. }
+        | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::Reviewed { .. }

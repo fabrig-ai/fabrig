@@ -1,5 +1,5 @@
 //! The engine's wait records as supplied to clients (jig/docs/design/client/domain/contract/documents.md, 1).
-use super::{Chip, Cursor, EscalationHolder, TaskRunWait, WaitedFor};
+use super::{Chip, Cursor, EscalationHolder, TaskRunWait, Text, WaitedFor};
 use alloc::boxed::Box;
 use skein_lib::{List, Wall};
 
@@ -27,6 +27,21 @@ pub struct Wait {
     pub since: Wall,
     pub bound: Bound,
     pub hears: Option<EscalationHolder>,
+    pub deferral: Option<WaitDeferral>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaitDeferral {
+    pub until: DeferUntil,
+    pub words: Text,
+    pub since: Wall,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DeferUntil {
+    Answer { question: u64 },
+    Task { task: u64 },
+    At { at: Wall },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

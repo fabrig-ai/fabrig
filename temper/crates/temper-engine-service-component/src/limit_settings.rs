@@ -499,7 +499,7 @@ fn forge_fit(failure: &forge::RestoreFit) -> Option<&'static [u8]> {
             R::Binding => Some(b"forge.bindings"),
             R::Hold => Some(b"forge.holds"),
             R::Closer | R::KeptDocuments | R::Documents | R::Copy => Some(b"forge.tasks"),
-            R::Repository => Some(b"forge.repositories"),
+            R::Repository | R::RepositoryRevision => Some(b"forge.repositories"),
             R::Forge
             | R::Call
             | R::ProposedEffect
@@ -678,6 +678,7 @@ fn opening_value(
         | forge::Stored::Dismissed { .. }
         | forge::Stored::ProjectFacts(_)
         | forge::Stored::DotTemperRevision(_)
+        | forge::Stored::RepositoryRevision(_)
         | forge::Stored::KeptDocuments(_)
         | forge::Stored::Documents(_)
         | forge::Stored::Looked(_)
@@ -685,6 +686,7 @@ fn opening_value(
         | forge::Stored::Decided(_)
         | forge::Stored::Device(_)
         | forge::Stored::Finding(_)
+        | forge::Stored::Escalation(_)
         | forge::Stored::LandedDraft(_)
         | forge::Stored::Red(_)
         | forge::Stored::RedPass(_)

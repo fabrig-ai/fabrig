@@ -21,7 +21,10 @@ fn task_documents_merge_unrecorded_and_inbox_directing_words() {
     let mut row = core.tasks.task(2).unwrap().clone();
     row.requester = tasks::Party::Person(42);
     let person = tasks::Party::Person(42);
-    row.unrecorded = Box::new([word(77, person, b"Also add a /ready endpoint beside /health.")]);
+    row.unrecorded = Box::new([
+        word(77, person, b"Also add a /ready endpoint beside /health."),
+        tasks::Word { kind: tasks::MessageKind::Answer { question: 76 }, ..word(78, person, b"Keep both routes") },
+    ]);
     row.inbox = Box::new([word(80, person, b"And keep the old route."), word(79, tasks::Party::Task(3), b"news")]);
     let task = task_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap();
     let expected =

@@ -305,6 +305,7 @@ fn cancelling_a_member_wakes_its_landing_before_effects_settle() {
 pub(crate) fn expire_repair(world: &mut World, task: u64) {
     let number = world.root.forge().findings(PROJECT).next_back().map_or(1, |((_, last), _)| last + 1);
     let finding = forge_top::Finding {
+        escalation: None,
         project: PROJECT,
         number,
         kind: forge_top::FindingKind::Red,
@@ -324,6 +325,7 @@ pub(crate) fn expire_repair(world: &mut World, task: u64) {
         blame: None,
         cleared: None,
         repair: Some(forge_top::FindingRepair {
+            answered: false,
             goal: task,
             made: true,
             attempts: 1,

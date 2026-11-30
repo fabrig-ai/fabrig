@@ -14,13 +14,16 @@ pub const BOUNDS: Bounds = Bounds {
     refusal_bytes: 64,
 };
 
-// Encode deliberately unchecked rules in the final fields of a smallest panel.
-// The panel's suffix is PathRules (two counts, both zero), then may_change (one byte).
+// Replace the smallest panel's empty PathRules (two zero counts), keeping
+// its suffix: may_change (one byte) and the empty files list (one count).
 pub fn ways_with_unchecked_rules(panel: &v1::WaysPanel, rows: u32, row: &v1::PathRule, note: &[u8]) -> Box<[u8]> {
     assert!(panel.rules.rows.is_empty());
     assert_eq!(panel.rules.note.len(), 0);
+    assert!(panel.files.is_empty());
     let bytes = crate::ways_panel(panel);
-    let prefix = bytes.get(..bytes.len().checked_sub(9).expect("rules and permission suffix")).expect("prefix");
+    let start = bytes.len().checked_sub(13).expect("rules, permission and files");
+    let (prefix, tail) = bytes.split_at_checked(start).expect("rules start inside the panel");
+    let suffix = tail.get(8..).expect("permission and files after the empty rules");
     let fields = [&row.paths, &row.review, &row.sign_off, &row.lands];
     let mut row_bytes = 0_usize;
     for field in fields {
@@ -32,7 +35,9 @@ pub fn ways_with_unchecked_rules(panel: &v1::WaysPanel, rows: u32, row: &v1::Pat
         .unwrap()
         .checked_add(prefix.len())
         .unwrap()
-        .checked_add(9)
+        .checked_add(8)
+        .unwrap()
+        .checked_add(suffix.len())
         .unwrap()
         .checked_add(note.len())
         .unwrap();
@@ -47,7 +52,7 @@ pub fn ways_with_unchecked_rules(panel: &v1::WaysPanel, rows: u32, row: &v1::Pat
     }
     writer.put(&u32::try_from(note.len()).unwrap().to_be_bytes()).expect("note length");
     writer.put(note).expect("note bytes");
-    writer.put(&[u8::from(panel.may_change)]).expect("permission");
+    writer.put(suffix).expect("permission and files");
     writer.finish()
 }
 

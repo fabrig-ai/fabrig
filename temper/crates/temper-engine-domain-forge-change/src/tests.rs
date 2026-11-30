@@ -121,6 +121,7 @@ pub(super) fn facts() -> Facts {
         settling: None,
         verification: crate::Verification::Unfollowed,
         verification_bound: Duration::from_secs(7200),
+        red_until: None,
         wait: crate::Wait::Cleared,
     }
 }

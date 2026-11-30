@@ -8,6 +8,7 @@ use skein_forge::api::Commit;
 use skein_lib::Queue;
 mod clearing;
 mod words;
+pub(crate) use words::filed_by_tier;
 
 struct Filings {
     rows: List<VerdictFiling>,

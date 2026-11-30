@@ -48,12 +48,12 @@ pub(crate) fn client_limits() -> temper_client_shell_terminal::limits::Limits {
     if STORY.with(|slot| matches!(slot.get(), Story::Adopt | Story::CodingAtStop)) {
         // Batch this whole-exchange story without changing the other stories' schedule.
         limits.io.receive = 16_384;
-        limits.io.intake = limits.io.receive;
-        limits.io.output = limits.io.receive;
         limits.connections.http.read = limits.io.receive;
         limits.connections.http.send = limits.io.receive;
         limits.connections.tls.read = limits.io.receive;
         limits.connections.tls.send = limits.io.receive;
+        // Keep the stock intake and size the output for the batched send's TLS records.
+        limits.io.output = skein_tls::client::largest_room(&limits.connections.tls);
     }
     limits
 }

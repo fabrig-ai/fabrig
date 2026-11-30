@@ -1,5 +1,6 @@
 //! The reads of one immutable tree (temper/docs/design/domain/forge/temper-dir.md, 2).
-use crate::{CHARTERS, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES};
+use crate::ci::tree::CiTree;
+use crate::{CHARTERS, CI_TOML, CiFile, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES, Workflows, read_ci};
 use alloc::boxed::Box;
 use jig_domain_people::settings::is_name;
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read};
@@ -27,6 +28,8 @@ pub struct Reading {
     pub(crate) entries: Map<Box<[u8]>, Kept>,
     asked: u32,
     bytes_read: u32,
+    workflows: Workflows,
+    pub(crate) ci_tree: Option<Box<CiTree>>,
 }
 
 #[derive(Hash, Debug)]
@@ -50,12 +53,13 @@ pub(crate) enum Format {
     Way,
     Charter,
     Hooks,
+    Ci,
 }
 
 impl Format {
     pub(crate) fn bound(self) -> u32 {
         match self {
-            Self::Offers | Self::Way | Self::Charter => FILE_BYTES,
+            Self::Offers | Self::Way | Self::Charter | Self::Ci => FILE_BYTES,
             Self::Hooks => u32::try_from(hooks::CONFIG_BYTES).expect("hook config limit fits a request"),
         }
     }
@@ -65,21 +69,25 @@ impl Format {
 enum Target {
     Directory,
     File(Format),
+    Workflows,
+    Branch,
 }
 
 impl Target {
-    fn bound(self) -> u32 {
-        match self {
-            Self::Directory => FILE_BYTES,
+    fn read(self, head: Commit, path: &[u8], answer_bytes: u32) -> Read {
+        let bound = match self {
+            Self::Directory | Self::Workflows => FILE_BYTES,
             Self::File(kind) => kind.bound(),
-        }
+            Self::Branch => return Read::Branch { branch: bytes::copy_of(path) },
+        };
+        Read::File { head, path: bytes::copy_of(path), max_bytes: bound.min(answer_bytes) }
     }
 }
 
 impl Reading {
     /// Start a reading at `head`, limiting each answer to the caller's budget.
     #[must_use]
-    pub fn new(head: Commit, answer_bytes: u32) -> Self {
+    pub fn new(head: Commit, answer_bytes: u32, workflows: Workflows) -> Self {
         // At most four listings, with at least one byte charged per entry by the forge.
         let entries = answer_bytes.min(FILE_BYTES).saturating_mul(4);
         Self {
@@ -90,6 +98,8 @@ impl Reading {
             entries: Map::with_capacity(entries),
             asked: 0,
             bytes_read: 0,
+            workflows,
+            ci_tree: None,
         }
     }
 
@@ -97,15 +107,11 @@ impl Reading {
     #[must_use]
     pub fn next(&self) -> Option<Read> {
         let (path, target) = self.pending()?;
-        Some(Read::File {
-            head: self.head,
-            path: bytes::copy_of(path),
-            max_bytes: target.bound().min(self.answer_bytes),
-        })
+        Some(target.read(self.head, path, self.answer_bytes))
     }
 
-    /// Take the forge result for the request returned by `next`. `Missing` is
-    /// tied to that request by the caller, since it carries no head or path.
+    /// Take the forge result for the request returned by `next`. The caller
+    /// binds `Missing` and branch tips to that request; neither names a path.
     /// # Errors
     /// No request is left, or the answer's head, path or kind differs, or the call failed other than `Missing`.
     pub fn take(&mut self, answer: &Result<Answer, Error>) -> Result<(), Unread> {
@@ -118,7 +124,11 @@ impl Reading {
                     }
                     match target {
                         Target::Directory => self.keep_directory(found, entries, *truncated),
-                        Target::File(_) => return Err(Unread),
+                        Target::Workflows => {
+                            let bound = FILE_BYTES.min(self.answer_bytes);
+                            self.ci_tree_mut().keep_workflows(entries, bound, *truncated);
+                        }
+                        Target::File(_) | Target::Branch => return Err(Unread),
                     }
                 }
                 Answer::File { head, path: found, bytes, truncated } => {
@@ -127,7 +137,14 @@ impl Reading {
                     }
                     match target {
                         Target::File(kind) => self.keep_file(found, kind, bytes, *truncated),
-                        Target::Directory => return Err(Unread),
+                        Target::Directory | Target::Workflows | Target::Branch => return Err(Unread),
+                    }
+                }
+                Answer::Commit(_) => {
+                    if let Target::Branch = target {
+                        self.ci_tree_mut().finish_branch(true);
+                    } else {
+                        return Err(Unread);
                     }
                 }
                 Answer::Located { .. }
@@ -137,7 +154,6 @@ impl Reading {
                 | Answer::Reviews { .. }
                 | Answer::Statuses { .. }
                 | Answer::Remarks { .. }
-                | Answer::Commit(_)
                 | Answer::Branches(_)
                 | Answer::PullFiles { .. }
                 | Answer::Compare { .. }
@@ -203,6 +219,19 @@ impl Reading {
         }
     }
 
+    /// Whether the root listing names `ci.toml` as any kind of entry.
+    /// An unread or cut listing may not establish absence.
+    #[must_use]
+    pub fn ci_present(&self) -> Option<bool> {
+        if self.entries.contains_key(CI_TOML) {
+            Some(true)
+        } else if self.root_read && !self.root_cut {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
     pub(crate) fn has_method(&self) -> bool {
         for path in crate::METHOD {
             if self.entries.contains_key(path) {
@@ -224,8 +253,23 @@ impl Reading {
         }
     }
 
+    /// The bytes of `.temper/ci.toml` if it was read whole as a regular file.
+    #[must_use]
+    pub fn ci(&self) -> Option<&[u8]> {
+        match self.entries.get(CI_TOML) {
+            Some(Kept::File { kind: Format::Ci, held: Held::Bytes(body) }) => Some(body),
+            Some(Kept::File { .. } | Kept::Directory { .. } | Kept::Fault(_)) | None => None,
+        }
+    }
+
+    /// The CI file parsed on reading its bytes, if its form and format are valid.
+    #[must_use]
+    pub fn ci_file(&self) -> Option<&CiFile> {
+        Some(&self.ci_tree.as_deref()?.file)
+    }
+
     /// The complete method files read, in byte order of path. Cut files and
-    /// the hook config are not part of the revision's method files.
+    /// the repository's own hooks and CI are not part of the revision's method files.
     #[must_use]
     pub fn method_files(&self) -> Box<[MethodFile]> {
         let mut kept = List::with_capacity(FILES);
@@ -237,7 +281,7 @@ impl Reading {
                 }
                 Kept::Directory { .. }
                 | Kept::Fault(_)
-                | Kept::File { kind: Format::Hooks, held: Held::Bytes(_) }
+                | Kept::File { kind: Format::Hooks | Format::Ci, held: Held::Bytes(_) }
                 | Kept::File { held: Held::Pending | Held::Cut | Held::OverBudget, .. } => {}
             }
         }
@@ -254,11 +298,16 @@ impl Reading {
                 Some(Kept::Directory { listed: true, .. } | Kept::File { .. } | Kept::Fault(_)) | None => {}
             }
         }
-        if self.at_bound() {
-            return None;
+        if !self.at_bound()
+            && let Some((path, kind)) = self.next_file()
+        {
+            return Some((path, Target::File(kind)));
         }
-        let (path, kind) = self.next_file()?;
-        Some((path, Target::File(kind)))
+        let ci = self.ci_tree.as_deref()?;
+        if let Some(path) = ci.pending_workflows() {
+            return Some((path, Target::Workflows));
+        }
+        Some((ci.pending_branch()?, Target::Branch))
     }
 
     fn next_file(&self) -> Option<(&[u8], Format)> {
@@ -290,6 +339,8 @@ impl Reading {
                 }
             }
             Target::File(_) => self.asked = self.asked.saturating_add(1),
+            Target::Workflows => return self.ci_tree_mut().no_workflows(),
+            Target::Branch => return self.ci_tree_mut().finish_branch(false),
         }
         self.entries.remove(path).expect("only a listed path can be pending below the root");
     }
@@ -326,10 +377,19 @@ impl Reading {
         } else if self.bytes_read > TOTAL_BYTES {
             Held::OverBudget
         } else {
+            if let Format::Ci = kind
+                && let Ok(file) = read_ci(body)
+            {
+                self.ci_tree = Some(Box::new(CiTree::new(file, self.workflows)));
+            }
             Held::Bytes(bytes::copy_of(body))
         };
         let slot = self.entries.get_mut(path).expect("the file was listed");
         *slot = Kept::File { kind, held };
+    }
+
+    fn ci_tree_mut(&mut self) -> &mut CiTree {
+        self.ci_tree.as_deref_mut().expect("CI tree reads follow a parsed CI file")
     }
 }
 
@@ -342,6 +402,7 @@ fn classify(parent: &[u8], entry: &Entry) -> Option<Kept> {
                 wrong_kind(entry.kind, b"temper reads a directory here")
             }),
             b"ways.toml" => Some(regular(entry.kind, Format::Offers)),
+            b"ci.toml" => Some(regular(entry.kind, Format::Ci)),
             _ => None,
         };
     }

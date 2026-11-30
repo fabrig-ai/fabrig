@@ -542,7 +542,12 @@ fn milestone(world: &mut World) {
     super::decided::classes(
         world,
         Classes {
-            items: Box::new([Item { subject: Subject::Kind(Kind::Tests), words: Box::new([]), class: Class::Ask }]),
+            items: Box::new([Item {
+                subject: Subject::Kind(Kind::Tests),
+                words: Box::new([]),
+                class: Class::Ask,
+                act: None,
+            }]),
             sets: Box::new([]),
         },
     );

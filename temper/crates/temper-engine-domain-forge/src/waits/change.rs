@@ -47,12 +47,12 @@ pub(super) fn observe_policy(row: &ChangeRow, decision: change::Decision, execut
 
 pub(super) fn waits(d: &Domain, env: &Env<Limits>, task: u64) -> List<Reported> {
     let Some(row) = d.changes.get(&task) else { return List::with_capacity(0) };
-    let Some(phase) = step(&row.change.state) else { return List::with_capacity(0) };
+    let Some(phase) = answer_step(row) else { return List::with_capacity(0) };
     // Release cleanup keeps its bound in the top; it is not a change wait.
-    if row.ending.is_some() || d.releases.contains_key(&task) {
+    if d.releases.contains_key(&task) {
         return List::with_capacity(0);
     }
-    let mut waits = held_answers(row, phase);
+    let mut waits = held_answers(d, env, row, phase);
     if waits.is_empty()
         && let Some(wait) = waited(d, env, row)
     {
@@ -61,7 +61,11 @@ pub(super) fn waits(d: &Domain, env: &Env<Limits>, task: u64) -> List<Reported> 
     waits
 }
 
-fn held_answers(row: &ChangeRow, phase: u32) -> List<Reported> {
+pub(super) fn answer_step(row: &ChangeRow) -> Option<u32> {
+    if row.ending.is_some() { None } else { step(&row.change.state) }
+}
+
+fn held_answers(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> List<Reported> {
     const REPORTS: u32 = 4;
     let mut ordered = Map::with_capacity(u32::try_from(row.questions.open.len()).expect("bounded open questions"));
     for open in &row.questions.open {
@@ -76,8 +80,9 @@ fn held_answers(row: &ChangeRow, phase: u32) -> List<Reported> {
     }
     let mut waits = List::with_capacity(REPORTS);
     for ((since, question, _), dependency) in &ordered {
+        let at = super::relay_answer::bound(d, *since, row.change.since, env.limits.waits.step);
         waits
-            .push(super::held_answer(phase, row.task, *question, *dependency, *since))
+            .push(super::held_answer(phase, row.task, *question, *dependency, *since, at))
             .expect("at most four held answers");
         if waits.room() == 0 {
             break;
@@ -132,7 +137,7 @@ pub(super) fn own_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u3
         return Some(wait);
     }
     if let State::Landed { since, .. } = row.change.state {
-        return verification_wait(d, row, phase, since);
+        return verification_wait(d, env, row, phase, since);
     }
     let since = row.change.since;
     let observed = d.wait_reports.changes.get(&row.task);
@@ -200,7 +205,7 @@ fn sign_off(d: &Domain, row: &ChangeRow, step: u32) -> Option<Reported> {
     })
 }
 
-fn verification_wait(d: &Domain, row: &ChangeRow, step: u32, since: Wall) -> Option<Reported> {
+fn verification_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, step: u32, since: Wall) -> Option<Reported> {
     let (bound, wait) = d.change_verification_settings(row);
     if wait == change::Wait::Landed {
         return None;
@@ -209,7 +214,9 @@ fn verification_wait(d: &Domain, row: &ChangeRow, step: u32, since: Wall) -> Opt
         change::Verification::Verifying => {
             Some(at(step, step_things(row, None), since, after(since, bound), AtBound::GiveUp))
         }
-        change::Verification::Red => Some(behind(step, since, None)),
+        change::Verification::Red => {
+            Some(figure_wait(d, row, step, List::with_capacity(0), since, env.limits.waits.step))
+        }
         change::Verification::Unfollowed | change::Verification::Cleared => None,
     }
 }
@@ -253,12 +260,12 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
             return record(phase, things, since, ReportedBound::None(Unbounded::Behind(*first)));
         }
         if let Some((refusal, holders)) = d.forming_refusal(row.repository, &row.base) {
-            return forming_wait(d, phase, since.max(refusal.since), &refusal.cause, &holders);
+            return forming_wait(d, env, row, phase, &refusal.cause, since.max(refusal.since), &holders);
         }
         return behind(phase, since, None);
     }
-    if let State::Red { since, .. } = row.change.state {
-        return behind(phase, since, None);
+    if let State::Red { .. } = row.change.state {
+        return figure_wait(d, row, phase, List::with_capacity(0), since, env.limits.waits.step);
     }
     if quiet {
         let blocker = if let Some(task) = row.queue_repair
@@ -283,13 +290,21 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
     at(phase, step_things(row, clock), since, end, AtBound::Hold)
 }
 
-fn forming_wait(d: &Domain, step: u32, since: Wall, cause: &crate::FormingRefusal, holders: &[u64]) -> Reported {
+fn forming_wait(
+    d: &Domain,
+    env: &Env<Limits>,
+    row: &ChangeRow,
+    step: u32,
+    cause: &crate::FormingRefusal,
+    since: Wall,
+    holders: &[u64],
+) -> Reported {
     let mut things = List::with_capacity(THINGS);
     match cause {
         crate::FormingRefusal::Jig { number, retry, .. } => {
             things.push(thing(code::THING_LANDING_MAKE, *number)).expect("one refused make");
             things.push(thing(code::THING_TRAIN_RETRY, retry.as_nanos())).expect("one retry after the make");
-            record(step, things, since, ReportedBound::None(Unbounded::NoDeadline))
+            figure_wait(d, row, step, things, since, env.limits.waits.step)
         }
         crate::FormingRefusal::Landings => {
             things.push(thing(code::THING_LANDINGS, u64::from(d.landing.limits.landings))).expect("a table figure");
@@ -311,6 +326,25 @@ fn forming_wait(d: &Domain, step: u32, since: Wall, cause: &crate::FormingRefusa
             }
         }
     }
+}
+
+fn figure_wait(d: &Domain, row: &ChangeRow, step: u32, things: List<Thing>, since: Wall, figure: Duration) -> Reported {
+    if let Some(until) = super::figure_bound(d, row, since, figure) {
+        at(step, things, since, until, AtBound::Hold)
+    } else {
+        outage::behind(d, row.repository.forge, step, since).expect("only an outage stops the figure")
+    }
+}
+
+pub(super) fn forming_bound(wait: &Reported) -> Option<Wall> {
+    if let ReportedBound::At { at, then: AtBound::Hold } = wait.bound
+        && let WaitObject::Procedure { step: code::CHANGE_READY, things } = &wait.object
+        && let Some(make) = things.as_slice().first()
+        && make.what == code::THING_LANDING_MAKE
+    {
+        return Some(at);
+    }
+    None
 }
 
 fn execution_clock(row: &ChangeRow) -> Option<change::Clock> {

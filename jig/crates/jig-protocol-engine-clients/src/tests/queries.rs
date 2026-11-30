@@ -222,6 +222,7 @@ fn a_task_line_carries_the_first_wait_and_the_independent_nearest_bound() {
         since: Wall::from_nanos(31),
         bound: Bound::At { at: Wall::from_nanos(101), then: AtBound::PassUp },
         hears: Some(t::EscalationHolder::Task(73)),
+        deferral: None,
     });
     line.nearest = Some(Nearest { at: Wall::from_nanos(59), then: AtBound::Hold, kind: WaitKind::Resource });
     let record = crate::translate::queries::line(line, &fixtures::wire_limits()).unwrap();
@@ -238,6 +239,7 @@ fn a_task_line_carries_the_first_wait_and_the_independent_nearest_bound() {
             since: 31,
             bound: w::WaitBound::At(w::WaitAtBound { at: 101, then: w::AtBound::PassUp }),
             hears: Some(w::EscalationHolder::Task(w::EscalationHolderTask { value: 73 })),
+            deferral: None,
         })
     );
     assert_eq!(record.nearest, Some(w::Nearest { at: 59, then: w::AtBound::Hold, kind: w::WaitKind::Resource }));

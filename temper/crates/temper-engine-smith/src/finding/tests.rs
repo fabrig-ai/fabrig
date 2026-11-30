@@ -95,6 +95,7 @@ fn repair_and_blame_answers_use_only_the_kept_reply_context() {
             "Repair goal 40 made for findings 3/12, 3/5, 3/7.",
         ),
         (f::FindingDone::Repaired(40), Box::default(), None, "Repair goal 40 made for findings 3/12."),
+        (f::FindingDone::Escalated(41), [5].as_slice().into(), None, "Escalation 41 made for findings 3/12, 3/5."),
         (
             f::FindingDone::Blamed,
             Box::default(),
@@ -144,7 +145,11 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
             r#"{"act":"repair","numbers":[3,5],"words":"fix these"}"#,
             Call::Triage {
                 number: 3,
-                act: f::Triage::Repair(f::RepairAct { more: Box::new([5]), words: b"fix these".as_slice().into() }),
+                act: f::Triage::Repair(f::RepairAct {
+                    answered: None,
+                    more: Box::new([5]),
+                    words: b"fix these".as_slice().into(),
+                }),
             },
         ),
         (
@@ -152,6 +157,22 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
             Call::Triage {
                 number: 3,
                 act: f::Triage::Blame(f::BlameAct { landing: None, why: b"no landing".as_slice().into() }),
+            },
+        ),
+        (
+            r#"{"act":"escalate","numbers":[3],"question":"Fix it?","choices":["Fix","Wait"],"noun":"flake","because":"decision"}"#,
+            Call::Triage {
+                number: 3,
+                act: f::Triage::Escalate(f::EscalateAct {
+                    more: Box::default(),
+                    question: b"Fix it?".as_slice().into(),
+                    choices: Box::new([b"Fix".as_slice().into(), b"Wait".as_slice().into()]),
+                    context: Box::default(),
+                    noun: b"flake".as_slice().into(),
+                    phrase: Box::default(),
+                    repair: None,
+                    because: f::Because::Decision,
+                }),
             },
         ),
         (r#"{"act":"list"}"#, Call::List { state: None, mine: false }),
@@ -167,6 +188,10 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
         (r#"{"act":"route","number":12}"#, Problem::Missing(b"goal")),
         (r#"{"act":"backlog","number":0}"#, Problem::Range(b"number")),
         (r#"{"act":"drop","number":12,"reason":false}"#, Problem::Type(b"reason")),
+        (
+            r#"{"act":"escalate","numbers":[3],"question":"Fix it?","choices":false,"noun":"flake","because":"decision"}"#,
+            Problem::Type(b"choices"),
+        ),
         (r#"{"act":"list","mine":1}"#, Problem::Type(b"mine")),
         (r#"{"act":"show","number":4294967296}"#, Problem::Range(b"number")),
         (r#"{"act":"show","number":12,"project":3}"#, Problem::Range(b"finding: member does not belong to this act")),
@@ -191,9 +216,13 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
             );
         }
     }
+    finding_forms();
+}
+
+fn finding_forms() {
     let schema = crate::json::parse(crate::finding::SPEC.schema).unwrap();
     let properties = schema.required(b"properties").unwrap();
-    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 9);
+    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 10);
     for field in [
         b"kind".as_slice(),
         b"severity",
@@ -211,6 +240,14 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
         b"commit",
     ] {
         assert!(properties.field(field).unwrap().is_some());
+    }
+    let whole = crate::json::parse(crate::finding::SPEC.whole()).unwrap();
+    let whole_properties = whole.required(b"properties").unwrap();
+    for field in
+        [b"answered".as_slice(), b"question", b"choices", b"context", b"noun", b"phrase", b"repair", b"because"]
+    {
+        assert!(properties.field(field).unwrap().is_none());
+        assert!(whole_properties.field(field).unwrap().is_some());
     }
 }
 fn write(result: Result<f::FindingDone, f::FindingRefusal>) -> engine::CallAnswer {
@@ -238,6 +275,7 @@ fn row(number: u32) -> f::FindingRow {
         goal: None,
         reason: None,
         cleared: None,
+        no_longer_run: None,
     }
 }
 #[test]
@@ -274,11 +312,57 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
             body: "reproduce é".as_bytes().into(),
             filer: f::Filer::Task(2),
             blame: None,
+            outlook: Box::new([]),
         }),
     })));
     assert!(!shown.error());
     assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ngoal: task 99\nreason: duplicate\n\nreproduce é".as_bytes());
 }
+#[test]
+fn finding_list_and_show_name_a_tier_no_longer_run() {
+    let retired = f::FindingRow { no_longer_run: Some(b"nightly".as_slice().into()), ..row(12) };
+    let listed = answer(&engine::CallAnswer::Finding(Box::new(Answer::List(f::Findings {
+        project: 3,
+        rows: Box::new([retired.clone(), row(11)]),
+        areas: Box::new([]),
+        triager: None,
+        holder: f::Holder::Task(40),
+        cut: false,
+    }))));
+    assert!(!listed.error());
+    assert_eq!(listed.text(), "triager (-, task 40)\n3/12 new red high tests task 40: boot flaké · tier nightly, no longer run\n3/11 new red high tests task 40: boot flaké".as_bytes());
+    let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
+        project: 3,
+        number: 12,
+        finding: Some(f::FindingAnswer {
+            row: retired,
+            body: b"reproduce".as_slice().into(),
+            filer: f::Filer::Task(2),
+            blame: None,
+            outlook: Box::new([]),
+        }),
+    })));
+    assert!(!shown.error());
+    assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ntier nightly, no longer run\n\nreproduce".as_bytes());
+}
+
+#[test]
+fn finding_show_separates_the_body_and_outlook() {
+    let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
+        project: 3,
+        number: 12,
+        finding: Some(f::FindingAnswer {
+            row: row(12),
+            body: b"reproduce".as_slice().into(),
+            filer: f::Filer::Task(2),
+            blame: None,
+            outlook: b"Repair: you decide\nAttempts: 0 of 2".as_slice().into(),
+        }),
+    })));
+    assert!(!shown.error());
+    assert!(shown.text().ends_with(b"\n\nreproduce\n\nRepair: you decide\nAttempts: 0 of 2"));
+}
+
 #[test]
 fn finding_list_prints_a_named_charter_owner_as_written() {
     let owner = f::settings::AreaOwner::CharterNamed(b"triager".as_slice().into());
@@ -329,4 +413,72 @@ fn finding_list_fits_whole_lines_and_counts_every_omitted_entry() {
         core::str::from_utf8(rendered.text()).expect("bounded answer is UTF-8");
         assert!(!rendered.error());
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_types, reason = "JSON member fixtures at both sides of their bounds")]
+fn escalation_members_take_their_bounds_and_reject_one_past() {
+    let choice = "c".repeat(120);
+    let choices = format!(r#"["{choice}","b","c","d","e","f"]"#);
+    let numbers = "[4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,4294967295]";
+    let question = "q".repeat(400);
+    let context = "x".repeat(4096);
+    let noun = "n".repeat(64);
+    let phrase = "p".repeat(180);
+    let valid = format!(
+        r#"{{"act":"escalate","numbers":{numbers},"question":"{question}","choices":{choices},"context":"{context}","noun":"{noun}","phrase":"{phrase}","repair":5,"because":"class"}}"#
+    );
+    let engine::Tool::Finding(Call::Triage { number, act: f::Triage::Escalate(act) }) =
+        decided(b"finding", valid.as_bytes()).expect("admitted bounds").tool
+    else {
+        panic!("escalation triage");
+    };
+    assert_eq!(number, 4);
+    assert_eq!(&*act.more, &[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, u32::MAX]);
+    assert_eq!(&*act.question, question.as_bytes());
+    assert_eq!(&*act.choices[0], choice.as_bytes());
+    assert_eq!(&*act.choices[5], b"f");
+    assert_eq!(&*act.context, context.as_bytes());
+    assert_eq!(&*act.noun, noun.as_bytes());
+    assert_eq!(&*act.phrase, phrase.as_bytes());
+    assert_eq!(act.repair, Some(5));
+    assert_eq!(act.because, f::Because::Class);
+    for (from, to, why) in [
+        (question.as_str(), format!("{question}q"), b"question".as_slice()),
+        (&question, r"two\nlines".into(), b"question"),
+        (&question, String::new(), b"question"),
+        (&choices, r#"["one"]"#.into(), b"choices"),
+        (&choices, r#"["1","2","3","4","5","6","7"]"#.into(), b"choices"),
+        (&choice, format!("{choice}c"), b"choices"),
+        (&context, format!("{context}x"), b"context"),
+        (&context, r"Some context.\nChoice: not a choice".into(), b"context"),
+        (&noun, format!("{noun}n"), b"noun"),
+        (&phrase, format!("{phrase}p"), b"phrase"),
+        (r#""repair":5"#, r#""repair":6"#.into(), b"repair"),
+        ("class", "other".into(), b"because: class or decision"),
+    ] {
+        let input = valid.replace(from, &to);
+        assert_eq!(decided(b"finding", input.as_bytes()), Err(Problem::Range(why)));
+    }
+    let min = br#"{"act":"escalate","numbers":[1],"question":"?","choices":["a","b"],"noun":"x","because":"decision"}"#;
+    let engine::Tool::Finding(Call::Triage { act: f::Triage::Escalate(act), .. }) =
+        decided(b"finding", min).expect("minimal escalation").tool
+    else {
+        panic!("escalation triage");
+    };
+    assert!(act.context.is_empty());
+    assert!(act.phrase.is_empty());
+    assert_eq!(act.repair, None);
+    assert_eq!(act.because, f::Because::Decision);
+}
+
+#[test]
+fn repair_reads_the_number_of_the_answered_question() {
+    let input = br#"{"act":"repair","numbers":[4],"words":"fix","answered":99}"#;
+    let engine::Tool::Finding(Call::Triage { act: f::Triage::Repair(act), .. }) =
+        decided(b"finding", input).expect("answered repair").tool
+    else {
+        panic!("repair triage");
+    };
+    assert_eq!(act.answered, Some(99));
 }

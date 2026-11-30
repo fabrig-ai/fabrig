@@ -124,8 +124,9 @@ fn write(text: &mut Text, reply: &f::FindingReply) -> Result<bool, Problem> {
             identity(text, reply.project, reply.number)?;
             text.add(b".")?;
         }
-        f::FindingDone::Repaired(goal) => {
-            text.add(b"Repair goal ")?;
+        f::FindingDone::Repaired(goal) | f::FindingDone::Escalated(goal) => {
+            let label: &[u8] = if let f::FindingDone::Escalated(_) = done { b"Escalation " } else { b"Repair goal " };
+            text.add(label)?;
             text.number(*goal)?;
             text.add(b" made for findings ")?;
             identity(text, reply.project, reply.number)?;
@@ -181,6 +182,11 @@ fn row(text: &mut Text, project: u32, row: &f::FindingRow) -> Result<(), Problem
     text.add(b": ")?;
     text.literal(&row.title)
 }
+fn tier_no_longer_run(text: &mut Text, tier: &[u8]) -> Result<(), Problem> {
+    text.add(b"tier ")?;
+    text.literal(tier)?;
+    text.add(b", no longer run")
+}
 fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(), Problem> {
     row(text, project, &finding.row)?;
     text.add(b"\nfiler: ")?;
@@ -205,8 +211,17 @@ fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(),
         text.add(b"\nreason: ")?;
         text.literal(reason)?;
     }
+    if let Some(tier) = &finding.row.no_longer_run {
+        text.add(b"\n")?;
+        tier_no_longer_run(text, tier)?;
+    }
     text.add(b"\n\n")?;
-    text.literal(&finding.body)
+    text.literal(&finding.body)?;
+    if !finding.outlook.is_empty() {
+        text.add(b"\n\n")?;
+        text.literal(&finding.outlook)?;
+    }
+    Ok(())
 }
 fn list_lines(doc: &f::Findings) -> Result<List<Box<[u8]>>, Problem> {
     let mut lines = List::uncapped();
@@ -234,6 +249,10 @@ fn list_lines(doc: &f::Findings) -> Result<List<Box<[u8]>>, Problem> {
     for finding in &doc.rows {
         let mut text = Text::new();
         row(&mut text, doc.project, finding)?;
+        if let Some(tier) = &finding.no_longer_run {
+            text.literal(b" \xc2\xb7 ")?;
+            tier_no_longer_run(&mut text, tier)?;
+        }
         lines.push(text.finish(false)?.into_parts().0).expect("bounded project entries");
     }
     Ok(lines)

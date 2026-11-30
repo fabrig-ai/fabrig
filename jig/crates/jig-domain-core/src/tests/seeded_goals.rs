@@ -10,7 +10,10 @@ const BUDGET: u64 = 4_000;
 const CLOSER: tasks::Closer = tasks::Closer { connector: 1, code: 6 };
 
 fn fixture() -> (Core, Limits) {
-    let (mut core, limits) = tree_core();
+    parent_fixture(tree_core(), false)
+}
+
+fn parent_fixture((mut core, limits): (Core, Limits), permits: bool) -> (Core, Limits) {
     send_task(
         &mut core,
         &limits,
@@ -24,6 +27,9 @@ fn fixture() -> (Core, Limits) {
         tasks: 8,
         depth: 4,
     };
+    if permits {
+        parent.authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Role(0)]);
+    }
     fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([parent]));
     assert!(core.tasks.task(TASK).is_some());
     core.counters.deployment.tasks = TASK;
@@ -231,6 +237,93 @@ fn a_seeded_goal_requires_lifetime_room_and_a_delegation_level() {
         panic!("making")
     };
     assert_eq!(batch.first().expect("one goal").authority.delegation.depth, 0);
+}
+
+fn person_core() -> (Core, Limits) {
+    let (_, mut limits) = tree_core();
+    limits.authority.executors = limits.authority.executors.max(3);
+    limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(3);
+    let mut config = config(17);
+    let role = authority::Executor::Role(0);
+    let policy = &mut config.seed_projects[0].policy.policy;
+    for given in [&mut config.defaults.rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority] {
+        given.delegation.kinds = Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(1), role]);
+    }
+    let declarations = fixture_declarations(&config, &[], &[], &[]);
+    let mut core = core_with_declarations(config, &limits, &declarations);
+    send_task(&mut core, &limits, tasks::Event::Check);
+    send_task(&mut core, &limits, tasks::Event::Restored);
+    (core, limits)
+}
+
+fn question_spec() -> tasks::Spec {
+    tasks::Spec {
+        words: b"Should I keep it?".as_slice().into(),
+        job: None,
+        asks: false,
+        parameters: Box::new([]),
+        inputs: Box::new([]),
+    }
+}
+
+#[test]
+fn a_seeded_person_task_uses_the_callers_tree_and_needs_its_persons_role() {
+    for permits in [false, true] {
+        let (mut core, limits) = parent_fixture(person_core(), permits);
+        let mut context = core.tasks.delegation(TASK).expect("requester");
+        let contract = tasks::Contract::Report { words: 32 };
+        let person = tasks::PersonAddress::Person(1);
+        let seed = core.application_delegate_seed(TASK).expect("person seed");
+        let number = seed.number();
+        let made = seed.person(TASK, &context, person, question_spec(), contract.clone()).expect("person delegate");
+        context.tasks_left = 0;
+        let exhausted = core.application_delegate_seed(TASK).expect("person seed");
+        assert_eq!(exhausted.person(TASK, &context, person, question_spec(), contract), Err(tasks::Refusal::Tree));
+        if permits {
+            assert_eq!(core.check_make(&limits, &made), Ok(()));
+            let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+            let mut engine = Engine::from_core(core);
+            make_goal(&mut engine, &env, made);
+            let row = engine.core().tasks.task(number).expect("person was made");
+            assert_eq!(row.executor, tasks::Executor::Person(person));
+            assert_eq!(row.requester, tasks::Party::Task(TASK));
+            assert_eq!(row.funder, tasks::Funder::Task(TASK));
+            assert_eq!(row.numbers.budget, 0);
+            assert_eq!(row.authority.tools, tasks::Tools(0));
+            assert_eq!(row.authority.delegation, tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 });
+        } else {
+            assert_eq!(core.check_make(&limits, &made), Err(tasks::Refusal::Executor));
+            assert!(core.tasks.task(number).is_none());
+        }
+    }
+}
+
+#[test]
+fn a_partys_question_preflights_an_unopened_pool_and_uses_create_authority() {
+    let (mut core, limits) = person_core();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let (pool, _) = core.person_pool(1, 1);
+    let period = tasks::Funder::Period { project: 1, period: core.period(1) };
+    assert!(core.tasks.funding(period).is_none());
+    assert!(core.tasks.funding(pool).is_none());
+    let refusal =
+        core.prepare_party_person(&env, 1, 1, tasks::PersonAddress::Person(u64::MAX), question_spec().words, 32);
+    assert!(refusal.is_err(), "ordinary Create does not address a person who does not exist");
+    assert!(core.tasks.funding(pool).is_none());
+    let address = tasks::PersonAddress::Role(0);
+    let (number, made) =
+        core.prepare_party_person(&env, 1, 1, address, question_spec().words, 32).expect("owner Create");
+    assert!(core.tasks.funding(pool).is_none(), "preflight must not open the pool");
+    assert!(core.tasks.task(number).is_none());
+    let mut engine = Engine::from_core(core);
+    make_goal(&mut engine, &env, made);
+    let row = engine.core().tasks.task(number).expect("question created with the newly opened pool");
+    assert_eq!(row.requester, tasks::Party::Person(1));
+    assert_eq!(row.executor, tasks::Executor::Person(address));
+    assert_eq!(row.funder, pool);
+    assert_eq!(row.numbers.budget, 0);
+    assert!(engine.core().tasks.funding(pool).is_some());
+    assert!(engine.core().tasks.funding(period).is_some());
 }
 
 #[test]

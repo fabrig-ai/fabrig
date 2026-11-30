@@ -14,7 +14,7 @@ fn an_earlier_finding_reply_keeps_its_result_and_defaults_repair_and_blame_conte
     let before = family
         .current
         .replace(reply, "record FindingReply { project: u32 number: u32 area: option bytes 32 result: FindingResult }")
-        .replace(", repaired: Number, blamed", "");
+        .replace(", repaired: Number, blamed, escalated: Number", "");
     assert_ne!(before, family.current);
     let old = schema::parse(before.as_bytes()).unwrap();
     let new = schema::parse(family.current.as_bytes()).unwrap();
@@ -582,6 +582,7 @@ fn earlier_landing_members_and_change_rows_default_goal_facts() {
     let log = d::LandingLog {
         repository: cold.repository,
         landings: Box::new([d::LoggedLanding {
+            checks: None,
             commit: [7; 32],
             branch: b"main".as_slice().into(),
             at: skein_lib::Wall::from_nanos(123),
@@ -667,6 +668,45 @@ fn an_earlier_finding_defaults_blame_clearing_and_many() {
     row.cleared = None;
     assert!(!row.signature.as_ref().unwrap().many);
     assert_eq!(decoded, Stored::Finding(row), "an old finding keeps its signature, without blame or clearing");
+}
+
+#[test]
+fn earlier_work_rows_default_the_checks_revision_to_none() {
+    use super::{fixtures, records as samples};
+    use crate::records;
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    let family = crate::OWNER_SET.families.first().expect("store family");
+    let field = " checks: option ChecksRevision = none";
+    assert_eq!(family.current.matches(field).count(), 3);
+    let before =
+        family.current.replace(field, "").replace("record ChecksRevision { number: u64 commit: fixed 32 }\n", "");
+    let old = schema::parse(before.as_bytes()).expect("previous schema");
+    let new = schema::parse(family.current.as_bytes()).expect("current schema");
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    let stamp = Some(fixtures::CHECKS);
+    for (kind, stamped, unstamped) in [
+        (b"landing".as_slice(), samples::landing_follow(stamp), samples::landing_follow(None)),
+        (b"tier".as_slice(), fixtures::tier_with_checks(stamp), fixtures::tier_with_checks(None)),
+        (b"landing_log".as_slice(), samples::logged_landing(stamp), samples::logged_landing(None)),
+    ] {
+        let old_root = old.root(b"Row", Some(kind)).expect("previous root");
+        let new_root = new.root(b"Row", Some(kind)).expect("current root");
+        let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).expect("drop checks");
+        let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("checks defaults");
+        let bytes = records::encode(&stamped);
+        let capacity = u32::try_from(bytes.len()).expect("fixture bytes fit a buffer");
+        let mut earlier = skein_lib::Buffer::with_capacity(capacity);
+        let mut current = skein_lib::Buffer::with_capacity(capacity);
+        let mut work = Workspace::new();
+        assert!(work.fit(&write_old));
+        write_old.convert(&bytes, &mut earlier, &mut work).expect("previous bytes");
+        assert!(work.fit(&read_old));
+        read_old.convert(earlier.as_slice(), &mut current, &mut work).expect("checks default to none");
+        assert_eq!(records::decode(current.as_slice(), &bounds), Ok(unstamped));
+    }
 }
 
 #[test]
@@ -778,6 +818,7 @@ fn an_earlier_landing_red_defaults_test_ids_and_many_names() {
     let stored = d::Stored::LandingLog(d::LandingLog {
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
+            checks: None,
             commit: [7; 32],
             branch: b"main".as_slice().into(),
             at: skein_lib::Wall::EPOCH,
@@ -857,6 +898,7 @@ fn an_earlier_landing_log_defaults_member_goals_and_tier_entries() {
     let stored = d::Stored::LandingLog(d::LandingLog {
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
+            checks: None,
             commit: [7; 32],
             branch: b"main".as_slice().into(),
             at: skein_lib::Wall::from_nanos(123),
@@ -912,6 +954,7 @@ fn an_earlier_landing_member_defaults_fixes() {
     let mut stored = d::Stored::LandingLog(d::LandingLog {
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
+            checks: None,
             commit: [7; 32],
             branch: b"main".as_slice().into(),
             at: skein_lib::Wall::from_nanos(123),
@@ -1329,6 +1372,65 @@ fn a_goal_base_release_defaults_to_false_for_an_old_hot_change() {
 }
 
 #[test]
+fn earlier_findings_default_to_no_escalation_and_unanswered_repairs() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use temper_engine_domain_forge_vocabulary as d;
+    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
+    let before = family
+        .current
+        .replace(" escalation: option u64 = none", "")
+        .replace("judging: option RepairJudging answered: bool = false", "judging: option RepairJudging");
+    let old = schema::parse(before.as_bytes()).unwrap();
+    let new = schema::parse(family.current.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"finding")).unwrap();
+    let new_root = new.root(b"Row", Some(b"finding")).unwrap();
+    let mut row = super::reds::finding();
+    row.kind = d::FindingKind::Red;
+    row.repair = Some(d::FindingRepair {
+        goal: 41,
+        made: true,
+        attempts: 1,
+        cancelled: false,
+        failing: Box::new([]),
+        until: None,
+        judging: None,
+        answered: false,
+    });
+    let row = d::Stored::Finding(row);
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("finding additions default");
+    let mut work = Workspace::new();
+    assert!(work.fit(&write_old));
+    let mut earlier = skein_lib::Buffer::with_capacity(4096);
+    write_old.convert(&crate::records::encode(&row), &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    let mut current = skein_lib::Buffer::with_capacity(4096);
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    let bounds = crate::bounds(&super::fixtures::LIMITS, super::fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(current.as_slice(), &bounds), Ok(row));
+}
+
+#[test]
+fn an_escalation_round_trips_by_its_person_tasks_number() {
+    use temper_engine_domain_forge_vocabulary as d;
+    let bounds = crate::bounds(&super::fixtures::LIMITS, super::fixtures::LIMITS.client.op_bytes).unwrap();
+    let row = d::Escalation {
+        task: 23,
+        project: 2,
+        by: d::Filer::Task(17),
+        findings: Box::new([4, 5]),
+        repair: Some(b"A repair goal".as_slice().into()),
+        answered: true,
+    };
+    let stored = d::Stored::Escalation(row);
+    let key = crate::keys::encode(&d::Key::Escalation { task: 23 }, u32::MAX).unwrap();
+    assert_eq!(crate::records::row(&key, &crate::records::encode(&stored), &bounds), Ok(stored));
+}
+
+#[test]
 fn goal_plan_and_hold_from_the_previous_layout_keep_their_keys_and_values() {
     use super::fixtures;
     use skein_codec::layout::{Mode, Plan, Workspace};
@@ -1338,7 +1440,9 @@ fn goal_plan_and_hold_from_the_previous_layout_keep_their_keys_and_values() {
     let documents = current.lines().find(|line| line.starts_with("record Documents {")).unwrap();
     let previous = current
         .replace(documents, "")
-        .replace(", documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments }", " }")
+        .replace(", documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments", "")
+        .replace(", escalation: Escalation", "")
+        .replace(", repository_revision: RepositoryRevision", "")
         .replace("kept_documents was goal_plan: KeptDocuments", "goal_plan: GoalPlan")
         .replace("KeptDocuments was GoalPlan", "GoalPlan")
         .replace("work was goal: u64", "goal: u64")

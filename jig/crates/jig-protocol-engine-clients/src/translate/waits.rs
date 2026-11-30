@@ -98,6 +98,10 @@ fn wait(value: &d::Wait) -> Result<w::Wait, w::Problem> {
             Some(holder) => Some(chips::holder(holder)),
             None => None,
         },
+        deferral: match &value.deferral {
+            Some(deferral) => Some(mapped::wait_deferral_to_record(deferral)),
+            None => None,
+        },
     })
 }
 

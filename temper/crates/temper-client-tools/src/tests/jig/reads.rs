@@ -59,6 +59,9 @@ fn a_task_json_read_keeps_unread_words_and_an_empty_array() {
     assert!(skein_lib::bytes::find(&answer.stdout, expected).is_some());
     let empty = fixtures::read_answer(fixtures::TASK_JSON_CALL, fixtures::task_result(fixtures::task_read().2));
     assert!(skein_lib::bytes::find(&empty.stdout, br#""unread":[]"#).is_some());
+    for document in [answer, empty] {
+        assert!(fixtures::has(&document, br#""received":[],"received_count":0"#), "{document:?}");
+    }
 }
 
 #[test]

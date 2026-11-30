@@ -2,7 +2,7 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use super::{Box, Decision, Domain, Env, Limits, List, ProcedureStep, StepEnd, Work, append, forge, tasks};
 use jig_domain_contract::ops::{Op, Why};
-use jig_domain_contract::{Up, procedures};
+use jig_domain_contract::{Up, procedures, resources};
 use temper_engine_domain_forge_closer as c;
 use temper_engine_domain_views::closer::{self as view, landing_words, prepared_words, report_hold_words};
 mod catch_up;
@@ -28,6 +28,21 @@ pub(crate) fn resume_closer_step(domain: &mut Domain, env: &Env<Limits>, journal
     }
 }
 
+fn hold_relay_stall(domain: &mut Domain, task: u64) -> bool {
+    if !domain.forge.closer_relay_stalled(task) {
+        return false;
+    }
+    let words = domain.forge.closer_stall_words(task).expect("expired relay has an account");
+    let words = forge::text::fit(words, skein_lib::usize_of(tasks::HOLD_ACCOUNT_BYTES), b"...");
+    let source = super::holds::source(domain, None, words);
+    // A timer hold does not take an offered inbox or send a held answer.
+    super::super::forge_up(
+        domain,
+        Up::Resources(resources::Up::Hold { task, why: tasks::Hold::Procedure, source: Some(Box::new(source)) }),
+    );
+    true
+}
+
 #[expect(clippy::too_many_lines, reason = "the procedure gathers its goal and submits one exhaustive step decision")]
 pub(crate) fn start_closer_step(
     domain: &mut Domain,
@@ -40,6 +55,9 @@ pub(crate) fn start_closer_step(
     }
     let task = context.task;
     let Some((_, _, procedure_step)) = domain.engine.core().tasks.procedure_due(task) else { return };
+    if hold_relay_stall(domain, task) {
+        return;
+    }
     let goal = match context.requester {
         tasks::Party::Task(goal) => goal,
         tasks::Party::Person(_) | tasks::Party::Deployment { .. } => {
@@ -585,8 +603,15 @@ fn delegate(
                 }
             };
             let change = questions_up(words);
-            let draft =
-                super::build_change(domain, env, &origin, &change, repository, landing.base, head, landing.text, spend);
+            let draft = super::change_inputs(domain, &env.limits).build_change(
+                origin.terms(),
+                &change,
+                repository,
+                landing.base,
+                head,
+                landing.text,
+                spend,
+            );
             (c::Step::Land, draft)
         }
         c::Step::CatchUp => {
@@ -596,7 +621,7 @@ fn delegate(
     };
     let mut delegate = match draft {
         Ok(delegate) => delegate,
-        Err(why) => return Err(short_refusal(why.task_refusal(), available, minimum, room)),
+        Err(why) => return Err(short_refusal(super::task_refusal(why), available, minimum, room)),
     };
     let (bound, ended) = match kind {
         c::Step::CatchUp => (1, 0),

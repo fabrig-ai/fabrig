@@ -604,6 +604,43 @@ fn a_task_document_reads_every_wait_form_in_wire_order() {
 }
 
 #[test]
+fn a_task_document_reads_received_questions_apart_from_its_own_waits() {
+    use c::waits::{DeferUntil, WaitDeferral};
+    use skein_lib::{List, Wall};
+    let limits = fixtures::limits();
+    let (wire, client) = jig_client_test_records::structured_waits();
+    let plain = wire.get(4).expect("wire question fixture").clone();
+    let expected = client.get(4).expect("client question fixture").clone();
+    assert_eq!(plain.kind, w::WaitKind::Question);
+    let mut deferred = plain.clone();
+    deferred.object = w::WaitObject::Question(w::WaitQuestion { number: 24, answerer: 29 });
+    deferred.since = deferred.since.checked_add(1).expect("later question in fixture");
+    deferred.deferral = Some(w::WaitDeferral {
+        until: w::WaitUntil::Answer(w::WaitUntilAnswer { question: 5 }),
+        words: b"waiting for the decision".as_slice().into(),
+        since: 41,
+    });
+    let mut record = fixtures::task_record();
+    record.received = List::from_boxed(Box::new([plain, deferred]));
+    record.received_count = 3;
+    let bytes = record.encode(limits.receiving()).expect("task document fits");
+    let record = w::Task::decode(limits.receiving(), &mut Reader::new(&bytes)).expect("task document decodes");
+    let task = documents::task(record, &limits).expect("task document translates");
+    let mut expected_deferred = expected.clone();
+    expected_deferred.object = c::WaitObject::Question { number: 24, answerer: 29 };
+    expected_deferred.since = Wall::from_nanos(expected.since.as_nanos().checked_add(1).expect("later question"));
+    expected_deferred.deferral = Some(WaitDeferral {
+        until: DeferUntil::Answer { question: 5 },
+        words: c::Text::new(b"waiting for the decision".as_slice().into(), 200).expect("bounded reason"),
+        since: Wall::from_nanos(41),
+    });
+    assert!(task.waits.is_empty());
+    assert_eq!(task.wait_count, 0);
+    assert_eq!(task.received.as_slice(), &[expected, expected_deferred]);
+    assert_eq!(task.received_count, 3);
+}
+
+#[test]
 fn a_task_document_reads_the_descendants_wait_and_the_separate_nearest() {
     use skein_lib::Wall;
     let limits = fixtures::limits();
