@@ -1,5 +1,6 @@
 # goal-plan: status
 
-2026-11-29. Where temper's code lags or departs from [goal-plan.md](goal-plan.md).
+2026-11-30. Where temper's code lags or departs from [goal-plan.md](goal-plan.md).
 
-No gap.
+- **Not yet:** 2: the making probes `.goal` and records `goal` or `project`, where it records `documents` with no probe; a hold saying `project` or `unrecorded` gives the line of 2's build before, not the documents' line.
+- **Not yet:** 7: the record is named `GoalPlan`, keyed by `goal`, and read by nothing.

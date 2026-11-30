@@ -1,6 +1,8 @@
 # hosted-runs: status
 
-2026-11-29. Where the tree's code lags or departs from [hosted-runs.md](hosted-runs.md).
+2026-11-30. Where the tree's code lags or departs from [hosted-runs.md](hosted-runs.md).
+
+- **Not yet:** 1.1: the assignment's documents; 1.2, step 7: saving them.
 
 
 - **Not yet:** 1.3, *Each fetch and check out*: the worker logs no fetch or check out [in flight: change 9674].

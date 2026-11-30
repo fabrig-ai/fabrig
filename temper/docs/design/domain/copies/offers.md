@@ -89,9 +89,12 @@ delegate exits come with C3.
   at the commit, dropped where it doesn't, so nothing is offered whose
   commit isn't pinned and checked.
 - **The host keeps it** on the copy's record, numbered from 1 per copy:
-  its commit; the copy's base it was checked against; its **receipt**,
+  its commit; the copy's base it was checked against; its documents'
+  commit, the chat's documents as that delivery saved them, none where it
+  has none (`../documents/README.md`, 6); its **receipt**,
   the finish hook's relation, the `deliver` hook's identity and its
-  outcome, passed, since only a passing check makes an offer; its
+  outcome, passed, since only a passing check makes an offer, binding
+  the commit, the base and the documents' commit; its
   **way**, and the repository revision its exit was read at; its
   **recipe**, the exit's start recipe as the resolution writes it, the
   change text (`../../protocol/way-file.md`, 7.1), and that recipe's
@@ -359,9 +362,9 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
 
 ## 10. Later
 
-- **Delegate exits** and an offer's documents
-  (`../../draft/one-door.execution.md`, C2 and C3), each way's offer
-  then pinned in a ref of its own.
+- **Delegate exits** (`../../draft/one-door.execution.md`, C3), each
+  way's offer then pinned in a ref of its own, and a way taking an
+  offer's documents.
 - **Duplicate checks** between `deliver` and `finish` beyond the link
   rule, the user's "tbd" (`../../draft/archive/pair.md`, opening).
 - **A replay after a conflict** tried again, or offered to the agent as
