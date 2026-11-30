@@ -34,7 +34,7 @@ pub fn request_seed(
     let input = core::Event::Connector(connector, Up::Procedures(procedures::Up::Seed { request, ask }));
     let mut out = Queue::uncapped();
     core::engine::step(engine, env, input, &mut out);
-    let Some(core::Request::Ask(source, Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }))) =
+    let Some(core::Request::Ask(source, Ask::Procedures(procedures::Ask::Seeded { request: answered, seed, .. }))) =
         out.pop()
     else {
         panic!("same-step seed reply")

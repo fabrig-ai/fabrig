@@ -1583,7 +1583,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
         step(&mut jig, &env, input, &mut reply);
         let Some(jig_domain_core::Request::Ask(
             Connector(1),
-            Ask::Procedures(procedures::Ask::Seeded { request: answered, seed: Some(seed) }),
+            Ask::Procedures(procedures::Ask::Seeded { request: answered, seed: Some(seed), .. }),
         )) = reply.pop()
         else {
             panic!("landing seed")

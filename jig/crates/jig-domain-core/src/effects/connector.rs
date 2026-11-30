@@ -153,6 +153,14 @@ impl Core {
         })
     }
 
+    /// Prefer a funded repair, falling back to a procedure that needs no spend.
+    pub(crate) fn repair_or_procedure_seed(&mut self, project: u32) -> Option<RepairSeed> {
+        match self.repair_seed(project) {
+            Some(seed) => Some(seed),
+            None => self.procedure_seed(project),
+        }
+    }
+
     /// Allocate a deployment-started procedure task that runs no agent
     /// (jig/docs/design/domain/authority.md, 6): the project's ceiling authority
     /// and a budget of zero, so a period reserved whole never stops it. None

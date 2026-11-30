@@ -1,5 +1,6 @@
 //! Task facts at the decision that tells a peer (jig/docs/design/domain/engine/peers.md, 5.2).
 use crate::domain::{Domain, record};
+use crate::placed::Owner;
 use crate::{DelegateState, Executor, Party, Phase, Recipes, Request, RunContext, TaskRecord, Was, Word};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{AncestorContext, ChatContext, GoalContext, QuestionContext, Reasons, WorkBinding};
@@ -116,6 +117,7 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         phase: task.phase.clone(),
         revisions: task.revisions,
         placed: task.placed,
+        placed_person: placed_person(domain, task.placed),
         waiting_for_room: match task.room_wait {
             Some(wait) => Some(wait.room),
             None => None,
@@ -163,6 +165,13 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         tasks_left: tasks_left(task).unwrap_or(0),
         subscriptions: task.subscriptions.clone(),
     }))
+}
+
+fn placed_person(domain: &Domain, placed: Option<u64>) -> Option<u64> {
+    match domain.placed_hold(placed?)?.owner {
+        Owner::Party { person } => Some(person),
+        Owner::Task { .. } => None,
+    }
 }
 
 pub(crate) fn tasks_left(task: &TaskRecord) -> Option<u32> {

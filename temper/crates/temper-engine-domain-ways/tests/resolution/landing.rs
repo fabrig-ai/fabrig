@@ -60,6 +60,7 @@ fn change_context(config: &jig_domain_core::Config) -> jig_domain_tasks::RunCont
         phase: tasks::Phase::Active(tasks::Active::Due),
         revisions: tasks::Revisions { hold: 0, spec: 0, person: 0 },
         placed: None,
+        placed_person: None,
         waiting_for_room: None,
         due_reason: tasks::Why::Made,
         phase_since: skein_lib::Wall::EPOCH,

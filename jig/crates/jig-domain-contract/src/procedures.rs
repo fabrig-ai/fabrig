@@ -145,17 +145,36 @@ pub enum Budget {
 /// What the connector needs to make a task (jig/docs/design/domain/engine/peers.md, 5.1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SeedAsk {
-    Repair { project: u32 },
-    Procedure { project: u32 },
-    RepairOrProcedure { project: u32 },
-    Pool { project: u32, person: u64 },
+    Repair {
+        project: u32,
+    },
+    Procedure {
+        project: u32,
+    },
+    RepairOrProcedure {
+        project: u32,
+    },
+    /// A repair or procedure seed with the named live task's delegation.
+    Delegate {
+        project: u32,
+        owner: u64,
+    },
+    Pool {
+        project: u32,
+        person: u64,
+    },
 }
 
 /// What the engine asks of a procedure connector.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Notification: the seed or its refusal, in the same step; no answer.
-    Seeded { request: Token, seed: Option<Box<RepairSeed>> },
+    Seeded {
+        request: Token,
+        seed: Option<Box<RepairSeed>>,
+        /// The named owner's delegation for a `Delegate` ask, when the owner has one.
+        delegation: Option<Box<DelegationContext>>,
+    },
     /// Notification: a seed in the person's deployment pool, or its refusal; no answer.
     PersonSeeded { request: Token, seed: Option<Box<PersonSeed>> },
     /// Notification: start a procedure task with this context; no answer.

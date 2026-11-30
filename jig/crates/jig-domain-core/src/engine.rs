@@ -233,20 +233,24 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Que
         Event::Connector(connector, Up::Procedures(procedures::Up::Seed { request, ask })) => {
             use procedures::SeedAsk;
             let core = &mut engine.core;
-            let seed = match ask {
-                SeedAsk::Repair { project } => core.repair_seed(project),
-                SeedAsk::Procedure { project } => core.procedure_seed(project),
-                SeedAsk::RepairOrProcedure { project } => match core.repair_seed(project) {
-                    Some(seed) => Some(seed),
-                    None => core.procedure_seed(project),
-                },
-                SeedAsk::Pool { project, person } => core.pool_seed(project, person),
+            let (seed, delegation) = match ask {
+                SeedAsk::Repair { project } => (core.repair_seed(project), None),
+                SeedAsk::Procedure { project } => (core.procedure_seed(project), None),
+                SeedAsk::RepairOrProcedure { project } => (core.repair_or_procedure_seed(project), None),
+                SeedAsk::Delegate { project, owner } => {
+                    (core.repair_or_procedure_seed(project), core.tasks.delegation(owner))
+                }
+                SeedAsk::Pool { project, person } => (core.pool_seed(project, person), None),
             };
             let seed = match seed {
                 Some(seed) => Some(Box::new(seed)),
                 None => None,
             };
-            let ask = procedures::Ask::Seeded { request, seed };
+            let delegation = match delegation {
+                Some(delegation) => Some(Box::new(delegation)),
+                None => None,
+            };
+            let ask = procedures::Ask::Seeded { request, seed, delegation };
             out.push(Request::Ask(connector, jig_domain_contract::Ask::Procedures(ask)));
             return;
         }
