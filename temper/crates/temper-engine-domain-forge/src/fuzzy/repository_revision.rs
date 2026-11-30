@@ -23,6 +23,8 @@ const SEEDS: u64 = 24;
 const STEPS: u32 = 72;
 const CHANGED_CI: &[u8] = b"format = 1\n# changed\n";
 const ROOT: &[u8] = b".temper";
+const FORGEJO_WORKFLOWS: &[u8] = b".forgejo/workflows";
+const GITHUB_WORKFLOWS: &[u8] = b".github/workflows";
 
 type Delayed = (Token, usize, Read, Result<Answer, Error>);
 
@@ -34,6 +36,27 @@ enum Judgement {
 fn judgement(commit: Commit, history: &BTreeMap<Commit, &'static [u8]>) -> Judgement {
     let body = history[&commit];
     if body == BAD_CI { Judgement::Refused(commit) } else { Judgement::Good(commit, body) }
+}
+
+fn completed_by_file(
+    head: Commit,
+    path: &[u8],
+    answer: &Result<Answer, Error>,
+    history: &BTreeMap<Commit, &'static [u8]>,
+) -> Option<Judgement> {
+    match path {
+        CI_TOML if history[&head] == BAD_CI => Some(Judgement::Refused(head)),
+        ROOT | CI_TOML => None, // A parsed CI file still needs workflow evidence.
+        FORGEJO_WORKFLOWS => {
+            assert_eq!(*answer, Err(Error::Missing), "the fake has no Forgejo workflows");
+            None // The forge then tries GitHub's directory.
+        }
+        GITHUB_WORKFLOWS => {
+            assert_eq!(*answer, Err(Error::Missing), "the fake has no GitHub workflows");
+            Some(judgement(head, history))
+        }
+        other => panic!("unexpected observation path {other:?}"),
+    }
 }
 
 fn check_taken(old: Option<&RepositoryRevision>, new: &RepositoryRevision, expected: Judgement, seed: u64) {
@@ -108,20 +131,18 @@ fn fuzzy_each_repository_keeps_its_latest_taken_observation() {
                         row.observed = row.observed.checked_add(u64::from(STEPS)).unwrap();
                         w.event(Event::Restore { record: Stored::RepositoryRevision(row.clone()) });
                         w.answer(call, Err(Error::Forbidden));
-                    } else if choice == 5 && (path.as_ref() == ROOT || path.as_ref() == CI_TOML) {
+                    } else if choice == 5 {
                         take = Some(Judgement::Refused(*head));
                         w.answer(call, Err(Error::Forbidden));
                     } else {
-                        if path.as_ref() == CI_TOML {
-                            take = Some(judgement(*head, &history));
-                        }
+                        take = completed_by_file(*head, path, &answer, &history);
                         w.answer(call, answer);
                     }
                 } else {
                     w.answer(call, answer);
                 }
                 if let Some(expected) = take {
-                    assert_eq!(w.saved_repositories.len(), 1, "seed {seed}: a final answer saves once");
+                    assert_eq!(w.saved_repositories.len(), 1, "seed {seed}: a final answer to {read:?} saves once");
                     let row = w.saved_repositories.pop().unwrap();
                     assert_eq!(row.repository, REPOSITORIES[i], "seed {seed}");
                     check_taken(kept[i].as_ref(), &row, expected, seed);

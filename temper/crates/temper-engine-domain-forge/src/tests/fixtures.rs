@@ -371,6 +371,9 @@ pub fn connected() -> Connection {
 /// These repositories have no `.temper/`: asking the forge to list it returns Missing.
 pub fn settle_home_reads(d: &mut Domain, clock: &Env<Limits>, tip: skein_forge::api::Commit) {
     use skein_forge::api::{Answer, Error, Op, Read};
+    if d.repository_revisions.has_pending_read() && d.connection(REPO.forge) == Connection::NotConnected {
+        connection_at(d, clock, connected());
+    }
     while d.temper_revisions.has_pending_read() || d.repository_revisions.has_pending_read() {
         let home_read = d.temper_revisions.has_pending_read();
         let mut out = Queue::uncapped();
@@ -410,7 +413,7 @@ pub fn settle_home_reads(d: &mut Domain, clock: &Env<Limits>, tip: skein_forge::
                     if row.home == repository && !row.method && row.refused.is_none()));
             } else {
                 assert!(matches!(answered.pop(), Some(Request::Save { record: Stored::RepositoryRevision(row), .. })
-                    if row.repository == repository && row.ci().is_none() && row.refused.is_none()));
+                    if row.repository == repository && row.number > 0 && row.ci().is_none() && row.refused.is_none()));
             }
         }
         assert!(answered.is_empty(), "ordinary revision read has no other effects: {answered:?}");

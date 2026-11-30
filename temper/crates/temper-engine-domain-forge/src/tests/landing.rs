@@ -1152,6 +1152,9 @@ fn a_startup_landing_read_without_a_number_does_not_hold_another_write() {
 #[test]
 fn a_merge_waiting_on_authority_retries_without_spending_a_send() {
     let mut d = turn_fixture();
+    fixtures::connect(&mut d);
+    fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
+    assert!(d.repository_revision(REPO).is_some(), "the non-home repository was read at start");
     let start = 91_u64;
     let end = start + u64::from(env().limits.client.write_attempts) + 1;
     for entry in start..end {

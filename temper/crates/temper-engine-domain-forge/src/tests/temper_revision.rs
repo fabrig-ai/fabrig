@@ -73,6 +73,7 @@ impl World {
             corrections: Vec::new(),
         };
         world.add_repository(REPO, branch, files);
+        world.connect();
         world
     }
 
@@ -137,6 +138,10 @@ impl World {
         self.restart_repository_rows(restored);
     }
 
+    fn connect(&mut self) {
+        self.event(Event::Connection { forge: REPO.forge, state: fixtures::connected() });
+    }
+
     pub(crate) fn restart_repository_rows(&mut self, restored: Vec<Stored>) {
         self.calls.clear();
         self.d = domain_with_limits(&self.env.limits);
@@ -146,6 +151,7 @@ impl World {
         }
         self.event(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         self.event(Event::CatchUp);
+        self.connect();
     }
 
     pub(crate) fn restore_home(&mut self) {

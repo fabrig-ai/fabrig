@@ -5,7 +5,9 @@ use skein_forge::api::{Answer, Change, Commit, Error, Hint, Read, Repository};
 use skein_lib::{Env, List, Map, Queue, Time, Token, bytes, earliest, len_u64};
 use temper_protocol_temper_dir::{CI_TOML, Reading};
 
-use crate::{Domain, DotTemperFile, Key, Limits, RepositoryRevision, Request, Stored, effect_words, temper_revision};
+use crate::{
+    Connection, Domain, DotTemperFile, Key, Limits, RepositoryRevision, Request, Stored, effect_words, temper_revision,
+};
 
 #[derive(Hash, Debug)]
 pub(crate) struct State {
@@ -177,7 +179,12 @@ fn next(d: &Domain) -> Option<Repository> {
         return None;
     }
     for (repository, read) in &d.repository_revisions.pending {
-        if !read.in_flight {
+        // Keep the observation queued, without using a call or retry timer
+        // while the forge has yet to connect. Other repositories can proceed.
+        if !read.in_flight
+            && !d.forge_ended(repository.forge)
+            && let Some((Connection::Connected { .. }, _)) = d.connections.get(&repository.forge)
+        {
             return Some(*repository);
         }
     }
