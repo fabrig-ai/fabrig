@@ -239,9 +239,9 @@ lowers its line in the same change; another branch that only removes catches nev
 - **A file that moves** takes its lines with it, in the same change: its old path's lines go and
   its new path's come, at the same counts. That is the one line added by hand; any other raise
   breaks the rule this count holds.
-- **The gate runs it** beside `lints.py` (`.config/gate/README.md`, 8), and `fabrig-boundary` runs
-  it and `test_panics.py` in its focused tests, so that both run on every change
-  (`.config/gate/always.txt`).
+- **The gate runs it** beside `lints.py` (`.config/gate/README.md`, 8), and the repository step
+  runs it and `test_panics.py`, so that both run on every change
+  (`tools/repository-step/design.md`, 5).
 - **Beside clippy's ban:** `disallowed-methods` lists `catch_unwind` and `resume_unwind` in every
   `clippy.toml` the gate's clippy reads (section 4), and the count alone refuses `#[should_panic]`,
   which no lint can ban (`temper/docs/design/draft/archive/panics.md`, 7).
