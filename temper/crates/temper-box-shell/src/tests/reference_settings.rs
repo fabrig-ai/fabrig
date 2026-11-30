@@ -1,11 +1,11 @@
 //! The reference's settings file (temper/docs/design/protocol/configuration/reference.md).
-use super::stock_counts;
 use jig_client_protocol_wire::Record as _;
 use settings_form::view::{
     CharterDocument, Setting, SettingEdit, SettingItem, SettingNumber, SettingValue, Symbol, TaskContractDocument,
     TemplateExecutor,
 };
 use skein_lib::{Duration, List, bytes};
+
 use temper_reference_settings as reference;
 
 const COORDINATOR: u32 = 5;
@@ -380,7 +380,7 @@ fn check_reference_delegation(mut engine: jig_protocol_config::Engine) {
     let config = jig_protocol_config::core(&engine, [0; 16], 1);
     let limits = &engine.limits.core;
     // The stock leaves one executor place for a deployment charter.
-    let (_, executors) = stock_counts::stock_counts();
+    let (_, executors) = temper_service::stock::counts();
     assert!(u64::from(limits.tasks.executor_kinds) > executors);
     assert!(u64::from(limits.authority.executors) > executors);
     let current = settings::Current::new(config.defaults, limits, &[]);
@@ -515,7 +515,7 @@ fn the_stock_settings_document_decodes_in_every_client() {
     use jig_domain_core::{reads, settings};
     let engine = reference_engine(false);
     let stock = temper_service::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
-    let (_, executors) = stock_counts::stock_counts();
+    let (_, executors) = temper_service::stock::counts();
     assert_eq!(skein_lib::len_u64(stock.rules.ceiling.delegation.kinds.len()), executors);
     let source = reads::SettingDocument {
         project: None,

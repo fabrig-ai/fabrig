@@ -9,9 +9,9 @@ if [ "$#" -ne 1 ]; then
 fi
 ${TEMPER_TEST_WRAPPER:+"$TEMPER_TEST_WRAPPER"} env TEMPER_INTERNAL_BUNDLE=none NEXTEST_DOUBLE_SPAWN=0 cargo run -p temper-twin -- \
   --data "$1" \
-  --base temper/tests/real-loop/tests/fixtures/b0/llm-base.json \
-  --out temper/tests/real-loop/tests/fixtures/b0/llm.json \
-  --takes temper/tests/real-loop/tests/fixtures/b0/takes.json \
+  --base temper/testing/temper-recordings/b0/llm-base.json \
+  --out temper/testing/temper-recordings/b0/llm.json \
+  --takes temper/testing/temper-recordings/b0/takes.json \
   --cue '1=## Replying' \
   --cue '2=You are a goal: the work your person asked for' \
   --cue '3=You are an advisor: you read what your brief asks and report what you found; you change nothing and ask no one.' \
@@ -22,8 +22,8 @@ ${TEMPER_TEST_WRAPPER:+"$TEMPER_TEST_WRAPPER"} env TEMPER_INTERNAL_BUNDLE=none N
 python3 -I -B - <<'PY'
 import json
 from pathlib import Path
-fixture = Path('temper/tests/real-loop/tests/fixtures/b0/llm.json')
-setup = Path('temper/docs/development/qa/setups/b0-plan/scripts.json')
+fixture = Path('temper/testing/temper-recordings/b0/llm.json')
+setup = Path('temper/crates/temper-qa-tool/setups/b0-plan/scripts.json')
 document = json.loads(fixture.read_text())
 setup.write_text(json.dumps({name: document[name] for name in ('cued', 'asked')},
                             ensure_ascii=False, separators=(',', ':')) + '\n')

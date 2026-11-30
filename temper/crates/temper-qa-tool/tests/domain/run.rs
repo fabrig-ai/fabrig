@@ -187,7 +187,7 @@ fn triage_is_serial_and_its_brief_and_environment_are_the_merges_inputs() {
         ("temper/docs/design/draft/x.md", b"# Promise\n".as_slice()),
         ("temper/docs/design/draft/other.md", b"# Other\n".as_slice()),
         (
-            "temper/docs/development/qa/setups/project/README.md",
+            "temper/crates/temper-qa-tool/setups/project/README.md",
             b"# Project\n\nA project ready for work.\nTwo lines.\n\nLater paragraph.".as_slice(),
         ),
     ] {
@@ -766,7 +766,7 @@ fn requests_write_the_document_recipes_message_and_goal_then_record_stdout_goal(
     script_request(&world, &mut run, "file", &[], move |tree, directory, files| {
         assert_eq!(directory, expected);
         record_received_request(tree, files, &home)?;
-        let recipe = Path::new("tree/temper/docs/development/qa/setups/recipe");
+        let recipe = Path::new("tree/temper/crates/temper-qa-tool/setups/recipe");
         assert_eq!(tree.read_to_string(&recipe.join("README.md"))?, "# Recipe\n\nThe whole recipe.\n");
         assert_eq!(tree.read(&recipe.join("nested/bytes"))?, [0, 1, 255, 10]);
         Ok(output(0, b"progress\ngoal 41\n\n \n", b"goal 99\n"))
@@ -791,7 +791,7 @@ fn requests_write_the_document_recipes_message_and_goal_then_record_stdout_goal(
             "Page: work".into(),
             "Area: product".into(),
             "goal 11: a landing".into(),
-            "Setup: temper/docs/development/qa/setups/recipe/".into(),
+            "Setup: temper/crates/temper-qa-tool/setups/recipe/".into(),
             format!("```text\nweb open work\nweb press button Start{index}\n```"),
             format!("Expected: goal {index} starts"),
             "Seen: no goal".into(),
@@ -808,12 +808,12 @@ fn requests_write_the_document_recipes_message_and_goal_then_record_stdout_goal(
             previous = at;
         }
     }
-    assert!(document.ends_with("## Recipes\n\n- temper/docs/development/qa/setups/recipe/\n"));
+    assert!(document.ends_with("## Recipes\n\n- temper/crates/temper-qa-tool/setups/recipe/\n"));
     assert_eq!(
         world.files().read_to_string(&world.home.directory.join("received").join(path)).expect("command saw files"),
         document
     );
-    let setup = directory.join("tree/temper/docs/development/qa/setups/recipe");
+    let setup = directory.join("tree/temper/crates/temper-qa-tool/setups/recipe");
     assert_eq!(
         world.files().read_to_string(&setup.join("README.md")).expect("whole recipe"),
         "# Recipe\n\nThe whole recipe.\n"
@@ -865,7 +865,7 @@ fn recipes_alone_are_filed_without_a_document_or_goal_and_replace_stale_files() 
         assert!(!tree.exists("tree/stale"));
         assert!(!tree.exists("tree/temper/docs/development/qa/requests"));
         assert_eq!(
-            tree.read(Path::new("tree/temper/docs/development/qa/setups/recipe/nested/bytes"))?,
+            tree.read(Path::new("tree/temper/crates/temper-qa-tool/setups/recipe/nested/bytes"))?,
             [0, 1, 255, 10]
         );
         tree.copy(Path::new("message"), &home.join("received-message"))?;
@@ -877,7 +877,7 @@ fn recipes_alone_are_filed_without_a_document_or_goal_and_replace_stale_files() 
     assert!(!world.files().exists(directory.join("goal")));
     assert!(!world.files().exists(directory.join("tree/temper/docs/development/qa/requests")));
     assert_eq!(
-        world.files().kind(directory.join("tree/temper/docs/development/qa/setups/recipe/nested/bytes")),
+        world.files().kind(directory.join("tree/temper/crates/temper-qa-tool/setups/recipe/nested/bytes")),
         Some(PathKind::File)
     );
     assert_eq!(
@@ -1272,7 +1272,7 @@ fn triage_catalogue(ctl_only: bool) -> (World, Loop) {
         ("missing-parent", "recipe 1\nafter absent\ncheck\nctl task list\n"),
         ("cycle", "recipe 1\nafter cycle\ncheck\nctl task list\n"),
     ] {
-        let directory = format!("temper/docs/development/qa/setups/{name}");
+        let directory = format!("temper/crates/temper-qa-tool/setups/{name}");
         run.git.file_at(2, &format!("{directory}/recipe"), recipe.as_bytes());
         run.git.file_at(2, &format!("{directory}/README.md"), format!("# Setup\n\nThe {name} state.\n").as_bytes());
     }
@@ -1324,7 +1324,7 @@ fn ctl_only_triage_lists_its_surfaces_and_walkable_chains() {
         brief.split("## Setups\n\n").nth(1).expect("setups").split("\n## Queued cases").next().expect("section");
     assert_eq!(
         setups,
-        "- fresh (box): a fresh box at its welcome with nothing set up\n- ctl-chain (box): The ctl-chain state. (temper/docs/development/qa/setups/ctl-chain/README.md)\n- ctl-root (box): The ctl-root state. (temper/docs/development/qa/setups/ctl-root/README.md)\n"
+        "- fresh (box): a fresh box at its welcome with nothing set up\n- ctl-chain (box): The ctl-chain state. (temper/crates/temper-qa-tool/setups/ctl-chain/README.md)\n- ctl-root (box): The ctl-root state. (temper/crates/temper-qa-tool/setups/ctl-root/README.md)\n"
     );
     assert!(brief.contains("\"surface\":\"ctl\""));
     assert!(brief.contains(r#"Quoted bytes take printable ASCII alone; write other bytes as `\xHH`, with `\"` and `\\` for quote and backslash."#));
@@ -1412,7 +1412,7 @@ fn ctl_triage_takes_eight_parents_and_leaves_out_nine() {
     for index in 0..=QUALIFYING_CHAIN {
         let parent = index.checked_sub(1).map_or(String::new(), |parent| format!("after chain-{parent}\n"));
         let recipe = format!("recipe 1\n{parent}check\nctl task list\n");
-        run.git.file_at(2, &format!("temper/docs/development/qa/setups/chain-{index}/recipe"), recipe.as_bytes());
+        run.git.file_at(2, &format!("temper/crates/temper-qa-tool/setups/chain-{index}/recipe"), recipe.as_bytes());
     }
     run.tick();
     assert_eq!(
@@ -1485,7 +1485,7 @@ fn triage_offers_only_the_configured_places_kinds() {
         let mut run = world.start(baseline(), &[Agent::Never]);
         run.tick();
         land(&mut run, 2, 7);
-        let setups = "temper/docs/development/qa/setups";
+        let setups = "temper/crates/temper-qa-tool/setups";
         let file = temper_config_shell::FILE;
         for name in ["ctl-hello", "turn-landing"] {
             run.git.file_at(2, &format!("{setups}/{name}/recipe"), b"recipe 1\ncheck\nctl task list\n");
@@ -1531,7 +1531,7 @@ fn triage_catalogue_follows_roots_at_merge_and_records_deployments_in_every_conf
         let mut run = world.start(baseline(), &[Agent::Never]);
         run.tick();
         land(&mut run, 2, 7);
-        let setups = "temper/docs/development/qa/setups";
+        let setups = "temper/crates/temper-qa-tool/setups";
         let file = temper_config_shell::FILE;
         for (name, recipe) in [
             ("root", "recipe 1\ncheck\nctl task list\n"),

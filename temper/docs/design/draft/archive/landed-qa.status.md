@@ -20,7 +20,7 @@ drive session held open), `../../testing/qa/passes.md` (a pass's start,
 session, end, resume and report) and `../../testing/qa/findings.md`
 (findings, their request and its goal), with the ledger's passes,
 findings and case outcomes (`../../testing/qa/ledger.md`, 2.7 to 2.9 and 4.8 to 4.16
-) and the first recipes in `../../development/qa/setups/`.
+) and the first recipes in `temper/crates/temper-qa-tool/setups/`.
 
 Milestone Q4, the TUI and deeper states, is designed in
 `../../testing/qa/setups.md` (the setups' catalogue: the TUI's recipe and

@@ -23,7 +23,7 @@ Draft, 2026-11-29, from a session with the user that day, going through `.config
 
 ### 3.1 A check of the repository's content joins the repository step
 
-A test whose input is a whole tree, or the whole repository, can't be selected by package: nothing depends on a checker. jig-boundary's crate-graph, kit, vocabulary, client-name and attribute rules over all of `jig/`; fabrig-boundary's rules over the repository; the decoder sweep inventory in hearth-render-world, which walks every hearth world's fuzzy sweeps and every `hearth-protocol-*` crate; the journeys tool's check of the committed journeys under `temper/docs/design/client/{web,tui}/journeys` and of QA's setups under `temper/docs/development/qa/setups`, with the setups design document's recipe block. Each keeps its rules in its package, tested on fixtures there, and checking the real repository runs in the repository step (section 4).
+A test whose input is a whole tree, or the whole repository, can't be selected by package: nothing depends on a checker. jig-boundary's crate-graph, kit, vocabulary, client-name and attribute rules over all of `jig/`; fabrig-boundary's rules over the repository; the decoder sweep inventory in hearth-render-world, which walks every hearth world's fuzzy sweeps and every `hearth-protocol-*` crate; the journeys tool's check of the committed journeys under `temper/docs/design/client/{web,tui}/journeys` and of QA's setups under `temper/crates/temper-qa-tool/setups`, with the setups design document's recipe block. Each keeps its rules in its package, tested on fixtures there, and checking the real repository runs in the repository step (section 4).
 
 ### 3.2 A file a crate compiles in or tests lives in the crate
 

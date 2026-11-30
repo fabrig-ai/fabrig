@@ -477,7 +477,7 @@
   (`live-tier.md`).
 - **The cluster,** its own tests (../protocol/cluster.md, 6), on
   temper's fakes as processes, never on Forgejo:
-  `bin/temper-box/tests/fixtures/cluster/`, the process tier's cluster
+  `testing/temper-box-kit/fixtures/cluster/`, the process tier's cluster
   fixture (../protocol/cluster.md, 5), read by
   `testing/temper-box-kit/src/cluster.rs`, which starts the fake forge,
   the fake LLM, the engine alone and two workers alone as processes,
@@ -533,8 +533,8 @@
     the sitting's fake half as `scripts/proof-live-github-managed.sh fake`
     sets it up. That is the fake GitHub with the sitting's accounts and
     its two repositories, the sitting's relay in its fake mode, and the
-    engine alone on `tests/fixtures/github/engine.json`. Ready, the web
-    client's domain, view and transport run natively, signs in by the
+    engine alone on `testing/temper-box-kit/fixtures/github/engine/temper.toml`.
+    Ready, the web client's domain, view and transport run natively, signs in by the
     printed link. Connect makes the App by its manifest and installs it
     on the one repository, and Ready adopts that repository. The
     sitting's driver runs the same test as its client, naming its mode

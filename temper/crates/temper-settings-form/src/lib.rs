@@ -11,6 +11,8 @@ mod generated {
 }
 
 mod classes;
+#[cfg(test)]
+mod drift;
 pub mod fields;
 pub mod file;
 #[cfg(test)]

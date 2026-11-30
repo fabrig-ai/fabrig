@@ -167,9 +167,18 @@ them, and no format moves.
 
 ## 7. One catalogue
 
-- **One directory,** `temper/docs/development/qa/setups/`, holds every
+- **One directory,** `temper/crates/temper-qa-tool/setups/`, holds every
   setup of either kind, its kind its chain's root's
   (`../../client/recipe.md`, 2); `setups.md` lists each with its kind.
+  temper-qa-tool owns it: the tests that run a setup's files take them
+  through its export, never by a path into it
+  (`../../draft/own-files.md`, 2).
+- **Read at a commit:** wherever temper-qa reads the setups at a
+  commit, through the git face, it reads that directory. A commit that
+  has none, one from before the setups moved there, is read at
+  `temper/docs/development/qa/setups/`, their earlier place. That second
+  place goes from the code once no kept build predates the move
+  (`builds.md`).
 - **Each box setup weighed** (`../../draft/archive/landed-qa.md`, 13): every
   box setup stays the box's, for QA of the box itself, and the one that
   needs nothing of a box, `ctl-hello`, is reached at a deployment's

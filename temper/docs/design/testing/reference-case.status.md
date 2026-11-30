@@ -4,8 +4,7 @@
 
 - **Not yet:**  the remaining GitHub real-loop stories remain `real-loop.status.md` (Not yet).
   the twins' documents among `temper-playground`'s stories: B0's and
-  B1's are still the real loop's own fixtures
-  (`tests/real-loop/tests/fixtures/b0`, `b1`).  B2's twin
+  B1's live in `temper/testing/temper-recordings/` (`b0/` and `b1/`).  B2's twin
   (`../../development/acceptance.md`, section 8).   the playground/reset and restarted-GitHub stories remain `../protocol/setup/testing.status.md`, 4.
    the Forgejo web-connect and host proofs remain `process-tier.status.md` (Not yet, the whole document).
    the later live ladder rungs remain `live-tier.status.md` (Not yet).

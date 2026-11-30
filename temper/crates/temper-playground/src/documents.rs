@@ -1,6 +1,4 @@
 //! Deployment values (temper/docs/design/playground.md, 3).
-#[path = "../../../testing/stock_counts.rs"]
-mod stock_counts;
 use temper_service::stock;
 
 pub mod configuration;
@@ -202,7 +200,7 @@ pub fn world_document_with(edit: impl FnOnce(&mut Configuration)) -> Configurati
         value["engine"].as_object_mut().expect("engine").remove(member);
     }
     edit(&mut value);
-    let (charters, _) = stock_counts::stock_counts();
+    let (charters, _) = stock::counts();
     value.jig_over_all([("people.amendment_bytes", stock_chat_payload())]);
     let figures = [
         ("tasks.hold_bytes", 256),
@@ -248,7 +246,7 @@ fn stock_chat_payload() -> u64 {
 /// The chat stories' policy: seed projects on the world's policy 2, delegation depth 4, and the
 /// chat limits.
 pub fn chat_policy(value: &mut Configuration) {
-    let (_, executors) = stock_counts::stock_counts();
+    let (_, executors) = stock::counts();
     let executors = u32::try_from(executors).expect("stock executor count");
     for project in value["world_settings"]["policies"].as_array_mut().expect("world policies") {
         project["policy"]["ceiling"]["delegation"]["depth"] = 4.into();

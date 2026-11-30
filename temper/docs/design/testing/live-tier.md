@@ -40,7 +40,7 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   Claude Code renews its own login; temper never reads it, and the run
   needs nobody. Its runs are on smith's program backend (../protocol/llm.md,
   section 2).
-- **ChatGPT, signed in as the run starts.** `scripts/proof-live.sh`
+- **ChatGPT, signed in as the run starts.** `bin/temper-box/proof-live.sh`
   runs `temper ctl DIRECTORY account connect 1 --key live-sign-in`,
   prints its address, and runs `account list --until settled`, within the
   sign-in's deadline, while the developer approves it in a browser on
@@ -76,7 +76,7 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   for it (jig's `domain/authority-checks.md`, 1.3).
 - **The owned-forge landing story,**
   `a_person_asks_chatgpt_to_land_a_change_on_the_owned_forge`, run by
-  `scripts/proof-live.sh forge-land`: a fresh ChatGPT sign-in, init's
+  `bin/temper-box/proof-live.sh forge-land`: a fresh ChatGPT sign-in, init's
   shipped charters and real Responses on `gpt-6-luna`; the chat chooses
   `change`, a tagged README line lands on work/hello with CI green: its
   final nonempty line matches exactly, skipping only zero-length lines.
@@ -147,7 +147,7 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
     story's. A pass copies nothing.
 - **The owned-forge landing story on Claude Code,**
   `a_person_asks_claude_code_to_land_a_change_on_the_owned_forge`, run
-  by `scripts/proof-live.sh forge-land-claude`: the same story, every
+  by `bin/temper-box/proof-live.sh forge-land-claude`: the same story, every
   role on Claude Code on `claude-haiku-5-5` at `low` effort, on a held login used in place
   (../protocol/credentials-llm-accounts.md, 1). The stock catalogue has no Haiku, so
   a fresh sitting takes it by name, as a person adds a Claude
@@ -174,7 +174,7 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   Its store is `forge-land-claude` under `TEMPER_TEST_LIVE_STORE`.
 - **The owned-forge landing story on an Anthropic key,**
   `a_person_asks_claude_on_an_api_key_to_land_a_change_on_the_owned_forge`,
-  run by `scripts/proof-live.sh forge-land-claude-key`: the ChatGPT
+  run by `bin/temper-box/proof-live.sh forge-land-claude-key`: the ChatGPT
   story's sitting, restart, referee, bounds and evidence, on a person's
   Anthropic API key through smith's direct backend
   (`../draft/claude-api.md`, sections 4 and 6), every role on
@@ -377,7 +377,7 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
     finish, a panic of our own code or a signal having ended the test
     first, the script, once the test process has ended (on a signal it
     stops the runner with TERM and reaps it first, as
-    `scripts/proof-live.sh` does), deletes the
+    `bin/temper-box/proof-live.sh` does), deletes the
     branches and closes the pulls with the cleanup token it mints from
     the App's key and revokes afterwards (`../draft/archive/github.md`, 17),
     within what is left of the 400. The installation tokens the relay
@@ -406,12 +406,12 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   acceptance story (`../../development/acceptance.md`) passes on real
   backends (`../draft/v0.1.0.md`, 3): the acceptance story's steps as a
   test in `bin/temper-box/tests/live.rs`, run by
-  `scripts/proof-live.sh RUNG`, `rung-a` to `rung-b2`. Its driver, the
+  `bin/temper-box/proof-live.sh RUNG`, `rung-a` to `rung-b2`. Its driver, the
   same code, first walks the whole story offline on the rung's twin
   (`real-loop.md`). B0's offline proof needs no person: its walk on
   the twin, its setup checked at the account's import, is the process tier's (`process-tier.md`, *Two drivers' offline proofs*),
   and its live configuration's admission is `suite`'s (`startup.rs`).
-  `scripts/proof-live.sh rung-b0-offline` runs it before the
+  `bin/temper-box/proof-live.sh rung-b0-offline` runs it before the
   live story, under profile `process-temper`, whose default filter
   selects it; it admits no live account. A driver's own fault is met there, never
   by spending a held login.
@@ -452,13 +452,13 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   Automatic live runs take the cheapest models, as the user requires:
   `claude-haiku-5-5` for both. ChatGPT and Codex logins stay off automated
   tests (the user, 2026-11-12): the ChatGPT landing story is the owner's,
-  through `scripts/proof-live.sh forge-land` alone.
+  through `bin/temper-box/proof-live.sh forge-land` alone.
   - **One invocation, a store per story:** the runner sets one fresh
     `TEMPER_TEST_LIVE_STORE`; each story takes its own store beneath it, named by the
     script's argument for it, `forge-land-claude-key` and `forge-land-claude`, so
     neither reuses the other's deployment. Each store keeps the story's rules: fresh
     when absent or empty, kept when it holds a deployment.
-  - **The runner's part,** as `scripts/proof-live.sh`'s: a private `TMPDIR`; after
+  - **The runner's part,** as `bin/temper-box/proof-live.sh`'s: a private `TMPDIR`; after
     the invocation, whatever its end, the login checked by `stat` alone, and any
     process left under the stores stopped.
   - **What the stories need of the runner,** and nothing else:
@@ -480,7 +480,7 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   own act (above); this return is for whatever ends a sitting first, a
   panic, an abort, a failed return or a signal. Nothing in the test
   process catches a panic for it, and a panic in a sitting ends the
-  test. `scripts/proof-live.sh`'s exit trap, on every ending, a build's
+  test. `bin/temper-box/proof-live.sh`'s exit trap, on every ending, a build's
   failure among them, in this order, by `stat` alone, the record never
   read:
   - **The test process ends first.** On a signal, the launcher stops the
@@ -525,20 +525,20 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   person alone: each needs a person's account, key or sign-in, or
   github.com.
   - `live.rs`'s `a_real_model_answers_a_chat_and_pushes_a_small_change`: a
-    person's fresh ChatGPT sign-in (`scripts/proof-live.sh`). Its story, a real
+    person's fresh ChatGPT sign-in (`bin/temper-box/proof-live.sh`). Its story, a real
     model's chat and pushed change, runs unattended in the landing pair, which
     carries it on to a landing and a restart; a held login for it as well
     would spend a real model's run on no check the pair lacks.
   - `rung_b0_a_person_agrees_a_plan_before_the_change_lands`: a held ChatGPT
-    account, on the rung's own model, sol at high (`scripts/proof-live.sh
+    account, on the rung's own model, sol at high (`bin/temper-box/proof-live.sh
     rung-b0`). Its bounds are that model's passing walk, so the cheapest
     model would prove another walk.
   - The landing pair: an Anthropic API key and a held Claude Code login,
     the after-landing tier's inputs (above). The owner also runs each alone,
-    through `scripts/proof-live.sh forge-land-claude-key` and
+    through `bin/temper-box/proof-live.sh forge-land-claude-key` and
     `forge-land-claude`.
   - The ChatGPT landing story: a held ChatGPT account, or a person's sign-in,
-    through `scripts/proof-live.sh forge-land` alone, never in the tier.
+    through `bin/temper-box/proof-live.sh forge-land` alone, never in the tier.
   - `live_github.rs`'s `a_chat_lands_a_change_on_github_com_through_a_restart`:
     github.com, on the probe App's fixtures the owner holds
     (`scripts/proof-live-github.sh`).
@@ -549,6 +549,6 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
 - **Harness step checks run once,** in `suite` (`tests/suite/support_tests.rs`): no
   live or process test repeats a focused one.
 - **Outside the suites:** nextest profile `live-temper`, whose default filter is the
-  landing pair above, run after every landing; `scripts/proof-live.sh` and
+  landing pair above, run after every landing; `bin/temper-box/proof-live.sh` and
   `scripts/proof-live-github.sh` select their own story over it
   (`--ignore-default-filter` and their own filter), one at a time. Never at the gate.

@@ -8,6 +8,11 @@ pub use takes::{Place, ValueTake, read_takes};
 
 pub use cli::{TABLE, main};
 
+#[doc(hidden)]
+pub mod testing {
+    pub const REVIEWER_TASK: &[u8] = include_bytes!("../tests/fixtures/0000000000000005");
+}
+
 use std::path::PathBuf;
 
 #[derive(Debug)]

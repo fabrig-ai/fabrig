@@ -152,7 +152,7 @@ The two suites are the strategy's (skein/docs/foundation/testing-strategy.md, se
 - **Outside both suites:** the process tier's binary `process` and the
   live tier's binary `live`, which both suites' filters leave out, run
   under the nextest profiles `process-temper` and `live-temper`, the
-  live one after every landing and by `scripts/proof-live.sh` (`live-tier.md`). The
+  live one after every landing and by `bin/temper-box/proof-live.sh` (`live-tier.md`). The
   gate never runs them.
 
 A fuzzy test lives in its world's crate, beside the focused ones, and

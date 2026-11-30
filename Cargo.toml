@@ -335,6 +335,7 @@ members = [
     "temper/testing/temper-github-app",
     "temper/testing/temper-process-guard",
     "temper/testing/temper-box-kit",
+    "temper/testing/temper-recordings",
     "temper/testing/temper-fixtures",
     "temper/testing/temper-faults",
     "temper/testing/temper-workload",
@@ -755,6 +756,7 @@ temper-test-env = { path = "temper/testing/temper-test-env" }
 temper-deployment-fixtures = { path = "temper/testing/temper-deployment-fixtures" }
 temper-box-kit = { path = "temper/testing/temper-box-kit" }
 temper-process-guard = { path = "temper/testing/temper-process-guard" }
+temper-recordings = { path = "temper/testing/temper-recordings" }
 temper-limits-fixtures = { path = "temper/testing/temper-limits-fixtures" }
 temper-reference-settings = { path = "temper/testing/temper-reference-settings" }
 jig-protocol-config-fixtures = { path = "jig/testing/jig-protocol-config-fixtures" }

@@ -1,10 +1,3 @@
 # Reads outside package directories (tools/repository-step/design.md, 4).
 # Lower a count when the reads fall; remove its line at zero.
-temper-box 2
-temper-box-kit 1
 temper-client-bundle 1
-temper-codecs-world 13
-temper-engine-domain-world 5
-temper-one-process-world 1
-temper-system-world 7
-temper-twin 1

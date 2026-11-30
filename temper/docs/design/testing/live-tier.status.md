@@ -6,7 +6,7 @@
 - **Not yet:**  the remaining GitHub real-loop stories remain `real-loop.status.md` (Not yet).
   the twins' playground documents remain `reference-case.status.md` (Not yet, the whole document).   the playground/reset and restarted-GitHub stories remain `../protocol/setup/testing.status.md`, 4.
    the Forgejo web-connect and host proofs remain `process-tier.status.md` (Not yet, the whole document).
-  the whole document: the ladder's live stories but B0's: `scripts/proof-live.sh` takes
+  the whole document: the ladder's live stories but B0's: `bin/temper-box/proof-live.sh` takes
   `rung-b0` alone, on ChatGPT with an owned Forgejo, and
   `bin/temper-box/tests/live.rs` holds no other rung.
   the whole document: neither GitHub proof has shown it holds on `fabrig-ai` alone:
@@ -37,7 +37,7 @@
   with its owned Forgejo, answers it within its 240 s is unknown.
    the fake shell subset remains `fakes.status.md`, 3.  the remaining settings-kind stories remain `checks.status.md`, 4.  the remaining client-page stories remain `checks.status.md`, 4.
 - **Departs:**  the extra template-work golden row remains `checks-stage-one.status.md`, 1.1.
-  the whole document: `scripts/proof-live.sh`'s `TEMPER_TEST_LIVE_STORE` and
+  the whole document: `bin/temper-box/proof-live.sh`'s `TEMPER_TEST_LIVE_STORE` and
   `TEMPER_TEST_LIVE_KEEP`, `proof-live-github.sh`'s fixtures and
   `proof-live-github-managed.sh`'s target and evidence default under
   `$HOME/src/rust/tmp/`, a scratch layout of whoever runs fabrig's

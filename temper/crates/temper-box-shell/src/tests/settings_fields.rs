@@ -6,8 +6,6 @@ use settings_form::{
 };
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 
-use super::stock_counts;
-
 #[test]
 fn the_page_leaves_room_for_more_fields() {
     let page = fields::page(&temper_client_tools::limits::form());
@@ -260,7 +258,7 @@ fn walk(shape: Shape, value: Json) {
 #[test]
 fn every_member_ctl_prints_for_the_stock_is_a_field() {
     // The fixture has one model, the stock charters, seven templates, one policy and the rules.
-    let (charters, _) = stock_counts::stock_counts();
+    let (charters, _) = temper_service::stock::counts();
     let llm = llm();
     let models = models(&llm);
     let stock =

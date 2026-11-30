@@ -33,6 +33,9 @@ temper-engine-domain-forge-issues = { path = "../temper-engine-domain-forge-issu
 temper-engine-domain-forge-landing = { path = "../temper-engine-domain-forge-landing" }
 
 [dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
+temper-test-env.workspace = true
 skein-fake-forge-domain.workspace = true
 jig-tasks-kit.workspace = true
 temper-engine-domain-trials.workspace = true

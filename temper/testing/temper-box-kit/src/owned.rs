@@ -1000,8 +1000,8 @@ fn bounded_template_profile(directory: &Path, room: Option<&[u8]>) -> Bounded {
     clippy::too_many_lines,
     reason = "the profile fixture reads its separate provider inputs beside the existing engine and worker inputs"
 )]
-pub fn deployment_profile(directory: &Path, relative: &str) -> Bounded {
-    let source = skein_scratch::paths::tree().join(relative);
+pub fn deployment_profile(directory: &Path, source: &Path) -> Bounded {
+    let label = source.display();
     let render = |path: &Path| {
         let text = fs::read_to_string(path).expect("profile source");
         let text = text.replace("{{", "{").replace("}}", "}");
@@ -1042,7 +1042,7 @@ pub fn deployment_profile(directory: &Path, relative: &str) -> Bounded {
     } else {
         source.parent().expect("profile family")
     };
-    let value = render(&source);
+    let value = render(source);
     let mut engine = if value.get("engine").is_some() {
         value.clone()
     } else {
@@ -1068,7 +1068,7 @@ pub fn deployment_profile(directory: &Path, relative: &str) -> Bounded {
         let named =
             temper_service::startup::named_with(&document, &jig_protocol_config::Directories::working(), &given)
                 .unwrap_or_else(|why| {
-                    panic!("{relative}: {}", String::from_utf8_lossy(&temper_service::startup::lines(&why)))
+                    panic!("{label}: {}", String::from_utf8_lossy(&temper_service::startup::lines(&why)))
                 });
         let setup = checked_setup(&document, &named);
         let mut forges = skein_lib::List::with_capacity(u32::try_from(named.forges.len()).expect("forges"));
@@ -1087,7 +1087,7 @@ pub fn deployment_profile(directory: &Path, relative: &str) -> Bounded {
         let part =
             temper_service::startup::worker_part(&document, &jig_protocol_config::Directories::working(), None, &[])
                 .unwrap_or_else(|why| {
-                    panic!("{relative}: {}", String::from_utf8_lossy(&temper_service::startup::lines(&why)))
+                    panic!("{label}: {}", String::from_utf8_lossy(&temper_service::startup::lines(&why)))
                 });
         (
             part.files,
