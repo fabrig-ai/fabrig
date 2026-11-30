@@ -3832,6 +3832,10 @@ pub enum Request {
     RelayRefusal {
         task: u64,
     },
+    /// A relay's message-room figure ran out. Hold without admitting another relay step.
+    ChangeRelayStalled {
+        task: u64,
+    },
     /// Task-specific news with a connector classification.
     News {
         task: u64,
@@ -3884,6 +3888,7 @@ pub enum Request {
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
         changes: Box<[u64]>,
+        settled_entries: Box<[u64]>,
         readback: bool,
         landed: Box<[u64]>,
         unrecorded: Box<[u64]>,

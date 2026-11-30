@@ -1,13 +1,17 @@
 //! The forge's replacement wait reports (temper/docs/design/domain/forge/waits.md, 2).
+use crate::domain::outage;
 use crate::{Domain, Limits, Request, room};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::waits::{ReportRefusal, Reported, ReportedBound, Unbounded, WaitKind, WaitObject};
+use jig_domain_core_vocabulary::waits::{
+    AtBound, ReportRefusal, Reported, ReportedBound, Unbounded, WaitKind, WaitObject,
+};
 use skein_lib::{Env, List, Map, Queue, Set, Wall};
 use temper_client_protocol_wire::waits as code;
 
 mod change;
 mod closer;
 pub(crate) mod landing;
+pub(crate) mod relay_answer;
 
 #[derive(Debug, Hash)]
 pub(crate) struct State {
@@ -15,9 +19,11 @@ pub(crate) struct State {
     last: Map<u64, List<Reported>>,
     dirty: Set<u64>,
     changes: Map<u64, change::Observed>,
+    relay_answers: Set<u64>,
     holders: Option<room::Holders>,
     forming_room: Option<FormingRoom>,
     forming_waiters: Set<u64>,
+    forming_due: Map<u64, Wall>,
     catch_up_tasks: Option<List<u64>>,
     catch_up_at: Option<Wall>,
     refusal: Option<(u64, ReportRefusal)>,
@@ -35,9 +41,11 @@ impl State {
             last: Map::uncapped(),
             dirty: Set::with_capacity(u32::MAX),
             changes: Map::uncapped(),
+            relay_answers: Set::with_capacity(u32::MAX),
             holders: None,
             forming_room: None,
             forming_waiters: Set::with_capacity(u32::MAX),
+            forming_due: Map::uncapped(),
             catch_up_tasks: None,
             catch_up_at: None,
             refusal: None,
@@ -135,15 +143,63 @@ pub(crate) fn live_change_step(d: &Domain, row: &crate::ChangeRow) -> Option<u32
 }
 
 pub(crate) fn timed_change(d: &Domain, env: &Env<Limits>, row: &crate::ChangeRow) -> Option<Reported> {
-    use jig_domain_core_vocabulary::waits::{ReportedBound, WaitKind};
     let phase = change::live_step(d, row)?;
     let wait = change::own_wait(d, env, row, phase)?;
+    // Step figures account for outages from their unchanged origin.
     if wait.kind == WaitKind::Step
-        && let ReportedBound::At { .. } = wait.bound
+        && let ReportedBound::At { then, .. } = wait.bound
+        && !(phase == code::CHANGE_RED || (phase == code::CHANGE_LANDED && then == AtBound::Hold))
+        && change::forming_bound(&wait).is_none()
     {
         return Some(wait);
     }
     None
+}
+
+/// A step figure keeps its stored origin; only the clock is floored at the start.
+pub(crate) fn figure_bound(
+    d: &Domain,
+    row: &crate::ChangeRow,
+    since: Wall,
+    figure: skein_lib::Duration,
+) -> Option<Wall> {
+    outage::wall_bound(d, row.repository.forge, since.max(d.restore_started.unwrap_or(since)), figure)
+}
+
+pub(crate) fn forming_deadline(d: &Domain) -> Option<Wall> {
+    let mut next: Option<Wall> = None;
+    for (_, at) in &d.wait_reports.forming_due {
+        next = Some(match next {
+            Some(prior) => prior.min(*at),
+            None => *at,
+        });
+    }
+    next
+}
+
+// A refusal arrives between change steps, and a ready change has no wake of its own.
+pub(crate) fn fire_forming(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    if d.wait_reports.forming_due.is_empty() {
+        return;
+    }
+    let mut due = List::with_capacity(d.wait_reports.forming_due.len());
+    for (task, at) in &d.wait_reports.forming_due {
+        if *at <= env.wall {
+            due.push(*task).expect("one deadline per waiting change");
+        }
+    }
+    for task in due.into_boxed() {
+        d.wait_reports.forming_due.remove(&task);
+        // A train can form or acquire another blocker before its timer fires.
+        let waits = change::waits(d, env, task);
+        if let Some(wait) = waits.as_slice().first()
+            && let Some(at) = change::forming_bound(wait)
+            && at <= env.wall
+        {
+            crate::domain::hold_refused_train(d, env, task, out);
+        }
+        changed(d, task);
+    }
 }
 
 pub(crate) fn move_stall(d: &mut Domain, task: u64, prior: Wall, moved: Wall) {
@@ -226,6 +282,7 @@ pub(crate) fn outage_edge(d: &mut Domain, forge: u16) {
 pub(crate) fn forget(d: &mut Domain, task: u64) {
     d.wait_reports.last.remove(&task);
     d.wait_reports.forming_waiters.remove(&task);
+    d.wait_reports.forming_due.remove(&task);
     d.wait_reports.dirty.remove(&task);
     d.wait_reports.changes.remove(&task);
     for waiter in [room::Waiter::Change(task), room::Waiter::Landing(task), room::Waiter::Release(task)] {
@@ -339,20 +396,15 @@ fn waits_for_landings(waits: &List<Reported>) -> bool {
     }
 }
 
-fn held_answer(step: u32, task: u64, question: u64, dependency: Option<u64>, since: Wall) -> Reported {
+fn held_answer(step: u32, task: u64, question: u64, dependency: Option<u64>, since: Wall, room_at: Wall) -> Reported {
     let mut things = List::with_capacity(2);
     things.push(change::thing(code::THING_HELD_ANSWER, question)).expect("held answer first");
-    let (blocker, reason) = match dependency {
-        Some(task) => (change::thing(code::THING_TASK, task), Unbounded::Behind(task)),
-        None => (change::thing(code::THING_MESSAGE_ROOM, task), Unbounded::NoDeadline),
+    let (blocker, bound) = match dependency {
+        Some(task) => (change::thing(code::THING_TASK, task), ReportedBound::None(Unbounded::Behind(task))),
+        None => (change::thing(code::THING_MESSAGE_ROOM, task), ReportedBound::At { at: room_at, then: AtBound::Hold }),
     };
     things.push(blocker).expect("held answer's blocker second");
-    Reported {
-        kind: WaitKind::Step,
-        object: WaitObject::Procedure { step, things },
-        since,
-        bound: ReportedBound::None(reason),
-    }
+    Reported { kind: WaitKind::Step, object: WaitObject::Procedure { step, things }, since, bound }
 }
 
 /// Compute the task's replacement report, suppressing an unchanged list.
@@ -380,6 +432,13 @@ fn publish(d: &mut Domain, env: &Env<Limits>, task: u64, force: bool, out: &mut 
         d.wait_reports.forming_waiters.insert(task).expect("one landing room wait per task");
     } else {
         d.wait_reports.forming_waiters.remove(&task);
+    }
+    if let Some(first) = waits.as_slice().first()
+        && let Some(at) = change::forming_bound(first)
+    {
+        d.wait_reports.forming_due.insert(task, at).expect("one deadline per waiting change");
+    } else {
+        d.wait_reports.forming_due.remove(&task);
     }
     let same = match d.wait_reports.last.get(&task) {
         Some(last) => last == &waits,

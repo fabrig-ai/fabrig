@@ -973,6 +973,7 @@ fn unmade_landing_and_dropped_hold_warnings_name_the_repaired_rows() {
                 repository: skein_forge::api::Repository { forge: 1, repository: 7 },
                 branch: b"main".as_slice().into(),
                 changes: Box::new([8975, 9104, 9885, 10023]),
+                settled_entries: Box::new([]),
                 readback: false,
                 landed: Box::new([]),
                 unrecorded: Box::new([]),
@@ -1861,9 +1862,43 @@ fn taskless_merge_readback_only_names_changes_in_each_clause() {
                     repository: skein_forge::api::Repository { forge: 1, repository: 7 },
                     branch: b"main".as_slice().into(),
                     changes: changes.into(),
+                    settled_entries: Box::new([]),
                     readback: true,
                     landed: landed.into(),
                     unrecorded: unrecorded.into(),
+                }
+            ),
+            format!("{prefix}{suffix}\n")
+        );
+    }
+}
+
+#[test]
+fn taskless_landing_warnings_join_outbox_settlement_and_merge_readback() {
+    use temper_engine_service::Note;
+    let prefix = "temper-box serve: warning: landing 10030 into main of repository 1/7 has no task: ended after settling its outbox entries ";
+    for (entries, readback, landed, changes, suffix) in [
+        (&[777, 782][..], false, &[][..], &[8975, 9104][..], "777, 782; its changes 8975, 9104 wait again"),
+        (
+            &[777][..],
+            true,
+            &[8975][..],
+            &[9104][..],
+            "777 and reading back its merge; changes 8975 landed; its changes 9104 wait again",
+        ),
+    ] {
+        assert_eq!(
+            note_line(
+                "temper-box",
+                Note::LandingUnmade {
+                    task: 10030,
+                    repository: skein_forge::api::Repository { forge: 1, repository: 7 },
+                    branch: b"main".as_slice().into(),
+                    changes: changes.into(),
+                    settled_entries: entries.into(),
+                    readback,
+                    landed: landed.into(),
+                    unrecorded: Box::new([]),
                 }
             ),
             format!("{prefix}{suffix}\n")
