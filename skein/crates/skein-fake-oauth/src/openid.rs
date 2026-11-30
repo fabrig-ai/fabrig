@@ -121,7 +121,7 @@ pub(super) fn token(
     limits: &Limits,
     client: &[u8],
     account: &Account,
-    nonce: Option<&[u8]>,
+    shown: [Option<&[u8]>; 2],
     wall: Wall,
 ) -> Result<Option<Box<[u8]>>, Error> {
     if openid.fault == Some(Fault::NoIdToken) {
@@ -129,7 +129,7 @@ pub(super) fn token(
     }
     let cap = limits.document.id_token_bytes;
     let header = encoded(&header(openid, limits)?)?;
-    let payload = encoded(&claims(openid, limits, client, account, nonce, wall)?)?;
+    let payload = encoded(&claims(openid, limits, client, account, shown, wall)?)?;
     let size = header.len().checked_add(payload.len()).ok_or(Error::Limits)?.checked_add(1).ok_or(Error::Limits)?;
     if size > usize_of(cap) {
         return Err(Error::Limits);
@@ -158,7 +158,7 @@ pub(super) fn claims(
     limits: &Limits,
     client: &[u8],
     account: &Account,
-    nonce: Option<&[u8]>,
+    shown: [Option<&[u8]>; 2],
     wall: Wall,
 ) -> Result<Box<[u8]>, Error> {
     let seconds = match openid.fault {
@@ -190,7 +190,7 @@ pub(super) fn claims(
         }
     }
     .ok_or(Error::Limits)?;
-    encode(&Part::Claims(openid, client, account, nonce, seconds), limits.document.id_token_bytes)
+    encode(&Part::Claims(openid, client, account, shown, seconds), limits.document.id_token_bytes)
 }
 fn sign(input: &[u8]) -> Result<Box<[u8]>, Error> {
     let raw = base64::decode(Alphabet::Standard, key::PKCS8.as_bytes(), 2048).or(Err(Error::Plan))?;
@@ -207,7 +207,7 @@ fn encoded(raw: &[u8]) -> Result<Box<[u8]>, Error> {
 
 enum Part<'a> {
     Header(&'a OpenId),
-    Claims(&'a OpenId, &'a [u8], &'a Account, Option<&'a [u8]>, u64),
+    Claims(&'a OpenId, &'a [u8], &'a Account, [Option<&'a [u8]>; 2], u64),
     Metadata(&'a OpenId, &'a Config),
     Keys(&'a OpenId, &'a [u8]),
 }
@@ -241,7 +241,7 @@ fn write(out: &mut Encoder, part: &Part<'_>) {
                 text(out, b"kid", if openid.fault == Some(Fault::UnknownKid) { b"unknown" } else { key::KID });
             }
         }
-        Part::Claims(openid, client, account, nonce, seconds) => {
+        Part::Claims(openid, client, account, shown, seconds) => {
             text(
                 out,
                 b"iss",
@@ -259,6 +259,7 @@ fn write(out: &mut Encoder, part: &Part<'_>) {
             }
             out.key(b"exp");
             out.unsigned(*seconds);
+            let [nonce, username] = shown;
             if openid.fault == Some(Fault::Nonce) {
                 text(out, b"nonce", b"other-nonce");
             } else if let Some(nonce) = nonce {
@@ -271,6 +272,9 @@ fn write(out: &mut Encoder, part: &Part<'_>) {
                 text(out, b"email", &email.address);
                 out.key(b"email_verified");
                 out.boolean(email.verified);
+            }
+            if let Some(username) = username {
+                text(out, b"preferred_username", username);
             }
             if let Some(name) = &account.name {
                 text(out, b"name", name);

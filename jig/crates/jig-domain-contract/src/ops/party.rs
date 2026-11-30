@@ -670,6 +670,10 @@ pub enum Refusal {
         tasks: Box<[u64]>,
         more: u32,
     },
+    /// The application's root refused a new or changed role for this party.
+    NotAPerson {
+        party: u64,
+    },
 }
 
 /// Why a batch member is not well formed.

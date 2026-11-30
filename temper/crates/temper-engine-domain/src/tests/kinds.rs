@@ -2108,6 +2108,55 @@ fn temper_dir_sign_off_is_accepted_even_on_unsignable_forges() {
     }
 }
 #[test]
+fn temper_dir_sign_off_takes_an_owners_forge_link_at_start() {
+    const FORGE: u16 = 1;
+    const OWNER_PERSON: u64 = 1;
+    const FORGE_USER: u64 = 7;
+    let (mut store, env) = resume::restored_start_store();
+    let repo = forge::Repository { project: PROJECT, home: false, ..owned_repository(FORGE) };
+    let record = forge::ForgeRecord {
+        number: FORGE,
+        kind: forge::Kind::Forgejo,
+        mode: forge::Mode::Connected,
+        state: forge::ForgeState::Kept,
+        place: forge::Place {
+            api: forge::Address { host: repo.host.clone(), port: 443, tls: None },
+            git: Box::new([]),
+            web: None,
+        },
+        git_program: None,
+        read_only: false,
+        bot: forge::Bot { login: b"bot".as_slice().into(), name: Box::new([]), email: Box::new([]) },
+        asked: false,
+        first: None,
+        person: None,
+        link_client: None,
+    };
+    store.keep(Record::Forge { row: Box::new(forge::Stored::Forge(record)) });
+    store.keep(Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
+    let enabled = settings::ProjectLanding { temper_dir_sign_off: true, ..settings::ProjectLanding::default() };
+    store.keep(stored_landing(enabled.clone()));
+
+    let mut unlinked = start_for_sign_off(&mut store, &env);
+    let edited = settings::ProjectLanding { landing_attempts: 2, ..enabled };
+    let judged = judge_landing_value(&mut unlinked, &env, 4, PROJECT, settings::Value::Landing(edited));
+    let connector::Judged::Accept { .. } = judged else { panic!("kind 4 allows on without a signer: {judged:?}") };
+    assert!(unlinked.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
+    assert!(!unlinked.forge.temper_dir_sign_off_in_force(PROJECT, FORGE), "no owner can sign yet");
+
+    store.keep(Record::Forge {
+        row: Box::new(forge::Stored::PersonLink(forge::PersonLink {
+            forge: FORGE,
+            person: OWNER_PERSON,
+            user: FORGE_USER,
+            at: 11,
+        })),
+    });
+    let linked = start_for_sign_off(&mut store, &env);
+    assert!(linked.forge.temper_dir_sign_off_in_force(PROJECT, FORGE), "the restored link lets the owner sign");
+}
+
+#[test]
 fn turn_settings_need_the_prepare_jobs_configured_capacity() {
     for (spec, result, field) in [
         (16_383, 4_096, Some(b"tasks.spec_bytes".as_slice())),
@@ -2537,6 +2586,14 @@ fn a_start_resolves_repairs_or_keeps_the_first_incomplete_field_without_stopping
     let (domain, _) = start_with_landing(None, 8_192);
     assert_eq!(domain.forge.project_repairs(PROJECT).unwrap_err().as_ref(), b"repairs are off in project 1");
 }
+fn start_for_sign_off(store: &mut resume_fixture::StartStore, env: &Env<RootLimits>) -> Domain {
+    let mut domain = Domain::new(resume_fixture::config(7), &env.limits).unwrap();
+    crate::step(&mut domain, env, crate::Event::Restart { pending: false });
+    store.run(&mut domain, env, false);
+    assert!(domain.ready());
+    domain
+}
+
 #[test]
 fn temper_dir_sign_off_is_taken_only_at_start() {
     use jig_domain_people as people;
@@ -2551,24 +2608,17 @@ fn temper_dir_sign_off_is_taken_only_at_start() {
         }))
     };
     store.keep(owner(forge::user_key(forge, 7)));
-    let start = |store: &mut resume_fixture::StartStore| {
-        let mut domain = Domain::new(resume_fixture::config(7), &env.limits).unwrap();
-        crate::step(&mut domain, &env, crate::Event::Restart { pending: false });
-        store.run(&mut domain, &env, false);
-        assert!(domain.ready());
-        domain
-    };
 
     let on = settings::ProjectLanding::default();
     let off = settings::ProjectLanding { temper_dir_sign_off: false, ..on.clone() };
     store.keep(stored_landing(off.clone()));
-    let mut domain = start(&mut store);
+    let mut domain = start_for_sign_off(&mut store, &env);
     keep_landing(&mut domain, &env, on.clone());
     assert!(!domain.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
     assert!(!domain.forge.temper_dir_sign_off_in_force(PROJECT, forge));
 
     store.keep(stored_landing(on));
-    let mut restarted = start(&mut store);
+    let mut restarted = start_for_sign_off(&mut store, &env);
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
     assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
     keep_landing(&mut restarted, &env, off);
@@ -2582,7 +2632,7 @@ fn temper_dir_sign_off_is_taken_only_at_start() {
     );
     assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
     store.keep(owner(people::IdentityKey { provider: 0, subject: b"unlinked owner".as_slice().into() }));
-    let restarted = start(&mut store);
+    let restarted = start_for_sign_off(&mut store, &env);
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
     assert!(!restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge));
 }

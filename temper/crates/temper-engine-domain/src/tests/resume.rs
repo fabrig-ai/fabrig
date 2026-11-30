@@ -540,6 +540,8 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
                 | Request::Manifest { .. }
                 | Request::AdoptAccess { .. }
                 | Request::Reachable { .. }
+                | Request::LinkStart { .. }
+                | Request::LinkFinish { .. }
                 | Request::Install { .. }
                 | Request::Accept { .. }
                 | Request::EraseCarried { .. }
@@ -750,6 +752,7 @@ fn a_restored_forge_link_follows_the_deployments_sole_owner() {
         })),
         crate::Record::Forge {
             row: Box::new(forge::Stored::Forge(forge::ForgeRecord {
+                link_client: None,
                 number: FORGE,
                 kind: forge::Kind::Forgejo,
                 mode: forge::Mode::Owned,

@@ -1,6 +1,7 @@
 # adoption: status
 
-2026-11-19. Where the tree's code lags or departs from [adoption.md](adoption.md).
+2026-11-30. Where the tree's code lags or departs from [adoption.md](adoption.md).
+
 
 - **Not yet:** 13: a new request drops at most one expired answer, and
   is answered busy while kept answers and pending requests fill

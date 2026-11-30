@@ -1337,6 +1337,8 @@ impl World {
             | engine::Request::Manifest { .. }
             | engine::Request::AdoptAccess { .. }
             | engine::Request::Reachable { .. }
+            | engine::Request::LinkStart { .. }
+            | engine::Request::LinkFinish { .. }
             | engine::Request::Install { .. }
             | engine::Request::Accept { .. }
             | engine::Request::EraseCarried { .. }
@@ -1455,6 +1457,8 @@ impl World {
             | engine::Request::Manifest { .. }
             | engine::Request::AdoptAccess { .. }
             | engine::Request::Reachable { .. }
+            | engine::Request::LinkStart { .. }
+            | engine::Request::LinkFinish { .. }
             | engine::Request::Install { .. }
             | engine::Request::Accept { .. }
             | engine::Request::EraseCarried { .. }

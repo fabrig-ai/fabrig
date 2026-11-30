@@ -252,7 +252,8 @@ fn run(runner: &mut Runner, client: &Client, env: &Env<crate::jig::Limits>, call
         | rows::PARTY_REISSUE_AT
         | rows::PROJECT_FUND_AT
         | rows::PROJECT_AMEND_AT
-        | rows::PROJECT_DELETE_AT => {
+        | rows::PROJECT_DELETE_AT
+        | rows::PROJECT_ROLE_AT => {
             acts::start(runner, client, env, called, out);
         }
         rows::TREE_AT => reads::start(runner, client, env, called, out),

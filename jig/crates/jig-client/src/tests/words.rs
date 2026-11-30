@@ -202,6 +202,16 @@ fn a_nonrequester_refusal_names_the_person_who_may_talk() {
 }
 
 #[test]
+fn a_roster_refusal_names_the_party_that_cannot_hold_a_role() {
+    let book = book(Box::new([words::english()]));
+    let refusal = crate::contract::Refusal::NotAPerson { party: 123 };
+    assert_eq!(
+        book.say(0, Word::refusal(&refusal).id(), &[Hole::Number(123)]).unwrap().text.as_ref(),
+        b"party 123 isn't a person who can hold a role here"
+    );
+}
+
+#[test]
 fn a_ceiling_refusal_has_its_own_english_phrase() {
     let refusal = crate::contract::Refusal::Authority {
         lacking: crate::contract::Lacking::Ceiling {

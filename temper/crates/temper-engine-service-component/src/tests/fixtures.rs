@@ -468,6 +468,8 @@ pub(super) fn completed_store_for(settings: settings::Engine) -> crate::store::S
                 | root::Request::AdoptAccess { .. }
                 | root::Request::Reachable { .. }
                 | root::Request::Accept { .. }
+                | root::Request::LinkStart { .. }
+                | root::Request::LinkFinish { .. }
                 | root::Request::Install { .. }
                 | root::Request::EraseCarried { .. }
                 | root::Request::Setup { .. }
@@ -1162,6 +1164,8 @@ pub fn settle_root(
                 | root::Request::Manifest { .. }
                 | root::Request::AdoptAccess { .. }
                 | root::Request::Reachable { .. }
+                | root::Request::LinkStart { .. }
+                | root::Request::LinkFinish { .. }
                 | root::Request::Install { .. }
                 | root::Request::Accept { .. }
                 | root::Request::EraseCarried { .. }
@@ -1362,7 +1366,7 @@ pub fn clients() -> crate::clients::Clients {
         &engine.jig,
         &engine.clients,
         &seeds(),
-        &engine.limits.root.journal,
+        &engine.limits,
         None,
         None,
         &[],
@@ -1568,6 +1572,7 @@ pub fn forge_record(number: u16) -> temper_engine_domain_forge::ForgeRecord {
     forge::ForgeRecord {
         person: None,
         git_program: None,
+        link_client: None,
         number,
         kind: forge::Kind::Forgejo,
         mode: forge::Mode::Connected,

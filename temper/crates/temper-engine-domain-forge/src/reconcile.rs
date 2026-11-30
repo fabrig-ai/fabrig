@@ -233,6 +233,7 @@ impl Reconciliation {
             | Stored::HistoryChange(_)
             | Stored::HistoryLanding(_)
             | Stored::HistoryLast(_)
+            | Stored::PersonLink(_)
             | Stored::Forge(_)
             | Stored::ForgeNumber { .. }
             | Stored::RedNumber { .. }

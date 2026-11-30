@@ -15,6 +15,7 @@ fn record(host: &[u8]) -> domain::ForgeRecord {
     domain::ForgeRecord {
         person: None,
         git_program: Some(b"/data/bin/git".as_slice().into()),
+        link_client: None,
         number: NUMBER,
         kind: domain::Kind::Forgejo,
         mode: domain::Mode::Connected,
