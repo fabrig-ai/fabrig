@@ -5,6 +5,8 @@
 
 
 - **Not yet:** the `finding` tool: its declaration to the charters naming the delegate family, its decoding, its acts dispatched to the forge, and its answers [in flight: change 750].
+- **Not yet:** 7, `finding`: no `escalate` and no `repair`'s `answered`, and the host tools' contract at version 15 [in flight: change 26461].
+- **Not yet:** 7, `finding`: `show` ends in no outlook [in flight: change 26463].
 
 
 

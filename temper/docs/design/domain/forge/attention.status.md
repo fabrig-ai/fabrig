@@ -14,6 +14,8 @@
 
 
 - **Not yet:** 5: a standing role's Decided rows for its person and Overturn waking it, held by no story (`../agent/standing.md`, section 3).
+- **Not yet:** 5, *Its row*: no row's `goal` (`../red-repairs.md`, 4.5) [in flight: change 26453].
+- **Not yet:** 6, *The table*: no item's `act` (`../red-repairs.md`, 4.5) [in flight: change 26452].
 
 
 - **Not yet:** 7.4: mail and the digest: no `Told` row, no `application.mail`, no mail sent; left by N3b, whose push took the six changes it was given.
