@@ -7,6 +7,7 @@
 use crate::context::{Notice, notice};
 use crate::{
     Active, Event, Fact, Limits, MakeOrigin, New, Party, Phase, Problem, Refusal, Request, Stored, TaskRecord, Tries,
+    Was,
 };
 use alloc::boxed::Box;
 use skein_lib::{Deadlines, Env, Id, List, Map, Queue, ReplyTo, Rng, Slab, Time, Wall};
@@ -285,24 +286,35 @@ impl Domain {
         }
         rows.into_boxed()
     }
+    /// A project's live task facts in task-number order, including their labels.
+    #[must_use]
+    pub fn project_live_tasks(&self, project: u32) -> Box<[jig_domain_contract::settings::Task]> {
+        let mut rows = List::with_capacity(self.names.len());
+        for (_, &id) in &self.names {
+            let row = &self.tasks.get(id).expect("name indexes live task").record;
+            if row.project != project {
+                continue;
+            }
+            match row.phase {
+                Phase::Waiting | Phase::Active(_) | Phase::Held { was: Was::Waiting | Was::Active(_), .. } => {
+                    rows.push(task_fact(row)).expect("one row per live name");
+                }
+                Phase::Closing(_) | Phase::Ended(_) | Phase::Held { was: Was::Closing(_), .. } => {}
+            }
+        }
+        rows.into_boxed()
+    }
+
     /// Live task facts a settings edit can name, in task-number order.
     /// Deployment scope includes every project.
     #[must_use]
     pub fn settings_tasks(&self, scopes: &skein_lib::Set<u32>) -> Box<[jig_domain_contract::settings::Task]> {
-        use jig_domain_contract::settings::Task;
         let all = scopes.contains(&0);
         let mut rows = List::with_capacity(self.names.len());
-        for (&number, &id) in &self.names {
+        for (_, &id) in &self.names {
             let row = &self.tasks.get(id).expect("name indexes live task").record;
             if all || scopes.contains(&row.project) {
-                rows.push(Task {
-                    number,
-                    project: row.project,
-                    label: row.label,
-                    phase: row.phase.clone(),
-                    executor: row.executor,
-                })
-                .expect("one row per live name");
+                rows.push(task_fact(row)).expect("one row per live name");
             }
         }
         rows.into_boxed()
@@ -1486,6 +1498,16 @@ impl Domain {
     #[must_use]
     pub fn claim_numbers(&self, number: u64) -> Option<crate::Numbers> {
         crate::closer::claim_numbers(self, number)
+    }
+}
+
+fn task_fact(row: &TaskRecord) -> jig_domain_contract::settings::Task {
+    jig_domain_contract::settings::Task {
+        number: row.number,
+        project: row.project,
+        label: row.label,
+        phase: row.phase.clone(),
+        executor: row.executor,
     }
 }
 

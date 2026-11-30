@@ -90,6 +90,13 @@ pub struct Caller {
     pub delegation: DelegationContext,
     /// Tool families in the executor's current charter, or none without one.
     pub tools: Tools,
+    /// Deployment settings' masks for each tool family, independent of the charter's tools.
+    pub tool_families: crate::settings::ToolFamilies,
+    /// The caller's project's name, if it has one.
+    pub project_name: Option<Box<str>>,
+    /// The requesting person's creating offer in this project, or its refusal.
+    /// Absent for a task or deployment requester.
+    pub creating_offer: Option<Box<Result<crate::settings::rules::Authority, crate::ops::party::Refusal>>>,
     /// The calling task's project roster in this decision.
     pub roster: crate::settings::Roster,
     /// Priority for a new tracked goal at the tail of this project.

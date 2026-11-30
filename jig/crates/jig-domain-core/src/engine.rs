@@ -188,14 +188,17 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
         }
         // These exchanges answer before the caller continues; they advance no other work.
         Event::Connector(connector, Up::Effects(contract::effects::Up::ProjectRoster { request, project })) => {
-            let roster = if engine.core.projects.as_slice().contains(&project) {
-                crate::settings::facts::roster(&engine.core, project)
+            let facts = if engine.core.projects.as_slice().contains(&project) {
+                Some(contract::effects::ProjectRoster {
+                    roster: crate::settings::facts::roster(&engine.core, project),
+                    tasks: engine.core.tasks.project_live_tasks(project),
+                })
             } else {
-                contract::settings::Roster { scope: project, members: Box::new([]) }
+                None
             };
             out.push(Request::Ask(
                 connector,
-                contract::Ask::Effects(contract::effects::Ask::ProjectRoster { request, roster }),
+                contract::Ask::Effects(contract::effects::Ask::ProjectRoster { request, facts }),
             ));
         }
         Event::Hosting(host::Hosting::RecallLoadedNote { to, task, attempt, name, revision, entry }) => {
