@@ -119,17 +119,22 @@ Every change asks `Changed { person }`. An event for a task no row holds is noth
   otherwise with `Failed { class }` or `Refused` is `RunFailed`. An account's erase is `AccountGone`.
 - **A limit:** jig ends a run that meets its account's usage limit as `EndKind::Refused`, holds the account's source
   `Limited { until }` with the reset the run gave, and sends the task back to wait for it; the line carries no
-  cause. So the root reads the cause from jig's accounts, at the line: the account the task kept (its
-  `kept_account`), else the row's, whose deciding source (jig's `account_state`) is held `Limited { until }`, makes
+  cause. So the root takes the cause from jig's accounts as told to it, at the line: the account the task kept (its
+  `kept_account`), else the row's, whose deciding source is held `Limited { until }`, makes
   `RunLimited` with `reset` that `until`'s wall, none where it has none. A running row whose task waits on its
   source held `Limited` (*Its wait*) is at its limit too, and is `RunLimited` with that wait's `until`, at once: the
   trial waits for no reset.
-- **`Observed`:** while a row runs, each step reads `Core::run_past_starting` and the task's `kept_account`, and
-  tells the child only what changed.
-- **Its wait:** while a row runs with a task, each step reads that task's run wait, as jig's Task document gives it
-  (its `run_wait`, made by jig's core from the task's row), and where it differs from the one the root last read,
-  keeps it and marks `TRIALS_SUBJECT`; the trials' document carries it on the row (6). The root holds it in memory
-  alone, a row's at a time, and a restart reads it again.
+- **Read as its person** (jig's `domain/engine/peers.md`, 1 and 5.2): while a row runs with a task, the root
+  watches that task's Task document through the parties' port, by the application's read for the row's person,
+  who pays for it and so may see it (jig's `domain/authority.md`, 6.1), and ends the watch as the row stops running.
+  It reads none of jig's state otherwise: what the steps below read of the task, its run's wait, its kept account
+  and whether its run is past starting, is the latest document's, and what a choice or a limit reads of jig's
+  accounts comes from a read as the person or from the facts the answer carries.
+- **`Observed`:** at each document of a running row's task, its run past starting and its `kept_account`, telling
+  the child only what changed.
+- **Its wait:** at each document, the task's run wait (its `run_wait`, made by jig's core from the task's row), and
+  where it differs from the one the root last kept, keeps it and marks `TRIALS_SUBJECT`; the trials' document
+  carries it on the row (6). The root holds it in memory alone, a row's at a time.
 - **`Cancel`:** `tasks::Event::Cancel`, by `Party::Deployment { project: 0 }`.
 - **Period 0** is no project's: the calendar takes no period of project 0.
 - **`run_workspace`** answers a trial's run as a status run's: none.
@@ -137,7 +142,8 @@ Every change asks `Changed { person }`. An event for a task no row holds is noth
 ## 5. A restart
 
 A live trial's task is restored as any live task, and would run again, so the root cancels every live task of
-charter 10 before its start lets a run be claimed. Its row isn't restored: Model's line goes back to its ticked
+charter 10 before its start lets a run be claimed, knowing them by a read of the deployment's tasks through the
+parties' port or by the task numbers it kept of its trials, never by the core's. Its row isn't restored: Model's line goes back to its ticked
 state with no try's fact, and Home says nothing. Nothing starts another: a restart spends no turn. A person's
 next way through a page may, having a cause of its own: they've signed in again.
 

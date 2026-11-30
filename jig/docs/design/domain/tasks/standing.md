@@ -90,17 +90,20 @@ standing task's Now alone.
 - **A move gives it another person** (`changes.md`): a party who may
   amend it makes themselves its requester, its open questions following
   it to their inbox.
-- **Its application may move it** to another person of its project, as
-  the deployment, when its person leaves the project: the application's
-  root names the person, and the move's checks and effects are
-  `changes.md`'s, its open questions carried, the task funded anew from
-  that person's pool for the open period (`../authority-budgets.md`, section 1).
-  Where its application's inbox holds its people's answers, it asks its
-  person by a person task addressed to them (`messages.md`, 5), so the
-  application's root makes the move and addresses those person tasks to
-  the new person in one compound decision (`changes.md`, Several
-  operations, one decision); no new act.
-  A move refused leaves it as it is, for the application to try again.
+- **Jig moves it to the project's owner** when its person leaves the project:
+  in the decision that saves the project's roles, for each person the save
+  leaves with no role there (the people child's `ReadingLost`), each live standing task of the project they request goes, as
+  the deployment, to an owner: the party whose save it is where they own the
+  project, else its owner of the lowest number, and none with no owner. A
+  person whose role only changed keeps theirs. The move's checks and effects
+  are `changes.md`'s, its open questions carried, the task funded anew from
+  the owner's pool for the open period (`../authority-budgets.md`, section 1),
+  and each live person task of the task's addressed to the leaver is
+  addressed to the owner (`messages.md`, 5), in one compound decision with
+  the move (`changes.md`, Several operations, one decision); no new act, and
+  no application names the person. A move refused leaves the task as it is,
+  the roles' save standing, and jig tries again at the project's next roles
+  save and its next period.
 
 ## 4. Its budget per period
 

@@ -9,8 +9,14 @@
 - **Not yet:** 1, 5.2: the application's read for a party; the parts' asks carrying what a part shows. [in flight: change 27179]
 - **Not yet:** 5.2: the settings' asks carrying what an application's judgement reads. [in flight: change 27181]
 - **Not yet:** 5.2: the application's port carrying the start's failures, the settings' state, the catalogue, funding periods and the shell's numbers. [in flight: change 27198]
+- **Not yet:** 5.2: the application's port telling a project's funding policy and each period as they change, and whether a deployment header is pending. [in flight: change 27273]
 - **Not yet:** 1: temper's pages and parts reading through this port. [in flight: change 27218]
-- **Not yet:** 5.2: temper's Home status census, its moving of a leaver's standing roles, its copy sweep's idle holders and its trials' rows, which still read the core (9).
+- **Not yet:** 5.1: a charter's room judged whole by the engine, at every entrance that changes a charter. [in flight: change 27294]
+- **Not yet:** 5.2: the settings' asks carrying the tasks an edit may name and a deployment edit's rosters, and a settings connector told each revision's facts. [in flight: change 27293]
+- **Not yet:** 5.2: jig moving a leaver's standing tasks to the project's owner, and temper's own move gone. [in flight: change 27336] [in flight: change 27337]
+- **Not yet:** 5.2: a holding's idle bound kept and held at by jig, and temper's copy sweep gone. [in flight: change 27338] [in flight: change 27339]
+- **Not yet:** 5.2: temper's trials reading their rows' tasks through this port as their person. [in flight: change 27349]
+- **Not yet:** 5.2: Home's status agent reading its project's tasks itself, as its task's requester. [in flight: change 27350]
 - **Design departs:** 1: an application reads for a party, a reader `temper/docs/design/draft/jig-domain-api.md`, 7.2 doesn't list (it has a party's and a run's). Why: a page the application builds for a party must show what that party may see, and the application holds no sign-in of the party's; reading as the party its ask names keeps one visibility rule. Decided by goal 19176's designer, 2026-11-30.
 - **Design departs:** 1: who holds a sign-in is a party's input of its own, which `temper/docs/design/draft/jig-domain-api.md`, 5.3 doesn't list. Why: the clients' component asks it for a connection's sign-in, and it is neither a read of a document nor an act. Decided by the goal's designer, 2026-11-30.
 - **Design departs:** 3: the application's port also carries a project's charters, a recipe's move and their answers, the deployment's acts the application makes with their answer, its starts and its own notes' index and recall, which `temper/docs/design/draft/jig-domain-api.md`, 5.5 doesn't list. Why: each is what the application's service says to the engine or hears back, and no other peer makes it (`../operations.md`, 8). Decided by the goal's designer, 2026-11-30.

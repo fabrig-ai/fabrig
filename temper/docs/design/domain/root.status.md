@@ -11,7 +11,10 @@
 - **Not yet:** 2, 10: the settings judgement of temper's kinds reading nothing of jig's state. [in flight: change 27219]
 - **Not yet:** 2, 10: the service's and shell's reads by the application's port. [in flight: change 27220]
 - **Not yet:** 10: the root and its read-side crates naming no child's crate. [in flight: change 27221]
-- **Not yet:** 2: Home's status census, a leaver's standing roles, the copy sweep's idle holders and trials' rows still read jig's state (jig's `domain/engine/peers.md`, 9).
+- **Not yet:** 2: a leaver's standing roles moved by jig, the root's own move gone. [in flight: change 27337]
+- **Not yet:** 2: the copies' idle bound kept by jig, the forge's sweep gone. [in flight: change 27339]
+- **Not yet:** 2: trials and the playground reading through the parties' port. [in flight: change 27349]
+- **Not yet:** 2: Home's status agent reading its project's tasks itself, the forge's words for it from its own records. [in flight: change 27350]
 
 
 

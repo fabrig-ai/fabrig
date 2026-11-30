@@ -205,7 +205,11 @@ copy and run as before (`../agent/agents.md`).
   whether to keep it: a hold on the chat, its words `Idle since TIME:
   release it to keep it, or cancel it to close it.`, which reaches them
   as a hold of a task they made does. Released, it is kept, and its idle
-  span starts again; nothing closes by itself.
+  span starts again; nothing closes by itself. The bound is jig's to keep:
+  the forge gives it, with those words but the time, on the copy's write
+  holding as it takes it, and gives it again where the setting changes,
+  and jig holds the chat at it (jig's `domain/tasks/holds.md`, 5), so the
+  forge keeps no sweep and reads no task's phase for it.
 - **Live copies** per person, in a project: at most the project's
   `live_copies_per_person`, 16 unless set. A start past it is refused,
   naming the open ones. A live copy costs its two refs and its reserved

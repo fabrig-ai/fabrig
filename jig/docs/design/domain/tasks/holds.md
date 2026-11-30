@@ -180,6 +180,18 @@ environment provisioned for a task that ended is torn down; a branch a
 change landed from is deleted; one a failed change left is kept for a
 person to read until its tree's root closes.
 
+- **An idle bound, held at.** A connector may give a write holding an idle bound, in seconds,
+  and the words its person reads, where it takes the holding, and change them while it
+  stands. A holding task is idle while it is waiting on nothing but a turn: active and idle,
+  placed on no host, with no attempt open and nothing unread in its inbox; its idle span
+  starts at the later of its phase's wall and its last activity. Once that span reaches the
+  bound, jig holds the task, `Hold::Waited`, its source the connector, its words `Idle since
+  TIME: ` (the wall the span began, as the connector's own holds write a wall) and then the
+  words given, as a hold the connector placed would, once per span: a
+  release starts a new one. Jig releases nothing at the bound and closes nothing, so what
+  becomes of the resource stays its person's (a release keeps it, a cancel closes it). The
+  bound is stored with the holding, a field with no bound for its default, so a restart keeps it.
+
 ## 6. Pools that shrink
 
 A pool's slots are its system's to say, and may fall below the number of

@@ -104,7 +104,17 @@ jig's task numbers (the draft's 6.7).
   words need.
 - **Of the tasks it neither runs nor holds a resource for,** a connector knows what its own
   tasks' contexts name (their delegates, dependencies and lineage) and what a projection's feed
-  carries (`../connectors.md`, 8). Whether it may follow others is open (section 9).
+  carries (`../connectors.md`, 8), and follows no other: it has no interest in a task and
+  keeps no copy of jig's state. What an application did by following others is jig's own rule
+  or a read, with the same outcome for a person (the requester's ruling, 2026-11-30):
+  - a run that tells of its project's tasks reads them itself, as its task's requester
+    (`Standing::Requester`, `../operations.md`, 4), rather than being given them in its words;
+  - a standing task whose person leaves its project jig moves to the project's owner, in the
+    decision that saves the roles (`../tasks/standing.md`, 3);
+  - a holding may carry an idle bound, which jig keeps and holds its task at
+    (`../tasks/holds.md`, 5);
+  - a row an application keeps of a task made for a person it reads, or watches, through
+    this port as that person (section 1).
 - **Why no read.** A read would be a second edge beside the ports, every caller of it deciding
   with jig's state outside jig's decisions; facts carried by the ask are taken in the decision
   that asks, so what a connector decides from them is what jig decided with.
@@ -131,7 +141,5 @@ jig's task numbers (the draft's 6.7).
 - **The ports' values made where they are decided:** a vocabulary of the core's own beside the ports' would be a second type for each output, converted at the edge; the vocabulary crate holds only what crosses the edge, and the core what it makes for itself.
 
 ## 9. Later
-
-- **Following other tasks** (5.2): temper's Home status census, its moving of a leaver's standing roles, its copy sweep's idle holders and its trials' rows follow tasks its forge neither runs nor holds a resource for. Whether each becomes jig's own rule or a read, or a connector may follow the tasks it names, is open (2026-11-30), and until it is settled those reads stay (`peers.status.md`).
 
 - **Children's values at the edge:** a party's reply, the accounts' events and requests and a deployment act's outcome are the people and accounts children's own values, crossing whole by the vocabulary's modules for those children (`README.md`, 3) until a later pass moves them into the contract or the ports' own values.
