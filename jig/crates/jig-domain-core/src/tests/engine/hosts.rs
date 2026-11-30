@@ -3,9 +3,9 @@ use super::{environment, fixtures};
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::{
-    CoreRecord, Event, Held, Limits, Record, Request, SettledAnswer, SettledCall,
+    CoreRecord, Event, Held, Limits, Record, Request, SettledAnswer, SettledCall, Timer,
     engine::{
-        self, Class, Engine, In, Out, Peer, Resume,
+        self, Admit, Class, Engine, In, Out, Peer, Resume,
         host::{self, Assembled, Channel, Down, Hosting, Job},
     },
     tests::{
@@ -203,7 +203,7 @@ fn assigned_with_guides(guide_limit: u32) -> (Engine, Env<Limits>, Token) {
 }
 
 #[test]
-fn advance_appends_the_waiting_placement_through_the_host_port() {
+fn a_due_advance_appends_the_waiting_placement_through_the_host_port() {
     fn waiting() -> (Engine, Env<Limits>, Queue<Out>) {
         let (mut engine, env, assembled) = committed_claim(0);
         let out = step(&mut engine, &env, In::Hosting(Hosting::Assembled(assembled)));
@@ -220,7 +220,11 @@ fn advance_appends_the_waiting_placement_through_the_host_port() {
     assert!(expected.len() > previous, "the placement appends a host assignment");
 
     let (mut engine, env, mut out) = waiting();
-    engine::advance(&mut engine, &env, &mut out);
+    for admit in [Admit::All, Admit::Finishing] {
+        assert_eq!(engine::due(&engine, env.now, env.wall, admit), Some(Timer::Advance));
+        assert_eq!(engine::next_deadline(&engine, env.now, env.wall, admit), Some(env.now));
+    }
+    engine::fire(&mut engine, &env, Timer::Advance, &mut out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&out), hash.hash_one(&expected), "the same placement appends in order");
     assert_eq!(hash.hash_one(engine.core()), hash.hash_one(direct.core()));
@@ -852,7 +856,6 @@ fn only_its_live_host_link_can_record_a_runs_guides() {
 
 #[test]
 fn a_wall_due_effect_answer_is_held_under_both_admissions() {
-    use engine::Admit;
     const ENTRY: u64 = 1;
     let deadline = Wall::from_nanos(10);
     for admit in [Admit::All, Admit::Finishing] {
@@ -866,6 +869,11 @@ fn a_wall_due_effect_answer_is_held_under_both_admissions() {
             .effect_replies
             .insert(ENTRY, crate::effects::Waiting::fixture(ReplyTo::new(reply), key, deadline))
             .unwrap();
+        tests::settle_fleet(&mut engine.core_mut().fleet, &env.with(env.limits.fleet));
+        let mut staging = Queue::uncapped();
+        engine::finish(&mut engine, &env, &mut staging);
+        engine::seal(&mut engine, true, &mut staging);
+        assert!(engine::idle(&engine), "only the effect's deadline remains");
         env.wall = Wall::from_nanos(9);
         assert_eq!(
             engine::next_deadline(&engine, env.now, env.wall, admit),
@@ -873,9 +881,9 @@ fn a_wall_due_effect_answer_is_held_under_both_admissions() {
         );
         assert_eq!(engine::due(&engine, env.now, env.wall, admit), None);
         env.wall = Wall::from_nanos(11);
-        assert_eq!(engine::due(&engine, env.now, env.wall, admit), Some(crate::Timer::Answers));
+        assert_eq!(engine::due(&engine, env.now, env.wall, admit), Some(Timer::Answers));
         let mut out = Queue::uncapped();
-        engine::fire(&mut engine, &env, crate::Timer::Answers, &mut out);
+        engine::fire(&mut engine, &env, Timer::Answers, &mut out);
         let Some(Out::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = out.pop() else {
             panic!("the effect's deadline releases its retained answer through the journal");
         };

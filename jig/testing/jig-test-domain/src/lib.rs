@@ -858,7 +858,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     }
     let mut decision = domain.journal.decide();
     domain.decision_wrote = false;
-    let mut finish_only = false;
+    let mut stopping_finish = false;
     let mut work = Queue::uncapped();
     work.push(first);
     for _ in 0..env.limits.routes {
@@ -960,12 +960,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             Work::Engine(input) => routes::step_engine(domain, env, &mut decision, input, &mut work),
             Work::EngineOutputs(out) => route_engine(domain, &mut decision, out, &mut work),
-            Work::Finish => finish_only = true,
-            Work::Advance => {
-                let mut out = Queue::uncapped();
-                engine::advance(domain.engine_at(env), &env.with(env.limits.core), &mut out);
-                route_engine(domain, &mut decision, out, &mut work);
-            }
+            Work::Finish => stopping_finish = domain.stopping(),
             Work::Connector { number, event } => {
                 let mut requests = Queue::uncapped();
                 let connector = numbered(domain, number);
@@ -1003,7 +998,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     assert!(work.is_empty(), "decision_work_finished: synchronous hand-offs finish before the next entrance");
     let mut out = Queue::uncapped();
     engine::seal(&mut domain.engine, domain.decision_wrote, &mut out);
-    if finish_only {
+    if stopping_finish {
         assert!(!domain.decision_wrote && out.is_empty(), "stopping continuation makes no commit");
     }
     route_engine(domain, &mut decision, out, &mut work);
@@ -1117,12 +1112,14 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
         }
         let admit = domain.timer_admission(&env.limits);
         let timer = engine::due(&domain.engine, env.now, env.wall, admit);
-        if timer == Some(core::Timer::Activate) {
-            decide(domain, env, Work::Timer(core::Timer::Activate));
-            return;
-        }
-        if !engine::idle(&domain.engine) || timers_due(domain, env, admit, timer) {
-            decide(domain, env, Work::Advance);
+        if let Some(timer @ (core::Timer::Activate | core::Timer::Advance)) = timer {
+            decide(domain, env, Work::Timer(timer));
+        } else if !engine::idle(&domain.engine) {
+            // Other timers are delivered outside release. Resume here even when
+            // one of them masks Advance in the timer query.
+            decide(domain, env, Work::Timer(core::Timer::Advance));
+        } else if timers_due(domain, env, admit, timer) {
+            decide(domain, env, Work::Finish);
         }
     }
 }

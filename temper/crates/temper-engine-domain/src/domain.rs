@@ -1396,7 +1396,8 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             fire_activation(domain, env, out);
             return;
         }
-        if engine::idle(&domain.engine) && !(timer.is_some() && domain.start_runtime()) {
+        let advance = timer == Some(jig_domain_core::Timer::Advance) || !engine::idle(&domain.engine);
+        if !(advance || timer.is_some() && domain.start_runtime()) {
             let Some(deadline) = domain.deadline(env, false) else { return };
             if deadline > env.now {
                 return;
@@ -1404,10 +1405,13 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
         }
         domain.settled = None;
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        let mut outputs = Queue::uncapped();
-        engine::advance(&mut domain.engine, &environment_core(env), &mut outputs);
-        let fleet_empty = outputs.is_empty();
-        route_engine_requests(domain, env, &mut decision, outputs);
+        let mut fleet_empty = true;
+        if advance {
+            // Resume owns ready work even if a child timer is due in the fire pass.
+            let outputs = crate::engine::fire(&mut domain.engine, env, jig_domain_core::Timer::Advance);
+            fleet_empty = outputs.is_empty();
+            route_engine_requests(domain, env, &mut decision, outputs);
+        }
         route_into(domain, env, &mut decision);
         if close(domain, env, decision, out) && fleet_empty {
             #[cfg(test)]
@@ -1456,7 +1460,7 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
     if !admits(domain, &env.limits) {
         return;
     }
-    // Activation is admitted in Resume, after released outputs and forge work.
+    // Activation and Advance are admitted in Resume, after released outputs and forge work.
     let timer = engine::due_deferring_activation(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     if let Some(timer) = timer {

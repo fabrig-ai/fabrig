@@ -178,42 +178,36 @@ pub fn seal(engine: &mut Engine, wrote: bool, out: &mut Queue<Out>) {
     }
 }
 
-/// Resume work ready to advance without an external input or timer.
-pub fn advance(engine: &mut Engine, env: &Env<Limits>, out: &mut Queue<Out>) {
-    if !engine.core.stopping() {
-        let requests = crate::resume_fleet(&mut engine.core, env);
-        append(engine, env, requests, out);
-    }
-}
-
 /// Reclaim retired slots at the iteration boundary.
 pub fn reclaim(engine: &mut Engine) {
     engine.core.reclaim();
 }
 
-/// The core's first due timer under the root's admission.
+/// The first due timer under the root's admission, with owed work last.
 #[must_use]
 pub fn due(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Timer> {
-    match admit {
+    let timer = match admit {
         Admit::All => engine.core.due(now, wall),
         Admit::Finishing => engine.core.finishing_due(now, wall),
-    }
+    };
+    if timer.is_none() && !engine.core.stopping() && !idle(engine) { Some(Timer::Advance) } else { timer }
 }
 
-/// A timer to fire when the root handles activation in a separate pass.
+/// A child timer to fire when the root handles activation and advance in a separate pass.
 /// A due activation still takes precedence over every other engine timer.
 #[must_use]
 pub fn due_deferring_activation(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Timer> {
     engine.core.due_deferring_activation(now, wall, admit == Admit::All)
 }
 
-/// The core's earliest deadline under the root's admission.
+/// The earliest deadline under the root's admission, including owed work now.
 #[must_use]
 pub fn next_deadline(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Time> {
-    match admit {
+    let deadline = match admit {
         Admit::All => engine.core.next_deadline(now, wall),
         Admit::Finishing => engine.core.next_finishing_deadline(now, wall),
-    }
+    };
+    if !engine.core.stopping() && !idle(engine) { Some(deadline.unwrap_or(now).min(now)) } else { deadline }
 }
 
 /// Whether the engine has no finishing or resumption to do now. The root

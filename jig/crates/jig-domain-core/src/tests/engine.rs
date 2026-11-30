@@ -165,6 +165,8 @@ fn arm_timer(core: &mut Core, env: &Env<Limits>) {
     drop(crate::fire(core, env, Timer::Retention));
     fixtures::arm_task_alarm(core, &env.limits);
     drop(crate::step(core, env, Event::Party(sign_in())));
+    drop(crate::finish_decision(core, env));
+    let _header = core.decision_header(true);
 }
 
 fn timer_twins() -> (Core, Engine, Env<Limits>) {
@@ -240,6 +242,9 @@ fn idle_counts_the_bootstrap_header_until_numbered() {
     assert!(!engine::idle(&engine), "a dirty deployment header owes finishing");
     assert!(engine.core_mut().decision_header(false).is_some());
     assert!(engine::idle(&engine), "a fresh engine with a clean header has no work to advance");
+    for admit in [Admit::All, Admit::Finishing] {
+        assert_ne!(engine::due(&engine, Time::ZERO, Wall::EPOCH, admit), Some(Timer::Advance));
+    }
 }
 
 fn engine_with_placement_ready() -> (Engine, Env<Limits>) {
@@ -284,7 +289,10 @@ fn idle_counts_a_queued_placement_until_stopping() {
     let outputs = hash.hash_one(&out);
     let state = hash.hash_one(engine.core());
     let later = Env { now: Time::from_nanos(1), ..env };
-    engine::advance(&mut engine, &later, &mut out);
+    for admit in [Admit::All, Admit::Finishing] {
+        assert_ne!(engine::due(&engine, later.now, later.wall, admit), Some(Timer::Advance));
+    }
+    engine::fire(&mut engine, &later, Timer::Advance, &mut out);
     assert_eq!(hash.hash_one(&out), outputs, "a stopping engine appends nothing");
     assert_eq!(hash.hash_one(engine.core()), state, "a stopping engine does not advance");
 
