@@ -5,7 +5,7 @@ use super::fixtures::{
 use jig_client_protocol_wire as w;
 use skein_forge::api::{Answer, Entry, EntryKind, Read};
 use skein_io::kernel::Exit;
-use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Verdict};
+use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Signers, Verdict};
 use temper_protocol_ways::{gallery, read_ways_toml};
 
 const HAND_IT_OVER: &[u8] = b"hand-it-over";
@@ -270,5 +270,9 @@ fn judge(case: &Case) -> Verdict {
         bytes: Some(u64::from(FILE_BYTES)),
         parts: 4,
     });
-    reading.judge(Home::Here, &DeploymentCharters { reviewer: None, offered: Box::new(offered), limit: CHARTER_FILES })
+    reading.judge(
+        Home::Here,
+        &DeploymentCharters { reviewer: None, offered: Box::new(offered), limit: CHARTER_FILES },
+        &Signers::Owners,
+    )
 }

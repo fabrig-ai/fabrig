@@ -196,7 +196,7 @@ pub(crate) fn touched(files: Option<&[Box<[u8]>]>, behind: bool) -> bool {
     }
     let Some(files) = files else { return true };
     match temper_protocol_temper_dir::touched(files, true) {
-        Touch::Method | Touch::Temper | Touch::Unknown => true,
+        Touch::Ci | Touch::Method | Touch::Temper | Touch::Unknown => true,
         Touch::None => false,
     }
 }

@@ -445,6 +445,11 @@ pub(crate) fn route_engine_requests(
                     && revision.head.number == domain.settings_revision()
                 {
                     domain.give_deployment_charters();
+                    domain.give_signers();
+                } else if let core::Record::People(people::Stored::Person { .. } | people::Stored::Roles { .. }) =
+                    &record
+                {
+                    domain.give_signers();
                 }
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 crate::decided::saved(domain, &record, &amended);
@@ -490,6 +495,9 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
             store::Write::Erase(key) => {
+                if let core::Key::People(people::Key::Person(_) | people::Key::Roles(_)) = &key {
+                    domain.give_signers();
+                }
                 temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
                 if let core::Key::Accounts(jig_domain_accounts::Key::Account { number }) = &key {
                     trials::route(domain, env, temper_engine_domain_trials::Event::AccountGone { account: *number });
@@ -822,6 +830,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     if let forge::Event::CatchUp
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
+        domain.give_signers();
         temper_engine_domain_views::parts::restored(&mut domain.parts, domain.engine.core(), &domain.forge);
         prepare_wait_catch_up(domain);
         for task in domain.forge.change_tasks() {

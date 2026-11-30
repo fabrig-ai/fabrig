@@ -282,14 +282,22 @@ fn the_turn_checks_the_stack_tree_not_the_members_own_head() {
     let evidence = evidence(&requests, 91);
     assert!(turn.reads.contains(&Read::Compare { before: turn.base, after: turn.head }));
     assert_ne!(evidence[0].facts.head, Some(turn.candidate));
-    assert_eq!(evidence[0].facts.temper_dir, TemperDirEvidence::Passed { tree: turn.candidate });
+    assert_eq!(
+        evidence[0].facts.temper_dir,
+        TemperDirEvidence::Passed { tree: turn.candidate, ci: CiEvidence::default() }
+    );
     assert_eq!(evidence[1].facts.temper_dir, TemperDirEvidence::Uncovered);
     assert!(
         turn.reads
             .iter()
             .any(|r| matches!(r, Read::File { head, path, .. } if *head == turn.candidate && path.as_ref() == METHOD))
     );
-    assert!(!turn.reads.iter().any(|r| matches!(r, Read::File { head, .. } if *head == turn.head)));
+    assert!(
+        !turn
+            .reads
+            .iter()
+            .any(|r| matches!(r, Read::File { head, path, .. } if *head == turn.head && path.as_ref() != b".temper"))
+    );
     turn.merge(91);
 }
 
@@ -325,11 +333,45 @@ fn the_turns_owner_sign_off_judges_each_covered_prefix() {
     );
     assert_eq!(judge(&members[0].facts, &[owner]), Some(JudgeVerdict::Met));
     for stale in [
-        ChangeEvidence { temper_dir: TemperDirEvidence::Passed { tree: prefix }, ..members[0].facts.clone() },
+        ChangeEvidence {
+            temper_dir: TemperDirEvidence::Passed { tree: prefix, ci: CiEvidence::default() },
+            ..members[0].facts.clone()
+        },
         ChangeEvidence { base_tip: turn.head, ..members[0].facts.clone() },
     ] {
         assert_eq!(judge(&stale, &[owner]), Some(JudgeVerdict::Wait));
     }
+}
+
+#[test]
+fn the_turn_requires_an_owner_for_ci_even_with_sign_off_off() {
+    const CI: &[u8] = b".temper/ci.toml";
+    let mut turn = Turn::with_method(false, false, false, &[file(CI, b"format = 1\n")]);
+    let requests = turn.step(91, ReadFault::None);
+    let members = evidence(&requests, 91);
+    assert_eq!(
+        members[0].facts.temper_dir,
+        TemperDirEvidence::Passed { tree: turn.candidate, ci: CiEvidence { touched: true, present: true } }
+    );
+    assert_eq!(members[1].facts.temper_dir, TemperDirEvidence::Uncovered);
+    assert!(turn.reads.iter().any(|read| matches!(read, Read::File { head, path, .. }
+        if *head == turn.candidate && path.as_ref() == CI)));
+    let owner = Reviewer {
+        person: 8,
+        role: jig_domain_people::Role::Owner.number(),
+        head: turn.head,
+        verdict: api::Verdict::Approve,
+        at: env().wall,
+    };
+    let facts = &members[0].facts;
+    let judge = |reviewers: &[Reviewer]| turn.d.judge_landing(5, 5, 0, TASK, facts.head.unwrap(), facts, reviewers);
+    assert_eq!(judge(&[]), Some(JudgeVerdict::Wait));
+    assert_eq!(
+        judge(&[Reviewer { role: jig_domain_people::Role::Member.number(), ..owner }]),
+        Some(JudgeVerdict::Wait)
+    );
+    assert_eq!(judge(&[owner]), Some(JudgeVerdict::Met));
+    turn.merge(91);
 }
 
 #[test]
@@ -344,7 +386,7 @@ fn a_green_prefix_gets_its_own_judgement() {
     let requests = turn.step(91, ReadFault::None);
     let members = evidence(&requests, 91);
     assert_eq!(members.len(), 1);
-    assert_eq!(members[0].facts.temper_dir, TemperDirEvidence::Passed { tree: green });
+    assert_eq!(members[0].facts.temper_dir, TemperDirEvidence::Passed { tree: green, ci: CiEvidence::default() });
     assert!(
         turn.reads
             .iter()
@@ -413,14 +455,20 @@ fn a_refused_candidate_file_reads_again_on_the_next_step() {
     );
     assert!(!turn.d.entries.contains_key(&91));
     let requests = turn.step(92, ReadFault::None);
-    assert_eq!(evidence(&requests, 92)[0].facts.temper_dir, TemperDirEvidence::Passed { tree: turn.candidate });
+    assert_eq!(
+        evidence(&requests, 92)[0].facts.temper_dir,
+        TemperDirEvidence::Passed { tree: turn.candidate, ci: CiEvidence::default() }
+    );
 }
 
 #[test]
 fn the_single_landing_checks_the_tree_its_merge_would_land() {
     let mut turn = Turn::new(true, true, false);
     let requests = turn.step(91, ReadFault::None);
-    assert_eq!(evidence(&requests, 91)[0].facts.temper_dir, TemperDirEvidence::Passed { tree: turn.candidate });
+    assert_eq!(
+        evidence(&requests, 91)[0].facts.temper_dir,
+        TemperDirEvidence::Passed { tree: turn.candidate, ci: CiEvidence::default() }
+    );
     turn.merge(91);
 }
 
@@ -521,7 +569,10 @@ contract = "verdict"
 fn a_shared_review_keeps_a_nested_landing_at_thirty_two() {
     let mut turn = path_bound_turn(true, NESTED_FLOOR_GATES, REVIEW_TEXT);
     let requests = turn.step(KEPT_ENTRY, ReadFault::None);
-    assert_eq!(evidence(&requests, KEPT_ENTRY)[0].facts.temper_dir, TemperDirEvidence::Passed { tree: turn.candidate });
+    assert_eq!(
+        evidence(&requests, KEPT_ENTRY)[0].facts.temper_dir,
+        TemperDirEvidence::Passed { tree: turn.candidate, ci: CiEvidence::default() }
+    );
 }
 
 fn overrun() -> Turn {
@@ -559,5 +610,8 @@ fn the_home_read_refuses_the_same_thirty_three_stop_tree() {
 fn an_ordinary_way_may_take_more_than_twenty_four_stops() {
     let mut turn = path_bound_turn(false, ORDINARY_FLOOR_GATES, REVIEW_TEXT);
     let requests = turn.step(KEPT_ENTRY, ReadFault::None);
-    assert_eq!(evidence(&requests, KEPT_ENTRY)[0].facts.temper_dir, TemperDirEvidence::Passed { tree: turn.candidate });
+    assert_eq!(
+        evidence(&requests, KEPT_ENTRY)[0].facts.temper_dir,
+        TemperDirEvidence::Passed { tree: turn.candidate, ci: CiEvidence::default() }
+    );
 }

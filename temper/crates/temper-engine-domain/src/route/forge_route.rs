@@ -5372,6 +5372,9 @@ fn outputs_judging(
                 );
             }
             forge::Request::Save { mut record, release, read_afresh } => {
+                if let forge::Stored::Forge(_) | forge::Stored::Repository(_) | forge::Stored::Writer(_) = &record {
+                    domain.give_signers();
+                }
                 if let forge::Stored::Entry { entry, .. } = &record {
                     domain.engine.core_mut().counters.keep_connector_candidate(entry.number);
                 }
@@ -5416,6 +5419,9 @@ fn outputs_judging(
                 }
             }
             forge::Request::Erase { key } => {
+                if let forge::Key::Forge(_) | forge::Key::Repository(_) | forge::Key::Writer(_) = &key {
+                    domain.give_signers();
+                }
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
                 }
@@ -5476,6 +5482,7 @@ fn outputs_judging(
                             parties.into_boxed(),
                         ) {
                             Ok(seeds) => {
+                                domain.give_signers();
                                 report_adoption(domain, &adopted.repository);
                                 let was_home = match previous {
                                     Some(previous) => previous.home,

@@ -204,6 +204,19 @@ impl Reading {
         }
     }
 
+    /// Whether the root listing names `ci.toml` as any kind of entry.
+    /// An unread or cut listing may not establish absence.
+    #[must_use]
+    pub fn ci_present(&self) -> Option<bool> {
+        if self.entries.contains_key(CI_TOML) {
+            Some(true)
+        } else if self.root_read && !self.root_cut {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
     pub(crate) fn has_method(&self) -> bool {
         for path in crate::METHOD {
             if self.entries.contains_key(path) {

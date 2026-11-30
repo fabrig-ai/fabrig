@@ -19,7 +19,11 @@ pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading, li
         },
         None => Box::default(),
     };
-    reading.judge_with_ci_faults(super::home(d, provider), d.deployment_charters(), &faults, ci_faults)
+    let signers = match d.repository(provider) {
+        Some(repository) => d.signers(repository.project, provider.forge),
+        None => &crate::Signers::Owners,
+    };
+    reading.judge_with_ci_faults(super::home(d, provider), d.deployment_charters(), signers, &faults, ci_faults)
 }
 
 fn way_faults(d: &Domain, provider: api::Repository, reading: &Reading) -> Box<[Fault]> {

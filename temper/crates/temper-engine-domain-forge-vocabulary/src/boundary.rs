@@ -2074,6 +2074,13 @@ pub struct BehindWait {
     pub evidence: ReadBehind,
 }
 
+/// The change's coverage by `ci.toml`, and its presence in the judged tree.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
+pub struct CiEvidence {
+    pub touched: bool,
+    pub present: bool,
+}
+
 /// The landing check's evidence at the observed head and base.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum TemperDirEvidence {
@@ -2081,12 +2088,14 @@ pub enum TemperDirEvidence {
     Pending,
     Passed {
         tree: skein_forge::api::Commit,
+        ci: CiEvidence,
     },
     /// A member or queue head passed the `.goal/` part and, if covered, the `.temper/` part.
     GoalPassed {
         head: skein_forge::api::Commit,
         base: skein_forge::api::Commit,
         tree: skein_forge::api::Commit,
+        ci: CiEvidence,
         temper: bool,
     },
 }

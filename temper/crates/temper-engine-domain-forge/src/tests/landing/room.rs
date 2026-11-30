@@ -196,6 +196,7 @@ fn answer_for(op: Op, base: api::Commit, run: Option<&api::Run>) -> Result<Answe
             assert_eq!(id, run.id);
             Ok(Answer::Run(run.clone()))
         }
+        Op::Read(Read::File { path, .. }) if path.as_ref() == b".temper" => Err(Error::Missing),
         Op::Read(Read::Compare { before, after }) => {
             Ok(Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) })
         }

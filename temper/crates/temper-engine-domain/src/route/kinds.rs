@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Up, settings as application};
 use jig_domain_core::settings::application::{Follows, SizedEdit};
 use skein_lib::{Decimal, Env, List, Queue};
-use temper_engine_domain_forge::settings;
+use temper_engine_domain_forge::{Signers, settings};
 
 use crate::{Decision, Domain, Limits, Work};
 use temper_engine_domain_translate::project_settings::{self, dependency_words, follow_words, owner_refusal_words};
@@ -240,17 +240,43 @@ fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>
     project_settings::refusal(core, forge, asked, standing_owner)
 }
 
-fn sign_off_refusal(domain: &Domain, project: u32) -> Option<Box<[u8]>> {
-    let owner = jig_domain_people::Role::Owner.number();
-    for (forge, host) in domain.forge.writable_forges(project) {
-        if fake_forge(domain, forge) {
-            return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
+impl Domain {
+    /// Projected signer availability, not a setting (temper/docs/design/protocol/temper-dir.md, 8.2).
+    pub(crate) fn give_signers(&mut self) {
+        let pairs = self.forge.writable_forge_pairs();
+        let mut signers = skein_lib::Map::with_capacity(pairs.len());
+        for (&(project, forge), &host) in &pairs {
+            if let Some(reason) = unavailable_signers(self, project, forge, host) {
+                signers.insert((project, forge), reason).expect("at most one reason per writable forge");
+            }
         }
-        if eligible_people(domain, project, forge, owner) == 0 {
-            return Some(skein_lib::bytes::concat(&[
-                b"temper_dir_sign_off: no eligible project owner on forge ",
-                host,
-            ]));
+        self.forge.give_signers(signers);
+    }
+}
+
+fn unavailable_signers(domain: &Domain, project: u32, forge: u16, host: &[u8]) -> Option<Signers> {
+    if fake_forge(domain, forge) {
+        Some(Signers::Playground)
+    } else if eligible_people(domain, project, forge, jig_domain_people::Role::Owner.number()) == 0 {
+        Some(Signers::NoOwner(host.into()))
+    } else {
+        None
+    }
+}
+
+fn sign_off_refusal(domain: &Domain, project: u32) -> Option<Box<[u8]>> {
+    for (forge, host) in domain.forge.writable_forges(project) {
+        match unavailable_signers(domain, project, forge, host) {
+            Some(Signers::Playground) => {
+                return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
+            }
+            Some(Signers::NoOwner(host)) => {
+                return Some(skein_lib::bytes::concat(&[
+                    b"temper_dir_sign_off: no eligible project owner on forge ",
+                    &host,
+                ]));
+            }
+            Some(Signers::Owners) | None => {}
         }
     }
     None

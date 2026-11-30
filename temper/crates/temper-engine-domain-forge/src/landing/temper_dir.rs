@@ -2,8 +2,8 @@
 use super::{
     GatherRead, Pending, Stage, ask, decide, observe_tip, policy, read_failed, repository, step, wait_for_record,
 };
-use crate::domain::temper_dir::{covered, fault_words, guards, judge_tree, no_method};
-use crate::{Domain, LandingRow, Limits, Request, TemperDirEvidence};
+use crate::domain::temper_dir::{Presence, ci_touch, covered, fault_words, guards, judge_tree, probe_pair};
+use crate::{CiEvidence, Domain, LandingRow, Limits, Request, TemperDirEvidence};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read};
 use skein_lib::{Env, List, Queue, Token, len_u64, usize_of};
@@ -38,19 +38,21 @@ pub(super) struct Comparison {
     before: Commit,
     after: Commit,
     touch: Touch,
+    whole: bool,
 }
 
 impl Comparison {
     pub(super) fn new(before: Commit, after: Commit, answer: &Result<Answer, Error>) -> Self {
-        let touch = if let Ok(Answer::Compare { before: from, after: to, changed, files, .. }) = answer
+        let (touch, whole) = if let Ok(Answer::Compare { before: from, after: to, changed, files, .. }) = answer
             && *from == before
             && *to == after
         {
-            touched(files, len_u64(files.len()) == *changed)
+            let whole = len_u64(files.len()) == *changed;
+            (touched(files, whole), whole)
         } else {
-            Touch::Unknown
+            (Touch::Unknown, false)
         };
-        Self { before, after, touch }
+        Self { before, after, touch, whole }
     }
 }
 
@@ -59,20 +61,22 @@ pub(super) struct Check {
     target: Target,
     touches: Box<[Touch]>,
     progress: Progress,
+    base: Option<Presence>,
+    head: Option<Presence>,
 }
 
 #[derive(Hash, Debug)]
 enum Progress {
     Comparing(u16),
     Candidate(Reading),
-    Base { candidate: Reading, base: Reading },
+    Probe { index: u16, base: bool, reading: Reading },
     Tip(Judgement),
     Checked(Judgement),
 }
 
 #[derive(Hash, Debug)]
 pub(super) enum Judgement {
-    Pass { covered: Box<[bool]> },
+    Pass { members: Box<[TemperDirEvidence]> },
     Fault(CandidateFault),
 }
 
@@ -97,14 +101,10 @@ pub(super) fn checked(p: &Pending, target: Target) -> Option<&Judgement> {
 
 pub(super) fn evidence(p: &Pending, member: u16) -> TemperDirEvidence {
     let check = p.temper_dir.as_deref().expect("merge's candidate was checked");
-    let Progress::Checked(Judgement::Pass { covered }) = &check.progress else {
+    let Progress::Checked(Judgement::Pass { members }) = &check.progress else {
         unreachable!("a merge requires a completed pass")
     };
-    if *covered.get(usize::from(member)).expect("member coverage") {
-        TemperDirEvidence::Passed { tree: check.target.tree }
-    } else {
-        TemperDirEvidence::Uncovered
-    }
+    *members.get(usize::from(member)).expect("member coverage")
 }
 
 pub(super) fn start(
@@ -124,7 +124,13 @@ pub(super) fn start(
     for _ in &row.landing.members {
         touches.push(Touch::None).expect("one touch per member");
     }
-    let check = Box::new(Check { target, touches: touches.into_boxed(), progress: Progress::Comparing(0) });
+    let check = Box::new(Check {
+        target,
+        touches: touches.into_boxed(),
+        progress: Progress::Comparing(0),
+        base: None,
+        head: None,
+    });
     compare(d, env, owner, p, row, check, out);
 }
 
@@ -149,24 +155,54 @@ fn compare(
             continue;
         }
         let after = p.facts.get(index).expect("member facts").head;
-        if no_method(d, member.change, after, before) {
+        let index_u16 = u16::try_from(index).expect("member position");
+        let mut cached = None;
+        if let Some((head, base, touch)) = probe_pair(d, member.change, after, before) {
+            check.head = Some(head);
+            check.base = Some(base);
+            cached = touch;
+        }
+        if before == after {
+            check.head = check.base;
+        }
+        if check.base.is_none() || check.head.is_none() {
+            let base = check.base.is_none();
+            let commit = if base { before } else { after };
+            let reading = Reading::new(commit, env.limits.client.answer_bytes);
+            let read = reading.next().expect("new probe lists the root");
+            check.progress = Progress::Probe { index: index_u16, base, reading };
+            p.stage = Stage::TemperDir;
+            p.temper_dir = Some(check);
+            ask(d, env, owner, p, repo, read, out);
+            return;
+        }
+        let head = check.head.expect("head probe");
+        let base = check.base.expect("base probe");
+        if !head.relevant() && !base.relevant() {
+            check.head = None;
             continue;
         }
         let paths = p.paths.get(index).expect("member paths");
-        if let Some(diff) = &paths.comparison
+        let touch = if let Some(diff) = &paths.comparison
             && diff.before == before
             && diff.after == after
         {
-            *check.touches.get_mut(index).expect("member touch") = diff.touch;
+            Some(ci_touch(diff.touch, diff.whole, head, base))
         } else {
-            check.progress = Progress::Comparing(u16::try_from(index).expect("member position"));
+            cached
+        };
+        if let Some(touch) = touch {
+            *check.touches.get_mut(index).expect("member touch") = touch;
+            check.head = None;
+        } else {
+            check.progress = Progress::Comparing(index_u16);
             p.stage = Stage::TemperDir;
             p.temper_dir = Some(check);
             ask(d, env, owner, p, repo, Read::Compare { before, after }, out);
             return;
         }
     }
-    if could_cover(&check.touches, true, true) {
+    if could_cover(&check.touches, Presence { method: true, ci: true }, true) {
         let candidate = Reading::new(check.target.tree, env.limits.client.answer_bytes);
         let read = candidate.next().expect("candidate root read");
         let repo = repository(row.landing.members.get(usize::from(check.target.member)).expect("target member"));
@@ -175,13 +211,21 @@ fn compare(
         p.temper_dir = Some(check);
         ask(d, env, owner, p, repo, read, out);
     } else {
-        finish(d, owner, p, check, false, false, out);
+        finish(d, owner, p, check, uncovered(), out);
     }
 }
 
-fn could_cover(touches: &[Touch], candidate_method: bool, base_method: bool) -> bool {
+fn uncovered() -> Presence {
+    Presence { method: false, ci: false }
+}
+
+fn at_candidate(touch: Touch, candidate: Presence) -> Touch {
+    if touch == Touch::Unknown && candidate.ci { Touch::Ci } else { touch }
+}
+
+fn could_cover(touches: &[Touch], candidate: Presence, base_method: bool) -> bool {
     for touch in touches {
-        if covered(*touch, candidate_method, base_method) {
+        if covered(at_candidate(*touch, candidate), candidate.method, base_method) {
             return true;
         }
     }
@@ -210,7 +254,22 @@ pub(super) fn answered(
                 Some(Comparison::new(before, after, answer));
             compare(d, env, owner, p, row, check, out);
         }
-        Progress::Candidate(reading) | Progress::Base { base: reading, .. } => {
+        Progress::Probe { index, base, reading } => {
+            if reading.take(answer).is_ok()
+                && let Some(presence) = Presence::read(reading)
+            {
+                if *base {
+                    check.base = Some(presence);
+                } else {
+                    check.head = Some(presence);
+                }
+                check.progress = Progress::Comparing(*index);
+                compare(d, env, owner, p, row, check, out);
+            } else {
+                read_failed(d, row, &p, answer.as_ref().err().copied(), out);
+            }
+        }
+        Progress::Candidate(reading) => {
             if reading.take(answer).is_err() {
                 read_failed(d, row, &p, answer.as_ref().err().copied(), out);
             } else {
@@ -252,41 +311,22 @@ fn read_tree(
 ) {
     let member = row.landing.members.get(usize::from(check.target.member)).expect("target member");
     let repo = repository(member);
-    let mut base_method = false;
-    let reading = match &check.progress {
-        Progress::Candidate(reading) => reading,
-        Progress::Base { candidate, base } => {
-            base_method = base.method_present() != Some(false);
-            candidate
-        }
-        Progress::Comparing(_) | Progress::Tip(_) | Progress::Checked(_) => unreachable!("reading .temper/"),
-    };
-    let method = reading.method_present() != Some(false);
-    if !method
-        && !base_method
-        && could_cover(&check.touches, false, true)
-        && check.target.tree != check.target.tip
-        && let Progress::Candidate(_) = &check.progress
+    let Progress::Candidate(reading) = &check.progress else { unreachable!("reading the candidate") };
+    let candidate =
+        Presence { method: reading.method_present() != Some(false), ci: reading.ci_present() == Some(true) };
+    let base = check.base.expect("candidate follows base probe");
+    if !could_cover(&check.touches, candidate, base.method) {
+        finish(d, owner, p, check, candidate, out);
+        return;
+    }
+    if candidate.relevant()
+        && let Some(read) = reading.next()
     {
-        let Progress::Candidate(candidate) = check.progress else { unreachable!("first base read") };
-        let base = Reading::new(check.target.tip, env.limits.client.answer_bytes);
-        let read = base.next().expect("base root read");
-        check.progress = Progress::Base { candidate, base };
         p.temper_dir = Some(check);
         ask(d, env, owner, p, repo, read, out);
         return;
     }
-    if !could_cover(&check.touches, method, base_method) {
-        finish(d, owner, p, check, method, base_method, out);
-        return;
-    }
-    if method && let Some(read) = reading.next() {
-        p.temper_dir = Some(check);
-        ask(d, env, owner, p, repo, read, out);
-        return;
-    }
-    // As in the change's own check, a tree known not to hold a method passes.
-    let words = if method {
+    let words = if candidate.relevant() {
         let verdict = judge_tree(d, repo, reading, &env.limits);
         if verdict.faults.is_empty() {
             None
@@ -299,7 +339,7 @@ fn read_tree(
     } else {
         None
     };
-    let judgement = judgement(&check.touches, method, base_method, words);
+    let judgement = judgement(&check, candidate, words);
     let branch = if row.landing.round.branch.is_empty() {
         d.change(member.change).expect("target change").base.clone()
     } else {
@@ -312,15 +352,29 @@ fn read_tree(
     ask(d, env, owner, p, repo, Read::Branch { branch }, out);
 }
 
-fn judgement(touches: &[Touch], method: bool, base_method: bool, words: Option<Box<[u8]>>) -> Judgement {
-    let mut coverage = List::with_capacity(u32::try_from(touches.len()).expect("bounded members"));
-    for touch in touches {
-        coverage.push(covered(*touch, method, base_method)).expect("one coverage per member");
+fn judgement(check: &Check, candidate: Presence, words: Option<Box<[u8]>>) -> Judgement {
+    let base = check.base.unwrap_or(uncovered());
+    let capacity = u32::try_from(check.touches.len()).expect("bounded members");
+    let mut members = List::with_capacity(capacity);
+    let mut coverage = List::with_capacity(capacity);
+    for touch in &check.touches {
+        let touch = at_candidate(*touch, candidate);
+        let covers = covered(touch, candidate.method, base.method);
+        if words.is_some() {
+            coverage.push(covers).expect("one coverage per member");
+        } else {
+            let evidence = if covers {
+                let ci = CiEvidence { touched: touch == Touch::Ci, present: candidate.ci };
+                TemperDirEvidence::Passed { tree: check.target.tree, ci }
+            } else {
+                TemperDirEvidence::Uncovered
+            };
+            members.push(evidence).expect("one coverage per member");
+        }
     }
-    let covered = coverage.into_boxed();
     match words {
-        Some(words) => Judgement::Fault(CandidateFault { covered, words }),
-        None => Judgement::Pass { covered },
+        Some(words) => Judgement::Fault(CandidateFault { covered: coverage.into_boxed(), words }),
+        None => Judgement::Pass { members: members.into_boxed() },
     }
 }
 
@@ -329,11 +383,10 @@ fn finish(
     owner: Token,
     mut p: Pending,
     mut check: Box<Check>,
-    method: bool,
-    base_method: bool,
+    candidate: Presence,
     out: &mut Queue<Request>,
 ) {
-    check.progress = Progress::Checked(judgement(&check.touches, method, base_method, None));
+    check.progress = Progress::Checked(judgement(&check, candidate, None));
     p.temper_dir = Some(check);
     decide(d, owner, p, out);
 }
