@@ -6592,6 +6592,7 @@ dependencies = [
  "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-shell-terminal",
+ "temper-client-tools-history",
  "temper-client-tools-jig",
  "temper-docs",
  "temper-engine-step-kit",
@@ -6600,6 +6601,16 @@ dependencies = [
  "temper-protocol-ways",
  "temper-settings-form",
  "temper-test-env",
+]
+
+[[package]]
+name = "temper-client-tools-history"
+version = "0.0.0"
+dependencies = [
+ "skein-json",
+ "skein-lib",
+ "temper-client-protocol-wire",
+ "temper-client-tools-jig",
 ]
 
 [[package]]

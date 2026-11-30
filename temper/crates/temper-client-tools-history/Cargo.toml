@@ -1,0 +1,17 @@
+[package]
+name = "temper-client-tools-history"
+description = "Text and JSON rendering for the client tools' landing history"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+skein-json.workspace = true
+skein-lib.workspace = true
+temper-client-protocol-wire.workspace = true
+temper-client-tools-jig.workspace = true
+
+[lints]
+workspace = true
