@@ -139,7 +139,8 @@ the triager first, are charters 14 to 16
   `domain/engine/settings-proposals.md`, 1); propose its own area's
   words as a change of the home's `.temper/areas.toml`, with `change`,
   where the home holds one, and as a proposal of kind 14 where it holds
-  none (`../areas.md`, section 2), as the stock's charters 13 to 16 say;
+  none (`../areas.md`, section 2), as the stock's charters 13, 15 and 16
+  say;
   and own a follow (`../forge/follows.md`,
   sections 2 and 4): its follow task is its delegate, funded by it, its
   producers' questions and its changes' holds reach it, it acts with
