@@ -2,6 +2,9 @@
 
 2026-11-30. Where the tree's code lags or departs from [records.md](records.md).
 
+- **Not yet:** 6, *A chat's answers and suggestions*: `Decision` and `Asked` carry no `answered` and no suggestion [in flight: change 26619].
+- **Not yet:** 6, *A chat attended* and *A person's standing offers*: no `Attend`, no copy record's `attended` and no subject `offers` [in flight: change 26625].
+
 
 
 

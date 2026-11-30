@@ -2,6 +2,9 @@
 
 2026-11-30. Where temper's code lags or departs from [README.md](README.md).
 
+- **Not yet:** 6, *The work it started*: each work's state and its questions with the chat's suggestion [in flight: change 26626].
+- **Not yet:** 6, *The work it started*: whether the chat is attended [in flight: change 26625].
+
 - **Not yet:** 4 and 6: the chat's brief's *Exits* lists its landing exit alone, and `temper ctl task show` reads one standing offer [in flight: change 26534].
 - **Not yet:** 6, *The work it started*: no offer names the work its accept started [in flight: change 26541].
 - **Not yet:** 5, *Closing*, and 8: `temper ctl task cancel` and `chat close` of a chat holding a copy cancel its live delegates [in flight: change 26543].

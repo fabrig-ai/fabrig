@@ -2,6 +2,8 @@
 
 2026-11-30. Where temper's code lags or departs from [offers.md](offers.md).
 
+- **Not yet:** 7: a chat's work's states [in flight: change 26626].
+
 - **Not yet:** 1, 2, 7 and 8: a copy keeps one standing offer, its landing exit's; a delivery naming a delegate exit is refused, and no prompt is computed for one [in flight: change 26534].
 - **Not yet:** 2.1, *Its form* and *Its faults*: no reader of a chat's goals file [in flight: change 26532].
 - **Not yet:** 2.1, *Read at each delivery* and *Checked at admission*, and 2, *Its prompt*'s goals: a delivery's goals are neither read, checked, kept nor shown [in flight: change 26540].

@@ -2,6 +2,8 @@
 
 2026-11-30. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
+- **Not yet:** 1, the `chat attend` row [in flight: change 26625].
+
 - **Not yet:** 1, the `task accept` row: a delegate exit's offer accepted starts its work beneath the chat [in flight: change 26541].
 - **Not yet:** 1, the `task accept` row: `started: milestone M, goals ...` [in flight: change 26542].
 - **Not yet:** 1, the `task cancel` and `chat close` rows: a chat holding a copy closed with every live delegate moved to its person [in flight: change 26543].

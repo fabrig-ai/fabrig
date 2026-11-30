@@ -2,6 +2,8 @@
 
 2026-11-30. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
+- **Not yet:** 1, the `offer list` row [in flight: change 26625].
+
 
 
 
