@@ -54,6 +54,11 @@ pub(crate) enum Work {
         task: u64,
         failure: brief::GatherFailure,
     },
+    /// Read the task's preparation facts after the tasks child has prepared it.
+    PlanPreparation {
+        task: u64,
+        moved: bool,
+    },
     /// Begin core-owned brief planning for one preparing task.
     StartBrief {
         task: u64,

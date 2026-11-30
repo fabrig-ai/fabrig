@@ -36,7 +36,9 @@ use crate::{
         run::{
             calls::route_named_answer,
             delegation::{route_period, route_start_recurring},
-            preparation::{plan_brief, route_activate, route_preparation_failed, start_brief, workspace_ready},
+            preparation::{
+                plan_brief, plan_preparation, route_activate, route_preparation_failed, start_brief, workspace_ready,
+            },
         },
         task::{route_person_task, route_tasks, tag_task_outputs},
         view::routes::{open, route_view},
@@ -659,7 +661,8 @@ pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> 
 
 fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Work>) -> Queue<Output> {
     match next {
-        Work::StartBrief { .. }
+        Work::PlanPreparation { .. }
+        | Work::StartBrief { .. }
         | Work::BriefNotes { .. }
         | Work::PreparationFailed { .. }
         | Work::WorkspaceReady { .. }
@@ -702,6 +705,7 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
+        Work::PlanPreparation { task, moved } => plan_preparation(core, env, work, task, moved),
         Work::WorkspaceReady { task } => workspace_ready(core, env, work, task),
         Work::StartBrief { task } => start_brief(core, env, work, task),
         Work::BriefNotes { task, lines, more } => plan_brief(core, env, work, task, lines, more),

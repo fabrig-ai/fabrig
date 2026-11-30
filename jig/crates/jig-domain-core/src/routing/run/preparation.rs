@@ -595,41 +595,65 @@ pub(crate) fn plan_note_index(
     }
 }
 
-fn prepare_agent(
-    core: &mut Core,
-    work: &mut Queue<Work>,
-    context: Box<tasks::RunContext>,
-    from: Option<(u64, u32)>,
-    moved: bool,
-) -> Queue<Output> {
-    let mut out = Queue::uncapped();
-    let number = context.task;
+pub(super) fn mark_preparing(core: &mut Core, work: &mut Queue<Work>, task: u64) {
     work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Prepare {
         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Acknowledge)),
-        task: number,
+        task,
     })));
-    if begin(core, number).is_none() {
+}
+
+fn prepare_agent(core: &mut Core, work: &mut Queue<Work>, task: u64, moved: bool) {
+    mark_preparing(core, work, task);
+    if begin(core, task).is_some() {
+        super::results::clear(core, task);
+        work.push(Work::PlanPreparation { task, moved });
+    } else {
         work.push(Work::PreparationFailed {
-            task: number,
+            task,
             failure: brief::GatherFailure {
                 fate: brief::GatherFate::Permanent,
                 section: b"run",
                 words: Box::from(b"no attempt number is left".as_slice()),
             },
         });
-        return out;
     }
+}
+
+pub(crate) fn plan_preparation(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    task: u64,
+    moved: bool,
+) -> Queue<Output> {
+    // The snapshot already includes Prepare's own lifecycle changes; the claim
+    // can then fence changes made while the preparation was in flight.
+    let context = match core.tasks.run_context(task) {
+        Some(context) if context.phase == tasks::Phase::Active(tasks::Active::Preparing) => context,
+        Some(_) | None => {
+            let _attempt = core.preparation_attempts.remove(&task);
+            return Queue::uncapped();
+        }
+    };
+    let executor = context.executor;
     let previous_attempt = context.previous_attempt;
-    super::results::clear(core, number);
-    assert!(core.contexts.insert(number, context).is_ok(), "bounded activation context");
-    core.begin_transcript(number, previous_attempt, from);
-    core.transcripts.get_mut(&number).expect("begun transcript").moved = moved;
-    if let Some(from) = from {
-        out.push(core.loads.window(number, from));
-    } else {
-        work.push(Work::StartBrief { task: number });
+    assert!(core.contexts.insert(task, context).is_ok(), "bounded activation context");
+    match executor {
+        tasks::Executor::Job { .. } => super::briefs::plan(core, env, work, task, List::with_capacity(0)),
+        tasks::Executor::Agent { .. } => {
+            let from = core.window_from(task);
+            core.begin_transcript(task, previous_attempt, from);
+            core.transcripts.get_mut(&task).expect("begun transcript").moved = moved;
+            if let Some(from) = from {
+                let mut out = Queue::uncapped();
+                out.push(core.loads.window(task, from));
+                out
+            } else {
+                start_brief(core, env, work, task)
+            }
+        }
+        tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => unreachable!("preparing executor"),
     }
-    out
 }
 
 pub(crate) fn route_activate(
@@ -646,7 +670,7 @@ pub(crate) fn route_activate(
             match super::jobs::admission_at(core, &context, (env.now, env.wall), Box::new([])) {
                 Ok(()) => {
                     assert!(core.job_available(number, kind), "a due job has room");
-                    return super::jobs::activate(core, env, work, context);
+                    super::jobs::activate(core, work, number);
                 }
                 Err(crate::RunAdmission::Wait(_)) => unreachable!("a due job has passed admission"),
                 Err(crate::RunAdmission::Hold(why)) => {
@@ -676,7 +700,7 @@ pub(crate) fn route_activate(
             crate::RunAdmission::Allow(allowance) => {
                 assert!(core.window_room(number, &env.limits), "a due agent has load room");
                 let moved = window_moved(core, number, &allowance.choice.accounts, &allowance.choice.policy.model);
-                return prepare_agent(core, work, context, core.window_from(number), moved);
+                prepare_agent(core, work, number, moved);
             }
             crate::RunAdmission::Wait(_) => unreachable!("a due agent has passed admission"),
             crate::RunAdmission::Hold(why) => {

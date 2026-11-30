@@ -4,7 +4,7 @@
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Queue, ReplyTo, Time, Token, Wall};
+use skein_lib::{Env, List, Queue, Time, Token, Wall};
 
 use crate::{Core, CoreEvent, Limits, Output, routing::Work};
 
@@ -24,23 +24,13 @@ impl Core {
     }
 }
 
-pub(crate) fn activate(
-    core: &mut Core,
-    env: &Env<Limits>,
-    work: &mut Queue<Work>,
-    context: Box<tasks::RunContext>,
-) -> Queue<Output> {
-    let task = context.task;
-    let Some(_) = super::preparation::begin(core, task) else {
+pub(crate) fn activate(core: &mut Core, work: &mut Queue<Work>, task: u64) {
+    if super::preparation::begin(core, task).is_some() {
+        super::preparation::mark_preparing(core, work, task);
+        work.push(Work::PlanPreparation { task, moved: false });
+    } else {
         work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects })));
-        return Queue::uncapped();
-    };
-    assert!(core.contexts.insert(task, context).is_ok(), "bounded activation context");
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Prepare {
-        reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Acknowledge)),
-        task,
-    })));
-    super::briefs::plan(core, env, work, task, List::with_capacity(0))
+    }
 }
 
 /// Jobs wait for readiness findings, but deadlines hold even when their check
