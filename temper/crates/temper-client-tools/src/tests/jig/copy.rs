@@ -456,6 +456,21 @@ fn parked_copy_read(copy: Option<&w::CopyAnswer>) -> Box<[u8]> {
 }
 
 #[test]
+fn offered_wait_answers_on_the_standing_copy_offer() {
+    let (mut root, call) = f::plain_wait(UNTIL_OFFERED);
+    root.deliver_subject(&f::task_watch(), f::parked());
+    deliver_copy(&mut root, Some(&watched_record(false)));
+    assert!(root.answer(call).is_none(), "a parked chat is not yet offered");
+
+    let copy = watched_record(true);
+    deliver_copy(&mut root, Some(&copy));
+    let answer = root.answer(call).expect("met when the copy delivered the offer");
+    assert_eq!(answer.status, 0);
+    assert_eq!(answer.stdout, f::appended(&parked_copy_read(Some(&copy)), b"met\n"));
+    assert!(skein_lib::bytes::find(&answer.stdout, b"offer 1 for land: 1a2b3c4").is_some());
+}
+
+#[test]
 fn offered_wait_answers_on_a_standing_delegate_offer() {
     let (mut root, call) = f::plain_wait(UNTIL_OFFERED);
     root.deliver_subject(&f::task_watch(), f::parked());
