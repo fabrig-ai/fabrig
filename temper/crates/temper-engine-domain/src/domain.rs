@@ -957,8 +957,11 @@ impl Domain {
     pub(crate) fn check_room(&self) -> Result<(), crate::room::Refusal> {
         let current = &self.engine.core().current;
         let limits = core_limits(&self.limits);
+        let models = jig_domain_core::settings::catalogue::entries(current);
         for number in current.offered_charters() {
-            if let Some(charter) = crate::room::carried_charter(current, number, &[], &limits) {
+            if let Some(charter) = current.made_charter(number, false, &[])
+                && let Some(charter) = jig_domain_core::settings::charters::resolved(&charter, &models, &limits)
+            {
                 self.host_part.check(&charter)?;
             }
         }

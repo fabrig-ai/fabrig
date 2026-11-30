@@ -321,7 +321,7 @@ fn temper_dir_landing_repairs_a_charter_with_unknown_settings() {
         });
         gather(&mut d, BASE, Status::Passed);
         directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
-        file_read(&mut d, BASE, b".temper", Err(Error::Missing));
+        directory(&mut d, BASE, b".temper", b"charters", EntryKind::Directory);
         compare(&mut d, BASE, CHARTER, true);
         directory(&mut d, HEAD, b".temper/charters", b"careful.md", EntryKind::File);
         let red = file_read(
@@ -336,7 +336,18 @@ fn temper_dir_landing_repairs_a_charter_with_unknown_settings() {
             }),
         );
         assert!(!decided(&red));
-        let checked = file_read(&mut d, BASE, b".temper", Err(Error::Missing));
+        // The base's root listing was retained by the coverage probe.
+        let checked = file_read(
+            &mut d,
+            BASE,
+            b".temper/charters",
+            Ok(Answer::Directory {
+                head: BASE,
+                path: b".temper/charters".as_slice().into(),
+                entries: Box::new([]),
+                truncated: false,
+            }),
+        );
         let why = Repair::TemperDir { head: HEAD };
         assert_eq!(decision(&checked).0, Decision::Delegate(Delegate::Repair(why)));
         let row = d.change(CHANGE).expect("repairing change");
@@ -369,8 +380,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
         directory(&mut d, HEAD, b".temper", b"ways.toml", EntryKind::File);
         file_read(&mut d, BASE, b".temper", Err(Error::Missing));
         compare(&mut d, BASE, WAYS, true);
-        offers(&mut d, b"offer = [\"pair\"]\n");
-        let fault = file_read(&mut d, BASE, b".temper", Err(Error::Missing));
+        let fault = offers(&mut d, b"offer = [\"pair\"]\n");
         let why = Repair::TemperDir { head: HEAD };
         assert_eq!(decision(&fault).0, Decision::Delegate(Delegate::Repair(why)));
         let row = d.change(CHANGE).expect("repairing change");
@@ -390,7 +400,6 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     file_read(&mut bounded, BASE, b".temper", Err(Error::Missing));
     compare(&mut bounded, BASE, WAYS, true);
     offers(&mut bounded, b"offer = [\"pair\"]\na=0\nb=0\nc=0\nd=0\ne=0\nf=0\ng=0\nh=0\ni=0\nj=0\nk=0\nl=0\nm=0\nn=0\no=0\np=0\nq=0\nr=0\ns=0\nt=0\n");
-    file_read(&mut bounded, BASE, b".temper", Err(Error::Missing));
     let reason = bounded.change(CHANGE).expect("repairing change").temper_dir_fault.as_deref().expect("fault text");
     assert!(reason.ends_with(b"\nand 5 more"));
     let mut breaks = 0_u32;
@@ -411,7 +420,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
     file_read(&mut d, BASE, b".temper", Err(Error::Missing));
     compare(&mut d, BASE, b".temper/charters/intro.md", true);
-    file_read(
+    let done = file_read(
         &mut d,
         HEAD,
         b".temper/charters",
@@ -422,7 +431,6 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
             truncated: false,
         }),
     );
-    let done = file_read(&mut d, BASE, b".temper", Err(Error::Missing));
     assert_eq!(decision(&done).0, Decision::Delegate(Delegate::Repair(Repair::TemperDir { head: HEAD })));
     assert!(
         d.change(CHANGE)
@@ -456,8 +464,9 @@ fn judge_own_head(
         let answer = if unknown && matches!(read, Read::Compare { before, after } if before == base && after == head) {
             Ok(Answer::Compare { before: base, after: head, changed: 1, files: Box::new([]), ahead: 1, behind: 0 })
         } else {
-            if let Read::File { head, .. } = read
-                && files.last() != Some(&head)
+            // Root listings are coverage probes; the offers file proves which trees were judged.
+            if let Read::File { head, ref path, .. } = read
+                && path.as_ref() == WAYS
             {
                 files.push(head);
             }

@@ -2,8 +2,8 @@
 //! (temper/docs/design/protocol/temper-dir.md, 8.1).
 use alloc::boxed::Box;
 use jig_domain_core::{
-    self as core, Core,
-    settings::{Current, Edit, Item, Setting, Value, check},
+    self as core, Charter, Core,
+    settings::{Current, Edit, Item, Setting, Value, catalogue, charters, check},
 };
 use jig_domain_people::Refusal;
 use skein_forge::api::Commit;
@@ -12,7 +12,7 @@ use temper_engine_domain_forge::{self as forge, CharterRoom, DeploymentCharters,
 use temper_engine_domain_room::whole_room;
 use temper_protocol_temper_dir::Fault;
 
-use crate::room::{HostPart, RUN_BYTES_SETTING, carried_charter, limit_change};
+use crate::room::{HostPart, RUN_BYTES_SETTING, limit_change};
 use crate::{Domain, KindValue, Limits};
 
 const FLOOR_REVIEWER: Setting = Setting::Application { kind: 3, scope: 0, number: 2 };
@@ -25,7 +25,19 @@ impl Domain {
 }
 
 pub(crate) fn snapshot(core: &Core, reviewer: u32, limits: &Limits, host: &HostPart) -> DeploymentCharters {
-    snapshot_after(&core.current, reviewer, &crate::limits::core_limits(limits), host, &[])
+    // The core has resolved this catalogue at construction, settings apply, or Switch.
+    let bounds = crate::limits::core_limits(limits);
+    let mut offered = List::with_capacity(core.current.resolved.len());
+    for (&number, base) in &core.current.resolved {
+        let setting = Setting::Charter(number);
+        if base.name.is_some()
+            && let Some(room) = charter_room(base.clone(), core.current.value(setting), &bounds, host)
+        {
+            offered.push(room).expect("bounded resolved charters");
+        }
+    }
+    let reviewer = floor_reviewer(core.current.resolved_charter(reviewer));
+    DeploymentCharters { offered: offered.into_boxed(), limit: bounds.tasks.charters, reviewer }
 }
 
 /// The room for project charters in the deployment that the settings items would make.
@@ -38,35 +50,66 @@ pub fn snapshot_after(
     items: &[Item],
 ) -> DeploymentCharters {
     let settings = check::offered(current, false, items);
+    let models = catalogue::overlay(current, false, items);
     let mut offered = List::with_capacity(settings.len());
     for &setting in &settings {
         let Setting::Charter(number) = setting else { continue };
-        let Some(mut base) = carried_charter(current, number, items, bounds) else { continue };
-        let Some(name) = &base.name else { continue };
-        if let Some(Value::Overlay(overlay)) = check::overlay_value(current, false, items, setting) {
-            base.policy.instructions.clone_from(&overlay.instructions);
-            base.parts.clone_from(&overlay.parts);
-        } else {
-            base.policy.instructions = Box::new([]);
-            base.parts = Box::new([]);
+        let Some(base) = current.made_charter(number, false, items) else { continue };
+        if base.name.is_some()
+            && let Some(base) = charters::resolved(&base, &models, bounds)
+            && let Some(room) = charter_room(base, check::overlay_value(current, false, items, setting), bounds, host)
+        {
+            offered.push(room).expect("bounded offered charters");
         }
-        let (bytes, parts) = whole_room(&base, bounds.run_bytes, bounds.tasks.charter_parts);
-        offered
-            .push(CharterRoom { name: name.clone(), bytes, parts, wakes: host.word_rooms(&base) })
-            .expect("bounded offered charters");
     }
-    let reviewer = if let Some(charter) = carried_charter(current, reviewer, items, bounds) {
-        Some(FloorReviewer { name: charter.name, instructions: charter.policy.instructions, parts: charter.parts })
+    let reviewer = if let Some(base) = current.made_charter(reviewer, false, items) {
+        floor_reviewer(charters::resolved(&base, &models, bounds).as_ref())
     } else {
         None
     };
     DeploymentCharters { offered: offered.into_boxed(), limit: bounds.tasks.charters, reviewer }
 }
 
+fn charter_room(
+    mut base: Charter,
+    value: Option<&Value>,
+    bounds: &core::Limits,
+    host: &HostPart,
+) -> Option<CharterRoom> {
+    let name = base.name.take()?;
+    if let Some(Value::Overlay(overlay)) = value {
+        base.policy.instructions.clone_from(&overlay.instructions);
+        base.parts.clone_from(&overlay.parts);
+    } else {
+        base.policy.instructions = Box::new([]);
+        base.parts = Box::new([]);
+    }
+    let (bytes, parts) = whole_room(&base, bounds.run_bytes, bounds.tasks.charter_parts);
+    Some(CharterRoom { name, bytes, parts, wakes: host.word_rooms(&base) })
+}
+
+fn floor_reviewer(charter: Option<&Charter>) -> Option<FloorReviewer> {
+    let charter = charter?;
+    Some(FloorReviewer {
+        name: charter.name.clone(),
+        instructions: charter.policy.instructions.clone(),
+        parts: charter.parts.clone(),
+    })
+}
+
 /// Guard the retained good reads only after the room check of the charters themselves.
 pub(crate) fn revision_refusal(domain: &Domain, items: &[Item], kinds: &[KindValue]) -> Option<Refusal> {
     let (at, setting) = first_item(items)?;
     let core = domain.engine.core();
+    // No prospective snapshot is needed until a retained method can be judged.
+    let mut after = 0;
+    let first = loop {
+        let row = domain.forge.next_temper_revision(after)?;
+        if row.method && row.commit.is_some() {
+            break row;
+        }
+        after = row.project;
+    };
     let now = domain.forge.deployment_charters();
     let live_limits = crate::limits::core_limits(&domain.limits);
     let limits = limit_change(domain, kinds).after(&core.current, items, &live_limits);
@@ -86,9 +129,9 @@ pub(crate) fn revision_refusal(domain: &Domain, items: &[Item], kinds: &[KindVal
     if next.is_none() && live.is_none() {
         return None;
     }
-    let mut after = 0;
-    while let Some(row) = domain.forge.next_temper_revision(after) {
-        after = row.project;
+    let mut following = Some(first);
+    while let Some(row) = following {
+        following = domain.forge.next_temper_revision(row.project);
         if !row.method {
             continue;
         }

@@ -89,15 +89,20 @@ fn check(seed: u64) {
     world.take_calls();
     let decision = landings::step_landing_raw(&mut world, landings::LANDING, 10_000);
     let top = translate::commit(world.branch(TOP));
-    let roots: Vec<_> = world
-        .take_calls()
-        .into_iter()
+    let calls = world.take_calls();
+    let row = &world.landing(landings::LANDING).landing;
+    // Members' own heads are listed to decide coverage, not to search the stacked prefixes.
+    let roots: Vec<_> = calls
+        .iter()
         .filter_map(|op| match op {
-            Op::Read(Read::File { head, path, .. }) if path.as_ref() == b".temper" => Some(head),
+            Op::Read(Read::File { head, path, .. })
+                if path.as_ref() == b".temper" && !row.members.iter().any(|member| member.head == Some(*head)) =>
+            {
+                Some(*head)
+            }
             _ => None,
         })
         .collect();
-    let row = &world.landing(landings::LANDING).landing;
     let probes = roots.iter().filter(|commit| **commit != base && **commit != top).count();
     let bound = usize::BITS - suspects.len().saturating_sub(1).leading_zeros();
     assert!(
@@ -108,7 +113,15 @@ fn check(seed: u64) {
     let states: Vec<_> = row.members.iter().map(|m| &world.change(m.change).change.state).collect();
     if base_faults && !suspects.is_empty() {
         assert!(matches!(decision, landing::Decision::Leave { why: landing::Leave::Held, .. }), "seed {seed}");
-        assert_eq!(roots, [top, base], "seed {seed}: inherited faults need no probe");
+        assert_eq!(roots, [base, top], "seed {seed}: inherited faults need no prefix probe");
+        let judged: Vec<_> = calls
+            .iter()
+            .filter_map(|op| match op {
+                Op::Read(Read::File { head, path, .. }) if path.as_ref() == METHOD => Some(*head),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(judged, [top, base], "seed {seed}: the base's listing precedes its judgement");
         for (index, state) in states.iter().enumerate() {
             assert_eq!(matches!(state, change::State::Held { .. }), suspects.contains(&index), "seed {seed}");
         }

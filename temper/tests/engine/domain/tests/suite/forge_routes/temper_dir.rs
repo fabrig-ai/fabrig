@@ -24,6 +24,16 @@ fn world(mode: forge_top::Mode, sign_off: Option<bool>) -> World {
 }
 
 fn world_with_files(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8], &[u8])]) -> World {
+    let mut world = before_adoption(mode, sign_off, files);
+    world.adopt();
+    world.until(Until::ForgeReplies);
+    world.restart_same();
+    world.until(Until::ForgeReplies);
+    world.forge_reads = Some(Vec::new());
+    world
+}
+
+fn before_adoption(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u8], &[u8])]) -> World {
     let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, StoryLimits::default())
         .with_landing_deployment(Box::new([engine::LandingRule {
             sets: Box::new([]),
@@ -61,11 +71,6 @@ fn world_with_files(mode: forge_top::Mode, sign_off: Option<bool>, files: &[(&[u
     }
     fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
     super::rules_by_path::seed_signers(&mut world);
-    world.adopt();
-    world.until(Until::ForgeReplies);
-    world.restart_same();
-    world.until(Until::ForgeReplies);
-    world.forge_reads = Some(Vec::new());
     world
 }
 
@@ -395,11 +400,8 @@ fn a_saved_ci_file_supplies_repository_gates_after_restart() {
     const PATH: &[u8] = b".temper/ci.toml";
     const WORKFLOW: &[u8] = b".forgejo/workflows/alpha.yml";
     const CI: &[u8] = b"[[gates]]\nname = 'alpha'\nworkflow = 'alpha.yml'\nblocking = true\n";
-    let mut world = world_with_sign_off(false);
-    for (path, content) in [(WORKFLOW, b"on: workflow_dispatch\n".as_slice()), (PATH, CI)] {
-        fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", path, content, 1)
-            .expect("repository holds the file before being adopted");
-    }
+    let files = [(WORKFLOW, b"on: workflow_dispatch\n".as_slice()), (PATH, CI)];
+    let mut world = before_adoption(forge_top::Mode::Connected, Some(false), &files);
     world.adopt();
     settle(&mut world);
     let repository = forge_world::REPO;
