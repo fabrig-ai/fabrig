@@ -130,6 +130,8 @@ impl Side {
             | Event::Done { .. }
             | Event::Lost { .. }
             | Event::Streamed { .. }
+            | Event::StreamLetGo
+            | Event::StreamResume
             | Event::StreamGone
             | Event::Stored
             | Event::NotStored
@@ -336,6 +338,8 @@ fn callback(event: &Event) -> Option<Callback> {
         | Event::Part { .. }
         | Event::Done { .. }
         | Event::Lost { .. }
+        | Event::StreamLetGo
+        | Event::StreamResume
         | Event::Stored
         | Event::NotStored
         | Event::Up { .. } => None,

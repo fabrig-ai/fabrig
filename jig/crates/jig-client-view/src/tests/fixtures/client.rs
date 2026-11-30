@@ -237,6 +237,8 @@ impl Fixture {
             | jig_client::Event::Reply { .. }
             | jig_client::Event::Lost { .. }
             | jig_client::Event::Streamed { .. }
+            | jig_client::Event::StreamLetGo
+            | jig_client::Event::StreamResume
             | jig_client::Event::StreamGone
             | jig_client::Event::Stored
             | jig_client::Event::NotStored
@@ -264,6 +266,8 @@ impl Fixture {
             | jig_client::Event::Reply { .. }
             | jig_client::Event::Lost { .. }
             | jig_client::Event::Streamed { .. }
+            | jig_client::Event::StreamLetGo
+            | jig_client::Event::StreamResume
             | jig_client::Event::StreamGone
             | jig_client::Event::Stored
             | jig_client::Event::NotStored
@@ -485,6 +489,8 @@ fn copy_client_event(event: &jig_client::Event) -> jig_client::Event {
         | jig_client::Event::Reply { .. }
         | jig_client::Event::Lost { .. }
         | jig_client::Event::Streamed { .. }
+        | jig_client::Event::StreamLetGo
+        | jig_client::Event::StreamResume
         | jig_client::Event::StreamGone
         | jig_client::Event::Stored
         | jig_client::Event::NotStored

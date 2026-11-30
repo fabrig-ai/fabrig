@@ -140,7 +140,7 @@ impl Net {
     pub(crate) fn streams_drained(&self) -> bool {
         self.sockets
             .values()
-            .filter(|socket| !socket.broken && stream(socket))
+            .filter(|socket| !socket.broken && !socket.shell.finished && stream(socket))
             .all(|socket| socket.engine.received.len() == socket.response.len())
     }
     pub fn clock(&mut self, now: Time) {

@@ -312,6 +312,7 @@ impl Host {
                 Above::Lost { exchange } => jig_client::Event::Lost { exchange },
                 Above::Streamed { message } => jig_client::Event::Streamed { message },
                 Above::StreamGone => jig_client::Event::StreamGone,
+                Above::StreamLetGo => jig_client::Event::StreamLetGo,
             });
         }
     }
