@@ -270,7 +270,10 @@
   - `attending`, at most 32, each change of the project in its held or
     repairing step whose row names no goal and no chat (*Where each row
     came from*), the step begun first first, then the lower task, each a
-    `ChangesAttending`: `task`; `title`, as `ChangesQueued`'s; and
+    `ChangesAttending`: `task`; `title`, as `ChangesQueued`'s; `since`,
+    when its held or repairing step began, nanoseconds since the epoch,
+    which a repairing `Attention` doesn't carry, the card's activity time
+    while the change isn't queued (`../pages/work.md`, 1); and
     `attention`, an `Attention` (`parts.md`, 3) from the change's own
     record alone: `forge_held`, its hold's cause in the change panel's
     `Hold` and its hold's `since`, or `repairing`, its reason in the
@@ -286,7 +289,8 @@
 
   On the wire, appended with their defaults, so the layout moves by its
   fingerprint, no version moving and nothing stored:
-  `record ChangesAttending { task: u64 title: bytes 256 attention: Attention }`,
+  `record ChangesAttending { task: u64 title: bytes 256 since: u64 attention: Attention }`,
+  declared after `Attention`,
   and `ChangesPanel`'s `attending: list 32 ChangesAttending = []` and
   `attending_more: u32 = 0`.
 

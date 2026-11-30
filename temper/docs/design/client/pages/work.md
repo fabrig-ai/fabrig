@@ -240,7 +240,8 @@
       `since`, a failed goal's `at`, the oldest need's), then as the rest;
       then the rest by newest activity: a goal's or a chat's
       `last_activity`, a milestone's the newest of its own and its goals',
-      a change's `ready_since`. Home's Where things stand draws the same
+      a change's `ready_since`, a change no queue holds its `attending`
+      row's `since`. Home's Where things stand draws the same
       order (`home.md`, 1, *Where things stand*); Drafts' the newest first, a
       draft being written by its chat's `last_activity`, a landed draft by its
       `at`; a tie the lower task number first, drafts being written before
