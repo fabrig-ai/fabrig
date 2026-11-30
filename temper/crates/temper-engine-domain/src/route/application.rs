@@ -8,7 +8,25 @@ use jig_domain_core::{
 };
 
 pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, input: In) {
-    let project = if let In::Period { project, .. } = &input { Some(*project) } else { None };
+    // `route_into` checks start refusal before giving this input to the engine.
+    let project = match &input {
+        In::Stopping => {
+            domain.stopping = true;
+            None
+        }
+        In::Settling => {
+            domain.engine_settling = true;
+            None
+        }
+        In::Period { project, .. } => Some(*project),
+        In::MoveRecipes { .. }
+        | In::Charters(_)
+        | In::Act { .. }
+        | In::StartRecurring { .. }
+        | In::PersonTask { .. }
+        | In::Index { .. }
+        | In::Recall { .. } => None,
+    };
     let routed = forge_route::step_engine(domain, env, core::engine::In::Application(input));
     super::route_engine_requests(domain, env, decision, routed);
     if let Some(project) = project {

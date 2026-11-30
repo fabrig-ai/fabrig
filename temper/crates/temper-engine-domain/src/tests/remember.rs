@@ -124,14 +124,7 @@ fn call(domain: &mut crate::Domain, env: &Env<crate::Limits>, key: crate::CallKe
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     remember::call(domain, env, &mut decision, ReplyTo::new(RIGHT), key, action);
     assert!(decision.write_free(), "the root's load and checks keep no durable record");
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        false,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
     if read_waiter(domain).is_some() {
         let mut out = Queue::uncapped();
         crate::decision::resume(&mut domain.journal, &mut out);
@@ -387,14 +380,7 @@ fn a_remember_call_keeps_changes_and_drops_by_place() {
         }
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
         host_route::render(&mut domain, &env.limits, &mut decision, ReplyTo::new(RIGHT), answer);
-        crate::decision::accept_routed(
-            &mut domain.journal,
-            &mut domain.engine.core_mut().counters,
-            &env.limits.journal,
-            decision,
-            false,
-        )
-        .unwrap();
+        crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
         assert_eq!(rendered(&mut domain), C::Remember(Box::new(expected)), "{rule}");
         assert!(domain.work.is_empty());
         domain.archive_reads.reclaim();

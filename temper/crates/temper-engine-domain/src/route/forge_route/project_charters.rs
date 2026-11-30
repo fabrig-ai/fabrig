@@ -48,7 +48,7 @@ pub(super) fn begin_restore(domain: &mut Domain, env: &Env<Limits>, decision: &m
 /// Each backfill gets its own decision; the core advances past the forge only
 /// once the last of these decisions is durable.
 pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, project: Option<u32>) {
-    if domain.engine.core().stopping() || domain.settling.active() {
+    if domain.stopping || domain.settling.active() {
         return;
     }
     if let Some(project) = project {

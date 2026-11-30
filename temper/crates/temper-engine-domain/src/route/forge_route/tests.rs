@@ -2242,14 +2242,7 @@ fn forge_request(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>
     out.push(request);
     let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(domain, env, &mut decision, &mut out);
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, true);
 }
 
 fn make_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) -> u64 {
@@ -2703,14 +2696,7 @@ fn offer_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, t
         domain.config.forge_connector,
         jig_domain_contract::Ask::Procedures(procedures::Ask::Start { context, step, chat: None }),
     );
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, true);
 }
 
 #[test]
@@ -2794,14 +2780,7 @@ fn a_connector_wake_makes_the_next_procedure_step_due() {
     crate::route::route_into(&mut domain, &env, &mut decision);
     let due = domain.engine.core().tasks.procedure_due(task);
     assert_eq!(due, Some((domain.config.forge_connector, super::AFTER_LANDING_CODE, next)));
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     assert_tier_offered(&mut domain, &env, task);
 }
 
@@ -3064,14 +3043,7 @@ fn a_restored_hold_keeps_its_deciding_read_account_and_refreshes_its_release_rev
     assert_eq!(hold.words.as_ref(), ACCOUNT);
 
     // Restore the committed hot part without the read. The task is live at a later revision.
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        false,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
     let mut committed_hot = None;
     while let Some(commit) = domain.journal.commit() {
         for write in &commit.writes {
@@ -5553,14 +5525,7 @@ fn turn_project(domain: &mut super::Domain) {
 fn judge_trains(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) {
     let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_into(domain, env, &mut decision);
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, true);
 }
 #[test]
 fn the_root_forms_a_fresh_repositorys_train_while_another_repository_is_unread() {

@@ -51,6 +51,8 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Proposal { proposer: Proposer::Party(_), .. } => None,
     };

@@ -127,14 +127,7 @@ fn fill(root: &mut Domain, env: &Env<Limits>, view: &mut forge::ChangesView) {
 }
 
 pub(super) fn release(root: &mut Domain, env: &Env<Limits>, decision: Decision) {
-    crate::decision::accept_routed(
-        &mut root.journal,
-        &mut root.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        false,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(root, &env.limits.journal, decision, false);
     crate::decision::resume(&mut root.journal, &mut Queue::uncapped());
     root.archive_reads.reclaim();
 }

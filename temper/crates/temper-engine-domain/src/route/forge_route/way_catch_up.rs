@@ -71,7 +71,7 @@ fn is_catch_up(domain: &Domain, row: &tasks::TaskRecord) -> bool {
 }
 
 fn target(domain: &Domain, env: &Env<Limits>, name: forge::Name) -> Option<Target> {
-    if domain.engine.core().stopping() {
+    if domain.stopping {
         return None;
     }
     for (_, pending) in &domain.catch_up_making {

@@ -474,14 +474,7 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
                 PROJECT,
                 address.into(),
             );
-            crate::accept_routed(
-                &mut domain.journal,
-                &mut domain.engine.core_mut().counters,
-                &env.limits.journal,
-                decision,
-                false,
-            )
-            .unwrap();
+            crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
             let mut released = Queue::uncapped();
             crate::resume(&mut domain.journal, &mut released);
             let Some(crate::JournalOutput::Deliver(crate::Delivery::ForgeRead {
@@ -937,14 +930,7 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
         PROJECT,
         b"rule 2/1".as_slice().into(),
     );
-    crate::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        false,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
     let mut released = Queue::uncapped();
     crate::resume(&mut domain.journal, &mut released);
     let Some(crate::JournalOutput::Deliver(crate::Delivery::ForgeRead {

@@ -279,14 +279,7 @@ fn assert_unheld(domain: &Domain, key: CallKey) {
 }
 
 fn rendered(domain: &mut Domain, env: &Env<Limits>, decision: Decision) -> CallAnswer {
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        false,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
     if let Some(crate::JournalOutput::Commit { number, .. }) =
         crate::decision::commit(&mut domain.journal, &env.limits.journal)
     {

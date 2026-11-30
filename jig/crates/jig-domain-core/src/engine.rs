@@ -53,7 +53,24 @@ impl Engine {
 
 /// Take one input as one decision, appending the core's requests in order.
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
+    use crate::reads::{Read, Reader, settings};
     match input {
+        // These scoped reads serve application views. They do not advance any
+        // of the work that the ordinary party decision entrance advances.
+        In::Party(party::In::Read {
+            reader: Reader::Party { reply, sign_in },
+            read: Read::RevisionMetadata { project, number },
+        }) => {
+            let requests = settings::revision_metadata(&mut engine.core, env, reply, sign_in, project, number);
+            append_to_core(&mut engine.core, env, requests, out);
+        }
+        In::Party(party::In::Read {
+            reader: Reader::Party { reply, sign_in },
+            read: Read::ProjectProposal { project, proposer, number },
+        }) => {
+            let requests = settings::project_proposal(&mut engine.core, env, reply, sign_in, project, proposer, number);
+            append_to_core(&mut engine.core, env, requests, out);
+        }
         In::Party(input) => core_event(engine, env, Event::Party(input), out),
         In::Application(input) => core_event(engine, env, Event::Application(input), out),
         In::Account(event) => core_event(engine, env, Event::Account(event), out),

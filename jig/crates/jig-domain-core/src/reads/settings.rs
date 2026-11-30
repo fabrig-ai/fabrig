@@ -182,6 +182,8 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
         Read::Revision { number } => revision_read(core, env, recipient, number),
         Read::Revisions { before } => revisions_read(core, env, recipient, before),
         Read::Setting { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::Tasks { .. }

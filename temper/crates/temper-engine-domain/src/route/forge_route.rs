@@ -4917,7 +4917,7 @@ fn step_dependents(domain: &mut Domain, env: &Env<Limits>, dependency: u64) {
                 && row.waiting_on.contains(&dependency)
                 && let tasks::Phase::Active(_) = row.phase
             {
-                if !domain.engine.core().settling() && domain.engine.core().tasks.procedure_due(task).is_some() {
+                if !domain.engine_settling && domain.engine.core().tasks.procedure_due(task).is_some() {
                     // An idle-only wake cannot refresh a step already reading its facts.
                     let repository = change.repository;
                     let base = change.base.clone();
@@ -5267,7 +5267,7 @@ fn outputs_judging(
                 // A restored change also repairs names saved before its pull was known.
                 if let Some(row) = domain.forge.change(task).cloned() {
                     watch_change(domain, env, &row);
-                    if !domain.engine.core().settling()
+                    if !domain.engine_settling
                         && forge_change::held_on_ci(&row.change.state)
                         && let Some(record) = domain.engine.core().tasks.task(task)
                         && own_hold(record)
@@ -5735,7 +5735,7 @@ fn outputs_judging(
                 project_charters::begin_restore(domain, env, decision);
             }
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Done { stage })) => {
-                if !domain.engine.core().stopping() && !domain.settling.active() {
+                if !domain.stopping && !domain.settling.active() {
                     let connector = Connector(domain.config.forge_connector);
                     let input =
                         jig_domain_core::engine::In::Connector(connector, Up::Lifecycle(lifecycle::Up::Done { stage }));

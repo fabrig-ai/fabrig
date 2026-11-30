@@ -51,8 +51,17 @@ mod start_wait;
 mod validity;
 
 pub(crate) fn accept_step(domain: &mut Domain, env: &Env<crate::Limits>, decision: Decision) {
-    accept_routed(&mut domain.journal, &mut domain.engine.core_mut().counters, &env.limits.journal, decision, false)
-        .unwrap();
+    accept_test_decision(domain, &env.limits.journal, decision, false);
+}
+
+pub(crate) fn accept_test_decision(
+    domain: &mut Domain,
+    limits: &crate::JournalLimits,
+    decision: Decision,
+    persist_header: bool,
+) {
+    let header = crate::domain::seal_header(&mut domain.engine, &decision, persist_header);
+    accept_routed(&mut domain.journal, limits, decision, header).unwrap();
 }
 
 #[test]
@@ -611,8 +620,7 @@ fn bulk_task_drops_cross_the_journal_without_replacing_record_erases() {
         requests.push(core::Request::Write(core::Write::Erase(key.clone())));
     }
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
-    accept_routed(&mut domain.journal, &mut domain.engine.core_mut().counters, &env.limits.journal, decision, true)
-        .unwrap();
+    accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     let Some(Output::Commit { writes, .. }) = crate::decision::commit(&mut domain.journal, &env.limits.journal) else {
         panic!("the erasure reaches the store through its journal commit");
     };

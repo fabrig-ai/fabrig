@@ -197,14 +197,7 @@ fn tool_call(
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "route start failure: {:?}", domain.start_stop());
     assert!(domain.work.is_empty(), "unrouted work: {:?}", domain.work);
-    crate::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        false,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
     let writes = if let Some(JournalOutput::Commit { number, writes }) =
         crate::commit(&mut domain.journal, &env.limits.journal)
     {
@@ -447,14 +440,7 @@ fn decide_report(
     crate::route::route_into(domain, env, &mut decision);
     assert!(domain.start_stop().is_none(), "{:?}", domain.start_stop());
     assert!(domain.work.is_empty());
-    crate::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        false,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
     if let Some(crate::JournalOutput::Commit { number, writes }) =
         crate::commit(&mut domain.journal, &env.limits.journal)
     {

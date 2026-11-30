@@ -88,14 +88,7 @@ fn full_outbox() -> (crate::Domain, Env<crate::Limits>, u64, u64) {
     domain.work.push(crate::Work::Forge(forge::Event::ProjectDesired { entry, goal }));
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_into(&mut domain, &env, &mut decision);
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .expect("fixture closes its projection decision");
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     (domain, env, goal, first.expect("fixture fills the outbox"))
 }
 

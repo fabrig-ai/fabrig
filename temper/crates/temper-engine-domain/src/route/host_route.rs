@@ -374,7 +374,7 @@ pub(super) fn take_up(
     key: CallKey,
 ) {
     let Staged { name, tool, body } = domain.staged_calls.remove(&owner).expect("take up the one staged call");
-    if domain.settling.active() || domain.engine.core().stopping() {
+    if domain.settling.active() || domain.stopping {
         crate::stopping::call(domain, to);
         return;
     }

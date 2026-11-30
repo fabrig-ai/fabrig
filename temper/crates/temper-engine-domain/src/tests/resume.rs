@@ -16,14 +16,7 @@ fn released_continuations_are_taken_in_arrival_order_at_the_watermark() {
     for turn in 1..=env.limits.watermark {
         let mut decision = crate::decision::Decision::decide(&mut domain.journal, &env.limits.journal);
         decision.write(&env.limits.journal, super::turn(turn, 1)).unwrap();
-        crate::decision::accept_routed(
-            &mut domain.journal,
-            &mut domain.engine.core_mut().counters,
-            &env.limits.journal,
-            decision,
-            true,
-        )
-        .unwrap();
+        crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     }
     let mut last = 0;
     while let Some(crate::decision::JournalOutput::Commit { number, .. }) =
@@ -82,14 +75,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     }
     requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
-    decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
 
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
@@ -540,6 +526,8 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
     }
     assert!(domain.engine.core().tasks.task(goal).is_some(), "real goal before Stop");
     let requests = core::step(domain.engine.core_mut(), &core_env, core::Event::Application(application::In::Stopping));
+    // The direct core setup bypasses the root's application route.
+    domain.stopping = true;
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     crate::route::route_into(&mut domain, &env, &mut decision);
     let mut out = Queue::uncapped();

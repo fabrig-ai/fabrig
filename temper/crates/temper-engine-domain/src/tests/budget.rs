@@ -165,14 +165,7 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
                     Delivery::Assigned { channel: Token::new(7), assignment },
                 );
                 assert_eq!(domain.held_bytes(), bytes, "a move into the decision changes nothing");
-                crate::decision::accept_routed(
-                    &mut domain.journal,
-                    &mut domain.engine.core_mut().counters,
-                    &env.limits.journal,
-                    decision,
-                    false,
-                )
-                .unwrap();
+                crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
                 crate::release(&mut domain, &env, &mut out);
                 assert_eq!(domain.held_bytes(), 0);
                 let Some(Request::Worker(crate::WorkerRequest::Deliver(Delivery::Assigned { .. }))) = out.pop() else {
@@ -205,14 +198,7 @@ fn replacing_a_turn_write_releases_only_the_old_body_and_issue_releases_the_new_
     }
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     assert_eq!(domain.held_bytes(), 7);
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     assert_eq!(domain.held_bytes(), 7, "unsent journal write keeps its body charged");
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
@@ -329,14 +315,7 @@ fn accepted_new_turns_move_the_charge_to_a_write_and_already_turns_release_it() 
         assert_eq!(domain.engine.core().transcript_bytes(), 0, "the engine no longer owns the body");
         crate::route::route_engine_requests(&mut domain, &env, &mut decision, routed);
         assert_eq!(domain.held_bytes(), expected);
-        crate::decision::accept_routed(
-            &mut domain.journal,
-            &mut domain.engine.core_mut().counters,
-            &env.limits.journal,
-            decision,
-            true,
-        )
-        .unwrap();
+        crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
         let mut out = Queue::uncapped();
         crate::release(&mut domain, &env, &mut out);
         assert_eq!(domain.held_bytes(), 0);

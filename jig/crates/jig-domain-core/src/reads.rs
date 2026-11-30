@@ -137,6 +137,8 @@ pub(crate) fn scope(read: &Read) -> Option<Scope> {
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment
         | Read::Application { .. } => None,
@@ -171,6 +173,8 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment
         | Read::Application { .. } => None,
@@ -197,6 +201,8 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         | Read::Waits { .. }
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Application { .. }
         | Read::EndedDelegates { .. }
@@ -283,6 +289,8 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment => answer(destination, Answer::None(why)),
     }
@@ -386,7 +394,9 @@ fn start_run(
             | Read::Revision { .. }
             | Read::Revisions { .. }) => settings::run(core, env, to, key, read),
             Read::Recall { by, page } => recall(core, work, to, key, by, page),
-            Read::Setting { .. } => run_answer(to, key, RunReadKind::Settings, Answer::None(Why::Unknown)),
+            Read::Setting { .. } | Read::RevisionMetadata { .. } | Read::ProjectProposal { .. } => {
+                run_answer(to, key, RunReadKind::Settings, Answer::None(Why::Unknown))
+            }
             Read::Tasks { .. }
             | Read::Waits { .. }
             | Read::Application { .. }
@@ -447,7 +457,10 @@ fn start_party(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in: u64,
         return application(core, Destination::Read(reply), party, &read);
     }
     match read {
-        Read::RelatedTaskText { .. } | Read::Recall { .. } => terminal(reply, Answer::None(Why::Unknown)),
+        Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. } => terminal(reply, Answer::None(Why::Unknown)),
         Read::Setting { setting, revision, proposal, project } => {
             if let Some(project) = project {
                 if revision != 0 || proposal.is_some() {
@@ -524,6 +537,8 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment
         | Read::Application { .. } => true,
@@ -577,6 +592,8 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment
         | Read::Application { .. } => None,
@@ -742,6 +759,8 @@ fn start_jig(
             | Read::Settings
             | Read::Setting { .. }
             | Read::Revision { .. }
+            | Read::RevisionMetadata { .. }
+            | Read::ProjectProposal { .. }
             | Read::Revisions { .. }
             | Read::Deployment
             | Read::Application { .. } => backwards(&scope),

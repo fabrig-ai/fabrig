@@ -514,14 +514,7 @@ impl Round {
     fn route(&mut self, mut out: Queue<forge::Request>) {
         let mut decision = crate::Decision::decide(&mut self.domain.journal, &self.env.limits.journal);
         route::outputs(&mut self.domain, &self.env, &mut decision, &mut out);
-        crate::decision::accept_routed(
-            &mut self.domain.journal,
-            &mut self.domain.engine.core_mut().counters,
-            &self.env.limits.journal,
-            decision,
-            true,
-        )
-        .unwrap();
+        crate::tests::accept_test_decision(&mut self.domain, &self.env.limits.journal, decision, true);
     }
     fn forward_handoff(&mut self, expected: policy::Decision) -> Option<u64> {
         let mut out = self.decide();

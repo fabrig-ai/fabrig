@@ -56,6 +56,9 @@ pub struct Domain {
     /// needs no clock pair beside the retained restore failure.
     pub(crate) settled: Option<()>,
     pub(crate) settling: crate::settling::Phase,
+    // The engine stays in settling mode after the forge finishes its settle.
+    pub(crate) engine_settling: bool,
+    pub(crate) stopping: bool,
     #[cfg(test)]
     pub(crate) empty_resumes: u32,
     #[cfg(test)]
@@ -697,6 +700,8 @@ impl Domain {
             scratch: Queue::uncapped(),
             settled: None,
             settling: crate::settling::Phase::Running,
+            engine_settling: false,
+            stopping: false,
             #[cfg(test)]
             empty_resumes: 0,
             #[cfg(test)]
@@ -979,7 +984,7 @@ impl Domain {
     pub fn reclaim(&mut self) {
         self.changed();
         self.settled = None;
-        self.engine.core_mut().reclaim();
+        engine::reclaim(&mut self.engine);
         self.forge.reclaim();
         self.archive_reads.reclaim();
         loads::reclaim(&mut self.loads);
@@ -1093,36 +1098,27 @@ fn finish_close(
         out.push(Request::Stop);
         return false;
     }
-    let requests = if domain.start_runtime() {
-        jig_domain_core::finish_decision(domain.engine.core_mut(), &environment_core(env))
-    } else {
-        Queue::uncapped()
-    };
-    let finished = requests.is_empty();
     let mut outputs = Queue::uncapped();
-    engine::append(&mut domain.engine, &environment_core(env), requests, &mut outputs);
+    if domain.start_runtime() {
+        engine::finish(&mut domain.engine, &environment_core(env), &mut outputs);
+    }
+    let finished = outputs.is_empty();
     route_engine_requests(domain, env, &mut decision, outputs);
     route_into(domain, env, &mut decision);
     domain.kinds = Box::default();
-    let persist_header = domain.core_header_loaded;
-    let empty = finished
-        && decision.empty()
-        && !(persist_header && domain.engine.core().counters.dirty())
-        && domain.work.is_empty()
-        && domain.store_answers.is_empty()
-        && out.is_empty();
     if finishing_only && !decision.overrun() {
         assert!(decision.write_free() && !domain.engine.core().counters.dirty(), "stopping finishing makes no commit");
     }
-    let journal_stop = decision.stop_reason(&domain.engine.core().counters, persist_header);
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        persist_header,
-    )
-    .expect("root decision uses its configured store edge");
+    let header = seal_header(&mut domain.engine, &decision, domain.core_header_loaded);
+    let empty = finished
+        && decision.empty()
+        && header == Ok(None)
+        && domain.work.is_empty()
+        && domain.store_answers.is_empty()
+        && out.is_empty();
+    let journal_stop = header.err();
+    crate::decision::accept_routed(&mut domain.journal, &env.limits.journal, decision, header)
+        .expect("root decision uses its configured store edge");
     if let Some(commits) = domain.restored_commits.take() {
         domain.journal.restore_numbering(commits);
         domain.sent_commit = commits;
@@ -1139,6 +1135,33 @@ fn finish_close(
         return false;
     }
     empty
+}
+
+/// Preflight the reserved header slot and commit number before `seal` numbers the decision.
+/// Read-only load terminals do not persist dirty numbers on their own.
+pub(crate) fn seal_header(
+    engine: &mut Engine,
+    decision: &Decision,
+    persist_header: bool,
+) -> Result<Option<crate::Deployment>, crate::JournalStop> {
+    let wrote = !decision.write_free();
+    let writing = wrote || (persist_header && engine.core().counters.dirty());
+    if let Some(stop) = decision.stop_reason(writing, engine.core().counters.deployment().commits) {
+        return Err(stop);
+    }
+    if !writing {
+        return Ok(None);
+    }
+    let mut outputs = Queue::with_capacity(1);
+    engine::seal(engine, wrote, &mut outputs);
+    let Some(engine::Out::Write(engine::store::Write::Save(jig_domain_core::Record::Core(
+        jig_domain_core::CoreRecord::Deployment(header),
+    )))) = outputs.pop()
+    else {
+        unreachable!("seal saves the deployment for a writing decision");
+    };
+    assert!(outputs.is_empty(), "one deployment header per writing decision");
+    Ok(Some(header))
 }
 
 pub(crate) fn invalidate_input(domain: &mut Domain, event: &Event) {
@@ -1326,7 +1349,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
     // Wires' continuation only enters runtime after its commit is durable.
     // One queued opening makes one decision, never joined to another opening or start.
     if domain.start_runtime()
-        && !domain.engine.core().stopping()
+        && !domain.stopping
         && let Some(opening) = domain.openings.pop()
     {
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -1340,7 +1363,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
     // From the stop on, nothing that would make a commit is taken: connector
     // work stays with the connector and no run is placed (jig's
     // `domain/engine/restart.md`, 5).
-    if domain.engine.core().stopping() {
+    if domain.stopping {
         if !engine::idle(&domain.engine) {
             domain.settled = None;
             let decision = Decision::decide(&mut domain.journal, &env.limits.journal);
@@ -1372,10 +1395,9 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
         }
         domain.settled = None;
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        let routed = jig_domain_core::resume_fleet(domain.engine.core_mut(), &environment_core(env));
-        let fleet_empty = routed.is_empty();
         let mut outputs = Queue::uncapped();
-        engine::append(&mut domain.engine, &environment_core(env), routed, &mut outputs);
+        engine::advance(&mut domain.engine, &environment_core(env), &mut outputs);
+        let fleet_empty = outputs.is_empty();
         route_engine_requests(domain, env, &mut decision, outputs);
         route_into(domain, env, &mut decision);
         if close(domain, env, decision, out) && fleet_empty {
@@ -1432,30 +1454,30 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
         let routed = crate::engine::fire(&mut domain.engine, env, timer);
         route_engine_requests(domain, env, &mut decision, routed);
     }
-    if (domain.ready() || domain.settling.active()) && !domain.engine.core().stopping() {
+    if (domain.ready() || domain.settling.active()) && !domain.stopping {
         let mut forge_out = Queue::uncapped();
         forge::fire(&mut domain.forge, &environment_forge(env), &mut forge_out);
         forge_route::outputs(domain, env, &mut decision, &mut forge_out);
     }
     route_into(domain, env, &mut decision);
     if domain.ready() {
-        if !domain.engine.core().stopping()
-            && !domain.engine.core().settling()
+        if !domain.stopping
+            && !domain.engine_settling
             && let Some(next) = domain.trials.next_due()
             && next <= env.wall
         {
             crate::route::trials::route(domain, env, temper_engine_domain_trials::Event::Due);
             route_into(domain, env, &mut decision);
         }
-        if !domain.engine.core().stopping()
-            && !domain.engine.core().settling()
+        if !domain.stopping
+            && !domain.engine_settling
             && let Some(next) = domain.calendar.next_start()
             && next <= env.wall
         {
             crate::route::calendar::route(domain, env, calendar::Event::Due, None);
             route_into(domain, env, &mut decision);
         }
-        if !domain.engine.core().settling() {
+        if !domain.engine_settling {
             forge_route::copy_idle::sweep(domain, env, &mut decision);
         }
     }
@@ -1481,7 +1503,7 @@ pub(crate) fn step_released(domain: &mut Domain, env: &Env<Limits>, released: Re
     // Retire the notification while stopping. The entry stays durable for
     // the next start's outbox settlement; returning it would retry forever.
     if let Delivery::ForgeCommitted { .. } = temper_engine_domain_boundary::released_delivery(&released)
-        && (domain.engine.core().stopping() || domain.settling.active())
+        && (domain.stopping || domain.settling.active())
     {
         return;
     }

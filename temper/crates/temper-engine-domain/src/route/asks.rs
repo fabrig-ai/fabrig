@@ -155,7 +155,7 @@ pub(super) fn connector_ask(
             }
         }
         Ask::Procedures(procedures::Ask::Start { context, step, .. }) => {
-            if domain.engine.core().settling() {
+            if domain.engine_settling {
                 return;
             }
             let task = context.task;

@@ -30,14 +30,7 @@ fn a_catalogue_report_tells_the_store_then_the_clients() {
     let mut routed = Queue::with_capacity(1);
     routed.push(Out::Now(Peer::Application(application::Out::Catalogue { models: models.clone() })));
     super::super::route_engine_requests(&mut domain, &env, &mut decision, routed);
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        false,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
     let Some(Request::Store(StoreRequest::Catalogue { names })) = out.pop() else { panic!("store catalogue first") };
