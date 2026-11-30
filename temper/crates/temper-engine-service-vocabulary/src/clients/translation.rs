@@ -65,7 +65,6 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::Settling
         | core::Event::Stopping
         | core::Event::PublicDurable { .. }
-        | core::Event::ApplicationPart { .. }
         | core::Event::EffectStart { .. }
         | core::Event::EffectDeadline
         | core::Event::RunCall { .. }

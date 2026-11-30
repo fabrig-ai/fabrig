@@ -1,5 +1,5 @@
 //! Land this, as the requester of a copy (temper/docs/design/domain/copies/offers.md, 3).
-use super::{Decision, Domain, Limits, Work, core, forge, forge_route, opened, people, tasks, work::Admission};
+use super::{Decision, Domain, Limits, core, forge, forge_route, opened, people, tasks, work::Admission};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     ops::{Batch, Op},
@@ -44,13 +44,14 @@ pub(super) fn admitted(
         Ok(Selected { offer, repair: None }) => match prepare(domain, env, person, call, &offer) {
             Ok(member) => {
                 if domain.forge.offer_opening(&judge, request, token, retention, offer, &mut out) {
-                    domain.work.push(Work::Core(core::Event::ApplicationPart {
-                        request,
-                        ops: Box::new(people::PartyIntent::one(
-                            ApplicationScope::Project(call.project),
-                            Op::Create { batch: Batch::People(Box::new([member])) },
-                        )),
-                    }));
+                    let intent = jig_domain_contract::requests::PartyIntent::one(
+                        ApplicationScope::Project(call.project),
+                        Op::Create { batch: Batch::People(Box::new([member])) },
+                    );
+                    super::forge_up(
+                        domain,
+                        jig_domain_contract::Up::Requests(jig_domain_contract::requests::Up::Part { request, intent }),
+                    );
                 }
             }
             Err(outcome) => {

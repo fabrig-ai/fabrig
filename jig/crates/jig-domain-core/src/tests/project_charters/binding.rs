@@ -799,18 +799,17 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
     let mut member = fixtures::member(b"work", 20);
     member.recipe = Some(b"start".as_slice().into());
     member.recipes = Some(Box::new(recipes.clone()));
-    let out = step(
+    let out = connector_step(
         &mut core,
         &env,
-        Event::ApplicationPart {
+        1,
+        contract::Up::Requests(contract::requests::Up::Part {
             request,
-            ops: Box::new(jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-                jig_domain_contract::ops::Op::Create {
-                    batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
-                },
-            )),
-        },
+            intent: contract::requests::PartyIntent::one(
+                contract::requests::ApplicationScope::Project(PROJECT),
+                contract::ops::Op::Create { batch: contract::ops::Batch::People(Box::new([member])) },
+            ),
+        }),
     );
     let Some(row) = core.tasks.task(CHILD) else { panic!("application did not create the work: {out:?}") };
     assert_eq!((row.work, row.recipe.as_deref()), (CHILD, Some(b"start".as_slice())));

@@ -3,7 +3,7 @@
 //! routed flight ends with `Decided`; the root commits before releasing replies.
 //! These values contain no credential secrets, task internals or protocol bytes.
 
-pub use jig_domain_contract::lifecycle::{Adoption, ResourceName, ResourceRole};
+pub use jig_domain_contract::lifecycle::{Adoption, Collaborator as Seed, IdentityKey, ResourceName, ResourceRole};
 pub use jig_domain_contract::ops::party::{
     AccountChange, AccountHolder, AccountHostFailure, AccountHostWhy, ActStatus, EntryKind, EscalationChoice,
     EscalationDecision, Holding, LoginExit, NoteChange, NoteScope, Outcome, OutcomeFamily, PersonResult,
@@ -39,16 +39,6 @@ pub struct Entry {
     pub at: Wall,
 }
 
-/// A provider and its stable subject identify one party. Display fields are not keys.
-/// The application numbers providers; no credential is retained (domain/people/README.md, section 3).
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub struct IdentityKey {
-    /// The application's configured sign-in provider number.
-    pub provider: u16,
-    /// The provider's bounded stable identifier, independent of its display login.
-    pub subject: Box<[u8]>,
-}
-
 /// Authenticated identity and display data, admitted under one identity-byte limit.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Identity {
@@ -77,14 +67,6 @@ pub struct InitialOwner {
     pub project: u32,
     /// Configured provider/subject pair to grant `Owner` on its first person creation.
     pub identity: IdentityKey,
-}
-
-/// One connector-known party mapped to a project role at adoption.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Seed {
-    pub identity: IdentityKey,
-    pub candidate: u64,
-    pub role: Role,
 }
 
 /// Exact addressed work by kind, beyond the recent inbox cache (client/domain/pages.md, 2).

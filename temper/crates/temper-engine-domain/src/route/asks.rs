@@ -213,10 +213,13 @@ pub(super) fn connector_ask(
                     );
                     domain.work.push(Work::Forge(forge::Event::MakingAsked { request, adoption, repository }));
                 } else {
-                    domain.work.push(Work::People(people::Event::Decided {
-                        request,
-                        outcome: people::Outcome::Again(people::Again::Busy),
-                    }));
+                    super::forge_up(
+                        domain,
+                        Up::Lifecycle(lifecycle::Up::Decided {
+                            request,
+                            outcome: people::Outcome::Again(people::Again::Busy),
+                        }),
+                    );
                 }
                 return;
             }
@@ -237,14 +240,20 @@ pub(super) fn connector_ask(
                     );
                     domain.work.push(Work::Forge(forge::Event::Adopt { request: application }));
                 }
-                Some(_) => domain.work.push(Work::People(people::Event::Decided {
-                    request,
-                    outcome: people::Outcome::Again(people::Again::Busy),
-                })),
-                None => domain.work.push(Work::People(people::Event::Decided {
-                    request,
-                    outcome: people::Outcome::refused(people::Refusal::NotOffered),
-                })),
+                Some(_) => super::forge_up(
+                    domain,
+                    Up::Lifecycle(lifecycle::Up::Decided {
+                        request,
+                        outcome: people::Outcome::Again(people::Again::Busy),
+                    }),
+                ),
+                None => super::forge_up(
+                    domain,
+                    Up::Lifecycle(lifecycle::Up::Decided {
+                        request,
+                        outcome: people::Outcome::refused(people::Refusal::NotOffered),
+                    }),
+                ),
             }
         }
         Ask::Effects(effects::Ask::Close { task, root, ending }) => {

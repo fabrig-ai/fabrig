@@ -10,6 +10,7 @@ use super::{
 use crate::{Core, Limits, Request, judgements::Subject};
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, lifecycle, parts, procedures, projections, requests, resources, settings, topics};
+use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{Env, Queue};
@@ -20,6 +21,12 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
         Up::Lifecycle(up) => match up {
             lifecycle::Up::Done { .. } => stopping::empty(), // catch-up reports go to the start
             lifecycle::Up::Released { project } => crate::admission::deletion::released(core, env, source, project),
+            lifecycle::Up::Decided { request, outcome } => {
+                super::step_one(core, env, crate::Event::People(people::Event::Decided { request, outcome }), work)
+            }
+            lifecycle::Up::Collaborators { project, collaborators } => {
+                super::step_one(core, env, crate::Event::People(people::Event::Seed { project, collaborators }), work)
+            }
             lifecycle::Up::Adopted { project, name, role, home } => {
                 assert_resource_phase(core, name.connector);
                 crate::effects::adopted(core, &env.limits, project, name, role, home);
@@ -161,6 +168,8 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
         },
         Up::Requests(up) => match up {
+            // An admitted party's part can finish while the engine drains.
+            requests::Up::Part { request, intent } => application_routes::part(core, env, work, request, intent),
             requests::Up::Decided { request, outcome } => {
                 application_routes::finished(core, env, work, request, outcome)
             }

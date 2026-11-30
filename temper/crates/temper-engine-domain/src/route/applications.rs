@@ -304,7 +304,10 @@ pub(super) fn part(
     repository: skein_forge::api::Repository,
 ) {
     match forge_route::adopt_repository_part(adoption, repository, domain.config.forge_connector) {
-        Some(ops) => domain.work.push(Work::Core(core::Event::ApplicationPart { request, ops: Box::new(ops) })),
+        Some(intent) => super::forge_up(
+            domain,
+            jig_domain_contract::Up::Requests(jig_domain_contract::requests::Up::Part { request, intent }),
+        ),
         None => domain.work.push(Work::Forge(forge::Event::ApplicationAnswered {
             request,
             outcome: people::Outcome::refused(people::Refusal::Unknown),

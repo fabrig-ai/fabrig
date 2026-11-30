@@ -446,7 +446,6 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::PublicRead { .. }
         | core::Event::PublicDurable { .. }
         | core::Event::Act { .. }
-        | core::Event::ApplicationPart { .. }
         | core::Event::EffectStart { .. }
         | core::Event::EffectDeadline
         | core::Event::SignIn { .. }

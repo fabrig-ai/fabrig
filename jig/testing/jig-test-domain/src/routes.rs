@@ -234,17 +234,14 @@ pub(super) fn route_connector(
                 });
             }
             connector::Out::ApplicationRelease { request, project, release } => {
-                work.push(Work::Core(core::Event::ApplicationPart {
-                    request,
-                    ops: Box::new(jig_domain_people::PartyIntent::one(
-                        jig_domain_contract::requests::ApplicationScope::Project(project),
-                        jig_domain_contract::ops::Op::Release {
-                            task: release.task,
-                            revision: release.revision,
-                            again: release.again,
-                        },
-                    )),
-                }));
+                let intent = jig::requests::PartyIntent::one(
+                    jig::requests::ApplicationScope::Project(project),
+                    jig::ops::Op::Release { task: release.task, revision: release.revision, again: release.again },
+                );
+                work.push(Work::Engine(In::Connector(
+                    jig::Connector(number),
+                    jig::Up::Requests(jig::requests::Up::Part { request, intent }),
+                )));
             }
             connector::Out::Topic { token, resources } => {
                 crate::topics::described(domain, number, token, resources, work);

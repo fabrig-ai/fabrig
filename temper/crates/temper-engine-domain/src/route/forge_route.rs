@@ -5416,28 +5416,37 @@ fn outputs_judging(
                                     );
                                 }
                                 super::ways::mark(domain, adopted.repository.project);
-                                domain.work.push(Work::People(people::Event::Seed {
-                                    project: adopted.repository.project,
-                                    collaborators: seeds,
-                                }));
-                                domain.work.push(Work::People(people::Event::Decided {
-                                    request,
-                                    outcome: people::Outcome::Adopted { project: adopted.repository.project },
-                                }));
+                                super::forge_up(
+                                    domain,
+                                    Up::Lifecycle(lifecycle::Up::Collaborators {
+                                        project: adopted.repository.project,
+                                        collaborators: seeds,
+                                    }),
+                                );
+                                super::forge_up(
+                                    domain,
+                                    Up::Lifecycle(lifecycle::Up::Decided {
+                                        request,
+                                        outcome: people::Outcome::Adopted { project: adopted.repository.project },
+                                    }),
+                                );
                             }
                             Err(why) => {
                                 domain.work.push(Work::Forge(forge::Event::ForgetAdoption {
                                     repository: adopted.repository.provider,
                                     restore: previous,
                                 }));
-                                domain.work.push(Work::People(people::Event::Decided { request, outcome: why }));
+                                super::forge_up(
+                                    domain,
+                                    Up::Lifecycle(lifecycle::Up::Decided { request, outcome: why }),
+                                );
                             }
                         }
                     }
                     Err(error) => {
                         // The forge's adoption errors as jig's facts (brief D12).
                         let outcome = adoption_failure(error);
-                        domain.work.push(Work::People(people::Event::Decided { request, outcome }));
+                        super::forge_up(domain, Up::Lifecycle(lifecycle::Up::Decided { request, outcome }));
                     }
                 }
             }

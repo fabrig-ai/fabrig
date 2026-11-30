@@ -653,7 +653,6 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
                 application_routes::first(application_routes::number(carried), out)
             }
         },
-        Event::ApplicationPart { request, ops } => application_routes::part(core, env, work, request, *ops),
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
         Event::SubscribeTopic { to, key, connector, topic, resources } => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)

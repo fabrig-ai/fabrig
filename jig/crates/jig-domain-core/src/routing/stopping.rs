@@ -169,7 +169,6 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         | Event::Read { reader: crate::reads::Reader::Party { .. }, .. }
         | Event::PublicRead { .. }
         | Event::PublicDurable { .. }
-        | Event::ApplicationPart { .. }
         | Event::EffectStart { .. }
         | Event::SubscribeTopic { .. }
         | Event::EffectDeadline

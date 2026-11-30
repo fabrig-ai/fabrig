@@ -198,50 +198,52 @@ fn a_connector_removes_a_deployment_account_and_not_a_persons() {
 }
 #[test]
 fn a_connector_adopts_its_own_resource_into_a_project() {
-    // This story scripts the root at the core boundary: it answers the routed Ask::Adopt.
-    let (mut core, env) = adoption_core(1804);
+    // This story scripts the root at the connector boundary: it answers the routed Ask::Adopt.
+    let (config, limits) = configuration(1804);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let declarations = config.declarations();
+    let mut engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
+    jig_core_world::test_support::first::open_first(engine.core_mut(), &env);
     let adoption = adoption();
-    let mut out = core::step(
-        &mut core,
+    let out = enter(
+        &mut engine,
         &env,
-        jig_core_world::fixtures::deployment_event(
+        In::Core(jig_core_world::fixtures::deployment_event(
             CONNECTOR,
             [KEY; 16],
             ReplyTo::new(Token::new(1)),
             ApplicationScope::Project(PROJECT),
             Op::Adopt { adoption: adoption.clone() },
-        ),
+        )),
     );
     let mut routed = None;
-    while let Some(next) = out.pop() {
-        if let core::Request::Ask {
-            connector: CONNECTOR,
-            ask:
-                core::Ask::Connector(jig::Ask::Lifecycle(jig::lifecycle::Ask::Adopt {
-                    request,
-                    project: PROJECT,
-                    adoption: kept,
-                })),
-        } = next
+    for next in out {
+        if let Out::Ask(
+            PORT,
+            jig::Ask::Lifecycle(jig::lifecycle::Ask::Adopt { request, project: PROJECT, adoption: kept }),
+        ) = next
         {
             assert_eq!(kept, adoption);
             routed = Some(request);
         }
     }
-    let mut out = core::step(
-        &mut core,
+    let out = enter(
+        &mut engine,
         &env,
-        core::Event::People(people::Event::Decided {
-            request: routed.expect("adoption routed"),
-            outcome: people::Outcome::Adopted { project: PROJECT },
-        }),
+        In::Connector(
+            PORT,
+            jig::Up::Lifecycle(jig::lifecycle::Up::Decided {
+                request: routed.expect("adoption routed"),
+                outcome: people::Outcome::Adopted { project: PROJECT },
+            }),
+        ),
     );
     let mut saved = false;
     let mut answered = false;
-    while let Some(next) = out.pop() {
+    for next in out {
         match next {
-            core::Request::Write(core::Write::Save(core::Record::People(people::Stored::Acted { .. }))) => saved = true,
-            core::Request::Held(held)
+            Out::Write(Write::Save(core::Record::People(people::Stored::Acted { .. }))) => saved = true,
+            Out::Core(core::Request::Held(held))
                 if matches!(
                     *held,
                     core::Held::Acted { outcome: people::Outcome::Adopted { project: PROJECT }, .. }
@@ -250,11 +252,7 @@ fn a_connector_adopts_its_own_resource_into_a_project() {
                 assert!(saved);
                 answered = true;
             }
-            core::Request::Write(_)
-            | core::Request::Ask { .. }
-            | core::Request::Held(_)
-            | core::Request::Now(_)
-            | core::Request::ProjectMade { .. } => {}
+            _ => {}
         }
     }
     assert!(answered);

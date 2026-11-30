@@ -87,6 +87,59 @@ fn lifecycle_port() {
     assert!(!engine.core().caught_up(DECLARER.0));
 }
 
+#[test]
+fn preflighted_collaborators_install_an_identity_and_its_project_role() {
+    use crate::effects::connector::AdoptedParty;
+    use crate::engine::store::Write;
+
+    const PROVIDER: u16 = 0;
+    const SUBJECT: &[u8] = b"collaborator";
+    const ROLE: ops::Role = ops::Role::Maintainer;
+    let (mut core, limits) = crate::tests::core();
+    // The fixture restores the owner directly in people; keep its number in the core too.
+    core.counters.deployment.people = PERSON;
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let collaborators = engine
+        .core_mut()
+        .connector_adopt_parties(
+            &env.limits.people,
+            PROJECT,
+            PROVIDER,
+            Box::new([AdoptedParty { subject: SUBJECT.into(), role: ROLE }]),
+        )
+        .expect("room for one collaborator");
+    let [collaborator] = collaborators.as_ref() else { panic!("one preflighted collaborator") };
+    let identity = collaborator.identity.clone();
+    let person = collaborator.candidate;
+    assert!(engine.core().people.identity(person).is_none(), "preflight reserves the person number only");
+    let event = Event::People(people::Event::Seed { project: PROJECT, collaborators: collaborators.clone() });
+    let input =
+        In::Connector(DECLARER, Up::Lifecycle(lifecycle::Up::Collaborators { project: PROJECT, collaborators }));
+    assert_eq!(input.new_work(), event.new_work());
+    assert!(input.new_work());
+
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Out::Write(Write::Save(crate::Record::People(people::Stored::Person { number, identity: saved })))) =
+        out.pop()
+    else {
+        panic!("the decision first saves the missing identity: {out:?}");
+    };
+    assert_eq!((number, saved.key), (person, identity.clone()));
+    let Some(Out::Write(Write::Save(crate::Record::People(people::Stored::Roles { project: PROJECT, holdings })))) =
+        out.pop()
+    else {
+        panic!("the decision saves the roster after the identity: {out:?}");
+    };
+    assert_eq!(
+        holdings.as_ref(),
+        [people::Holding { person: PERSON, role: ops::Role::Owner }, people::Holding { person, role: ROLE }]
+    );
+    assert_eq!(engine.core().people.role_for_identity(identity, PROJECT), Some((person, ROLE)));
+    assert!(out.is_empty());
+}
+
 fn open_period(core: &mut Core, env: &Env<Limits>, project: u32) -> tasks::Funder {
     crate::tests::send_task(
         core,

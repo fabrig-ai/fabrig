@@ -37,7 +37,9 @@ impl In {
             | Self::Store(_)
             | Self::Resume(_) => false,
             Self::Connector(_, up) => match up {
-                Up::Act { .. } | Up::Topics(topics::Up::News { .. }) => true,
+                Up::Act { .. }
+                | Up::Topics(topics::Up::News { .. })
+                | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => true,
                 Up::Resources(up) => match up {
                     resources::Up::Resource { .. } | resources::Up::PoolSlots { .. } | resources::Up::Drift { .. } => {
                         true
@@ -58,7 +60,10 @@ impl In {
                     | effects::Up::Released { .. } => false,
                 },
                 Up::Lifecycle(
-                    lifecycle::Up::Done { .. } | lifecycle::Up::Released { .. } | lifecycle::Up::Adopted { .. },
+                    lifecycle::Up::Done { .. }
+                    | lifecycle::Up::Released { .. }
+                    | lifecycle::Up::Adopted { .. }
+                    | lifecycle::Up::Decided { .. },
                 )
                 | Up::Parts(
                     parts::Up::Made { .. }
@@ -80,7 +85,9 @@ impl In {
                     | settings::Up::Defaults { .. }
                     | settings::Up::Unfit { .. },
                 )
-                | Up::Requests(requests::Up::Decided { .. } | requests::Up::Marked { .. }) => false,
+                | Up::Requests(
+                    requests::Up::Decided { .. } | requests::Up::Marked { .. } | requests::Up::Part { .. },
+                ) => false,
             },
         }
     }

@@ -583,11 +583,6 @@ pub enum Event {
         reader: crate::reads::Reader,
         read: crate::reads::Read,
     },
-    /// A connector asks the core within the admitted party decision.
-    ApplicationPart {
-        request: Token,
-        ops: Box<people::PartyIntent>,
-    },
     /// A connector owns the decoded effect under this transient owner.
     EffectStart {
         owner: Token,
@@ -830,7 +825,6 @@ impl Event {
             | Self::Settling
             | Self::Stopping
             | Self::PublicDurable { .. }
-            | Self::ApplicationPart { .. }
             | Self::EffectDeadline
             | Self::Unwatch { .. }
             | Self::Delivered { .. }

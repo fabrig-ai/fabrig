@@ -1,9 +1,10 @@
 //! Task replies preserve their caller and choose one continuation.
 use crate::{
+    engine::{self, Engine, In, Out},
     routing::flight::{Flight, Internal},
     tests::*,
 };
-use jig_domain_contract as contract;
+use jig_domain_contract::{self as contract, Connector, lifecycle, requests};
 
 fn outputs(core: &mut Core, limits: &Limits, request: tasks::Request) -> Queue<Request> {
     let mut child = Queue::uncapped();
@@ -42,7 +43,7 @@ fn pending(core: &mut Core, limits: &Limits) -> Token {
         people::Event::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(77)), sign_in: 9, key: [1; 16] },
-                jig_domain_contract::requests::ApplicationScope::Project(1),
+                requests::ApplicationScope::Project(1),
                 ops::Op::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) },
             )),
             models: Box::new([]),
@@ -431,19 +432,16 @@ fn a_refused_staged_effect_releases_its_owner_and_late_descriptions_leave_the_ne
     assert!(core.flights.is_empty());
 }
 
-#[test]
-fn an_application_part_uses_the_people_childs_request_when_its_core_handle_differs() {
-    let (mut core, limits) = core();
-    let waiting = pending(&mut core, &limits);
-    let staged = core.effect_owner();
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+const APPLICATION_CONNECTOR: Connector = Connector(1);
+
+fn admit_application(core: &mut Core, env: &Env<Limits>, scope: requests::ApplicationScope) -> (Token, Token) {
     let mut out = step(
-        &mut core,
-        &env,
+        core,
+        env,
         Event::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 9, key: [2; 16] },
-                people::ApplicationScope::Own,
+                scope,
                 ops::Op::Application { connector: 1, digest: [3; 32] },
             )),
             carrying: Some(Carrying::Application { owner: Token::new(92), carried: None }),
@@ -453,66 +451,95 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
     let mut admitted = None;
     while let Some(row) = out.pop() {
         if let Request::Ask {
-            ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::Decide { request, token, .. })),
+            ask: Ask::Connector(contract::Ask::Requests(requests::Ask::Decide { request, token, .. })),
             ..
         } = row
         {
             admitted = Some((request, token));
         }
     }
-    let (request, token) = admitted.expect("application admitted");
+    admitted.expect("application admitted")
+}
+
+fn part_input(request: Token, intent: requests::PartyIntent) -> In {
+    In::Connector(APPLICATION_CONNECTOR, contract::Up::Requests(requests::Up::Part { request, intent }))
+}
+
+fn seen_intent(seen: people::Seen) -> requests::PartyIntent {
+    requests::PartyIntent::one(requests::ApplicationScope::Own, ops::Op::Seen { seen })
+}
+
+#[test]
+fn an_application_part_uses_the_people_childs_request_when_its_core_handle_differs() {
+    let (mut core, limits) = core();
+    let waiting = pending(&mut core, &limits);
+    let staged = core.effect_owner();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let (request, token) = admit_application(&mut core, &env, requests::ApplicationScope::Own);
+    let mut engine = Engine::from_core(core);
     for through in [0, 1] {
         let seen = people::Seen::Results { through };
-        let mut part = step(
-            &mut core,
-            &env,
-            Event::ApplicationPart {
-                request,
-                ops: Box::new(jig_domain_people::PartyIntent::one(
-                    jig_domain_contract::requests::ApplicationScope::Own,
-                    ops::Op::Seen { seen },
-                )),
-            },
-        );
-        let Some(Request::Ask {
-            connector: 1,
-            ask:
-                Ask::Connector(contract::Ask::Requests(contract::requests::Ask::PartAnswered { request: found, outcome })),
-        }) = part.pop()
+        let mut part = Queue::uncapped();
+        engine::step(&mut engine, &env, part_input(request, seen_intent(seen)), &mut part);
+        let Some(Out::Ask(
+            APPLICATION_CONNECTOR,
+            contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome }),
+        )) = part.pop()
         else {
             panic!("application part answer")
         };
         assert_eq!(found, request);
         assert_eq!(outcome, people::Outcome::MarkedSeen { seen });
         assert!(part.is_empty());
-        assert!(core.judgements.outstanding().is_none(), "the application asked its core part first");
-        drop(finish_decision(&mut core, &env));
+        assert!(engine.core().judgements.outstanding().is_none(), "the application asked its core part first");
+        drop(finish_decision(engine.core_mut(), &env));
     }
-    let mut out = connector_step(
-        &mut core,
+    let mut out = Queue::uncapped();
+    engine::step(
+        &mut engine,
         &env,
-        1,
-        contract::Up::Requests(contract::requests::Up::Decided { request, outcome: Ok(token) }),
+        In::Connector(
+            APPLICATION_CONNECTOR,
+            contract::Up::Requests(requests::Up::Decided { request, outcome: Ok(token) }),
+        ),
+        &mut out,
     );
     assert!(out.pop().is_some());
-    assert!(core.application_mut(request).is_none());
-    assert!(
-        step(
-            &mut core,
-            &env,
-            Event::ApplicationPart {
-                request,
-                ops: Box::new(jig_domain_people::PartyIntent::one(
-                    jig_domain_contract::requests::ApplicationScope::Own,
-                    ops::Op::Seen { seen: people::Seen::Results { through: 2 } }
-                ))
-            }
-        )
-        .is_empty()
-    );
+    assert!(engine.core_mut().application_mut(request).is_none());
+    let mut stale = Queue::uncapped();
+    engine::step(&mut engine, &env, part_input(request, seen_intent(people::Seen::Results { through: 2 })), &mut stale);
+    assert!(stale.is_empty());
+    let core = engine.core_mut();
     drop(core.land_kind(waiting, flight::Kind::Party));
     drop(core.land_kind(staged, flight::Kind::EffectStaging));
     assert!(core.flights.is_empty());
+}
+
+#[test]
+fn an_admitted_application_can_take_its_part_while_stopping() {
+    let (mut core, limits) = core();
+    pending(&mut core, &limits);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let (request, _) = admit_application(&mut core, &env, requests::ApplicationScope::Own);
+    let mut engine = Engine::from_core(core);
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, In::Core(Event::Stopping), &mut out);
+    assert!(engine.core().stopping());
+    out.clear();
+
+    let seen = people::Seen::Results { through: 0 };
+    let input = part_input(request, seen_intent(seen));
+    assert!(!input.new_work());
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Out::Ask(
+        APPLICATION_CONNECTOR,
+        contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome }),
+    )) = out.pop()
+    else {
+        panic!("the drain still answers the admitted part")
+    };
+    assert_eq!((found, outcome), (request, people::Outcome::MarkedSeen { seen }));
+    assert!(out.is_empty());
 }
 
 #[test]
@@ -520,79 +547,82 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     let (mut core, limits) = core();
     let waiting = pending(&mut core, &limits);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    let mut out = step(
-        &mut core,
+    let scope = requests::ApplicationScope::Project(1);
+    let (application, token) = admit_application(&mut core, &env, scope);
+    let mut engine = Engine::from_core(core);
+    let mut out = Queue::uncapped();
+    engine::step(
+        &mut engine,
         &env,
-        Event::Act {
-            act: Box::new(ops::Act::one(
-                ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 9, key: [2; 16] },
-                people::ApplicationScope::Project(1),
-                ops::Op::Application { connector: 1, digest: [3; 32] },
-            )),
-            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None }),
-            models: Box::new([]),
-        },
-    );
-    let mut admitted = None;
-    while let Some(row) = out.pop() {
-        if let Request::Ask {
-            ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::Decide { request, token, .. })),
-            ..
-        } = row
-        {
-            admitted = Some((request, token));
-        }
-    }
-    let (application, token) = admitted.expect("application admitted");
-    let mut out = step(
-        &mut core,
-        &env,
-        Event::ApplicationPart {
-            request: application,
-            ops: Box::new(jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(1),
+        part_input(
+            application,
+            requests::PartyIntent::one(
+                scope,
                 ops::Op::Adopt {
-                    adoption: people::Adoption {
-                        resource: people::ResourceName { connector: 1, path: Box::new([Box::from(&b"resource"[..])]) },
-                        role: people::ResourceRole::Context,
+                    adoption: lifecycle::Adoption {
+                        resource: lifecycle::ResourceName {
+                            connector: APPLICATION_CONNECTOR.0,
+                            path: Box::new([Box::from(&b"resource"[..])]),
+                        },
+                        role: lifecycle::ResourceRole::Context,
                         options: Box::new([]),
                     },
                 },
-            )),
-        },
+            ),
+        ),
+        &mut out,
     );
     let first = out.pop();
-    let Some(Request::Ask {
-        ask: Ask::Connector(contract::Ask::Lifecycle(contract::lifecycle::Ask::Adopt { request, .. })),
-        ..
-    }) = first
+    let Some(Out::Ask(
+        APPLICATION_CONNECTOR,
+        contract::Ask::Lifecycle(lifecycle::Ask::Adopt { request, project: 1, .. }),
+    )) = first
     else {
         panic!("adoption part: {first:?}; {out:?}")
     };
+    let core = engine.core_mut();
     assert_ne!(request, application);
     assert_eq!(core.application_part_request(request), Some(application));
     assert_eq!(core.application_part_request(application), None);
     assert_eq!(core.application_part_request(waiting), None);
-    let mut out = step(
-        &mut core,
-        &env,
-        Event::People(people::Event::Decided { request, outcome: people::Outcome::Adopted { project: 1 } }),
+    assert!(core.application_mut(application).expect("live application").1.part);
+    assert!(out.is_empty());
+    let outcome = people::Outcome::Adopted { project: 1 };
+    let decided = In::Connector(
+        APPLICATION_CONNECTOR,
+        contract::Up::Lifecycle(lifecycle::Up::Decided { request, outcome: outcome.clone() }),
     );
-    let Some(Request::Ask {
-        ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::PartAnswered { request: parent, outcome })),
-        ..
-    }) = out.pop()
+    assert_eq!(
+        decided.new_work(),
+        Event::People(people::Event::Decided { request, outcome: outcome.clone() }).new_work()
+    );
+    assert!(!decided.new_work());
+    engine::step(&mut engine, &env, decided, &mut out);
+    let Some(Out::Ask(
+        APPLICATION_CONNECTOR,
+        contract::Ask::Requests(requests::Ask::PartAnswered { request: parent, outcome }),
+    )) = out.pop()
     else {
         panic!("part answer names its application")
     };
     assert_eq!(parent, application);
     assert_eq!(outcome, people::Outcome::Adopted { project: 1 });
-    assert_eq!(core.application_part_request(request), None);
-    drop(connector_step(
-        &mut core,
+    assert_eq!(engine.core().application_part_request(request), None);
+    assert!(!engine.core_mut().application_mut(application).expect("live application").1.part);
+    assert!(out.is_empty());
+    engine::step(
+        &mut engine,
         &env,
-        1,
-        contract::Up::Requests(contract::requests::Up::Decided { request: application, outcome: Ok(token) }),
+        In::Connector(APPLICATION_CONNECTOR, contract::Up::Lifecycle(lifecycle::Up::Decided { request, outcome })),
+        &mut out,
+    );
+    assert!(out.is_empty(), "the retired adoption cannot answer again");
+    let core = engine.core_mut();
+    drop(connector_step(
+        core,
+        &env,
+        APPLICATION_CONNECTOR.0,
+        contract::Up::Requests(requests::Up::Decided { request: application, outcome: Ok(token) }),
     ));
     let current = core.effect_owner();
     assert_ne!(current, request);
