@@ -5,6 +5,8 @@ use skein_json::writer::Encoder;
 use skein_lib::{Wall, bytes};
 use temper_client_protocol_wire::v1 as w;
 
+pub mod follow;
+
 /// Append the copy section of the task's text document.
 pub fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
     out.put(b"copy: ");
