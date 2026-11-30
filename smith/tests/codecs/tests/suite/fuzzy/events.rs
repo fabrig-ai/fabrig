@@ -1,6 +1,6 @@
 //! Mutated and truncated event lines never panic, for deterministic seeds.
 
-use crate::support::events as fixtures;
+use smith_events_fixtures::samples as fixtures;
 
 use skein_lib::Rng;
 use smith_events::{Limits, read, write};

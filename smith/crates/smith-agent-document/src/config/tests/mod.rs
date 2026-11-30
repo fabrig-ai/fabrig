@@ -1,5 +1,6 @@
 use skein_llm as shared;
 use smith_agent_profile::profile::Per;
+use std::path::PathBuf;
 
 mod native;
 mod programs;
@@ -388,7 +389,13 @@ fn oversized_reasoning_defaults_to_fail_and_drop_requires_explicit_selection() {
 
 use crate::fixture::product_document;
 
-fn all_product_models(mut document: serde_json::Value) -> serde_json::Value {
+fn stage_root(scratch: &skein_scratch::Scratch) -> PathBuf {
+    let path = scratch.path().join("root.der");
+    std::fs::write(&path, skein_tls_kit::pki::ROOT).expect("DER fixture");
+    path
+}
+
+fn all_product_models(mut document: serde_json::Value, scratch: &skein_scratch::Scratch) -> serde_json::Value {
     let mut anthropic = document["endpoints"][0].clone();
     anthropic["name"] = "anthropic".into();
     anthropic["number"] = 2.into();
@@ -398,7 +405,7 @@ fn all_product_models(mut document: serde_json::Value) -> serde_json::Value {
     anthropic["limits"]["window"] = 200_000.into();
     anthropic["limits"]["idle"] = 120_000.into();
     document["endpoints"].as_array_mut().unwrap().push(anthropic);
-    let trust = skein_scratch::paths::tree().join("tests/protocol-llm/fixtures/root.der");
+    let trust = stage_root(scratch);
     for endpoint in document["endpoints"].as_array_mut().unwrap() {
         endpoint["trust_der"] = trust.to_str().expect("fixture trust path").into();
     }
@@ -495,7 +502,8 @@ fn a_program_product_passes_every_startup_check() {
 }
 
 fn check_product_startup(with_program: bool) {
-    let mut document = all_product_models(product_document());
+    let scratch = skein_scratch::Scratch::new("smith-product-trust");
+    let mut document = all_product_models(product_document(), &scratch);
     if with_program {
         document["programs"] = serde_json::json!({"claude_code": {"path":"/programs/claude", "directory":"/programs"}});
         document["endpoints"][1]["program"] = "claude_code".into();

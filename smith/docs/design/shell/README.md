@@ -73,7 +73,7 @@ root package's (section 3). The layers are those of skein's echo
 | `smith-agent-service` | service | the agent's `iterate`, on the profile's values, which it re-exports under its own paths (2.6) |
 | `smith-local-service` | service | the local host's `iterate`: the local domain, which owns its agent as a child (the inline agent, or `smith-host-domain` for a spawned one), composed with the effects: the LLM and machine components, the chat store, the terminal and the event sink; the local layer's share of the profile, and the host's re-exported as `profile::host_limits` |
 | `smith-inline-agent` | domain | an agent capability in its host's process: a run as a composed `smith-domain` that speaks `smith-host-domain`'s vocabulary (../domain/host.md) |
-| `smith-events` | codec | the event vocabulary (../protocol/events.md), encoded over skein-json, with its goldens |
+| `smith-events` | codec | the event vocabulary (../protocol/events.md), encoded over skein-json; its goldens are `smith-events-fixtures`' (../protocol/events.md, section 8) |
 | `smith-local-protocol` | protocol | the chat store and delivery records over skein io (../protocol/host.md, section 5.3); the credentials directory's keys and installation identifier, as private files (`credentials.md`) |
 | `smith-agent-document` | shell | the agent's document read without the agent: decoded, resolved and checked, its trace's settings, and a program's directory, source and sign-in (2.6) |
 | `smith-agent-shell` | shell | the agent process (2.2), re-exporting the document's crate as its `config`, `program` and `trace` |

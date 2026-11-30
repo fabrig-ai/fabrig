@@ -117,7 +117,7 @@ mod tests {
         // test root; this story does not need the machine's certificate bundle.
         let scratch = skein_scratch::Scratch::new("smith-program");
         let program = crate::fixture::program(&scratch);
-        let trust = crate::fixture::trust();
+        let trust = crate::fixture::trust(scratch.path());
         let source = crate::settings::Source {
             layer: crate::settings::Layer::User,
             path: "program.toml".into(),

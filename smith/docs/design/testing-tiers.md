@@ -4,7 +4,7 @@ This document holds smith's testing tiers, split from [`testing.md`](testing.md)
 
 | Tier (skein/docs/foundation/testing-strategy.md, section 2) | In smith |
 |---|---|
-| step tests | every crate; the codecs' built values, records-only drift and bounds; the shell crates' parsing, settings and refusals; the profile's derivation properties (5) |
+| step tests | every crate; the codecs' built values; each family's records-only drift and bounds, in the crate holding its generated code; the event goldens' drift, in their kit; the shell crates' parsing, settings and refusals; the profile's derivation properties (5) |
 | domain worlds | the agent's tools, session and run, each with the world as its parent; the agent's root with its children, on a scripted host; the host world, on a scripted parent: the host domain with a scripted agent, and the inline agent with smith's real domain, under one referee (domain/host.md, section 10) |
 | system worlds | the local host with the agent in it, a scripted person and skein's fake provider |
 | machine worlds | skein's: smith has no protocol machine of its own |
@@ -18,9 +18,11 @@ This document holds smith's testing tiers, split from [`testing.md`](testing.md)
 Domain worlds use domains and fakes only, never protocol crates. Codec
 tests build values with public fields or fixed-rule encodings from
 embedded schema text. Drift compares
-the records' module with the committed code (skein's
-`data/codec/golden.md`, section 1). Families keep no golden files or
-generated test targets; event JSONL goldens remain. Memory and
+the records' module with the committed code, in the crate that holds
+the code, reading its schema from its own directory or from the crate
+that exports it (skein's `data/codec/golden.md`, section 1). Families
+keep no golden files or generated test targets; event JSONL goldens
+remain, `smith-events-fixtures`' (protocol/events.md, section 8). Memory and
 boundary tests check the generated `encoded_bound` and `decoded_bound`
 vocabulary.
 

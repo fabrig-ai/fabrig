@@ -1,6 +1,7 @@
 //! Codec-derived synthetic outside records; no native or live run is claimed.
 
 use smith_events::{Capture, Event, Limits, Record};
+use smith_events_fixtures::golden;
 
 pub const LIMITS: Limits = Limits { string: 128, items: 16, ..smith_events_fixtures::SMALL };
 
@@ -106,14 +107,14 @@ fn build_balanced() -> Vec<Record> {
     // sweep still reads every unmodified maximum-value codec record.
     let model = model();
     let mut values = vec![
-        record(include_str!("../../../crates/smith-events/golden/v4/session_started_everything.jsonl")),
-        record(include_str!("../../../crates/smith-events/golden/v4/run_started_everything.jsonl")),
-        record(include_str!("../../../crates/smith-events/golden/v4/conversation_opened_everything.jsonl")),
-        record(include_str!("../../../crates/smith-events/golden/v4/response_started_everything.jsonl")),
-        record(include_str!("../../../crates/smith-events/golden/v4/response_completed_everything.jsonl")),
-        record(include_str!("../../../crates/smith-events/golden/v4/conversation_closed_everything.jsonl")),
-        record(include_str!("../../../crates/smith-events/golden/v4/run_completed_everything.jsonl")),
-        record(include_str!("../../../crates/smith-events/golden/v4/session_ended_everything.jsonl")),
+        record(golden::v4("session_started_everything")),
+        record(golden::v4("run_started_everything")),
+        record(golden::v4("conversation_opened_everything")),
+        record(golden::v4("response_started_everything")),
+        record(golden::v4("response_completed_everything")),
+        record(golden::v4("conversation_closed_everything")),
+        record(golden::v4("run_completed_everything")),
+        record(golden::v4("session_ended_everything")),
     ];
     for (index, record) in values.iter_mut().enumerate() {
         record.t_ms = u64::try_from(index).expect("small index");

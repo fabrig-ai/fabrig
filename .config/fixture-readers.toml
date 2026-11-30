@@ -383,8 +383,20 @@ package = "smith"
 filter = "all()"
 [[fixture.reader]]
 pair = "default"
+package = "smith-agent-document"
+filter = "all()"
+[[fixture.reader]]
+pair = "default"
 package = "smith-agent-process-world"
 filter = "all()"
+[[fixture.reader]]
+pair = "default"
+package = "smith-agent-shell"
+filter = "all()"
+[[fixture.reader]]
+pair = "default"
+package = "smith-bench"
+filter = "binary(=step) & test(/smith_adapter::/)"
 [[fixture.reader]]
 pair = "default"
 package = "smith-hosts-world"
@@ -480,6 +492,10 @@ filter = "all()"
 [[fixture.reader]]
 pair = "fuzzy"
 package = "smith-agent-process-world"
+filter = "all()"
+[[fixture.reader]]
+pair = "fuzzy"
+package = "smith-agent-shell"
 filter = "all()"
 [[fixture.reader]]
 pair = "fuzzy"
@@ -593,43 +609,13 @@ pair = "default"
 package = "smith-agent-process-world"
 filter = "binary(=suite) & test(/a_broken_declared_relationship_is_named/)"
 
-# protocol-llm suite component_boundary/endpoints_grants; local-process
-# process/configuration::trust; local-shell check/compose/settings; agent-document config;
-# agent-shell startup config and fuzzy startup; benchmark smith_adapter. Public certificate only.
+# protocol-llm suite component_boundary/endpoints_grants. Public certificate only.
 [[fixture]]
 paths = ["smith/tests/protocol-llm/fixtures/*.der"]
 [[fixture.reader]]
 pair = "default"
-package = "smith-agent-document"
-filter = "all()"
-[[fixture.reader]]
-pair = "default"
 package = "smith-protocol-llm-world"
 filter = "all()"
-[[fixture.reader]]
-pair = "default"
-package = "smith-local-process-world"
-filter = "all()"
-[[fixture.reader]]
-pair = "fuzzy"
-package = "smith-local-process-world"
-filter = "all()"
-[[fixture.reader]]
-pair = "default"
-package = "smith-local-shell"
-filter = "all()"
-[[fixture.reader]]
-pair = "default"
-package = "smith-agent-shell"
-filter = "all()"
-[[fixture.reader]]
-pair = "fuzzy"
-package = "smith-agent-shell"
-filter = "all()"
-[[fixture.reader]]
-pair = "default"
-package = "smith-bench"
-filter = "binary(=suite) & test(/smith_adapter::/)"
 
 # Client domain pieces' private fixture helper modules; each piece's unit callers.
 [[fixture]]

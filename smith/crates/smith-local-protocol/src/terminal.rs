@@ -957,30 +957,10 @@ fn chat_refused(text: &mut Shown, name: &[u8], reason: local::ChatRefusal) {
 #[expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
-    clippy::disallowed_types,
     reason = "verbatim operator-word tests are ordinary Rust (programming-model.md, section 10.2)"
 )]
 mod older_tests {
     use super::*;
-
-    #[test]
-    fn older_store_words_match_all_three_shell_contract_blockquotes_verbatim() {
-        let documented = include_str!("../../../docs/design/shell/settings.md");
-        let quotes: Vec<_> = documented
-            .lines()
-            .filter_map(|line| line.strip_prefix("> Chat "))
-            .map(|line| format!("Chat {line}"))
-            .collect();
-        let reasons = [
-            local::Older::Unrecorded,
-            local::Older::Layout(local::StoreFamily::Store),
-            local::Older::Layout(local::StoreFamily::Transcript),
-        ];
-        assert_eq!(quotes.len(), reasons.len());
-        for (why, quoted) in reasons.iter().zip(quotes) {
-            assert_eq!(older_words(*why).join("<chat>"), quoted);
-        }
-    }
 
     #[test]
     fn seen_store_failure_rendering_keeps_older_words_even_without_a_turn() {

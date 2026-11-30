@@ -56,12 +56,16 @@ Other commands:
 ```sh
 cargo run -p smith-bench -- check [TASKS_DIRECTORY]
 cargo run -p smith-bench -- validate [TASK]...
-cargo run -p smith-bench -- attempt PREPARED_REQUEST
+cargo run -p smith-bench -- attempt PREPARED_REQUEST [--repository REPOSITORY]
 cargo run -p smith-bench -- guards --suite SUITE [--tasks TASKS_DIRECTORY] SECTION...
 cargo run -p smith-bench -- summarise RESULTS_DIRECTORY SUITE TIER single SEED
 cargo run -p smith-bench -- baseline benchmarks/summaries/RUN.json NAME [--group AGENT CONFIGURATION_SHA256 MODEL EFFORT]
 cargo nextest run -p smith-bench
 ```
+
+Commands use the smith tree holding this crate. `build` and `attempt` can name
+another smith tree with `--repository`; `attempt` checks the prepared task's
+guards under that tree's `docs/design/`.
 
 `check` validates tasks, suites, model tiers, prices, pins, summaries and
 baselines. Tasks freeze their seed digest and complete prompt. Suite

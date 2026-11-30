@@ -1,5 +1,6 @@
-use super::shaped_document;
+use super::{shaped_document, stage_root};
 use crate::config::{ConfigurationRefusal, from_value, profile_from_value};
+use skein_tls_kit::pki::ROOT;
 use smith_agent_profile::profile::{Check, Layer, LimitName, Refusal, Value};
 
 #[cfg(unix)]
@@ -156,11 +157,10 @@ fn trust_arrays_accept_der_and_pem_with_system_roots_disabled() {
         Writer,
         base64::{self, Alphabet},
     };
-    let der = include_bytes!("../../../../../tests/protocol-llm/fixtures/root.der");
-    let encoded = base64::encoded_len(Alphabet::Standard, u32::try_from(der.len()).expect("root bytes"))
+    let encoded = base64::encoded_len(Alphabet::Standard, u32::try_from(ROOT.len()).expect("root bytes"))
         .expect("encoded root length");
     let mut writer = Writer::new(usize::try_from(encoded).expect("encoded root fits"));
-    base64::encode(Alphabet::Standard, der, &mut writer).expect("root encoding");
+    base64::encode(Alphabet::Standard, ROOT, &mut writer).expect("root encoding");
     let pem = format!(
         "-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n",
         String::from_utf8(writer.finish().into_vec()).expect("base64 text")
@@ -172,7 +172,7 @@ fn trust_arrays_accept_der_and_pem_with_system_roots_disabled() {
     document["endpoints"][0]["transport"] = serde_json::json!("tls");
     document["endpoints"][0]["server_name"] = serde_json::json!("example.test");
     document["endpoints"][0]["trust"] = serde_json::json!({"system":false,
-        "der":[skein_scratch::paths::tree().join("tests/protocol-llm/fixtures/root.der")],
+        "der":[stage_root(&scratch)],
         "pem":[path]});
     let built = from_value(document);
     assert!(built.is_ok(), "mixed explicit trust roots accepted");
@@ -198,7 +198,7 @@ fn trust_arrays_keep_one_combined_certificate_bound() {
     document["endpoints"][0]["transport"] = serde_json::json!("tls");
     document["endpoints"][0]["server_name"] = serde_json::json!("example.test");
     document["endpoints"][0]["trust"] = serde_json::json!({"system":false,
-        "der":[skein_scratch::paths::tree().join("tests/protocol-llm/fixtures/root.der")],
+        "der":[stage_root(&scratch)],
         "pem":[path,path]});
     let built = from_value(document);
     assert_eq!(built.err().expect("combined root bound").detail(), "trust roots exceed their combined bound");
@@ -229,7 +229,6 @@ fn resolving_takes_supplied_roots_and_refusals() {
     endpoint["server_name"] = serde_json::json!("example.test");
     endpoint["trust_der"] = serde_json::json!(path);
     let bytes = serde_json::to_vec(&document).expect("configuration JSON");
-    let root = include_bytes!("../../../../../tests/protocol-llm/fixtures/root.der");
     let mut errors = Vec::new();
     let decode = || super::decode(&bytes).expect("pure decode");
     let check_source = |source: &Trust| {
@@ -238,12 +237,7 @@ fn resolving_takes_supplied_roots_and_refusals() {
     decode()
         .resolve_with_roots(&mut errors, |source, _bounds| {
             check_source(source);
-            Ok(Roots {
-                certificates: Box::new([Box::from(root.as_slice())]),
-                path: path.into(),
-                other_blocks: 0,
-                malformed: 0,
-            })
+            Ok(Roots { certificates: Box::new([Box::from(ROOT)]), path: path.into(), other_blocks: 0, malformed: 0 })
         })
         .expect("supplied DER resolves without its file");
     let refusal = decode()
@@ -259,11 +253,11 @@ fn resolving_takes_supplied_roots_and_refusals() {
 
 #[test]
 fn resolving_says_nothing_of_well_formed_roots() {
+    let scratch = skein_scratch::Scratch::new("smith-well-formed-trust");
     let mut document = shaped_document();
     document["endpoints"][0]["transport"] = serde_json::json!("tls");
     document["endpoints"][0]["server_name"] = serde_json::json!("example.test");
-    document["endpoints"][0]["trust_der"] =
-        serde_json::json!(skein_scratch::paths::tree().join("tests/protocol-llm/fixtures/root.der"));
+    document["endpoints"][0]["trust_der"] = serde_json::json!(stage_root(&scratch));
     let decoded = super::decode(&serde_json::to_vec(&document).expect("configuration JSON")).expect("pure decode");
     let mut errors = Vec::new();
     decoded.resolve(&mut errors).expect("native configuration");
@@ -278,7 +272,7 @@ fn resolve_with_pem(pem: &[u8]) -> Vec<u8> {
     document["endpoints"][0]["transport"] = serde_json::json!("tls");
     document["endpoints"][0]["server_name"] = serde_json::json!("example.test");
     document["endpoints"][0]["trust"] = serde_json::json!({"system":false,
-        "der":[skein_scratch::paths::tree().join("tests/protocol-llm/fixtures/root.der")],
+        "der":[stage_root(&scratch)],
         "pem":[path]});
     let decoded = super::decode(&serde_json::to_vec(&document).expect("configuration JSON")).expect("pure decode");
     let mut errors = Vec::new();

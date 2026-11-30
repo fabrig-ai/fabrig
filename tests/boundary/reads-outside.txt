@@ -1,12 +1,3 @@
 # Reads outside package directories (tools/repository-step/design.md, 4).
 # Lower a count when the reads fall; remove its line at zero.
-smith-agent-document 3
-smith-bench 45
-smith-bench-fixtures 10
-smith-codecs-world 4
-smith-local-process-world 1
-smith-local-protocol 1
-smith-protocol-events 5
-smith-protocol-llm 1
-smith-session-world 1
 temper-client-bundle 1

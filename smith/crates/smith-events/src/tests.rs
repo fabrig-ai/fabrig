@@ -1,12 +1,12 @@
 use crate::fixture::SMALL;
 use crate::{Capture, Error, Event, Limits, read, write};
+use smith_events_fixtures::golden;
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "an independent frozen wire fixture reproduces the reader defect")]
 #[expect(clippy::disallowed_methods, reason = "deterministic test fixtures use ordinary Rust parsing and containers")]
 fn provider_failure_metadata_and_capture_detail_survive_the_reader() {
     let limits = Limits { string: 256, items: 16, ..SMALL };
-    let source = include_bytes!("../golden/v4/failure_phase_head.jsonl");
+    let source = golden::v4("failure_phase_head").as_bytes();
     let record = crate::read_with_ceiling(source, &limits, 4096)
         .expect("valid deterministic fixture")
         .expect("valid deterministic fixture");
@@ -399,12 +399,9 @@ fn program_detail_escapes_terminal_controls() {
 }
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "a frozen wire fixture checks capture without sharing the writer")]
 fn an_unknown_capture_policy_omits_tool_input_like_none() {
     let limits = SMALL;
-    let record = read(include_bytes!("../golden/v4/tool_started_calls.jsonl"), &limits)
-        .expect("tool record")
-        .expect("known event");
+    let record = read(golden::v4("tool_started_calls").as_bytes(), &limits).expect("tool record").expect("known event");
     let unknown = Capture::Unknown(Box::from(b"future".as_slice()));
     let hidden = write(&record, &Capture::None, &limits).expect("no capture");
     assert_eq!(write(&record, &unknown, &limits).expect("unknown capture"), hidden);

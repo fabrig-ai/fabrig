@@ -1,6 +1,6 @@
 # testing: status
 
-2026-11-27. Where smith's code lags or departs from [testing.md](testing.md).
+2026-11-30. Where smith's code lags or departs from [testing.md](testing.md).
 
 - **Not yet:**
   - 6: the agent, run and host worlds' calls of the shared checks.

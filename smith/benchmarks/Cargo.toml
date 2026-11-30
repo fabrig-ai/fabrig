@@ -43,6 +43,7 @@ skein-fake-machine.workspace = true
 smith-events-fixtures.workspace = true
 smith-bench-fixtures.workspace = true
 skein-scratch.workspace = true
+skein-tls-kit.workspace = true
 smith-agent-service.workspace = true
 
 [lints.rust]

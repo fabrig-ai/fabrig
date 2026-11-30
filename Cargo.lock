@@ -153,8 +153,12 @@ dependencies = [
  "skein-codec",
  "skein-codegen",
  "skein-forge",
+ "skein-llm",
  "skein-scratch",
  "skein-shell",
+ "smith-local-domain",
+ "smith-local-protocol",
+ "smith-protocol-llm",
  "syn 2.0.119",
  "temper-client-gallery-tool",
  "temper-client-journeys-tool",
@@ -4644,6 +4648,7 @@ dependencies = [
  "skein-scratch",
  "skein-shell",
  "skein-tls",
+ "skein-tls-kit",
  "smith-agent-profile",
  "smith-charter",
  "smith-domain",
@@ -4792,6 +4797,7 @@ dependencies = [
  "serde_json",
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-http",
  "skein-io",
  "skein-lib",
@@ -4800,6 +4806,7 @@ dependencies = [
  "skein-scratch",
  "skein-shell",
  "skein-tls",
+ "skein-tls-kit",
  "smith-agent-document",
  "smith-agent-document-fixtures",
  "smith-agent-service",
@@ -4867,6 +4874,7 @@ dependencies = [
  "skein-oauth",
  "skein-scratch",
  "skein-shell",
+ "skein-tls-kit",
  "skein-world",
  "smith-agent-service",
  "smith-bench-fixtures",
@@ -4898,7 +4906,9 @@ version = "0.0.0"
 dependencies = [
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -4934,7 +4944,9 @@ name = "smith-charter"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -4948,7 +4960,6 @@ dependencies = [
  "skein-heap",
  "skein-json",
  "skein-lib",
- "skein-scratch",
  "smith-channel",
  "smith-charter",
  "smith-domain-session",
@@ -5068,12 +5079,15 @@ version = "0.0.0"
 dependencies = [
  "skein-json",
  "skein-lib",
+ "smith-events-fixtures",
 ]
 
 [[package]]
 name = "smith-events-fixtures"
 version = "0.0.0"
 dependencies = [
+ "skein-lib",
+ "skein-scratch",
  "smith-events",
 ]
 
@@ -5132,9 +5146,11 @@ version = "0.0.0"
 dependencies = [
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-io",
  "skein-json",
  "skein-lib",
+ "skein-scratch",
  "smith-channel",
  "smith-charter",
  "smith-domain",
@@ -5349,7 +5365,10 @@ name = "smith-local-protocol-codec"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
+ "smith-local-protocol",
 ]
 
 [[package]]
@@ -5494,7 +5513,9 @@ version = "0.0.0"
 dependencies = [
  "skein-channel",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
  "smith-channel",
  "smith-charter",
  "smith-domain",
@@ -5666,6 +5687,7 @@ dependencies = [
  "skein-codec",
  "skein-codegen",
  "skein-lib",
+ "skein-scratch",
  "smith-channel",
  "smith-charter",
  "smith-domain",
@@ -5770,7 +5792,9 @@ name = "smith-transcript"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]

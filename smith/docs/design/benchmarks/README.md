@@ -297,6 +297,16 @@ benchmarks/
   record a fix's before and after, list the tasks guarding a section,
   summarise, write a baseline, sign an agent's home in, and check the
   tree offline. Their spelling is the README's.
+- **The smith tree is an input.** What a command reads outside the
+  crate (the design sections a task guards, under the tree's
+  `docs/design/`; the git source an arm is built from; the base of a
+  parity change's recorded inputs) it reads under one smith tree, which
+  the entry point declares once: `--repository` where the command takes
+  it, by default the tree holding the crate. The library takes that tree,
+  or the design root under it, as a parameter, and names no path outside
+  the crate. Its tests pass their own: a reference design of the
+  sections their recorded manifests guard, in `tests/recorded/`, and
+  their scratch trees (13).
 
 ### 5.2 Tasks
 
@@ -452,7 +462,8 @@ since what it would charge is not known.
 The offline tier runs in the focused suite, with no agent and no network:
 
 - **Parsers on recorded outputs,** per agent and version: smith's are the
-  event codec's goldens (../protocol/events.md, section 8); Codex's are JSON
+  event codec's goldens, taken from `smith-events-fixtures`
+  (../protocol/events.md, section 8); Codex's are JSON
   lines and rollouts with root-only usage, an unlinked child and repeated
   usage, and rollout trees with an archived rollout, an unrelated file,
   a link out of the session directories and two files naming one thread
@@ -465,9 +476,16 @@ The offline tier runs in the focused suite, with no agent and no network:
 - **Manifests:** every task, suite and configuration parses; seed digests
   match; a `[calibration]` block whose digests differ from its variant's
   prompt, seed or checks gates nothing (3.1); prompts are whole; every
-  check is known; every guarded section
-  exists in the design; no seed holds `benchmarks/` or a grader's or
-  reference's file; suites name existing tasks and agents.
+  check is known; every guard names a design file and a section; no
+  seed holds `benchmarks/` or a grader's or reference's file; suites
+  name existing tasks and agents. A recorded manifest's guards resolve
+  in the tier's reference design (5.1), whose sections stand for the
+  design's; an authored task's resolve in a design the test makes from
+  them, so a new task adds no test file.
+- **Guarded sections exist:** that every authored task's guarded section
+  exists in smith's design is a check of the repository, the repository
+  step's (`tools/repository-step/design.md`, section 3), since no package
+  owns both the manifests and the design.
 - **Statistics:** the bootstrap, the interleaving and the audit sample
   reproduce from their seeds; the rerun rule; the minimum detectable
   effect; the large effect's disjoint ranges.

@@ -4,7 +4,8 @@ use std::path::Path;
 
 fn configured(files: &Files, source_name: &str, program: bool) -> (super::super::Settings, std::path::PathBuf) {
     let executable = crate::fixture::program(files);
-    let mut settings = configured_in(files.path(), &crate::fixture::trust(), source_name, program, Some(&executable));
+    let trust = crate::fixture::trust(files.path());
+    let mut settings = configured_in(files.path(), &trust, source_name, program, Some(&executable));
     settings.paths.path = std::env::var_os("PATH");
     (settings, executable)
 }

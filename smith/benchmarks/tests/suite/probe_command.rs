@@ -57,8 +57,7 @@ fn replay_arm(directory: &Path) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     std::fs::DirBuilder::new().mode(0o700).create(directory).expect("private replay root");
     std::fs::create_dir_all(directory.join("state/smith-bench/logins/smith/tokens")).expect("synthetic home");
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("repository");
-    let mut build = common::unexecuted_arm(directory, repository);
+    let mut build = common::unexecuted_arm(directory, &common::repository());
     let settings = build.directory.join("recording.jsonl");
     std::fs::write(&settings, common::events::bytes(&common::events::balanced())).expect("wire recording");
     let executable = std::fs::read(skein_scratch::paths::binary("test-peer")).expect("Rust replay peer");

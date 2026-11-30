@@ -89,8 +89,15 @@ pub fn body(report: &FixReport) -> String {
 }
 
 /// Admit one complete prepared arm before either comparison phase dispatches.
-pub(crate) fn prepared(suite: &Path, requests: &Path, seed: u64, probe: &str, attempts: u32) -> Result<Build, Fault> {
-    let prepared = crate::batch::probe_requests(suite, requests, seed, probe, attempts)?;
+pub(crate) fn prepared(
+    repository: &Path,
+    suite: &Path,
+    requests: &Path,
+    seed: u64,
+    probe: &str,
+    attempts: u32,
+) -> Result<Build, Fault> {
+    let prepared = crate::batch::probe_requests(repository, suite, requests, seed, probe, attempts)?;
     prepare::one_arm(&prepared, prepared.len())
 }
 

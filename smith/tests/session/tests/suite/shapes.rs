@@ -7,6 +7,7 @@ use smith_domain_tools::{
 };
 use smith_session_world::bytes;
 use smith_session_world::shapes::{Answer, Call, Class, Reached, Reference, Sample, Tool, VOCABULARY, answer};
+use smith_shapes::VOCABULARY_TEXT;
 
 const JOB: JobNumber = JobNumber(1);
 
@@ -34,7 +35,7 @@ fn vocabulary_words<'a>(line: Option<&'a str>, field: &str) -> Vec<&'a str> {
 
 #[test]
 fn vocabulary_file_matches_the_kits_version_and_words() {
-    let file = include_str!("../../../../testing/smith-shapes/vocabulary.txt");
+    let file = VOCABULARY_TEXT;
     let mut lines = file.split_terminator('\n');
     assert_eq!(lines.next(), Some(VOCABULARY));
     let fields = [

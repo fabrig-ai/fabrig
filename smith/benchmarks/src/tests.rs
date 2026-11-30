@@ -12,7 +12,7 @@ fn person_document(name: &str, suffix: &str) -> Result<crate::Task, crate::Refus
     std::fs::create_dir_all(root.join("seed")).expect("empty seed");
     let file = root.join("task.toml");
     std::fs::write(&file, format!("{DOCUMENT}{suffix}")).expect("task document");
-    check_task(&file, &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/design"))
+    check_task(&file, &smith_bench_fixtures::common::design(&skein_scratch::paths::package()))
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn sample_suite() -> crate::Suite {
 fn sample_catalogue() -> Vec<crate::CatalogueTask> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let manifest = root.join("tests/recorded/tasks/valid/task.toml");
-    let task = check_task(&manifest, &root.join("../docs/design")).expect("recorded task");
+    let task = check_task(&manifest, &smith_bench_fixtures::common::design(&root)).expect("recorded task");
     crate::testing::task::sample_catalogue(manifest, task)
 }
 

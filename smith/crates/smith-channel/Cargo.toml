@@ -12,5 +12,9 @@ skein-lib.workspace = true
 skein-codec.workspace = true
 skein-channel.workspace = true
 
+[dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
+
 [lints]
 workspace = true

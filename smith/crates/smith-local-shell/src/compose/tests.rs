@@ -72,7 +72,7 @@ fn configured_local_and_generated_child_traces_are_admitted_before_any_open() {
     std::fs::write(chat.join("state"), b"old state").unwrap();
     let alias = scratch.path().join("alias");
     std::os::unix::fs::symlink(&chat, &alias).unwrap();
-    let certificate = crate::fixture::trust().display().to_string();
+    let certificate = scratch.path().join("root.der").display().to_string();
     for (path, allowed) in
         [(scratch.path().join("outside"), true), (chat.join("state"), false), (alias.join("trace"), false)]
     {
