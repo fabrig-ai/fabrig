@@ -326,7 +326,7 @@ fn the_test_clients_family_revision_and_durable_outcome_are_observed() {
     w.front().compositions.insert(
         jig_client_test_domain::first::Address { project: 1, item: 1 },
         jig_client_test_domain::family::PageComposition {
-            task: 9,
+            lead: jig_client_domain::contract::ObjectKey::Task(9),
             second: None,
             proposals: jig_client_world::test::list([]),
         },

@@ -291,7 +291,7 @@ fn reads_fixture() -> Reads {
         if let crate::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings) },
+                    down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings), .. },
                 },
         } = request
         {
@@ -300,7 +300,7 @@ fn reads_fixture() -> Reads {
         if let crate::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }) },
+                    down: jig_client::Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. },
                 },
         } = request
         {
@@ -1522,6 +1522,7 @@ fn team_watches_signoffs_delivers_counts_and_closes_the_watch_on_leaving() {
                     version: wire::CLIENT_VERSION,
                     bytes: wire::changes_panel(&panel),
                 },
+                digest: [0; 32],
             },
         },
     );

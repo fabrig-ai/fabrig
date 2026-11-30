@@ -13,11 +13,13 @@ mod referee;
 mod settings;
 mod shared;
 mod turn_read;
+mod watch_digest;
 
 mod fuzzy {
     mod client;
     mod protocol;
     mod public_path;
+    mod watch_state;
 }
 
 mod public;

@@ -1,7 +1,7 @@
 //! Compose live lines, kept ended lines and exact totals (temper/docs/design/client/forge/parts.md, 3).
 use super::{
     Box, Core, CoreRange, Ended, Limits, List, Making, Map, Memory, Phase, Range, TaskLine, core, d, encode, encoded,
-    forge, note_load, tasks, unreadable,
+    forge, note_load, nothing, tasks, unreadable,
 };
 
 #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
@@ -15,10 +15,10 @@ pub(super) fn milestone(
 ) -> Making {
     let task = row.chip.number;
     let record = core.tasks.task(task);
-    if let Some(live) = record
-        && (live.project != row.project || !tasks::gathering::executor(live.executor))
-    {
-        return unreadable();
+    match record {
+        Some(live) if live.project != row.project => return unreadable(),
+        Some(live) if !tasks::gathering::executor(live.executor) => return nothing(),
+        Some(_) | None => {}
     }
     let is_live = record.is_some();
     let totals = crate::milestones::read(core, forge, row.project, task);

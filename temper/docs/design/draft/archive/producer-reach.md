@@ -6,7 +6,7 @@ The designed path would have worked: name the existing change as a prerequisite 
 
 ## 1. The charter names an existing prerequisite, and never promises
 
-- **Today:** the stock coordinator charter (`temper/docs/charters/stock/coordinator.md`, *A question a change passes up*) says: "A prerequisite the answer needs: make it, add it to the asking change's whole `after`, and answer that it waits for it."
+- **Today:** the stock coordinator charter (`temper/crates/temper-engine-service-stock/charters/coordinator.md`, *A question a change passes up*) says: "A prerequisite the answer needs: make it, add it to the asking change's whole `after`, and answer that it waits for it."
 - **Wanted:** the line covers a prerequisite that already exists, a sibling change of the goal's included. Use the change that carries it, or make one. Add it to the asking change's whole `after` before answering, and answer that it waits for it. Never answer with a promise to send word later as a stand-in for a dependency. Keep the charter's other lines, and its assembly and size tests, as they are.
 
 ## 2. An amendment reaches the change's live producer

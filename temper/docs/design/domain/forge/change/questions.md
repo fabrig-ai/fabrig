@@ -502,7 +502,7 @@ early, by these rules:
   spells it (`../../agent/README.md`, section 5). They are fixed facts,
   as a brief's `[This task: N]` is; what a producer and its requester do
   with them is the stock implementer's and coordinator's charters'
-  (`temper/docs/charters/stock/`). They follow the first line of the
+  (`temper/crates/temper-engine-service-stock/charters/`). They follow the first line of the
   change's words, so the producer's task keeps that line as its title,
   and a brief cut from its end (jig's `domain/engine/briefs.md`, 1)
   reaches them last. They are required words: when the spec's bound

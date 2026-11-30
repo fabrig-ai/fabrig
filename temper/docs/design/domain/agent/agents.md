@@ -306,7 +306,7 @@ of `../../draft/v0.1.0.md`, 2.1.
   3). A person the project no longer lists keeps `[Requested by person
   N]`. Every stock charter whose task a person may request says so in a
   paragraph of its own: charter 1 (`chat.txt`), the goal's
-  (`../../../charters/stock/goal.md`), and the standing role's, the
+  (`../../../../crates/temper-engine-service-stock/charters/goal.md`), and the standing role's, the
   triager's, the prover's and the porter's (`role.md`, `triager.md`,
   `prover.md`, `porter.md`), all but `goal.md` in the stock module
   (`../../protocol/configuration/stock.md`). The paragraph says that the
@@ -553,7 +553,7 @@ and the goal's closer reads its `Left:` line.
   stock's authority holds the goal's scope (13.4); a charter that does not ask
   for a report writes none, and no note yet is a normal state, never an error.
   Charter 5's `goal` file asks for the `Asked:` block in a paragraph of
-  its own, after its report note's (`../../../charters/stock/goal.md`):
+  its own, after its report note's (`../../../../crates/temper-engine-service-stock/charters/goal.md`):
   a coordinator is told to write it whenever its request asks for
   anything in its result, and to say plainly what couldn't be had.
   Charter 1's goal part, which has no coordinator, is unchanged.

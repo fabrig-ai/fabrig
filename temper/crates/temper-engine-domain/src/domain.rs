@@ -976,7 +976,8 @@ impl Domain {
     /// Retired IO/body/child slots are reclaimed at iteration end, after every event and ready
     /// pass. Bounded child/slab bookkeeping releases only retired entries; issued loads still
     /// awaiting a terminal remain owned. Waiting ended reads reserve freed slots for their next
-    /// held-output pass. Emits no request or terminal.
+    /// held-output pass. The parts maker records when a refused pool has room;
+    /// its notification stays in the internal routing queue.
     pub fn reclaim(&mut self) {
         self.changed();
         self.settled = None;
@@ -984,6 +985,7 @@ impl Domain {
         self.forge.reclaim();
         self.archive_reads.reclaim();
         loads::reclaim(&mut self.loads);
+        crate::route::parts::reclaimed(self);
     }
 
     /// Shell/root caller discards every currently queued child observation, scanning at most each

@@ -93,6 +93,8 @@ pub enum Event {
     Watch { watcher: Token, party: Token, subject: Token, window: Window, follow: Option<Follow> },
     /// The parent finished changing these subjects.
     Changed { subjects: List<Token> },
+    /// A load that refused a part for this particular watch has room again.
+    WatchChanged { watcher: Token },
     /// The parent made the requested document.
     Made { watcher: Token, outcome: Made },
     /// A delivery was consumed or dropped.

@@ -70,7 +70,7 @@ impl DraftsPage {
             let Some(request) = page.out.pop() else { break };
             let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
             let up = match down {
-                Down::Open { watch, subject: Watchable::Jig(Subject::Settings) } => Up::Watched {
+                Down::Open { watch, subject: Watchable::Jig(Subject::Settings), .. } => Up::Watched {
                     watch,
                     event: WatchEvent::Delivered(Delivery::Settings(Box::new(SettingsDocument {
                         newest: 0,
@@ -79,7 +79,7 @@ impl DraftsPage {
                         pending: List::with_capacity(0),
                     }))),
                 },
-                Down::Open { watch, subject: Watchable::Jig(Subject::Tasks { .. }) } => {
+                Down::Open { watch, subject: Watchable::Jig(Subject::Tasks { .. }), .. } => {
                     let mut rows = List::with_capacity(2);
                     let mut chat = line();
                     chat.last_activity = Wall::from_nanos(1);
@@ -99,7 +99,7 @@ impl DraftsPage {
                         }))),
                     }
                 }
-                Down::Open { watch, subject: Watchable::Jig(Subject::Chips { tasks }) } => {
+                Down::Open { watch, subject: Watchable::Jig(Subject::Chips { tasks }), .. } => {
                     assert_eq!(tasks.as_slice(), [DRAFT_GOAL], "one newest goal, rows only");
                     assert!(page.goal_watch.is_none(), "one chips watch for the rows");
                     page.goal_watch = Some(watch);
@@ -111,7 +111,7 @@ impl DraftsPage {
                         event: WatchEvent::Delivered(Delivery::Chips(List::from_boxed(Box::new([chip])))),
                     }
                 }
-                Down::Open { watch, subject: Watchable::Family { record, .. } }
+                Down::Open { watch, subject: Watchable::Family { record, .. }, .. }
                     if wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch == w::Watch::Dismissed =>
                 {
                     let mut dismissed = List::with_capacity(4);
@@ -135,6 +135,7 @@ impl DraftsPage {
                             version: wire::CLIENT_VERSION,
                             bytes: wire::dismissals(&w::Dismissals { dismissed }),
                         },
+                        digest: [0; 32],
                     }
                 }
                 Down::Read { read, what: Readable::Family { record, .. } } => {

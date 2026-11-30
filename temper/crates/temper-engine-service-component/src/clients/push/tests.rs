@@ -1,7 +1,7 @@
 //! The sender's admission, terminal and deadline rules (attention.md, 7.2–7.3).
 #![expect(clippy::disallowed_macros, clippy::disallowed_methods, reason = "ordinary tests drive bounded push streams")]
 use super::*;
-const PEM: &[u8] = include_bytes!("../../../../../tests/one-process/src/fixtures/vapid.pem");
+const PEM: &[u8] = include_bytes!("fixtures/vapid.pem");
 fn runner() -> Runner {
     let mut runner = Runner::new();
     runner.configure(Some(crate::settings::Push {

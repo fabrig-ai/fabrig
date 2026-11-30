@@ -60,7 +60,7 @@ impl World {
                 continue;
             };
             match down {
-                Down::Open { watch, subject } => {
+                Down::Open { watch, subject, .. } => {
                     self.watches.push((*watch, subject.clone()));
                     self.pending.push(Up::Watched { watch: *watch, event: c::WatchEvent::Opened });
                     if let Watchable::Jig(c::Subject::Tasks { .. }) = subject {
@@ -141,6 +141,7 @@ impl World {
             self.up(Up::FamilyDelivered {
                 watch,
                 record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                digest: [0; 32],
             });
         }
     }
@@ -181,6 +182,8 @@ impl World {
         self.deliver(
             &Watchable::Jig(c::Subject::Inbox {
                 window: self.root.pages().inbox().expect("Home or Needs you owns an inbox").window,
+                project: None,
+                parts: List::with_capacity(0),
             }),
             c::Delivery::Inbox(Box::new(c::Inbox {
                 party: 1,
@@ -1083,6 +1086,7 @@ fn frame(projects: u32) -> c::Me {
     let projects = (1..=projects)
         .map(|project| c::MeProject {
             project,
+            members: 0,
             name: text(format!("Project {project}").as_bytes()),
             role: c::HeldRole::Owner,
             pool: None,
@@ -1145,6 +1149,8 @@ fn entry(task: u64, project: u32) -> c::InboxEntry {
         _ => unreachable!("four card kinds"),
     };
     c::InboxEntry {
+        parts: List::with_capacity(0),
+        card: None,
         task: c::TaskLink::Stored { number: task, status: None },
         object,
         project: Some(project),

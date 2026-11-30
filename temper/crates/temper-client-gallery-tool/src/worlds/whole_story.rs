@@ -412,6 +412,7 @@ fn family(root: &mut Domain, name: &str, watch: Token, bytes: Box<[u8]>, out: &m
                 up: Up::FamilyDelivered {
                     watch,
                     record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest: [0; 32],
                 },
             },
         },
@@ -462,7 +463,7 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
         let Some(request) = out.pop() else { break };
         let Some(request) = down(request) else { continue };
         match request {
-            Down::Open { watch, subject: Watchable::Jig(subject) } => {
+            Down::Open { watch, subject: Watchable::Jig(subject), .. } => {
                 let value = match subject {
                     c::Subject::Accounts => c::Delivery::Accounts(Box::new(super::accounts(World::Solo, Then::Shown))),
                     c::Subject::Settings => {
@@ -511,7 +512,7 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
                     &mut out,
                 );
             }
-            Down::Open { watch, subject: Watchable::Family { record, .. } } => {
+            Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                 let watching = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("whole-story watch");
                 let bytes = match &watching.watch {
                     w::Watch::Forges => forges(name),

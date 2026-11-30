@@ -150,7 +150,7 @@ fn openings(out: &Queue<crate::Request>, expected: &jig_client::Watchable) -> Li
     let mut found = List::uncapped();
     for request in out {
         if let crate::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject } },
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
         } = request
             && subject == expected
         {

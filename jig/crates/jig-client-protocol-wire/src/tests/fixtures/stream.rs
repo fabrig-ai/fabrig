@@ -91,7 +91,7 @@ pub fn ended(why: WatchEnd) -> WatchEnded {
 }
 
 pub fn stream_events(limits: &Limits) -> [StreamEvent; 5] {
-    let delivery = Delivery { watch: u64::MAX, document: stream_owned(limits) };
+    let delivery = Delivery { watch: u64::MAX, document: stream_owned(limits), digest: [255; 32] };
     [
         StreamEvent::Hello(hello()),
         StreamEvent::Delivery(delivery),
@@ -109,7 +109,7 @@ pub fn open_tree() -> Open {
     let subject = tree_subject();
     let record = encoded(&subject);
     let subject = Owned { owner: Owner::Jig, version: VERSION, record };
-    Open { stream: [7; 16], watch: u64::MAX, subject }
+    Open { stream: [7; 16], watch: u64::MAX, subject, holds: Some(Digest { bytes: [255; 32] }) }
 }
 
 pub fn waiting_account_state(until: Option<u64>) -> AccountState {

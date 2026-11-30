@@ -14,6 +14,7 @@ pub fn frame_two_projects_record() -> w::Me {
         projects
             .push(w::MeProject {
                 left_out: 0,
+                members: 0,
                 defaults: List::with_capacity(0),
                 public: None,
                 templates: Box::from([]),

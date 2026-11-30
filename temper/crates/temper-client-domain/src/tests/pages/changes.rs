@@ -29,7 +29,7 @@ fn go(root: &mut Domain, address: Address) -> Queue<Request> {
 fn opened(out: &Queue<Request>, subject: &Watchable) -> Option<Token> {
     for request in out {
         if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: found } },
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: found, .. } },
         } = request
             && found == subject
         {
@@ -104,6 +104,7 @@ fn show(root: &mut Domain, watch: Token, panel: &w::ChangesPanel) -> Queue<Reque
                 version: wire::CLIENT_VERSION,
                 bytes: wire::changes_panel(panel),
             },
+            digest: [0; 32],
         },
     )
 }
@@ -173,6 +174,7 @@ fn ended_or_invalid_changes_stays_ended_until_leaving() {
                         version: wire::CLIENT_VERSION,
                         bytes: b"invalid".as_slice().into(),
                     },
+                    digest: [0; 32],
                 },
             );
         } else {

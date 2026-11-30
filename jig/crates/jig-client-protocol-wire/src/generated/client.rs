@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x48, 0x59, 0xdc, 0x9d, 0x53, 0x2c, 0x19, 0x99, 0xa4, 0x2a, 0xcb, 0x69, 0xdf, 0xfa, 0xb7, 0xe8, 0x96, 0x83, 0xe9,
-    0x6c, 0x14, 0x0d, 0xb3, 0x31, 0x04, 0x5a, 0xe6, 0x7f, 0x99, 0x7b, 0x0a, 0x7a,
+    0x43, 0x6a, 0xa0, 0xce, 0x5d, 0x7b, 0xe2, 0x88, 0x5a, 0x7d, 0xbe, 0xc4, 0x05, 0x52, 0xb1, 0x82, 0x6d, 0xb7, 0x6e,
+    0x68, 0xd2, 0xff, 0x67, 0x6e, 0x59, 0x38, 0x68, 0x77, 0xad, 0xbc, 0xe9, 0xf7,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -190,9 +190,6 @@ pub struct Limits {
     pub object_page_rows: u32,
     pub ended_page_rows: u32,
     pub inbox_selection_goals: u32,
-    pub inbox_entry_projects: u32,
-    pub inbox_page_selection_some: u32,
-    pub inbox_page_rows: u32,
     pub template_resources: u32,
     pub template_name_some: u32,
     pub setting_speed_name: u32,
@@ -262,6 +259,10 @@ pub struct Limits {
     pub person_contract_choice_options: u32,
     pub person_task_results: u32,
     pub person_task_acts: u32,
+    pub inbox_entry_projects: u32,
+    pub inbox_entry_parts: u32,
+    pub inbox_page_selection_some: u32,
+    pub inbox_page_rows: u32,
     pub recurring_batch: u32,
     pub recurring_last_batch: u32,
     pub project_policy_templates: u32,
@@ -289,6 +290,7 @@ pub struct Limits {
     pub tree_rows: u32,
     pub tree_folded: u32,
     pub subject_chips_tasks: u32,
+    pub subject_inbox_parts: u32,
     pub census_keyspace_prefix: u32,
     pub census_keyspace_name: u32,
     pub census_keyspace_heads: u32,
@@ -613,9 +615,6 @@ pub const CEILINGS: Limits = Limits {
     object_page_rows: 16_777_216,
     ended_page_rows: 16_777_216,
     inbox_selection_goals: 64,
-    inbox_entry_projects: 32,
-    inbox_page_selection_some: 16_777_216,
-    inbox_page_rows: 16_777_216,
     template_resources: 32,
     template_name_some: 32,
     setting_speed_name: 32,
@@ -685,6 +684,10 @@ pub const CEILINGS: Limits = Limits {
     person_contract_choice_options: 16_777_216,
     person_task_results: 16_777_216,
     person_task_acts: 16_777_216,
+    inbox_entry_projects: 32,
+    inbox_entry_parts: 4,
+    inbox_page_selection_some: 16_777_216,
+    inbox_page_rows: 16_777_216,
     recurring_batch: 16_777_216,
     recurring_last_batch: 32,
     project_policy_templates: 16,
@@ -712,6 +715,7 @@ pub const CEILINGS: Limits = Limits {
     tree_rows: 16_777_216,
     tree_folded: 32,
     subject_chips_tasks: 32,
+    subject_inbox_parts: 4,
     census_keyspace_prefix: 8,
     census_keyspace_name: 48,
     census_keyspace_heads: 8,
@@ -1036,9 +1040,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "object_page_rows",
     "ended_page_rows",
     "inbox_selection_goals",
-    "inbox_entry_projects",
-    "inbox_page_selection_some",
-    "inbox_page_rows",
     "template_resources",
     "template_name_some",
     "setting_speed_name",
@@ -1108,6 +1109,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "person_contract_choice_options",
     "person_task_results",
     "person_task_acts",
+    "inbox_entry_projects",
+    "inbox_entry_parts",
+    "inbox_page_selection_some",
+    "inbox_page_rows",
     "recurring_batch",
     "recurring_last_batch",
     "project_policy_templates",
@@ -1135,6 +1140,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "tree_rows",
     "tree_folded",
     "subject_chips_tasks",
+    "subject_inbox_parts",
     "census_keyspace_prefix",
     "census_keyspace_name",
     "census_keyspace_heads",
@@ -1463,9 +1469,6 @@ impl Limits {
             self.object_page_rows,
             self.ended_page_rows,
             self.inbox_selection_goals,
-            self.inbox_entry_projects,
-            self.inbox_page_selection_some,
-            self.inbox_page_rows,
             self.template_resources,
             self.template_name_some,
             self.setting_speed_name,
@@ -1535,6 +1538,10 @@ impl Limits {
             self.person_contract_choice_options,
             self.person_task_results,
             self.person_task_acts,
+            self.inbox_entry_projects,
+            self.inbox_entry_parts,
+            self.inbox_page_selection_some,
+            self.inbox_page_rows,
             self.recurring_batch,
             self.recurring_last_batch,
             self.project_policy_templates,
@@ -1562,6 +1569,7 @@ impl Limits {
             self.tree_rows,
             self.tree_folded,
             self.subject_chips_tasks,
+            self.subject_inbox_parts,
             self.census_keyspace_prefix,
             self.census_keyspace_name,
             self.census_keyspace_heads,
@@ -1891,9 +1899,6 @@ impl Limits {
             object_page_rows: self.object_page_rows.min(most),
             ended_page_rows: self.ended_page_rows.min(most),
             inbox_selection_goals: self.inbox_selection_goals.min(most),
-            inbox_entry_projects: self.inbox_entry_projects.min(most),
-            inbox_page_selection_some: self.inbox_page_selection_some.min(most),
-            inbox_page_rows: self.inbox_page_rows.min(most),
             template_resources: self.template_resources.min(most),
             template_name_some: self.template_name_some.min(most),
             setting_speed_name: self.setting_speed_name.min(most),
@@ -1963,6 +1968,10 @@ impl Limits {
             person_contract_choice_options: self.person_contract_choice_options.min(most),
             person_task_results: self.person_task_results.min(most),
             person_task_acts: self.person_task_acts.min(most),
+            inbox_entry_projects: self.inbox_entry_projects.min(most),
+            inbox_entry_parts: self.inbox_entry_parts.min(most),
+            inbox_page_selection_some: self.inbox_page_selection_some.min(most),
+            inbox_page_rows: self.inbox_page_rows.min(most),
             recurring_batch: self.recurring_batch.min(most),
             recurring_last_batch: self.recurring_last_batch.min(most),
             project_policy_templates: self.project_policy_templates.min(most),
@@ -1990,6 +1999,7 @@ impl Limits {
             tree_rows: self.tree_rows.min(most),
             tree_folded: self.tree_folded.min(most),
             subject_chips_tasks: self.subject_chips_tasks.min(most),
+            subject_inbox_parts: self.subject_inbox_parts.min(most),
             census_keyspace_prefix: self.census_keyspace_prefix.min(most),
             census_keyspace_name: self.census_keyspace_name.min(most),
             census_keyspace_heads: self.census_keyspace_heads.min(most),
@@ -2316,9 +2326,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::OBJECT_PAGE_ROWS,
     paths::ENDED_PAGE_ROWS,
     paths::INBOX_SELECTION_GOALS,
-    paths::INBOX_ENTRY_PROJECTS,
-    paths::INBOX_PAGE_SELECTION,
-    paths::INBOX_PAGE_ROWS,
     paths::TEMPLATE_RESOURCES,
     paths::TEMPLATE_NAME,
     paths::SETTING_SPEED_NAME,
@@ -2388,6 +2395,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PERSON_CONTRACT_CHOICE_OPTIONS,
     paths::PERSON_TASK_RESULTS,
     paths::PERSON_TASK_ACTS,
+    paths::INBOX_ENTRY_PROJECTS,
+    paths::INBOX_ENTRY_PARTS,
+    paths::INBOX_PAGE_SELECTION,
+    paths::INBOX_PAGE_ROWS,
     paths::RECURRING_BATCH,
     paths::RECURRING_LAST_BATCH,
     paths::PROJECT_POLICY_TEMPLATES,
@@ -2415,6 +2426,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TREE_ROWS,
     paths::TREE_FOLDED,
     paths::SUBJECT_CHIPS_TASKS,
+    paths::SUBJECT_INBOX_PARTS,
     paths::CENSUS_KEYSPACE_PREFIX,
     paths::CENSUS_KEYSPACE_NAME,
     paths::CENSUS_KEYSPACE_HEADS,
@@ -4556,23 +4568,6 @@ pub mod paths {
     pub const INBOX_SELECTION_CURSOR: Path = Path::new("InboxSelection.cursor");
     pub const INBOX_SELECTION_GOALS: Path = Path::new("InboxSelection.goals");
     pub const INBOX_SELECTION_TAIL: Path = Path::new("InboxSelection (tail)");
-    pub const INBOX_ENTRY_REPLY: Path = Path::new("InboxEntry.reply");
-    pub const INBOX_ENTRY_TASK: Path = Path::new("InboxEntry.task");
-    pub const INBOX_ENTRY_PROJECT: Path = Path::new("InboxEntry.project");
-    pub const INBOX_ENTRY_OBJECT: Path = Path::new("InboxEntry.object");
-    pub const INBOX_ENTRY_ACTIVITY: Path = Path::new("InboxEntry.activity");
-    pub const INBOX_ENTRY_AT: Path = Path::new("InboxEntry.at");
-    pub const INBOX_ENTRY_UNREAD: Path = Path::new("InboxEntry.unread");
-    pub const INBOX_ENTRY_CURSOR: Path = Path::new("InboxEntry.cursor");
-    pub const INBOX_ENTRY_PROJECTS: Path = Path::new("InboxEntry.projects");
-    pub const INBOX_ENTRY_BOUND: Path = Path::new("InboxEntry.bound");
-    pub const INBOX_ENTRY_TAIL: Path = Path::new("InboxEntry (tail)");
-    pub const INBOX_PAGE_SELECTION: Path = Path::new("InboxPage.selection");
-    pub const INBOX_PAGE_CUT: Path = Path::new("InboxPage.cut");
-    pub const INBOX_PAGE_ROWS: Path = Path::new("InboxPage.rows");
-    pub const INBOX_PAGE_BEFORE: Path = Path::new("InboxPage.before");
-    pub const INBOX_PAGE_AFTER: Path = Path::new("InboxPage.after");
-    pub const INBOX_PAGE_TAIL: Path = Path::new("InboxPage (tail)");
     pub const POOL_LEDGER_SOURCE: Path = Path::new("PoolLedger.source");
     pub const POOL_LEDGER_PARENT: Path = Path::new("PoolLedger.parent");
     pub const POOL_LEDGER_NUMBERS: Path = Path::new("PoolLedger.numbers");
@@ -4943,6 +4938,26 @@ pub mod paths {
     pub const PERSON_TASK_CUT: Path = Path::new("PersonTask.cut");
     pub const PERSON_TASK_ACTS: Path = Path::new("PersonTask.acts");
     pub const PERSON_TASK_TAIL: Path = Path::new("PersonTask (tail)");
+    pub const CARD_TAG: Path = Path::new("Card (tag)");
+    pub const INBOX_ENTRY_REPLY: Path = Path::new("InboxEntry.reply");
+    pub const INBOX_ENTRY_TASK: Path = Path::new("InboxEntry.task");
+    pub const INBOX_ENTRY_PROJECT: Path = Path::new("InboxEntry.project");
+    pub const INBOX_ENTRY_OBJECT: Path = Path::new("InboxEntry.object");
+    pub const INBOX_ENTRY_ACTIVITY: Path = Path::new("InboxEntry.activity");
+    pub const INBOX_ENTRY_AT: Path = Path::new("InboxEntry.at");
+    pub const INBOX_ENTRY_UNREAD: Path = Path::new("InboxEntry.unread");
+    pub const INBOX_ENTRY_CURSOR: Path = Path::new("InboxEntry.cursor");
+    pub const INBOX_ENTRY_PROJECTS: Path = Path::new("InboxEntry.projects");
+    pub const INBOX_ENTRY_BOUND: Path = Path::new("InboxEntry.bound");
+    pub const INBOX_ENTRY_CARD: Path = Path::new("InboxEntry.card");
+    pub const INBOX_ENTRY_PARTS: Path = Path::new("InboxEntry.parts");
+    pub const INBOX_ENTRY_TAIL: Path = Path::new("InboxEntry (tail)");
+    pub const INBOX_PAGE_SELECTION: Path = Path::new("InboxPage.selection");
+    pub const INBOX_PAGE_CUT: Path = Path::new("InboxPage.cut");
+    pub const INBOX_PAGE_ROWS: Path = Path::new("InboxPage.rows");
+    pub const INBOX_PAGE_BEFORE: Path = Path::new("InboxPage.before");
+    pub const INBOX_PAGE_AFTER: Path = Path::new("InboxPage.after");
+    pub const INBOX_PAGE_TAIL: Path = Path::new("InboxPage (tail)");
     pub const RECURRING_OVERLAP_TAG: Path = Path::new("RecurringOverlap (tag)");
     pub const RECURRING_CHIP: Path = Path::new("Recurring.chip");
     pub const RECURRING_KEY: Path = Path::new("Recurring.key");
@@ -5116,6 +5131,8 @@ pub mod paths {
     pub const SUBJECT_CHIPS_TASKS: Path = Path::new("SubjectChips.tasks");
     pub const SUBJECT_CHIPS_TAIL: Path = Path::new("SubjectChips (tail)");
     pub const SUBJECT_INBOX_WINDOW: Path = Path::new("SubjectInbox.window");
+    pub const SUBJECT_INBOX_PROJECT: Path = Path::new("SubjectInbox.project");
+    pub const SUBJECT_INBOX_PARTS: Path = Path::new("SubjectInbox.parts");
     pub const SUBJECT_INBOX_TAIL: Path = Path::new("SubjectInbox (tail)");
     pub const SUBJECT_TASKS_QUERY: Path = Path::new("SubjectTasks.query");
     pub const SUBJECT_TASKS_WINDOW: Path = Path::new("SubjectTasks.window");
@@ -5367,9 +5384,12 @@ pub mod paths {
     pub const TASK_CAPACITY_REFUSAL_TAIL: Path = Path::new("TaskCapacityRefusal (tail)");
     pub const WATCH_END_TAG: Path = Path::new("WatchEnd (tag)");
     pub const WATCH_REFUSAL_TAG: Path = Path::new("WatchRefusal (tag)");
+    pub const DIGEST_BYTES: Path = Path::new("Digest.bytes");
+    pub const DIGEST_TAIL: Path = Path::new("Digest (tail)");
     pub const OPEN_STREAM: Path = Path::new("Open.stream");
     pub const OPEN_WATCH: Path = Path::new("Open.watch");
     pub const OPEN_SUBJECT: Path = Path::new("Open.subject");
+    pub const OPEN_HOLDS: Path = Path::new("Open.holds");
     pub const OPEN_TAIL: Path = Path::new("Open (tail)");
     pub const OPEN_ANSWER_REFUSED_WHY: Path = Path::new("OpenAnswerRefused.why");
     pub const OPEN_ANSWER_REFUSED_TAIL: Path = Path::new("OpenAnswerRefused (tail)");
@@ -5392,6 +5412,7 @@ pub mod paths {
     pub const HELLO_TAIL: Path = Path::new("Hello (tail)");
     pub const DELIVERY_WATCH: Path = Path::new("Delivery.watch");
     pub const DELIVERY_DOCUMENT: Path = Path::new("Delivery.document");
+    pub const DELIVERY_DIGEST: Path = Path::new("Delivery.digest");
     pub const DELIVERY_TAIL: Path = Path::new("Delivery (tail)");
     pub const LAYOUT_OWNER: Path = Path::new("Layout.owner");
     pub const LAYOUT_LAYOUT: Path = Path::new("Layout.layout");
@@ -5406,6 +5427,8 @@ pub mod paths {
     pub const STREAM_TEXT_WATCH: Path = Path::new("StreamText.watch");
     pub const STREAM_TEXT_VALUE: Path = Path::new("StreamText.value");
     pub const STREAM_TEXT_TAIL: Path = Path::new("StreamText (tail)");
+    pub const UNCHANGED_WATCH: Path = Path::new("Unchanged.watch");
+    pub const UNCHANGED_TAIL: Path = Path::new("Unchanged (tail)");
     pub const STREAM_EVENT_TAG: Path = Path::new("StreamEvent (tag)");
     pub const ACCOUNT_STATE_LATER_UNTIL: Path = Path::new("AccountStateLater.until");
     pub const ACCOUNT_STATE_LATER_TAIL: Path = Path::new("AccountStateLater (tail)");
@@ -6105,6 +6128,7 @@ pub mod paths {
     pub const ME_PROJECT_MODELS: Path = Path::new("MeProject.models");
     pub const ME_PROJECT_DEFAULTS: Path = Path::new("MeProject.defaults");
     pub const ME_PROJECT_PUBLIC: Path = Path::new("MeProject.public");
+    pub const ME_PROJECT_MEMBERS: Path = Path::new("MeProject.members");
     pub const ME_PROJECT_TAIL: Path = Path::new("MeProject (tail)");
     pub const ENTRANCE_REFUSAL_REFUSAL: Path = Path::new("EntranceRefusal.refusal");
     pub const ENTRANCE_REFUSAL_TAIL: Path = Path::new("EntranceRefusal (tail)");
@@ -43403,6 +43427,7 @@ pub enum RowPart {
     NotServed(NotServed),
     Unknown,
     Failed(PartFailed),
+    Nothing,
 }
 
 // Record: RowPart.
@@ -43412,7 +43437,8 @@ impl RowPart {
         skein_codec::bounds::Node::Named("NotServed"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("PartFailed"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -43446,6 +43472,7 @@ impl Record for RowPart {
             Self::NotServed(value) => { field::put(out, &[1], paths::ROW_PART_TAG)?; value.write(limits, out) },
             Self::Unknown => field::put(out, &[2], paths::ROW_PART_TAG),
             Self::Failed(value) => { field::put(out, &[3], paths::ROW_PART_TAG)?; value.write(limits, out) },
+            Self::Nothing => field::put(out, &[4], paths::ROW_PART_TAG),
         }
     }
 
@@ -43456,7 +43483,8 @@ impl Record for RowPart {
             1 => Ok(Self::NotServed(NotServed::read(limits, reader)?)),
             2 => Ok(Self::Unknown),
             3 => Ok(Self::Failed(PartFailed::read(limits, reader)?)),
-            4..=u8::MAX => Err(Problem { path: paths::ROW_PART_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Nothing),
+            5..=u8::MAX => Err(Problem { path: paths::ROW_PART_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -47812,168 +47840,6 @@ impl Record for InboxSelection {
         Ok(Self {
             cursor: field::read(field::Nested, limits, reader, paths::INBOX_SELECTION_CURSOR)?,
             goals: field::read(field::Sequence { limit: limits.inbox_selection_goals.min(CEILINGS.inbox_selection_goals), minimum: 8, item: field::U64 }, limits, reader, paths::INBOX_SELECTION_GOALS)?,
-        })
-    }
-}
-
-// Type: InboxEntry.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct InboxEntry {
-    pub reply: Option<TaskLine>,
-    pub task: TaskLink,
-    pub project: Option<u32>,
-    pub object: InboxObject,
-    pub activity: Option<u64>,
-    pub at: Option<u64>,
-    pub unread: Option<bool>,
-    pub cursor: InboxCursor,
-    pub projects: List<u32>,
-    pub bound: Option<WaitBound>,
-}
-
-// Record: InboxEntry.
-impl InboxEntry {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("TaskLine"),
-        skein_codec::bounds::Node::Option { item: 0 },
-        skein_codec::bounds::Node::Named("TaskLink"),
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Named("InboxObject"),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Named("InboxCursor"),
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, inbox_entry_projects), item: 13, size: size_of::<u32>() },
-        skein_codec::bounds::Node::Named("WaitBound"),
-        skein_codec::bounds::Node::Option { item: 15 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 7, 9, 11, 12, 14, 16] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 421;
-}
-
-impl Record for InboxEntry {
-    type Limits = Limits;
-    const TAIL: Path = paths::INBOX_ENTRY_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxEntry")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxEntry")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Optional { item: field::Nested }, &self.reply, limits, out, paths::INBOX_ENTRY_REPLY)?;
-        field::write(field::Nested, &self.task, limits, out, paths::INBOX_ENTRY_TASK)?;
-        field::write(field::Optional { item: field::U32 }, &self.project, limits, out, paths::INBOX_ENTRY_PROJECT)?;
-        field::write(field::Nested, &self.object, limits, out, paths::INBOX_ENTRY_OBJECT)?;
-        field::write(field::Optional { item: field::U64 }, &self.activity, limits, out, paths::INBOX_ENTRY_ACTIVITY)?;
-        field::write(field::Optional { item: field::U64 }, &self.at, limits, out, paths::INBOX_ENTRY_AT)?;
-        field::write(field::Optional { item: field::Boolean }, &self.unread, limits, out, paths::INBOX_ENTRY_UNREAD)?;
-        field::write(field::Nested, &self.cursor, limits, out, paths::INBOX_ENTRY_CURSOR)?;
-        field::write(field::Sequence { limit: limits.inbox_entry_projects.min(CEILINGS.inbox_entry_projects), minimum: 4, item: field::U32 }, &self.projects, limits, out, paths::INBOX_ENTRY_PROJECTS)?;
-        field::write(field::Optional { item: field::Nested }, &self.bound, limits, out, paths::INBOX_ENTRY_BOUND)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            reply: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_ENTRY_REPLY)?,
-            task: field::read(field::Nested, limits, reader, paths::INBOX_ENTRY_TASK)?,
-            project: field::read(field::Optional { item: field::U32 }, limits, reader, paths::INBOX_ENTRY_PROJECT)?,
-            object: field::read(field::Nested, limits, reader, paths::INBOX_ENTRY_OBJECT)?,
-            activity: field::read(field::Optional { item: field::U64 }, limits, reader, paths::INBOX_ENTRY_ACTIVITY)?,
-            at: field::read(field::Optional { item: field::U64 }, limits, reader, paths::INBOX_ENTRY_AT)?,
-            unread: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::INBOX_ENTRY_UNREAD)?,
-            cursor: field::read(field::Nested, limits, reader, paths::INBOX_ENTRY_CURSOR)?,
-            projects: field::read(field::Sequence { limit: limits.inbox_entry_projects.min(CEILINGS.inbox_entry_projects), minimum: 4, item: field::U32 }, limits, reader, paths::INBOX_ENTRY_PROJECTS)?,
-            bound: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_ENTRY_BOUND)?,
-        })
-    }
-}
-
-// Type: InboxPage.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct InboxPage {
-    pub selection: Option<Box<[u8]>>,
-    pub cut: bool,
-    pub rows: Box<[u8]>,
-    pub before: Option<Cursor>,
-    pub after: Option<Cursor>,
-}
-
-// Record: InboxPage.
-impl InboxPage {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, inbox_page_selection_some) },
-        skein_codec::bounds::Node::Option { item: 0 },
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, inbox_page_rows) },
-        skein_codec::bounds::Node::Named("Cursor"),
-        skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Named("Cursor"),
-        skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5, 7] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 20;
-}
-
-impl Record for InboxPage {
-    type Limits = Limits;
-    const TAIL: Path = paths::INBOX_PAGE_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxPage")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxPage")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Optional { item: field::Bytes { limit: limits.inbox_page_selection_some.min(CEILINGS.inbox_page_selection_some) } }, &self.selection, limits, out, paths::INBOX_PAGE_SELECTION)?;
-        field::write(field::Boolean, &self.cut, limits, out, paths::INBOX_PAGE_CUT)?;
-        field::write(field::Bytes { limit: limits.inbox_page_rows.min(CEILINGS.inbox_page_rows) }, &self.rows, limits, out, paths::INBOX_PAGE_ROWS)?;
-        field::write(field::Optional { item: field::Nested }, &self.before, limits, out, paths::INBOX_PAGE_BEFORE)?;
-        field::write(field::Optional { item: field::Nested }, &self.after, limits, out, paths::INBOX_PAGE_AFTER)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            selection: field::read(field::Optional { item: field::Bytes { limit: limits.inbox_page_selection_some.min(CEILINGS.inbox_page_selection_some) } }, limits, reader, paths::INBOX_PAGE_SELECTION)?,
-            cut: field::read(field::Boolean, limits, reader, paths::INBOX_PAGE_CUT)?,
-            rows: field::read(field::Bytes { limit: limits.inbox_page_rows.min(CEILINGS.inbox_page_rows) }, limits, reader, paths::INBOX_PAGE_ROWS)?,
-            before: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_PAGE_BEFORE)?,
-            after: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_PAGE_AFTER)?,
         })
     }
 }
@@ -52397,6 +52263,256 @@ impl Record for PersonTask {
     }
 }
 
+// Type: Card.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Card {
+    Question(Box<Question>),
+    Proposal(Box<Proposal>),
+    Escalation(Box<Escalation>),
+    PersonTask(Box<PersonTask>),
+    Result(Box<ResultDocument>),
+    LeftOff,
+}
+
+// Record: Card.
+impl Card {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Question"),
+        skein_codec::bounds::Node::Boxed { item: 0, size: size_of::<Question>() },
+        skein_codec::bounds::Node::Named("Proposal"),
+        skein_codec::bounds::Node::Boxed { item: 2, size: size_of::<Proposal>() },
+        skein_codec::bounds::Node::Named("Escalation"),
+        skein_codec::bounds::Node::Boxed { item: 4, size: size_of::<Escalation>() },
+        skein_codec::bounds::Node::Named("PersonTask"),
+        skein_codec::bounds::Node::Boxed { item: 6, size: size_of::<PersonTask>() },
+        skein_codec::bounds::Node::Named("ResultDocument"),
+        skein_codec::bounds::Node::Boxed { item: 8, size: size_of::<ResultDocument>() },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[1, 3, 5, 7, 9, 10] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1126;
+}
+
+impl Record for Card {
+    type Limits = Limits;
+    const TAIL: Path = paths::CARD_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Card")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Card")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Question(value) => { field::put(out, &[0], paths::CARD_TAG)?; value.write(limits, out) },
+            Self::Proposal(value) => { field::put(out, &[1], paths::CARD_TAG)?; value.write(limits, out) },
+            Self::Escalation(value) => { field::put(out, &[2], paths::CARD_TAG)?; value.write(limits, out) },
+            Self::PersonTask(value) => { field::put(out, &[3], paths::CARD_TAG)?; value.write(limits, out) },
+            Self::Result(value) => { field::put(out, &[4], paths::CARD_TAG)?; value.write(limits, out) },
+            Self::LeftOff => field::put(out, &[5], paths::CARD_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CARD_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Question(Box::new(Question::read(limits, reader)?))),
+            1 => Ok(Self::Proposal(Box::new(Proposal::read(limits, reader)?))),
+            2 => Ok(Self::Escalation(Box::new(Escalation::read(limits, reader)?))),
+            3 => Ok(Self::PersonTask(Box::new(PersonTask::read(limits, reader)?))),
+            4 => Ok(Self::Result(Box::new(ResultDocument::read(limits, reader)?))),
+            5 => Ok(Self::LeftOff),
+            6..=u8::MAX => Err(Problem { path: paths::CARD_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: InboxEntry.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct InboxEntry {
+    pub reply: Option<TaskLine>,
+    pub task: TaskLink,
+    pub project: Option<u32>,
+    pub object: InboxObject,
+    pub activity: Option<u64>,
+    pub at: Option<u64>,
+    pub unread: Option<bool>,
+    pub cursor: InboxCursor,
+    pub projects: List<u32>,
+    pub bound: Option<WaitBound>,
+    pub card: Option<Card>,
+    pub parts: List<RowPart>,
+}
+
+// Record: InboxEntry.
+impl InboxEntry {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("TaskLine"),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Named("TaskLink"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Named("InboxObject"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Named("InboxCursor"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, inbox_entry_projects), item: 13, size: size_of::<u32>() },
+        skein_codec::bounds::Node::Named("WaitBound"),
+        skein_codec::bounds::Node::Option { item: 15 },
+        skein_codec::bounds::Node::Named("Card"),
+        skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Named("RowPart"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, inbox_entry_parts), item: 19, size: size_of::<RowPart>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 7, 9, 11, 12, 14, 16, 18, 20] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1552;
+}
+
+impl Record for InboxEntry {
+    type Limits = Limits;
+    const TAIL: Path = paths::INBOX_ENTRY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxEntry")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxEntry")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Nested }, &self.reply, limits, out, paths::INBOX_ENTRY_REPLY)?;
+        field::write(field::Nested, &self.task, limits, out, paths::INBOX_ENTRY_TASK)?;
+        field::write(field::Optional { item: field::U32 }, &self.project, limits, out, paths::INBOX_ENTRY_PROJECT)?;
+        field::write(field::Nested, &self.object, limits, out, paths::INBOX_ENTRY_OBJECT)?;
+        field::write(field::Optional { item: field::U64 }, &self.activity, limits, out, paths::INBOX_ENTRY_ACTIVITY)?;
+        field::write(field::Optional { item: field::U64 }, &self.at, limits, out, paths::INBOX_ENTRY_AT)?;
+        field::write(field::Optional { item: field::Boolean }, &self.unread, limits, out, paths::INBOX_ENTRY_UNREAD)?;
+        field::write(field::Nested, &self.cursor, limits, out, paths::INBOX_ENTRY_CURSOR)?;
+        field::write(field::Sequence { limit: limits.inbox_entry_projects.min(CEILINGS.inbox_entry_projects), minimum: 4, item: field::U32 }, &self.projects, limits, out, paths::INBOX_ENTRY_PROJECTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.bound, limits, out, paths::INBOX_ENTRY_BOUND)?;
+        field::write(field::Optional { item: field::Nested }, &self.card, limits, out, paths::INBOX_ENTRY_CARD)?;
+        field::write(field::Sequence { limit: limits.inbox_entry_parts.min(CEILINGS.inbox_entry_parts), minimum: 1, item: field::Nested }, &self.parts, limits, out, paths::INBOX_ENTRY_PARTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            reply: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_ENTRY_REPLY)?,
+            task: field::read(field::Nested, limits, reader, paths::INBOX_ENTRY_TASK)?,
+            project: field::read(field::Optional { item: field::U32 }, limits, reader, paths::INBOX_ENTRY_PROJECT)?,
+            object: field::read(field::Nested, limits, reader, paths::INBOX_ENTRY_OBJECT)?,
+            activity: field::read(field::Optional { item: field::U64 }, limits, reader, paths::INBOX_ENTRY_ACTIVITY)?,
+            at: field::read(field::Optional { item: field::U64 }, limits, reader, paths::INBOX_ENTRY_AT)?,
+            unread: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::INBOX_ENTRY_UNREAD)?,
+            cursor: field::read(field::Nested, limits, reader, paths::INBOX_ENTRY_CURSOR)?,
+            projects: field::read(field::Sequence { limit: limits.inbox_entry_projects.min(CEILINGS.inbox_entry_projects), minimum: 4, item: field::U32 }, limits, reader, paths::INBOX_ENTRY_PROJECTS)?,
+            bound: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_ENTRY_BOUND)?,
+            card: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_ENTRY_CARD)?,
+            parts: field::read(field::Sequence { limit: limits.inbox_entry_parts.min(CEILINGS.inbox_entry_parts), minimum: 1, item: field::Nested }, limits, reader, paths::INBOX_ENTRY_PARTS)?,
+        })
+    }
+}
+
+// Type: InboxPage.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct InboxPage {
+    pub selection: Option<Box<[u8]>>,
+    pub cut: bool,
+    pub rows: Box<[u8]>,
+    pub before: Option<Cursor>,
+    pub after: Option<Cursor>,
+}
+
+// Record: InboxPage.
+impl InboxPage {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, inbox_page_selection_some) },
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, inbox_page_rows) },
+        skein_codec::bounds::Node::Named("Cursor"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("Cursor"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 5, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 20;
+}
+
+impl Record for InboxPage {
+    type Limits = Limits;
+    const TAIL: Path = paths::INBOX_PAGE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxPage")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "InboxPage")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Bytes { limit: limits.inbox_page_selection_some.min(CEILINGS.inbox_page_selection_some) } }, &self.selection, limits, out, paths::INBOX_PAGE_SELECTION)?;
+        field::write(field::Boolean, &self.cut, limits, out, paths::INBOX_PAGE_CUT)?;
+        field::write(field::Bytes { limit: limits.inbox_page_rows.min(CEILINGS.inbox_page_rows) }, &self.rows, limits, out, paths::INBOX_PAGE_ROWS)?;
+        field::write(field::Optional { item: field::Nested }, &self.before, limits, out, paths::INBOX_PAGE_BEFORE)?;
+        field::write(field::Optional { item: field::Nested }, &self.after, limits, out, paths::INBOX_PAGE_AFTER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            selection: field::read(field::Optional { item: field::Bytes { limit: limits.inbox_page_selection_some.min(CEILINGS.inbox_page_selection_some) } }, limits, reader, paths::INBOX_PAGE_SELECTION)?,
+            cut: field::read(field::Boolean, limits, reader, paths::INBOX_PAGE_CUT)?,
+            rows: field::read(field::Bytes { limit: limits.inbox_page_rows.min(CEILINGS.inbox_page_rows) }, limits, reader, paths::INBOX_PAGE_ROWS)?,
+            before: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_PAGE_BEFORE)?,
+            after: field::read(field::Optional { item: field::Nested }, limits, reader, paths::INBOX_PAGE_AFTER)?,
+        })
+    }
+}
+
 // Type: RecurringOverlap.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum RecurringOverlap {
@@ -54772,17 +54888,23 @@ impl Record for SubjectChips {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SubjectInbox {
     pub window: u32,
+    pub project: Option<u32>,
+    pub parts: List<PartAsk>,
 }
 
 // Record: SubjectInbox.
 impl SubjectInbox {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Named("PartAsk"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, subject_inbox_parts), item: 3, size: size_of::<PartAsk>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
+    pub const ENCODED_AT_ZERO: u64 = 13;
 }
 
 impl Record for SubjectInbox {
@@ -54808,12 +54930,16 @@ impl Record for SubjectInbox {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U32, &self.window, limits, out, paths::SUBJECT_INBOX_WINDOW)?;
+        field::write(field::Optional { item: field::U32 }, &self.project, limits, out, paths::SUBJECT_INBOX_PROJECT)?;
+        field::write(field::Sequence { limit: limits.subject_inbox_parts.min(CEILINGS.subject_inbox_parts), minimum: 10, item: field::Nested }, &self.parts, limits, out, paths::SUBJECT_INBOX_PARTS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             window: field::read(field::U32, limits, reader, paths::SUBJECT_INBOX_WINDOW)?,
+            project: field::read(field::Optional { item: field::U32 }, limits, reader, paths::SUBJECT_INBOX_PROJECT)?,
+            parts: field::read(field::Sequence { limit: limits.subject_inbox_parts.min(CEILINGS.subject_inbox_parts), minimum: 10, item: field::Nested }, limits, reader, paths::SUBJECT_INBOX_PARTS)?,
         })
     }
 }
@@ -60367,12 +60493,63 @@ impl Record for WatchRefusal {
     }
 }
 
+// Type: Digest.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Digest {
+    pub bytes: [u8; 32],
+}
+
+// Record: Digest.
+impl Digest {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 32;
+}
+
+impl Record for Digest {
+    type Limits = Limits;
+    const TAIL: Path = paths::DIGEST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Digest")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Digest")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.bytes, limits, out, paths::DIGEST_BYTES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            bytes: field::read(field::Fixed::<32>, limits, reader, paths::DIGEST_BYTES)?,
+        })
+    }
+}
+
 // Type: Open.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Open {
     pub stream: [u8; 16],
     pub watch: u64,
     pub subject: Owned,
+    pub holds: Option<Digest>,
 }
 
 // Record: Open.
@@ -60381,11 +60558,13 @@ impl Open {
         skein_codec::bounds::Node::Scalar(16),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("Owned"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Named("Digest"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 35;
+    pub const ENCODED_AT_ZERO: u64 = 68;
 }
 
 impl Record for Open {
@@ -60413,6 +60592,7 @@ impl Record for Open {
         field::write(field::Fixed::<16>, &self.stream, limits, out, paths::OPEN_STREAM)?;
         field::write(field::U64, &self.watch, limits, out, paths::OPEN_WATCH)?;
         field::write(field::Nested, &self.subject, limits, out, paths::OPEN_SUBJECT)?;
+        field::write(field::Optional { item: field::Nested }, &self.holds, limits, out, paths::OPEN_HOLDS)?;
         Ok(())
     }
 
@@ -60421,6 +60601,7 @@ impl Record for Open {
             stream: field::read(field::Fixed::<16>, limits, reader, paths::OPEN_STREAM)?,
             watch: field::read(field::U64, limits, reader, paths::OPEN_WATCH)?,
             subject: field::read(field::Nested, limits, reader, paths::OPEN_SUBJECT)?,
+            holds: field::read(field::Optional { item: field::Nested }, limits, reader, paths::OPEN_HOLDS)?,
         })
     }
 }
@@ -60665,7 +60846,7 @@ impl Member {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 36;
+    pub const ENCODED_AT_ZERO: u64 = 69;
 }
 
 impl Record for Member {
@@ -60928,6 +61109,7 @@ impl Record for Hello {
 pub struct Delivery {
     pub watch: u64,
     pub document: Owned,
+    pub digest: [u8; 32],
 }
 
 // Record: Delivery.
@@ -60935,11 +61117,12 @@ impl Delivery {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("Owned"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 19;
+    pub const ENCODED_AT_ZERO: u64 = 51;
 }
 
 impl Record for Delivery {
@@ -60966,6 +61149,7 @@ impl Record for Delivery {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.watch, limits, out, paths::DELIVERY_WATCH)?;
         field::write(field::Nested, &self.document, limits, out, paths::DELIVERY_DOCUMENT)?;
+        field::write(field::Fixed::<32>, &self.digest, limits, out, paths::DELIVERY_DIGEST)?;
         Ok(())
     }
 
@@ -60973,6 +61157,7 @@ impl Record for Delivery {
         Ok(Self {
             watch: field::read(field::U64, limits, reader, paths::DELIVERY_WATCH)?,
             document: field::read(field::Nested, limits, reader, paths::DELIVERY_DOCUMENT)?,
+            digest: field::read(field::Fixed::<32>, limits, reader, paths::DELIVERY_DIGEST)?,
         })
     }
 }
@@ -61198,6 +61383,56 @@ impl Record for StreamText {
     }
 }
 
+// Type: Unchanged.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Unchanged {
+    pub watch: u64,
+}
+
+// Record: Unchanged.
+impl Unchanged {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for Unchanged {
+    type Limits = Limits;
+    const TAIL: Path = paths::UNCHANGED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Unchanged")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Unchanged")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.watch, limits, out, paths::UNCHANGED_WATCH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            watch: field::read(field::U64, limits, reader, paths::UNCHANGED_WATCH)?,
+        })
+    }
+}
+
 // Type: StreamEvent.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum StreamEvent {
@@ -61206,6 +61441,7 @@ pub enum StreamEvent {
     Text(StreamText),
     Ended(WatchEnded),
     Opened(Opened),
+    Unchanged(Unchanged),
 }
 
 // Record: StreamEvent.
@@ -61216,7 +61452,8 @@ impl StreamEvent {
         skein_codec::bounds::Node::Named("StreamText"),
         skein_codec::bounds::Node::Named("WatchEnded"),
         skein_codec::bounds::Node::Named("Opened"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Named("Unchanged"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -61251,6 +61488,7 @@ impl Record for StreamEvent {
             Self::Text(value) => { field::put(out, &[2], paths::STREAM_EVENT_TAG)?; value.write(limits, out) },
             Self::Ended(value) => { field::put(out, &[3], paths::STREAM_EVENT_TAG)?; value.write(limits, out) },
             Self::Opened(value) => { field::put(out, &[4], paths::STREAM_EVENT_TAG)?; value.write(limits, out) },
+            Self::Unchanged(value) => { field::put(out, &[5], paths::STREAM_EVENT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -61262,7 +61500,8 @@ impl Record for StreamEvent {
             2 => Ok(Self::Text(StreamText::read(limits, reader)?)),
             3 => Ok(Self::Ended(WatchEnded::read(limits, reader)?)),
             4 => Ok(Self::Opened(Opened::read(limits, reader)?)),
-            5..=u8::MAX => Err(Problem { path: paths::STREAM_EVENT_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::Unchanged(Unchanged::read(limits, reader)?)),
+            6..=u8::MAX => Err(Problem { path: paths::STREAM_EVENT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -73489,6 +73728,7 @@ pub struct MeProject {
     pub models: List<MeModel>,
     pub defaults: List<MeDefault>,
     pub public: Option<u64>,
+    pub members: u64,
 }
 
 // Record: MeProject.
@@ -73509,11 +73749,12 @@ impl MeProject {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, me_project_defaults), item: 11, size: size_of::<MeDefault>() },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 13 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 8, 10, 12, 14] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 8, 10, 12, 14, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 286;
+    pub const ENCODED_AT_ZERO: u64 = 294;
 }
 
 impl Record for MeProject {
@@ -73548,6 +73789,7 @@ impl Record for MeProject {
         field::write(field::Sequence { limit: limits.me_project_models.min(CEILINGS.me_project_models), minimum: 66, item: field::Nested }, &self.models, limits, out, paths::ME_PROJECT_MODELS)?;
         field::write(field::Sequence { limit: limits.me_project_defaults.min(CEILINGS.me_project_defaults), minimum: 16, item: field::Nested }, &self.defaults, limits, out, paths::ME_PROJECT_DEFAULTS)?;
         field::write(field::Optional { item: field::U64 }, &self.public, limits, out, paths::ME_PROJECT_PUBLIC)?;
+        field::write(field::U64, &self.members, limits, out, paths::ME_PROJECT_MEMBERS)?;
         Ok(())
     }
 
@@ -73563,6 +73805,7 @@ impl Record for MeProject {
             models: field::read(field::Sequence { limit: limits.me_project_models.min(CEILINGS.me_project_models), minimum: 66, item: field::Nested }, limits, reader, paths::ME_PROJECT_MODELS)?,
             defaults: field::read(field::Sequence { limit: limits.me_project_defaults.min(CEILINGS.me_project_defaults), minimum: 16, item: field::Nested }, limits, reader, paths::ME_PROJECT_DEFAULTS)?,
             public: field::read(field::Optional { item: field::U64 }, limits, reader, paths::ME_PROJECT_PUBLIC)?,
+            members: field::read(field::U64, limits, reader, paths::ME_PROJECT_MEMBERS)?,
         })
     }
 }
@@ -74816,6 +75059,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CallIdentity", nodes: CallIdentity::SHAPE },
     skein_codec::bounds::Declaration { name: "Cancel", nodes: Cancel::SHAPE },
     skein_codec::bounds::Declaration { name: "Capacity", nodes: Capacity::SHAPE },
+    skein_codec::bounds::Declaration { name: "Card", nodes: Card::SHAPE },
     skein_codec::bounds::Declaration { name: "CatalogueEntry", nodes: CatalogueEntry::SHAPE },
     skein_codec::bounds::Declaration { name: "CeilingDimension", nodes: CeilingDimension::SHAPE },
     skein_codec::bounds::Declaration { name: "CeilingHolder", nodes: CeilingHolder::SHAPE },
@@ -74901,6 +75145,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Dependency", nodes: Dependency::SHAPE },
     skein_codec::bounds::Declaration { name: "DependencyAdded", nodes: DependencyAdded::SHAPE },
     skein_codec::bounds::Declaration { name: "Deployment", nodes: Deployment::SHAPE },
+    skein_codec::bounds::Declaration { name: "Digest", nodes: Digest::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentOutcome", nodes: DocumentOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentSpecification", nodes: DocumentSpecification::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentText", nodes: DocumentText::SHAPE },
@@ -75722,6 +75967,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "TurnTooLarge", nodes: TurnTooLarge::SHAPE },
     skein_codec::bounds::Declaration { name: "Unbounded", nodes: Unbounded::SHAPE },
     skein_codec::bounds::Declaration { name: "UnboundedBehind", nodes: UnboundedBehind::SHAPE },
+    skein_codec::bounds::Declaration { name: "Unchanged", nodes: Unchanged::SHAPE },
     skein_codec::bounds::Declaration { name: "UnreadWords", nodes: UnreadWords::SHAPE },
     skein_codec::bounds::Declaration { name: "VerdictChoice", nodes: VerdictChoice::SHAPE },
     skein_codec::bounds::Declaration { name: "Wait", nodes: Wait::SHAPE },
@@ -75945,9 +76191,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.object_page_rows,
     CEILINGS.ended_page_rows,
     CEILINGS.inbox_selection_goals,
-    CEILINGS.inbox_entry_projects,
-    CEILINGS.inbox_page_selection_some,
-    CEILINGS.inbox_page_rows,
     CEILINGS.template_resources,
     CEILINGS.template_name_some,
     CEILINGS.setting_speed_name,
@@ -76017,6 +76260,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.person_contract_choice_options,
     CEILINGS.person_task_results,
     CEILINGS.person_task_acts,
+    CEILINGS.inbox_entry_projects,
+    CEILINGS.inbox_entry_parts,
+    CEILINGS.inbox_page_selection_some,
+    CEILINGS.inbox_page_rows,
     CEILINGS.recurring_batch,
     CEILINGS.recurring_last_batch,
     CEILINGS.project_policy_templates,
@@ -76044,6 +76291,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.tree_rows,
     CEILINGS.tree_folded,
     CEILINGS.subject_chips_tasks,
+    CEILINGS.subject_inbox_parts,
     CEILINGS.census_keyspace_prefix,
     CEILINGS.census_keyspace_name,
     CEILINGS.census_keyspace_heads,

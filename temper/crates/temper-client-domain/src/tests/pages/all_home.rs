@@ -276,7 +276,7 @@ impl Across {
         crate::step(&mut self.root, &f::env(&self.limits), event, &mut out);
         for request in &out {
             if let Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } },
+                request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
             } = request
             {
                 self.opened.push((*watch, subject.clone())).unwrap();
@@ -333,6 +333,7 @@ impl Across {
         self.up(Up::FamilyDelivered {
             watch,
             record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            digest: [0; 32],
         })
     }
     pub(super) fn ack(&mut self) {
@@ -761,8 +762,11 @@ fn away_uses_the_newest_finished_spell_after_the_latest_look() {
 fn all_home_counts_unfiltered_cards_and_every_approval() {
     for (case, inbox_cut, more) in [("whole", false, 0), ("inbox cut", true, 0), ("approvals cut", false, 1)] {
         let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::AllHome);
-        let inbox =
-            fixture.watch(Watchable::Jig(c::Subject::Inbox { window: fixture.root.pages().inbox().unwrap().window }));
+        let inbox = fixture.watch(Watchable::Jig(c::Subject::Inbox {
+            window: fixture.root.pages().inbox().unwrap().window,
+            project: None,
+            parts: List::with_capacity(0),
+        }));
         let mut rows = List::with_capacity(1);
         rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, FIRST, 0)).unwrap();
         let document =

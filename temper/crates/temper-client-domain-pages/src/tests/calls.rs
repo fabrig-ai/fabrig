@@ -44,7 +44,7 @@ fn the_current_call_is_the_runs_supplied_snapshot() {
     let mut watch = None;
     while let Some(request) = emitted.pop() {
         if let jig_client::UnlinkedRequest::Down {
-            down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Run { .. }) },
+            down: jig_client::Down::Open { watch: token, subject: Watchable::Jig(c::Subject::Run { .. }), .. },
         } = request
         {
             watch = Some(token);

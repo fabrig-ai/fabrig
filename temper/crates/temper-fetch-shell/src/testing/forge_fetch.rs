@@ -1,11 +1,8 @@
 //! A cache and an HTTP reply supplied to the pinned fetch driver.
-use super::{
-    Failed,
-    model::{Event, Request, url},
-    zstd,
-};
+use crate::{fetch::Failed, testing::zstd};
 use skein_lib::sha256::Sha256;
 use std::{cell::RefCell, path::Path};
+use temper_fetch::fetch::{Event, Request, Unpacked, url};
 
 pub const ROOTS: &str = "/fixture/root.pem";
 pub const CACHE: &[u8] = b"/fixture/forgejo/17.0.1/forgejo";
@@ -23,6 +20,7 @@ pub enum Row {
 }
 
 impl Row {
+    #[must_use]
     pub fn stdout(self) -> Vec<u8> {
         match self {
             Self::Digest => {
@@ -33,6 +31,7 @@ impl Row {
         }
     }
 
+    #[must_use]
     pub fn diagnostic(self, pinned: &str) -> String {
         match self {
             Self::Digest => format!("{URL}: digest differs: pinned {pinned}, got {ABC_SHA256}"),
@@ -70,6 +69,7 @@ struct State {
 }
 
 impl Script {
+    #[must_use]
     pub fn new(row: Option<Row>) -> Self {
         let final_file = matches!(row, Some(Row::Present)).then(|| b"mine".to_vec());
         Self { row, packed: zstd(b"abc"), state: RefCell::new(State { final_file, ..State::default() }) }
@@ -103,7 +103,11 @@ impl Script {
                 assert_eq!(&*path, RELEASE);
                 assert_eq!(&*url(&origin, &path), URL.as_bytes());
                 state.effects.push(Effect::Get);
-                Event::Answered { status: 200, length: Some(u64::try_from(self.packed.len()).unwrap()), location: None }
+                Event::Answered {
+                    status: 200,
+                    length: Some(u64::try_from(self.packed.len()).expect("fixture byte count fits u64")),
+                    location: None,
+                }
             }
             Request::Open { part } => {
                 assert_eq!(&*part, PACKED);
@@ -127,13 +131,13 @@ impl Script {
             }
             Request::Unpack { packed, part, bound } => {
                 assert_eq!((&*packed, &*part), (PACKED, PART));
-                assert!(bound >= u64::try_from(self.packed.len()).unwrap());
+                assert!(bound >= u64::try_from(self.packed.len()).expect("fixture byte count fits u64"));
                 assert_eq!(state.packed.as_deref(), Some(self.packed.as_slice()));
                 state.effects.push(Effect::Unpack);
                 assert_eq!(state.part.replace(b"abc".to_vec()), None);
                 let mut hash = Sha256::new();
                 hash.update(b"abc");
-                Event::Unpacked(super::model::Unpacked::File { digest: hash.finish(), bytes: 3 })
+                Event::Unpacked(Unpacked::File { digest: hash.finish(), bytes: 3 })
             }
             Request::Remove { part } => {
                 if &*part == PART {

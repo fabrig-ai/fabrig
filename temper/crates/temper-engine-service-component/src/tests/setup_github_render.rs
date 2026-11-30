@@ -67,6 +67,7 @@ fn render(words: &[&[u8]], json: bool, record: &Record) -> tools::jig::Printed {
                             version: wire::CLIENT_VERSION,
                             bytes: bytes.clone(),
                         },
+                        digest: [0; 32],
                     },
                 })
             }

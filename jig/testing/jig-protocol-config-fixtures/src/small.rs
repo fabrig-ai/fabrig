@@ -191,6 +191,8 @@ pub(super) const DOCUMENTS: core::documents::DocumentLimits = core::documents::D
         if AUTHORITY.segments > task { AUTHORITY.segments } else { task }
     },
     rows: 4,
+    card_bytes: 65_536,
+    inbox_bytes: 1_048_576,
     text_bytes: 4_096,
     chips: 4,
     lines: 4,

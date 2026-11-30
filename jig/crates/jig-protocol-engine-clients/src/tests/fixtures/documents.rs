@@ -16,6 +16,7 @@ pub fn frame_two_projects() -> d::Frame {
         projects
             .push(d::FrameProjectRole {
                 left_out: 0,
+                members: 0,
                 public: false,
                 project,
                 role,

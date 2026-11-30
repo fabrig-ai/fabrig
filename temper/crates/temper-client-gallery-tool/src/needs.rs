@@ -150,7 +150,7 @@ pub fn domain(name: &str) -> Domain {
     while let Some(request) = out.pop() {
         let Some(down) = driver::down(request) else { continue };
         match down {
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Accounts) }
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Accounts), .. }
                 if name.starts_with("needs-only-you") =>
             {
                 driver::deliver(
@@ -161,13 +161,13 @@ pub fn domain(name: &str) -> Domain {
                 );
                 crate::samples::account_states(&mut root, name, Some(watch), &mut out);
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } }
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
                 if name.starts_with("needs-finding") && matches!(&temper_client_protocol_wire::decode_watching(&record.bytes, &temper_client_protocol_wire::v1::CEILINGS).expect("finding watch").watch, temper_client_protocol_wire::v1::Watch::Findings(_)) => {
                 use temper_client_protocol_wire as wire;
-                driver::step(&mut root, Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::findings(&finding()) } } } }, &mut out);
+                driver::step(&mut root, Event::Client { event: jig_client::Event::Up { up: jig_client::Up::FamilyDelivered { watch, record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::findings(&finding()) }, digest: [0; 32] } } }, &mut out);
             }
 
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Settings) }
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Settings), .. }
                 if name == "needs-why" || name.starts_with("needs-stop-asking") =>
             {
                 driver::deliver(
@@ -189,7 +189,7 @@ pub fn domain(name: &str) -> Domain {
                     &mut out,
                 );
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } }
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
                 if (list(name) || is_approval(name))
                     && temper_client_protocol_wire::decode_watching(
                         &record.bytes,
@@ -209,13 +209,14 @@ pub fn domain(name: &str) -> Domain {
                                     version: temper_client_protocol_wire::CLIENT_VERSION,
                                     bytes: temper_client_protocol_wire::approvals(&document),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
                     &mut out,
                 );
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } }
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
                 if list(name)
                     && matches!(
                         temper_client_protocol_wire::decode_watching(
@@ -246,6 +247,7 @@ pub fn domain(name: &str) -> Domain {
                                     version: temper_client_protocol_wire::CLIENT_VERSION,
                                     bytes: worlds::whole_story::needs_decisions(project.project),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
@@ -260,7 +262,7 @@ pub fn domain(name: &str) -> Domain {
                     &mut out,
                 );
             }
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject)
                     == temper_client_domain::forge::dismissed::watch(&driver::limits().forge).as_ref()
                     && (name == "needs-why" || name.starts_with("needs-stop-asking")) =>
@@ -278,13 +280,14 @@ pub fn domain(name: &str) -> Domain {
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::dismissals(&document),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
                     &mut out,
                 );
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }) } => {
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                 driver::deliver(
                     &mut root,
                     watch,
@@ -306,7 +309,7 @@ pub fn domain(name: &str) -> Domain {
                     &mut out,
                 );
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. } }
+            jig_client::Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. }
                 if (list(name) || is_approval(name))
                     && temper_client_protocol_wire::decode_watching(
                         &record.bytes,
@@ -326,13 +329,14 @@ pub fn domain(name: &str) -> Domain {
                                     version: temper_client_protocol_wire::CLIENT_VERSION,
                                     bytes: temper_client_protocol_wire::approvals(&document),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
                     &mut out,
                 );
             }
-            jig_client::Down::Open { watch, subject }
+            jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject)
                     == temper_client_domain::forge::decided::watch(1, &driver::limits().forge).as_ref() =>
             {
@@ -379,6 +383,7 @@ pub fn domain(name: &str) -> Domain {
                                     version: wire::CLIENT_VERSION,
                                     bytes: wire::decisions(&document),
                                 },
+                                digest: [0; 32],
                             },
                         },
                     },
@@ -710,6 +715,7 @@ fn finding_actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
             Some(jig_client::Down::Open {
                 watch,
                 subject: jig_client::Watchable::Jig(c::Subject::Tasks { window, .. }),
+                ..
             }) => driver::deliver(
                 root,
                 watch,

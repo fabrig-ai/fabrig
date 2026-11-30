@@ -44,7 +44,11 @@ fn load(root: &mut Domain, proposal: Proposal) -> Vec<Request> {
         root,
         Event::First(first::Event::Compose {
             address: first::Address { project: 3, item: 5 },
-            composition: family::PageComposition { task: 9, second: None, proposals: list([proposal.key]) },
+            composition: family::PageComposition {
+                lead: ObjectKey::Task(9),
+                second: None,
+                proposals: list([proposal.key]),
+            },
         }),
     );
     let read = named

@@ -65,6 +65,8 @@ fn limits() -> DocumentLimits {
         roles: 4,
         segments: 4,
         rows: 2,
+        card_bytes: 0,
+        inbox_bytes: 0,
         text_bytes: 2,
         chips: 2,
         lines: 2,

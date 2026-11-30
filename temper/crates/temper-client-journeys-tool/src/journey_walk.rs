@@ -4,18 +4,22 @@ use crate::{
     line::{Record, Tui, Web},
 };
 use std::{collections::VecDeque, fs, io::Write, path::Path};
-use temper_client_walk_lines::walk::{self, Client, Roots};
+use temper_client_walk_lines::{
+    layout::{TUI, WEB},
+    walk::{self, Client, Roots},
+};
 
-/// Walk only the supplied roots, writing the session beneath `options.scratch`.
+/// Walk the supplied checkout's journeys, writing the session beneath `options.scratch`.
 /// The caller supplies the captured environment, including Chromium and PATH.
 pub fn walk(
-    roots: &Roots,
+    repository: &Path,
     name: &str,
     options: drive::Options,
     environment: &[EnvironmentEntry],
     out: &mut impl Write,
 ) -> drive::Exit {
-    match execute(roots, name, options, environment, out) {
+    let roots = Roots { web: repository.join(WEB), tui: repository.join(TUI) };
+    match execute(&roots, name, options, environment, out) {
         Ok(exit) => exit,
         Err(why) => drive::Exit::own(why),
     }
@@ -164,16 +168,9 @@ fn check_roots(roots: &Roots, scratch: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn run(arguments: &[Box<[u8]>], environment: &[EnvironmentEntry]) -> drive::Exit {
-    let parsed = arguments_for_walk(arguments);
-    match parsed {
-        Ok((name, options)) => walk(
-            &Roots { web: Path::new(crate::JOURNEYS).into(), tui: Path::new(crate::TUI_JOURNEYS).into() },
-            &name,
-            options,
-            environment,
-            &mut std::io::stdout(),
-        ),
+pub(crate) fn run(repository: &Path, arguments: &[Box<[u8]>], environment: &[EnvironmentEntry]) -> drive::Exit {
+    match arguments_for_walk(arguments) {
+        Ok((name, options)) => walk(repository, &name, options, environment, &mut std::io::stdout()),
         Err(why) => drive::Exit::own(why),
     }
 }

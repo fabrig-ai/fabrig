@@ -32,9 +32,9 @@ fn socket_from_array(value: Value) -> Result<Value, &'static str> {
 #[test]
 fn format_one_fixtures_round_trip_unchanged() {
     let fixtures = [
-        (Shape::Standalone, include_bytes!("../../../../docs/examples/formats/temper-toml/1/box.toml").as_slice()),
-        (Shape::EngineAlone, include_bytes!("../../../../docs/examples/formats/temper-toml/1/engine.toml").as_slice()),
-        (Shape::WorkerAlone, include_bytes!("../../../../docs/examples/formats/temper-toml/1/worker.toml").as_slice()),
+        (Shape::Standalone, include_bytes!("../../formats/temper-toml/1/box.toml").as_slice()),
+        (Shape::EngineAlone, include_bytes!("../../formats/temper-toml/1/engine.toml").as_slice()),
+        (Shape::WorkerAlone, include_bytes!("../../formats/temper-toml/1/worker.toml").as_slice()),
     ];
     let facts = facts();
     for (shape, text) in fixtures {

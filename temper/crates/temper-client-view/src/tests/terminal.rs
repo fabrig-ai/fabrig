@@ -398,7 +398,10 @@ fn observed_writing_root() -> (d::Domain, skein_lib::Token, skein_lib::Token) {
         if let d::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
-                    down: jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Run { .. }) },
+                    down:
+                        jig_client::Down::Open {
+                            watch, subject: jig_client::Watchable::Jig(c::Subject::Run { .. }), ..
+                        },
                 },
         } = request
         {
@@ -606,6 +609,7 @@ fn the_commands_list_what_the_page_offers() {
                         jig_client::Down::Open {
                             watch: token,
                             subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
+                            ..
                         },
                 },
         } = r

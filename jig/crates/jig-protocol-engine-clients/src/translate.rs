@@ -44,7 +44,7 @@ fn count(value: usize) -> Result<u32, w::Problem> {
         Err(_) => Err(problem(skein_codec::Reason::Bound)),
     }
 }
-fn pieces(rows: &List<Box<[u8]>>, bound: u32, path: w::Path) -> Result<Box<[u8]>, w::Problem> {
+pub(crate) fn pieces(rows: &List<Box<[u8]>>, bound: u32, path: w::Path) -> Result<Box<[u8]>, w::Problem> {
     let mut size = 0_u32;
     for row in rows {
         let len = count(row.len())?;

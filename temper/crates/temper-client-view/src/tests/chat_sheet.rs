@@ -96,7 +96,7 @@ impl Case {
             let Some(request) = out.pop() else { break };
             let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
             let up = match down {
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings) } => Up::Watched {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings), .. } => Up::Watched {
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Settings(Box::new(c::SettingsDocument {
                         newest: 0,
@@ -130,10 +130,10 @@ impl Case {
                         },
                     }
                 }
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { .. }) } => {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { .. }), .. } => {
                     Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task.clone()))) }
                 }
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Chips { tasks }) } if self.chip => {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Chips { tasks }), .. } if self.chip => {
                     assert_eq!(tasks.as_slice(), [GOAL]);
                     let mut chip = task.chip.clone();
                     chip.task = GOAL;
@@ -145,7 +145,7 @@ impl Case {
                         event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([chip])))),
                     }
                 }
-                Down::Open { watch, subject: Watchable::Family { record, .. } } => {
+                Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                     let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
                         w::Watch::Forges => wire::forges(&w::Forges {
                             forges: forges(self.repository),
@@ -184,6 +184,7 @@ impl Case {
                     Up::FamilyDelivered {
                         watch,
                         record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                        digest: [0; 32],
                     }
                 }
                 Down::Read { read, what: Readable::Jig(c::Read::Activity { .. }) } => Up::ReadDone {

@@ -60,6 +60,7 @@ impl In {
                 | Up::Parts(
                     parts::Up::Made { .. }
                     | parts::Up::Lines { .. }
+                    | parts::Up::Freed
                     | parts::Up::Public { .. }
                     | parts::Up::Marked { .. }
                     | parts::Up::Planned { .. }

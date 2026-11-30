@@ -30,8 +30,9 @@ fn go(root: &mut Domain, address: Address) -> Queue<Request> {
 }
 fn opening(out: &Queue<Request>) -> Option<Token> {
     for request in out {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
             && *subject == Watchable::Jig(c::Subject::Settings)
         {
             return Some(*watch);

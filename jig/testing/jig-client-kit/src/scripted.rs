@@ -348,11 +348,11 @@ impl Scripted {
                 let first = matches!(&what, Readable::Family { .. });
                 Down::Read { read: self.transport(client, read, first, true), what }
             }
-            Down::Open { watch, subject } => {
+            Down::Open { watch, subject, holds } => {
                 let first = matches!(&subject, Watchable::Family { .. });
                 let watch = self.transport(client, watch, first, true);
                 self.watch_routes.insert(watch);
-                Down::Open { watch, subject }
+                Down::Open { watch, subject, holds }
             }
             Down::Continue { watch, subject } => {
                 Down::Continue { watch: self.transport(client, watch, false, false), subject }
@@ -488,7 +488,7 @@ impl Front<Test> for Scripted {
                 };
                 self.engine.read(now, party, read, what).expect("read fits");
             }
-            Down::Open { watch, subject: Watchable::Jig(subject) } => {
+            Down::Open { watch, subject: Watchable::Jig(subject), .. } => {
                 self.opened.push(subject.clone());
                 self.last_watch = Some(watch);
                 if let Subject::Task { task } = &subject {
@@ -519,7 +519,7 @@ impl Front<Test> for Scripted {
                     .read_scoped_application(now, party, read, 1, family_scope(scope), &subject)
                     .expect("family read fits");
             }
-            Down::Open { watch, subject: Watchable::Family { scope, record, .. } } => {
+            Down::Open { watch, subject: Watchable::Family { scope, record, .. }, .. } => {
                 let subject = crate::test::family_subject(&record, false);
                 self.last_watch = Some(watch);
                 self.engine
@@ -853,7 +853,10 @@ impl Scripted {
                     event: match event {
                         WatchEvent::Opened => family::WatchEvent::Opened,
                         WatchEvent::Alive => family::WatchEvent::Alive,
-                        WatchEvent::Behind | WatchEvent::Delivered(_) => {
+                        WatchEvent::Behind
+                        | WatchEvent::Delivered(_)
+                        | WatchEvent::Document { .. }
+                        | WatchEvent::Unchanged => {
                             panic!("application watches carry application documents")
                         }
                     },

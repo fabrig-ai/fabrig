@@ -41,7 +41,7 @@ fn up(root: &mut Domain, up: Up) -> Queue<Request> {
 fn opened(out: &Queue<Request>, subject: &Watchable) -> Option<Token> {
     for request in out {
         if let Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: found } },
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject: found, .. } },
         } = request
             && found == subject
         {
@@ -78,7 +78,14 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
     let forges = opened(&out, &forge::forges::watch(&f::limits().forge).unwrap()).unwrap();
     let settings = opened(&out, &Watchable::Jig(c::Subject::Settings)).unwrap();
     let away = opened(&out, &forge::away::watch(&f::limits().forge).unwrap()).unwrap();
-    let standing = opened(&out, &Watchable::Jig(c::Subject::Inbox { window: f::limits().client.domain.rows }));
+    let standing = opened(
+        &out,
+        &Watchable::Jig(c::Subject::Inbox {
+            window: f::limits().client.domain.rows,
+            project: None,
+            parts: List::with_capacity(0),
+        }),
+    );
     let mut out = Queue::uncapped();
     crate::step(
         &mut root,
@@ -88,14 +95,21 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
     );
     let status = opened(&out, &forge::status::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
     let decided = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
-    let inbox = opened(&out, &Watchable::Jig(c::Subject::Inbox { window: root.pages().inbox().unwrap().window }))
-        .or(standing)
-        .unwrap();
+    let inbox = opened(
+        &out,
+        &Watchable::Jig(c::Subject::Inbox {
+            window: root.pages().inbox().unwrap().window,
+            project: None,
+            parts: List::with_capacity(0),
+        }),
+    )
+    .or(standing)
+    .unwrap();
     let mut live = None;
     let mut closed = None;
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
-            if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }) } = down {
+            if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. } = down {
                 live = Some(*watch);
             }
             if let Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } = down {
@@ -190,6 +204,7 @@ fn rows(root: &mut Domain, watch: Token, parts: Box<[w::ForgeRow]>) {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
             },
+            digest: [0; 32],
         },
     );
 }
@@ -741,6 +756,7 @@ fn dismissal_rows(f: &mut Fixture, projects: &[u32]) {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::dismissals(&w::Dismissals { dismissed }),
             },
+            digest: [0; 32],
         },
     );
 }
@@ -892,7 +908,7 @@ fn to_begin_waits_for_every_fact() {
         while let Some(request) = out.pop() {
             if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
                 match down {
-                    Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }) } => f.live = watch,
+                    Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. } => f.live = watch,
                     Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } => f.closed = read,
                     Down::Close { watch } => {
                         let mut closed = up(&mut f.root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
@@ -1113,7 +1129,14 @@ fn skip_respects_its_page_and_request_bounds() {
 }
 
 fn status_document(f: &mut Fixture, document: &w::ProjectStatus) -> Queue<Request> {
-    up(&mut f.root, Up::FamilyDelivered { watch: f.status, record: crate::tests::fixtures::status::record(document) })
+    up(
+        &mut f.root,
+        Up::FamilyDelivered {
+            watch: f.status,
+            record: crate::tests::fixtures::status::record(document),
+            digest: [0; 32],
+        },
+    )
 }
 fn look_sends(out: &Queue<Request>) -> u32 {
     let expected = forge::status::ask(f::PROJECT, &f::limits().forge).unwrap();
@@ -1269,7 +1292,7 @@ fn a_second_entry_looks_again() {
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             match down {
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }) } => f.live = *watch,
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. } => f.live = *watch,
                 Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } => f.closed = *read,
                 Down::Open { .. }
                 | Down::Read { .. }
@@ -1916,7 +1939,10 @@ const DAY: u64 = 86_400_000_000_000;
 use crate::tests::decided::decision;
 use skein_lib::Wall;
 fn decisions(f: &mut Fixture, values: &[w::Decision]) -> Queue<Request> {
-    up(&mut f.root, Up::FamilyDelivered { watch: f.decided, record: crate::tests::decided::record(values) })
+    up(
+        &mut f.root,
+        Up::FamilyDelivered { watch: f.decided, record: crate::tests::decided::record(values), digest: [0; 32] },
+    )
 }
 fn away_form(f: &Fixture, wall: u64) -> Option<pages::decided::Shown> {
     home::facts(&f.root, f::PROJECT, Wall::from_nanos(wall)).decided
@@ -1956,6 +1982,7 @@ fn spell(f: &mut Fixture, off: Option<u64>, until: Option<u64>, landed: u64) {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::aways(&w::Aways { rows }),
             },
+            digest: [0; 32],
         },
     );
 }
@@ -1989,9 +2016,15 @@ fn home_watches_decided_while_open() {
         let out = event(&mut f.root, Event::Went { place: Place::Address(address.clone()) });
         finish_closes(&mut f, &out);
         if let Some(project) = shown {
-            let watch =
-                opened(&out, &Watchable::Jig(c::Subject::Inbox { window: f.root.pages().inbox().unwrap().window }))
-                    .unwrap_or(f.inbox);
+            let watch = opened(
+                &out,
+                &Watchable::Jig(c::Subject::Inbox {
+                    window: f.root.pages().inbox().unwrap().window,
+                    project: None,
+                    parts: List::with_capacity(0),
+                }),
+            )
+            .unwrap_or(f.inbox);
             let mut rows = List::with_capacity(1);
             rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, project, 0)).unwrap();
             let out = f::inbox_entries(&mut f.root, watch, rows);
@@ -2140,6 +2173,7 @@ fn the_seven_newest_are_kept_oldest_first() {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::decisions(&document),
             },
+            digest: [0; 32],
         },
     );
     let form = f.root.pages().decided(None, Wall::from_nanos(100)).unwrap();
@@ -2173,6 +2207,7 @@ fn the_seven_newest_are_kept_oldest_first() {
                 version: wire::CLIENT_VERSION,
                 bytes: wire::decisions(&document),
             },
+            digest: [0; 32],
         },
     );
     assert!(!f.root.pages().decided(None, Wall::from_nanos(100)).unwrap().more);
@@ -2326,7 +2361,11 @@ fn each_row_reads_its_task() {
         &f::env(&limits),
         Event::Client {
             event: jig_client::Event::Up {
-                up: Up::FamilyDelivered { watch: bounded.decided, record: crate::tests::decided::record(&values) },
+                up: Up::FamilyDelivered {
+                    watch: bounded.decided,
+                    record: crate::tests::decided::record(&values),
+                    digest: [0; 32],
+                },
             },
         },
         &mut out,

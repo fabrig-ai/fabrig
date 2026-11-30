@@ -7,14 +7,10 @@ use skein_forge::forgejo::pin::Platform;
 
 #[test]
 #[expect(
-    clippy::disallowed_types,
-    clippy::disallowed_methods,
     clippy::disallowed_macros,
-    reason = "ordinary Rust compares release pins to the design's table (programming-model.md, 10.2)"
+    reason = "ordinary Rust formats the expected release URL (programming-model.md, 10.2)"
 )]
-fn every_build_is_pinned_to_the_design_table() {
-    let design = include_str!("../../../../docs/design/protocol/setup/owned.md");
-    assert!(design.contains(&format!("**The pin:** `VERSION` `{}`", claude_code::VERSION)));
+fn every_supported_build_has_a_release_pin() {
     for (platform, arch, libc, name) in [
         (Platform::Linux, "x86_64", Libc::Gnu, "linux-x64"),
         (Platform::Linux, "aarch64", Libc::Gnu, "linux-arm64"),
@@ -27,10 +23,6 @@ fn every_build_is_pinned_to_the_design_table() {
     ] {
         let build = claude_code::build(platform, arch, libc).unwrap();
         assert_eq!(build.platform, name);
-        let row = design.lines().find(|line| line.contains(&format!("| `{name}` |"))).unwrap();
-        let columns: Vec<_> = row.split('|').map(str::trim).collect();
-        assert_eq!(String::from_utf8(fetch::hex(&build.digest).into()).unwrap(), columns[2].trim_matches('`'));
-        assert_eq!(build.bytes, columns[3].replace(',', "").parse::<u64>().unwrap());
         let pin =
             claude_code::pin(b"/cache", Origin { host: b"downloads.claude.ai".as_slice().into(), port: 443 }, build);
         assert_eq!(

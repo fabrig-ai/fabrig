@@ -186,6 +186,7 @@ impl<A: Application> Engine<A> {
         projects
             .push(MeProject {
                 left_out: 0,
+                members: 0,
                 defaults: List::with_capacity(0),
                 public: None,
                 project,

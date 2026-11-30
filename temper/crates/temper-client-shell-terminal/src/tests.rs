@@ -121,6 +121,12 @@ fn a_kept_credential_signs_in_held_with_no_exchange() {
 }
 
 #[test]
+fn the_client_holds_a_standard_inbox() {
+    let inbox_bytes = jig_protocol_config::stock().core.documents.inbox_bytes;
+    assert!(limits::native().client.client.domain.document_bytes >= inbox_bytes);
+}
+
+#[test]
 fn validity_accepts_stock_limits_and_refuses_invalid_edges() {
     let mut limits = limits::native();
     assert!(limits::valid(&limits));

@@ -64,6 +64,7 @@ pub fn chat_me() -> w::Me {
     };
     let project = w::MeProject {
         left_out: 0,
+        members: 0,
         defaults: List::with_capacity(0),
         public: None,
         project: PROJECT,

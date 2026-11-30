@@ -7,7 +7,9 @@ use fabrig_boundary::formats::{FORMATS, Files, check, git, history_base};
 use skein_scratch::paths;
 
 fn landed(root: &Path, base: &str) -> Files {
-    let listed = git(root, &["ls-tree", "-r", "--name-only", "-z", base, "--", FORMATS]).expect("list landed fixtures");
+    let mut args = vec!["ls-tree", "-r", "--name-only", "-z", base, "--"];
+    args.extend(FORMATS);
+    let listed = git(root, &args).expect("list landed fixtures");
     listed
         .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())

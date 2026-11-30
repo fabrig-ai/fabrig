@@ -106,7 +106,7 @@ fn deliver(root: &mut f::Harness, states: &[w::MakingState], listed: bool) {
     };
     let subject = forge::forges::watch(&root.limits.domain.forge).unwrap();
     let watch = root.watch_token(&subject);
-    root.client(client::Event::Up { up: client::Up::FamilyDelivered { watch, record } });
+    root.client(client::Event::Up { up: client::Up::FamilyDelivered { watch, record, digest: [0; 32] } });
 }
 #[test]
 fn make_sends_the_request_and_prints_kept() {

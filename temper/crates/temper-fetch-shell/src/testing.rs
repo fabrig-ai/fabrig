@@ -6,6 +6,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub mod forge_fetch;
+
 pub use crate::box_binary::testing::{Files, cached, identity, suffix};
 
 #[must_use]

@@ -131,6 +131,7 @@ fn deliver_findings(
                     version: wire::CLIENT_VERSION,
                     bytes: wire::findings(&document),
                 },
+                digest: [0; 32],
             },
         },
         &mut Queue::uncapped(),
@@ -281,7 +282,11 @@ fn a_tracked_task_reads_its_report_and_line_and_opens_its_inbox() {
     assert_eq!(inbox.filter, crate::address::Filter { project: Some(task.project), kind: None, goal: Some(f::TASK) });
     assert!(requests.contains(&Request::Client(jig_client::Event::Watch {
         handle: inbox.entries,
-        subject: jig_client::Watchable::Jig(c::Subject::Inbox { window: inbox.window }),
+        subject: jig_client::Watchable::Jig(c::Subject::Inbox {
+            window: inbox.window,
+            project: None,
+            parts: List::with_capacity(0)
+        }),
     })));
     assert!(h.pages.task().unwrap().cards.is_empty());
     assert!(core::ptr::eq(h.pages.cards().unwrap(), &raw const inbox.cards));
