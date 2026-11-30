@@ -13,7 +13,8 @@
   [in flight: change 27021].
 - **Not yet:** 5: the sign-off covers what the check covers alone: a
   change touching `.temper/`, hooks among them, in a project whose tips
-  hold no method compares nothing and waits for no owner.
+  hold no method compares nothing and waits for no owner
+  [in flight: change 27036].
 
 - **Design departs:** 2: a home without method is not watched for moves; a
   first `.temper/ways.toml` added from outside temper is read at the next
