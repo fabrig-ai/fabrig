@@ -470,32 +470,40 @@ fn core_refused(tool: &Tool, why: &c::Refusal, json: bool, limits: &Limits) -> j
     render::acts::refusal(why, &book, &mut out);
     render::failure(&out.finish(), json, 2)
 }
-fn opened(task: u64, prefix: &[u8], json: bool, limits: &Limits) -> jig::Printed {
+fn opened(task: u64, prefix: &[u8], after: Option<u64>, json: bool, limits: &Limits) -> jig::Printed {
     let bytes = if json {
         let bounds = skein_json::writer::Limits { depth: 1, length: limits.tools.text };
         let mut measure = skein_json::writer::Encoder::measure(&bounds);
-        opened_json(task, &mut measure);
+        opened_json(task, after, &mut measure);
         let Ok(length) = measure.measured() else { return render::failure(b"result limit", json, 1) };
         let mut out = skein_json::writer::Encoder::write(length, &bounds);
-        opened_json(task, &mut out);
+        opened_json(task, after, &mut out);
         render::outcome::newline(&out.finish())
     } else {
         let mut measure = Text::measure();
-        measure.put(prefix);
-        measure.number(task);
-        measure.put(b"\n");
+        opened_text(task, prefix, after, &mut measure);
         let mut out = Text::writing_exact(measure);
-        out.put(prefix);
-        out.number(task);
-        out.put(b"\n");
+        opened_text(task, prefix, after, &mut out);
         out.finish()
     };
     jig::Printed { file: jig::FileEnd::Keep, status: 0, stdout: bytes, stderr: Box::new([]) }
 }
-fn opened_json(task: u64, out: &mut skein_json::writer::Encoder) {
+fn opened_text(task: u64, prefix: &[u8], after: Option<u64>, out: &mut Text) {
+    named_number(out, prefix, task);
+    if let Some(change) = after {
+        named_number(out, b", once change ", change);
+        out.put(b" lands");
+    }
+    out.put(b"\n");
+}
+fn opened_json(task: u64, after: Option<u64>, out: &mut skein_json::writer::Encoder) {
     out.object_start();
     out.key(b"task");
     out.unsigned(task);
+    if let Some(change) = after {
+        out.key(b"after");
+        out.unsigned(change);
+    }
     out.object_end();
 }
 fn print(p: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &Limits) -> jig::Printed {
@@ -516,10 +524,16 @@ fn print(p: &Pending, client: &Client, outcome: &Outcome, json: bool, limits: &L
             return render::failure(b"change open answer decoding failed", json, 1);
         }
         match (&p.request, &answer.outcome) {
-            (Opening::Open(_), w::Outcome::Opened(row)) => return opened(row.task, b"task ", json, limits),
+            (Opening::Open(_), w::Outcome::Opened(row)) => return opened(row.task, b"task ", None, json, limits),
             (Opening::Open(open), w::Outcome::OpenRefused(why)) => return refused(p, open, client, &why.reason, json),
             (Opening::Accept(_), w::Outcome::OfferLanding(row)) => {
-                return opened(row.task, b"landing: task ", json, limits);
+                return opened(row.task, b"landing: task ", None, json, limits);
+            }
+            (Opening::Accept(_), w::Outcome::OfferStarted(row)) => {
+                return opened(row.task, b"started: task ", row.after, json, limits);
+            }
+            (Opening::Accept(_), w::Outcome::WorkRefused(row)) => {
+                return render::failure(&row.words, json, 2);
             }
             (Opening::Accept(_), w::Outcome::LandRefused(why)) => {
                 let mut measure = Text::measure();
@@ -593,6 +607,10 @@ fn accept_words(why: &w::LandRefused, project: &[u8], out: &mut Text) {
         w::LandRefusal::Landed => {
             named_number(out, b"offer ", offer);
             out.put(b" has landed");
+        }
+        w::LandRefusal::Started(value) => {
+            named_number(out, b"offer ", offer);
+            named_number(out, b" started task ", value.task);
         }
         w::LandRefusal::HeadMoved(value) => {
             named_number(out, b"offer ", offer);

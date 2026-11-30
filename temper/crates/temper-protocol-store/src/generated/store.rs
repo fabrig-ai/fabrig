@@ -706,6 +706,9 @@ pub fn copy_offer_state_to_record(value: &temper_engine_domain_forge_vocabulary:
         temper_engine_domain_forge_vocabulary::CopyOfferState::Superseded => crate::v25::CopyOfferState::Superseded,
         temper_engine_domain_forge_vocabulary::CopyOfferState::Landed => crate::v25::CopyOfferState::Landed,
         temper_engine_domain_forge_vocabulary::CopyOfferState::Retired => crate::v25::CopyOfferState::Retired,
+        temper_engine_domain_forge_vocabulary::CopyOfferState::Started { task: field_000000 } => crate::v25::CopyOfferState::Started(crate::v25::OfferWork {
+            task: *field_000000
+        }),
     }
 }
 
@@ -716,6 +719,12 @@ pub fn copy_offer_state_to_domain(record: crate::v25::CopyOfferState) -> temper_
         crate::v25::CopyOfferState::Superseded => temper_engine_domain_forge_vocabulary::CopyOfferState::Superseded,
         crate::v25::CopyOfferState::Landed => temper_engine_domain_forge_vocabulary::CopyOfferState::Landed,
         crate::v25::CopyOfferState::Retired => temper_engine_domain_forge_vocabulary::CopyOfferState::Retired,
+        crate::v25::CopyOfferState::Started(held) => {
+            let crate::v25::OfferWork { task: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::CopyOfferState::Started {
+                task: field_000000
+            }
+        },
     }
 }
 
@@ -991,7 +1000,7 @@ pub fn copy_exit_offer_to_domain(record: crate::v25::CopyExitOffer) -> temper_en
 
 #[must_use]
 pub fn older_offer_to_record(value: &temper_engine_domain_forge_vocabulary::OlderOffer) -> crate::v25::OlderOffer {
-    let temper_engine_domain_forge_vocabulary::OlderOffer { number: field_000000, way: field_000001, landing: field_000002 } = value;
+    let temper_engine_domain_forge_vocabulary::OlderOffer { number: field_000000, way: field_000001, landing: field_000002, started: field_000003 } = value;
     crate::v25::OlderOffer {
         number: *field_000000,
         way: match field_000001 {
@@ -1001,13 +1010,20 @@ pub fn older_offer_to_record(value: &temper_engine_domain_forge_vocabulary::Olde
             }
             None => None,
         },
-        landing: *field_000002
+        landing: *field_000002,
+        started: match field_000003 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 #[must_use]
 pub fn older_offer_to_domain(record: crate::v25::OlderOffer) -> temper_engine_domain_forge_vocabulary::OlderOffer {
-    let crate::v25::OlderOffer { number: field_000000, way: field_000001, landing: field_000002 } = record;
+    let crate::v25::OlderOffer { number: field_000000, way: field_000001, landing: field_000002, started: field_000003 } = record;
     temper_engine_domain_forge_vocabulary::OlderOffer {
         number: field_000000,
         way: match field_000001 {
@@ -1017,7 +1033,14 @@ pub fn older_offer_to_domain(record: crate::v25::OlderOffer) -> temper_engine_do
             }
             None => None,
         },
-        landing: field_000002
+        landing: field_000002,
+        started: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
@@ -4615,6 +4638,9 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::Lan
             }
         }),
         temper_engine_domain_forge_vocabulary::LandRefusal::DelegateNotAccepted => crate::v25::LandRefusal::DelegateNotAccepted,
+        temper_engine_domain_forge_vocabulary::LandRefusal::Started { task: field_000000 } => crate::v25::LandRefusal::Started(crate::v25::OfferWork {
+            task: *field_000000
+        }),
     })
 }
 
@@ -4689,6 +4715,12 @@ pub fn land_refusal_to_domain(record: crate::v25::LandRefusal) -> temper_engine_
             }
         },
         crate::v25::LandRefusal::DelegateNotAccepted => temper_engine_domain_forge_vocabulary::LandRefusal::DelegateNotAccepted,
+        crate::v25::LandRefusal::Started(held) => {
+            let crate::v25::OfferWork { task: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::Started {
+                task: field_000000
+            }
+        },
     }
 }
 
@@ -4718,6 +4750,16 @@ pub fn application_outcome_to_record(value: &temper_engine_domain_forge_vocabula
             task: *field_000000,
             offer: *field_000001,
             reason: land_refusal_to_record(field_000002)?
+        }),
+        temper_engine_domain_forge_vocabulary::ApplicationOutcome::OfferStarted { task: field_000000, after: field_000001 } => crate::v25::ApplicationOutcome::OfferStarted(crate::v25::OfferStarted {
+            task: *field_000000,
+            after: match field_000001 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
     })
 }
@@ -4771,6 +4813,19 @@ pub fn application_outcome_to_domain(record: crate::v25::ApplicationOutcome, con
                 task: field_000000,
                 offer: field_000001,
                 reason: land_refusal_to_domain(field_000002)
+            }
+        },
+        crate::v25::ApplicationOutcome::OfferStarted(held) => {
+            let crate::v25::OfferStarted { task: field_000000, after: field_000001 } = held;
+            temper_engine_domain_forge_vocabulary::ApplicationOutcome::OfferStarted {
+                task: field_000000,
+                after: match field_000001 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
     })

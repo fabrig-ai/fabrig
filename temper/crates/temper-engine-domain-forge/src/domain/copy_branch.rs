@@ -70,6 +70,7 @@ impl Domain {
             asks: Box::new([]),
             state: CopyState::Paused,
             exits: Box::default(),
+            started: Box::default(),
         })
     }
 
@@ -427,9 +428,21 @@ fn keep_offer(
 fn remember(older: &mut List<OlderOffer>, offer: CopyOffer, keep_from: u32) {
     if offer.number >= keep_from {
         older
-            .push(OlderOffer { number: offer.number, way: offer.way, landing: offer.recipe_digest.is_none() })
+            .push(OlderOffer {
+                number: offer.number,
+                way: offer.way,
+                landing: offer.recipe_digest.is_none(),
+                started: offer.state.started(),
+            })
             .expect("history is bounded by the offer numbers");
     }
+}
+
+pub(crate) fn started(d: &mut Domain, holder: u64, number: u32, task: u64, out: &mut Queue<Request>) {
+    let row = d.copies.get_mut(&holder).expect("an accept's live copy");
+    let offer = row.mutable_offer(number).expect("an accept's selected offer");
+    offer.state = CopyOfferState::Started { task };
+    save(row, out);
 }
 
 pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {

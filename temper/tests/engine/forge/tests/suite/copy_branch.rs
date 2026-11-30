@@ -215,7 +215,7 @@ fn settled_deliveries_keep_the_other_exits_at_their_commits() {
     assert!(row.offer(2).is_none());
     assert_eq!(
         row.older_offers.as_ref(),
-        [top::OlderOffer { number: 2, way: Some(b"hand-it-over".as_slice().into()), landing: false }]
+        [top::OlderOffer { number: 2, way: Some(b"hand-it-over".as_slice().into()), landing: false, started: None }]
     );
 }
 

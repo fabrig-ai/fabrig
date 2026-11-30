@@ -3437,6 +3437,7 @@ impl World {
                                     | engine::ApplicationAnswer::Adopt(
                                         forge_top::ApplicationOutcome::CoreRefused(_)
                                             | forge_top::ApplicationOutcome::OfferLanding { .. }
+                                            | forge_top::ApplicationOutcome::OfferStarted { .. }
                                             | forge_top::ApplicationOutcome::LandRefused { .. }
                                     )
                             ) =>

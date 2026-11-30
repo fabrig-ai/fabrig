@@ -17,10 +17,20 @@ pub struct WorkDescription {
     pub ignored: Box<[Box<[u8]>]>,
 }
 
+/// A delegate accept's pinned inputs (temper/docs/design/domain/copies/offers.md, 3.2).
+#[derive(Clone, Copy, Hash, Debug)]
+pub struct DelegateOpening {
+    pub holder: u64,
+    pub offer: u32,
+    pub after: Option<u64>,
+    pub documents: Option<api::Commit>,
+}
+
 #[derive(Hash, Debug)]
 pub(crate) enum Opening {
     Change,
     Offer(Box<crate::HandedOffer>),
+    Delegate(DelegateOpening),
     Work(WorkDescription),
 }
 
@@ -187,6 +197,7 @@ impl Domain {
             | crate::LandRefusal::Superseded { .. }
             | crate::LandRefusal::Retired
             | crate::LandRefusal::Landed
+            | crate::LandRefusal::Started { .. }
             | crate::LandRefusal::Busy { .. }
             | crate::LandRefusal::HeadMoved { .. }
             | crate::LandRefusal::DelegateNotAccepted => {
@@ -212,7 +223,31 @@ impl Domain {
     pub fn opening_offer(&self, request: Token) -> Option<&crate::HandedOffer> {
         match self.application.pending.get(&request)?.opening.as_ref()? {
             Opening::Offer(offer) => Some(offer),
-            Opening::Change | Opening::Work(_) => None,
+            Opening::Change | Opening::Delegate(_) | Opening::Work(_) => None,
+        }
+    }
+
+    pub fn delegate_opening(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        start: DelegateOpening,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        if !self.opening(env, request, token, retention, None, out) {
+            return false;
+        }
+        self.application.pending.get_mut(&request).expect("reserved creation").opening = Some(Opening::Delegate(start));
+        true
+    }
+
+    #[must_use]
+    pub fn opening_delegate(&self, request: Token) -> Option<DelegateOpening> {
+        match self.application.pending.get(&request)?.opening.as_ref()? {
+            Opening::Delegate(start) => Some(*start),
+            Opening::Change | Opening::Offer(_) | Opening::Work(_) => None,
         }
     }
 
@@ -416,7 +451,10 @@ pub(crate) fn answered(
                     }
                     ApplicationOutcome::OfferLanding { task: first }
                 }
-
+                Opening::Delegate(start) => {
+                    crate::domain::copy_branch::started(d, start.holder, start.offer, first, out);
+                    ApplicationOutcome::OfferStarted { task: first, after: start.after }
+                }
                 Opening::Work(WorkDescription { way, source, ignored }) => {
                     ApplicationOutcome::Work(crate::WorkOutcome::Started { task: first, way, source, ignored })
                 }
@@ -1093,6 +1131,7 @@ pub(crate) fn retire_repository(d: &mut Domain, repository: api::Repository) {
                 ApplicationOutcome::Opened { .. }
                 | ApplicationOutcome::OpenRefused(_)
                 | ApplicationOutcome::OfferLanding { .. }
+                | ApplicationOutcome::OfferStarted { .. }
                 | ApplicationOutcome::LandRefused { .. }
                 | ApplicationOutcome::Work(_)
                 | ApplicationOutcome::CoreRefused(_)

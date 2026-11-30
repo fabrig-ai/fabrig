@@ -160,7 +160,7 @@ fn root_member(
     if copies::holds_copy(domain, recipe) {
         copies::admit(domain, call.project, person)?;
     }
-    let mut member = members::fill(domain, env.wall, requester, None, &resolved.recipes, recipe, call)?;
+    let mut member = members::fill(domain, env.wall, requester, members::Place::Root, &resolved.recipes, recipe, call)?;
     member.delegate.recipes = Some(Box::new(resolved.recipes));
     Ok(member)
 }
@@ -227,7 +227,17 @@ pub(super) fn charter_bindings(domain: &Domain, project: u32, revision: u64) -> 
     CharterBindings { project: charters, composed, deployment }
 }
 
-/// Delivery and re-offering resolve the exit with the same current project inputs.
+pub(super) struct CapturedExit {
+    pub offer: forge::OfferExit,
+    pub delegate: Option<Box<DelegateExit>>,
+}
+
+pub(super) struct DelegateExit {
+    pub resolved: Resolved,
+    pub takes: Box<[method::Take]>,
+}
+
+/// Delivery, re-offering and accepting resolve the exit with the same current project inputs.
 #[expect(clippy::too_many_arguments, reason = "the admission's kept goals accompany the chosen exit")]
 pub(super) fn capture_exit(
     domain: &mut Domain,
@@ -238,14 +248,14 @@ pub(super) fn capture_exit(
     origin: Origin,
     way: Way,
     goals: Box<[forge::OfferGoal]>,
-) -> Result<forge::OfferExit, Refusal> {
+) -> Result<CapturedExit, Refusal> {
     let offered_ways = match &origin.ways {
         Some(ways) => ways.offer.clone(),
         None => {
             temper_engine_domain_ways::work::offers::names(&temper_engine_domain_ways::work::offers::Catalog::Stock)
         }
     };
-    let exit = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
+    let (offer, delegate) = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
         forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
         let bindings = charter_bindings(domain, project, origin.revision);
         let input = temper_engine_domain_ways::ChangeResolving {
@@ -255,20 +265,46 @@ pub(super) fn capture_exit(
             values: &WorkValues::EMPTY,
             charters: bindings.names(),
         };
-        temper_engine_domain_ways::capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes)
+        (
+            temper_engine_domain_ways::capture_landing_exit(&input, &way, origin.revision, env.limits.tasks.spec_bytes),
+            None,
+        )
     } else {
         let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None };
         let resolved = resolution(domain, env, decision, project, &selection, &WorkValues::EMPTY)?;
-        let StartRecipe::Way(way) = &selection.start else { unreachable!("a delegate exit is a way") };
-        temper_engine_domain_ways::capture_delegate_exit(way, &resolved, goals)
+        let StartRecipe::Way(way) = selection.start else { unreachable!("a delegate exit is a way") };
+        let offer = temper_engine_domain_ways::capture_delegate_exit(&way, &resolved, goals);
+        (offer, Some(Box::new(DelegateExit { resolved, takes: way.takes })))
     };
-    match exit {
-        Ok(mut exit) => {
-            exit.offered_ways = offered_ways;
-            Ok(exit)
-        }
-        Err(why) => Err(Refusal::Unresolved(why)),
-    }
+    let mut offer = match offer {
+        Ok(offer) => offer,
+        Err(why) => return Err(Refusal::Unresolved(why)),
+    };
+    offer.offered_ways = offered_ways;
+    Ok(CapturedExit { offer, delegate })
+}
+
+/// Use the same filling as a party's own root, including their authority, not the chat's.
+pub(super) fn delegate_exit_member(
+    domain: &Domain,
+    wall: skein_lib::Wall,
+    person: u64,
+    call: &Start,
+    repository: &forge::Repository,
+    resolved: Resolved,
+) -> Result<Member, Refusal> {
+    let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
+    let mut member = members::fill(
+        domain,
+        wall,
+        Requester::Person(person),
+        members::Place::Offer(repository),
+        &resolved.recipes,
+        recipe,
+        call,
+    )?;
+    member.delegate.recipes = Some(Box::new(resolved.recipes));
+    Ok(member)
 }
 
 pub(super) fn questions(domain: &Domain, project: u32) -> method::Questions {

@@ -45,7 +45,7 @@ fn paths(run: &engine::Assignment) -> (Box<[u8]>, Box<[u8]>) {
     (item.push.clone().expect("copy branch"), item.copy.as_ref().expect("offer ref").offer.clone())
 }
 
-fn deliver_exit(world: &mut World, run: &engine::Assignment, way: &[u8], edit: &[u8]) -> u64 {
+pub(super) fn deliver_exit(world: &mut World, run: &engine::Assignment, way: &[u8], edit: &[u8]) -> u64 {
     let (branch, offer_ref) = paths(run);
     let commit = world.run_push_edit(run, &branch, b"chat.txt", edit, 1);
     let mut facts = offer_facts(wire::FinishHook::Same, Some(way), Some(HOOK));

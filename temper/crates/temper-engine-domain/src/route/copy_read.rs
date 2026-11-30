@@ -62,7 +62,67 @@ fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> Optio
     }
     view.state = state(copy, &holder.phase, !asks.is_empty());
     view.asks = asks.into_boxed();
+    view.started = started(domain, copy);
     Some(Box::new(view))
+}
+
+fn started(domain: &Domain, copy: &forge::CopyRecord) -> Box<[forge::CopyStartedView]> {
+    let mut rows = List::with_capacity(forge::COPY_OFFER_HISTORY.saturating_add(forge::COPY_EXIT_LIMIT));
+    for old in &copy.older_offers {
+        if let Some(task) = old.started
+            && let Some(way) = &old.way
+        {
+            rows.push(started_view(domain, old.number, way, task)).expect("bounded offer history");
+        }
+    }
+    for entry in &copy.offers {
+        let offer = &entry.offer;
+        if let Some(task) = offer.state.started()
+            && let Some(way) = &offer.way
+        {
+            rows.push(started_view(domain, offer.number, way, task)).expect("bounded exits");
+        }
+    }
+    rows.into_boxed()
+}
+
+fn started_view(domain: &Domain, offer: u32, way: &[u8], task: u64) -> forge::CopyStartedView {
+    let state = started_state(domain, task);
+    forge::CopyStartedView { offer, task, way: way.into(), state: state.into() }
+}
+
+fn started_state(domain: &Domain, task: u64) -> &'static [u8] {
+    let Some(row) = domain.tasks().task(task) else {
+        return match domain.tasks().stub(task) {
+            Some(stub) => match stub.phase {
+                tasks::Status::Done => b"landed",
+                tasks::Status::Failed => b"failed",
+                tasks::Status::Cancelled => b"cancelled",
+            },
+            None => b"ended",
+        };
+    };
+    match &row.phase {
+        tasks::Phase::Ended(ending) => {
+            return match ending {
+                tasks::Ending::Done(_) => b"landed",
+                tasks::Ending::Failed { .. } => b"failed",
+                tasks::Ending::Cancelled { .. } => b"cancelled",
+            };
+        }
+        tasks::Phase::Held { .. } => return b"asks you",
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) => {}
+    }
+    if !row.waiting_on.is_empty() {
+        return b"waiting";
+    }
+    if let Some(change) = domain.forge.change(task) {
+        if let super::forge_change::State::Gating { .. } = &change.change.state {
+            return b"in review";
+        }
+        return b"landing";
+    }
+    b"working"
 }
 
 fn read_exits(domain: &Domain, project: u32) -> Box<[forge::CopyExitView]> {

@@ -93,6 +93,17 @@ fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
     for offer in copy.offer.iter().chain(copy.offers.iter()) {
         offer_text(offer, out);
     }
+    for work in &copy.started {
+        out.put(b"offer ");
+        out.number(u64::from(work.offer));
+        out.put(b" (");
+        line(&work.way, out);
+        out.put(b") started: task ");
+        out.number(work.task);
+        out.put(b", ");
+        out.put(&work.state);
+        out.put(b"\n");
+    }
     if let Some(change) = &copy.change {
         out.put(b"change: task ");
         out.number(change.task);
@@ -170,6 +181,21 @@ fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
     out.array_start();
     for offer in copy.offer.iter().chain(copy.offers.iter()) {
         offer_json(offer, out);
+    }
+    out.array_end();
+    out.key(b"started");
+    out.array_start();
+    for work in &copy.started {
+        out.object_start();
+        out.key(b"offer");
+        out.unsigned(u64::from(work.offer));
+        out.key(b"way");
+        out.string(&work.way);
+        out.key(b"task");
+        out.unsigned(work.task);
+        out.key(b"state");
+        out.string(&work.state);
+        out.object_end();
     }
     out.array_end();
     links_json(copy, out);

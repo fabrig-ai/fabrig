@@ -758,6 +758,7 @@ impl Domain {
                 outcome @ (crate::ApplicationOutcome::Opened { .. }
                 | crate::ApplicationOutcome::OpenRefused(_)
                 | crate::ApplicationOutcome::OfferLanding { .. }
+                | crate::ApplicationOutcome::OfferStarted { .. }
                 | crate::ApplicationOutcome::LandRefused { .. }
                 | crate::ApplicationOutcome::Adopted(_)
                 | crate::ApplicationOutcome::CoreRefused(_)
@@ -12650,6 +12651,7 @@ impl Domain {
                         | crate::ApplicationOutcome::Opened { .. }
                         | crate::ApplicationOutcome::OpenRefused(_)
                         | crate::ApplicationOutcome::OfferLanding { .. }
+                        | crate::ApplicationOutcome::OfferStarted { .. }
                         | crate::ApplicationOutcome::LandRefused { .. }
                         | crate::ApplicationOutcome::Work(_)
                         | crate::ApplicationOutcome::MakeRefused(_) => false,

@@ -358,6 +358,23 @@ fn task_accept_sends_a_key_and_prints_the_change() {
 }
 
 #[test]
+fn task_accept_prints_a_started_task_and_its_landing_dependency() {
+    for (after, words, json) in [
+        (None, "started: task 8\n", "{\"task\":8}\n"),
+        (Some(7), "started: task 8, once change 7 lands\n", "{\"task\":8,\"after\":7}\n"),
+    ] {
+        for (with_json, expected) in [(false, words), (true, json)] {
+            let mut root = f::signed_in(f::PARTY);
+            let flags = if with_json { &["--budget", "30", "--json"][..] } else { &["--budget", "30"][..] };
+            let call = root.submit(f::extended(ACCEPT, flags).as_slice());
+            root.adoption_answer(call, w::Outcome::OfferStarted(w::OfferStarted { task: 8, after }));
+            let answer = root.answer(call).unwrap();
+            assert_eq!((answer.status, answer.stdout.as_ref()), (0, expected.as_bytes()));
+        }
+    }
+}
+
+#[test]
 fn task_accept_requires_exactly_one_budget() {
     for flags in [&[][..], &["--budget", "5.00", "--as-allowed"][..]] {
         usage(f::extended(ACCEPT, flags).as_slice(), "task accept needs either --budget AMOUNT or --as-allowed\n");
@@ -374,6 +391,7 @@ fn task_accept_prints_its_ordered_refusal_vocabulary() {
         (w::LandRefusal::Superseded(w::SupersededOffer { newest: 5 }), "offer 2 is superseded by offer 5\n"),
         (w::LandRefusal::Retired, "offer 2 is retired: its base moved\n"),
         (w::LandRefusal::Landed, "offer 2 has landed\n"),
+        (w::LandRefusal::Started(w::OfferWork { task: 8 }), "offer 2 started task 8\n"),
         (
             w::LandRefusal::DelegateNotAccepted,
             "offer 2 is a delegate exit's offer and isn't accepted by this build yet\n",

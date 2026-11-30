@@ -20,6 +20,7 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
         *byte = digit;
     }
     w::CopyAnswer {
+        started: List::with_capacity(0),
         offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),
         head,
@@ -157,6 +158,26 @@ fn serve_copy(root: &mut f::Harness, call: u32, task: c::Task, page: Readout) {
     assert_eq!(wire::decode_reading(&record.bytes, &w::CEILINGS), Some(request));
     assert!(!root.answers.contains_key(&call), "the one answer waits for the copy read");
     root.serve_readout(call, page);
+}
+
+#[test]
+fn task_show_names_a_started_offers_work_and_state() {
+    let mut copy = copy_record(w::CopySaveOutcome::Landed);
+    copy.started = List::from_boxed(Box::new([w::CopyStarted {
+        offer: 3,
+        way: b"hand-it-over".as_slice().into(),
+        task: 12,
+        state: b"waiting".as_slice().into(),
+    }]));
+    for (json, expected) in [
+        (false, b"offer 3 (hand-it-over) started: task 12, waiting\n".as_slice()),
+        (true, br#""started":[{"offer":3,"way":"hand-it-over","task":12,"state":"waiting"}]"#.as_slice()),
+    ] {
+        let mut root = task_show(page(Some(&copy)), json);
+        let answer = root.answer(root.next).expect("task and its work");
+        assert_eq!(answer.status, 0);
+        assert!(skein_lib::bytes::find(&answer.stdout, expected).is_some(), "{answer:?}");
+    }
 }
 
 #[test]

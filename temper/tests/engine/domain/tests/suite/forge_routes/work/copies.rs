@@ -7,6 +7,8 @@ use jig_domain_contract::{
 use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1 as wire;
 
+#[path = "copies/delegate.rs"]
+mod delegate;
 #[path = "copies/exits.rs"]
 mod exits;
 
@@ -700,7 +702,8 @@ fn assert_seeded_accept(
             (
                 forge_top::CopyOfferState::Landed
                 | forge_top::CopyOfferState::Retired
-                | forge_top::CopyOfferState::Superseded,
+                | forge_top::CopyOfferState::Superseded
+                | forge_top::CopyOfferState::Started { .. },
                 _,
             ) => {
                 assert!(matches!(answer, ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused { .. })));

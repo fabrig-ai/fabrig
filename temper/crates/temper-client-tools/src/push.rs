@@ -405,6 +405,7 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
         | w::Outcome::OfferLanding(_)
+        | w::Outcome::OfferStarted(_)
         | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)
         | w::Outcome::Filed(_)

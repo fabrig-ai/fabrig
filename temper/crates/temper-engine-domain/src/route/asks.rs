@@ -167,6 +167,18 @@ pub(super) fn connector_ask(
                 }
             };
             if connector == domain.config.forge_connector && code == forge_route::CHANGE_CODE {
+                if super::land_offer::awaiting_landing(domain, task) {
+                    domain.work.push(Work::Connector(
+                        Connector(connector),
+                        Up::Procedures(procedures::Up::Step {
+                            task,
+                            step,
+                            code,
+                            decision: core::ProcedureStep::new(core::StepEnd::Wait),
+                        }),
+                    ));
+                    return;
+                }
                 if forge_route::delegate_record::start(domain, env, decision, &context) {
                     return;
                 }

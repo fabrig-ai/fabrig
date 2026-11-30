@@ -848,6 +848,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             },
             ApplicationOutcome::Opened { .. }
             | ApplicationOutcome::OfferLanding { .. }
+            | ApplicationOutcome::OfferStarted { .. }
             | ApplicationOutcome::LandRefused { .. }
             | ApplicationOutcome::CoreRefused(_)
             | ApplicationOutcome::ForgeRefused(_)

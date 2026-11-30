@@ -312,7 +312,7 @@ fn offer_exit(
         Box::default()
     };
     match work::capture_exit(domain, env, decision, project, person, catalogue.origin(), way, goals) {
-        Ok(exit) => Ok(Some(Box::new(exit))),
+        Ok(exit) => Ok(Some(Box::new(exit.offer))),
         Err(why) => Err(tool_refusal_words(why)),
     }
 }

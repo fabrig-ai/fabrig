@@ -93,6 +93,7 @@ enum CopyLanding = d::CopyLanding { explained tuple }
 record CopySave = d::CopySave { at via s::wall }
 enum FinishHook = d::FinishHook
 record CopyRepair = d::CopyRepair
+record OfferWork
 enum CopyOfferState = d::CopyOfferState
 record Documents = d::Documents
 record OfferGoal = d::OfferGoal { after slice }
@@ -327,6 +328,7 @@ record WorkMoved
 enum WorkOutcome = d::WorkOutcome
 record WorkAnswer stands for outcome
 record OfferLanding
+record OfferStarted
 record OfferRequester
 record SupersededOffer
 record CopyBusy

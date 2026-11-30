@@ -53,14 +53,20 @@ pub(crate) fn make(
             call.command,
         )?
     };
-    fill(domain, wall, requester, Some(task), recipes, recipe, call)
+    fill(domain, wall, requester, Place::Child(task), recipes, recipe, call)
+}
+
+pub(super) enum Place<'a> {
+    Root,
+    Child(u64),
+    Offer(&'a forge::Repository),
 }
 
 pub(super) fn fill(
     domain: &Domain,
     wall: Wall,
     requester: Requester,
-    parent: Option<u64>,
+    place: Place<'_>,
     recipes: &Recipes,
     recipe: &Recipe,
     call: &Start,
@@ -70,6 +76,11 @@ pub(super) fn fill(
     {
         return Err(words(reason));
     }
+    let (parent, repository) = match place {
+        Place::Root => (None, None),
+        Place::Child(task) => (Some(task), None),
+        Place::Offer(repository) => (None, Some(repository)),
+    };
     let charter = recipe.charter_ref(&recipes.name);
     let charter_revision = match parent {
         Some(task) => domain.tasks().work_charters(task).unwrap_or(recipes.revision),
@@ -91,7 +102,7 @@ pub(super) fn fill(
     } else {
         models::choice(charter_settings, catalogue, executor, call.llm.as_ref(), None)
     };
-    let parameters = parameters(domain, recipe, call)?;
+    let parameters = parameters(domain, recipe, call, repository)?;
     let member = work::fill(
         recipe,
         MemberValues { call, charter, executor, authority, budget, llm, ignored, parameters, first: parent.is_none() },
@@ -249,15 +260,26 @@ fn parent_authority(tasks: &tasks::Domain, task: u64) -> Result<tasks::Authority
     Ok(authority)
 }
 
-fn parameters(domain: &Domain, recipe: &Recipe, call: &Start) -> Result<Box<[tasks::Parameter]>, Refusal> {
+fn parameters(
+    domain: &Domain,
+    recipe: &Recipe,
+    call: &Start,
+    repository: Option<&forge::Repository>,
+) -> Result<Box<[tasks::Parameter]>, Refusal> {
     if call.command == Command::Change {
-        let repository = change_repository(domain, call)?;
+        let repository = match repository {
+            Some(repository) => copy_repository(domain, call.project, repository)?,
+            None => change_repository(domain, call)?,
+        };
         let [repository, base] = forge::routing::change_parameters(
             domain.config.forge_connector,
             repository.provider,
             repository.landing.clone(),
         );
         return Ok(change_parameters([repository, base], &call.words, recipe));
+    }
+    if let Some(repository) = repository {
+        return Ok(Box::new([repository_parameter(domain, repository.provider)]));
     }
     if let Some(named) = &call.repository {
         for repository in &domain.forge.readable_repositories(call.project) {
@@ -280,6 +302,19 @@ fn repository_parameter(domain: &Domain, provider: skein_forge::api::Repository)
         connector: domain.config.forge_connector,
         resource: forge::tag(provider.forge, provider.repository),
     }
+}
+
+fn copy_repository<'a>(
+    domain: &Domain,
+    project: u32,
+    copy: &'a forge::Repository,
+) -> Result<&'a forge::Repository, Refusal> {
+    for repository in domain.forge.writable_repositories(project) {
+        if repository.provider == copy.provider {
+            return Ok(copy);
+        }
+    }
+    Err(words(b"the copy's repository isn't writable in this project"))
 }
 
 fn change_repository<'a>(domain: &'a Domain, call: &Start) -> Result<&'a forge::Repository, Refusal> {

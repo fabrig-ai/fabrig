@@ -70,6 +70,7 @@ pub(crate) fn print(answer: w::Outcome, json: bool, limits: &crate::root::Limits
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
         | w::Outcome::OfferLanding(_)
+        | w::Outcome::OfferStarted(_)
         | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)
         | w::Outcome::NotTheirs

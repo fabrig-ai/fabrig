@@ -31,6 +31,7 @@ pub struct CopyView {
     pub asks: Box<[CopyAsk]>,
     pub state: CopyState,
     pub exits: Box<[CopyExitView]>,
+    pub started: Box<[CopyStartedView]>,
 }
 
 impl CopyView {
@@ -41,7 +42,11 @@ impl CopyView {
             .saturating_add(size_of_val(self.conflicts.as_ref()))
             .saturating_add(size_of_val(self.asks.as_ref()))
             .saturating_add(size_of_val(self.exits.as_ref()))
-            .saturating_add(size_of_val(self.offers.as_ref()));
+            .saturating_add(size_of_val(self.offers.as_ref()))
+            .saturating_add(size_of_val(self.started.as_ref()));
+        for work in &self.started {
+            size = size.saturating_add(work.way.len()).saturating_add(work.state.len());
+        }
         for path in &self.conflicts {
             size = size.saturating_add(path.len());
         }
@@ -142,6 +147,14 @@ pub struct CopyChangeView {
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyStartedView {
+    pub offer: u32,
+    pub way: Box<[u8]>,
+    pub task: u64,
+    pub state: Box<[u8]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyAsk {
     pub task: u64,
     pub revision: u64,
@@ -187,6 +200,7 @@ pub struct OlderOffer {
     pub way: Option<Box<[u8]>>,
     /// A re-offer may carry the checked commit to the new landing way.
     pub landing: bool,
+    pub started: Option<u64>,
 }
 
 impl CopyRecord {
@@ -387,6 +401,17 @@ pub enum CopyOfferState {
     Superseded,
     Landed,
     Retired,
+    Started { task: u64 },
+}
+
+impl CopyOfferState {
+    #[must_use]
+    pub const fn started(self) -> Option<u64> {
+        match self {
+            Self::Started { task } => Some(task),
+            Self::Standing | Self::Superseded | Self::Landed | Self::Retired => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
