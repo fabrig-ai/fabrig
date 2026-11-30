@@ -92,7 +92,8 @@ jig's task numbers (the draft's 6.7).
   phase and hold with their revisions and walls, why it is due, its offered inbox's position,
   its questions, and its delegates' executors, contracts and phases.
 - **A connector's own work is told to it as it changes** (the draft's 6.3): its procedure
-  tasks' lifecycle, each with the task's context, and each step's outcome
+  tasks' lifecycle, each with the task's context, their delegates' moves from phase to phase,
+  each with the procedure task's context again, and each step's outcome
   (`../connectors-procedures.md`, 1.8); the holds taken and released on its resources, by
   task, each with its holder's selected recipe, that recipe's parameters and revision and its
   standing, its context again whenever what its connectors decide from moves (its recipes,
