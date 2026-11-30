@@ -48,7 +48,7 @@ pub use live_delegates::LiveDelegate;
 pub use objects::{
     AmendmentChange, AmendmentState, AttemptLine, EndedDelegate, Escalation, FundingOffer, HistoryLine, HoldLine,
     PersonTask, Proposal, ProposalAction, ProposalHistory, ProposalHistoryState, ProposalWaiting, ProposedTask,
-    Question, ResultDoc, RetainedAction, ShownResult, SpecLine, ended_delegate_from_row,
+    Question, ResultDoc, RetainedAction, ShownResult, SpecLine, Words, ended_delegate_from_row,
 };
 pub use parts::{MadePart, PartAsk, PartFailure, PartInputs, PartsAsk, RowPart};
 pub use programs::{ProgramHost, ProgramLogin};
@@ -433,6 +433,7 @@ pub enum Document {
     Escalation(Escalation),
     /// Whole unanswered question text.
     Question(Question),
+    Words(Words),
     /// A current person task and its form.
     PersonTask(Box<PersonTask>),
     /// An outcome retained in a live closing row.

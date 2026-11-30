@@ -468,6 +468,7 @@ impl Front<Test> for Scripted {
                     Read::Task { task } => Some(ObjectKey::Task(*task)),
                     Read::Proposal { proposal } => Some(ObjectKey::Proposal(*proposal)),
                     Read::Escalation { task } => Some(ObjectKey::Escalation(*task)),
+                    Read::Words { task, message } => Some(ObjectKey::Words { task: *task, message: *message }),
                     Read::Question { task, message } => Some(ObjectKey::Question { task: *task, message: *message }),
                     Read::PersonTask { task } => Some(ObjectKey::PersonTask(*task)),
                     Read::Result { task } => Some(ObjectKey::Result(*task)),
@@ -720,7 +721,8 @@ fn observe_change(change: &engine::Change, commit: u64, seen: &mut Vec<Observed>
                 ReadValue::Question(q) => q.ending.is_some(),
                 ReadValue::Task(t) => t.result.is_some(),
                 ReadValue::Result(_) => true,
-                ReadValue::PersonTask(_)
+                ReadValue::Words(_)
+                | ReadValue::PersonTask(_)
                 | ReadValue::Proposal(_)
                 | ReadValue::Escalation(_)
                 | ReadValue::Tasks(_)
@@ -754,6 +756,7 @@ fn observe_change(change: &engine::Change, commit: u64, seen: &mut Vec<Observed>
                 | ReadValue::EndedPage(_)
                 | ReadValue::Proposal(_)
                 | ReadValue::Escalation(_)
+                | ReadValue::Words(_)
                 | ReadValue::Question(_)
                 | ReadValue::PersonTask(_)
                 | ReadValue::History(_)

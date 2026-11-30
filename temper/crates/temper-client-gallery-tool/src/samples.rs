@@ -2919,7 +2919,7 @@ fn home_domain(name: &str) -> Domain {
         "home-morning" | "home-needs-several" | "home-morning-card" | "home-answered" => 3,
         _ => 0,
     };
-    me.needs = c::Needs { questions: me.needs_total, proposals: 0, escalations: 0, person_tasks: 0 };
+    me.needs = c::Needs { questions: me.needs_total, proposals: 0, escalations: 0, person_tasks: 0, words: 0 };
     let accounts = home_accounts(
         name,
         temper_client_domain::pages::accounts::document(source.client()).expect("sample accounts").clone(),

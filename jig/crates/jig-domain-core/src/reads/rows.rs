@@ -127,6 +127,7 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
                         documents::InboxObject::Reply { .. } if entry.activity.is_none() => return true,
                         documents::InboxObject::Reply { .. }
                         | documents::InboxObject::Result { .. }
+                        | documents::InboxObject::Words { .. }
                         | documents::InboxObject::Question { .. }
                         | documents::InboxObject::Proposal { .. }
                         | documents::InboxObject::Escalation { .. }
@@ -136,7 +137,13 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
                 false
             }
             Read::Inbox {
-                group: Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks,
+                group:
+                    Group::Needs
+                    | Group::Proposals
+                    | Group::Escalations
+                    | Group::Questions
+                    | Group::PersonTasks
+                    | Group::Words,
                 ..
             }
             | Read::Frame
@@ -146,6 +153,7 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
             | Read::Task { .. }
             | Read::Proposal { .. }
             | Read::Escalation { .. }
+            | Read::Words { .. }
             | Read::Question { .. }
             | Read::PersonTask { .. }
             | Read::Result { .. }
@@ -177,6 +185,7 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
         | Document::Tree(_)
         | Document::Proposal(_)
         | Document::Escalation(_)
+        | Document::Words(_)
         | Document::Question(_)
         | Document::PersonTask(_)
         | Document::Result(_)
@@ -204,6 +213,7 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
                 | Read::Task { .. }
                 | Read::Proposal { .. }
                 | Read::Escalation { .. }
+                | Read::Words { .. }
                 | Read::Question { .. }
                 | Read::PersonTask { .. }
                 | Read::Result { .. }
@@ -230,9 +240,12 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
             };
             let needs_done = !value.updates.is_empty();
             let source = match group {
-                Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks => {
-                    value.needs
-                }
+                Group::Needs
+                | Group::Proposals
+                | Group::Escalations
+                | Group::Questions
+                | Group::PersonTasks
+                | Group::Words => value.needs,
                 Group::Updates | Group::Results | Group::Replies => value.updates,
             };
             let mut selection = List::with_capacity(limits.documents.rows);
@@ -312,6 +325,7 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
         | Document::Tree(_)
         | Document::Proposal(_)
         | Document::Escalation(_)
+        | Document::Words(_)
         | Document::Question(_)
         | Document::PersonTask(_)
         | Document::Result(_)
@@ -1343,7 +1357,7 @@ fn inbox_row(
                 cursor,
             })))
         }
-        Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks => {
+        Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks | Group::Words => {
             // The store may page current owner rows beyond the people's cache.
             // One waiting reference per row is selected by its related activity.
             let entries = core.waiting_entries(limits, owner);
@@ -1359,6 +1373,7 @@ fn inbox_row(
                     continue;
                 }
                 let object = match entry.kind {
+                    jig_domain_people::EntryKind::Words { message } => documents::InboxObject::Words { message },
                     jig_domain_people::EntryKind::Question { message } => documents::InboxObject::Question { message },
                     jig_domain_people::EntryKind::Proposal { proposer, number } => {
                         documents::InboxObject::Proposal { proposer, number }
@@ -1735,16 +1750,19 @@ fn ledger(record: &Record) -> Option<&tasks::FundingRecord> {
 fn inbox_key_allowed(group: Group, task: u64, object: documents::InboxObject, key: &Key) -> bool {
     match group {
         Group::Updates | Group::Results | Group::Replies => false,
-        Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks => match object {
-            documents::InboxObject::Proposal { proposer: Proposer::Party(_), number } => {
-                key_kind(key) == KeyKind::PersonProposal(number)
+        Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks | Group::Words => {
+            match object {
+                documents::InboxObject::Proposal { proposer: Proposer::Party(_), number } => {
+                    key_kind(key) == KeyKind::PersonProposal(number)
+                }
+                documents::InboxObject::Words { .. }
+                | documents::InboxObject::Question { .. }
+                | documents::InboxObject::Proposal { proposer: Proposer::Task(_), .. }
+                | documents::InboxObject::Escalation { .. }
+                | documents::InboxObject::PersonTask => key_kind(key) == KeyKind::Live(task),
+                documents::InboxObject::Result { .. } | documents::InboxObject::Reply { .. } => false,
             }
-            documents::InboxObject::Question { .. }
-            | documents::InboxObject::Proposal { proposer: Proposer::Task(_), .. }
-            | documents::InboxObject::Escalation { .. }
-            | documents::InboxObject::PersonTask => key_kind(key) == KeyKind::Live(task),
-            documents::InboxObject::Result { .. } | documents::InboxObject::Reply { .. } => false,
-        },
+        }
     }
 }
 

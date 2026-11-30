@@ -8,6 +8,7 @@ pub(crate) mod compound;
 pub(crate) mod deadlines;
 pub(crate) mod escalation;
 pub(crate) mod goal_of;
+pub(crate) mod messages;
 pub(crate) mod person_task;
 pub(crate) mod policy;
 pub(crate) mod projects;

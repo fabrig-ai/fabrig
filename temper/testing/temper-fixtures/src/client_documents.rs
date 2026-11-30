@@ -12,6 +12,7 @@ pub fn entry(
     reply: Option<Box<c::TaskLine>>,
 ) -> c::InboxEntry {
     let (number, object) = match object {
+        c::ObjectKey::Words { task, message } => (task, c::InboxObject::Words { message }),
         c::ObjectKey::Question { task, message } => (task, c::InboxObject::Question { message }),
         c::ObjectKey::Proposal(key) => {
             let number = match key.proposer {

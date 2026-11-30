@@ -47,6 +47,7 @@ fn durable(document: &mut docs::Document) {
         | docs::Document::Lines(_)
         | docs::Document::Proposal(_)
         | docs::Document::Escalation(_)
+        | docs::Document::Words(_)
         | docs::Document::Question(_)
         | docs::Document::PersonTask(_)
         | docs::Document::Result(_)

@@ -124,6 +124,15 @@ pub(super) fn encode_owner_inbox_object(
     budget: &mut super::Cut,
 ) {
     match value {
+        jig_client::contract::InboxObject::Words { message } => {
+            out.object_start();
+            out.key(b"words");
+            out.object_start();
+            out.key(b"message");
+            out.unsigned(*(message));
+            out.object_end();
+            out.object_end();
+        }
         jig_client::contract::InboxObject::Question { message } => {
             out.object_start();
             out.key(b"question");

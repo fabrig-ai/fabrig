@@ -571,6 +571,7 @@ fn inbox_entry(
     reply: Option<Box<TaskLine>>,
 ) -> InboxEntry {
     let (task, object) = match object {
+        ObjectKey::Words { task, message } => (task, InboxObject::Words { message }),
         ObjectKey::Question { task, message } => (task, InboxObject::Question { message }),
         ObjectKey::Proposal(key) => (
             match key.proposer {

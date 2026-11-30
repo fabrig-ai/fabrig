@@ -32,6 +32,7 @@ pub(in crate::codec) fn wire_inbox_cursor(value: &c::InboxCursor) -> w::InboxCur
 
 pub(in crate::codec) fn wire_inbox_object(value: &c::InboxObject) -> w::InboxObject {
     match value {
+        c::InboxObject::Words { message } => w::InboxObject::Words(w::InboxObjectWords { message: *message }),
         c::InboxObject::Question { message } => {
             w::InboxObject::Question(w::InboxObjectQuestion { message: *(message) })
         }

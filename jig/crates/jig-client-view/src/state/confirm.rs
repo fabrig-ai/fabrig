@@ -187,6 +187,7 @@ pub(crate) fn open(
             | Body::Task(_)
             | Body::Proposal(_)
             | Body::Escalation(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_),
@@ -302,6 +303,7 @@ fn answer_field(open: &Confirmation, object: &Object) -> Result<Option<Purpose>,
 
             Some(
                 Body::Ended(_)
+                | Body::Words(_)
                 | Body::Chip(_)
                 | Body::Task(_)
                 | Body::Proposal(_)
@@ -323,6 +325,7 @@ fn delegates_missing(open: &Confirmation, object: &Object) -> Option<Missing> {
         | Body::Chip(_)
         | Body::Proposal(_)
         | Body::Escalation(_)
+        | Body::Words(_)
         | Body::Question(_)
         | Body::PersonTask(_)
         | Body::Result(_)
@@ -365,6 +368,7 @@ fn release_missing(open: &Confirmation, object: &Object) -> Option<Missing> {
             Body::Ended(_)
             | Body::Chip(_)
             | Body::Proposal(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)
@@ -408,6 +412,7 @@ fn draft_admission(domain: &Ui, object: &Object, open: &Confirmation) -> Admissi
                     Body::Ended(_)
                     | Body::Chip(_)
                     | Body::Proposal(_)
+                    | Body::Words(_)
                     | Body::Question(_)
                     | Body::PersonTask(_)
                     | Body::Result(_)
@@ -509,6 +514,7 @@ fn missing(domain: &Ui, open: &Confirmation, object: &Object) -> Option<Missing>
                 ObjectKey::Task(task) => task,
                 ObjectKey::Proposal(_)
                 | ObjectKey::Escalation(_)
+                | ObjectKey::Words { .. }
                 | ObjectKey::Question { .. }
                 | ObjectKey::PersonTask(_)
                 | ObjectKey::Result(_)

@@ -90,21 +90,13 @@ engine's routing encodes it (`../../protocol/llm.md`, section 5).
 - **An overlay's sets:** a settings file's overlay item names sets by
   directory, each assembled by the rule above for its charter, its text
   following the default's (`../../client/ctl/overlays.md`, 2; jig's
-  `domain/engine/overlays.md`, 1). fabrig's, for the deployment that
-  develops this repository, is `temper/docs/charters/fabrig/`: the five
-  files of `../../draft/stock-charters.md`, 10, and beside them
-  `settings.json`, the overlays of charters 5 and 2 naming that
-  directory with that draft's section 5's fields, and template 4 whole
-  with that section's models. Its words carry fabrig's method, the
-  rules of `DESIGN.md`'s model the stock leaves to it among them
-  (`../../draft/any-project.md`, 4.3). It is documentation, not code:
-  it lands by hand, and `settings apply`'s check is its gate. A focused
-  test assembles it over the stock, as `settings apply` does, and holds,
-  on every wake of charters 5 and 2, the fixed part within the
-  allowance and the brief's floor (`room.md`, 4.3) and each rule the
-  stock left to it on the wakes the stock gave it. The deployment's own
-  lines for its machines are a set kept with the deployment, applied
-  with fabrig's in one call.
+  `domain/engine/overlays.md`, 1).
+- **fabrig's charters** are its project files under `.temper/charters/`.
+  The development deployment's charters 5 and 2 hold the deployment's
+  own fields, not fabrig's words. A focused test judges the files as
+  `.temper/` does (`../../protocol/temper-dir.md`, 8.1), keeping the
+  brief's floor on both wakes (`room.md`, 4.6). It also checks that the
+  goal charter's design rules reach their wakes.
 - **The brief:** the sections jig's core gathers (jig's
   `domain/engine/briefs.md`, section 1) and the forge's (../forge/README.md, section 2),
   each rendered as one of smith's titled sections, titled by its kind:
@@ -370,7 +362,7 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
   ends, in place of a subscription to it, since the deferral's watch is
   one, and answered only once it has landed. fabrig's implementer's
   "Never keep a question open, or call `wait` with nothing asked, to
-  stay alive" (`temper/docs/charters/fabrig/implementer.md`) stays: it
+  stay alive" (`.temper/charters/implementer.md`) stays: it
   is about the implementer's own questions. The lines are measured on
   charter 5's and charter 2's first wakes, with fabrig's lines over the
   stock, against the brief's floor (`room.md`, 4.3), and no bound or

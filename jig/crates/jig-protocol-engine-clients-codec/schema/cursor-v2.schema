@@ -5,14 +5,14 @@ record Project { value: u32 }
 record Blob { value: bytes 1024 }
 enum Proposer { task: Number, party: Number }
 record Proposal { proposer: Proposer, number: u64 }
-enum InboxObject { question: Number, proposal: Proposal, escalation: Number, person_task, reply: Number, result: Number
+enum InboxObject { question: Number, proposal: Proposal, escalation: Number, person_task, reply: Number, result: Number, words: Number
 }
 record InboxCursor { task: u64, object: InboxObject, at: option u64 }
 enum DocumentCursor { number: Number, inbox: InboxCursor }
 record OwnerKey { value: bytes 1024 }
 record InboxPosition { at: option u64, task: u64, object: InboxObject, key: OwnerKey }
 enum Position { owner: OwnerKey, inbox: InboxPosition }
-enum Group { needs, updates, proposals, escalations, questions, person_tasks, results, replies }
+enum Group { needs, updates, proposals, escalations, questions, person_tasks, results, replies, words }
 record Filter { project: option u32, goal: option u64 }
 record Inbox { group: Group, filter: Filter }
 enum Last { exact: Blob, open: Blob }

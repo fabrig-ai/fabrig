@@ -29,6 +29,7 @@ fn question(number: u64, at: u64) -> tasks::Word {
         at: Wall::from_nanos(at),
         hits: 1,
         eligible: true,
+        passed: None,
     }
 }
 
@@ -51,6 +52,7 @@ fn an_askers_credit_keeps_question_words_while_it_closes() {
         asked: tasks::Party::Task(1),
         line: child.activity,
         offer: None,
+        passed: None,
     }]);
     child.phase = tasks::Phase::Closing(tasks::Closing {
         stage: tasks::Stage::Effects,
@@ -338,7 +340,14 @@ fn a_kept_idle_row_waits_on_dependencies_before_delegates_and_cuts_oldest_first(
 }
 
 fn own_credit(row: &tasks::TaskRecord, number: u64) -> tasks::QuestionCredit {
-    tasks::QuestionCredit { number, answerer: row.requester, asked: row.requester, line: row.activity, offer: None }
+    tasks::QuestionCredit {
+        number,
+        answerer: row.requester,
+        asked: row.requester,
+        line: row.activity,
+        offer: None,
+        passed: None,
+    }
 }
 
 #[test]
@@ -402,6 +411,7 @@ fn asking_and_answering_an_own_question_change_the_task_document_wait() {
                     at: Wall::from_nanos(11),
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         }),

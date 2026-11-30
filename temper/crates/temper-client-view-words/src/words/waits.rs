@@ -70,6 +70,7 @@ impl Words {
         match object {
             c::WaitObject::Entry { kind, number, at } => {
                 let entry = match kind {
+                    c::WaitedFor::Words => b"words".as_slice(),
                     c::WaitedFor::Question => b"question".as_slice(),
                     c::WaitedFor::Proposal => b"proposal",
                     c::WaitedFor::Escalation => b"escalation",

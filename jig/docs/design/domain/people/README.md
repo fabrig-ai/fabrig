@@ -349,9 +349,14 @@ entry naming the task or proposal it is and its project:
 - **questions** from tasks they asked for, conversations included,
   but a question a delegate asks a conversation, which stays with the
   conversation, which answers it or asks its person itself in its own
-  words (../tasks/messages.md, 5); and a question a gathering's
-  delegate asks the gathering they asked for, which comes to them
-  (../tasks/gatherings.md, section 4);
+  words (../tasks/messages.md, 5); and a question passed up to them
+  from a task that reads none, as a gathering's is
+  (../tasks/messages.md, 5);
+- **words** for them: what a person task addressed to them, or to a
+  role they hold, has heard, and words passed up to them from a task
+  that reads none (../tasks/messages.md, 5), each until they mark it
+  read, a `Seen` over that task's words, which takes it from the
+  task's inbox (`acts.md`, 1);
 - **proposals** routed to them, or to a role they hold;
 - **escalations** that reached them: a held task nobody below could
   decide;
@@ -363,7 +368,7 @@ entry naming the task or proposal it is and its project:
 
 - **Derived from the tasks,** not kept apart: an entry is there while its
   proposal is pending, its person task is active, its question is
-  unanswered, or its result unread. The only state of the inbox's own is
+  unanswered, its words held, or its result unread. The only state of the inbox's own is
   each party's read positions, one over results and one per conversation
   over its turns, moved by their `Seen` (`acts.md`, 1), never by a read. Each mark
   durably advances its position to `max(old, through)`. Processing checks

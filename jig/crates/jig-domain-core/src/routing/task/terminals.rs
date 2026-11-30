@@ -57,9 +57,18 @@ pub(crate) fn sent(
     out: &mut Queue<Output>,
 ) {
     let request = reply_to.into_token();
+    let passed = if let Some(passed) = word.passed {
+        Some(crate::MessagePass {
+            addressed: passed.task,
+            reader: crate::admission::messages::reader(core, task, passed),
+            question: word.kind == tasks::MessageKind::Question,
+        })
+    } else {
+        None
+    };
     match core.sent(request, task, &word, env.limits.tasks.inbox_messages, env.limits.tasks.tasks) {
         SentRoute::Call { request, key, message } => {
-            call_decision(core, out, ReplyTo::new(request), key, CallPart::Sent { message, deferred: false });
+            call_decision(core, out, ReplyTo::new(request), key, CallPart::Sent { message, deferred: false, passed });
         }
         SentRoute::Stale => {}
         SentRoute::Person(event) => append_people(core, env, *event, out),
@@ -70,7 +79,13 @@ pub(crate) fn deferred(core: &mut Core, reply_to: ReplyTo, question: u64, out: &
     if let Some(Flight::Call { request, route: crate::RoutedCall::Message(key), .. }) =
         core.land_task(reply_to.into_token())
     {
-        call_decision(core, out, ReplyTo::new(request), key, CallPart::Sent { message: question, deferred: true });
+        call_decision(
+            core,
+            out,
+            ReplyTo::new(request),
+            key,
+            CallPart::Sent { message: question, deferred: true, passed: None },
+        );
     }
 }
 

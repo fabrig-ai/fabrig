@@ -192,6 +192,7 @@ impl<A: crate::Application> Engine<A> {
                         | ReadValue::Ended(_)
                         | ReadValue::Proposal(_)
                         | ReadValue::Escalation(_)
+                        | ReadValue::Words(_)
                         | ReadValue::Question(_)
                         | ReadValue::PersonTask(_)
                         | ReadValue::Result(_)
@@ -232,6 +233,7 @@ impl<A: crate::Application> Engine<A> {
                                     | ReadValue::Me(_)
                                     | ReadValue::Ended(_)
                                     | ReadValue::Proposal(_)
+                                    | ReadValue::Words(_)
                                     | ReadValue::Question(_)
                                     | ReadValue::PersonTask(_)
                                     | ReadValue::Result(_)
@@ -313,6 +315,7 @@ impl<A: crate::Application> Engine<A> {
                 | ReadValue::Me(_)
                 | ReadValue::Turn(_)
                 | ReadValue::Task(_)
+                | ReadValue::Words(_)
                 | ReadValue::Question(_)
                 | ReadValue::PersonTask(_)
                 | ReadValue::Result(_)
@@ -617,7 +620,8 @@ fn offers(value: &ReadValue) -> Option<&List<Offered>> {
 
         ReadValue::PersonTask(v) => Some(&v.acts),
         ReadValue::Result(v) => Some(&v.acts),
-        ReadValue::Ended(_)
+        ReadValue::Words(_)
+        | ReadValue::Ended(_)
         | ReadValue::Tasks(_)
         | ReadValue::Waits(_)
         | ReadValue::Me(_)
@@ -651,7 +655,8 @@ fn ending(value: &ReadValue) -> Option<Ending> {
         ReadValue::Question(v) => v.ending.clone(),
 
         ReadValue::Result(v) => Some(v.ending.clone()),
-        ReadValue::PersonTask(_)
+        ReadValue::Words(_)
+        | ReadValue::PersonTask(_)
         | ReadValue::Ended(_)
         | ReadValue::Proposal(_)
         | ReadValue::Escalation(_)

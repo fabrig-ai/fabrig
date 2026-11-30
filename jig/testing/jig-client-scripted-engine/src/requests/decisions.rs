@@ -63,6 +63,7 @@ pub(super) fn decided(
         | ReadValue::Ended(_)
         | ReadValue::Me(_)
         | ReadValue::Turn(_)
+        | ReadValue::Words(_)
         | ReadValue::Question(_)
         | ReadValue::PersonTask(_)
         | ReadValue::Result(_)

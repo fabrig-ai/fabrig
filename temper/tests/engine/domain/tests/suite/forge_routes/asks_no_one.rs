@@ -212,6 +212,7 @@ fn replies_past_the_batch_are_capped() {
             at: world.env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         });
     }
     row.inbox = inbox.into_boxed_slice();
@@ -287,6 +288,7 @@ fn a_hold_notice_keeps_its_place_before_replies() {
         at: world.env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     });
     row.inbox = inbox.into_boxed_slice();
     row.last_message = header.messages;

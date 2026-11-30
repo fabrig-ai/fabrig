@@ -128,6 +128,7 @@ fn candidate(store: &Store, range: &reads::Range, value: &core::Record) -> Optio
                 reads::Group::Needs
                 | reads::Group::Proposals
                 | reads::Group::Escalations
+                | reads::Group::Words
                 | reads::Group::Questions
                 | reads::Group::PersonTasks,
             ..
@@ -349,6 +350,7 @@ fn index_bounds(range: &reads::Range) -> Option<(root::Key, root::Key)> {
                 reads::Group::Needs
                 | reads::Group::Proposals
                 | reads::Group::Escalations
+                | reads::Group::Words
                 | reads::Group::Questions
                 | reads::Group::PersonTasks,
             ..

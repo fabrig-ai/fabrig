@@ -12,6 +12,7 @@ fn refused_news(number: u64) -> crate::Word {
         at: Wall::EPOCH,
         hits: 1,
         eligible: false,
+        passed: None,
     }
 }
 

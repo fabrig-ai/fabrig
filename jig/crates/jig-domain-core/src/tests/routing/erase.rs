@@ -274,6 +274,7 @@ fn a_reply_lines_update_goes_with_it() {
                     at,
                     hits: 1,
                     eligible: false,
+                    passed: None,
                 },
             }
         } else {
