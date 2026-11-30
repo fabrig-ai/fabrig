@@ -3761,13 +3761,13 @@ impl World {
         let checked = self.checked_quiet.is_some_and(|(last_revision, through, last_held)| {
             last_revision == revision && last_held == held && through.is_none_or(|bound| self.env.now <= bound)
         });
-        // A drained engine's waits belong to its next start. A running root
-        // can park before the fake's answers arrive; wait for the peer too,
-        // unless the checker is already tracking a bound it must observe.
+        // A drained engine's waits belong to its next start. A bounds sweep
+        // also inspects a running root parked on a forge reply: the pending
+        // operation can still hold table entries until that reply arrives.
         let peer_busy = !self.pending.is_empty() || !self.held_write_answers.is_empty();
         if (checked && self.bounds.is_none())
             || self.drained.is_some()
-            || (peer_busy && self.checks.next_bound().is_none())
+            || (peer_busy && self.bounds.is_none() && self.checks.next_bound().is_none())
             || !self.quiet()
         {
             return;
