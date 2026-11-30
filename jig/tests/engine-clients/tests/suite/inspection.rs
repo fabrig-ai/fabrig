@@ -49,7 +49,9 @@ fn pending_exchanges_keep_their_bound_and_leave_on_their_own_answers() {
         Peer::signed_in_with_bounds(&fixtures::settings(), fixtures::FIRST_SIGN_IN, limits, fixtures::http_limits());
     assert_eq!(peer.inspection().tables(), []);
     let first = peer.authenticated_post(b"/jig/v1/read", super::reads::read());
-    let Some(core::Event::Read { reply: a, .. }) = peer.take_core() else { panic!("first read") };
+    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply: a, .. }, .. }) = peer.take_core() else {
+        panic!("first read")
+    };
     let a = a.into_token();
     let name_a = format!("exchange {}", a.raw());
     let inspection = peer.inspection();
@@ -71,7 +73,9 @@ fn pending_exchanges_keep_their_bound_and_leave_on_their_own_answers() {
     }));
     assert_eq!(peer.check_inspection(), Ok(()));
     let second = peer.authenticated_post(b"/jig/v1/read", super::reads::read());
-    let Some(core::Event::Read { reply: b, .. }) = peer.take_core() else { panic!("second read") };
+    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply: b, .. }, .. }) = peer.take_core() else {
+        panic!("second read")
+    };
     let b = b.into_token();
     let name_b = format!("exchange {}", b.raw());
     assert_eq!(

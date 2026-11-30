@@ -24,7 +24,15 @@ const ONCE: usize = 1;
 fn a_wide_route_finishes_within_its_decision_before_a_later_entrance() {
     let mut driver = admission_support::project_maker(9701);
     let session = begin_story(&mut driver);
-    driver.offer(ask(session, FIRST, FIRST_KEY, people::Ask::MakeProject { name: "Tally".into(), policy: 1 }));
+    driver.offer(ask(
+        session,
+        FIRST,
+        FIRST_KEY,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Tally".into(), policy: 1, maker: None },
+        ),
+    ));
     hold_later(&mut driver, session, MADE_PROJECT);
     driver.drain();
 
@@ -191,11 +199,10 @@ fn a_people_route_finishes_its_continuation_within_its_decision() {
         session,
         FIRST,
         FIRST_KEY,
-        people::Ask::MakeService {
-            project: CHAT_PROJECT,
-            name: b"Service".as_slice().into(),
-            role: people::Role::Owner,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(CHAT_PROJECT),
+            jig_domain_contract::ops::Op::MakeService { name: b"Service".as_slice().into(), role: people::Role::Owner },
+        ),
     ));
     hold_later(&mut driver, session, CHAT_PROJECT);
     assert!(story_replies(&driver).is_empty(), "the service answer waits for durability");
@@ -258,7 +265,14 @@ fn a_fleet_route_finishes_its_follow_ups_within_its_decision() {
         session,
         FIRST,
         FIRST_KEY,
-        people::Ask::Say { project: CHAT_PROJECT, task, words: b"before stopping".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(CHAT_PROJECT),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"before stopping".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     ));
     driver.collect();
     driver.fill_to_watermark();
@@ -361,7 +375,15 @@ fn hold_later(driver: &mut World, session: u64, project: u32) {
     driver.collect();
     driver.fill_to_watermark();
     let returned = driver.returned;
-    driver.send_retaining(ask(session, LATER, LATER_KEY, people::Ask::Rename { project, name: "Later".into() }));
+    driver.send_retaining(ask(
+        session,
+        LATER,
+        LATER_KEY,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Rename { name: "Later".into() },
+        ),
+    ));
     assert_eq!(driver.returned, returned + 1, "later keyed entrance waits at the watermark");
     assert_eq!(driver.events.len(), ONCE, "later work is retained");
 }
@@ -469,12 +491,18 @@ fn clear_story(driver: &mut World) {
     driver.released.clear();
 }
 
-fn ask(session: u64, reply: Token, key: [u8; 16], ask: people::Ask) -> root::Event {
-    root::Event::Core(core::Event::People(people::Event::Ask {
+fn ask(session: u64, reply: Token, key: [u8; 16], ask: jig_domain_people::PartyIntent) -> root::Event {
+    root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(reply), sign_in: session, key },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(reply),
-        sign_in: session,
-        key,
-        ask,
-    }))
+    })
 }

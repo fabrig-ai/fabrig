@@ -32,12 +32,19 @@ fn running_work_keeps_its_revision_a_chat_moves_and_an_advance_moves_the_rest() 
     }
     let first = wake_and_run(&mut root, &parked[0], 90, 2, 1, &parked[0].0.run.policy.instructions);
     let _chat = wake_and_run(&mut root, &parked[1], 91, 3, 2, NEW_INSTRUCTIONS);
-    root.send(Event::Party(PartyInput::Ask {
+    root.send(Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(81)),
+                sign_in: root.session(),
+                key: [81; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MoveToNewest { revision: 1 },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(81)),
-        sign_in: root.session(),
-        key: [81; 16],
-        ask: people::Ask::MoveToNewest { revision: 1 },
+        kinds: Box::new([]),
     }));
     root.settle();
     assert_eq!(root.task(first.0.task).expect("owner moved task").settings.task, 2);
@@ -79,12 +86,23 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
     root.settle();
     root.sign_in();
     root.settle();
-    root.send(Event::Party(PartyInput::Ask {
+    root.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = root.chat_ask(1, b"Direct the owner");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(41)),
+                    sign_in: root.session(),
+                    key: [41; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(41)),
-        sign_in: root.session(),
-        key: [41; 16],
-        ask: root.chat_ask(1, b"Direct the owner"),
+        kinds: Box::new([]),
     }));
     root.settle();
     let director = root.last_assignment();
@@ -169,16 +187,31 @@ fn park_tasks(root: &mut Driver) -> Vec<(Assignment, Transcript)> {
         [(41, b"@revision-one".as_slice(), false), (42, b"@revision-two".as_slice(), true)]
     {
         let mut ask = root.chat_ask(1, words);
-        let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat creation") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.get_mut(0)
+        else {
+            panic!("chat creation")
+        };
         batch[0].flags.conversation = conversation;
         // Share the fixture's available spend between the two parked tasks.
         batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-        root.send(Event::Party(PartyInput::Ask {
+        root.send(Event::Party(PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(key)),
+                        sign_in: root.session(),
+                        key: [u8::try_from(key).expect("fixture key"); 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(key)),
-            sign_in: root.session(),
-            key: [u8::try_from(key).expect("fixture key"); 16],
-            ask,
+            kinds: Box::new([]),
         }));
         root.settle();
         let assignment = root.last_assignment();
@@ -201,20 +234,33 @@ fn park_tasks(root: &mut Driver) -> Vec<(Assignment, Transcript)> {
 fn revise_charter(root: &mut Driver) {
     let mut charter = world::charter();
     charter.policy.instructions = NEW_INSTRUCTIONS.into();
-    root.send(Event::Party(PartyInput::ChangeSettings {
-        kinds: Box::default(),
-        reply_to: ReplyTo::new(Token::new(80)),
-        sign_in: root.session(),
-        key: [80; 16],
-        digest: [80; 32],
-        change: Box::new(s::Change {
+    root.send(Event::Party({
+        let change = Box::new(s::Change {
             against: 1,
             items: Box::new([s::Item {
                 setting: s::Setting::Charter(1),
                 edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),
             }]),
             running: s::Running::Stays,
-        }),
+        });
+        PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(80)),
+                    sign_in: root.session(),
+                    key: [80; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [80; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::default(),
+        }
     }));
     root.settle();
     assert!(root.delivered.iter().any(|delivery| matches!(

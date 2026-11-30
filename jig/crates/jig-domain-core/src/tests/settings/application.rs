@@ -129,12 +129,21 @@ fn change_key(
 ) -> Box<[Request]> {
     let previous = core.current.newest();
     let mut events = Queue::uncapped();
-    let event = Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(91)),
-        sign_in: 10,
-        key,
-        digest: [u8::try_from(previous).unwrap(); 32],
-        change: Box::new(s::Change { against: previous, items, running: s::Running::Stays }),
+    let event = {
+        let change = Box::new(s::Change { against: previous, items, running: s::Running::Stays });
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 10, key },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [u8::try_from(previous).unwrap(); 32],
+                    projects: crate::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     };
     let mut script = answers.into_iter();
     let mut output = List::with_capacity(256);
@@ -214,7 +223,7 @@ fn application_writes(output: &[Request]) -> u32 {
     count
 }
 fn assert_refused(core: &Core, output: &[Request], why: people::Refusal) {
-    assert_eq!(outcome(output), people::Outcome::Refused(why));
+    assert_eq!(outcome(output), people::Outcome::refused(why));
     assert_eq!(core.current.newest(), 1);
     assert!(core.current.applications.is_empty());
     assert!(kept(output).is_empty());
@@ -327,7 +336,7 @@ fn application_charter_reference_prevents_removing_the_offered_charter() {
     );
     assert_eq!(
         outcome(&refused),
-        people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Settings { setting: setting(1), fault: s::Fault::Reference, detail: None }
         })
@@ -389,7 +398,7 @@ fn application_removed_states_hold_their_slots() {
     let refused = change(&mut core, &limits, Box::new([set(3)]), Box::default());
     assert_eq!(
         outcome(&refused),
-        people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Settings { setting: setting(3), fault: s::Fault::Count, detail: None },
         })
@@ -424,7 +433,7 @@ fn application_removal_and_reset_of_new_numbers_take_slots() {
         let refused = change(&mut core, &limits, Box::new([item(3, edit)]), Box::default());
         assert_eq!(
             outcome(&refused),
-            people::Outcome::Refused(people::Refusal::NotWellFormed {
+            people::Outcome::refused(people::Refusal::NotWellFormed {
                 at: 0,
                 why: people::Malformed::Settings { setting: setting(3), fault: s::Fault::Count, detail: None },
             })

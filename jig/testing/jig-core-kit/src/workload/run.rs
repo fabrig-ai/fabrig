@@ -4,6 +4,7 @@ use crate::{
     bounds, fixtures, open, people,
     world::{Setup, World},
 };
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as requests;
 use jig_domain_tasks as tasks;
@@ -69,6 +70,7 @@ struct Driver {
 /// result on its next run, just as it receives any delegate's result.
 /// Funds-edge tasks keep `Ends`: a funds refusal or hold is not silently
 /// accepted as completion (jig/docs/design/domain/authority-budgets.md, 1).
+#[expect(clippy::too_many_lines, reason = "the fixture preserves the complete deterministic workload")]
 pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<FaultLedger, String> {
     let workload = Workload::draw(streams);
     let (mut configuration, mut limits) = fixture(streams.seed_of(Stream::Scheduling, "core"));
@@ -84,7 +86,10 @@ pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<Fault
         seed: streams.seed(),
         configuration: Some(configuration),
         limits,
-        initial: Some(requests::Ask::MarkSeen { seen: requests::Seen::Results { through: 0 } }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: requests::Seen::Results { through: 0 } },
+        )),
         require_assignment: false,
         ..Setup::default()
     });
@@ -293,7 +298,7 @@ impl Driver {
         }
     }
 
-    fn ask(&mut self, world: &mut World, party: Party, ask: requests::Ask) -> Result<u8, String> {
+    fn ask(&mut self, world: &mut World, party: Party, ask: jig_domain_people::PartyIntent) -> Result<u8, String> {
         let key = self.key;
         self.key = self.key.checked_add(1).ok_or_else(|| "workload exhausted request keys".to_string())?;
         world.enqueue(fixtures::party_ask(8200, self.sign_ins[party.index()], key, ask));
@@ -382,18 +387,12 @@ impl Driver {
             }
             if !current.unrecorded.is_empty() {
                 self.completion += 1;
-                world.enqueue(root::Event::Core(core::Event::NamedAction {
-                    to: ReplyTo::new(Token::new(20_000 + u64::from(self.completion))),
-                    key: core::CallKey {
-                        task: number,
-                        attempt: current.attempt,
-                        completion: self.completion,
-                        position: 0,
-                    },
-                    action: core::NamedAction::MarkRead {
-                        messages: current.unrecorded.iter().map(|word| word.number).collect(),
-                    },
-                }));
+                world.enqueue(world.run_act(
+                    core::CallKey { task: number, attempt: current.attempt, completion: self.completion, position: 0 },
+                    ReplyTo::new(Token::new(20_000 + u64::from(self.completion))),
+                    ops::Op::MarkRead { messages: current.unrecorded.iter().map(|word| word.number).collect() },
+                    None,
+                ));
                 return Ok(true);
             }
         }
@@ -433,11 +432,12 @@ impl Driver {
             member.authority.delegation.tasks = self.descendants(index);
             member.authority.delegation.depth = 2_u32.saturating_sub(parent_row.depth + 1);
             let completion = u32::try_from(index + 1).expect("bounded workload");
-            world.enqueue(root::Event::Core(core::Event::Delegate {
-                to: ReplyTo::new(Token::new(9000 + u64::from(completion))),
-                key: core::CallKey { task: parent_number, attempt: parent_row.attempt, completion, position: 0 },
-                batch: Box::new([member]),
-            }));
+            world.enqueue(world.run_act(
+                core::CallKey { task: parent_number, attempt: parent_row.attempt, completion, position: 0 },
+                ReplyTo::new(Token::new(9000 + u64::from(completion))),
+                ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+                None,
+            ));
             self.progress[index].submitted = true;
             return Ok(true);
         }
@@ -466,7 +466,9 @@ impl Driver {
             requests::TaskExecutor::Agent { charter: 1 },
             jig_test_profile::fixtures::Goal { budget: task.budget, deadline: Some(deadline), priority: 1 },
         );
-        if let requests::Ask::Create { batch, .. } = &mut request {
+        if let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            request.ops.get_mut(0)
+        {
             if self
                 .funds
                 .iter()
@@ -551,12 +553,14 @@ impl Driver {
             self.ask(
                 world,
                 task.party,
-                requests::Ask::Cancel {
-                    project: 1,
-                    task: number,
-                    reason: b"deadline ended work".as_slice().into(),
-                    grace: None,
-                },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Cancel {
+                        task: number,
+                        reason: b"deadline ended work".as_slice().into(),
+                        grace: None,
+                    },
+                ),
             )?;
             return Ok(true);
         }
@@ -571,12 +575,14 @@ impl Driver {
                 self.ask(
                     world,
                     task.party,
-                    requests::Ask::AnswerPerson {
-                        project: 1,
-                        task: number,
-                        revision: current.revisions.person,
-                        result: requests::PersonResult::Report { words: b"answer".as_slice().into() },
-                    },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::AnswerPerson {
+                            task: number,
+                            revision: current.revisions.person,
+                            result: requests::PersonResult::Report { words: b"answer".as_slice().into() },
+                        },
+                    ),
                 )?;
                 return Ok(true);
             }
@@ -599,6 +605,7 @@ impl Driver {
         self.answer_children(world, index)
     }
 
+    #[expect(clippy::too_many_lines, reason = "each scripted party action keeps its explicit scope and operation")]
     fn run_step(&mut self, world: &mut World, index: usize, number: u64) -> Result<bool, String> {
         if self.question_step(world, index, number) {
             return Ok(true);
@@ -623,7 +630,14 @@ impl Driver {
             self.ask(
                 world,
                 task.party,
-                requests::Ask::Say { project: 1, task: number, words: b"continue work".as_slice().into() },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Message {
+                        task: number,
+                        words: b"continue work".as_slice().into(),
+                        kind: jig_domain_contract::ops::MessageKind::Words,
+                    },
+                ),
             )?;
             return Ok(true);
         }
@@ -682,7 +696,14 @@ impl Driver {
             self.ask(
                 world,
                 task.party,
-                requests::Ask::Say { project: 1, task: number, words: b"workload words".as_slice().into() },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Message {
+                        task: number,
+                        words: b"workload words".as_slice().into(),
+                        kind: jig_domain_contract::ops::MessageKind::Words,
+                    },
+                ),
             )?;
             self.progress[index].words = true;
             return Ok(true);
@@ -728,12 +749,14 @@ impl Driver {
                 self.ask(
                     world,
                     self.workload.tasks[index].party,
-                    requests::Ask::Cancel {
-                        project: 1,
-                        task: number,
-                        reason: b"retire waiting tree".as_slice().into(),
-                        grace: None,
-                    },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Cancel {
+                            task: number,
+                            reason: b"retire waiting tree".as_slice().into(),
+                            grace: None,
+                        },
+                    ),
                 )?;
                 return Ok(());
             }

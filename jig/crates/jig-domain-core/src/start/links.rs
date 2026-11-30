@@ -362,7 +362,6 @@ impl Core {
                 people::Outcome::Restored { .. }
                 | people::Outcome::MarkedSeen { seen: people::Seen::Results { .. } }
                 | people::Outcome::Compound { .. }
-                | people::Outcome::CompoundRefused { .. }
                 | people::Outcome::Again(_)
                 | people::Outcome::SignedOut
                 | people::Outcome::NoteEdited { .. }

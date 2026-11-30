@@ -25,7 +25,10 @@ fn moving_chat() -> (Test, Vec<Request>) {
     let request = route(&test.request(
         FIRST_SIGN_IN,
         MARK_CONVERSATION,
-        Ask::MarkSeen { seen: Seen::Conversation { task: 9, through: 3 } },
+        PartyIntent::one(
+            ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: Seen::Conversation { task: 9, through: 3 } },
+        ),
     ));
     test.send(Event::ConversationSeen { request, project: 1, last_reply: 3 });
     let moved = test.send(Event::MoveChat { task: 9, project: 1, from: 1, to: 2 });

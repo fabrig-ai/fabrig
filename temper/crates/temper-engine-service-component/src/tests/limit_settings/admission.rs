@@ -37,20 +37,49 @@ pub(in crate::tests) fn temper(values: Box<[s::Override]>) -> s::Item {
 }
 pub(in crate::tests) fn party(items: Box<[s::Item]>, propose: bool, against: u32) -> root::Event {
     let event = if propose {
-        core::Event::ProposeSettings {
-            reply_to: ReplyTo::new(REPLY),
-            sign_in: 1,
-            key: [u8::try_from(against).unwrap(); 16],
-            digest: [u8::try_from(against).unwrap(); 32],
-            change: Box::new(s::Proposed { against, items, reason: b"room for work".as_slice().into() }),
+        {
+            let change = Box::new(s::Proposed { against, items, reason: b"room for work".as_slice().into() });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(REPLY),
+                        sign_in: 1,
+                        key: [u8::try_from(against).unwrap(); 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::Propose {
+                        proposed: jig_domain_contract::ops::Proposed::Settings {
+                            against: change.against,
+                            digest: [u8::try_from(against).unwrap(); 32],
+                        },
+                        reason: change.reason.clone(),
+                        as_holder: false,
+                    },
+                )),
+                carrying: Some(core::Carrying::Proposed(change)),
+                models: Box::new([]),
+            }
         }
     } else {
-        core::Event::ChangeSettings {
-            reply_to: ReplyTo::new(REPLY),
-            sign_in: 1,
-            key: [u8::try_from(against).unwrap(); 16],
-            digest: [u8::try_from(against).unwrap(); 32],
-            change: Box::new(s::Change { against, items, running: s::Running::Stays }),
+        {
+            let change = Box::new(s::Change { against, items, running: s::Running::Stays });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(REPLY),
+                        sign_in: 1,
+                        key: [u8::try_from(against).unwrap(); 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [u8::try_from(against).unwrap(); 32],
+                        projects: core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(core::Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         }
     };
     root::Event::Party(crate::clients::translation::to_root(event).unwrap())
@@ -189,18 +218,20 @@ fn non_limit_requests_bypass_resolution_and_limit_items_replace_the_whole_list()
     state.held = true;
     let event = party(Box::new([s::Item { setting: s::Setting::Rules, edit: s::Edit::Reset }]), false, 1);
     admission::party(Some(&state), event).unwrap();
-    let acceptance = root::Event::Party(root::PartyInput::Ask {
-        reply_to: ReplyTo::new(REPLY),
-        sign_in: 1,
-        key: [1; 16],
+    let acceptance = root::Event::Party(root::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [1; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(0),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(1),
+                proposal: 1,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::DecideProposal {
-            project: 0,
-            proposer: people::Proposer::Party(1),
-            proposal: 1,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        kinds: Box::new([]),
     });
     assert!(admission::party(Some(&state), acceptance).is_ok(), "proposal acceptance has no second check");
 }

@@ -38,14 +38,29 @@ fn root() -> Driver {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_plan_question_and_its_answer_are_sent_and_delivered_once_in_order() {
     let mut root = root();
-    root.send(engine::Event::Party(engine::PartyInput::Ask {
+    root.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = root.chat_ask(1, b"@director");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(401)),
+                    sign_in: root.session(),
+                    key: [40; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(401)),
-        sign_in: root.session(),
-        key: [40; 16],
-        ask: root.chat_ask(1, b"@director"),
+        kinds: Box::new([]),
     }));
     root.settle();
     let director = root.last_assignment();
@@ -93,12 +108,23 @@ fn a_plan_question_and_its_answer_are_sent_and_delivered_once_in_order() {
     )), "the question call is acknowledged by number");
 
     // Answer through the person's task inbox, just as the director's person does.
-    root.send(engine::Event::Party(engine::PartyInput::Ask {
+    root.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(951)),
+                sign_in: root.session(),
+                key: [41; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: director.task,
+                words: ANSWER.into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question },
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(951)),
-        sign_in: root.session(),
-        key: [41; 16],
-        ask: people::Ask::AnswerQuestion { project: 1, task: director.task, question, words: ANSWER.into() },
+        kinds: Box::new([]),
     }));
     root.settle();
     assert_eq!(

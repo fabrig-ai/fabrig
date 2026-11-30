@@ -456,9 +456,22 @@ fn branch_mine_with_landing_goal_is_refused() {
 #[test]
 fn branch_mine_without_a_goal_branch_is_refused() {
     let mut world = goal_branch::adopted_world();
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("create") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let chat = assigned_chat(&mut world, 93, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        93,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     refused(
         &mut world,
         &chat,

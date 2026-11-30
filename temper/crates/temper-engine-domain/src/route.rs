@@ -40,9 +40,7 @@ mod tools;
 pub(crate) mod trials;
 pub(crate) mod ways;
 pub(crate) mod work;
-use crate::boundary::{
-    Call, EscalationChoice, Event, ForgeWorkspace, MessageForm, ProposalChoice, ProposedAction, Request, Tool, Work,
-};
+use crate::boundary::{Call, Event, ForgeWorkspace, MessageForm, ProposedAction, Request, Tool, Work};
 use crate::domain::{
     Domain, close, emit, forge_release_ending, internal, journal_outputs, now, route, save, step_released,
 };
@@ -54,8 +52,9 @@ use crate::translate::{
 };
 use crate::{CallAnswer, CallKey, Decision, Delivery, Family, Key, Record, Write, loads};
 use alloc::boxed::Box;
-pub use forge_route::adopt_repository_ask;
+pub use forge_route::adopt_repository_part;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops::{Act, Actor, MessageKind, Op};
 use jig_domain_core as core;
 use jig_domain_core::engine::{In, Out, Peer, store};
 use jig_domain_core::{Delegate, ProcedureStep, StepEnd};
@@ -212,48 +211,8 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         Event::Party(crate::PartyInput::Whose { reply_to, sign_in }) => {
             domain.work.push(Work::People(people::Event::Whose { reply_to, sign_in }));
         }
-        Event::Party(crate::PartyInput::ProposeSettings { reply_to, sign_in, key, digest, change, kinds }) => {
-            domain.kinds = kinds;
-            match room_refusal(domain, &change.items) {
-                Some(why) => {
-                    let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
-                        to: reply_to,
-                        reply: people::Reply::Refused(why),
-                    }));
-                    assert!(now(domain, request), "settings refusal door reserved");
-                }
-                None => domain.work.push(Work::Core(core::Event::ProposeSettings {
-                    reply_to,
-                    sign_in,
-                    key,
-                    digest,
-                    change,
-                })),
-            }
-        }
-        Event::Party(crate::PartyInput::ChangeModel { reply_to, sign_in, key, digest, act }) => {
-            domain.work.push(Work::Core(core::Event::ChangeModel { reply_to, sign_in, key, digest, act }));
-        }
-        Event::Party(crate::PartyInput::ChangeSettings { reply_to, sign_in, key, digest, change, kinds }) => {
-            domain.kinds = kinds;
-            match room_refusal(domain, &change.items) {
-                Some(why) => {
-                    let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
-                        to: reply_to,
-                        reply: people::Reply::Refused(why),
-                    }));
-                    assert!(now(domain, request), "settings refusal door reserved");
-                }
-                None => {
-                    domain.work.push(Work::Core(core::Event::ChangeSettings {
-                        reply_to,
-                        sign_in,
-                        key,
-                        digest,
-                        change,
-                    }));
-                }
-            }
+        Event::Party(crate::PartyInput::Act { act, carrying, models, kinds }) => {
+            party_act(domain, act, carrying, models, kinds);
         }
         Event::Party(crate::PartyInput::SignOut { reply_to, sign_in }) => {
             domain.work.push(Work::People(people::Event::SignOut { reply_to, sign_in }));
@@ -265,22 +224,14 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             let admission = applications::Admission { reply_to, sign_in, key, digest, scope, carried };
             applications::start(domain, admission, request);
         }
-        Event::Party(crate::PartyInput::Ask { reply_to, sign_in, key, mut ask, models }) => {
-            if let people::Ask::Say { task, .. } = &mut ask
-                && let Some(producer) = party_words_producer(domain, *task)
-            {
-                *task = producer;
-            }
-            domain.work.push(Work::People(people::Event::Ask { reply_to, sign_in, key, ask, models }));
-        }
-        Event::Party(crate::PartyInput::Key { reply_to, sign_in, key, ask, carried }) => {
-            domain.work.push(Work::Core(core::Event::Key { reply_to, sign_in, key, ask, carried }));
-        }
         Event::Party(crate::PartyInput::ForgeRead { reply, sign_in, scope, query }) => {
             domain.work.push(Work::ForgeRead { reply, sign_in, scope, query });
         }
         Event::Party(crate::PartyInput::Read { reply_to, sign_in, read }) => {
-            domain.work.push(Work::Core(core::Event::Read { reply: reply_to, sign_in, read: *read }));
+            domain.work.push(Work::Core(core::Event::Read {
+                reader: core::reads::Reader::Party { reply: reply_to, sign_in },
+                read: *read,
+            }));
         }
         Event::Party(crate::PartyInput::Watch { watcher, sign_in, subject, window }) => {
             domain.work.push(Work::Core(core::Event::Watch { watcher, sign_in, subject, window }));
@@ -640,6 +591,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, input);
                 route_engine_requests(domain, env, decision, routed);
             }
+            Work::JigCall { channel, call, from } => host_route::jig_call(domain, env, decision, channel, call, from),
             Work::WorkerAsk { asking, decoded } => worker_asks::arrival(domain, env, decision, asking, decoded),
             Work::Decoded { to, body } => host_route::decoded_note(domain, env, decision, to, body),
             Work::ForgeRead { reply, sign_in, scope, query } => {
@@ -802,7 +754,13 @@ pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo,
         host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body });
         return;
     }
-    domain.work.push(Work::Core(core::Event::Delegate { to, key, batch }));
+    run_act(domain, to, key, Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(batch) }, None);
+}
+
+fn run_act(domain: &mut Domain, to: ReplyTo, key: CallKey, op: Op, carrying: Option<core::Carrying>) {
+    if let Some(event) = domain.engine.core().run_act(key, to, op, carrying) {
+        domain.work.push(Work::Core(event));
+    }
 }
 
 pub(crate) fn discard_after_stop(domain: &mut Domain, event: Event) {
@@ -951,6 +909,43 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
 
 /// Only charter values set at an entrance are checked; resets and stored
 /// proposal acceptances retain their admitted values (temper/docs/design/domain/agent/tools.md).
+fn party_act(
+    domain: &mut Domain,
+    mut act: Box<Act>,
+    carrying: Option<core::Carrying>,
+    models: Box<[Box<[u8]>]>,
+    kinds: Box<[crate::KindValue]>,
+) {
+    let refusal = match &carrying {
+        Some(core::Carrying::Settings(change)) => {
+            domain.kinds = kinds;
+            room_refusal(domain, &change.items)
+        }
+        Some(core::Carrying::Proposed(change)) => {
+            domain.kinds = kinds;
+            room_refusal(domain, &change.items)
+        }
+        Some(core::Carrying::Key(_) | core::Carrying::Model(_) | core::Carrying::Application { .. }) | None => None,
+    };
+    if let Some(why) = refusal {
+        let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
+        let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
+            to: reply,
+            reply: people::Reply::Refused(why),
+        }));
+        assert!(now(domain, request), "settings refusal door reserved");
+        return;
+    }
+    // Only a standalone message was redirected; a question answer or compound keeps its task.
+    if !act.compound
+        && let Some(Op::Message { task, kind: MessageKind::Words, .. }) = act.ops.get_mut(0)
+        && let Some(producer) = party_words_producer(domain, *task)
+    {
+        *task = producer;
+    }
+    domain.work.push(Work::Core(core::Event::Act { act, carrying, models }));
+}
+
 pub(crate) fn room_refusal(domain: &Domain, items: &[core::settings::Item]) -> Option<people::Refusal> {
     use core::settings::{Edit, Setting};
     let current = &domain.engine.core().current;

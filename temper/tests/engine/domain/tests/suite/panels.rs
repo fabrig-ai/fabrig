@@ -705,7 +705,7 @@ fn a_party_without_a_role_is_refused_at_admission() {
             driver.delivered,
             [root::Delivery::WebReply {
                 to: ReplyTo::new(Token::new(u64::from(key))),
-                reply: jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Refused(
+                reply: jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::refused(
                     jig_domain_people::Refusal::Role { held: None },
                 )),
             }]

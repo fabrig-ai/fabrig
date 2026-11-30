@@ -765,17 +765,30 @@ fn reviewer_read_backoff_ends_when_the_reviewer_is_cancelled() {
     world.advance_ticks(8);
     assert_eq!(world.busy_calls, 1);
     assert_eq!(world.answers.len(), before);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(30_000)),
-        sign_in: world.signed_in.expect("owner signed in"),
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: reviewer.task,
+                    reason: b"stop review".as_slice().into(),
+                    grace: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(30_000)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [30; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        key: [30; 16],
-        ask: people::Ask::Cancel {
-            project: 1,
-            task: reviewer.task,
-            reason: b"stop review".as_slice().into(),
-            grace: None,
-        },
+        kinds: Box::new([]),
     }));
     for event in held {
         world.send(event);
@@ -1180,9 +1193,22 @@ fn a_failed_review_repair_names_its_task_account_and_release() {
     };
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(hello);
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(200) };
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let engine::CallAnswer::Delegated(made) =
         super::change_tool::change(&mut world, &chat, 93, None, b"Keep both lines")
     else {
@@ -1496,12 +1522,26 @@ fn release_held(world: &mut World, task: u64, judgement: bool) {
     let revision = live_task(world, task).revisions.hold;
     let mut key = [95; 16];
     key[15] = u8::try_from(revision).expect("small hold revision");
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950 + revision)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950 + revision)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key,
-        ask: people::Ask::Release { project: 1, task, revision, again: None },
+        kinds: Box::new([]),
     }));
     // Inspect the decision before either row is durable or any forge read answers.
     let writes = world
@@ -1672,12 +1712,30 @@ fn a_released_change_counts_its_review_tries_anew() {
 }
 
 fn cancel_and_assert_panel_ended(world: &mut World, task: u64) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task,
+                    reason: b"cancel held change".as_slice().into(),
+                    grace: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(951)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(951)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [96; 16],
-        ask: people::Ask::Cancel { project: 1, task, reason: b"cancel held change".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..MAX_TICKS {
         world.tick();

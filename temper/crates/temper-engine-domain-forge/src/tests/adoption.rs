@@ -71,7 +71,7 @@ fn writer_readoption_needs_collaborator_access_and_retries_as_admin() {
             fixtures::workflows_absent(&mut d);
         }
         let outcome = if permission == api::Permission::Write {
-            people::Outcome::Refused(people::Refusal::Unknown)
+            people::Outcome::refused(people::Refusal::Unknown)
         } else {
             people::Outcome::Adopted { project: writer.project }
         };
@@ -257,7 +257,7 @@ fn context_projects_are_bounded_including_the_first_context_and_readoption_is_fr
             &mut d,
             Event::ApplicationAnswered {
                 request: Token::new(41),
-                outcome: people::Outcome::Refused(people::Refusal::Unknown),
+                outcome: people::Outcome::refused(people::Refusal::Unknown),
             },
         );
         assert_eq!(
@@ -534,7 +534,7 @@ fn a_core_refusal_is_kept_as_jigs_refusal() {
         &mut d,
         Event::ApplicationAnswered {
             request: Token::new(4),
-            outcome: people::Outcome::Refused(people::Refusal::Unknown),
+            outcome: people::Outcome::refused(people::Refusal::Unknown),
         },
     );
     assert!(requests.contains(&Request::ApplicationDone { request: Token::new(4), token: Token::new(9) }));
@@ -559,7 +559,7 @@ fn a_full_outcome_table_drops_the_oldest_answer_for_the_application() {
         );
         outputs(
             &mut d,
-            Event::ApplicationAnswered { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) },
+            Event::ApplicationAnswered { request, outcome: people::Outcome::refused(people::Refusal::Unknown) },
         );
     }
     let requests = outputs(
@@ -580,7 +580,7 @@ fn a_full_outcome_table_drops_the_oldest_answer_for_the_application() {
         &mut d,
         Event::ApplicationAnswered {
             request: Token::new(99),
-            outcome: people::Outcome::Refused(people::Refusal::Unknown),
+            outcome: people::Outcome::refused(people::Refusal::Unknown),
         },
     );
     assert!(requests.contains(&Request::ApplicationDone { request: Token::new(99), token: Token::new(99) }));
@@ -757,7 +757,7 @@ fn each_admission_conflict_keeps_its_own_reason() {
         );
         let requests = outputs(
             &mut d,
-            Event::ApplicationAnswered { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) },
+            Event::ApplicationAnswered { request, outcome: people::Outcome::refused(people::Refusal::Unknown) },
         );
         let outcome = ApplicationOutcome::ForgeRefused(why);
         assert_eq!(d.application_outcome(request), Some(&outcome));
@@ -844,7 +844,7 @@ fn thirty_two_adoptions_are_answered_during_retention() {
     step(
         &mut d,
         &env,
-        Event::ApplicationAnswered { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) },
+        Event::ApplicationAnswered { request, outcome: people::Outcome::refused(people::Refusal::Unknown) },
         &mut out,
     );
     assert_eq!(d.application_outcome(request), Some(&ApplicationOutcome::CoreRefused(people::Refusal::Unknown)));
@@ -1024,7 +1024,7 @@ fn first_context_only_and_erased_adoptions_still_refuse_an_unowned_prefix() {
         assert!(out.contains(&Request::Adopted { reply_to: request, result: Err(api::Error::Refused) }));
         outputs(
             &mut d,
-            Event::ApplicationAnswered { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) },
+            Event::ApplicationAnswered { request, outcome: people::Outcome::refused(people::Refusal::Unknown) },
         );
         assert_eq!(
             d.application_outcome(request),

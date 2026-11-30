@@ -2,6 +2,7 @@
 use super::fixtures;
 use crate::tasks_v13::Record;
 use crate::{codec, core_v6 as core, people_v17 as people, tasks_v13 as tasks};
+use jig_domain_contract::ops::{Amending, Batch, Op};
 use jig_domain_core_vocabulary as c;
 use jig_domain_people as p;
 use jig_domain_tasks as t;
@@ -255,10 +256,10 @@ struct PeopleRow {
 }
 
 // Read the holder back from a complete stored answer, rather than manufacturing pieces in the test.
-fn people_ask(ask: &p::Ask, limits: &people::Limits) -> people::Ask {
-    let row = fixtures::people_outcomes::answered(p::Outcome::Refused(p::Refusal::Unknown));
+fn people_ask(ask: &p::PartyIntent, limits: &people::Limits) -> people::Ask {
+    let row = fixtures::people_outcomes::answered(p::Outcome::refused(p::Refusal::Unknown));
     let p::Stored::Answer { key, models, outcome, at, .. } = row else { panic!("answer fixture") };
-    let row = p::Stored::Answer { key, models, outcome, at, ask: Box::new(ask.clone()) };
+    let row = p::Stored::Answer { key, models, outcome, at, intent: Box::new(ask.clone()) };
     let bytes = codec::people::encode(&row, limits, &[]).unwrap();
     let people::Value::Answer(value) = people::Row::decode(limits, &mut Reader::new(&bytes)).unwrap().value else {
         panic!("answer fixture")
@@ -268,9 +269,13 @@ fn people_ask(ask: &p::Ask, limits: &people::Limits) -> people::Ask {
 
 fn member_rows(limits: &people::Limits) -> [PeopleRow; 10] {
     let member = fixtures::holds::member();
-    let people::Ask::Create(value) =
-        people_ask(&p::Ask::Create { project: 1, batch: Box::new([member.clone()]) }, limits)
-    else {
+    let people::Ask::Create(value) = people_ask(
+        &jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Create { batch: Batch::People(Box::new([member.clone()])) },
+        ),
+        limits,
+    ) else {
         panic!("create fixture")
     };
     let encoded = value.batch.into_boxed().into_iter().next().unwrap();
@@ -336,7 +341,14 @@ fn member_rows(limits: &people::Limits) -> [PeopleRow; 10] {
 fn amendment_rows(limits: &people::Limits) -> [PeopleRow; 3] {
     let amendment = fixtures::people_amendment();
     let people::Ask::Amend(value) = people_ask(
-        &p::Ask::Amend { project: 1, task: 2, revision: 3, amendment: amendment.clone(), release: Some(4) },
+        &jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::Amend {
+                task: 2,
+                revision: 3,
+                change: Amending::People { amendment: Box::new(amendment.clone()), release: Some(4) },
+            },
+        ),
         limits,
     ) else {
         panic!("amend fixture")
@@ -367,27 +379,27 @@ fn note_rows(limits: &people::Limits) -> [PeopleRow; 3] {
     let note = fixtures::holds::edit_note();
     let people::Ask::EditNote(note_bytes) = people_ask(&note, limits) else { panic!("note fixture") };
     let people::NoteChange::Correct(note_bytes) = note_bytes.change else { panic!("correction fixture") };
-    let p::Ask::EditNote { change, .. } = note else { panic!("note fixture") };
-    let p::NoteChange::Correct { references, .. } = *change else { panic!("correction fixture") };
+    let Some(Op::EditNote { change, .. }) = note.single() else { panic!("note fixture") };
+    let p::NoteChange::Correct { references, .. } = change.as_ref() else { panic!("correction fixture") };
     let adoption = fixtures::holds::adopt();
     let people::Ask::Adopt(adoption_bytes) = people_ask(&adoption, limits) else { panic!("adoption fixture") };
     let adoption_bytes = adoption_bytes.adoption;
-    let p::Ask::Adopt { adoption, .. } = adoption else { panic!("adoption fixture") };
+    let Some(Op::Adopt { adoption, .. }) = adoption.single() else { panic!("adoption fixture") };
     [
         PeopleRow {
             path: "NoteChangeCorrect.references",
             bytes: note_bytes.references,
-            expected: PeopleItems::Numbers(references),
+            expected: PeopleItems::Numbers(references.clone()),
         },
         PeopleRow {
             path: "ResourceName.path",
             bytes: adoption_bytes.resource.path,
-            expected: PeopleItems::Segments(adoption.resource.path),
+            expected: PeopleItems::Segments(adoption.resource.path.clone()),
         },
         PeopleRow {
             path: "Adoption.options",
             bytes: adoption_bytes.options,
-            expected: PeopleItems::Segments(adoption.options),
+            expected: PeopleItems::Segments(adoption.options.clone()),
         },
     ]
 }
@@ -408,21 +420,26 @@ fn policy_rows(limits: &people::Limits) -> [PeopleRow; 4] {
     };
     let [requirements, projections, permissions] = [
         (
-            p::Ask::ChangePolicy {
-                project: 1,
-                change: p::PolicyChange::Requirements { requirements: policy.requirements.clone() },
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(1),
+                Op::ChangePolicy {
+                    change: p::PolicyChange::Requirements { requirements: policy.requirements.clone() },
+                },
+            ),
             PeopleItems::Requirements(policy.requirements),
         ),
         (
-            p::Ask::ChangePolicy { project: 1, change: p::PolicyChange::Projections { grants: grants.clone() } },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(1),
+                Op::ChangePolicy { change: p::PolicyChange::Projections { grants: grants.clone() } },
+            ),
             PeopleItems::Grants(grants),
         ),
         (
-            p::Ask::ChangePolicy {
-                project: 1,
-                change: p::PolicyChange::Permissions { mappings: policy.permissions.clone() },
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(1),
+                Op::ChangePolicy { change: p::PolicyChange::Permissions { mappings: policy.permissions.clone() } },
+            ),
             PeopleItems::Permissions(policy.permissions),
         ),
     ]
@@ -530,7 +547,10 @@ fn tasks_piece_words_read_their_fixtures_whole() {
 fn spend_answer(change: p::PolicyChange) -> p::Stored {
     p::Stored::Answer {
         key: p::RequestKey { person: 2, key: [7; 16] },
-        ask: Box::new(p::Ask::ChangePolicy { project: 1, change }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_people::ApplicationScope::Project(1),
+            Op::ChangePolicy { change },
+        )),
         models: Box::new([]),
         outcome: p::Outcome::PolicyChanged { project: 1 },
         at: skein_lib::Wall::from_nanos(19),

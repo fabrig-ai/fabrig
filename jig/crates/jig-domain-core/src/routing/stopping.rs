@@ -1,9 +1,7 @@
 //! Admission while the engine drains (domain/engine/restart.md, 5).
 use crate::host_work::HostWork;
-use crate::vocabulary::connector_ask;
 use crate::{CallHolder, CallKey, Core, Event, Held, Limits, Now, Request, effects::projections, routing};
 use alloc::boxed::Box;
-use jig_domain_contract as contract;
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -127,11 +125,11 @@ fn party(to: ReplyTo) -> Queue<Request> {
 fn watch(watcher: Token) -> Queue<Request> {
     answer(Some(Request::Held(Box::new(Held::WatchEnded { watcher, why: views::End::Stopping }))))
 }
-fn call(to: ReplyTo) -> Queue<Request> {
+pub(super) fn call(to: ReplyTo) -> Queue<Request> {
     answer(Some(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to })))))
 }
 
-fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Request> {
+pub(super) fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Request> {
     if core.pending_calls.get(&key) == Some(&CallHolder::Application) {
         core.release_pending_call(key);
     }
@@ -143,27 +141,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         return Ok(event);
     }
     match event {
-        Event::ChangeModel { reply_to, .. }
-        | Event::ChangeSettings { reply_to, .. }
-        | Event::ProposeSettings { reply_to, .. }
-        | Event::SignIn { reply_to, .. } => Err(party(reply_to)),
-        Event::Act { reply_to, connector, key, carried, .. } => Err(super::party::deployment_acts::answer(
-            Some(reply_to),
-            people::ActKey { connector, key },
-            carried,
-            people::Outcome::Again(people::Again::NotReady),
-        )),
-        Event::Key { reply_to, carried, .. } => {
-            Err(routing::application_routes::first(Some(carried.number), party(reply_to)))
-        }
-        Event::Application { reply_to, connector, owner, carried, .. } => {
-            let unused = routing::application_routes::number(carried);
-            let mut out = routing::application_routes::first(unused, party(reply_to));
-            if core.connectors.contains(&connector) {
-                out.push(connector_ask(connector, contract::Ask::Requests(contract::requests::Ask::Drop { owner })));
-            }
-            Err(out)
-        }
+        Event::SignIn { reply_to, .. } => Err(party(reply_to)),
         Event::MoveRecipes { root, .. } => {
             let mut out = Queue::uncapped();
             out.push(Request::Now(Box::new(Now::RecipesMoved {
@@ -179,8 +157,8 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         )),
         Event::People(event) => people_gate(event),
         Event::Watch { watcher, .. } | Event::WatchRun { watcher, .. } => Err(watch(watcher)),
-        Event::NamedAnswer { to, key, .. } | Event::Delegate { to, key, .. } => Err(continued_call(core, to, key)),
-        Event::NamedAction { to, .. } => Err(call(to)),
+        Event::NamedAnswer { to, key, .. } => Err(continued_call(core, to, key)),
+        Event::Read { reader: crate::reads::Reader::Run { to, .. }, .. } => Err(call(to)),
         Event::Fleet(fleet::Event::Hello { worker: 0, channel, .. }) => {
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
         }
@@ -189,9 +167,10 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             Err(empty())
         }
         event @ (Event::Settling
+        | Event::Act { .. }
         | Event::Waits { .. }
         | Event::Marked { .. }
-        | Event::Read { .. }
+        | Event::Read { reader: crate::reads::Reader::Party { .. }, .. }
         | Event::PublicRead { .. }
         | Event::PublicDurable { .. }
         | Event::ApplicationPart { .. }
@@ -217,18 +196,10 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
 }
 fn people_gate(event: people::Event) -> Result<Event, Queue<Request>> {
     match event {
-        people::Event::ConnectorAct { key, .. } => {
-            Err(super::party::deployment_acts::answer(None, key, None, people::Outcome::Again(people::Again::NotReady)))
-        }
-        people::Event::Act { reply_to, .. } => Err(answer(Some(Request::Held(Box::new(Held::Acted {
-            to: reply_to,
-            outcome: people::Outcome::Again(people::Again::NotReady),
-        }))))),
-        people::Event::Whose { reply_to, .. }
-        | people::Event::Ask { reply_to, .. }
-        | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
+        people::Event::Whose { reply_to, .. } | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
         people::Event::ConversationSeen { .. } => Err(empty()),
         event @ (people::Event::ChatState { .. }
+        | people::Event::Act { .. }
         | people::Event::MoveChat { .. }
         | people::Event::Deleting { .. }
         | people::Event::CloseProject { .. }

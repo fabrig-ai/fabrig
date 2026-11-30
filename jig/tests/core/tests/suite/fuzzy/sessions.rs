@@ -126,7 +126,14 @@ fn random_talks_words_leaves_and_wakes_pair_talks_and_resume_only_with_a_live_ta
                     crate::sessions::talk(&mut world, run.0, 100 + step);
                 } else {
                     if action == 2 {
-                        fixtures::ask(&mut world, 100 + step, people::Ask::Leave { project: 1, task: run.0 });
+                        fixtures::ask(
+                            &mut world,
+                            100 + step,
+                            jig_domain_people::PartyIntent::one(
+                                jig_domain_contract::requests::ApplicationScope::Project(1),
+                                jig_domain_contract::ops::Op::Leave { task: run.0 },
+                            ),
+                        );
                     }
                     say(&mut world, run.0, 150 + step);
                 }

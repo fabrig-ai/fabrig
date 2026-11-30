@@ -236,7 +236,7 @@ pub struct Neighbours {
     pub calls: Vec<core::CallPart>,
     pub hold_writes: bool,
     pub pending_writes: Vec<(u16, connector::SystemRequest)>,
-    pub pending_asks: Vec<(u8, people::Ask)>,
+    pub pending_asks: Vec<(u8, jig_domain_people::PartyIntent)>,
     pub next_fault: jig_test_system::Fault,
     pub scenario: Option<Scenario>,
     pub children: Vec<u64>,
@@ -597,10 +597,14 @@ impl Application for Testing {
         let Delivery::Held(mut delivery) = delivery else {
             return Ok(match delivery {
                 Delivery::Staged(ask) => peers.peers.take_up(ask).into_iter().map(Input::Event).collect(),
-                Delivery::Now(core::Now::SettingsAnswer { to, key, answer }) => peers
+                Delivery::Now(core::Now::Read { to, key, kind: core::reads::RunReadKind::Settings, answer }) => peers
                     .peers
                     .protocol
-                    .settings_answer(to.into_token(), key, &answer)
+                    .settings_answer(
+                        to.into_token(),
+                        key,
+                        &core::SettingsAnswer::from_read(*answer).expect("settings answer"),
+                    )
                     .into_iter()
                     .map(Input::Event)
                     .collect(),
@@ -764,11 +768,9 @@ impl Application for Testing {
             for mut event in peers.peers.tick(store, Time::from_nanos(clock.now)) {
                 // The run-budget story measures one Finite run, not a conversation.
                 if peers.scenario == Some(Scenario::RunBudget)
-                    && let root::Event::Core(core::Event::People(people::Event::Ask {
-                        key: CALLER_KEY,
-                        ask: people::Ask::Create { batch, .. },
-                        ..
-                    })) = &mut event
+                    && let root::Event::Core(core::Event::Act { act, .. }) = &mut event
+                    && let jig::ops::Actor::Party { key: CALLER_KEY, .. } = act.by
+                    && let Some(jig::ops::Op::Create { batch: jig::ops::Batch::People(batch) }) = act.ops.get_mut(0)
                 {
                     batch[0].flags.conversation = false;
                 }

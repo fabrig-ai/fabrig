@@ -285,8 +285,7 @@ fn store_answers_keep_their_arrival_order_under_load() {
     assert_eq!(driver.pending.len(), 1, "one unanswered preceding commit");
     for (reply, sign_in) in [FIRST, SECOND, THIRD].into_iter().zip(readers) {
         driver.send(root::Event::Core(core::Event::Read {
-            reply: ReplyTo::new(reply),
-            sign_in,
+            reader: core::reads::Reader::Party { reply: ReplyTo::new(reply), sign_in },
             read: core::reads::Read::Task { task: RETAINED },
         }));
         assert!(

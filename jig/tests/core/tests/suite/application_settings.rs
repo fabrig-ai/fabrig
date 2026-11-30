@@ -97,7 +97,7 @@ fn changes_proposals_and_changed_defaults_keep_both_owners_in_step() {
 
     assert_eq!(
         change(&mut world, owner, 2, 2, set(b"!try again")),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Judged {
             at: 0,
             setting: SETTING,
             why: b"refused: try again".as_slice().into()
@@ -105,7 +105,7 @@ fn changes_proposals_and_changed_defaults_keep_both_owners_in_step() {
     );
     assert_eq!(
         change(&mut world, owner, 3, 2, set(b"on")),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::SettingsUnchanged
         }))
@@ -118,7 +118,7 @@ fn changes_proposals_and_changed_defaults_keep_both_owners_in_step() {
     let removal = removing_charter(&world);
     assert_eq!(
         change(&mut world, owner, 5, 3, removal),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Settings { setting: SETTING, fault: settings::Fault::Reference, detail: None }
         }))

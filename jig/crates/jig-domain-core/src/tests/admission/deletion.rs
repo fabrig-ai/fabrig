@@ -1,4 +1,6 @@
 //! Core deletion decisions and kept-step recovery (jig/docs/design/domain/people/acts.md, 2).
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+
 use crate::engine::store as engine_store;
 use crate::tests::new_core;
 use crate::tests::*;
@@ -95,6 +97,10 @@ fn released_connectors(requests: &[Request]) -> Box<[u16]> {
     connectors.into_boxed()
 }
 
+fn project_act(project: u32, op: Op) -> people::DeploymentIntent {
+    people::DeploymentIntent { scope: ApplicationScope::Project(project), op }
+}
+
 #[test]
 fn removing_a_project_closes_it_and_answers_in_one_decision() {
     let (mut core, limits) = closing_tree();
@@ -106,7 +112,7 @@ fn removing_a_project_closes_it_and_answers_in_one_decision() {
         &mut work,
         &mut out,
         Token::new(90),
-        people::Act::RemoveProject { project: 1, grace: None },
+        project_act(1, Op::RemoveProject { grace: None }),
     );
     assert_eq!(outcome(&core, work), people::Outcome::ProjectRemoved { project: 1 });
     assert!(!core.open_project(1));
@@ -128,7 +134,10 @@ fn an_owners_ask_removes_it_and_a_members_is_refused() {
             person: 1,
             project: 1,
             role: Some(role),
-            ask: Box::new(people::Ask::RemoveProject { project: 1, grace: None }),
+            intent: Box::new(jig_domain_people::PartyIntent::one(
+                ApplicationScope::Project(1),
+                Op::RemoveProject { grace: None },
+            )),
             models: Box::new([]),
         });
         let mut work = Queue::uncapped();
@@ -137,7 +146,7 @@ fn an_owners_ask_removes_it_and_a_members_is_refused() {
             assert_eq!(outcome(&core, work), people::Outcome::ProjectRemoved { project: 1 });
             assert!(!core.open_project(1));
         } else {
-            assert_eq!(outcome(&core, work), people::Outcome::Refused(people::Refusal::Role { held: Some(role) }));
+            assert_eq!(outcome(&core, work), people::Outcome::refused(people::Refusal::Role { held: Some(role) }));
             assert!(core.open_project(1));
         }
     }
@@ -150,7 +159,10 @@ fn owner_remove(core: &mut Core, limits: &Limits) -> people::Outcome {
         person: 1,
         project: 1,
         role: Some(people::Role::Owner),
-        ask: Box::new(people::Ask::RemoveProject { project: 1, grace: None }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            ApplicationScope::Project(1),
+            Op::RemoveProject { grace: None },
+        )),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();
@@ -168,7 +180,7 @@ fn an_owner_cannot_remove_a_live_chat() {
     make_task(&mut core, &limits, 12);
     let before = core.tasks.task(12).unwrap().clone();
     let answer = owner_remove(&mut core, &limits);
-    assert_eq!(answer, people::Outcome::Refused(people::Refusal::LiveTasks { tasks: Box::new([12]), more: 0 }));
+    assert_eq!(answer, people::Outcome::refused(people::Refusal::LiveTasks { tasks: Box::new([12]), more: 0 }));
     assert!(core.open_project(1));
     let Document::Frame(frame) = make(&core, &limits, 1, &Subject::Frame { party: 1 }, &window(), Wall::EPOCH).unwrap()
     else {
@@ -206,7 +218,7 @@ fn an_owners_refusal_names_only_live_roots_lowest_first() {
     fixtures::restore(&mut core, &limits, rows.into_boxed());
     assert_eq!(
         owner_remove(&mut core, &limits),
-        people::Outcome::Refused(people::Refusal::LiveTasks { tasks: Box::new([12, 15]), more: 0 })
+        people::Outcome::refused(people::Refusal::LiveTasks { tasks: Box::new([12, 15]), more: 0 })
     );
     assert!(core.open_project(1));
     for number in [12, 15, 16, 17, 18] {
@@ -234,7 +246,7 @@ fn an_owners_refusal_bounds_the_named_live_roots() {
     for number in 1..=u64::from(people::NAMED_TASKS) {
         expected.push(number).unwrap();
     }
-    assert_eq!(answer, people::Outcome::Refused(people::Refusal::LiveTasks { tasks: expected.into_boxed(), more: 2 }));
+    assert_eq!(answer, people::Outcome::refused(people::Refusal::LiveTasks { tasks: expected.into_boxed(), more: 2 }));
     assert!(core.open_project(1));
 }
 
@@ -254,7 +266,7 @@ fn a_closing_chat_is_live_until_it_has_ended() {
     assert!(closing(&core, 12));
     assert_eq!(
         owner_remove(&mut core, &limits),
-        people::Outcome::Refused(people::Refusal::LiveTasks { tasks: Box::new([12]), more: 0 })
+        people::Outcome::refused(people::Refusal::LiveTasks { tasks: Box::new([12]), more: 0 })
     );
     send_task(&mut core, &limits, tasks::Event::EffectsSettled { task: 12 });
     send_task(&mut core, &limits, tasks::Event::Settled { task: 12 });
@@ -277,7 +289,7 @@ fn a_chat_finishing_under_a_grace_is_live() {
     assert!(core.tasks.task(CHAT).unwrap().grace.is_some());
     assert_eq!(
         owner_remove(&mut core, &limits),
-        people::Outcome::Refused(people::Refusal::LiveTasks { tasks: Box::new([1]), more: 0 })
+        people::Outcome::refused(people::Refusal::LiveTasks { tasks: Box::new([1]), more: 0 })
     );
     assert!(core.open_project(1));
 }
@@ -291,7 +303,10 @@ fn an_owners_grace_at_the_bound_is_admitted_and_kept() {
         person: 1,
         project: 1,
         role: Some(people::Role::Owner),
-        ask: Box::new(people::Ask::RemoveProject { project: 1, grace: Some(limits.tasks.grace) }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            ApplicationScope::Project(1),
+            Op::RemoveProject { grace: Some(limits.tasks.grace) },
+        )),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();
@@ -315,7 +330,10 @@ fn a_grace_past_the_bound_is_refused_and_nothing_is_deleted() {
                 person: 1,
                 project: 1,
                 role: Some(people::Role::Owner),
-                ask: Box::new(people::Ask::RemoveProject { project: 1, grace }),
+                intent: Box::new(jig_domain_people::PartyIntent::one(
+                    ApplicationScope::Project(1),
+                    Op::RemoveProject { grace },
+                )),
                 models: Box::new([]),
             });
             out = crate::routing::party::people::tag_people(&mut core, &environment(&limits), child, &mut work);
@@ -326,12 +344,12 @@ fn a_grace_past_the_bound_is_refused_and_nothing_is_deleted() {
                 &mut work,
                 &mut out,
                 Token::new(90),
-                people::Act::RemoveProject { project: 1, grace },
+                project_act(1, Op::RemoveProject { grace }),
             );
         }
         assert_eq!(
             outcome(&core, work),
-            people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Grace })
+            people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Grace })
         );
         assert!(core.open_project(1));
         assert!(!core.deletions.contains(1));
@@ -549,9 +567,9 @@ fn removing_an_unknown_or_deleting_project_is_refused_unknown() {
             &mut work,
             &mut out,
             Token::new(90),
-            people::Act::RemoveProject { project, grace: None },
+            project_act(project, Op::RemoveProject { grace: None }),
         );
-        assert_eq!(outcome(&core, work), people::Outcome::Refused(people::Refusal::Unknown));
+        assert_eq!(outcome(&core, work), people::Outcome::refused(people::Refusal::Unknown));
         assert!(out.is_empty());
     }
 }
@@ -613,15 +631,17 @@ fn close_and_adopt_on_a_closed_project_are_refused_unknown() {
     let (mut core, limits) = make_tree();
     let _started = begin(&mut core, &limits, 1, None);
     for act in [
-        people::Act::Close { project: 1, task: 1, grace: None, reason: Box::new([]) },
-        people::Act::Adopt {
-            project: 1,
-            adoption: people::Adoption {
-                resource: people::ResourceName { connector: 1, path: Box::new([]) },
-                role: people::ResourceRole::Context,
-                options: Box::new([]),
+        project_act(1, Op::Close { task: 1, grace: None, reason: Box::new([]) }),
+        project_act(
+            1,
+            Op::Adopt {
+                adoption: people::Adoption {
+                    resource: people::ResourceName { connector: 1, path: Box::new([]) },
+                    role: people::ResourceRole::Context,
+                    options: Box::new([]),
+                },
             },
-        },
+        ),
     ] {
         let mut work = Queue::uncapped();
         let mut out = Queue::uncapped();
@@ -633,7 +653,7 @@ fn close_and_adopt_on_a_closed_project_are_refused_unknown() {
             Token::new(90),
             act,
         );
-        assert_eq!(outcome(&core, work), people::Outcome::Refused(people::Refusal::Unknown));
+        assert_eq!(outcome(&core, work), people::Outcome::refused(people::Refusal::Unknown));
         assert!(out.is_empty());
     }
 }

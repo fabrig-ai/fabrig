@@ -219,6 +219,7 @@ impl Core {
 
     /// Reserve identities and admit the connector's adopted parties as one
     /// atomic seed for the people child.
+    #[expect(clippy::result_large_err, reason = "return the bounded contract outcome by value to the caller")]
     pub fn connector_adopt_parties(
         &mut self,
         limits: &people::Limits,
@@ -228,7 +229,7 @@ impl Core {
     ) -> Result<Box<[people::Seed]>, people::Outcome> {
         self.start_input();
         let Ok(capacity) = u32::try_from(parties.len()) else {
-            return Err(people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Roles }));
+            return Err(people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Roles }));
         };
         let mut seeds = List::with_capacity(capacity);
         let mut exhausted = false;

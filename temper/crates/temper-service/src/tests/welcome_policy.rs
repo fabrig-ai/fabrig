@@ -162,7 +162,14 @@ fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
         .expect("owner's initial frame");
     let core::documents::Document::Frame(frame) = document.as_ref() else { panic!("frame") };
     assert!(frame.projects.is_empty());
-    ask(&mut driver, 1, people::Ask::MakeProject { name: "Hello".into(), policy: 1 });
+    ask(
+        &mut driver,
+        1,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Hello".into(), policy: 1, maker: None },
+        ),
+    );
     assert_eq!(reply(&driver, 1), &people::Reply::Outcome(people::Outcome::ProjectMade { project: 1 }));
     driver.send(Event::Party(PartyInput::Read {
         reply_to: ReplyTo::new(READ),
@@ -256,13 +263,24 @@ fn policies(driver: &Driver) -> Vec<(u32, people::PolicyValue)> {
         .collect()
 }
 
-fn ask(driver: &mut Driver, key: u8, ask: people::Ask) {
-    driver.send(Event::Party(PartyInput::Ask {
+fn ask(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
 }
@@ -337,11 +355,15 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
         ask(
             &mut driver,
             key,
-            people::Ask::MakeProject {
-                // Welcome permits editing the project name independently; jig caps it at 64.
-                name: str::from_utf8(&name[..people::NAME_BYTES]).expect("ASCII project name").into(),
-                policy: 1,
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject {
+                    // Welcome permits editing the project name independently; jig caps it at 64.
+                    name: str::from_utf8(&name[..people::NAME_BYTES]).expect("ASCII project name").into(),
+                    policy: 1,
+                    maker: None,
+                },
+            ),
         );
         let project = u32::from(key);
         assert_eq!(reply(&driver, key), &people::Reply::Outcome(people::Outcome::ProjectMade { project }));
@@ -402,16 +424,34 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
     }
     let capacity = u8::try_from(limits.authority.projects).expect("profile project capacity fits request keys");
     for key in 3..=capacity {
-        ask(&mut driver, key, people::Ask::MakeProject { name: format!("Project {key}").into(), policy: 1 });
+        ask(
+            &mut driver,
+            key,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject {
+                    name: format!("Project {key}").into(),
+                    policy: 1,
+                    maker: None,
+                },
+            ),
+        );
         assert_eq!(
             reply(&driver, key),
             &people::Reply::Outcome(people::Outcome::ProjectMade { project: u32::from(key) })
         );
     }
-    ask(&mut driver, capacity + 1, people::Ask::MakeProject { name: "Past capacity".into(), policy: 1 });
+    ask(
+        &mut driver,
+        capacity + 1,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Past capacity".into(), policy: 1, maker: None },
+        ),
+    );
     assert_eq!(
         reply(&driver, capacity + 1),
-        &people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        &people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::Projects
         })),
         "the next welcome selection exceeds the profile's project capacity"

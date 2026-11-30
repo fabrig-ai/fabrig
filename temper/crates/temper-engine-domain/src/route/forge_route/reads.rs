@@ -193,20 +193,7 @@ mod tests {
         let key = CallKey { task: 1, attempt: 1, completion: 1, position: 1 };
         domain
             .call_renders
-            .insert(
-                right,
-                Flight {
-                    task: key.task,
-                    attempt: key.attempt,
-                    key: Some(key),
-                    note_decoding: false,
-                    render,
-                    name: b"call".as_slice().into(),
-                    tool: b"read_forge".as_slice().into(),
-                    job: None,
-                    page: None,
-                },
-            )
+            .insert(right, Flight::new(key, b"call".as_slice().into(), b"read_forge".as_slice().into(), render))
             .unwrap();
         domain.forge_reading.insert(owner, (ReplyTo::new(right), key, repository, None)).unwrap();
         read_answer(&mut domain, owner, Err(Error::Busy));

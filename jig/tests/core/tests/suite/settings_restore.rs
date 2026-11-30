@@ -188,7 +188,7 @@ fn a_restore_of_a_forgotten_revision_names_the_oldest_kept() {
     assert_eq!(oldest, 3);
     assert_eq!(
         restore(&mut world, owner, 5, 1, REASON),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Forgotten { oldest }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Forgotten { oldest }))
     );
     assert!(inventory(&mut world, owner).pending.is_empty());
     world.close();
@@ -200,7 +200,7 @@ fn a_restore_of_the_newest_is_empty() {
     let (mut world, owner) = setup();
     assert_eq!(
         restore(&mut world, owner, 1, 1, REASON),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::SettingsUnchanged
         }))
@@ -218,27 +218,43 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
     // Both requests enter the world's queue before its store can answer the first load.
     let edit = template_edit(&world, 9);
     world.send_all(vec![
-        root::Event::Core(core::Event::People(people::Event::Ask {
+        root::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(41)),
+                    sign_in: owner,
+                    key: [2; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::Restore { revision: 1, reason: REASON.into() },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(41)),
-            sign_in: owner,
-            key: [2; 16],
-            ask: people::Ask::Restore { revision: 1, reason: REASON.into() },
-        })),
-        root::Event::Core(core::Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(42)),
-            sign_in: owner,
-            key: [3; 16],
-            digest: [3; 32],
-            change: Box::new(settings::Change {
-                against: 2,
-                items: Box::new([edit]),
-                running: settings::Running::Stays,
-            }),
+        }),
+        root::Event::Core({
+            let change =
+                Box::new(settings::Change { against: 2, items: Box::new([edit]), running: settings::Running::Stays });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(42)),
+                        sign_in: owner,
+                        key: [3; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [3; 32],
+                        projects: core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(core::Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         }),
     ]);
     let replies = &world.client_peer.as_ref().expect("client").delivered;
-    assert!(replies.iter().any(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::PeopleReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Stale { newest: 3 })) }) if *to == ReplyTo::new(Token::new(41)))), "{replies:?}");
+    assert!(replies.iter().any(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::PeopleReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Stale { newest: 3 }) })) }) if *to == ReplyTo::new(Token::new(41)))), "{replies:?}");
     assert_eq!(world.domain.settings().newest(), 3);
     assert!(inventory(&mut world, owner).pending.is_empty());
     world.close();
@@ -252,7 +268,15 @@ fn a_restore_past_the_whole_set_is_refused_too_large() {
     config.core.defaults.rules.period_spend = 300;
     let (mut world, owner) = configured(config, &limits);
     assert_eq!(
-        ask(&mut world, owner, 1, people::Ask::MakeProject { name: "Second project".into(), policy: 1 }),
+        ask(
+            &mut world,
+            owner,
+            1,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "Second project".into(), policy: 1, maker: None }
+            )
+        ),
         people::Reply::Outcome(people::Outcome::ProjectMade { project: SECOND })
     );
     for (project, against) in [(PROJECT, 1), (SECOND, 2)] {
@@ -264,7 +288,7 @@ fn a_restore_past_the_whole_set_is_refused_too_large() {
     }
     assert_eq!(
         restore(&mut world, owner, 4, 1, REASON),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Settings {
                 setting: settings::Setting::ProjectPolicy { project: SECOND },
@@ -354,13 +378,13 @@ fn a_restore_leaves_out_and_names_a_deleted_projects_items() {
     let (mut world, owner) = application(HISTORY);
     let items = Box::new([app(b"on"), project_policy_item(&world, PROJECT, 120), run_charter(&world, b"after")]);
     changed(&change(&mut world, owner, 1, 1, items), 2);
-    world.send(root::Event::Core(core::Event::Act {
-        reply_to: ReplyTo::new(Token::new(SEED)),
-        connector: 1,
-        key: [2; 16],
-        carried: None,
-        act: Box::new(people::Act::RemoveProject { project: PROJECT, grace: None }),
-    }));
+    world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
+        1,
+        [2; 16],
+        ReplyTo::new(Token::new(SEED)),
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    )));
     world.advance(skein_lib::Duration::from_secs(6));
     let (proposal, left_out) = restored(&restore(&mut world, owner, 3, 1, REASON));
     assert_eq!(left_out.as_ref(), &[APP, settings::Setting::ProjectPolicy { project: PROJECT }]);

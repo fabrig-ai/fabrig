@@ -1,8 +1,8 @@
 //! LLM keys and moved records travel by carried number only (domain/accounts.md, section 5).
-use super::dispatch::Signed;
 use crate::{Carried, Core, Held, Limits, Request, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
+use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, Token};
 
@@ -10,25 +10,27 @@ pub(crate) fn start(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    signed: Signed,
-    ask: people::Ask,
+    act: Box<Act>,
+    models: Box<[Box<[u8]>]>,
     carried: Carried,
 ) -> Queue<Request> {
-    let Signed { reply_to, sign_in, key } = signed;
-    let digest = if let people::Ask::AccountChange {
-        change:
-            people::AccountChange::AddKey { digest, .. }
-            | people::AccountChange::ReplaceKey { digest, .. }
-            | people::AccountChange::FinishSignIn { digest, .. }
-            | people::AccountChange::MoveIn { digest },
-        ..
-    } = &ask
+    let digest = if let [
+        Op::AccountChange {
+            change:
+                people::AccountChange::AddKey { digest, .. }
+                | people::AccountChange::ReplaceKey { digest, .. }
+                | people::AccountChange::FinishSignIn { digest, .. }
+                | people::AccountChange::MoveIn { digest },
+            ..
+        },
+    ] = act.ops.as_slice()
     {
         Some(*digest)
     } else {
         None
     };
     if digest != Some(carried.digest) {
+        let Actor::Party { reply: reply_to, .. } = act.by else { unreachable!("party key input") };
         let mut out = Queue::uncapped();
         out.push(Request::Held(Box::new(Held::PeopleReply {
             to: reply_to,
@@ -39,12 +41,7 @@ pub(crate) fn start(
     }
     assert!(core.key_input.is_none(), "one LLM key admission at a time");
     core.key_input = Some(carried);
-    let routed = super::people::route_people(
-        core,
-        env,
-        work,
-        people::Event::Ask { models: Box::new([]), reply_to, sign_in, key, ask },
-    );
+    let routed = super::people::route_people(core, env, work, people::Event::Act { act, models });
     let unused = crate::routing::application_routes::number(core.key_input.take());
     crate::routing::application_routes::first(unused, routed)
 }

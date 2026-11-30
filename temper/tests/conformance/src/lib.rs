@@ -148,7 +148,7 @@ pub struct Peers {
     protocol: Protocol,
     push_reply: Option<(engine::wire::Asking, Result<(), String>)>,
     requests: std::collections::BTreeMap<u64, [u8; 16]>,
-    ask_bodies: std::collections::BTreeMap<u64, (u64, [u8; 16], people::Ask)>,
+    ask_bodies: std::collections::BTreeMap<u64, (u64, [u8; 16], jig_domain_people::PartyIntent)>,
     ask_retries: std::collections::BTreeMap<u64, u64>,
     pub pending_proposal: Option<u64>,
     pub saved_deadline: Option<Wall>,
@@ -477,10 +477,13 @@ impl Application for Temper {
         }
         let Event::Root(input) = input else { return Ok(()) };
         match input {
-            engine::Event::Party(engine::PartyInput::Ask { models: _, reply_to, sign_in, key, ask }) => {
-                let call = destination(reply_to);
-                peers.requests.insert(call, *key);
-                peers.ask_bodies.insert(call, (*sign_in, *key, ask.clone()));
+            engine::Event::Party(engine::PartyInput::Act { act, carrying: None, .. }) => {
+                if let jig_domain_contract::ops::Actor::Party { reply, sign_in, key } = &mut act.by {
+                    let call = destination(reply);
+                    peers.requests.insert(call, *key);
+                    let intent = people::PartyIntent { scope: act.scope, ops: act.ops.clone(), compound: act.compound };
+                    peers.ask_bodies.insert(call, (*sign_in, *key, intent));
+                }
             }
             engine::Event::Party(engine::PartyInput::Application { reply_to, key, .. }) => {
                 peers.requests.insert(destination(reply_to), *key);
@@ -586,6 +589,10 @@ impl Application for Temper {
         }
         Ok(events.into_iter().map(|event| Input::Event(Event::Root(event))).collect())
     }
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the same story checks admission, effects and replay through the scoped acts"
+    )]
     fn poll(
         peers: &mut Peers,
         systems: &mut systems::FakeForge,
@@ -624,12 +631,23 @@ impl Application for Temper {
             for call in asks {
                 peers.ask_retries.remove(&call);
                 if let Some((sign_in, key, ask)) = peers.ask_bodies.get(&call) {
-                    events.push(engine::Event::Party(engine::PartyInput::Ask {
+                    events.push(engine::Event::Party(engine::PartyInput::Act {
+                        act: Box::new({
+                            let intent = ask.clone();
+                            jig_domain_contract::ops::Act {
+                                by: jig_domain_contract::ops::Actor::Party {
+                                    reply: ReplyTo::new(Token::new(call)),
+                                    sign_in: *sign_in,
+                                    key: *key,
+                                },
+                                scope: intent.scope,
+                                ops: intent.ops,
+                                compound: intent.compound,
+                            }
+                        }),
+                        carrying: None,
                         models: Box::new([]),
-                        reply_to: ReplyTo::new(Token::new(call)),
-                        sign_in: *sign_in,
-                        key: *key,
-                        ask: ask.clone(),
+                        kinds: Box::new([]),
                     }));
                 }
             }
@@ -678,12 +696,23 @@ impl Application for Temper {
                 }
                 if peers.adopted && !peers.chatted {
                     peers.chatted = true;
-                    events.push(engine::Event::Party(engine::PartyInput::Ask {
+                    events.push(engine::Event::Party(engine::PartyInput::Act {
+                        act: Box::new({
+                            let intent = bootstrap_caller(peers, store);
+                            jig_domain_contract::ops::Act {
+                                by: jig_domain_contract::ops::Actor::Party {
+                                    reply: ReplyTo::new(Token::new(92)),
+                                    sign_in,
+                                    key: [92; 16],
+                                },
+                                scope: intent.scope,
+                                ops: intent.ops,
+                                compound: intent.compound,
+                            }
+                        }),
+                        carrying: None,
                         models: Box::new([]),
-                        reply_to: ReplyTo::new(Token::new(92)),
-                        sign_in,
-                        key: [92; 16],
-                        ask: bootstrap_caller(peers, store),
+                        kinds: Box::new([]),
                     }));
                 }
             }
@@ -845,20 +874,21 @@ fn destination(to: &mut ReplyTo) -> u64 {
     token.raw()
 }
 
-fn bootstrap_caller(peers: &Peers, store: &Store) -> people::Ask {
+fn bootstrap_caller(peers: &Peers, store: &Store) -> jig_domain_people::PartyIntent {
     use jig_conformance::scenarios::Scenario;
+    use jig_domain_contract::ops::{Batch, Op};
 
-    let mut ask = chat(peers, store, 1, b"work");
+    let mut intent = chat(peers, store, 1, b"work");
     // Neither the budgeted run nor the caller that sets up standing work is a conversation.
     if matches!(peers.scenario, Some(Scenario::RunBudget | Scenario::StandingTask))
-        && let people::Ask::Create { batch, .. } = &mut ask
+        && let Some(Op::Create { batch: Batch::People(batch) }) = intent.ops.get_mut(0)
     {
         batch[0].flags.conversation = false;
     }
-    ask
+    intent
 }
 
-pub(crate) fn chat(peers: &Peers, store: &Store, project: u32, words: &[u8]) -> people::Ask {
+pub(crate) fn chat(peers: &Peers, store: &Store, project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
     let (configuration, limits) = config::root(peers.seed, peers.scenario, peers.story);
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.tasks.tree_tasks);
     temper_engine_domain_world::walking::configured_chat(

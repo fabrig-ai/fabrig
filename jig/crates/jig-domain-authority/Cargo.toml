@@ -11,5 +11,8 @@ publish.workspace = true
 jig-domain-contract.workspace = true
 skein-lib.workspace = true
 
+[dev-dependencies]
+jig-domain-link.workspace = true
+
 [lints]
 workspace = true

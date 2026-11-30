@@ -24,8 +24,14 @@ fn world() -> Test {
 #[test]
 fn an_ended_conversation_moves_its_position_to_the_ended_family() {
     let mut test = world();
-    let request =
-        route(&test.request(SIGN_IN, MARK, Ask::MarkSeen { seen: Seen::Conversation { task: TASK, through: 1 } }));
+    let request = route(&test.request(
+        SIGN_IN,
+        MARK,
+        PartyIntent::one(
+            ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: Seen::Conversation { task: TASK, through: 1 } },
+        ),
+    ));
     test.send(Event::ConversationSeen { request, project: PROJECT, last_reply: 2 });
     let out = test.send(Event::ChatState {
         party: PARTY,
@@ -54,7 +60,11 @@ fn a_mark_on_an_ended_conversation_saves_its_ended_position() {
         replies: Box::new([]),
     });
     let seen = Seen::Conversation { task: TASK, through: 1 };
-    let request = route(&test.request(SIGN_IN, MARK, Ask::MarkSeen { seen }));
+    let request = route(&test.request(
+        SIGN_IN,
+        MARK,
+        PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen }),
+    ));
     let mut out = Queue::uncapped();
     test.d.mark_ended(&test.env, EndedMark { request, project: PROJECT, last_reply: 2, seen: 0 }, &mut out);
     let mut requests = Vec::new();

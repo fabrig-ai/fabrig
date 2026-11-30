@@ -138,15 +138,26 @@ fn configuration(limits: &mut engine::Limits) -> engine::Config {
     config
 }
 
-fn ask(front: &mut Joint, key: u8, ask: people::Ask) -> people::Outcome {
+fn ask(front: &mut Joint, key: u8, ask: jig_domain_people::PartyIntent) -> people::Outcome {
     let driver = &mut front.engine;
     let to = ReplyTo::new(Token::new(u64::from(key)));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     driver
@@ -167,7 +178,11 @@ fn ask(front: &mut Joint, key: u8, ask: people::Ask) -> people::Outcome {
 fn task(front: &mut Joint, project: u32, key: u8, words: &[u8], goal: bool) -> u64 {
     // Both projects use the first project's configured policy; the driver's fixture
     // knows seeded projects, while the second was made through the engine.
-    let people::Ask::Create { mut batch, .. } = front.engine.chat_ask(FIRST, words) else { panic!("create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        front.engine.chat_ask(FIRST, words).ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     let spec = &mut batch[0];
     spec.budget = people::Budget::Named;
     spec.authority.spend = if goal { 0 } else { CHAT_SPEND };
@@ -177,7 +192,14 @@ fn task(front: &mut Joint, project: u32, key: u8, words: &[u8], goal: bool) -> u
         spec.flags.conversation = false;
         spec.flags.listed = true;
     }
-    let people::Outcome::Created { first, .. } = ask(front, key, people::Ask::Create { project, batch }) else {
+    let people::Outcome::Created { first, .. } = ask(
+        front,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    ) else {
         panic!("created task")
     };
     first
@@ -276,7 +298,14 @@ fn world() -> ClientWorld {
         SLOTS,
     );
     fixtures::adopt_change_repository(&mut front);
-    let outcome = ask(&mut front, 61, people::Ask::MakeProject { name: "Harbour".into(), policy: 1 });
+    let outcome = ask(
+        &mut front,
+        61,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Harbour".into(), policy: 1, maker: None },
+        ),
+    );
     assert!(matches!(outcome, people::Outcome::ProjectMade { project: SECOND, .. }), "{outcome:?}");
     task(&mut front, FIRST, 62, FIRST_GOAL, true);
     task(&mut front, SECOND, 63, SECOND_GOAL, true);

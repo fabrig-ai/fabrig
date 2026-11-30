@@ -63,18 +63,29 @@ fn parked(settings: bool) -> (Store, Vec<engine::Assignment>) {
     driver.settle();
     let mut runs = Vec::new();
     for key in 1..=3 {
-        let people::Ask::Create { project, mut batch } = driver.chat_ask(1, b"budget conversation") else {
+        let intent = driver.chat_ask(1, b"budget conversation");
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
             unreachable!()
         };
         batch[0].flags.ended_by = people::EndedBy::Requester;
         batch[0].budget = people::Budget::Named;
         batch[0].authority.spend = 100;
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(1000 + u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(1000 + u64::from(key))),
-            sign_in: driver.session(),
-            key: [key; 16],
-            ask: people::Ask::Create { project, batch },
+            kinds: Box::new([]),
         }));
         driver.settle();
         let run = driver.last_assignment();
@@ -94,12 +105,23 @@ fn parked(settings: bool) -> (Store, Vec<engine::Assignment>) {
 fn wake(driver: &mut Driver, runs: &[engine::Assignment]) {
     for (index, run) in runs.iter().enumerate() {
         let key = u8::try_from(index).expect("three tasks") + 20;
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2000 + u64::from(key))),
+                    sign_in: driver.store.header().sign_ins,
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: run.task,
+                    words: b"wake".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(2000 + u64::from(key))),
-            sign_in: driver.store.header().sign_ins,
-            key: [key; 16],
-            ask: people::Ask::Say { project: 1, task: run.task, words: b"wake".as_slice().into() },
+            kinds: Box::new([]),
         }));
     }
 }
@@ -322,6 +344,10 @@ fn with_no_worker_the_budget_stops_preparations_and_nothing_else() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_goal_refused_funding_at_a_change_cuts_it_after_its_budget_is_raised() {
     // The run keeps half for delegates; an ordinary delegate below leaves only 2 unreserved.
     const SMALL: u64 = 62;
@@ -335,10 +361,23 @@ fn a_goal_refused_funding_at_a_change_cuts_it_after_its_budget_is_raised() {
         people::TaskExecutor::Agent { charter: 1 },
         jig_test_profile::fixtures::Goal { budget: SMALL, priority: 0, deadline: None },
     );
-    let people::Ask::Create { project, batch } = ask else { panic!("goal batch") };
+    let intent = ask;
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal batch")
+    };
     let mut wider = batch[0].authority.clone();
     wider.spend = WIDER;
-    let run = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let run = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let row = live_task(&world, run.task);
     let tasks::Party::Person(person) = row.requester else { panic!("person requested goal") };
     assert!(matches!(row.funder, tasks::Funder::Pool { project: funded_project, person: funder, .. }
@@ -374,28 +413,36 @@ fn a_goal_refused_funding_at_a_change_cuts_it_after_its_budget_is_raised() {
     );
     let before = live_task(&world, run.task).clone();
     let replies = world.web_replies.len();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
-        models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(95)),
-        sign_in: world.signed_in.expect("goal's person"),
-        key: [95; 16],
-        ask: people::Ask::Amend {
-            project,
-            task: run.task,
-            revision: before.revisions.spec,
-            release: None,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: None,
-                wake: None,
-                dependencies: None,
-                authority: Some(wider),
-                llm: None,
-                reason: b"Fund the goal's next change".as_slice().into(),
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(95)),
+                sign_in: world.signed_in.expect("goal's person"),
+                key: [95; 16],
             },
-        },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Amend {
+                task: run.task,
+                revision: before.revisions.spec,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: None,
+                        wake: None,
+                        dependencies: None,
+                        authority: Some(wider),
+                        llm: None,
+                        reason: b"Fund the goal's next change".as_slice().into(),
+                    }),
+                    release: None,
+                },
+            },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     assert_eq!(

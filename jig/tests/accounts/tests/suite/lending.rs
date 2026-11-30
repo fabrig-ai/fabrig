@@ -42,7 +42,10 @@ fn fixture_with_names(names: u32) -> World {
         configuration: Some(config),
         limits,
         rows: Some(Box::new([])),
-        initial: Some(people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+        )),
         require_assignment: false,
         ..Setup::default()
     });
@@ -103,10 +106,18 @@ fn change_as(
     holder: people::AccountHolder,
     change: people::AccountChange,
 ) -> people::Outcome {
-    ask_as(world, sign_in, key, people::Ask::AccountChange { holder, change });
+    ask_as(
+        world,
+        sign_in,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange { holder, change },
+        ),
+    );
     match world.people_answers.last().expect("account answer") {
         people::Reply::Outcome(outcome) => outcome.clone(),
-        people::Reply::Refused(refusal) => people::Outcome::Refused(refusal.clone()),
+        people::Reply::Refused(refusal) => people::Outcome::refused(refusal.clone()),
         reply => panic!("account outcome: {reply:?}"),
     }
 }
@@ -174,15 +185,15 @@ fn the_newest_terminal_gets_the_login_and_exit_zero_declares_work() {
 #[test]
 fn login_refusals_precede_no_terminal_then_login_under_way() {
     let mut world = fixture();
-    let missing = people::Outcome::Refused(people::Refusal::NoTerminal);
+    let missing = people::Outcome::refused(people::Refusal::NoTerminal);
     assert_eq!(ask(&mut world, 21, b"work"), missing);
     assert_eq!(
         ask(&mut world, 22, b"Upper"),
-        people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Words })
+        people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Words })
     );
     assert_eq!(
         change(&mut world, 23, people::AccountChange::LoginProgram { provider: 99, name: b"work".as_slice().into() }),
-        people::Outcome::Refused(people::Refusal::NotOffered)
+        people::Outcome::refused(people::Refusal::NotOffered)
     );
     let session = world.session();
     assert_eq!(
@@ -193,15 +204,15 @@ fn login_refusals_precede_no_terminal_then_login_under_way() {
             people::AccountHolder::Deployment,
             people::AccountChange::LoginProgram { provider: PROVIDER, name: b"work".as_slice().into() }
         ),
-        people::Outcome::Refused(people::Refusal::NotOffered)
+        people::Outcome::refused(people::Refusal::NotOffered)
     );
     terminal(&mut world, TERMINAL, 7);
     assert_eq!(ask(&mut world, 25, b"work"), people::Outcome::AccountLoginAsked { number: 1 });
     assert_eq!(
         ask(&mut world, 26, b"Upper"),
-        people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Words })
+        people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Words })
     );
-    assert_eq!(ask(&mut world, 27, b"work"), people::Outcome::Refused(people::Refusal::LoginUnderWay));
+    assert_eq!(ask(&mut world, 27, b"work"), people::Outcome::refused(people::Refusal::LoginUnderWay));
 }
 
 #[test]
@@ -278,7 +289,7 @@ fn withdrawing_the_selected_watch_ends_its_login_and_late_or_foreign_reports_ref
         let key = if matches!(request, people::AccountChange::CancelLogin { .. }) { 22 } else { 23 };
         assert_eq!(
             change_as(&mut world, other, key, people::AccountHolder::Own, request),
-            people::Outcome::Refused(people::Refusal::NotLending)
+            people::Outcome::refused(people::Refusal::NotLending)
         );
     }
     close(&mut world, TERMINAL - 1);
@@ -287,11 +298,11 @@ fn withdrawing_the_selected_watch_ends_its_login_and_late_or_foreign_reports_ref
     end(&mut world, 1, LoginEnd::NotFinished { exit: None });
     assert_eq!(
         report(&mut world, 24, 1, people::LoginExit::Exited { code: 0 }),
-        people::Outcome::Refused(people::Refusal::NotLending)
+        people::Outcome::refused(people::Refusal::NotLending)
     );
     assert_eq!(
         change(&mut world, 25, people::AccountChange::CancelLogin { number: 1 }),
-        people::Outcome::Refused(people::Refusal::NotLending)
+        people::Outcome::refused(people::Refusal::NotLending)
     );
     terminal(&mut world, TERMINAL + 1, 8);
     ask(&mut world, 26, b"work");
@@ -336,7 +347,7 @@ fn a_name_taken_before_the_report_refuses_the_end_and_the_next_ask() {
     ));
     assert_eq!(
         ask(&mut world, 23, b"work"),
-        people::Outcome::Refused(people::Refusal::NameTaken),
+        people::Outcome::refused(people::Refusal::NameTaken),
         "declaration before LoginUnderWay"
     );
     assert_eq!(report(&mut world, 24, 1, people::LoginExit::Exited { code: 0 }), people::Outcome::AccountChanged);
@@ -344,7 +355,7 @@ fn a_name_taken_before_the_report_refuses_the_end_and_the_next_ask() {
     close(&mut world, TERMINAL);
     assert_eq!(
         ask(&mut world, 25, b"work"),
-        people::Outcome::Refused(people::Refusal::NameTaken),
+        people::Outcome::refused(people::Refusal::NameTaken),
         "declaration before NoTerminal"
     );
 }
@@ -366,6 +377,6 @@ fn lifetime_names_spent_before_the_report_refuse_its_declaration() {
     close(&mut world, TERMINAL);
     assert_eq!(
         ask(&mut world, 24, b"work"),
-        people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Sources })
+        people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Sources })
     );
 }

@@ -115,7 +115,10 @@ fn an_empty_ci_repairs_later_red_holds_without_spending_the_bound() {
         &mut world,
         [76; 16],
         766,
-        people::Ask::Release { project: 1, task: change, revision: initial_revision, again: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: change, revision: initial_revision, again: None },
+        ),
     );
     wait_for_red_release(&mut world, change, initial_revision, false);
     world.crash_restart(766);
@@ -130,7 +133,10 @@ fn an_empty_ci_repairs_later_red_holds_without_spending_the_bound() {
     );
     assert_eq!(hold.words.as_ref(), [prefix.as_bytes(), original.as_ref()].concat());
 
-    let measure = people::Ask::Measure { project: 1, task: change, revision };
+    let measure = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Measure { task: change, revision },
+    );
     red_act(&mut world, [77; 16], 767, measure.clone());
     wait_for_red_release(&mut world, change, revision, true);
     world.crash_restart(767);
@@ -173,7 +179,10 @@ fn repeated_releases_keep_the_reds_own_account() {
             &mut world,
             [80 + release; 16],
             780 + u64::from(release),
-            people::Ask::Release { project: 1, task: change, revision, again: None },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: change, revision, again: None },
+            ),
         );
         revision = reheld(&mut world, change, revision);
         let retained = row(&world, change);
@@ -192,13 +201,24 @@ fn repeated_releases_keep_the_reds_own_account() {
     world.close();
 }
 
-fn red_act(world: &mut World, key: [u8; 16], token: u64, ask: people::Ask) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn red_act(world: &mut World, key: [u8; 16], token: u64, ask: jig_domain_people::PartyIntent) {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(token)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(token)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key,
-        ask,
+        kinds: Box::new([]),
     }));
 }
 

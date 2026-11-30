@@ -38,6 +38,7 @@ use crate::{
 };
 use fixtures::CurrentFixtures;
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 use jig_domain_link::{Form, Hello, Hosting, Phase, Problem, Scheme};
 use skein_lib::{Duration, Env, ReplyTo, Time, Token, Wall};
 
@@ -133,11 +134,7 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
         assert!(!core.reserve_connector_call(key), "no second place for {key:?}");
     }
 
-    let action = |key| Event::NamedAction {
-        to: ReplyTo::new(ROOM_REPLY),
-        key,
-        action: NamedAction::Introduce { left: 2, right: 3 },
-    };
+    let action = |key| Event::run_act(key, ReplyTo::new(ROOM_REPLY), 1, ops::Op::Introduce { left: 2, right: 3 }, None);
     for key in [ROOM_NEXT, ROOM_FRESH] {
         let out = watch_outputs(&mut core, &limits, action(key));
         let [Request::Now(now)] = out.as_ref() else { panic!("busy with no writes for {key:?}: {out:?}") };
@@ -3398,7 +3395,11 @@ fn an_expired_run_signin_receives_no_next_provisional_suffix() {
 }
 
 fn read_start(core: &mut Core, limits: &Limits, sign_in: u64, read: crate::reads::Read) -> Held {
-    let outputs = watch_outputs(core, limits, Event::Read { reply: ReplyTo::new(Token::new(90)), sign_in, read });
+    let outputs = watch_outputs(
+        core,
+        limits,
+        Event::Read { reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(90)), sign_in }, read },
+    );
     let mut held = None;
     for output in outputs {
         match output {
@@ -3931,12 +3932,13 @@ fn deployment_capacity_carries_keyed_refusal_identity_time_and_bounded_omissions
         people::step(
             &mut core.people,
             &env,
-            people::Event::Ask {
+            people::Event::Act {
+                act: Box::new(ops::Act::one(
+                    ops::Actor::Party { reply: ReplyTo::new(Token::new(501)), sign_in: 20, key: [key; 16] },
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    ops::Op::Create { batch: ops::Batch::People(Box::new([fixtures::member(b"chat", 1)])) },
+                )),
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(501)),
-                sign_in: 20,
-                key: [key; 16],
-                ask: people::Ask::Create { project: 1, batch: Box::new([fixtures::member(b"chat", 1)]) },
             },
             &mut out,
         );
@@ -3964,7 +3966,7 @@ fn deployment_capacity_carries_keyed_refusal_identity_time_and_bounded_omissions
             &env,
             people::Event::Decided {
                 request: routed.expect("one keyed route"),
-                outcome: people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::LiveTasks }),
+                outcome: people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::LiveTasks }),
             },
             &mut out,
         );

@@ -100,9 +100,16 @@ fn a_change_failing_ci_is_repaired_and_lands() {
     assert_eq!(world.task_overview(CHAT).chip.phase, PhaseLine::Active(tasks::Active::Idle));
     let mut operations = skein_lib::List::with_capacity(1);
     operations
-        .push(jig_domain_people::Operation::Cancel { task: CHAT, reason: Box::default(), grace: None })
+        .push(jig_domain_contract::ops::Op::Cancel { task: CHAT, reason: Box::default(), grace: None })
         .expect("one close act");
-    let reply = world.notes_act(jig_domain_people::Ask::Compound { project: 1, operations }, [46; 16]);
+    let reply = world.notes_act(
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops: operations,
+            compound: true,
+        },
+        [46; 16],
+    );
     assert!(matches!(reply, jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Compound { .. })));
     world.run();
     assert!(world.ended_task(CHAT).is_some(), "the chat close joins its end");

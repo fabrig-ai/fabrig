@@ -508,17 +508,22 @@ fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
             edit: crate::settings::Edit::Set(crate::settings::Value::Charter(Box::new(charter))),
         }]),
     };
-    drop(watch_outputs(
-        &mut core,
-        &limits,
-        Event::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(92)),
-            sign_in: 10,
-            key: [4; 16],
-            digest: [5; 32],
-            change: Box::new(change),
-        },
-    ));
+    drop(watch_outputs(&mut core, &limits, {
+        let change = Box::new(change);
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(92)), sign_in: 10, key: [4; 16] },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [5; 32],
+                    projects: crate::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(Carrying::Settings(change)),
+            models: Box::new([]),
+        }
+    }));
     assert!(marked(&core));
     drop(finish_watch_outputs(&mut core, &limits));
     drop(watch_outputs(

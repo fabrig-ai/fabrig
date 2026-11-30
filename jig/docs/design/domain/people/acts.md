@@ -4,7 +4,8 @@
 
 A party's requests are jig's plumbing: its primitives as operations, the
 same an agent reaches through its tools (../engine/executors-tools.md, 1), and checked by
-the same rules (../authority-checks.md, 1.1 and 1.4). Every request is keyed by
+the same rules (../authority-checks.md, 1.1 and 1.4). Each is a party's act of those
+operations, in its scope (../operations.md, 1 and 2). Every request is keyed by
 its client (a double click makes one request), checked against the
 party's role, committed, and answered once durable (../engine/decisions.md, 1.2). A
 task is in a party's tree when they requested it, or a task above it.

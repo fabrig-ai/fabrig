@@ -88,12 +88,26 @@ fn reply_and_park(driver: &mut Driver, channel: Token, run: &engine::Assignment,
 }
 
 fn close(driver: &mut Driver, task: u64, key: u8) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel { task, reason: b"chat closed".as_slice().into(), grace: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(403)),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(403)),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask: people::Ask::Cancel { project: 1, task, reason: b"chat closed".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let ended = ended_task(driver, task);

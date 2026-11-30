@@ -71,17 +71,31 @@ fn world() -> World {
         ),
     ]);
     let against = kinds::revision(&world.store.rows);
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(300)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [30; 16],
-        digest: [30; 32],
-        kinds: kinds::decoded(&items),
-        change: Box::new(jig_domain_core::settings::Change {
+    world.send(engine::Event::Party({
+        let kinds = kinds::decoded(&items);
+        let change = Box::new(jig_domain_core::settings::Change {
             against,
             items,
             running: jig_domain_core::settings::Running::Stays,
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(300)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [30; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [30; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds,
+        }
     }));
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), against + 1);
@@ -185,10 +199,23 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
     park(&mut world, &prover, 302, "Waiting for test findings");
     tiers::baseline(&mut world);
 
-    let people::Ask::Create { project, mut batch } = tier_runs::goal(&world) else { panic!("goal fixture") };
+    let intent = tier_runs::goal(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal fixture")
+    };
     batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
     batch[0].symbols = Box::new([]);
-    let goal = assigned_chat(&mut world, 94, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        94,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let answer = change_tool::change_landing(
         &mut world,
         &goal,

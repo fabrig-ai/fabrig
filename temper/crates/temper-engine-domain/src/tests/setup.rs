@@ -57,12 +57,19 @@ fn runtime_project_root() -> (Domain, Env<Limits>) {
 }
 
 fn make_project(name: &str) -> Event {
-    Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(90)),
-        sign_in: SIGN_IN,
-        key: [81; 16],
-        ask: people::Ask::MakeProject { name: name.into(), policy: 1 },
+    Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(90)),
+                sign_in: SIGN_IN,
+                key: [81; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: name.into(), policy: 1, maker: None },
+        )),
+        carrying: None,
         models: Box::new([]),
+        kinds: Box::new([]),
     })
 }
 
@@ -141,7 +148,7 @@ fn a_taken_project_name_is_refused_without_making_a_project() {
         requests.as_ref(),
         &[Request::Party(PartyRequest::Deliver(Delivery::WebReply {
             to: ReplyTo::new(Token::new(90)),
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NameTaken)),
+            reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::NameTaken)),
         }))]
     );
     assert_eq!(domain.engine.core().projects.as_slice(), &[1]);

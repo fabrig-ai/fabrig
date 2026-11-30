@@ -175,14 +175,27 @@ fn goal_world_with_updates(
         deadline: Duration::from_secs(86_400),
     }]);
     world.send(event);
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal request") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal request")
+    };
     batch[0].words = b"TITLE\n\nBuild PATH.\nDraft: PATH".as_slice().into();
     batch[0].contract = people::Contract::Report { words: 4096 };
     batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
     if !branch {
         batch[0].symbols = Box::new([]);
     }
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     let branch = if branch {
         format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice()

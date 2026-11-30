@@ -897,143 +897,9 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                 .checked_add(skein_lib::len_u64(identity.name.len())),
             jig_domain_people::Stored::Roles { holdings, .. } => skein_lib::len_u64(holdings.len())
                 .checked_mul(u64::try_from(size_of::<jig_domain_people::Holding>()).ok()?),
-            jig_domain_people::Stored::Answer { ask, models, outcome, .. } => {
-                let payload = match ask.as_ref() {
-                    jig_domain_people::Ask::AccountChange { change, .. } => {
-                        use jig_domain_people::AccountChange;
-                        match change {
-                            AccountChange::LoginProgram { name, .. } | AccountChange::DeclareProgram { name, .. } => {
-                                Some(skein_lib::len_u64(name.len()))
-                            }
-                            AccountChange::SetUses { uses, .. } => {
-                                skein_lib::len_u64(uses.as_deref().unwrap_or_default().len())
-                                    .checked_mul(u64::try_from(size_of::<jig_domain_people::Use>()).ok()?)
-                            }
-                            AccountChange::ReadLists { .. }
-                            | AccountChange::CancelLogin { .. }
-                            | AccountChange::LoginEnded { .. }
-                            | AccountChange::CheckProgram { .. }
-                            | AccountChange::FinishSignIn { .. }
-                            | AccountChange::AddKey { .. }
-                            | AccountChange::ReplaceKey { .. }
-                            | AccountChange::RemoveKey { .. }
-                            | AccountChange::Resume { .. }
-                            | AccountChange::Remove { .. }
-                            | AccountChange::MoveAccount { .. }
-                            | AccountChange::MoveSource { .. }
-                            | AccountChange::MoveOut { .. }
-                            | AccountChange::Written { .. }
-                            | AccountChange::MoveIn { .. } => Some(0),
-                        }
-                    }
-                    jig_domain_people::Ask::Compound { operations, .. } => people_bytes::compound(operations),
-                    jig_domain_people::Ask::Create { batch, .. } | jig_domain_people::Ask::Delegate { batch, .. } => {
-                        people_bytes::batch(batch)
-                    }
-                    jig_domain_people::Ask::Propose {
-                        action: jig_domain_people::Action::Batch(batch), reason, ..
-                    } => people_bytes::batch(batch)?.checked_add(skein_lib::len_u64(reason.len())),
-                    jig_domain_people::Ask::Restore { reason, .. }
-                    | jig_domain_people::Ask::Move { reason, .. }
-                    | jig_domain_people::Ask::Cancel { reason, .. }
-                    | jig_domain_people::Ask::Stop { reason, .. }
-                    | jig_domain_people::Ask::Propose {
-                        action: jig_domain_people::Action::Settings { .. },
-                        reason,
-                        ..
-                    } => Some(skein_lib::len_u64(reason.len())),
-                    jig_domain_people::Ask::Propose {
-                        action: jig_domain_people::Action::Amend { amendment, .. },
-                        reason,
-                        ..
-                    } => jig_domain_people::amendment_bytes(amendment)?.checked_add(skein_lib::len_u64(reason.len())),
-                    jig_domain_people::Ask::EditNote { scope, change, .. } => {
-                        let scope_bytes = match scope.as_ref() {
-                            jig_domain_people::NoteScope::Deployment
-                            | jig_domain_people::NoteScope::Project
-                            | jig_domain_people::NoteScope::Goal { .. }
-                            | jig_domain_people::NoteScope::Party { .. } => 0,
-                            jig_domain_people::NoteScope::Resources { pattern, .. } => {
-                                let mut bytes = skein_lib::len_u64(pattern.segments.len())
-                                    .checked_mul(u64::try_from(size_of::<Box<[u8]>>()).ok()?)?;
-                                for segment in &pattern.segments {
-                                    bytes = bytes.checked_add(skein_lib::len_u64(segment.len()))?;
-                                }
-                                let last = match &pattern.last {
-                                    jig_domain_people::Last::Exact(bytes) | jig_domain_people::Last::Open(bytes) => {
-                                        bytes.len()
-                                    }
-                                };
-                                bytes.checked_add(u64::try_from(last).ok()?)?
-                            }
-                        };
-                        let change_bytes = match change.as_ref() {
-                            jig_domain_people::NoteChange::Correct { description, body, references, .. } => {
-                                skein_lib::len_u64(description.len())
-                                    .checked_add(skein_lib::len_u64(body.len()))?
-                                    .checked_add(skein_lib::len_u64(references.len()).checked_mul(8)?)?
-                            }
-                            jig_domain_people::NoteChange::Delete { .. } => 0,
-                        };
-                        scope_bytes.checked_add(change_bytes)
-                    }
-                    jig_domain_people::Ask::MakeProject { name, .. } | jig_domain_people::Ask::Rename { name, .. } => {
-                        Some(skein_lib::len_u64(name.len()))
-                    }
-                    jig_domain_people::Ask::MakeService { name, .. } => Some(skein_lib::len_u64(name.len())),
-                    jig_domain_people::Ask::Adopt { adoption, .. } => adoption_bytes(adoption),
-                    jig_domain_people::Ask::SetRoles { holdings, .. } => skein_lib::len_u64(holdings.len())
-                        .checked_mul(u64::try_from(size_of::<jig_domain_people::Holding>()).ok()?),
-                    jig_domain_people::Ask::Amend { amendment, .. } => jig_domain_people::amendment_bytes(amendment),
-                    jig_domain_people::Ask::ChangePolicy { change, .. } => {
-                        jig_domain_people::policy_change_bytes(change)
-                    }
-                    jig_domain_people::Ask::Talk { words, .. }
-                    | jig_domain_people::Ask::Say { words, .. }
-                    | jig_domain_people::Ask::AnswerQuestion { words, .. } => Some(skein_lib::len_u64(words.len())),
-                    jig_domain_people::Ask::Leave { .. }
-                    | jig_domain_people::Ask::RemoveProject { .. }
-                    | jig_domain_people::Ask::SetVisibility { .. }
-                    | jig_domain_people::Ask::ChangeSettings { .. }
-                    | jig_domain_people::Ask::PauseWorker { .. }
-                    | jig_domain_people::Ask::MoveToNewest { .. }
-                    | jig_domain_people::Ask::ReissueService { .. }
-                    | jig_domain_people::Ask::Withdraw { .. }
-                    | jig_domain_people::Ask::MarkSeen { .. }
-                    | jig_domain_people::Ask::Application { .. }
-                    | jig_domain_people::Ask::TakePerson { .. }
-                    | jig_domain_people::Ask::SetPool { .. }
-                    | jig_domain_people::Ask::HandBackPerson { .. }
-                    | jig_domain_people::Ask::Conclude { .. }
-                    | jig_domain_people::Ask::Lift { .. }
-                    | jig_domain_people::Ask::Measure { .. }
-                    | jig_domain_people::Ask::Release { .. }
-                    | jig_domain_people::Ask::AccountSignIn { .. }
-                    | jig_domain_people::Ask::AccountSignOut { .. } => Some(0),
-                    jig_domain_people::Ask::AnswerPerson { result, .. } => match result {
-                        jig_domain_people::PersonResult::Report { words }
-                        | jig_domain_people::PersonResult::Verdict { words, .. } => {
-                            Some(skein_lib::len_u64(words.len()))
-                        }
-                        jig_domain_people::PersonResult::Failure { reason } => Some(skein_lib::len_u64(reason.len())),
-                        jig_domain_people::PersonResult::Approved { state, words } => skein_lib::len_u64(state.len())
-                            .checked_add(match words {
-                                Some(words) => skein_lib::len_u64(words.len()),
-                                None => 0,
-                            }),
-                    },
-                    jig_domain_people::Ask::DecideEscalation { decision, .. } => Some(decision_bytes(decision)),
-                    jig_domain_people::Ask::DecideProposal { decision, .. } => match decision {
-                        jig_domain_people::ProposalDecision::Accept | jig_domain_people::ProposalDecision::Pass => {
-                            Some(0)
-                        }
-                        jig_domain_people::ProposalDecision::Reject { reason } => {
-                            Some(skein_lib::len_u64(reason.len()))
-                        }
-                    },
-                }?;
-                model_context_bytes(models)?.checked_add(payload)?.checked_add(program_answer_bytes(outcome)?)
-            }
+            jig_domain_people::Stored::Answer { intent, models, outcome, .. } => model_context_bytes(models)?
+                .checked_add(people_bytes::intent(intent)?)?
+                .checked_add(program_answer_bytes(outcome)?),
             jig_domain_people::Stored::Deletion { .. }
             | jig_domain_people::Stored::Deleted { .. }
             | jig_domain_people::Stored::Public { .. }
@@ -1045,15 +911,59 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                 jig_domain_people::policy_bytes(value)?.checked_add(skein_lib::len_u64(name.len()))
             }
             jig_domain_people::Stored::Acted { act, outcome, .. } => {
-                let payload = match act {
-                    jig_domain_people::Act::Close { reason, .. } => skein_lib::len_u64(reason.len()),
-                    jig_domain_people::Act::AddKey { .. }
-                    | jig_domain_people::Act::RemoveAccount { .. }
-                    | jig_domain_people::Act::RemoveProject { .. } => 0,
-                    jig_domain_people::Act::Adopt { adoption, .. } => adoption_bytes(adoption)?,
-                    jig_domain_people::Act::MakeProject { .. } => unreachable!("project making is transient"),
+                use jig_domain_contract::ops::Op;
+                let payload = match &act.op {
+                    Op::Close { reason, .. } => skein_lib::len_u64(reason.len()),
+                    Op::AddKey { .. } | Op::RemoveAccount { .. } | Op::RemoveProject { .. } => 0,
+                    Op::Adopt { adoption } => adoption_bytes(adoption)?,
+                    Op::MakeProject { .. } => unreachable!("project making is transient"),
+                    Op::Create { .. }
+                    | Op::Delegate { .. }
+                    | Op::Conclude { .. }
+                    | Op::Message { .. }
+                    | Op::Talk { .. }
+                    | Op::Leave { .. }
+                    | Op::Introduce { .. }
+                    | Op::Amend { .. }
+                    | Op::Cancel { .. }
+                    | Op::Release { .. }
+                    | Op::Measure { .. }
+                    | Op::Stop { .. }
+                    | Op::Move { .. }
+                    | Op::MoveToNewest { .. }
+                    | Op::Lift { .. }
+                    | Op::MarkRead { .. }
+                    | Op::Seen { .. }
+                    | Op::PauseWorker { .. }
+                    | Op::Propose { .. }
+                    | Op::Withdraw { .. }
+                    | Op::DecideProposal { .. }
+                    | Op::DecideEscalation { .. }
+                    | Op::TakePerson { .. }
+                    | Op::HandBackPerson { .. }
+                    | Op::AnswerPerson { .. }
+                    | Op::Subscribe { .. }
+                    | Op::Unsubscribe { .. }
+                    | Op::Note { .. }
+                    | Op::NoteLines { .. }
+                    | Op::EditNote { .. }
+                    | Op::ChangeSettings { .. }
+                    | Op::Restore { .. }
+                    | Op::Rename { .. }
+                    | Op::SetVisibility { .. }
+                    | Op::SetRoles { .. }
+                    | Op::SetPool { .. }
+                    | Op::ChangePolicy { .. }
+                    | Op::MakeService { .. }
+                    | Op::ReissueService { .. }
+                    | Op::AccountSignIn { .. }
+                    | Op::AccountSignOut { .. }
+                    | Op::AccountChange { .. }
+                    | Op::Application { .. } => unreachable!("acted row holds one deployment operation"),
                 };
-                payload.checked_add(program_answer_bytes(outcome)?)
+                skein_lib::len_u64(size_of::<jig_domain_people::DeploymentIntent>())
+                    .checked_add(payload)?
+                    .checked_add(program_answer_bytes(outcome)?)
             }
         },
     }
@@ -1312,9 +1222,10 @@ pub fn program_answer_bytes(outcome: &jig_domain_people::Outcome) -> Option<u64>
         Outcome::Restored { left_out, .. } => {
             skein_lib::len_u64(left_out.len()).checked_mul(u64::try_from(size_of::<jig_domain_people::Setting>()).ok()?)
         }
-        Outcome::Refused(jig_domain_people::Refusal::Full { tasks, .. }) => {
-            skein_lib::len_u64(tasks.len()).checked_mul(u64::try_from(size_of::<u64>()).ok()?)
-        }
+        Outcome::Refused(jig_domain_people::Refused {
+            at: None,
+            why: jig_domain_people::Why::Refusal(jig_domain_people::Refusal::Full { tasks, .. }),
+        }) => skein_lib::len_u64(tasks.len()).checked_mul(u64::try_from(size_of::<u64>()).ok()?),
         Outcome::AccountProgramDeclared { name, .. } => Some(skein_lib::len_u64(name.len())),
         Outcome::AccountRemoved { failed_hosts, .. } | Outcome::AccountSignedOut { failed_hosts, .. } => {
             let mut bytes = skein_lib::len_u64(failed_hosts.len())
@@ -1327,7 +1238,6 @@ pub fn program_answer_bytes(outcome: &jig_domain_people::Outcome) -> Option<u64>
         Outcome::SettingsChanged { .. }
         | Outcome::MovedToNewest { .. }
         | Outcome::Compound { .. }
-        | Outcome::CompoundRefused { .. }
         | Outcome::ProjectMade { .. }
         | Outcome::ProjectRemoved { .. }
         | Outcome::VisibilitySet { .. }

@@ -2,6 +2,7 @@
 use crate::{Config, Testing, actions::World};
 use jig_conformance::{Cut, Harness};
 use jig_domain_accounts as accounts;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
@@ -30,7 +31,7 @@ fn drain(world: &mut World) {
 }
 const PARTY_REPLY_BASE: u64 = 9000;
 
-fn ask(world: &mut World, key: u8, ask: people::Ask) {
+fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
     world.send(jig_core_kit::fixtures::party_ask(
         PARTY_REPLY_BASE,
         world.peers.peers.parties[0].sign_in.expect("owner signed in"),
@@ -39,14 +40,14 @@ fn ask(world: &mut World, key: u8, ask: people::Ask) {
     ));
     drain(world);
 }
-fn act(world: &mut World, key: u8, act: people::Act) {
-    world.send(root::Event::Core(core::Event::Act {
-        reply_to: ReplyTo::new(Token::new(9500 + u64::from(key))),
-        connector: 1,
-        key: [key; 16],
-        act: Box::new(act),
-        carried: None,
-    }));
+fn remove_project(world: &mut World, key: u8) {
+    world.send(root::Event::Core(jig_core_kit::fixtures::deployment_event(
+        1,
+        [key; 16],
+        ReplyTo::new(Token::new(9500 + u64::from(key))),
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    )));
     drain(world);
 }
 fn row(world: &World, task: u64) -> &tasks::TaskRecord {
@@ -108,13 +109,15 @@ fn proposal_rows(world: &mut World) {
     ask(
         world,
         34,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Task(task),
-            proposal,
-            decision: people::ProposalDecision::Reject { reason: b"decline effect".as_slice().into() },
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(task),
+                proposal,
+                decision: people::ProposalDecision::Reject { reason: b"decline effect".as_slice().into() },
+                running: None,
+            },
+        ),
     );
     assert!(
         world
@@ -135,12 +138,14 @@ fn core_rows(world: &mut World) {
     ask(
         world,
         33,
-        people::Ask::DecideEscalation {
-            project: 1,
-            task,
-            revision,
-            decision: people::EscalationDecision::Reject { reason: b"keep held".as_slice().into() },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task,
+                revision,
+                decision: people::EscalationDecision::Reject { reason: b"keep held".as_slice().into() },
+            },
+        ),
     );
     for present in [
         world.store.rows.keys().any(|key| matches!(key, root::Key::Core(core::Key::Core(core::CoreKey::Turn { .. })))),
@@ -160,7 +165,14 @@ fn core_rows(world: &mut World) {
 }
 fn people_rows(world: &mut World) {
     let task = world.peers.assignments[0].0;
-    ask(world, 31, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
+    ask(
+        world,
+        31,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
+    );
     let chat = jig_test_profile::fixtures::create_chat(
         world.peers.peers.creating.as_ref().expect("creating fixture"),
         1,
@@ -182,8 +194,22 @@ fn people_rows(world: &mut World) {
             }
         })
         .expect("second conversation");
-    ask(world, 36, people::Ask::Cancel { project: 1, task: other, reason: b"closed".as_slice().into(), grace: None });
-    ask(world, 37, people::Ask::MarkSeen { seen: people::Seen::Conversation { task: other, through: 1 } });
+    ask(
+        world,
+        36,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task: other, reason: b"closed".as_slice().into(), grace: None },
+        ),
+    );
+    ask(
+        world,
+        37,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task: other, through: 1 } },
+        ),
+    );
     for present in [
         world
             .store
@@ -200,40 +226,48 @@ fn people_rows(world: &mut World) {
     }
     adoption(world);
 }
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn task_rows(world: &mut World) {
     let (task, attempt) = world.peers.assignments[0];
     let mut authority = row(world, task).authority.clone();
     authority.budget.spend = 10;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9800)),
-        key: core::CallKey { task, attempt, completion: 1, position: 0 },
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: tasks::Deadline::Named,
-            label: 0,
-            flags: tasks::Flags { listed: true, ..tasks::Flags::PLAIN },
-            tracked: None,
-            budget: people::Budget::Named,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: b"delegate".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: 128 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-        }]),
-    }));
+    world.send(crate::actions::run_act(
+        world,
+        core::CallKey { task, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(9800)),
+        ops::Op::Create {
+            batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: tasks::Deadline::Named,
+                label: 0,
+                flags: tasks::Flags { listed: true, ..tasks::Flags::PLAIN },
+                tracked: None,
+                budget: people::Budget::Named,
+                executor: tasks::Executor::Agent { charter: 1 },
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words: b"delegate".as_slice().into(),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 128 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
+        },
+        None,
+    ));
     drain(world);
     let child = world
         .store
@@ -249,11 +283,27 @@ fn task_rows(world: &mut World) {
             }
         })
         .expect("delegate created");
-    ask(world, 40, people::Ask::Cancel { project: 1, task: child, reason: b"done".as_slice().into(), grace: None });
+    ask(
+        world,
+        40,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task: child, reason: b"done".as_slice().into(), grace: None },
+        ),
+    );
     let mut dependent = jig_test_profile::fixtures::people_member(b"ended input", 1);
     dependent.inputs = Box::new([child]);
     dependent.flags.listed = true;
-    ask(world, 43, people::Ask::Create { project: 1, batch: Box::new([dependent]) });
+    ask(
+        world,
+        43,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([dependent])),
+            },
+        ),
+    );
     assert!(world.store.rows.keys().any(|key| matches!(key, root::Key::Core(core::Key::Tasks(tasks::Key::Stub(_))))));
     world.send(root::Event::Connector {
         number: 1,
@@ -264,8 +314,22 @@ fn task_rows(world: &mut World) {
         }),
     });
     drain(world);
-    ask(world, 41, people::Ask::SetPool { project: 1, person: 1, budget: 500 });
-    ask(world, 42, people::Ask::Stop { project: 1, task, reason: Box::from(b"Parking the task".as_slice()) });
+    ask(
+        world,
+        41,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 1, budget: 500 },
+        ),
+    );
+    ask(
+        world,
+        42,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
+    );
     assert!(world.store.rows.keys().any(|key| matches!(key, root::Key::Core(core::Key::Tasks(tasks::Key::Ended(_))))));
     assert!(
         world.store.rows.keys().any(|key| matches!(key, root::Key::Core(core::Key::Tasks(tasks::Key::PlacedHold(_)))))
@@ -273,10 +337,11 @@ fn task_rows(world: &mut World) {
 }
 fn note_rows(world: &mut World) {
     let (task, attempt) = world.peers.assignments[0];
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9801)),
-        key: core::CallKey { task, attempt, completion: 1, position: 0 },
-        action: core::NamedAction::Note {
+    world.send(crate::actions::run_act(
+        world,
+        core::CallKey { task, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(9801)),
+        ops::Op::Note {
             entry: notes::New {
                 name: 0,
                 scope: notes::Scope::Project { project: 1 },
@@ -288,7 +353,8 @@ fn note_rows(world: &mut World) {
             recalled: None,
             records: Box::new([]),
         },
-    }));
+        None,
+    ));
     drain(world);
     assert!(
         world.store.rows.keys().any(|key| matches!(key, root::Key::Core(core::Key::Notes(notes::Key::Entry { .. }))))
@@ -317,10 +383,13 @@ pub fn prepared(family: Family, seed: u64) -> World {
             ask(
                 &mut world,
                 32,
-                people::Ask::AccountChange {
-                    holder: people::AccountHolder::Deployment,
-                    change: people::AccountChange::SetUses { account: 0, uses: Some(uses) },
-                },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    jig_domain_contract::ops::Op::AccountChange {
+                        holder: people::AccountHolder::Deployment,
+                        change: people::AccountChange::SetUses { account: 0, uses: Some(uses) },
+                    },
+                ),
             );
             assert!(world.store.rows.values().any(|record| matches!(record,
                 root::Record::Core(core::Record::Accounts(accounts::Stored::Account { uses: Some(uses), .. }))
@@ -347,7 +416,7 @@ pub fn remove(world: &mut World) {
             }
         })
         .collect();
-    act(world, 50, people::Act::RemoveProject { project: 1, grace: None });
+    remove_project(world, 50);
     // A cut before the acknowledgement can lose the answer; the kept deletion still ends whole.
     assert!(
         world.peers.acts.contains(&people::Outcome::ProjectRemoved { project: 1 })

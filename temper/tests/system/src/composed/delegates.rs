@@ -62,15 +62,29 @@ impl World {
 
     /// Move the second deployment account first through the person's authenticated act.
     pub fn rank_second_account(&mut self) {
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Ask {
+        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    jig_domain_contract::ops::Op::AccountChange {
+                        holder: super::people::AccountHolder::Deployment,
+                        change: super::people::AccountChange::MoveAccount { account: SECOND_LLM_ACCOUNT, place: 0 },
+                    },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: super::ReplyTo::new(RANK),
+                        sign_in: self.party.sign_in.expect("authenticated holder"),
+                        key: [73; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: super::ReplyTo::new(RANK),
-            sign_in: self.party.sign_in.expect("authenticated holder"),
-            key: [73; 16],
-            ask: super::people::Ask::AccountChange {
-                holder: super::people::AccountHolder::Deployment,
-                change: super::people::AccountChange::MoveAccount { account: SECOND_LLM_ACCOUNT, place: 0 },
-            },
+            kinds: Box::new([]),
         }));
         for _ in 0..10000 {
             self.tick();
@@ -130,12 +144,30 @@ impl World {
 
     /// Answer the delegate's question through the requester's person.
     pub fn answer_delegate_question(&mut self, words: &[u8]) {
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Ask {
+        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Message {
+                        task: 1,
+                        words: words.into(),
+                        kind: jig_domain_contract::ops::MessageKind::Answer { question: 1 },
+                    },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: super::ReplyTo::new(super::Token::new(902)),
+                        sign_in: self.party.sign_in.expect("authenticated requester"),
+                        key: [72; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: super::ReplyTo::new(super::Token::new(902)),
-            sign_in: self.party.sign_in.expect("authenticated requester"),
-            key: [72; 16],
-            ask: super::people::Ask::AnswerQuestion { project: 1, task: 1, question: 1, words: words.into() },
+            kinds: Box::new([]),
         }));
     }
 

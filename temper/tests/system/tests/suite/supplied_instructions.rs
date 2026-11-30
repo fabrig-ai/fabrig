@@ -1,7 +1,6 @@
 //! Archived openings retain delivered FIRST instructions and fitted document briefs.
 //! Contract: smith/docs/design/domain/run-start.md, 1.3; temper/crates/temper-docs/help/reference/ctl-task.md.
 use jig_domain_core::CharterPart;
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use smith_domain_session::record;
@@ -20,14 +19,29 @@ fn goal_and_producer_openings_keep_their_selected_instructions_and_document_comm
     for words in [b"Goal 1 brief".as_slice(), b"Producer 5 brief", b"Producer 6 brief"] {
         let mut root = configured();
         let mut ask = root.chat_ask(1, words);
-        let people::Ask::Create { batch, .. } = &mut ask else { panic!("create task") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.get_mut(0)
+        else {
+            panic!("create task")
+        };
         batch[0].flags.conversation = false;
-        root.send(engine::Event::Party(engine::PartyInput::Ask {
+        root.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(41)),
+                        sign_in: root.session(),
+                        key: [41; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(41)),
-            sign_in: root.session(),
-            key: [41; 16],
-            ask,
+            kinds: Box::new([]),
         }));
         root.settle();
         let mut assignment = root.last_assignment();

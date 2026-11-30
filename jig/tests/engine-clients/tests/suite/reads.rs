@@ -24,7 +24,10 @@ fn a_native_read_waits_for_its_released_answer() {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/read", read(), Some(&bearer));
-    let Some(core::Event::Read { reply, sign_in, read }) = peer.take_core() else { panic!("authenticated read") };
+    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read }) = peer.take_core()
+    else {
+        panic!("authenticated read")
+    };
     assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);
     assert_eq!(read, core::reads::Read::Frame);
     assert_eq!(peer.answered(socket), None);
@@ -62,8 +65,12 @@ fn a_batch_streams_a_released_read_while_another_waits_for_durability() {
     let mut peer = Peer::started(&fixtures::settings());
     let bearer = fixtures::signed_in(&mut peer);
     let socket = peer.post(b"/jig/v1/batch", bytes.finish(), Some(&bearer));
-    let Some(core::Event::Read { reply: a, .. }) = peer.take_core() else { panic!("A read") };
-    let Some(core::Event::Read { reply: b, .. }) = peer.take_core() else { panic!("B read") };
+    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply: a, .. }, .. }) = peer.take_core() else {
+        panic!("A read")
+    };
+    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply: b, .. }, .. }) = peer.take_core() else {
+        panic!("B read")
+    };
     assert_eq!(peer.answered(socket), None);
     // Script the held-answer boundary: A reflects an undurable commit; B does not.
     peer.answer_read(b, core::reads::Answer::None(core::reads::Why::Gone));

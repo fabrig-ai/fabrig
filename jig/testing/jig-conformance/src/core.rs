@@ -10,6 +10,7 @@ mod snapshot;
 pub use projection::Projection;
 pub use snapshot::{proposal_decisions, snapshot};
 
+use jig_domain_contract::ops;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::referee as r;
@@ -433,10 +434,14 @@ impl Observer {
         event: &mut core::Event,
     ) -> Result<(), String> {
         self.project_makes.act(event);
-        if let core::Event::NamedAction { key, action, .. } = event {
-            return self.named_call(store, now, *key, action);
+        if let core::Event::Act { act, .. } = event
+            && let ops::Actor::Run { call, .. } = act.by
+            && let [op] = act.ops.as_slice()
+        {
+            return self.run_act(store, now, call, op);
         }
-        if !matches!(event, core::Event::People(people::Event::Ask { .. }) | core::Event::ProposeSettings { .. }) {
+        if !matches!(event, core::Event::Act { act, carrying: None | Some(core::Carrying::Proposed(_)), .. } if matches!(act.by, ops::Actor::Party { .. }))
+        {
             return Ok(());
         }
         let store = store();
@@ -444,7 +449,9 @@ impl Observer {
         for observed in self.intents.inbound_core(&store, event) {
             self.observe(now, observed)?;
         }
-        if let core::Event::People(people::Event::Ask { models: _, reply_to, sign_in, key, ask }) = event {
+        if let core::Event::Act { act, carrying: None, .. } = event
+            && let ops::Actor::Party { reply: reply_to, sign_in, key } = &mut act.by
+        {
             let person = store.rows.values().copied().find_map(|row| match row {
                 core::Record::People(people::Stored::SignIn { number, person, .. }) if number == sign_in => {
                     Some(*person)
@@ -457,31 +464,34 @@ impl Observer {
             });
             if let Some(person) = person {
                 let to = destination(reply_to);
-                let seen = if let people::Ask::MarkSeen { seen } = ask {
+                let op = if act.compound { None } else { act.ops.as_slice().first() };
+                let seen = if let Some(ops::Op::Seen { seen }) = op {
                     Some(SeenFence::new(&store, person, *seen))
                 } else {
                     None
                 };
                 self.requests.insert(to, (person, *key, seen));
-                if let people::Ask::ChangePolicy { project, change } = ask {
-                    self.policy_changes.insert((person, *key), (*project, change.clone()));
+                if let Some(ops::Op::ChangePolicy { change }) = op
+                    && let people::ApplicationScope::Project(project) = act.scope
+                {
+                    self.policy_changes.insert((person, *key), (project, change.clone()));
                 }
             }
         }
         Ok(())
     }
 
-    /// Observe the same named action whether it enters in a decoded call or directly.
-    pub fn named_call<'a>(
+    /// Observe the same run operation whether it enters in a decoded call or directly.
+    pub fn run_act<'a>(
         &mut self,
         store: impl FnOnce() -> Store<'a>,
         now: u64,
         key: core::CallKey,
-        action: &core::NamedAction,
+        action: &ops::Op,
     ) -> Result<(), String> {
-        let store = matches!(action, core::NamedAction::DecideProposal { choice: core::ProposalChoice::Accept, .. })
+        let store = matches!(action, ops::Op::DecideProposal { decision: ops::party::ProposalDecision::Accept, .. })
             .then(store);
-        for observed in self.intents.named_call(store.as_ref(), key, action) {
+        for observed in self.intents.run_act(store.as_ref(), key, action) {
             self.observe(now, observed)?;
         }
         Ok(())
@@ -831,8 +841,12 @@ impl Observer {
                         }
                     }
                 }
-                core::Record::People(people::Stored::Answer { ask, outcome, .. }) => {
-                    if let people::Ask::Say { task, .. } = ask.as_ref()
+                core::Record::People(people::Stored::Answer { intent, outcome, .. }) => {
+                    if let Some(jig_domain_contract::ops::Op::Message {
+                        task,
+                        kind: jig_domain_contract::ops::MessageKind::Words,
+                        ..
+                    }) = intent.single()
                         && let people::Outcome::Said { task: answered, message } = outcome
                     {
                         if task != answered {

@@ -183,8 +183,12 @@ fn news_world_with(options: Tier, kinds: bool) -> World {
 
 /// A tracked goal without a goal branch; its changes land into main.
 #[must_use]
-pub fn goal(world: &World) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Repair a red after landing") else {
+pub fn goal(world: &World) -> jig_domain_people::PartyIntent {
+    let intent = world.chat(1, b"Repair a red after landing");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("goal template")
     };
     batch[0].tracked = Some(0);
@@ -192,7 +196,10 @@ pub fn goal(world: &World) -> people::Ask {
     batch[0].flags = people::Flags { listed: true, ..people::Flags::PLAIN };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
 /// Red news alone, apart from ordinary landing news in the same inbox.

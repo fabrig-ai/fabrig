@@ -37,11 +37,22 @@ fn world_with_sessions(wait: temper_engine_domain_forge_change::Wait, bound: u32
     };
     worker.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     world.send(hello);
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Triage the project's findings") else {
+    let intent = world.chat(1, b"Triage the project's findings");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("triager")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
-    let triager = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let triager = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     tiers::baseline(&mut world);
     let items: Box<[_]> = Box::new([kinds::item(
         15,
@@ -52,17 +63,31 @@ fn world_with_sessions(wait: temper_engine_domain_forge_change::Wait, bound: u32
         }),
     )]);
     let against = kinds::revision(&world.store.rows);
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(300)),
-        sign_in: world.signed_in.expect("project owner"),
-        key: [30; 16],
-        digest: [30; 32],
-        kinds: kinds::decoded(&items),
-        change: Box::new(jig_domain_core::settings::Change {
+    world.send(engine::Event::Party({
+        let kinds = kinds::decoded(&items);
+        let change = Box::new(jig_domain_core::settings::Change {
             against,
             items,
             running: jig_domain_core::settings::Running::Stays,
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(300)),
+                    sign_in: world.signed_in.expect("project owner"),
+                    key: [30; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [30; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds,
+        }
     }));
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), against + 1, "triager setting kept");

@@ -82,7 +82,7 @@ fn pass(driver: &mut Driver, owner: &engine::Assignment, subowner: u64) {
         driver,
         owner,
         704,
-        engine::Tool::DecideEscalation { task: subowner, revision: 1, decision: engine::EscalationChoice::Pass },
+        engine::Tool::DecideEscalation { task: subowner, revision: 1, decision: engine::EscalationDecision::Pass },
     );
 }
 

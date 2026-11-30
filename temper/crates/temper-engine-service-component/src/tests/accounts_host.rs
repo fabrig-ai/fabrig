@@ -959,7 +959,10 @@ fn moved_answer(engine: &mut crate::engine::Engine, bearer: &[u8], attempt: u8) 
     keyed.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).unwrap();
     let mut call = peer::Peer::new(engine, b"POST", b"/jig/v1/request", &bytes.finish(), Some(bearer));
     call.pump(engine, false);
-    let Some(root::Event::Party(root::PartyInput::Ask { reply_to, .. })) = engine.events.pop() else {
+    let Some(root::Event::Party(root::PartyInput::Act { act, carrying: None, .. })) = engine.events.pop() else {
+        panic!("move-out ask reaches the root")
+    };
+    let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else {
         panic!("move-out ask reaches the root")
     };
     engine.clients.down(jig_protocol_engine_clients::Event::Reply {

@@ -275,23 +275,31 @@ impl Story {
         Self::with_front(Joint::with_away_push_sequence(fixtures::SEED, limits, on, devices), limits)
     }
     fn begin_goal(&mut self) -> temper_engine_domain::Assignment {
-        use jig_domain_people as people;
         use temper_engine_domain as engine;
         self.front.engine.sign_in();
         self.front.engine.settle();
-        let people::Ask::Create { project, mut batch } =
-            self.front.engine.chat_ask(PROJECT, b"Start a local away goal.")
+        let intent = self.front.engine.chat_ask(PROJECT, b"Start a local away goal.");
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
         else {
             panic!("goal template")
         };
         batch[0].authority.tools = 1023;
         batch[0].authority.notes = jig_domain_authority::Scopes::GOAL.0;
-        self.front.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+        self.front.engine.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(2301)),
+                    sign_in: self.front.engine.session(),
+                    key: [83; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(2301)),
-            sign_in: self.front.engine.session(),
-            key: [83; 16],
-            ask: people::Ask::Create { project, batch },
+            kinds: Box::new([]),
         }));
         self.pump();
         let chat = self.front.assignments.last().expect("chat assigned").clone();
@@ -608,20 +616,27 @@ fn decisions_across_projects_overturn_only_the_named_projects_goal() {
         story.act(away::Act::Toggle { project });
         story.front.engine.sign_in();
         story.front.engine.settle();
-        let jig_domain_people::Ask::Create { mut batch, .. } =
-            story.front.engine.chat_ask(project, b"Make a small fix")
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            story.front.engine.chat_ask(project, b"Make a small fix").ops.into_boxed().into_iter().next()
         else {
             panic!("goal template")
         };
         batch[0].tracked = Some(0);
         batch[0].flags.conversation = false;
         batch[0].authority.tools = 1 | 2 | 4 | 512;
-        story.front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Ask {
+        story.front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(2400 + u64::from(project))),
+                    sign_in: story.front.engine.session(),
+                    key: [u8::try_from(project).expect("project key"); 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(2400 + u64::from(project))),
-            sign_in: story.front.engine.session(),
-            key: [u8::try_from(project).expect("project key"); 16],
-            ask: jig_domain_people::Ask::Create { project, batch },
+            kinds: Box::new([]),
         }));
         story.pump();
         let goal = story.front.assignments.last().expect("project's goal assigned").task;

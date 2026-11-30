@@ -537,6 +537,7 @@ fn escalation_choice(
     Some((semantic, entry))
 }
 
+#[expect(clippy::result_large_err, reason = "return the bounded contract outcome by value to the caller")]
 fn escalation_notice(
     core: &mut Core,
     env: &Env<Limits>,
@@ -547,7 +548,7 @@ fn escalation_notice(
     let people::EscalationDecision::Reject { reason } = decision else { return Ok(None) };
     let tasks::Party::Task(task) = context.immediate else { return Ok(None) };
     let number = crate::fresh(&mut core.counters, crate::Family::Message)
-        .ok_or(people::Outcome::Refused(Refusal::Limit { which: LimitKind::Arithmetic }))?;
+        .ok_or(people::Outcome::refused(Refusal::Limit { which: LimitKind::Arithmetic }))?;
     let notice = tasks::Message {
         task,
         word: tasks::Word {
@@ -658,7 +659,7 @@ pub(crate) fn proposal_request(
                         Ok(None) => return,
                         Err(why) => routed.work.push(Work::Event(Event::People(people::Event::Decided {
                             request,
-                            outcome: people::Outcome::Refused(why),
+                            outcome: people::Outcome::refused(why),
                         }))),
                     }
                     return;

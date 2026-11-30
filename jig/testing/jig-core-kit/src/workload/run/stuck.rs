@@ -1,6 +1,7 @@
 //! Stuck cases in the parks workload (`jig/docs/design/domain/testing-workloads.md`, 4).
-use super::{Bound, Driver, Expect, Kind, Sweep, TaskKind, Workload, World, answer, core, ended, parks, row, tasks};
+use super::{Bound, Driver, Expect, Kind, Sweep, TaskKind, Workload, World, answer, ended, parks, row, tasks};
 use crate::parks as faults;
+use jig_domain_contract::ops;
 use skein_lib::Rng;
 use std::fmt::Write as _;
 
@@ -385,7 +386,7 @@ impl Driver {
             )));
         }
         let number = current.number;
-        self.progress[goal].watch_call = Some(self.park_action(world, number, core::NamedAction::Subscribe { kind }));
+        self.progress[goal].watch_call = Some(self.park_action(world, number, ops::Op::Subscribe { kind }));
         Ok(true)
     }
 

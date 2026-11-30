@@ -324,18 +324,18 @@ impl Composition {
             self.approval_signers.insert(token, client);
             driver.transport.route_reply(token, Reply::SignIn { client });
         } else if let core::Event::SignIn { reply_to, .. }
-        | core::Event::People(
-            people::Event::Ask { reply_to, .. } | people::Event::SignOut { reply_to, .. },
-        )
-        | core::Event::Key { reply_to, .. }
-        | core::Event::ProposeSettings { reply_to, .. }
-        | core::Event::ChangeModel { reply_to, .. }
-        | core::Event::ChangeSettings { reply_to, .. } = &mut event
+        | core::Event::People(people::Event::SignOut { reply_to, .. }) = &mut event
         {
             driver
                 .transport
                 .route_reply(reply_token(reply_to), self.pending_reply.take().expect("request correlation"));
-        } else if let core::Event::Read { reply, .. } = &mut event {
+        } else if let core::Event::Act { act, .. } = &mut event
+            && let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = &mut act.by
+        {
+            driver
+                .transport
+                .route_reply(reply_token(reply_to), self.pending_reply.take().expect("request correlation"));
+        } else if let core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. } = &mut event {
             driver.transport.route_reply(reply_token(reply), self.pending_reply.take().expect("read correlation"));
         } else if let core::Event::Watch { watcher, sign_in, subject: core::documents::Watched::Frame, .. } = &event {
             let implicit = self

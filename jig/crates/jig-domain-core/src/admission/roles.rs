@@ -71,11 +71,7 @@ impl Core {
             return Err(self.request_refusal(&ask, checked.answer, &mut findings));
         }
         if !context.takeover_state(person) {
-            let people::Outcome::Refused(why) =
-                crate::routing::refusals::person_task_refusal(self, Some(task), tasks::Refusal::State)
-            else {
-                unreachable!("a state refusal is permanent")
-            };
+            let why = crate::routing::refusals::permanent_task_refusal(self, Some(task), tasks::Refusal::State);
             if why == people::Refusal::NotWaiting && context.requester == tasks::Party::Person(person) {
                 return Err(people::Refusal::NotOffered);
             }

@@ -18,10 +18,12 @@ fn a_members_goal_beyond_their_pool_is_refused_when_nobody_may_accept_it() {
     ask(
         &mut world,
         90,
-        people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([people::Holding { person, role: people::Role::Member }]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person, role: people::Role::Member }]),
+            },
+        ),
     );
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::RolesSet { project: 1 })));
     let tasks_before: Vec<_> = world
@@ -38,7 +40,7 @@ fn a_members_goal_beyond_their_pool_is_refused_when_nobody_may_accept_it() {
         people::TaskExecutor::Agent { charter: 1 },
         jig_test_profile::fixtures::Goal { budget: 600, priority: 1, ..Default::default() },
     );
-    let refused = people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority {
+    let refused = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Authority {
         lacking: people::Lack::Budget { needs: 600, left: 100 },
         proposable: Some(people::Accepter::Nobody),
     }));
@@ -123,8 +125,15 @@ fn an_observer_is_offered_nothing_and_told_why() {
         .filter(|row| matches!(row, root::Record::Core(core::Record::Tasks(_))))
         .cloned()
         .collect::<Vec<_>>();
-    ask(&mut world, 93, people::Ask::SetPool { project: 1, person: 1, budget: 50 });
-    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Refused(refused))));
+    ask(
+        &mut world,
+        93,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetPool { person: 1, budget: 50 },
+        ),
+    );
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::refused(refused))));
     assert_eq!(
         world
             .store
@@ -186,7 +195,14 @@ fn a_policy_narrowed_withdraws_an_offer_in_the_next_delivery() {
         requests: role.requests.0,
         decides: role.decides.0,
     });
-    ask(&mut world, 94, people::Ask::ChangePolicy { project: 1, change });
+    ask(
+        &mut world,
+        94,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy { change },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::PolicyChanged { project: 1 }))
@@ -203,8 +219,15 @@ fn a_policy_narrowed_withdraws_an_offer_in_the_next_delivery() {
         panic!("withdrawn offer");
     };
     assert!(matches!(refused, people::Refusal::Authority { .. }));
-    ask(&mut world, 95, people::Ask::Move { project: 1, task, reason: b"make mine".as_slice().into() });
-    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::Refused(refused))));
+    ask(
+        &mut world,
+        95,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Move { task, reason: b"make mine".as_slice().into() },
+        ),
+    );
+    assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::refused(refused))));
     assert_eq!(world.offers.as_ref().expect("offer referee").checked, 1);
     world.watches.as_ref().expect("watch parties").finish();
     world.close();

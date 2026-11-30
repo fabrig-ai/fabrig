@@ -43,8 +43,7 @@ fn project(world: &mut World, sign_in: u64) -> documents::Project {
 
 fn project_at(world: &mut World, sign_in: u64, number: u32) -> documents::Project {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(11_002)),
-        sign_in,
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(11_002)), sign_in },
         read: reads::Read::Project { project: number },
     }));
     let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =
@@ -227,8 +226,7 @@ fn with_models(seed: u64, models: Box<[core::Model]>, role: authority::Models) -
 // The core’s Frame is the source of the protocol’s me document.
 fn frame(world: &mut World, sign_in: u64) -> documents::Frame {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(11_003)),
-        sign_in,
+        reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(11_003)), sign_in },
         read: reads::Read::Frame,
     }));
     let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =
@@ -334,22 +332,23 @@ fn a_roles_models_follow_their_names_across_restarts() {
 fn named_edit(world: &mut World, sign_in: u64, key: u8, name: &[u8]) -> people::Reply {
     let mut member = jig_test_profile::fixtures::people_member(b"work", 1);
     member.authority.models = Some(people::Models::Named(1));
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
-        reply_to: ReplyTo::new(Token::new(11_010)),
-        sign_in,
-        key: [key; 16],
-        ask: people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::Role(people::PolicyRole {
-                number: 0,
-                authority: member.authority,
-                period_spend: 1,
-                requests: authority::Requests::ALL.0,
-                decides: authority::Proposals::ALL.0,
-            }),
-        },
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(11_010)), sign_in, key: [key; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Role(people::PolicyRole {
+                    number: 0,
+                    authority: member.authority,
+                    period_spend: 1,
+                    requests: authority::Requests::ALL.0,
+                    decides: authority::Proposals::ALL.0,
+                }),
+            },
+        )),
+        carrying: None,
         models: Box::new([name.into()]),
-    })));
+    }));
     let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("keyed reply")
     else {
@@ -383,7 +382,7 @@ fn an_original_key_replays_before_model_admission_after_removal() {
     assert_eq!(named_edit(&mut world, sign_in, 80, b"new"), people::Reply::Refused(people::Refusal::KeyConflict));
     assert_eq!(
         named_edit(&mut world, sign_in, 81, b"removed"),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
     );
 }
 
@@ -511,13 +510,23 @@ fn a_restart_restores_a_project_whose_policy_configuration_no_longer_names() {
     assert_eq!(restored.policy.ceiling.ceiling.spend, 1000);
     assert_eq!(restored.policy.escalation_role, Some(0));
     let ask = jig_core_world::fixtures::chat(&world, REMOVED_PROJECT, Box::from(&b"still funded"[..]));
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(11_050)),
+                    sign_in: signed,
+                    key: [90; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(11_050)),
-        sign_in: signed,
-        key: [90; 16],
-        ask,
-    })));
+    }));
     let root::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(row))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(jig_domain_tasks::Key::Live(1)))]
     else {

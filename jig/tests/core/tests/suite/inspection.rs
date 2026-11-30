@@ -4,6 +4,7 @@ use jig_core_world::{
     world::{Setup, World},
 };
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine;
 use jig_domain_tasks as tasks;
@@ -309,7 +310,11 @@ fn conversation(seed: u64) -> World {
     let (configuration, limits) = jig_core_world::world::fixture(seed, false);
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
     let mut initial = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"a chat".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut initial else { panic!("conversation create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        initial.ops.get_mut(0)
+    else {
+        panic!("conversation create")
+    };
     let member = batch.first_mut().expect("one conversation");
     member.flags.ended_by = people::EndedBy::Requester;
     World::new(Setup { seed, configuration: Some(configuration), limits, initial: Some(initial), ..Setup::default() })
@@ -338,30 +343,24 @@ fn paced_words_leave_a_parked_task_waiting_for_news() {
     let run = super::stories::running(&world, task);
     world.await_timer(task);
     park(&mut world, run);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9910)),
-        key: key(parent, 2),
-        action: core::NamedAction::Message {
-            target: task,
-            kind: tasks::MessageKind::Words,
-            words: b"next".as_slice().into(),
-        },
-    }));
+    world.send(world.run_act(
+        key(parent, 2),
+        ReplyTo::new(Token::new(9910)),
+        ops::Op::Message { task, kind: tasks::MessageKind::Words, words: b"next".as_slice().into() },
+        None,
+    ));
     let inspection = inspect(&world, SEED);
     assert!(waiting(&inspection, task, "paced").bound.is_some());
     assert_eq!(record(&world, task, core::WaitKind::News).task, task);
 }
 
 fn ask_requester(world: &mut World, run: (u64, u64), requester: u64) {
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9910)),
-        key: key(run, 2),
-        action: core::NamedAction::Message {
-            target: requester,
-            kind: tasks::MessageKind::Question,
-            words: b"proceed?".as_slice().into(),
-        },
-    }));
+    world.send(world.run_act(
+        key(run, 2),
+        ReplyTo::new(Token::new(9910)),
+        ops::Op::Message { task: requester, kind: tasks::MessageKind::Question, words: b"proceed?".as_slice().into() },
+        None,
+    ));
 }
 
 #[test]
@@ -507,7 +506,10 @@ fn a_placed_hold_waits_on_its_owner_without_an_escalation_alarm() {
     jig_core_world::fixtures::ask(
         &mut world,
         91,
-        jig_domain_people::Ask::Stop { project: 1, task, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     let inspection = inspect(&world, 11736);
     let wait = waiting(&inspection, task, "held: placed");
@@ -522,7 +524,10 @@ fn closing_names_the_cores_host_and_the_tasks_own_words() {
     jig_core_world::fixtures::ask(
         &mut world,
         92,
-        jig_domain_people::Ask::Cancel { project: 1, task, reason: Box::new([]), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task, reason: Box::new([]), grace: None },
+        ),
     );
     let inspection = inspect(&world, 11737);
     assert_eq!(waiting(&inspection, task, "closing on its run").wakes, [Wake::Party("host 7".into())]);
@@ -651,11 +656,12 @@ fn a_parked_batch_waits_for_the_missing_connectors_report() {
     let child = resource_member(&world, 1, b"missing report");
     let (parked, wall) = world.clocks();
     world.set_clock(parked, wall);
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9940)),
-        key: key(parent, 1),
-        batch: Box::new([child]),
-    }));
+    world.send(world.run_act(
+        key(parent, 1),
+        ReplyTo::new(Token::new(9940)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
     assert!(world.domain.take_holding_report(1).is_some(), "connector withheld one report");
     assert!(world.domain.take_holding_report(1).is_none(), "exactly one report was withheld");
     assert_eq!(world.domain.core().awaiting_resources_flights(), 1);

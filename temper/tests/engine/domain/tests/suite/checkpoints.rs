@@ -41,15 +41,21 @@ fn driver(owner: bool) -> Driver {
                 }
             })
             .expect("second party signed in");
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(601)),
+                    sign_in: owner_session,
+                    key: [6; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetRoles {
+                    holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(601)),
-            sign_in: owner_session,
-            key: [6; 16],
-            ask: people::Ask::SetRoles {
-                project: 1,
-                holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-            },
+            kinds: Box::new([]),
         }));
         driver.settle();
         for (project, held) in [(people::DEPLOYMENT, false), (1, true)] {

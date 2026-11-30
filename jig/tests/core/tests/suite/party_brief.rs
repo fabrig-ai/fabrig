@@ -184,7 +184,11 @@ fn an_asking_run_reads_its_persons_preferences_whole() {
     for row in rows {
         let (mut world, signed) = start(&row.kept, row.charter_tools);
         let mut goal = fixtures::chat(&world, 1, b"Explain the work".as_slice().into());
-        let people::Ask::Create { batch, .. } = &mut goal else { panic!("goal creation") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            goal.ops.get_mut(0)
+        else {
+            panic!("goal creation")
+        };
         let member = batch.first_mut().expect("one task");
         member.flags.ended_by = people::EndedBy::Result;
         member.authority.tools = 2047 | if row.asking { core::ToolFamilies::JIG.ask.0 } else { 0 };

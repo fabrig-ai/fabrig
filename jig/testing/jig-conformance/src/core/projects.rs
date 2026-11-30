@@ -2,6 +2,7 @@
 //! when their durable answers name the made projects (domain/people/acts.md, 2–3).
 use super::Store;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops::{Actor, Op};
 use jig_domain_core_vocabulary as core;
 use jig_domain_people as people;
 use std::collections::BTreeMap;
@@ -23,12 +24,10 @@ impl Makes {
             config.defaults.policies.iter().map(|(number, seed)| (*number, seed.policy.clone())).collect();
     }
     pub(super) fn ask(&mut self, store: &Store<'_>, event: &core::Event) {
-        if let core::Event::People(people::Event::Ask {
-            sign_in,
-            key,
-            ask: people::Ask::MakeProject { policy, .. },
-            ..
-        }) = event
+        if let core::Event::Act { act, carrying: None, .. } = event
+            && !act.compound
+            && let Actor::Party { sign_in, key, .. } = &act.by
+            && let [Op::MakeProject { policy, .. }] = act.ops.as_slice()
         {
             let record = store.rows.get(&core::Key::People(people::Key::SignIn(*sign_in)));
             if let Some(core::Record::People(people::Stored::SignIn { person, .. })) = record
@@ -39,11 +38,12 @@ impl Makes {
         }
     }
     pub(super) fn act(&mut self, event: &core::Event) {
-        if let core::Event::Act { connector, key, act, .. } = event
-            && let people::Act::MakeProject { policy, .. } = &**act
+        if let core::Event::Act { act, .. } = event
+            && let [Op::MakeProject { policy, .. }] = act.ops.as_slice()
             && let Some(policy) = self.configured.get(policy)
+            && let Actor::Deployment { connector, key, .. } = &act.by
         {
-            self.acts.insert(people::ActKey { connector: *connector, key: *key }, policy.clone());
+            self.acts.insert(people::ActKey { connector: connector.0, key: *key }, policy.clone());
         }
     }
     pub(super) fn durable(&mut self, store: &Store<'_>) -> Vec<(u32, authority::Policy)> {

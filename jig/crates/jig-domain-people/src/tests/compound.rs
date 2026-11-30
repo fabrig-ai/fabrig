@@ -1,13 +1,13 @@
 use super::*;
 
-fn compound(count: u32) -> Ask {
+fn compound(count: u32) -> PartyIntent {
     let mut operations = List::with_capacity(count);
     for task in 1..=count {
         operations
-            .push(Operation::Stop { task: u64::from(task), reason: Box::from(b"Paused".as_slice()) })
+            .push(jig_domain_contract::ops::Op::Stop { task: u64::from(task), reason: Box::from(b"Paused".as_slice()) })
             .expect("test operation room");
     }
-    Ask::Compound { project: 1, operations }
+    PartyIntent { scope: ApplicationScope::Project(1), ops: operations, compound: true }
 }
 
 #[test]
@@ -57,8 +57,15 @@ fn a_compounds_invalid_operation_keeps_its_standalone_refusal() {
     test.signin(1, 10, identity(0, 1));
     for &(task, words, ref refusal) in INVALID {
         let mut operations = List::with_capacity(1);
-        operations.push(Operation::Message { task, words: words.into() }).expect("one operation");
-        let rows = test.request(10, 1, Ask::Compound { project: 1, operations });
+        operations
+            .push(jig_domain_contract::ops::Op::Message {
+                task,
+                words: words.into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            })
+            .expect("one operation");
+        let rows =
+            test.request(10, 1, PartyIntent { scope: ApplicationScope::Project(1), ops: operations, compound: true });
         assert_eq!(reply(&rows), Reply::Refused(refusal.clone()), "task {task}, words {words:?}");
     }
 }
@@ -74,17 +81,28 @@ fn stops_require_nonempty_bounded_utf8_reasons_before_routing() {
         (b"\xff".as_slice(), LimitKind::Words),
     ] {
         let expected = Reply::Refused(Refusal::Limit { which });
-        let stop = Ask::Stop { project: 1, task: 8, reason: reason.into() };
+        let stop = PartyIntent::one(
+            ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: 8, reason: reason.into() },
+        );
         let rows = test.request(10, 1, stop);
         let [Request::Reply { .. }] = rows.as_slice() else { panic!("only a refusal: {rows:?}") };
         assert_eq!(reply(&rows), expected);
 
         let mut operations = List::with_capacity(2);
-        operations.push(Operation::Stop { task: 7, reason: b"Paused".as_slice().into() }).unwrap();
-        operations.push(Operation::Stop { task: 8, reason: reason.into() }).unwrap();
-        let rows = test.request(10, 1, Ask::Compound { project: 1, operations });
+        operations.push(jig_domain_contract::ops::Op::Stop { task: 7, reason: b"Paused".as_slice().into() }).unwrap();
+        operations.push(jig_domain_contract::ops::Op::Stop { task: 8, reason: reason.into() }).unwrap();
+        let rows =
+            test.request(10, 1, PartyIntent { scope: ApplicationScope::Project(1), ops: operations, compound: true });
         let [Request::Reply { .. }] = rows.as_slice() else { panic!("only a refusal: {rows:?}") };
         assert_eq!(reply(&rows), expected);
     }
-    route(&test.request(10, 1, Ask::Stop { project: 1, task: 8, reason: b"Paused".as_slice().into() }));
+    route(&test.request(
+        10,
+        1,
+        PartyIntent::one(
+            ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: 8, reason: b"Paused".as_slice().into() },
+        ),
+    ));
 }

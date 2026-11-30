@@ -418,15 +418,22 @@ impl World {
         let owner = driver.session();
         // A fake key envelope exercises account admission without a cold replay
         // of charter versions: every story begins at the first-start revision.
-        driver.send(Event::Party(PartyInput::Key {
-            reply_to: ReplyTo::new(Token::new(10)),
-            sign_in: owner,
-            key: [10; 16],
-            ask: Box::new(people::Ask::AccountChange {
-                holder: people::AccountHolder::Deployment,
-                change: people::AccountChange::AddKey { provider: 1, join: None, digest: [10; 32] },
-            }),
-            carried: core::Carried { number: 1_u64 << 63, digest: [10; 32] },
+        driver.send(Event::Party(PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(10)),
+                    sign_in: owner,
+                    key: [10; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Deployment,
+                    change: people::AccountChange::AddKey { provider: 1, join: None, digest: [10; 32] },
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Key(core::Carried { number: 1_u64 << 63, digest: [10; 32] })),
+            models: Box::new([]),
+            kinds: Box::new([]),
         }));
         driver.settle();
         driver.send(worker_hello());
@@ -440,13 +447,24 @@ impl World {
         driver.settle();
         Self { driver, owner, templates }
     }
-    pub fn ask(&mut self, session: u64, key: u8, ask: people::Ask) {
-        self.driver.send(Event::Party(PartyInput::Ask {
+    pub fn ask(&mut self, session: u64, key: u8, ask: jig_domain_people::PartyIntent) {
+        self.driver.send(Event::Party(PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: session,
+                        key: [key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: session,
-            key: [key; 16],
-            ask,
+            kinds: Box::new([]),
         }));
         self.driver.settle();
     }
@@ -500,13 +518,15 @@ impl World {
         self.ask(
             self.owner,
             12,
-            people::Ask::SetRoles {
-                project: PROJECT,
-                holdings: Box::new([
-                    people::Holding { person: owner, role: people::Role::Owner },
-                    people::Holding { person: member, role: people::Role::Member },
-                ]),
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::SetRoles {
+                    holdings: Box::new([
+                        people::Holding { person: owner, role: people::Role::Owner },
+                        people::Holding { person: member, role: people::Role::Member },
+                    ]),
+                },
+            ),
         );
         assert_eq!(self.reply(12), &people::Reply::Outcome(people::Outcome::RolesSet { project: PROJECT }));
         sign_in
@@ -518,7 +538,11 @@ impl World {
     pub fn chat_words(&mut self, template: u32, session: u64, key: u8, words: &[u8]) -> engine::Assignment {
         let template = self.templates.iter().find(|value| value.number == template).expect("stock template");
         let mut ask = self.driver.chat_ask(PROJECT, words);
-        let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.get_mut(0)
+        else {
+            panic!("chat")
+        };
         // The other session is a member: its request delegates to its own role.
         if session != self.owner {
             for executor in &mut batch[0].authority.delegation.kinds {
@@ -587,13 +611,27 @@ impl World {
             .collect()
     }
     pub fn change(&mut self, against: u32, key: u8, items: Box<[s::Item]>) {
-        self.driver.send(Event::Party(PartyInput::ChangeSettings {
-            kinds: temper_engine_domain_world::kinds::decoded(&items),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: self.owner,
-            key: [key; 16],
-            digest: [key; 32],
-            change: Box::new(s::Change { against, items, running: s::Running::Stays }),
+        self.driver.send(Event::Party({
+            let kinds = temper_engine_domain_world::kinds::decoded(&items);
+            let change = Box::new(s::Change { against, items, running: s::Running::Stays });
+            PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: self.owner,
+                        key: [key; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [key; 32],
+                        projects: jig_domain_core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(jig_domain_core::Carrying::Settings(change)),
+                models: Box::new([]),
+                kinds,
+            }
         }));
         self.driver.settle();
         assert_eq!(self.head().number, against + 1, "owner's own change accepted: {:?}", self.reply(key));
@@ -632,13 +670,15 @@ impl World {
         self.ask(
             self.owner,
             key,
-            people::Ask::DecideProposal {
-                project: people::DEPLOYMENT,
-                proposer: people::Proposer::Task(run.task),
-                proposal,
-                decision,
-                running,
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Task(run.task),
+                    proposal,
+                    decision,
+                    running,
+                },
+            ),
         );
         let answer = self.reply(key);
         assert!(matches!(answer, people::Reply::Outcome(people::Outcome::ProposalDecided { .. })), "{answer:?}");
@@ -660,7 +700,14 @@ impl World {
         self.ask(
             self.owner,
             key,
-            people::Ask::Say { project: PROJECT, task: run.task, words: b"Continue the work.".as_slice().into() },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Message {
+                    task: run.task,
+                    words: b"Continue the work.".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
         );
         let next = self.driver.last_assignment();
         assert_eq!(next.task, run.task);

@@ -80,28 +80,49 @@ fn settings_agent(allowed: bool) -> (Driver, engine::Assignment) {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(Event::Party(PartyInput::Ask {
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(991)),
+                sign_in: driver.session(),
+                key: [91; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Settings project".into(), policy: 1, maker: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(991)),
-        sign_in: driver.session(),
-        key: [91; 16],
-        ask: people::Ask::MakeProject { name: "Settings project".into(), policy: 1 },
+        kinds: Box::new([]),
     }));
     driver.settle();
     driver.period();
     driver.settle();
-    driver.send(Event::Party(PartyInput::Ask {
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = walking::configured_chat(
+                &jig_test_profile::fixtures::Creating::new(
+                    &walking::config(SEED).core,
+                    walking::limits().tasks.tree_tasks,
+                ),
+                &driver.store.rows,
+                driver.env.limits.tasks.tree_tasks,
+                1,
+                b"Read settings",
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(992)),
+                    sign_in: driver.session(),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(992)),
-        sign_in: driver.session(),
-        key: [92; 16],
-        ask: walking::configured_chat(
-            &jig_test_profile::fixtures::Creating::new(&walking::config(SEED).core, walking::limits().tasks.tree_tasks),
-            &driver.store.rows,
-            driver.env.limits.tasks.tree_tasks,
-            1,
-            b"Read settings",
-        ),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let run = driver.last_assignment();

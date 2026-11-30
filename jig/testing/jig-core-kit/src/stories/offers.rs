@@ -107,13 +107,19 @@ pub fn world_with_policy(
         .find_map(|reply| if let people::Reply::SignedIn { person, .. } = reply { Some(*person) } else { None })
         .expect("signed-in party");
     if let Some(role) = role {
-        world.send(jig_test_domain::Event::Core(core::Event::People(people::Event::Ask {
+        world.send(jig_test_domain::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(6000)),
+                    sign_in: world.sign_in.expect("sign in"),
+                    key: [0; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([people::Holding { person, role }]) },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(6000)),
-            sign_in: world.sign_in.expect("sign in"),
-            key: [0; 16],
-            ask: people::Ask::SetRoles { project: 1, holdings: Box::new([people::Holding { person, role }]) },
-        })));
+        }));
         assert_eq!(
             world.people_answers.last(),
             Some(&people::Reply::Outcome(people::Outcome::RolesSet { project: 1 }))
@@ -166,12 +172,15 @@ pub fn no_holder_fixture(seed: u64) -> (root::Config, root::Limits) {
 }
 
 #[must_use]
-pub fn goal(budget: u64) -> people::Ask {
+pub fn goal(budget: u64) -> jig_domain_people::PartyIntent {
     let mut member = jig_test_profile::fixtures::people_member(b"offered goal", budget);
     member.label = jig_client_test_records::GOAL;
     member.flags.listed = true;
     member.tracked = Some(1);
-    people::Ask::Create { project: 1, batch: Box::new([member]) }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    )
 }
 
 #[must_use]

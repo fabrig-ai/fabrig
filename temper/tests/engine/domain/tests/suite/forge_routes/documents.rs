@@ -40,12 +40,23 @@ fn document_world(documents: &[Document]) -> (World, u64) {
     let head = push_document(&mut world, PATH, WHOLE);
     world.adopt();
     world.send(protocol::hello(CHANNEL, Box::new([])));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = world.chat(PROJECT, b"Follow the charter's document");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(CHAT),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(CHAT),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask: world.chat(PROJECT, b"Follow the charter's document"),
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     (world, head)
@@ -80,12 +91,30 @@ fn at_head(head: u64, text: &[u8]) -> Vec<u8> {
 fn next_run(world: &mut World, first: &engine::Assignment) -> engine::Assignment {
     let event = world.protocol.answer(CHANNEL, first.task, first.attempt, 0, tasks::End::Parked, engine::Parts::none());
     world.send(event);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Message {
+                    task: first.task,
+                    words: b"Read the rules again".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(CONTINUE),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [93; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(CONTINUE),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [93; 16],
-        ask: people::Ask::Say { project: PROJECT, task: first.task, words: b"Read the rules again".as_slice().into() },
+        kinds: Box::new([]),
     }));
     world.until(Until::SecondAssignment);
     world.until(Until::Ready);
@@ -257,18 +286,31 @@ fn accept_document(world: &mut World, proposal: u64, against: u32) {
     assert_eq!(review.newest, against);
     assert!(matches!(review.items.get(0).expect("reviewed charter").would_be.as_ref(),
         Some(jig_domain_core::settings::Value::Charter(charter)) if charter.documents[0].connector == 1));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Party(1),
+                    proposal,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(people::Running::Stays),
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(81)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [81; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(81)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [81; 16],
-        ask: people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Party(1),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     assert!(

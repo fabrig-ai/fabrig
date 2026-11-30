@@ -48,9 +48,21 @@ pub(super) fn read(world: &mut World, record: &tasks::TaskRecord) {
     request(
         world,
         mark,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task: record.number, through: record.last_reply } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen {
+                seen: people::Seen::Conversation { task: record.number, through: record.last_reply },
+            },
+        ),
     );
-    request(world, mark + 1, people::Ask::MarkSeen { seen: people::Seen::Results { through: record.result_position } });
+    request(
+        world,
+        mark + 1,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: record.result_position } },
+        ),
+    );
 }
 pub(super) fn at(world: &mut World, record: &tasks::TaskRecord, days: u64) {
     let wall = record.ended_at.expect("ended").as_nanos() + days * DAY;
@@ -236,7 +248,16 @@ fn live_names_defer_whole_tasks_and_a_read_forgotten_owner_goes_whole_afterwards
         let record = finish(&mut w);
         let mut input = jig_test_profile::fixtures::people_member(b"names ended work", 10);
         input.inputs = Box::new([record.number]);
-        request(&mut w, 72, people::Ask::Create { project: 1, batch: Box::new([input]) });
+        request(
+            &mut w,
+            72,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([input])),
+                },
+            ),
+        );
         assert!(w.store.rows.contains_key(&key(tasks::Key::Stub(record.number))));
         read(&mut w, &record);
         at(&mut w, &record, 31);
@@ -290,8 +311,10 @@ fn a_live_requester_defers_its_ended_delegate_record() {
 #[test]
 fn proposal_stage_erases_the_decided_proposal_decision_and_update() {
     let mut w = world(4012, false);
-    let people::Ask::Create { project, mut batch } =
-        jig_core_world::fixtures::chat(&w, 1, b"proposed chat".as_slice().into())
+    let intent = jig_core_world::fixtures::chat(&w, 1, b"proposed chat".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("chat")
     };
@@ -300,13 +323,27 @@ fn proposal_stage_erases_the_decided_proposal_decision_and_update() {
     request(
         &mut w,
         72,
-        people::Ask::Propose { project, action: people::Action::Batch(batch), reason: b"review".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"review".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
+            },
+        ),
     );
     let Some(people::Reply::Outcome(people::Outcome::Proposed { proposal, .. })) = w.people_answers.last() else {
         panic!("proposed: {:?}", w.people_answers)
     };
     let proposal = *proposal;
-    request(&mut w, 73, people::Ask::Withdraw { project, proposal });
+    request(
+        &mut w,
+        73,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Withdraw { proposal },
+        ),
+    );
     let decided = key(tasks::Key::DecidedProposal(proposal));
     assert!(w.store.rows.contains_key(&decided));
     let decision = root::Key::Core(core::Key::Core(core::CoreKey::ProposalDecision {
@@ -409,13 +446,13 @@ fn deletion_takes_shrunk_summaries_and_indexes_before_a_queued_pass() {
     assert!(has(&w, recent.number), "the second task still has its full record");
     let before = w.commits.len();
     w.send_all(vec![
-        root::Event::Core(core::Event::Act {
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(72)),
-            connector: 1,
-            key: [72; 16],
-            act: Box::new(people::Act::RemoveProject { project: 1, grace: None }),
-            carried: None,
-        }),
+        root::Event::Core(jig_core_world::fixtures::deployment_event(
+            1,
+            [72; 16],
+            skein_lib::ReplyTo::new(skein_lib::Token::new(72)),
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        )),
         root::Event::Timer(core::Timer::Retention),
     ]);
     assert!(matches!(w.act_answers.last(), Some((_, people::Outcome::ProjectRemoved { project: 1 }))));

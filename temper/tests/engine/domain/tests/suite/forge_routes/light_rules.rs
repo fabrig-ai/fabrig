@@ -69,9 +69,18 @@ pub(super) fn pushed_path_change_with_base_edit(
         );
     }
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("create") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let ask = people::Ask::Create { project, batch };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    );
     let chat = assigned_chat(&mut world, 92, ask);
     let engine::CallAnswer::Delegated(made) = change_tool::change_landing(
         &mut world,

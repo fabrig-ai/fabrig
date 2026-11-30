@@ -163,13 +163,15 @@ fn ask(core: &mut Core, env: &Env<Limits>, by: u64, key: u8, holder: people::Acc
     let out = step(
         core,
         env,
-        Event::People(people::Event::Ask {
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in, key: [key; 16] },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                ops::Op::AccountSignIn { holder, provider: PROVIDER },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in,
-            key: [key; 16],
-            ask: people::Ask::AccountSignIn { holder, provider: PROVIDER },
-        }),
+        },
     );
     let source = core.accounts.pending().get(0).unwrap_or_else(|| panic!("one sign-in under way: {out:?}")).source;
     core.reclaim();

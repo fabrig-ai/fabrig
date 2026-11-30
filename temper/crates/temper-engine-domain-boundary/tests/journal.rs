@@ -165,10 +165,12 @@ fn deep_child_rows_and_arbitrary_internal_payloads_are_refused_before_retention(
     let roster_answer = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         models: Box::new([]),
         key: people::RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
-        }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+            },
+        )),
         outcome: people::Outcome::RolesSet { project: 1 },
         at: Wall::EPOCH,
     }));
@@ -217,7 +219,10 @@ fn a_retained_model_context_counts_its_owned_names() {
     use jig_domain_people as people;
     let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(people::Ask::SetRoles { project: 1, holdings: Box::new([]) }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) },
+        )),
         models: Box::new([Box::from(b"small".as_slice())]),
         outcome: people::Outcome::RolesSet { project: 1 },
         at: Wall::EPOCH,
@@ -232,10 +237,13 @@ fn a_program_declaration_counts_both_retained_names_and_models() {
     let name = b"work-login";
     let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::DeclareProgram { provider: 1, join: None, name: name.as_slice().into() },
-        }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::DeclareProgram { provider: 1, join: None, name: name.as_slice().into() },
+            },
+        )),
         models: Box::new([Box::from(b"small".as_slice())]),
         outcome: people::Outcome::AccountProgramDeclared { source: 1, name: name.as_slice().into() },
         at: Wall::EPOCH,
@@ -264,7 +272,10 @@ fn a_program_sign_out_counts_its_retained_worker_failures() {
     let name = b"worker-a";
     let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(people::Ask::AccountSignOut { holder: people::AccountHolder::Own, source: 1 }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignOut { holder: people::AccountHolder::Own, source: 1 },
+        )),
         models: Box::new([]),
         outcome: people::Outcome::AccountSignedOut {
             confirmed: false,
@@ -280,6 +291,35 @@ fn a_program_sign_out_counts_its_retained_worker_failures() {
         temper_engine_domain_store::record_bytes(&row),
         Some(u64::try_from(expected).expect("bounded owned bytes"))
     );
+}
+
+#[test]
+fn a_retained_compound_counts_each_operation_and_its_payload() {
+    use jig_domain_contract::ops::Op;
+    use jig_domain_people as people;
+    let reasons = [b"obsolete".as_slice(), b"duplicate task".as_slice()];
+    for reasons in [&reasons[..1], &reasons[..]] {
+        let operations = u32::try_from(reasons.len()).unwrap();
+        let mut ops = List::with_capacity(operations);
+        let mut expected = 0;
+        for (index, reason) in reasons.iter().enumerate() {
+            ops.push(Op::Cancel { task: u64::try_from(index).unwrap() + 1, reason: (*reason).into(), grace: None })
+                .unwrap();
+            expected += size_of::<Op>() + reason.len();
+        }
+        let row = Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
+            key: people::RequestKey { person: 1, key: [1; 16] },
+            intent: Box::new(people::PartyIntent { scope: people::ApplicationScope::Project(1), ops, compound: true }),
+            models: Box::new([]),
+            outcome: people::Outcome::Compound { project: 1, operations, first_message: 0 },
+            at: Wall::EPOCH,
+        }));
+        assert_eq!(
+            temper_engine_domain_store::record_bytes(&row),
+            Some(skein_lib::len_u64(expected)),
+            "compound of {operations}"
+        );
+    }
 }
 
 #[test]

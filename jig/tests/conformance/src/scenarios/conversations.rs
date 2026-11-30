@@ -28,7 +28,12 @@ pub(super) fn action(world: &mut World, action: Action) {
             ask(
                 world,
                 if forgettable { CREATE_RELEASED } else { CREATE_KEPT },
-                people::Ask::Create { project: PROJECT, batch: Box::new([member]) },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Create {
+                        batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
+                    },
+                ),
             );
         }
         Action::Turn => {
@@ -56,7 +61,10 @@ pub(super) fn action(world: &mut World, action: Action) {
                 ask(
                     world,
                     if index == 0 { MARK_KEPT } else { MARK_RELEASED },
-                    people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+                    ),
                 );
             }
         }
@@ -71,7 +79,14 @@ pub(super) fn action(world: &mut World, action: Action) {
                 })
                 .max()
                 .expect("ended results");
-            ask(world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+            ask(
+                world,
+                MARK_RESULTS,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+                ),
+            );
         }
         Action::WatchQuery
         | Action::EndTask
