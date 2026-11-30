@@ -113,20 +113,7 @@ fn provider(
         },
         None => false,
     };
-    let manage_usage = match object.member(document, b"manage_usage") {
-        Some(at) => match read::text(document, at, jig_domain_core_vocabulary::accounts::MANAGE_USAGE) {
-            Ok(value) if public_address(&value) => Some(value),
-            Ok(_) => {
-                problems.push(path.member(b"manage_usage"), What::Form);
-                None
-            }
-            Err(what) => {
-                problems.push(path.member(b"manage_usage"), what);
-                None
-            }
-        },
-        None => None,
-    };
+    let manage_usage = manage_usage(&mut object, document, path, problems);
     let number = check::count(&mut object, document, b"number", path, problems);
     let mut served = None;
     if defaults == crate::Defaults::Passed {
@@ -194,6 +181,26 @@ fn provider(
         None => {}
     }
     Some(Parsed { value, served: served? })
+}
+
+fn manage_usage(
+    object: &mut read::Object,
+    document: &Document,
+    path: &Path,
+    problems: &mut Problems,
+) -> Option<Box<[u8]>> {
+    let at = object.member(document, b"manage_usage")?;
+    match read::text(document, at, jig_domain_core_vocabulary::accounts::MANAGE_USAGE) {
+        Ok(value) if public_address(&value) => Some(value),
+        Ok(_) => {
+            problems.push(path.member(b"manage_usage"), What::Form);
+            None
+        }
+        Err(what) => {
+            problems.push(path.member(b"manage_usage"), what);
+            None
+        }
+    }
 }
 
 /// Bounded whole-name patterns (jig/docs/design/protocol/configuration-engine.md, 1).
