@@ -978,13 +978,17 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
     let at = plus(T, 60);
     fire_at(&mut tree.world, at);
     question_call(&mut tree.world, first, covering.0, tasks::MessageKind::Question, QUESTION_TEXT, 2);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = tree.world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = tree.world.answers.last()
+    else {
         panic!("requester's question refused: {:?}", tree.world.answers.last());
     };
     let until = tasks::DeferUntil::Answer { question: *message };
     let mut expected = question_wait(&tree);
     assert_eq!(expected.deferral, None);
-    assert_eq!(defer_call(&mut tree, first, until, 3), core::CallPart::Sent { message: tree.question, deferred: true });
+    assert_eq!(
+        defer_call(&mut tree, first, until, 3),
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+    );
     expected.deferral = Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at });
 
     tree.world.send(jig_core_world::fixtures::sign_in(
@@ -1024,7 +1028,10 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
     let at = plus(at, 60);
     fire_at(&mut tree.world, at);
     let until = tasks::DeferUntil::Task { task: covering.0 };
-    assert_eq!(defer_call(&mut tree, first, until, 4), core::CallPart::Sent { message: tree.question, deferred: true });
+    assert_eq!(
+        defer_call(&mut tree, first, until, 4),
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+    );
     expected.deferral = Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at });
     assert_eq!(question_wait(&tree), expected);
     let [watch] = live_row(&tree.world, first.0).subscriptions.as_ref() else { panic!("one deferral watch") };
@@ -1092,7 +1099,8 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
     let at = plus(T, 60);
     fire_at(&mut passed.world, at);
     question_call(&mut passed.world, holder, asker, tasks::MessageKind::Question, QUESTION_TEXT, 3);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = passed.world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = passed.world.answers.last()
+    else {
         panic!("holder's question to its delegate refused: {:?}", passed.world.answers.last());
     };
     let until = tasks::DeferUntil::Answer { question: *message };
@@ -1102,14 +1110,18 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
     assert_eq!(question_document(&passed.world, former, lines).received.as_slice(), &[question_wait(&passed)]);
 
     question_call(&mut passed.world, run, holder.0, tasks::MessageKind::Question, QUESTION_TEXT, 1);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = passed.world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = passed.world.answers.last()
+    else {
         panic!("delegate's question to its requester refused: {:?}", passed.world.answers.last());
     };
     let question = *message;
     let passed_asker = passed.asker;
     let passed_question = passed.question;
     let mut direct = QuestionTree { world: passed.world, covering: holder, first: holder, asker, question };
-    assert_eq!(defer_call(&mut direct, holder, until, 4), core::CallPart::Sent { message: question, deferred: true });
+    assert_eq!(
+        defer_call(&mut direct, holder, until, 4),
+        core::CallPart::Sent { message: question, deferred: true, passed: None }
+    );
     assert_eq!(
         question_wait(&direct).deferral,
         Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at })
