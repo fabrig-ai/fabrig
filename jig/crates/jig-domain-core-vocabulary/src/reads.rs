@@ -9,10 +9,11 @@ pub mod vocabulary;
 
 use crate::{Limits, documents};
 use alloc::boxed::Box;
-use core::mem::size_of;
+use core::{cmp::Reverse, mem::size_of};
+use jig_domain_contract::parts::{DELEGATE_LINES, TaskLine};
 pub use rows::row_key;
 pub use settings::{ProposalRead, SettingsAnswer, SettingsRead};
-use skein_lib::List;
+use skein_lib::{List, Map, Wall};
 pub use task_text::{TaskText, TaskTextField};
 pub use vocabulary::*;
 
@@ -112,10 +113,25 @@ pub fn answer_bound(limits: &Limits, kinds: &[crate::settings::Kind]) -> Option<
                 .checked_add(List::<PageRow>::price(limits.documents.rows)?)?
                 .checked_add(u64::try_from(size_of::<Page>()).ok()?)?
                 .checked_add(query_bound(limits)?)?
+                .checked_add(delegate_lines_bound(limits)?)?
                 .checked_add(run_task::answer_bound(limits)?)?
                 .checked_add(settings::load_bytes(limits, limits.documents.rows)?.checked_mul(2)?)?,
         )
 }
+/// A parts ask's extra lines in both row groups, and the making's current
+/// ended candidates while it joins history (one candidate may be replaced).
+fn delegate_lines_bound(limits: &Limits) -> Option<u64> {
+    let lines = u32::try_from(DELEGATE_LINES).ok()?;
+    let heap = documents::task_query::line_heap_bound(&limits.documents)?;
+    let per_row = u64::try_from(size_of::<List<TaskLine>>())
+        .ok()?
+        .checked_add(List::<TaskLine>::price(lines)?)?
+        .checked_add(u64::from(lines).checked_mul(heap)?)?;
+    let making = Map::<(Reverse<Wall>, u64), TaskLine>::price(lines)?
+        .checked_add(u64::from(lines.checked_add(1)?).checked_mul(heap)?)?;
+    u64::from(limits.documents.rows).checked_mul(2)?.checked_mul(per_row)?.checked_add(making)
+}
+
 // Resource pattern segments and literal bytes, plus one description query.
 #[must_use]
 pub fn query_bound(limits: &Limits) -> Option<u64> {

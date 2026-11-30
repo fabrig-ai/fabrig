@@ -881,7 +881,7 @@ pub(crate) fn core() -> (Core, Limits) {
     (core_with_limits(&limits), limits)
 }
 
-fn core_with_limits(limits: &Limits) -> Core {
+pub(crate) fn core_with_limits(limits: &Limits) -> Core {
     core_with_config(config(41), limits)
 }
 
@@ -1260,7 +1260,7 @@ fn tree_core_with_declarations(
     (core, limits)
 }
 
-fn send_task(core: &mut Core, limits: &Limits, event: tasks::Event) {
+pub(crate) fn send_task(core: &mut Core, limits: &Limits, event: tasks::Event) {
     let mut out = Queue::uncapped();
     tasks::step(&mut core.tasks, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.tasks }, event, &mut out);
     while let Some(request) = out.pop() {
@@ -1275,7 +1275,7 @@ fn send_task(core: &mut Core, limits: &Limits, event: tasks::Event) {
     }
 }
 
-fn new_row(core: &Core, number: u64, funder: tasks::Funder, tracked: Option<u32>) -> tasks::New {
+pub(crate) fn new_row(core: &Core, number: u64, funder: tasks::Funder, tracked: Option<u32>) -> tasks::New {
     let mut authority = task_authority(&core.creating_authority(1, 1, people::Role::Owner, u32::MAX));
     let budget = match funder {
         tasks::Funder::Task(_) => 10,
@@ -3020,7 +3020,7 @@ fn a_tree_watch_past_the_rows_bound_keeps_its_clamped_window() {
 
 const INBOX_PART_BYTES: u32 = 8_192;
 
-fn inbox_kind(connector: u16) -> parts::PartKind {
+pub(crate) fn inbox_kind(connector: u16) -> parts::PartKind {
     parts::PartKind {
         owner: 7,
         kind: 1,

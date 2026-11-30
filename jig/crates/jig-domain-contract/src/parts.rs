@@ -165,6 +165,9 @@ pub struct EndedCounts {
     pub cancelled: Option<u32>,
 }
 
+/// How many of a gathering's delegates a parts ask can show as task lines.
+pub const DELEGATE_LINES: usize = 16;
+
 /// The in-process facts alongside a task line. They are not in the client line
 /// (jig/docs/design/domain/engine/peers.md, 5.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -187,6 +190,9 @@ pub struct TaskFacts {
     /// Live delegates in tracked order (number breaks ties), then retained
     /// ended delegates in decreasing end wall (number breaks ties).
     pub delegates: List<RelatedTask>,
+    /// In a gathering's parts ask only: renderable lines for the first
+    /// `DELEGATE_LINES` entries of `delegates`, in that order.
+    pub delegate_lines: List<TaskLine>,
     /// The retained ended delegate load was incomplete or not asked for.
     pub delegates_cut: bool,
     pub live_delegates: u32,

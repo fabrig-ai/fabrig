@@ -146,16 +146,18 @@ fn catalogue(core: &Core) -> List<ModelFacts> {
             continue;
         }
         let number = u32::try_from(at).expect("bounded models").checked_add(1).expect("model number");
-        let shown = if let Some(Value::Model(row)) = core.current.value(Setting::Model(number)) {
-            if row.withdrawn {
-                continue;
-            }
-            row.shown.clone()
+        let (shown, withdrawn) = if let Some(Value::Model(row)) = core.current.value(Setting::Model(number)) {
+            (row.shown.clone(), row.withdrawn)
         } else {
-            None
+            (None, false)
         };
         models
-            .push(ModelFacts { index: u8::try_from(at).expect("bounded model index"), model: model.clone(), shown })
+            .push(ModelFacts {
+                index: u8::try_from(at).expect("bounded model index"),
+                model: model.clone(),
+                shown,
+                withdrawn,
+            })
             .expect("one row per configured model");
     }
     models

@@ -8,9 +8,12 @@ use alloc::{boxed::Box, vec::IntoIter};
 use jig_domain_contract::{self as contract, parts::TaskFacts};
 use skein_lib::{Env, List, Map, Queue, Token};
 
+mod delegate_lines;
 pub(super) mod facts;
 mod history;
 pub(crate) mod retry;
+#[cfg(test)]
+mod tests;
 
 pub(crate) fn assert_kinds(kinds: &[documents::parts::PartKind], connectors: &[u16]) {
     for (index, kind) in kinds.iter().enumerate() {
@@ -102,10 +105,9 @@ fn slots(kinds: u32, value: RowPart) -> List<RowPart> {
     parts
 }
 
-fn emit(core: &Core, name: Token) -> Queue<Output> {
+fn emit(core: &Core, name: Token, making: &mut Making) -> Queue<Output> {
     let pending = core.loads.read(name).expect("making answer");
     let page = pending.tasks.as_ref().expect("making page");
-    let making = pending.parts.as_ref().expect("making parts");
     let ended = match &page.ended {
         EndedGroup::Rows { rows, .. } => rows.as_slice(),
         EndedGroup::None => &[],
@@ -135,6 +137,11 @@ fn emit(core: &Core, name: Token) -> Queue<Output> {
                 facts: making.facts.clone(),
             })),
         )));
+    }
+    // Only the asks carry these lines. A held application reply uses the
+    // same facts without them, and the making need not keep another copy.
+    for facts in making.facts.iter_mut() {
+        facts.delegate_lines = List::with_capacity(0);
     }
     out
 }
@@ -182,9 +189,9 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
             rows.push(facts).expect("bounded ended rows");
         }
     }
-    let making = core.loads.read_mut(name).expect("part read").parts.as_mut().expect("making parts");
+    let mut making = core.loads.read_mut(name).expect("part read").parts.take().expect("making parts");
     making.facts = rows;
-    history::advance(core, env, name, None)
+    history::advance(core, env, name, making, None)
 }
 
 impl Making {

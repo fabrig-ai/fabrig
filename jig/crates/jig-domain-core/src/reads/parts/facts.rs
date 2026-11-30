@@ -169,6 +169,7 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
             None => None,
         },
         delegates,
+        delegate_lines: List::with_capacity(0),
         delegates_cut: ended.done != 0 || ended.failed != 0 || ended.cancelled != 0,
         live_delegates: core.tasks.live_delegate_count(row),
         ended: EndedCounts { done: ended.done, failed: ended.failed, cancelled: Some(ended.cancelled) },
@@ -194,6 +195,7 @@ fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts 
         milestone,
         concluded_at: None,
         delegates: List::uncapped(),
+        delegate_lines: List::with_capacity(0),
         delegates_cut: true,
         live_delegates: 0,
         ended: EndedCounts { done: ended.done, failed: ended.failed, cancelled: None },
@@ -293,6 +295,7 @@ pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine
         milestone,
         concluded_at: None,
         delegates: List::uncapped(),
+        delegate_lines: List::with_capacity(0),
         delegates_cut: true,
         live_delegates: line.chip.details.live_delegates,
         ended: EndedCounts {
@@ -309,11 +312,22 @@ pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine
 }
 
 /// Append only matching rows. The transport is owner-keyed, not presentation ordered.
-pub(super) fn ended_delegates(limits: &Limits, project: u32, facts: &mut TaskFacts, raw: &[Row]) -> bool {
+pub(super) fn ended_delegates(
+    core: &Core,
+    limits: &Limits,
+    party: u64,
+    project: u32,
+    facts: &mut TaskFacts,
+    raw: &[Row],
+    mut lines: Option<&mut super::delegate_lines::Ended>,
+) -> bool {
     for row in raw {
         let Some(child) = kept_delegate(limits, project, facts.task, row) else { continue };
         if facts.delegates.len() >= limits.tasks.tree_tasks {
             return false;
+        }
+        if let Some(lines) = lines.as_deref_mut() {
+            lines.consider(core, limits, party, &child, row);
         }
         facts.delegates.push(child).expect("bounded tree");
     }

@@ -598,6 +598,7 @@ pub struct ProjectFacts {
     pub policy: jig_domain_authority::Policy,
     pub templates: Box<[crate::Template]>,
     pub charters: List<CharterFacts>,
+    /// Configured models, including withdrawn ones, in index order.
     pub models: List<ModelFacts>,
     pub offer: List<documents::Offered>,
     pub settings: SettingsWindow,
@@ -625,6 +626,8 @@ pub struct ModelFacts {
     pub index: u8,
     pub model: crate::Model,
     pub shown: Option<Box<[u8]>>,
+    /// The current catalogue row is withdrawn.
+    pub withdrawn: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

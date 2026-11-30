@@ -3,7 +3,8 @@ mod caller;
 mod standing;
 
 use super::*;
-use crate::{CallKey, CoreEvent, Family, Record, RunProof, fresh};
+use crate::reads::ModelFacts;
+use crate::{CallKey, CoreEvent, Family, Model, Record, RunProof, fresh};
 use jig_domain_contract::settings::{Member, PartyKind, Roster};
 use requests::{ApplicationScope, ProjectRole};
 
@@ -218,6 +219,57 @@ fn the_roster_exchange_answers_in_the_step_with_current_members() {
 fn the_roster_exchange_has_no_facts_for_unknown_projects() {
     let (mut engine, env, _) = with_roster();
     assert!(ask_roster(&mut engine, &env, UNKNOWN_PROJECT).is_none());
+}
+
+#[test]
+fn a_project_read_flags_withdrawn_models_and_skips_holes() {
+    use crate::settings::{CatalogueModel, Changed, ModelSource, Setting, Value};
+    const RETIRED_INDEX: u8 = 1; // The second configured slot.
+    const RETIRED_NUMBER: u32 = 2;
+    const RETIRED_SHOWN: &[u8] = b"Retired model";
+    let env = environment();
+    let mut core = crate::tests::core_with_limits(&env.limits);
+    let active = crate::tests::scripted_model();
+    let retired = Model { name: b"retired".as_slice().into(), ..active.clone() };
+    core.settings.models = Box::new([active.clone(), retired.clone(), Model::hole()]);
+    let row = CatalogueModel {
+        number: RETIRED_NUMBER,
+        model: retired.clone(),
+        shown: Some(RETIRED_SHOWN.into()),
+        description: None,
+        picker: false,
+        withdrawn: true,
+        source: ModelSource::List,
+        estimated: false,
+        first_read: None,
+    };
+    core.current
+        .changes
+        .insert(Setting::Model(RETIRED_NUMBER), Changed { value: Some(Value::Model(Box::new(row))), revision: 2 })
+        .unwrap();
+    core.opened = true;
+    let mut engine = Engine::from_core(core);
+    let mut out = Queue::uncapped();
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Party(engine::party::In::Read {
+            reader: Reader::Application { reply: READ_REPLY, party: PERSON },
+            read: Read::Project { project: PROJECT },
+        }),
+        &mut out,
+    );
+    let Some(Request::Held(Peer::Application(application::Out::Read { facts: Some(facts), .. }))) = out.pop() else {
+        panic!("a held read with project facts: {out:?}");
+    };
+    let ApplicationFacts::Project(facts) = *facts else { panic!("project facts: {facts:?}") };
+    assert_eq!(
+        facts.models.as_slice(),
+        &[
+            ModelFacts { index: 0, model: active, shown: None, withdrawn: false },
+            ModelFacts { index: RETIRED_INDEX, model: retired, shown: Some(RETIRED_SHOWN.into()), withdrawn: true },
+        ]
+    );
 }
 
 const STANDING_CHARTER: u32 = 7;
