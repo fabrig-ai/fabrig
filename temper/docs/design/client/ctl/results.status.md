@@ -94,3 +94,4 @@ unknown-proposal explanation; the generated help states the same limit.
   `task amend` prints `task amend 41 --key KEY`, where that request has the act
   and its arguments, as an agent task's `--rev 8 CHANGE... REASON` does:
   `person_call` (`render/document.rs`) gives an answer alone its arguments.  the authority-entry bound remains `bounds.status.md`, 1.
+- **Not yet:** 3: an act last answered busy, *table full*, prints the bare busy line, naming neither the table nor its figure [in flight: change 27782].

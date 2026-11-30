@@ -29,3 +29,5 @@ both proposers with and without a running-work choice.
   with `None`, so a client always reads them empty. Either the engine
   fills them or a client wire version drops them; no reason is recorded.
 - **Departs:** 1: the replaced-proposal answer remains `requests.status.md`, 2.
+- **Not yet:** 1: a busy a fixed table's fullness gives is bare: no *table full*, no `TableFull` or `FullTable` on the wire, no phrase [in flight: change 27782].
+- **Not yet:** 1: `key_sources` and `key_adoptions` are given by no refusal [in flight: change 27783].

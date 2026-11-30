@@ -18,3 +18,4 @@
   the store for good: a deletion finds entries by their lines, no start
   scans for one with none, and no read reaches it. A store holds such
   entries where a deletion erased a project's lines alone.
+- **Not yet:** 1: a full pending-key, creation flight or waiters' table answers `Again(Busy)`, naming neither the table nor its figure [in flight: change 27782].

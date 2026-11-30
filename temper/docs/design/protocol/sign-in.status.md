@@ -46,3 +46,4 @@ unchanged. Local `Lost` uses the busy page, as `openid-provider.md`, section 3 n
   and a log entry; the terminal has the log alone. The cut chose page
   facts rather than a wire field for that sentence. Section 9 keeps
   a terminal status for later.
+- **Not yet:** 4: a full table's row: `MintRefused` has no `Full`, so the page says "signing many people in at once" for it [in flight: change 27782].

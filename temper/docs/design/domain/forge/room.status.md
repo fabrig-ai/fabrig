@@ -1,5 +1,5 @@
 # room: status
 
-2026-11-27. Where temper's code lags or departs from [room.md](room.md).
+2026-11-30. Where temper's code lags or departs from [room.md](room.md).
 
-No gap.
+- **Not yet:** 1 and 5: an agent's forge call on a full outbox reads `This engine tool is unavailable.`, naming neither the outbox nor `forge.entries` [in flight: change 27785].
