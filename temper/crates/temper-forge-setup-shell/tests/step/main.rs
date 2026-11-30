@@ -2,8 +2,8 @@
 mod commands;
 mod disk;
 mod files;
-#[path = "../../../../testing/forge_setup.rs"]
-mod fixtures;
 mod locks;
 mod owned;
 mod prepare;
+
+use temper_forge_setup_shell::testing::forge_setup as fixtures;

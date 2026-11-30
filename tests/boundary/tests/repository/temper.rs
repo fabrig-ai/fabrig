@@ -33,6 +33,7 @@ fn client_crates_carry_the_client_prefix() {
             "temper-box-kit",
             "temper-fixtures",
             "temper-landing-fixtures",
+            "temper-reference-settings",
             "temper-test-env",
             "temper-one-process-world",
             "temper-real-loop-world",

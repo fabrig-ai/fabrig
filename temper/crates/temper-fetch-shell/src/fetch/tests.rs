@@ -1,11 +1,9 @@
 use super::*;
-use crate::testing::{digest as sha, zstd};
+use crate::testing::{digest as sha, forge_fetch, zstd};
 use std::cell::{Cell, RefCell};
 use support::{CacheScript, Effect, FILE as CACHE_FILE, Name, Wire};
 use temper_fetch::fetch::{self as model, Named, Pin};
 
-#[path = "../../../../testing/forge_fetch.rs"]
-mod forge_fetch;
 mod support;
 
 #[test]

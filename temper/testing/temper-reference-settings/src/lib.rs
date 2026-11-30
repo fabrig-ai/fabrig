@@ -1,5 +1,6 @@
 //! Reference settings as a run reads them (temper/docs/design/protocol/configuration/reference.md).
 
+#[must_use]
 pub fn items() -> Box<[jig_domain_core::settings::Item]> {
     static ITEMS: std::sync::OnceLock<Box<[jig_domain_core::settings::Item]>> = std::sync::OnceLock::new();
     ITEMS.get_or_init(decode_items).clone()
@@ -26,6 +27,7 @@ fn decode_items() -> Box<[jig_domain_core::settings::Item]> {
         .expect("reference core settings")
 }
 
+#[must_use]
 pub fn charter(defaults: &jig_domain_core::settings::Defaults, number: u32) -> jig_domain_core::Charter {
     use jig_domain_core::settings::{Edit, Setting, Value, overlaid};
     let items = items();

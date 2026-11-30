@@ -1,14 +1,12 @@
 //! The reference's settings file (temper/docs/design/protocol/configuration/reference.md).
+use super::stock_counts;
 use jig_client_protocol_wire::Record as _;
 use settings_form::view::{
     CharterDocument, Setting, SettingEdit, SettingItem, SettingNumber, SettingValue, Symbol, TaskContractDocument,
     TemplateExecutor,
 };
 use skein_lib::{Duration, List, bytes};
-
-#[path = "../../../../testing/reference_settings.rs"]
-mod reference;
-use super::stock_counts;
+use temper_reference_settings as reference;
 
 const COORDINATOR: u32 = 5;
 const CODER: u32 = 2;
