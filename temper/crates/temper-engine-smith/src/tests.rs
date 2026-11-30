@@ -4156,6 +4156,7 @@ fn task_reads_name_received_questions_and_their_deferrals() {
         asked: tasks::Party::Task(18),
         line: 106,
         offer: None,
+        passed: None,
     }]);
     let first = Bound::At { at: FIRST_BOUND, then: AtBound::PassUp };
     let mut by_answer = received_question(24_170, 248_985, FIRST, first);
