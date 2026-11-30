@@ -266,6 +266,60 @@ fn the_service_waits_while_its_load_is_outstanding() {
 }
 
 #[test]
+fn startup_io_does_not_advertise_an_engine_deadline() {
+    let mut service = fixtures::started(&fixtures::engine_document());
+    let engine = fixtures::engine(&mut service);
+    let now = engine.env.now;
+    assert_ne!(engine.next_deadline(), Some(now), "the engine cannot run before the store opens");
+}
+
+#[test]
+fn a_held_commit_parks_until_the_store_answers() {
+    use jig_domain_people::{Outcome, Reply};
+    use skein_lib::Time;
+    const CHAT: u64 = 101;
+    const ELAPSED: Time = Time::from_nanos(2); // One tick after the fixture signs in.
+    let mut driven = fixtures::Driven::started(&fixtures::engine_document());
+    let Some(Reply::SignedIn { expires, .. }) = driven.reply.take() else { panic!("fixture sign-in") };
+    driven.chat(CHAT, b"wait for the store");
+    let number = driven.commit_asked();
+
+    let engine = fixtures::engine(&mut driven.service);
+    // The wall clock jumps to the sign-in expiry while the commit is held.
+    engine.env.now = ELAPSED;
+    engine.env.wall = expires;
+    assert_eq!(
+        core::engine::due(engine.domain.engine(), ELAPSED, expires, core::engine::Admit::All),
+        Some(core::Timer::People),
+        "the sign-in timer is due"
+    );
+    if let Some(deadline) = engine.next_deadline() {
+        assert!(deadline > ELAPSED, "the engine waits for durability");
+    }
+    assert!(!engine.work_pending(ELAPSED));
+    assert_eq!(driven.reply, None);
+
+    let committed = driven.terminal(number);
+    fixtures::engine(&mut driven.service).store.host.above.push(committed);
+    crate::iterate(&mut driven.service, ELAPSED, expires);
+    let engine = fixtures::engine(&mut driven.service);
+    let Some(crate::PartyOutput::Held(jig_test_domain::Delivery::Party(core::engine::party::Out::Reply {
+        reply: Reply::Outcome(Outcome::Created { .. }),
+        ..
+    }))) = engine.parties_out().pop()
+    else {
+        panic!("the durable chat is acknowledged");
+    };
+    crate::iterate(&mut driven.service, ELAPSED, expires);
+    let engine = fixtures::engine(&mut driven.service);
+    assert_ne!(
+        core::engine::due(engine.domain.engine(), ELAPSED, expires, core::engine::Admit::All),
+        Some(core::Timer::People),
+        "the sign-in timer fires after the store answers"
+    );
+}
+
+#[test]
 fn a_store_answer_is_work_with_party_outputs_at_the_watermark() {
     let mut driven = fixtures::Driven::started(&fixtures::engine_document());
     period(&mut driven, 2);

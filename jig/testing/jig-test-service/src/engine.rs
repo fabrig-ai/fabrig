@@ -198,8 +198,12 @@ impl Engine {
             );
         }
         let mut next = skein_lib::earliest(self.store.host.next_deadline(), self.values.accounts.next_expiry());
-        let deadline = engine::next_deadline(self.domain.engine(), self.env.now, self.env.wall, self.timer_admission());
-        next = skein_lib::earliest(next, deadline);
+        // The engine can owe a decision before startup opens or while durability is pending.
+        if self.domain.ready() && self.domain.journal_idle() {
+            let deadline =
+                engine::next_deadline(self.domain.engine(), self.env.now, self.env.wall, self.timer_admission());
+            next = skein_lib::earliest(next, deadline);
+        }
         if !self.domain.stopping() {
             for (_, deadline) in self.domain.connector_deadlines() {
                 next = wall_deadline(next, deadline, &self.env);

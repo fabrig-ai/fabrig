@@ -582,6 +582,12 @@ impl Domain {
         value
     }
 
+    /// Whether the journal has no commit or output left to drain.
+    #[must_use]
+    pub fn journal_idle(&self) -> bool {
+        self.journal.idle()
+    }
+
     /// The fixture's journal, for numbered writes made outside a root decision.
     #[must_use]
     pub fn journal_mut(&mut self) -> &mut Journal<Write, Delivery> {
