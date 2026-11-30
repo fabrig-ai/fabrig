@@ -303,7 +303,10 @@ recipient.
   the one taken, it streams nothing and tells the core it was taken at once;
   otherwise it streams it, and the digests move when the transport has
   taken it. Every whole-document watch's, `me`'s and an application's among
-  them; a run's text is not digested.
+  them; a run's text is not digested. `me`'s first document comes in the
+  stream's hello (`Opened`), which carries no digest: the component and
+  the client's link each derive it from the jig layout the hello names
+  and the `me` record.
 - **Reopened naming what it holds:** an opening names the digest of the
   document the client holds, or none. The component keeps it as the
   watch's, and answers the watch's first delivery `unchanged`, a streamed
