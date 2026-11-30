@@ -3,7 +3,6 @@
 2026-11-30. Where the tree's code lags or departs from [executors-tools.md](executors-tools.md).
 
 
-- **Not yet:** 1: `mark_read` and a note's `records` find no kept answer to record, since none is kept [in flight: change 27054].
 
 - **Not yet:** 1: the tools `move`, `succeed`,
   `hold` and `lift`.
