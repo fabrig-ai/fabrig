@@ -212,7 +212,7 @@ fn a_change_naming_a_charter_the_run_may_not_delegate_to_is_refused() {
     assert!(matches!(&answer, engine::CallAnswer::DelegationDenied {
         answer: authority::Answer::Propose, findings,
     } if findings.iter().any(|finding| matches!(finding,
-        authority::Finding::Authority { source: authority::Source::Task, lacks } if lacks.executors))));
+        authority::Finding::Authority { source: authority::Source::Task, lacks, .. } if lacks.executors))));
     assert_eq!(task_rows(&world), before, "refusal makes no task");
     assert_eq!(world.assigned.len(), PRODUCER_RUN, "only the goal runs");
     let text = error_text(&answer);

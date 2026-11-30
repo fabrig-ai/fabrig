@@ -49,7 +49,10 @@ it as any `delegate`:
   a change makes and its reads, so that `change` can narrow them again
   (1); its delegation kinds, with the tasks its subtree may still
   make, as jig counts them, less one for the goal itself, and a depth
-  one less, refused when either is spent; notes of the goal's own scope
+  one less, refused when either is spent; those kinds are the run's
+  own as the current ceilings hold them (`Core::handed_down`, jig's
+  `domain/authority.md`, section 6, *Effective authority*), so an
+  executor an owner narrowed away is not handed down; notes of the goal's own scope
   alone, where the run's own authority holds that scope, so that it
   writes its report (`agents.md`, 3); half of what its
   budget has left, refused when that is no more than a run's minimum, as

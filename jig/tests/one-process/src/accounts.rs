@@ -105,6 +105,10 @@ fn document() -> Vec<u8> {
     });
     serde_json::to_vec(&document).expect("account document")
 }
+fn prepared() -> &'static jig_test_service::Prepared {
+    static FIXTURE: std::sync::OnceLock<jig_test_service::Prepared> = std::sync::OnceLock::new();
+    FIXTURE.get_or_init(|| jig_test_service::prepare(&document()).expect("prepared one-process account fixture"))
+}
 fn runtime() -> jig_test_service::AccountsRuntime {
     let endpoint = || skein_oauth_accounts::Endpoint {
         address: "127.0.0.1:31000".parse().expect("issuer address"),
@@ -125,7 +129,7 @@ fn service(inherited: &Inherited) -> Process {
             root(b"state"),
             root(b"worker"),
             Some(inherited.signal),
-            &document(),
+            prepared(),
             Some(runtime()),
         )),
         spare: None,
@@ -493,7 +497,7 @@ impl Judge {
                 let (root, worker) = spare.take().ok_or("independent roots retained for the next service")?;
                 let store = host.store.clone();
                 store.borrow_mut().recovering();
-                **host = world::start_service(root, worker, None, &document(), Some(runtime()));
+                **host = world::start_service(root, worker, None, prepared(), Some(runtime()));
                 host.store = store;
                 self.restarts += 1;
                 *restarts += 1;

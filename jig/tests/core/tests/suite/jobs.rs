@@ -141,7 +141,9 @@ fn denied(why: jig_domain_contract::ops::Refused, expected: authority::Answer, s
         panic!("authority denial: {why:?}")
     };
     assert_eq!(answer, expected);
-    assert!(findings.contains(&authority::Finding::Executor { source }));
+    assert!(
+        findings.contains(&authority::Finding::Executor { source, executor: Some(tasks::AuthorityExecutor::Job(7)) })
+    );
 }
 
 /// A task may propose a kind covered by its ceilings (jig/docs/design/domain/engine/executors.md, 5;

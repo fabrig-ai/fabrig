@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
 
 use crate::limits::{authority_within, name_within, pattern_within, within};
-use crate::order::{differences, fit_lacks};
+use crate::order::{differences, first_missing_executor, fit_lacks};
 use crate::{
     Action, Answer, Authority, BatchAsk, Budget, Call, CallAsk, Checked, Delegate, Delegation, Domain, Effect,
     EffectAccess, EffectAsk, Finding, Given, Grant, Guard, Holder, Judge, Last, Limits, Models, NoteScope, PersonAsk,
@@ -38,7 +38,8 @@ fn ceilings(domain: &Domain, policy: &Policy, authority: &Authority, answer: &mu
             &domain.rules().implies,
         );
         if !lacks.is_empty() {
-            find(answer, why, Answer::Refuse, Finding::Authority { source, lacks });
+            let executor = if lacks.executors { first_missing_executor(authority, ceiling) } else { None };
+            find(answer, why, Answer::Refuse, Finding::Authority { source, lacks, executor });
         }
     }
 }
@@ -118,6 +119,10 @@ pub fn check_batch(domain: &Domain, ask: &BatchAsk, why: &mut Queue<Finding>) ->
     batch(domain, policy, &ask.creator, drawn, ask.tasks_left, &ask.tasks, why)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the batch check keeps its source checks and all-or-nothing reservation together"
+)]
 fn batch(
     domain: &Domain,
     policy: &Policy,
@@ -138,7 +143,12 @@ fn batch(
     for task in tasks {
         let lacks = fit_lacks(&task.authority, creator, &numbers, tasks_left, &domain.rules().implies);
         if !lacks.is_empty() {
-            find(&mut answer, why, task_answer, Finding::Authority { source, lacks });
+            let executor = if source == Source::Role && lacks.executors {
+                first_missing_executor(&task.authority, creator)
+            } else {
+                None
+            };
+            find(&mut answer, why, task_answer, Finding::Authority { source, lacks, executor });
         }
         for source in [source, Source::Project, Source::Deployment] {
             let holder = match source {
@@ -175,7 +185,12 @@ fn batch(
             };
             if !kinds.contains(&task.executor) {
                 let strict = if origin == source { task_answer } else { Answer::Refuse };
-                find(&mut answer, why, strict, Finding::Executor { source: origin });
+                find(
+                    &mut answer,
+                    why,
+                    strict,
+                    Finding::Executor { source: origin, executor: Some(task.executor.contract()) },
+                );
             }
         }
         spend = match spend {
@@ -747,7 +762,8 @@ fn give(
         &domain.rules().implies,
     );
     if !lacks.is_empty() {
-        find(&mut answer, why, Answer::Propose, Finding::Authority { source: Source::Role, lacks });
+        let executor = if lacks.executors { first_missing_executor(authority, &role.authority) } else { None };
+        find(&mut answer, why, Answer::Propose, Finding::Authority { source: Source::Role, lacks, executor });
     }
     ceilings(domain, policy, authority, &mut answer, why);
     let numbers = if answer == Answer::Allow {

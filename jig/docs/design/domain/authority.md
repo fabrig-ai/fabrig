@@ -203,7 +203,11 @@ Authority
 - **Narrowing** is giving a delegate an authority that fits. It is
   checked, never applied silently: a batch asking for more than fits is
   refused, naming what it lacked, and may be proposed (section 9); it is
-  never trimmed to fit.
+  never trimmed to fit. An application that composes a delegate from
+  its creator's own authority, rather than from what a run asked for,
+  reads that authority as it stands under the current ceilings
+  (section 6, *Effective authority*): it composes the delegate from
+  that, and trims nothing a run asked for.
 - **What is consumed and what is not.** Tools, models, grants, kinds,
   depth, deadlines and scopes are shared: a delegate given a grant does
   not take it from its creator. Spend and tasks are consumed: what a
@@ -308,9 +312,31 @@ deployment's rules       the most any project may have; requirements on effects
   adoption found the application may do, as all three stand then:
   - *a narrowing* applies to every decision after it, existing tasks'
     included: a grant beyond the new ceiling is unusable, not removed,
-    and a check that meets it answers refuse;
+    and a check that meets it answers refuse. An executor the rules' or
+    the project's policy's ceiling no longer holds, because an owner
+    narrowed them or its charter was removed, stays in a live task's
+    stored delegation and leaves what the task hands down. The core reads
+    a task's delegation context through `Core::handed_down`: the context
+    `tasks.delegation` gives, its delegation's kinds keeping, in their
+    order, only those the rules' ceiling and the project's policy's
+    ceiling hold now (the rules' ceiling alone for a task in no project).
+    An application that composes a delegate from a task's own authority
+    composes it from this context: a goal's change, its catch-up from
+    main, its closer's steps, a goal made into a milestone. So a goal
+    made before the narrowing catches up, closes and lands, its changes
+    delegating only what the ceilings hold. A kinds list that names
+    nothing stays empty. Nothing else of the authority is read anew: a
+    narrowed grant, tool or model is still refused where a check meets
+    it. A batch a run asks for itself is checked as it was asked, and an
+    executor it names beyond a ceiling is refused, naming the executor
+    (`authority-checks.md`, 1.1);
   - *a widening* never widens an existing task: its authority is what it
-    was given;
+    was given. The one exception is the executors a release brings: at a
+    start, a live task that delegates to any executor gains each one it
+    lacks that everything it fits under holds, its creator first, and
+    nothing else of its authority changes (`engine/settings-store.md`,
+    1). That way a goal started before a release can still delegate the
+    jobs its landing needs;
   - *effects already committed* are made: they were decided under the
     policy that stood then. A party who wants them stopped cancels their
     task, which withdraws what has not been sent (tasks/changes.md);

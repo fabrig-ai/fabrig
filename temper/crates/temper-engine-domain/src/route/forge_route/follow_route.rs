@@ -93,7 +93,7 @@ pub(super) fn seeded(
             true
         }
         forge::settings::FollowOwner::Task(owner) => {
-            let Some(context) = domain.engine.core().tasks.delegation(owner) else {
+            let Some(context) = domain.engine.handed_down(owner) else {
                 stop(domain, row, owner, b"lifetime task capacity or unavailable owner");
                 return false;
             };
@@ -161,7 +161,7 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunC
         super::holds::hold(domain, task, b"the follow cannot apply its owner act within the specification bound");
         return;
     }
-    let Some(delegation) = domain.engine.core().tasks.delegation(task) else { return };
+    let Some(delegation) = domain.engine.handed_down(task) else { return };
     // A remake is one batch, including the tail. No held task is released.
     let mut remake = None;
     for (at, entry) in row.queue.iter().enumerate() {

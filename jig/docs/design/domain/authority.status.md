@@ -1,6 +1,6 @@
 # authority: status
 
-2026-11-19. Where jig's code lags or departs from [authority.md](authority.md).
+2026-11-30. Where jig's code lags or departs from [authority.md](authority.md).
 
 Section 3 has no known gap in the asking family, bit 2,048, or
 `ToolKind::Ask` admission. A call without that family is beyond authority.

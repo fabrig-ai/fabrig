@@ -60,7 +60,13 @@ any `delegate` (jig's authority, named and decided once):
   what the run's budget has left, so that it can still read the result
   and answer, refused when that is no more than a run's minimum. That
   half is a default, open to tuning. Several changes in one call share
-  that half equally.
+  that half equally. The run's own authority is read as the current
+  ceilings hold it (`Core::handed_down`, jig's `domain/authority.md`,
+  section 6, *Effective authority*). A run made before an owner
+  narrowed the rules or the project's policy hands down only the
+  executors their ceilings hold now. So its change, a catch-up from
+  main among them, is never refused for an executor that only the run
+  still holds.
 
 A `delegate` refused for an executor or a grant says, too, that a
 repository change is `change`'s.
