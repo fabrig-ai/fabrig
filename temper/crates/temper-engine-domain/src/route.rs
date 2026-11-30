@@ -55,6 +55,7 @@ use alloc::boxed::Box;
 pub use forge_route::adopt_repository_part;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops::{Act, Actor, MessageKind, Op};
+use jig_domain_contract::{Up, procedures};
 use jig_domain_core as core;
 use jig_domain_core::engine::{In, Out, Peer, store};
 use jig_domain_core::{Delegate, ProcedureStep, StepEnd};
@@ -603,14 +604,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
             Work::Core(event) => {
-                // Connector records can outlive their tasks (including during reconciliation).
-                // Only a live core task can own a wait report.
-                if let core::Event::Waits { task, .. } = &event {
-                    let Some(row) = domain.tasks().task(*task) else { continue };
-                    if let tasks::Phase::Ended(_) = row.phase {
-                        continue;
-                    }
-                }
                 let period = if let core::Event::Period { project, .. } = &event { Some(*project) } else { None };
                 let routed = forge_route::step_core(domain, env, event);
                 route_engine_requests(domain, env, decision, routed);
@@ -619,6 +612,14 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 }
             }
             Work::Connector(connector, up) => {
+                // Connector records can outlive their tasks (including during reconciliation).
+                // Only a live core task can own a wait report.
+                if let Up::Procedures(procedures::Up::Waits { task, .. }) = &up {
+                    let Some(row) = domain.tasks().task(*task) else { continue };
+                    if let tasks::Phase::Ended(_) = row.phase {
+                        continue;
+                    }
+                }
                 let routed = forge_route::step_engine(domain, env, In::Connector(connector, up));
                 route_engine_requests(domain, env, decision, routed);
             }
@@ -822,7 +823,7 @@ pub(crate) fn save_connector_answer(domain: &Domain, limits: &Limits, decision: 
 }
 
 /// A connector answer or fact that belongs to the current decision.
-pub(crate) fn forge_up(domain: &mut Domain, up: jig_domain_contract::Up) {
+pub(crate) fn forge_up(domain: &mut Domain, up: Up) {
     domain.work.push(Work::Connector(jig_domain_contract::Connector(domain.config.forge_connector), up));
 }
 

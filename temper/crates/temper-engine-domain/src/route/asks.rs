@@ -635,7 +635,7 @@ fn step_made(
             };
             domain.work.push(Work::Forge(event));
             if relayed.more {
-                domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
             }
         }
     }

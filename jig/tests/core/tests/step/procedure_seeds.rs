@@ -278,15 +278,12 @@ fn description() -> connector::EffectDescription {
 fn effect(domain: &mut core::engine::Engine, env: &Env<core::Limits>, task: u64) -> Vec<core::Request> {
     let (_, _, step) = domain.core().tasks.procedure_due(task).expect("effect's procedure is due");
     let owner = domain.core_mut().effect_owner();
-    outputs(
+    drop(answer_connector(
         domain,
         env,
-        core::Event::EffectStart {
-            owner,
-            connector: CONNECTOR,
-            origin: core::EffectOrigin::Procedure { task, step, entry: None },
-        },
-    );
+        CONNECTOR,
+        Up::Effects(effects::Up::Start { owner, origin: core::EffectOrigin::Procedure { task, step, entry: None } }),
+    ));
     collect(answer_connector(
         domain,
         env,

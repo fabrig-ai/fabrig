@@ -1,8 +1,9 @@
 //! Gather a project's branch path in the answering decision
 //! (temper/docs/design/domain/forge/change/branch-path.md; temper/docs/design/protocol/configuration/settings.md, 8).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
-use crate::{Domain, Work, ways};
+use crate::{Domain, ways};
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, requests};
 use jig_domain_people::TemplateExecutor;
 use skein_lib::{Decimal, List, Map, Token};
 use temper_engine_domain_forge::{self as forge, settings};
@@ -358,7 +359,7 @@ fn lacks_delegation(domain: &Domain, project: u32) -> bool {
 pub(crate) fn mark(domain: &mut Domain, project: u32) {
     let mut subjects = List::with_capacity(1);
     subjects.push(Token::new(ways::subject(project))).expect("one project's ways");
-    domain.work.push(Work::Core(jig_domain_core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+    crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
 }
 
 /// The root sees the saved revision and role set in their committing decision.

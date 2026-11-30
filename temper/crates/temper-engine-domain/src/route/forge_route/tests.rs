@@ -1,7 +1,7 @@
 use super::{commit_text, landing_words};
 use alloc::boxed::Box;
 use jig_domain_contract::{
-    Connector, Up,
+    Connector, Up, effects,
     ops::{Amending, Batch, Op},
     procedures,
 };
@@ -611,7 +611,7 @@ fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_re
         },
     );
     assert_eq!(domain.engine.core().tasks.writer(&resource).unwrap().writer, tasks::Writer::Effect { entry: ENTRY });
-    let Some(Work::Core(jig_domain_core::Event::EffectStart { owner, .. })) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Effects(effects::Up::Start { owner, .. }))) = domain.work.pop() else {
         panic!("the reserved merge goes to authority")
     };
     let Some(super::EffectFlight::Procedure { description, writer, .. }) = domain.forge_effects.get(&owner) else {
@@ -626,7 +626,7 @@ fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_re
         &env,
         &mut decision,
         0,
-        jig_domain_contract::effects::Ask::Drop {
+        effects::Ask::Drop {
             owner,
             answer: super::authority::Answer::Wait,
             findings: Box::new([]),
@@ -1845,7 +1845,7 @@ fn a_restored_changes_wake_names_its_known_pull_again() {
     assert_eq!(*task, 7);
     assert_eq!(*resources, change_names(Some(23)));
     forge::step(&mut domain.forge, &forge_env, event, &mut out);
-    let Some(Work::Tasks(super::tasks::Event::WakeProcedure { task: 7 })) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Procedures(procedures::Up::Wake { task: 7 }))) = domain.work.pop() else {
         panic!("wake the change's procedure")
     };
     assert!(domain.work.is_empty());
@@ -1855,7 +1855,7 @@ fn a_restored_changes_wake_names_its_known_pull_again() {
     }
     out.push(forge::Request::WakeProcedure { task: 7 });
     super::outputs(&mut domain, &env, &mut decision, &mut out);
-    let Some(Work::Tasks(super::tasks::Event::WakeProcedure { task: 7 })) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Procedures(procedures::Up::Wake { task: 7 }))) = domain.work.pop() else {
         panic!("wake the change's procedure")
     };
     assert!(domain.work.is_empty());
@@ -1942,7 +1942,7 @@ fn an_ended_changes_pull_wake_names_nothing() {
     out.push(forge::Request::WakeProcedure { task: 7 });
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(&mut domain, &env, &mut decision, &mut out);
-    let Some(Work::Tasks(super::tasks::Event::WakeProcedure { task: 7 })) = domain.work.pop() else {
+    let Some(Work::Connector(_, Up::Procedures(procedures::Up::Wake { task: 7 }))) = domain.work.pop() else {
         panic!("wake the change's procedure")
     };
     assert!(domain.work.is_empty(), "an ended change watches nothing");
@@ -2709,9 +2709,8 @@ fn a_tier_without_a_task_number_is_refused() {
     assert!(domain.work.is_empty());
 }
 
-#[test]
-fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
-    use super::{Work, forge, tasks};
+fn waiting_tier() -> (super::Domain, skein_lib::Env<super::Limits>, u64) {
+    use super::{Work, forge};
     let (mut domain, env) = procedure_root();
     let task = make_tier(&mut domain, &env);
     forge_request(
@@ -2731,14 +2730,24 @@ fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
     assert_eq!(decision.end, super::StepEnd::Wait);
     drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
     assert!(domain.engine.core().tasks.procedure_due(task).is_none());
+    (domain, env, task)
+}
+
+#[test]
+fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
+    use super::{Work, forge};
+    let (mut domain, env, task) = waiting_tier();
     forge_request(&mut domain, &env, forge::Request::WakeProcedure { task });
-    let Some(Work::Tasks(event @ tasks::Event::WakeProcedure { .. })) = domain.work.pop() else { panic!("wake tier") };
-    drop(jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(event),
-    ));
-    offer_tier(&mut domain, &env, task);
+    let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Wake { .. }))) = domain.work.pop() else {
+        panic!("wake tier")
+    };
+    drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
+    assert_tier_offered(&mut domain, &env, task);
+}
+
+fn assert_tier_offered(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
+    use super::{Work, forge};
+    offer_tier(domain, env, task);
     let Some(Work::Forge(forge::Event::StepTier {
         task: got, heard: forge::TierHeard { released: false, .. }, ..
     })) = domain.work.pop()
@@ -2747,6 +2756,26 @@ fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
     };
     assert_eq!(got, task);
     assert!(domain.work.is_empty());
+}
+
+#[test]
+fn a_connector_wake_makes_the_next_procedure_step_due() {
+    let (mut domain, env, task) = waiting_tier();
+    let next = domain.engine.core().tasks.task(task).unwrap().attempt.checked_add(1).unwrap();
+    forge_request(&mut domain, &env, super::forge::Request::WakeProcedure { task });
+    let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::route_into(&mut domain, &env, &mut decision);
+    let due = domain.engine.core().tasks.procedure_due(task);
+    assert_eq!(due, Some((domain.config.forge_connector, super::AFTER_LANDING_CODE, next)));
+    crate::decision::accept_routed(
+        &mut domain.journal,
+        &mut domain.engine.core_mut().counters,
+        &env.limits.journal,
+        decision,
+        true,
+    )
+    .unwrap();
+    assert_tier_offered(&mut domain, &env, task);
 }
 
 #[test]
@@ -5348,7 +5377,7 @@ fn a_change_rerun_is_kind_17_on_its_own_branch() {
             recovery = Some(kind.recovery);
         }
     }
-    assert_eq!(recovery, Some(jig_domain_contract::effects::Recovery::Unrecoverable));
+    assert_eq!(recovery, Some(effects::Recovery::Unrecoverable));
 }
 
 #[expect(clippy::too_many_lines, reason = "one restored train fixture couples task readiness and joined repositories")]

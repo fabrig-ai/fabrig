@@ -4,6 +4,7 @@ use super::{Box, Domain, Env, Limits, List, ProcedureStep, StepEnd, Work, append
 use forge::follows::{FollowQuestion, FollowRefusal};
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::ops::{Batch, Op};
+use jig_domain_contract::{Up, procedures};
 use jig_domain_core::Dependency;
 use skein_forge::api::Commit;
 mod acts;
@@ -612,7 +613,7 @@ pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, first: Option<u64>
         }
     }
     if pending.more {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
     }
     for entry in &pending.row.queue {
         if let Some(task) = entry.change

@@ -25,7 +25,7 @@ pub(crate) const LANDING_CODE: u32 = 3;
 pub(crate) const AFTER_LANDING_CODE: u32 = 4;
 pub(crate) const STATUS_CODE: u32 = 5;
 pub(super) const STATUS_CHARTER: u32 = 9;
-use jig_domain_contract::{Connector, Up, effects, lifecycle, parts, projections, resources};
+use jig_domain_contract::{Connector, Up, effects, lifecycle, parts, procedures, projections, requests, resources};
 use jig_domain_core::effects::connector::EffectDescription;
 
 pub use forge::routing::adopt_repository_part;
@@ -372,11 +372,7 @@ pub(crate) fn effect_call(
         Some((reason, as_holder)) => jig_domain_core::EffectOrigin::Propose { to, key, reason, as_holder },
         None => jig_domain_core::EffectOrigin::Call { to, key, deadline },
     };
-    domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-        owner,
-        connector: domain.config.forge_connector,
-        origin,
-    }));
+    super::forge_up(domain, Up::Effects(effects::Up::Start { owner, origin }));
 }
 
 fn stage_call(domain: &mut Domain, owner: Token, task: u64, flight: EffectFlight) {
@@ -427,7 +423,7 @@ fn describe_agent(
             guards: Box::new([]),
         },
     };
-    // A staging owner belongs to the core until EffectStart, so allocate none for a refused description.
+    // A staging owner belongs to the core until the effect starts. A refused description needs none.
     if !domain.forge.effect_room(&env.limits.forge) {
         return Err(skein_forge::api::Error::Busy);
     }
@@ -669,10 +665,7 @@ pub(crate) fn project_goal(
     let goal = &feed.goal;
     let Some(repository) = domain.forge.home(goal.project) else {
         if feed.closing {
-            domain.work.push(Work::Core(jig_domain_core::Event::ProjectionSettled {
-                goal: goal.number,
-                connector: domain.config.forge_connector,
-            }));
+            super::forge_up(domain, Up::Projections(projections::Up::Settled { goal: goal.number }));
         }
         return;
     };
@@ -826,10 +819,7 @@ fn fail_projection_feed(
 fn projection_failed(domain: &mut Domain, goal: u64, closing: bool) {
     if closing {
         domain.forge.projection_settled(goal);
-        domain.work.push(Work::Core(jig_domain_core::Event::ProjectionSettled {
-            goal,
-            connector: domain.config.forge_connector,
-        }));
+        super::forge_up(domain, Up::Projections(projections::Up::Settled { goal }));
     }
 }
 
@@ -4881,7 +4871,10 @@ fn step_dependents(domain: &mut Domain, env: &Env<Limits>, dependency: u64) {
                     let step = change_step(domain, env, task, entry, repository, &base, false);
                     domain.work.push(Work::Forge(step));
                 } else {
-                    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                    domain.work.push(Work::Connector(
+                        Connector(domain.config.forge_connector),
+                        Up::Procedures(procedures::Up::Wake { task }),
+                    ));
                 }
             }
         }
@@ -5024,7 +5017,7 @@ fn change_decision_from_read(
     // A merge's wake can be coalesced while this change's preceding read is
     // still due. Retry its landed progress after the cached read can expire.
     if again {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        super::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
     } else if domain.forge.landing_step_due(task) {
         domain.forge.wait_change(&super::environment_forge(env), task, None);
     }
@@ -5178,7 +5171,7 @@ fn outputs_judging(
                 if domain.forge.closer_stall_words(task).is_some()
                     && domain.engine.core().tasks.procedure_due(task).is_none()
                 {
-                    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                    super::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
                 } else {
                     resume_closer_step(domain, env, decision, task);
                 }
@@ -5224,7 +5217,7 @@ fn outputs_judging(
                 // A due change refreshes its own coherent gather. Other
                 // procedures retain changed facts through their pending step.
                 if domain.forge.change(task).is_none() || domain.engine.core().tasks.procedure_due(task).is_none() {
-                    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                    super::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
                 }
             }
             forge::Request::Resource { project, name, role, hold } => {
@@ -5285,11 +5278,7 @@ fn outputs_judging(
             forge::Request::MarkedForges => domain.mark_forges(),
             forge::Request::PartMarked { task } => super::parts::marked(domain, task),
             forge::Request::Waits { task, waits } => {
-                domain.work.push(Work::Core(jig_domain_core::Event::Waits {
-                    connector: domain.config.forge_connector,
-                    task,
-                    waits,
-                }));
+                super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
             }
             forge::Request::Marked { tasks } => {
                 const {
@@ -5303,10 +5292,7 @@ fn outputs_judging(
                 for task in tasks {
                     subjects.push(Token::new(task)).expect("bounded panel marks");
                 }
-                domain.work.push(Work::Core(jig_domain_core::Event::Marked {
-                    connector: domain.config.forge_connector,
-                    subjects,
-                }));
+                super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
             }
             forge::Request::Settled { unfinished } => crate::settling::finished(domain, unfinished),
             forge::Request::SaveTemperRevision { row, moved } => {
@@ -5738,11 +5724,13 @@ fn outputs_judging(
                 );
                 assert!(inserted.is_ok(), "flight {owner:?} for projection entry {number} of goal {goal} fits");
                 domain.engine.core_mut().counters.keep_connector_candidate(number);
-                domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-                    owner,
-                    connector: domain.config.forge_connector,
-                    origin: jig_domain_core::EffectOrigin::Projection { goal, entry: Some(number) },
-                }));
+                super::forge_up(
+                    domain,
+                    Up::Effects(effects::Up::Start {
+                        owner,
+                        origin: jig_domain_core::EffectOrigin::Projection { goal, entry: Some(number) },
+                    }),
+                );
             }
             forge::Request::ProjectionFailed { goal } => {
                 projection_failed(domain, goal, domain.engine.core().tasks.task(goal).is_none());
@@ -5752,7 +5740,7 @@ fn outputs_judging(
                     // domain/forge/change/drift.md, 1: let the procedure retain its precise
                     // hold and current step before holding the task. A generic
                     // hold here prevents its pending wake from running.
-                    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                    super::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
                 } else {
                     holds::drift(domain, task, &resource);
                 }
@@ -5780,11 +5768,13 @@ fn outputs_judging(
                             .forge_effects
                             .insert(owner, EffectFlight::Tier { description: Box::new(description), entry, task })
                             .expect("bounded tier effect handoff");
-                        domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-                            owner,
-                            connector: domain.config.forge_connector,
-                            origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
-                        }));
+                        super::forge_up(
+                            domain,
+                            Up::Effects(effects::Up::Start {
+                                owner,
+                                origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
+                            }),
+                        );
                     } else {
                         domain.work.push(Work::Forge(forge::Event::VetoTier { task, entry }));
                         domain.work.push(Work::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects }));
@@ -5817,11 +5807,13 @@ fn outputs_judging(
                                 EffectFlight::Landing { description: Box::new(description), entry, task, evidence },
                             )
                             .expect("bounded landing effect handoff");
-                        domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-                            owner,
-                            connector: domain.config.forge_connector,
-                            origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
-                        }));
+                        super::forge_up(
+                            domain,
+                            Up::Effects(effects::Up::Start {
+                                owner,
+                                origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
+                            }),
+                        );
                     } else {
                         domain.work.push(Work::Forge(forge::Event::VetoLanding { task, entry }));
                         domain.work.push(Work::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects }));
@@ -5916,15 +5908,17 @@ fn outputs_judging(
                                             .is_ok(),
                                         "admitted procedure effect handoff"
                                     );
-                                    domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-                                        owner,
-                                        connector: domain.config.forge_connector,
-                                        origin: jig_domain_core::EffectOrigin::Procedure {
-                                            task,
-                                            step,
-                                            entry: Some(entry),
-                                        },
-                                    }));
+                                    super::forge_up(
+                                        domain,
+                                        Up::Effects(effects::Up::Start {
+                                            owner,
+                                            origin: jig_domain_core::EffectOrigin::Procedure {
+                                                task,
+                                                step,
+                                                entry: Some(entry),
+                                            },
+                                        }),
+                                    );
                                 }
                                 None => {
                                     domain.work.push(Work::Forge(forge::Event::VetoChange {
@@ -6440,9 +6434,7 @@ fn retain_review_wait(domain: &mut Domain, env: &Env<Limits>, task: u64, evidenc
         let mut subjects = List::with_capacity(2);
         subjects.push(Token::new(task)).expect("one changed panel");
         subjects.push(Token::new(crate::APPROVALS_SUBJECT)).expect("approvals beside the panel");
-        domain
-            .work
-            .push(Work::Core(jig_domain_core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+        super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
     }
 }
 

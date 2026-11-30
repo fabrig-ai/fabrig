@@ -441,14 +441,11 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::SettingsCommit { .. }
         | core::Event::Settling
         | core::Event::Stopping
-        | core::Event::Waits { .. }
-        | core::Event::Marked { .. }
         | core::Event::Read { .. }
         | core::Event::PublicRead { .. }
         | core::Event::PublicDurable { .. }
         | core::Event::Act { .. }
         | core::Event::ApplicationPart { .. }
-        | core::Event::ProjectionSettled { .. }
         | core::Event::EffectStart { .. }
         | core::Event::EffectDeadline
         | core::Event::SignIn { .. }

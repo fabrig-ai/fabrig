@@ -55,7 +55,7 @@ fn begin(
     origin: core::EffectOrigin,
 ) -> (Token, authority::Judge) {
     let owner = core.core_mut().effect_owner();
-    let _requests = core::step(core.core_mut(), env, core::Event::EffectStart { owner, connector: 1, origin });
+    let _requests = answer_connector(core, env, 1, Up::Effects(effects::Up::Start { owner, origin }));
     let mut requests = answer_connector(
         core,
         env,
@@ -393,14 +393,14 @@ fn late_busy_or_refused_descriptions_cannot_answer_a_cancelled_run() {
     for busy in [true, false] {
         let (mut core, env) = recovered(&world, 135, true);
         let owner = core.core_mut().effect_owner();
-        let _requests = core::step(
-            core.core_mut(),
+        let _requests = answer_connector(
+            &mut core,
             &env,
-            core::Event::EffectStart {
+            1,
+            Up::Effects(effects::Up::Start {
                 owner,
-                connector: 1,
                 origin: core::EffectOrigin::Call { to: ReplyTo::new(Token::new(9951)), key, deadline: env.wall },
-            },
+            }),
         );
         let _requests = core::step(
             core.core_mut(),
@@ -495,7 +495,7 @@ fn describe_effect(
     description: core::effects::connector::EffectDescription,
 ) -> Vec<core::Request> {
     let owner = core.core_mut().effect_owner();
-    let _requests = core::step(core.core_mut(), env, core::Event::EffectStart { owner, connector: 1, origin });
+    let _requests = answer_connector(core, env, 1, Up::Effects(effects::Up::Start { owner, origin }));
     let mut requests = answer_connector(
         core,
         env,

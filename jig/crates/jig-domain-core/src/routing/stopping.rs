@@ -166,13 +166,10 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         Event::Stopping | Event::StartRecurring { .. } | Event::Period { .. } => Err(empty()),
         event @ (Event::Settling
         | Event::Act { .. }
-        | Event::Waits { .. }
-        | Event::Marked { .. }
         | Event::Read { reader: crate::reads::Reader::Party { .. }, .. }
         | Event::PublicRead { .. }
         | Event::PublicDurable { .. }
         | Event::ApplicationPart { .. }
-        | Event::ProjectionSettled { .. }
         | Event::EffectStart { .. }
         | Event::SubscribeTopic { .. }
         | Event::EffectDeadline

@@ -250,11 +250,13 @@ fn kept_effect(
         domain,
         limits,
         Wall::EPOCH,
-        In::Core(core::Event::EffectStart {
-            owner,
-            connector: 1,
-            origin: core::EffectOrigin::Call { to: ReplyTo::new(Token::new(right)), key, deadline },
-        }),
+        In::Connector(
+            Connector(1),
+            Up::Effects(effects::Up::Start {
+                owner,
+                origin: core::EffectOrigin::Call { to: ReplyTo::new(Token::new(right)), key, deadline },
+            }),
+        ),
     );
     assert!(started.iter().any(|row| matches!(row, core::Request::Ask { connector: 1, ask: core::Ask::Connector(jig::Ask::Effects(jig::effects::Ask::Describe { owner: actual })) } if *actual == owner)));
     let kept = effect_outputs(
@@ -407,15 +409,17 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
         &mut domain,
         &limits,
         Wall::EPOCH,
-        In::Core(core::Event::EffectStart {
-            owner: duplicate_owner,
-            connector: 1,
-            origin: core::EffectOrigin::Call {
-                to: ReplyTo::new(Token::new(313)),
-                key: first_key,
-                deadline: Wall::from_nanos(999),
-            },
-        }),
+        In::Connector(
+            Connector(1),
+            Up::Effects(effects::Up::Start {
+                owner: duplicate_owner,
+                origin: core::EffectOrigin::Call {
+                    to: ReplyTo::new(Token::new(313)),
+                    key: first_key,
+                    deadline: Wall::from_nanos(999),
+                },
+            }),
+        ),
     );
     assert!(!duplicate.iter().any(|row| matches!(row, core::Request::Write(_) | core::Request::Held(_))));
     assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(10)));

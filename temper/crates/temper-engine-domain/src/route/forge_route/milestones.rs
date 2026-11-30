@@ -1,6 +1,7 @@
 //! Milestones project to rows, not issues (temper/docs/design/domain/milestones.md, 8).
 use super::{Domain, Work, forge, tasks};
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, projections};
 
 fn name(words: &[u8]) -> Box<[u8]> {
     let mut end = 0usize;
@@ -48,10 +49,7 @@ pub(super) fn project(domain: &mut Domain, feed: &jig_domain_core::ProjectionFee
         },
     }));
     if feed.closing {
-        domain.work.push(Work::Core(jig_domain_core::Event::ProjectionSettled {
-            goal: feed.goal.number,
-            connector: domain.config.forge_connector,
-        }));
+        crate::route::forge_up(domain, Up::Projections(projections::Up::Settled { goal: feed.goal.number }));
     }
     true
 }

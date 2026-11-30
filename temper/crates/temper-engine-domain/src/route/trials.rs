@@ -2,6 +2,7 @@
 use crate::{Domain, Limits, TryAnswer, boundary::Work};
 use alloc::boxed::Box;
 use jig_domain_accounts::{Holder, State as AccountState};
+use jig_domain_contract::{Up, requests};
 use jig_domain_core as core;
 use jig_domain_core::documents::{TaskRunWait, TaskSourceState, TaskWaitWhy};
 use jig_domain_people as people;
@@ -100,9 +101,7 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event
             trials::Request::Changed { person: _ } => {
                 let mut subjects = List::with_capacity(1);
                 subjects.push(Token::new(trials::TRIALS_SUBJECT)).expect("one trials subject");
-                domain
-                    .work
-                    .push(Work::Core(core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+                crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
             }
         }
     }
@@ -230,7 +229,7 @@ pub(crate) fn observe(domain: &mut Domain, env: &Env<Limits>) {
     if changed {
         let mut subjects = List::with_capacity(1);
         subjects.push(Token::new(trials::TRIALS_SUBJECT)).expect("one trials subject");
-        domain.work.push(Work::Core(core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+        crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
     }
     for _ in 0..moved.len() {
         route(domain, env, moved.pop().expect("observation count"));

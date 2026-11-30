@@ -864,7 +864,10 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                     Some(reason) => core::EffectOrigin::Propose { to, key, reason, as_holder: false },
                     None => core::EffectOrigin::Call { to, key, deadline },
                 };
-                work.push(Work::Core(core::Event::EffectStart { owner, connector: number, origin }));
+                work.push(Work::Engine(In::Connector(
+                    Connector(number),
+                    jig::Up::Effects(jig::effects::Up::Start { owner, origin }),
+                )));
             }
             Work::Timer(timer) => {
                 let mut out = Queue::uncapped();

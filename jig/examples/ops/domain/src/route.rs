@@ -192,11 +192,10 @@ fn event_in(
                 None => core::EffectOrigin::Call { to, key, deadline },
             };
             work.push(Work::Infrastructure(infrastructure::Event::StageEffect { owner, effect }));
-            work.push(Work::Core(core::Event::EffectStart {
-                owner,
-                connector: jig_ops_domain_connectors::number(Connector::Infrastructure),
-                origin,
-            }));
+            work.push(Work::Engine(In::Connector(
+                jig::Connector(jig_ops_domain_connectors::number(Connector::Infrastructure)),
+                jig::Up::Effects(jig::effects::Up::Start { owner, origin }),
+            )));
         }
         Event::Timer(timer) => {
             let mut out = Queue::uncapped();

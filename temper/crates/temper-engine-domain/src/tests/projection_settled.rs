@@ -150,9 +150,8 @@ fn a_live_tracked_goal_forwards_its_explicit_terminal_and_cancels_its_timer() {
     assert!(domain.engine.core().tasks.task(goal).is_some());
 }
 
-#[test]
-fn a_live_untracked_goal_settles_its_retained_core_projection() {
-    let (mut domain, env, goal) = live_goal(None);
+fn closing_projection() -> (crate::Domain, Env<crate::Limits>, core::ProjectionGoal) {
+    let (domain, env, goal) = live_goal(None);
     let projection = core::ProjectionGoal {
         number: goal,
         project: 1,
@@ -190,10 +189,14 @@ fn a_live_untracked_goal_settles_its_retained_core_projection() {
             },
         }))),
     ];
-    (domain, _) = super::resume_fixture::root_with_records(super::resume_fixture::config(7), &env.limits, &records);
-    let event = terminal(&mut domain, &env, goal);
+    let (domain, env) =
+        super::resume_fixture::root_with_records(super::resume_fixture::config(7), &env.limits, &records);
+    (domain, env, projection)
+}
+
+fn assert_forgotten(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64, event: In) {
     let mut out = Queue::uncapped();
-    engine::step(&mut domain.engine, &crate::limits::environment_core(&env), event, &mut out);
+    engine::step(&mut domain.engine, &crate::limits::environment_core(env), event, &mut out);
     for key in [
         core::ProjectionKey::TaskWords { goal, task: goal },
         core::ProjectionKey::Task { goal, task: goal },
@@ -216,4 +219,31 @@ fn a_live_untracked_goal_settles_its_retained_core_projection() {
     assert!(out.is_empty());
 
     assert_eq!(domain.engine.core().tasks.task(goal).expect("untracking keeps task live").tracked, None);
+}
+
+#[test]
+fn a_live_untracked_goal_settles_its_retained_core_projection() {
+    let (mut domain, env, projection) = closing_projection();
+    let event = terminal(&mut domain, &env, projection.number);
+    assert_forgotten(&mut domain, &env, projection.number, event);
+}
+
+#[test]
+fn a_closing_projection_without_a_home_forgets_its_last_feed() {
+    let (mut domain, env, projection) = closing_projection();
+    let goal = projection.number;
+    assert!(domain.forge.home(projection.project).is_none());
+    let decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let feed = core::ProjectionFeed { goal: projection, plan: Box::new([]), milestones: Box::new([]), closing: true };
+    crate::route::forge_route::project_goal(&mut domain, &env, &feed, &decision);
+    let Some(crate::Work::Connector(
+        connector,
+        up @ contract::Up::Projections(contract::projections::Up::Settled { .. }),
+    )) = domain.work.pop()
+    else {
+        panic!("closing without a home still settles the projection through the connector port");
+    };
+    assert_eq!(connector.0, domain.config.forge_connector);
+    assert!(domain.work.is_empty());
+    assert_forgotten(&mut domain, &env, goal, In::Connector(connector, up));
 }
