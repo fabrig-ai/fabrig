@@ -87,7 +87,13 @@ pub(crate) fn proposal_reroute_needed(
     if crate::admission::proposals::placed_release(&row.action) {
         return;
     }
-    let tasks::ProposalState::Pending { holder: current, .. } = row.state else { return };
+    let tasks::ProposalState::Pending {
+        holder: current @ (tasks::ProposalHolder::Task(_) | tasks::ProposalHolder::Person(_)),
+        ..
+    } = row.state
+    else {
+        return;
+    };
     let Some(next) = core.proposal_holder(&env.limits, proposer, &row.action, row.as_holder, None, env.wall) else {
         return;
     };

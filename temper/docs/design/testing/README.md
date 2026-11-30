@@ -126,6 +126,7 @@ testing/temper-box-kit/src/github.rs   GitHub's App as processes (2.6): the fake
 testing/temper-box-kit/src/cluster.rs  the cluster's reader: `testing/temper-box-kit/fixtures/cluster/` started, awaited and stopped on skein-world's `Binary` (../protocol/cluster.md, 5)
 testing/temper-recordings           the B0 and B1 rung recordings and turn-landing scripts, exported as bytes for tests
 testing/temper-process-guard        the kit's process guard: step observes scripted read/exit results, parent observes real /bin/cat identities
+testing/temper-configuration-fixtures  a deployment's files, documents and directories, and the served bundle's files and limits, which the engine's and worker's shells' step tests share with temper-box's; temper-box-kit re-exports them (tools/crates/design.md, 3.2)
 testing/temper-box-kit/fixtures/cluster  the retained cluster's description, read by the process tier
 testing/temper-box-kit/fixtures/github   the GitHub App's documents, its key and its workers' secrets, read by the kit's GitHub stories
 bin/temper-box/tests/live.rs         the live tier (2.7), nextest profile live-temper

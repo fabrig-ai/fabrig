@@ -6047,6 +6047,7 @@ dependencies = [
  "temper-client-shell-cli",
  "temper-client-shell-terminal",
  "temper-config-shell",
+ "temper-configuration-fixtures",
  "temper-docs",
  "temper-engine-domain-forge",
  "temper-engine-service",
@@ -6941,6 +6942,21 @@ dependencies = [
  "temper-test-env",
  "temper-worker-service",
  "toml",
+]
+
+[[package]]
+name = "temper-configuration-fixtures"
+version = "0.0.0"
+dependencies = [
+ "jig-channel-kit",
+ "serde_json",
+ "skein-shell",
+ "temper-agent-fixtures",
+ "temper-client-protocol-wire",
+ "temper-config-shell",
+ "temper-playground",
+ "temper-service",
+ "temper-shell",
 ]
 
 [[package]]
@@ -7843,6 +7859,7 @@ dependencies = [
  "temper-client-bundle",
  "temper-client-protocol-wire",
  "temper-config-shell",
+ "temper-configuration-fixtures",
  "temper-deployment-fixtures",
  "temper-engine-domain",
  "temper-engine-domain-forge",
@@ -9314,6 +9331,7 @@ dependencies = [
  "temper-agent-fixtures",
  "temper-client-protocol-wire",
  "temper-config-shell",
+ "temper-configuration-fixtures",
  "temper-engine-service-vocabulary",
  "temper-launcher",
  "temper-limits-fixtures",
