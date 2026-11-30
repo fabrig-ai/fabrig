@@ -524,7 +524,10 @@ pub(super) fn eligible_members(domain: &Domain, project: u32, forge: u16, role: 
     let mut people = List::uncapped();
     let Some(members) = domain.engine.core().people.project_members(project) else { return people };
     for member in members {
-        if member.role.number() == role && super::forge_route::forge_human(domain, project, forge, member.person) {
+        if member.role.number() == role
+            && let Some(identity) = domain.engine.core().people.identity(member.person)
+            && super::forge_route::forge_human(domain, forge, member.person, &identity.key)
+        {
             people.push(member.person).expect("project members bound eligible people");
         }
     }

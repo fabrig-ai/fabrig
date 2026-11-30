@@ -730,6 +730,59 @@ fn a_project_live_task_and_forge_repository_open_together() {
     assert_eq!((store.switches, store.wires), (1, 2));
 }
 
+fn restore_names(live: bool, linked: bool, with_references: bool) -> (Domain, u64, u32) {
+    use jig_domain_tasks as tasks;
+    use temper_engine_domain_forge as forge;
+    let (mut store, mut env) = restored_start_store();
+    if !with_references {
+        env.limits.tasks.references = 0;
+    }
+    let (source, _, task) = super::projection_settled::live_task(None, tasks::Executor::Agent { charter: 1 });
+    let row = source.tasks().task(task).unwrap().clone();
+    let funding = *source.tasks().funding(row.funder).unwrap();
+    stored_deployment(&mut store).tasks = task;
+    if live {
+        store.keep(crate::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(row)))));
+        store.keep(crate::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ledger(funding))));
+    }
+    let repo = repository();
+    let name =
+        forge::Name { forge: repo.provider.forge, repository: repo.provider.repository, what: forge::What::Repository };
+    if linked {
+        store.keep(crate::Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
+    }
+    store.keep(crate::Record::Forge { row: Box::new(forge::Stored::Names { task, resources: Box::new([name]) }) });
+    let mut domain = Domain::new(super::resume_fixture::config(7), &env.limits).unwrap();
+    crate::step(&mut domain, &env, Event::Restart { pending: true });
+    store.advance(&mut domain, &env, super::resume_fixture::Until::Open);
+    (domain, task, store.switches)
+}
+
+#[test]
+fn a_restart_keeps_live_agents_names_without_a_hold() {
+    for with_references in [true, false] {
+        let (domain, task, _) = restore_names(true, true, with_references);
+        assert!(domain.forge.names(task).is_some());
+    }
+}
+
+#[test]
+fn a_restart_retires_names_of_a_gone_task() {
+    let (domain, task, _) = restore_names(false, true, true);
+    assert!(domain.forge.names(task).is_none());
+    assert!(domain.forge.kept_names(task).is_some());
+}
+
+#[test]
+fn a_bad_forge_link_stops_before_switching() {
+    let (domain, task, switches) = restore_names(true, false, true);
+    let Some(crate::StartStop::ForgeLink { link, .. }) = domain.start_stop() else {
+        panic!("the missing repository is a forge link refusal");
+    };
+    assert_eq!(link.key, temper_engine_domain_forge::Key::Names(task));
+    assert_eq!(switches, 0);
+}
+
 #[test]
 fn a_restored_forge_link_follows_the_deployments_sole_owner() {
     use jig_domain_people as people;

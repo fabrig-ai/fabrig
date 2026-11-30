@@ -367,70 +367,16 @@ fn a_flight_on_a_live_forge_requires_its_entrys_task() {
     assert!(!resolved(&held_domain(), &Stored::Flight { task: TASK, entry: ENTRY }, false));
 }
 
-// Empty restored tasks use the core's small task fixture limits; no charter is needed.
-pub(crate) fn empty_tasks() -> jig_domain_tasks::Domain {
-    use jig_domain_tasks as tasks;
-    let retry = tasks::Retry { retries: 1, base: Duration::from_millis(10), max: Duration::from_secs(1) };
-    let limits = tasks::Limits {
-        charter_parts: 8,
-        placed_holds: 1,
-        project_placed_holds: 1,
-        party_placed_holds: 1,
-        exemptions: 1,
-        circle: 8,
-        tasks: 2,
-        funders: 4,
-        project_tasks: 2,
-        project_goals: 8,
-        tree_tasks: 2,
-        depth: 1,
-        delegates: 1,
-        references: 2,
-        subscriptions: 2,
-        batch: 1,
-        batch_bytes: 131_072,
-        dependencies: 1,
-        holdings: 2,
-        hold_kinds: 2,
-        resource_reports: 64,
-        pools: 2,
-        hold_segments: 4,
-        hold_bytes: 128,
-        hold_waiters: 2,
-        grace: Duration::from_secs(600),
-        hold_wait: Duration::from_secs(10),
-        inputs: 1,
-        spec_bytes: 64,
-        parameters: 1,
-        result_bytes: 128,
-        run_inbox: 4,
-        inbox_messages: 4,
-        inbox_bytes: 192,
-        message_bytes: 64,
-        proposal_stall: Duration::from_millis(10),
-        escalation_stall: Duration::from_secs(3600),
-        person_stall: Duration::from_secs(3600),
-        saved_resources: 2,
-        contract_choices: 1,
-        charters: 1,
-        charter_documents: 2,
-        authority_grants: 1,
-        authority_segments: 1,
-        authority_bytes: 32,
-        executor_kinds: 2,
-        retries: tasks::Retries {
-            transient: retry,
-            permanent: retry,
-            run: retry,
-            agent: retry,
-            lost: retry,
-            invalid: retry,
-            infrastructure: retry,
-        },
-        facts: 2,
-        room_refusals: 2,
-    };
-    tasks::Domain::new(&limits, tasks::Kept { revisions: 4, versions: 8 }, 1, 1, Box::new([]), Box::new([]))
+pub(crate) fn empty_tasks() -> skein_lib::Set<u64> {
+    skein_lib::Set::with_capacity(0)
+}
+
+pub(crate) fn live_tasks(live: &[u64]) -> skein_lib::Set<u64> {
+    let mut tasks = skein_lib::Set::with_capacity(u32::try_from(live.len()).unwrap());
+    for &task in live {
+        tasks.insert(task).unwrap();
+    }
+    tasks
 }
 
 #[test]

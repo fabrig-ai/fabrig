@@ -232,7 +232,7 @@ fn setting(d: &mut Domain, env: &Env<Limits>, ask: settings::Ask, out: &mut Queu
             }
             out.push(Request::Up(Up::Settings(settings::Up::Judged { owner, judged: judged.into_boxed() })));
         }
-        settings::Ask::Revision { .. } => {}
+        settings::Ask::Revision { facts } => d.revise_charter_floors(&facts.current),
         settings::Ask::ForgetReplaced { before } => d.forget_replaced(before, out),
         settings::Ask::DropProposal { proposal } => d.drop_proposal_settings(proposal, out),
         settings::Ask::SaveDefaults { revision } => {
@@ -279,5 +279,31 @@ fn judgement(answer: kinds::Judged) -> settings::Judged {
         },
         kinds::Judged::Same => settings::Judged::Same,
         kinds::Judged::Refuse(why) => settings::Judged::Refuse { why: why.words() },
+    }
+}
+
+impl Domain {
+    /// Replace the offered charters' reservation floors at a settings revision.
+    pub fn revise_charter_floors(&mut self, current: &settings::Values) {
+        self.charter_floors = skein_lib::Map::uncapped();
+        for charter in &current.charters {
+            if let Some(offered) = &charter.offered {
+                let floor = jig_domain_core_vocabulary::reserve_floor(&offered.policy).unwrap_or(u64::MAX);
+                self.charter_floors.insert(offered.number, floor).expect("bounded settings charters");
+            }
+        }
+        self.minimum_run_spend = current.rules.minimum_run_spend;
+    }
+
+    /// Run reserve and one more completion, for the current charter offer.
+    #[must_use]
+    pub fn charter_floor(&self, charter: u32) -> Option<u64> {
+        self.charter_floors.get(&charter).copied()
+    }
+
+    /// The latest revision's smallest admitted run spend.
+    #[must_use]
+    pub fn minimum_run_spend(&self) -> u64 {
+        self.minimum_run_spend
     }
 }

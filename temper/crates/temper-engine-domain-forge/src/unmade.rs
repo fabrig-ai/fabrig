@@ -8,7 +8,7 @@ use temper_engine_domain_forge_vocabulary::writes::Seen;
 
 impl Domain {
     /// End unmade landings and drop taskless holds that no live task writes under.
-    pub fn link_landings(&mut self, tasks: &jig_domain_tasks::Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    pub fn link_landings(&mut self, tasks: &Set<u64>, env: &Env<Limits>, out: &mut Queue<Request>) {
         if self.restore_fit_failure().is_some() {
             return;
         }
@@ -22,7 +22,7 @@ impl Domain {
             if !landing::matches_terminal(&row.landing.phase)
                 && row.entries.is_empty()
                 && !owners.contains(task)
-                && tasks.task(*task).is_none()
+                && !tasks.contains(task)
             {
                 unmade.push(*task).expect("bounded restored landings");
             }
@@ -47,15 +47,15 @@ impl Domain {
         }
         let mut abandoned = List::with_capacity(self.holds.len());
         for (name, hold) in &self.holds {
-            if tasks.task(hold.task).is_some() || self.forge_ended(name.forge) {
+            if tasks.contains(&hold.task) || self.forge_ended(name.forge) {
                 continue;
             }
             let mut written = match hold.writer {
-                Some(Writer::Run { task, .. } | Writer::Lost { task, .. }) => tasks.task(task).is_some(),
+                Some(Writer::Run { task, .. } | Writer::Lost { task, .. }) => tasks.contains(&task),
                 Some(Writer::Entry(_)) | None => false,
             };
             for writer in &hold.design_writers {
-                written |= tasks.task(writer.task).is_some();
+                written |= tasks.contains(&writer.task);
             }
             if !written {
                 abandoned.push(name.clone()).expect("bounded restored holds");

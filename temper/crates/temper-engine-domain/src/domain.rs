@@ -48,6 +48,13 @@ pub enum StartStop {
 /// The core owns policy and current proofs; the forge owns connector payloads
 /// and timer decisions. Every outbound envelope passes through the journal
 /// (jig's domain/root.md, sections 2–4).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub(crate) struct AdoptionRestore {
+    pub request: Token,
+    pub previous: Option<forge::Repository>,
+    pub permission_roles: Box<[jig_domain_contract::ops::party::PermissionRole]>,
+}
+
 #[derive(Hash, Debug)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -111,6 +118,8 @@ pub struct Domain {
     pub(crate) opened: bool,
     pub(crate) start_pending: bool,
     pub(crate) convert_branch_writes: bool,
+    pub(crate) restore_live: Option<skein_lib::Set<u64>>,
+    pub(crate) sole_owner: Option<u64>,
     pub(crate) rehearsal: Option<bool>,
     pub(crate) core_header_loaded: bool,
     pub(crate) restored_commits: Option<u64>,
@@ -151,7 +160,7 @@ pub struct Domain {
     pub(crate) follow_tool_calls: u64,
     pub(crate) checkpoints: crate::route::checkpoints::State,
     pub(crate) try_answers: Map<Token, (crate::TryAnswer, Time, Wall)>,
-    pub(crate) adoption_restore: Map<Token, (Token, Option<forge::Repository>)>,
+    pub(crate) adoption_restore: Map<Token, AdoptionRestore>,
     pub(crate) making_replies: Map<Token, forge::MakingKey>,
     pub(crate) forge_subscribing: Map<Token, forge::Subscriber>,
     next_subscription_request: u64,
@@ -737,6 +746,8 @@ impl Domain {
             finish_kind,
             head_kind,
             forge_connector,
+            deployment_id: config.core.deployment,
+            tool_families: config.core.settings.tools,
             ways_stock: config.ways_stock,
         };
         config.core.kept_starts = Box::new([
@@ -818,6 +829,8 @@ impl Domain {
             opened: false,
             start_pending: false,
             convert_branch_writes: false,
+            restore_live: None,
+            sole_owner: None,
             core_header_loaded: false,
             restored_commits: None,
             engine,

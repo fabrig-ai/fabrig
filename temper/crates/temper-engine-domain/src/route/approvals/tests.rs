@@ -9,6 +9,27 @@ use jig_domain_core::test_access;
 use jig_domain_people as people;
 use skein_lib::{Queue, Wall};
 
+fn fixture_roster(domain: &Domain, scope: u32) -> jig_domain_contract::settings::Roster {
+    use jig_domain_contract::settings::{Member, PartyKind, Roster};
+    let mut members = List::uncapped();
+    let people = &domain.engine.core().people;
+    for member in people.project_members(scope).unwrap_or_default() {
+        let identity = people.identity(member.person).unwrap();
+        let kind = match people.kind(member.person).unwrap() {
+            people::Kind::Person => PartyKind::Person,
+            people::Kind::Service => PartyKind::Service,
+        };
+        members
+            .push(Member { number: member.person, role: member.role, kind, identity: identity.key.clone() })
+            .unwrap();
+    }
+    Roster { scope, members: members.into_boxed() }
+}
+
+fn fixture_row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Option<ApprovalRow> {
+    row(domain, wait, party, &fixture_roster(domain, wait.project))
+}
+
 fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
     let (mut domain, env) = crate::tests::resume_fixture::root();
     let mut holdings = List::with_capacity(2);
@@ -92,7 +113,7 @@ fn a_watcher_sees_the_waits_of_their_role_and_whether_their_review_counts() {
         (Some(Maintainer), true, Box::new([approval(1, 2, true)]), None),
     ] {
         let (domain, _) = fixture(role, known);
-        let row = row(&domain, &wait(short), 1);
+        let row = fixture_row(&domain, &wait(short), 1);
         let actual = match &row {
             Some(row) => Some((row.role, row.yours)),
             None => None,
@@ -134,7 +155,7 @@ fn a_watcher_sees_the_waits_of_their_role_and_whether_their_review_counts() {
             Some(_) => Some(task),
             None => None,
         };
-        assert_eq!(row(&domain, &wait, 1).unwrap().goal, expected);
+        assert_eq!(fixture_row(&domain, &wait, 1).unwrap().goal, expected);
     }
 }
 
@@ -172,7 +193,7 @@ fn approval_sets_take_the_projects_names_in_number_order() {
     ] {
         let mut approval = approval(1, 1, false);
         approval.sets = sets;
-        let row = row(&domain, &wait(Box::new([approval])), 1).unwrap();
+        let row = fixture_row(&domain, &wait(Box::new([approval])), 1).unwrap();
         assert_eq!(row.sets.len(), expected.len());
         let mut bytes = size_of::<ApprovalRow>() + 13 + 2 * size_of::<ApprovalPerson>();
         for (set, (number, name)) in row.sets.iter().zip(expected) {
@@ -201,7 +222,7 @@ fn approvals_fit_one_delivery_and_count_the_rows_past_it() {
         assert_eq!(crate::room::approval_rows(&env.limits), bound);
         let mut rows = List::with_capacity(35);
         for task in 0..35 {
-            let mut row = row(&domain, &wait(Box::new([approval(1, 1, false)])), 1).unwrap();
+            let mut row = fixture_row(&domain, &wait(Box::new([approval(1, 1, false)])), 1).unwrap();
             row.task = task;
             row.signed = (1..=8).map(|person| ApprovalPerson { person, name: Box::new([b's'; 64]) }).collect();
             row.can_sign = (9..=16).map(|person| ApprovalPerson { person, name: Box::new([b'c'; 64]) }).collect();
@@ -217,7 +238,7 @@ fn approvals_fit_one_delivery_and_count_the_rows_past_it() {
         }
         assert!(document.owned_bytes() <= usize::try_from(bytes).unwrap());
     }
-    assert!(document(&domain, &env, 1).rows.is_empty());
+    assert!(document(&domain, &env, 1, &[fixture_roster(&domain, 1)]).rows.is_empty());
 }
 
 pub(crate) fn members_fixture(members: &[(u64, Role, bool, &str, &str)]) -> (Domain, Env<Limits>) {
@@ -286,7 +307,7 @@ fn a_partial_approval_names_signers_and_only_eligible_people_with_the_watcher_fi
     let mut approval = approval(2, 2, false);
     approval.counted = counted(&[1], 2);
     let wait = wait(Box::new([approval]));
-    let row = row(&domain, &wait, 3).unwrap();
+    let row = fixture_row(&domain, &wait, 3).unwrap();
     assert_eq!(row.signed.as_ref(), &[ApprovalPerson { person: 1, name: b"Sam".as_slice().into() }]);
     assert_eq!(
         row.can_sign.as_ref(),
@@ -296,9 +317,9 @@ fn a_partial_approval_names_signers_and_only_eligible_people_with_the_watcher_fi
         ]
     );
     assert_eq!((row.can_sign_more, row.yours), (0, YourReview::Counts));
-    assert!(super::row(&domain, &wait, 1).is_none(), "already counted watcher has no row");
-    assert!(super::row(&domain, &wait, 5).is_none(), "another role has no row");
-    let owner = super::row(&domain, &wait, 6).unwrap();
+    assert!(fixture_row(&domain, &wait, 1).is_none(), "already counted watcher has no row");
+    assert!(fixture_row(&domain, &wait, 5).is_none(), "another role has no row");
+    let owner = fixture_row(&domain, &wait, 6).unwrap();
     assert_eq!(owner.yours, YourReview::OtherRole);
     assert!(!owner.can_sign.iter().any(|person| person.person == 6));
 }
@@ -310,14 +331,14 @@ fn approval_people_are_bounded_named_by_login_and_cut_on_a_character_boundary() 
     let (domain, _) = members_fixture(&members);
     let mut short = approval(2, 12, false);
     short.counted = counted(&(1..=10).collect::<Vec<_>>(), 2);
-    let row = row(&domain, &wait(Box::new([short])), 12).unwrap();
+    let row = fixture_row(&domain, &wait(Box::new([short])), 12).unwrap();
     assert_eq!((row.signed.len(), row.counted), (8, 10));
     assert_eq!(row.signed.iter().map(|p| p.person).collect::<Vec<_>>(), (1..=8).collect::<Vec<_>>());
     for person in row.signed.iter().chain(row.can_sign.iter()) {
         assert_eq!(person.name.len(), 64);
         assert_eq!(core::str::from_utf8(&person.name).unwrap(), "é".repeat(32));
     }
-    let row = super::row(&domain, &wait(Box::new([approval(2, 13, false)])), 12).unwrap();
+    let row = fixture_row(&domain, &wait(Box::new([approval(2, 13, false)])), 12).unwrap();
     assert_eq!(row.yours, YourReview::TooFew);
     assert_eq!(row.can_sign.iter().map(|p| p.person).collect::<Vec<_>>(), [12, 1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(row.can_sign_more, 4);
@@ -327,7 +348,7 @@ fn approval_people_are_bounded_named_by_login_and_cut_on_a_character_boundary() 
 }
 
 pub(crate) fn row_for(domain: &Domain, wait: &forge::ApprovalWait, watcher: u64) -> Option<ApprovalRow> {
-    row(domain, wait, watcher)
+    fixture_row(domain, wait, watcher)
 }
 
 #[test]
@@ -364,6 +385,6 @@ fn approval_rows_narrow_each_size_count_and_mark_any_cut() {
     ] {
         let mut wait = wait(Box::new([approval(1, 1, false)]));
         wait.size = size;
-        assert_eq!(row(&domain, &wait, 1).unwrap().size, expected, "{size:?}");
+        assert_eq!(fixture_row(&domain, &wait, 1).unwrap().size, expected, "{size:?}");
     }
 }

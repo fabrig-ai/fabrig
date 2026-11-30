@@ -399,27 +399,23 @@ fn keep_produced_title(domain: &mut Domain, record: &core::Record) {
     }
 }
 
-// A done end refreshes the change before its queued Met activation can step it
-// (temper/docs/design/domain/forge/change/repairs.md).
-fn dependencies_met(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, record: &core::Record) {
-    let core::Record::Tasks(tasks::Stored::Ended(ended)) = record else { return };
-    let tasks::Phase::Ended(tasks::Ending::Done(_)) = ended.phase else { return };
-    for live in domain.engine.core().tasks.view_tasks() {
-        let Some(row) = domain.engine.core().tasks.task(live.number) else { continue };
-        if let tasks::Phase::Held { why: tasks::Hold::Dependency(_), .. } = row.phase {
-            continue;
-        }
-        if row.dependencies.contains(&ended.number) && domain.forge.change(live.number).is_some() {
-            let all_met = row.waiting_on.is_empty();
-            forge_route::dependency_releases_change(domain, env, decision, live.number);
-            if all_met {
-                forge_event(domain, env, decision, forge::Event::DependenciesMet { task: live.number });
-            }
+// A Met notice refreshes the change before its queued activation can step it.
+fn dependency_met(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) {
+    let Some(context) = domain.forge.procedure_context(task) else { return };
+    if let tasks::Phase::Held { why: tasks::Hold::Dependency(_), .. } = context.phase {
+        return;
+    }
+    if domain.forge.change(task).is_some() {
+        let all_met = context.pending.is_empty();
+        forge_route::dependency_releases_change(domain, env, decision, task);
+        if all_met {
+            forge_event(domain, env, decision, forge::Event::DependenciesMet { task });
         }
     }
 }
 
 /// Route one core batch: writes join the decision, asks and outputs go to their owners.
+#[expect(clippy::too_many_lines, reason = "the engine batch joins its writes and lifecycle outputs in order")]
 pub(crate) fn route_engine_requests(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -430,6 +426,7 @@ pub(crate) fn route_engine_requests(
     if outputs.is_empty() {
         return;
     }
+    let makings = forge_route::waiting_makings(domain, env);
     let mut job_answer = None;
     let mut dropped_call = None;
     let mut retired_titles = skein_lib::Set::with_capacity(env.limits.tasks.tasks);
@@ -478,7 +475,6 @@ pub(crate) fn route_engine_requests(
                 limit_settings::saved(domain, &record);
                 keep_produced_title(domain, &record);
                 forge_route::delegate_record::saved(domain, env, decision, &record);
-                dependencies_met(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Ended(child)) = &record
                     && let tasks::Party::Task(requester) = child.requester
                     && let Some(at) = child.ended_at
@@ -523,6 +519,7 @@ pub(crate) fn route_engine_requests(
             }
         }
     }
+    forge_route::retry_makings(domain, makings);
     // A claim in this batch may still name a missing document's title.
     for task in &retired_titles {
         drop(domain.brief_document_titles.remove(task));
@@ -594,6 +591,12 @@ fn engine_output(
             asks::connector_released(domain, env, decision, connector, released);
         }
         core::Request::Held(Peer::Store(load)) => {
+            if load == store::Out::Switch {
+                forge_route::restore_links(domain, env, decision);
+                if domain.start_stop.is_some() {
+                    return None;
+                }
+            }
             if let store::Out::Load { range: store::Range::Start { ranges, after }, .. } = &load {
                 domain.start_page = domain.start_walk.waiting(ranges, after.as_ref());
             }
@@ -636,14 +639,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
             Work::Connector(connector, up) => {
-                // Connector records can outlive their tasks (including during reconciliation).
-                // Only a live core task can own a wait report.
-                if let Up::Procedures(procedures::Up::Waits { task, .. }) = &up {
-                    let Some(row) = domain.tasks().task(*task) else { continue };
-                    if let tasks::Phase::Ended(_) = row.phase {
-                        continue;
-                    }
-                }
                 let routed = forge_route::step_engine(domain, env, core::Event::Connector(connector, up));
                 route_engine_requests(domain, env, decision, routed);
             }
@@ -651,8 +646,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, core::Event::Store(answer));
                 route_engine_requests(domain, env, decision, routed);
             }
-            Work::RepairFindings { goal, writes } => {
-                assert!(domain.engine.core().tasks.task(goal).is_some(), "a preflighted repair goal was made");
+            Work::RepairFindings { goal: _, writes } => {
                 for write in writes {
                     findings::commit(domain, env, decision, write, false).expect("prepared repair finding");
                 }
@@ -873,24 +867,27 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     if let forge::Event::CatchUp
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
-        temper_engine_domain_views::parts::restored(&mut domain.parts, domain.engine.core(), &domain.forge);
+        temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
         prepare_wait_catch_up(domain);
         for task in domain.forge.change_tasks() {
-            if let Some(row) = domain.engine.core().tasks.task(task) {
-                let hold = forge_route::task_hold(domain.config.forge_connector, row);
+            if let Some(row) = domain.forge.procedure_context(task) {
+                let hold =
+                    forge_route::task_hold(domain.config.forge_connector, &row.phase, row.placed, row.revisions.hold);
+                let revision = row.revisions.spec;
                 domain.forge.refresh_task_hold(task, hold);
-                domain.forge.refresh_spec_revision(task, row.revisions.spec, &mut out);
+                domain.forge.refresh_spec_revision(task, revision, &mut out);
             }
         }
     } else if let forge::Event::StepChange { task, .. } = &event
-        && let Some(row) = domain.engine.core().tasks.task(*task)
+        && let Some(row) = domain.forge.procedure_context(*task)
     {
-        let hold = forge_route::task_hold(domain.config.forge_connector, row);
+        let hold = forge_route::task_hold(domain.config.forge_connector, &row.phase, row.placed, row.revisions.hold);
+        let revision = row.revisions.spec;
         domain.forge.refresh_task_hold(*task, hold);
-        domain.forge.refresh_spec_revision(*task, row.revisions.spec, &mut out);
+        domain.forge.refresh_spec_revision(*task, revision, &mut out);
     }
     if let forge::Event::PersonOf { .. } = &event {
-        let party = domain.engine.core().people.sole_owner();
+        let party = domain.sole_owner;
         forge::step(&mut domain.forge, &environment_forge(env), forge::Event::Owner { party }, &mut out);
     }
     forge::step(&mut domain.forge, &environment_forge(env), event, &mut out);
@@ -901,44 +898,47 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
 }
 
 fn prepare_wait_catch_up(domain: &mut Domain) {
-    let rows = domain.engine.core().tasks.view_tasks();
-    let capacity = u32::try_from(rows.len()).expect("bounded live tasks");
-    let mut live = List::with_capacity(capacity);
-    let mut writers = skein_lib::Set::with_capacity(capacity);
-    for row in &rows {
-        let Some(task) = domain.engine.core().tasks.task(row.number) else { continue };
-        match task.phase {
-            tasks::Phase::Waiting
-            | tasks::Phase::Active(_)
-            | tasks::Phase::Held { was: tasks::Was::Active(_) | tasks::Was::Waiting, .. } => {
-                writers.insert(task.number).expect("counted tasks");
-            }
-            tasks::Phase::Closing(_)
-            | tasks::Phase::Held { was: tasks::Was::Closing(_), .. }
-            | tasks::Phase::Ended(_) => {}
+    let contexts = domain.forge.procedure_contexts();
+    let mut live = List::with_capacity(contexts.len());
+    let mut closers = List::with_capacity(contexts.len());
+    let mut writers = skein_lib::Set::with_capacity(domain.limits.tasks.tasks);
+    for context in &contexts {
+        if can_write(&context.phase) {
+            writers.insert(context.task).expect("bounded live tasks");
         }
         if let tasks::Executor::Procedure {
             connector,
             code: code @ (forge_route::CHANGE_CODE | forge_route::LANDING_CODE | forge_route::GOAL_CLOSER_CODE),
-        } = task.executor
+        } = context.executor
             && connector == domain.config.forge_connector
         {
-            match task.phase {
-                tasks::Phase::Ended(_) => {}
-                tasks::Phase::Waiting
-                | tasks::Phase::Active(_)
-                | tasks::Phase::Closing(_)
-                | tasks::Phase::Held { .. } => {
-                    live.push(task.number).expect("live procedure is among live tasks");
-                    if code == forge_route::GOAL_CLOSER_CODE {
-                        domain.forge.bind_closer_project(task.number, task.project);
-                    }
-                }
+            live.push(context.task).expect("bounded procedures");
+            if code == forge_route::GOAL_CLOSER_CODE {
+                closers.push((context.task, context.project)).expect("bounded procedures");
             }
         }
     }
+    for holder in &domain.forge.holder_contexts() {
+        if can_write(&holder.phase) {
+            writers.insert(holder.task).expect("bounded live tasks");
+        }
+    }
+    for (task, project) in closers.into_boxed() {
+        domain.forge.bind_closer_project(task, project);
+    }
     domain.forge.prepare_room_catch_up(&writers);
     domain.forge.prepare_wait_catch_up(live);
+}
+
+fn can_write(phase: &tasks::Phase) -> bool {
+    match phase {
+        tasks::Phase::Waiting
+        | tasks::Phase::Active(_)
+        | tasks::Phase::Held { was: tasks::Was::Active(_) | tasks::Was::Waiting, .. } => true,
+        tasks::Phase::Closing(_) | tasks::Phase::Ended(_) | tasks::Phase::Held { was: tasks::Was::Closing(_), .. } => {
+            false
+        }
+    }
 }
 
 fn latest_period(domain: &Domain, project: u32) -> u64 {

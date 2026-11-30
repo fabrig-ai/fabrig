@@ -197,17 +197,21 @@ pub(crate) fn relay_payload(
             }
         }
         Tool::Propose { action, reason, as_holder } => match action {
-            ProposedAction::Effect { repository, resource, write } => forge_route::effect_call(
-                domain,
-                env,
-                decision,
-                reply_to,
-                key,
-                repository,
-                resource,
-                *write,
-                Some((reason, as_holder)),
-            ),
+            ProposedAction::Effect { repository, resource, write } => {
+                let deadline = effect_deadline(domain, right);
+                forge_route::effect_call(
+                    domain,
+                    env,
+                    decision,
+                    reply_to,
+                    key,
+                    repository,
+                    resource,
+                    *write,
+                    Some((reason, as_holder)),
+                    deadline,
+                );
+            }
             ProposedAction::Batch(batch) => {
                 propose_batch(domain, reply_to, key, batch, reason, as_holder);
             }
@@ -276,7 +280,10 @@ pub(crate) fn relay_payload(
             forge_route::read_call(domain, env, decision, reply_to, key, repository, read);
         }
         Tool::EffectForge { repository, resource, write } => {
-            forge_route::effect_call(domain, env, decision, reply_to, key, repository, resource, *write, None);
+            let deadline = effect_deadline(domain, right);
+            forge_route::effect_call(
+                domain, env, decision, reply_to, key, repository, resource, *write, None, deadline,
+            );
         }
         Tool::ReadTask { .. }
         | Tool::Settings { .. }
@@ -326,6 +333,10 @@ pub(super) struct GoalTool {
     pub(super) work: crate::RoleWork,
     pub(super) advisor: bool,
     pub(super) agree: bool,
+}
+
+fn effect_deadline(domain: &Domain, right: Token) -> skein_lib::Wall {
+    domain.call_renders.get(&right).expect("taken up effect call").deadline.expect("the engine's call deadline")
 }
 
 fn work_tool(

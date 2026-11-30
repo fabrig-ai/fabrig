@@ -20,6 +20,9 @@ pub(crate) struct Flight {
     pub task: u64,
     pub attempt: u64,
     pub project: Option<u32>,
+    pub project_open: bool,
+    pub deadline: Option<skein_lib::Wall>,
+    pub recipe_bound: bool,
     pub requester: Option<ops::Party>,
     pub reply_bound: Option<u32>,
     pub how: AskHow,
@@ -40,6 +43,9 @@ impl Flight {
             task: key.task,
             attempt: key.attempt,
             project: None,
+            project_open: false,
+            deadline: None,
+            recipe_bound: false,
             requester: None,
             reply_bound: None,
             how: AskHow::None,
@@ -554,7 +560,9 @@ pub(super) fn take_up(
     ask: requests::Ask,
     decided: Option<Box<jig_domain_core::CallPart>>,
 ) {
-    let requests::Ask::Call { owner, to, key, caller, disposition, .. } = ask else { unreachable!("call take-up") };
+    let requests::Ask::Call { owner, to, key, caller, disposition, deadline, .. } = ask else {
+        unreachable!("call take-up")
+    };
     let Staged { name, tool, body, reply_bound, .. } =
         domain.staged_calls.remove(&owner).expect("take up the one staged call");
     if domain.settling.active() || domain.stopping {
@@ -565,6 +573,9 @@ pub(super) fn take_up(
     let to = ReplyTo::new(right);
     let mut flight = Flight::new(key, name, tool, FlightRender::Plain);
     flight.project = Some(caller.delegation.project);
+    flight.project_open = caller.project_open;
+    flight.deadline = Some(deadline);
+    flight.recipe_bound = caller.context.recipes.is_some();
     flight.requester = Some(caller.delegation.requester);
     flight.reply_bound = reply_bound;
     flight.how = call_how(&caller);
@@ -1175,7 +1186,7 @@ fn settings_people(
                 person: member.person,
                 role: member.role.number(),
                 login: member.identity.login.clone(),
-                forges: super::forge_route::person_forges(domain, project, member.person),
+                forges: super::forge_route::person_forges(domain, project, member.person, &member.identity.key),
                 you: requester == Some(ops::Party::Person(member.person)),
             })
             .expect("at most one person per holding");

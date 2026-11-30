@@ -12,7 +12,6 @@ pub const GOAL_CLOSER_CODE: u32 = 6;
 #[derive(Debug)]
 pub struct Holdings<'a> {
     pub forge: &'a forge::Domain,
-    pub tasks: &'a tasks::Domain,
     pub connector: u16,
     pub forge_limits: &'a forge::Limits,
     pub task_limits: &'a tasks::Limits,
@@ -42,7 +41,7 @@ impl Holdings<'_> {
         number: u64,
         executor: tasks::Executor,
         spec: &tasks::Spec,
-        parent: Option<u64>,
+        parent_lineage: &[u64],
         tracked: bool,
         symbols: &[u16],
         names: &mut List<forge::Name>,
@@ -72,7 +71,7 @@ impl Holdings<'_> {
                 reports.push(name).ok().ok_or(None)?;
             }
         }
-        let implicit = self.implicit_task_holdings(project, root, number, executor, spec, parent, names)?;
+        let implicit = self.implicit_task_holdings(project, root, number, executor, spec, parent_lineage, names)?;
         for holding in implicit {
             holdings.push(holding).ok().ok_or(None)?;
         }
@@ -93,11 +92,11 @@ impl Holdings<'_> {
         number: u64,
         executor: tasks::Executor,
         spec: &tasks::Spec,
-        parent: Option<u64>,
+        parent_lineage: &[u64],
         names: &mut List<forge::Name>,
     ) -> Result<Box<[tasks::Holding]>, Option<jig_domain_core::HoldingsRefusal>> {
-        let child_of_change = match parent {
-            Some(task) => self.forge.change(task).is_some(),
+        let child_of_change = match parent_lineage.first() {
+            Some(task) => self.forge.change(*task).is_some(),
             None => false,
         };
         let eligible = match executor {
@@ -135,7 +134,7 @@ impl Holdings<'_> {
             }
             let repository = repository.ok_or(None)?;
             if let Some(base) = base {
-                self.check_landing_holder(&repository, base, parent)?;
+                self.check_landing_holder(&repository, base, parent_lineage)?;
             }
             if requester_branch || (way && chosen.is_some()) {
                 return Ok(Box::new([]));
@@ -192,7 +191,7 @@ impl Holdings<'_> {
         &self,
         repository: &forge::Repository,
         base: &[u8],
-        parent: Option<u64>,
+        parent_lineage: &[u64],
     ) -> Result<(), Option<jig_domain_core::HoldingsRefusal>> {
         let name = forge::Name {
             forge: repository.provider.forge,
@@ -200,18 +199,10 @@ impl Holdings<'_> {
             what: branch_what(base, self.forge_limits.name_bytes).ok_or(None)?,
         };
         let resource = hub_name(self.connector, &name, self.task_limits).ok_or(None)?;
-        if let Some(holder) = self.tasks.holder(&resource) {
-            let inside = match parent {
-                Some(requester) if requester == holder => true,
-                Some(requester) => match self.tasks.task(requester) {
-                    Some(task) => in_subtree(self.tasks, task, holder),
-                    None => false,
-                },
-                None => false,
-            };
-            if !inside {
-                return Err(Some(jig_domain_core::HoldingsRefusal::Held { holder }));
-            }
+        if let Some(holder) = self.forge.resource_holder(&resource)
+            && !parent_lineage.contains(&holder)
+        {
+            return Err(Some(jig_domain_core::HoldingsRefusal::Held { holder }));
         }
         Ok(())
     }

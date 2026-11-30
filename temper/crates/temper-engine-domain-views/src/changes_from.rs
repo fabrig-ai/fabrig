@@ -130,20 +130,6 @@ fn is_chat(core: &Core, root: &tasks::TaskRecord) -> bool {
     false
 }
 
-pub(crate) fn live_chat(core: &Core, project: u32, task: u64) -> Option<u64> {
-    let row = crate::task_lineage::live(core, task)?;
-    let root = crate::task_lineage::live(core, row.root)?;
-    if row.project == project
-        && root.project == project
-        && crate::task_lineage::requester(root).is_none()
-        && is_chat(core, root)
-    {
-        Some(root.number)
-    } else {
-        None
-    }
-}
-
 fn fit(bytes: &[u8]) -> Box<[u8]> {
     skein_lib::bytes::copy_of(skein_lib::bytes::utf8_prefix(bytes, 256))
 }

@@ -55,8 +55,8 @@ pub(super) fn connector_ask(
         Ask::Parts(parts::Ask::Lines(ask)) => {
             super::parts::ask(domain, env, decision, connector, ask);
         }
-        Ask::Parts(parts::Ask::Document { watcher, scope, subject, party, .. }) => {
-            super::panels::document(domain, env, decision, connector, watcher, scope, subject, party);
+        Ask::Parts(parts::Ask::Document { watcher, scope, subject, party, rosters, .. }) => {
+            super::panels::document(domain, env, decision, connector, watcher, scope, subject, party, &rosters);
         }
         Ask::Parts(parts::Ask::Read { reply, scope, read, party, .. }) => {
             let right = reply.into_token();
@@ -79,15 +79,24 @@ pub(super) fn connector_ask(
         Ask::Procedures(procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. }) => {
             unreachable!("seed replies return inline to their requesting route")
         }
-        Ask::Procedures(procedures::Ask::StepMade { task, step, first, .. }) => {
+        Ask::Procedures(procedures::Ask::StepMade { task, step, first, context, .. }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.answer_procedure_step(task, step);
+                if let Some(context) = context {
+                    domain.forge.keep_procedure_context(context);
+                    forge_route::procedure_changed(domain, env, decision, task);
+                }
             }
             step_made(domain, env, decision, task, step, first);
         }
-        Ask::Procedures(procedures::Ask::StepRefused { task, step, why, .. }) => {
+        Ask::Procedures(procedures::Ask::StepRefused { task, step, why, context }) => {
+            let offer = domain.forge.offered_step(task);
             if connector == domain.config.forge_connector {
                 domain.forge.answer_procedure_step(task, step);
+                if let Some(context) = context {
+                    domain.forge.keep_procedure_context(context);
+                    forge_route::procedure_changed(domain, env, decision, task);
+                }
             }
             let jig_domain_contract::ops::Refused { why, .. } = why;
             if connector == domain.config.forge_connector && forge_route::closer_refused(domain, task, step, &why) {
@@ -142,8 +151,8 @@ pub(super) fn connector_ask(
                 // without a deadline; its dependency's Met wakes it (jig's domain/tasks/lifecycle-endings.md, 1).
                 if !held
                     && connector == domain.config.forge_connector
-                    && domain.engine.core().tasks.waiting_effect_problem(task).as_ref() == Some(&problem)
-                    && let Some((owner, code @ 2, current)) = domain.engine.core().tasks.procedure_due(task)
+                    && forge_route::waiting_effect_problem(domain, task).as_ref() == Some(&problem)
+                    && let Some((owner, code @ 2, current)) = offer
                     && owner == connector
                     && current == step
                 {
@@ -164,24 +173,43 @@ pub(super) fn connector_ask(
             }
         }
         Ask::Procedures(procedures::Ask::Start { context, step, .. }) => {
-            start(domain, env, decision, connector, step, &context);
             if connector == domain.config.forge_connector
                 && let tasks::Executor::Procedure { code, .. } = context.executor
             {
-                domain.forge.offer_procedure_step(connector, code, step, context);
+                domain.forge.offer_procedure_step(connector, code, step, context.clone());
+                forge_route::procedure_changed(domain, env, decision, context.task);
+            }
+            start(domain, env, decision, connector, step, &context);
+        }
+        Ask::Procedures(procedures::Ask::Made { context }) => {
+            if connector == domain.config.forge_connector {
+                let task = context.task;
+                domain.forge.keep_procedure_context(context);
+                forge_route::procedure_changed(domain, env, decision, task);
+                forge_route::goal_member_made(domain, env, task);
+            }
+        }
+        Ask::Procedures(procedures::Ask::Messaged { context, word }) => {
+            if connector == domain.config.forge_connector {
+                let task = context.task;
+                domain.forge.keep_procedure_context(context);
+                forge_route::procedure_changed(domain, env, decision, task);
+                if let tasks::MessageKind::Met { removed: false, .. } = word.kind {
+                    super::dependency_met(domain, env, decision, task);
+                }
             }
         }
         Ask::Procedures(
-            procedures::Ask::Made { context }
-            | procedures::Ask::Messaged { context, .. }
-            | procedures::Ask::Held { context }
+            procedures::Ask::Held { context }
             | procedures::Ask::Released { context }
             | procedures::Ask::Closing { context }
             | procedures::Ask::Ended { context }
             | procedures::Ask::Restored { context },
         ) => {
             if connector == domain.config.forge_connector {
+                let task = context.task;
                 domain.forge.keep_procedure_context(context);
+                forge_route::procedure_changed(domain, env, decision, task);
             }
         }
         ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
@@ -192,15 +220,18 @@ pub(super) fn connector_ask(
                 forward(domain, ask);
             }
         }
-        Ask::Lifecycle(lifecycle::Ask::Adopt { request, project, adoption, .. }) => {
+        Ask::Lifecycle(lifecycle::Ask::Adopt { request, project, adoption, application, permission_roles }) => {
             if connector == domain.config.forge_connector
-                && domain.engine.core().application_part_request(request).is_none()
+                && application.is_none()
                 && let Some((adoption, repository)) = super::making::asked(domain, project, &adoption)
             {
                 if domain.adoption_restore.len() < env.limits.forge.adoptions {
                     let previous = domain.forge.repository(repository).cloned();
                     assert!(
-                        domain.adoption_restore.insert(request, (request, previous)) == Ok(None),
+                        domain
+                            .adoption_restore
+                            .insert(request, crate::domain::AdoptionRestore { request, previous, permission_roles })
+                            == Ok(None),
                         "one act adoption flight"
                     );
                     domain.work.push(Work::Forge(forge::Event::MakingAsked { request, adoption, repository }));
@@ -216,7 +247,7 @@ pub(super) fn connector_ask(
                 return;
             }
             let located = if connector == domain.config.forge_connector
-                && let Some(application) = domain.engine.core().application_part_request(request)
+                && let Some(application) = application
                 && let Some(repository) = domain.forge.applying(application)
             {
                 Some((application, repository))
@@ -227,7 +258,10 @@ pub(super) fn connector_ask(
                 Some((application, repository)) if domain.adoption_restore.len() < env.limits.forge.adoptions => {
                     let previous = domain.forge.repository(repository).cloned();
                     assert!(
-                        domain.adoption_restore.insert(application, (request, previous)) == Ok(None),
+                        domain.adoption_restore.insert(
+                            application,
+                            crate::domain::AdoptionRestore { request, previous, permission_roles }
+                        ) == Ok(None),
                         "one keyed adoption flight"
                     );
                     domain.work.push(Work::Forge(forge::Event::Adopt { request: application }));
@@ -254,10 +288,10 @@ pub(super) fn connector_ask(
                 forward(domain, Ask::Effects(effects::Ask::Close { task, root, ending }));
             }
         }
-        Ask::Effects(effects::Ask::Release { task, root, ending, entry, .. }) => {
+        Ask::Effects(effects::Ask::Release { task, root, ending, entry, saved }) => {
             if connector == domain.config.forge_connector {
                 super::findings::goal_ended(domain, env, decision, task, forge_release_ending(ending.clone()));
-                let branches = forge_route::saved_branches(domain, env, task, root);
+                let branches = forge_route::saved_branches(domain, env, task, root, &saved);
                 if !branches.is_empty() {
                     domain.work.push(Work::Forge(forge::Event::SavedWork { task, branches }));
                 }
@@ -274,7 +308,7 @@ pub(super) fn connector_ask(
                     row.done = true;
                     domain.work.push(Work::Forge(forge::Event::Closer { row }));
                 }
-                let reason = release_reason(domain, task, &ending);
+                let reason = release_reason(&ending);
                 domain.work.push(Work::Forge(forge::Event::Release {
                     task,
                     root,
@@ -314,11 +348,20 @@ pub(super) fn connector_ask(
             spec,
             tracked,
             symbols,
-            ..
+            parent_lineage,
         }) => {
             let (holdings, refused) = if connector == domain.config.forge_connector {
-                match forge_route::task_holdings(
-                    domain, env, project, root, number, executor, &spec, None, tracked, &symbols,
+                match forge_route::task_holdings_in(
+                    domain,
+                    env,
+                    project,
+                    root,
+                    number,
+                    executor,
+                    &spec,
+                    &parent_lineage,
+                    tracked,
+                    &symbols,
                 ) {
                     Ok(holdings) => (Some(holdings), None),
                     Err(refused) => (None, refused),
@@ -488,6 +531,7 @@ pub(super) fn connector_ask(
         ) => {
             if connector == domain.config.forge_connector {
                 if let settings::Ask::Revision { facts } = &ask {
+                    domain.forge.revise_charter_floors(&facts.current);
                     super::playground::revision(domain, facts);
                 }
                 super::kinds::ask(domain, env, decision, ask);
@@ -609,7 +653,7 @@ fn start(
     } else if connector == domain.config.forge_connector && code == forge_route::LANDING_CODE {
         forge_route::start_landing_step(domain, env, context);
     } else if connector == domain.config.forge_connector && code == forge_route::GOAL_CLOSER_CODE {
-        if let Some(row) = domain.engine.core().tasks.task(task)
+        if let Some(row) = domain.forge.task_context(task)
             && row.due_reason == tasks::Why::Released
         {
             domain.forge.release_closer_wait(task, env.wall);
@@ -648,7 +692,7 @@ fn batch_holdings(
             collected.push(Box::from([])).expect("one per member");
             continue;
         }
-        match forge_route::task_holdings(
+        match forge_route::task_holdings_in(
             domain,
             env,
             member.project,
@@ -656,7 +700,7 @@ fn batch_holdings(
             member.number,
             member.executor,
             &member.spec,
-            Some(parent),
+            &member.parent_lineage,
             member.tracked,
             &member.symbols,
         ) {
@@ -704,7 +748,7 @@ fn step_made(
     forge_route::follow_route::made(domain, task, step, child);
     forge_route::closer_made(domain, task, step, child);
     if domain.forge.tier_task(task).is_some()
-        && let Some(row) = domain.engine.core().tasks.task(task)
+        && let Some(row) = domain.forge.task_context(task)
     {
         domain.work.push(Work::Forge(forge::Event::TierWords { task, words: row.spec.words.clone() }));
     }
@@ -729,19 +773,8 @@ fn step_made(
 }
 
 /// The task owns its bounded ending until connector release settles.
-fn release_reason(domain: &Domain, task: u64, ending: &tasks::Ending) -> Option<Box<[u8]>> {
+fn release_reason(ending: &tasks::Ending) -> Option<Box<[u8]>> {
     match ending {
-        tasks::Ending::Cancelled { .. } => {}
-        tasks::Ending::Done(_) | tasks::Ending::Failed { .. } => return None,
-    }
-    let task = domain.engine.core().tasks.task(task)?;
-    let closing = match &task.phase {
-        tasks::Phase::Closing(closing) | tasks::Phase::Held { was: tasks::Was::Closing(closing), .. } => closing,
-        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } | tasks::Phase::Ended(_) => {
-            return None;
-        }
-    };
-    match &closing.ending {
         tasks::Ending::Cancelled { reason, .. } => Some(reason.clone()),
         tasks::Ending::Done(_) | tasks::Ending::Failed { .. } => None,
     }

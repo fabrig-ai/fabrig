@@ -10,23 +10,7 @@ const WAITING: Commit = [8; 32];
 const DESIGNER: Sender = Sender::Attempt { task: GOAL, attempt: ATTEMPT };
 
 fn link(d: &mut Domain, live: &[u64], convert_branch_writes: bool) -> Result<Queue<Request>, StartLink> {
-    let mut world = jig_tasks_kit::World::new(71, jig_tasks_kit::LIMITS);
-    let mut tasks = Vec::new();
-    for task in live {
-        tasks.push(jig_tasks_kit::task(*task, &[]));
-    }
-    assert_eq!(world.make(jig_tasks_kit::PERSON_PARTY, tasks), jig_tasks_kit::Reply::Made(live.into()));
-    let mut store = jig_tasks_kit::domain(&world.env.limits, 71);
-    for task in live {
-        jig_domain_tasks::step(
-            &mut store,
-            &world.env,
-            jig_domain_tasks::Event::Restore {
-                record: jig_domain_tasks::Stored::Live(Box::new(world.record(*task).clone())),
-            },
-            &mut Queue::uncapped(),
-        );
-    }
+    let store = reconcile::live_tasks(live);
     let mut out = Queue::uncapped();
     d.start_links(&store, &env(), convert_branch_writes, &mut out)?;
     Ok(out)
@@ -143,7 +127,7 @@ fn a_thirty_third_writer_refuses_conversion_without_any_save() {
     const WRITERS: usize = 33;
     let (mut d, held, env) = many_writers(WRITERS);
     let mut out = Queue::uncapped();
-    let tasks = jig_tasks_kit::domain(&jig_tasks_kit::LIMITS, 71);
+    let tasks = reconcile::empty_tasks();
     assert_eq!(d.start_links(&tasks, &env, true, &mut out), Err(StartLink::BranchWrites(name(G), WRITERS)));
     assert!(out.is_empty());
     assert!(d.writes.is_empty());

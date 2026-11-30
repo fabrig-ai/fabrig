@@ -52,10 +52,63 @@ impl Facts {
 }
 
 impl Domain {
+    /// Standing task links arriving with `Restored` and the hold notices, after the row exchange.
+    pub fn add_standing_tasks(&self, tasks: &mut Set<u64>) {
+        for (task, procedure) in &self.task_facts.procedures {
+            tasks.insert(*task).expect("bounded live tasks");
+            for ancestor in &procedure.context.lineage {
+                tasks.insert(ancestor.task).expect("bounded live ancestors");
+            }
+            for delegate in &procedure.context.delegates {
+                tasks.insert(delegate.task).expect("bounded live delegates");
+            }
+        }
+        for (task, holder) in &self.task_facts.holding_tasks {
+            tasks.insert(*task).expect("bounded live holders and claimants");
+            for ancestor in &holder.context.lineage {
+                tasks.insert(ancestor.task).expect("bounded live ancestors");
+            }
+        }
+        for (_, (_, task)) in &self.task_facts.writers {
+            if let Some(task) = task {
+                tasks.insert(*task).expect("bounded live writers");
+            }
+        }
+    }
+
     /// Latest task context from a lifecycle notification or offer, not a live read.
     #[must_use]
     pub fn procedure_context(&self, task: u64) -> Option<&RunContext> {
         Some(&self.task_facts.procedures.get(&task)?.context)
+    }
+
+    /// The latest facts told for a procedure, holder or claimant.
+    #[must_use]
+    pub fn task_context(&self, task: u64) -> Option<&RunContext> {
+        if let Some(context) = self.procedure_context(task) {
+            return Some(context);
+        }
+        Some(&self.task_facts.holding_tasks.get(&task)?.context)
+    }
+
+    /// Procedure snapshots in task number order.
+    #[must_use]
+    pub fn procedure_contexts(&self) -> List<&RunContext> {
+        let mut contexts = List::with_capacity(self.task_facts.procedures.len());
+        for (_, row) in &self.task_facts.procedures {
+            contexts.push(row.context.as_ref()).expect("one per procedure");
+        }
+        contexts
+    }
+
+    /// The snapshots of tasks holding or claiming the connector's resources.
+    #[must_use]
+    pub fn holder_contexts(&self) -> List<&RunContext> {
+        let mut contexts = List::with_capacity(self.task_facts.holding_tasks.len());
+        for (_, holder) in &self.task_facts.holding_tasks {
+            contexts.push(holder.context.as_ref()).expect("one per holder");
+        }
+        contexts
     }
 
     /// The connector, code and fence of the outstanding `Start`, if any.

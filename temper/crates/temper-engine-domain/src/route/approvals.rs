@@ -8,11 +8,21 @@ use temper_engine_domain_forge::{self as forge, settings};
 use crate::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, YourReview};
 
 /// The watcher's approvals (domain/forge/change/questions.md, 2).
-pub(super) fn document(domain: &Domain, env: &Env<Limits>, party: u64) -> Approvals {
+pub(super) fn document(
+    domain: &Domain,
+    env: &Env<Limits>,
+    party: u64,
+    rosters: &[jig_domain_contract::settings::Roster],
+) -> Approvals {
     let mut rows = List::uncapped();
     for wait in domain.forge.approval_waits(env.wall, &env.limits.forge) {
-        if let Some(row) = row(domain, &wait, party) {
-            rows.push(row).expect("approval waits are bounded by live changes");
+        for roster in rosters {
+            if roster.scope == wait.project {
+                if let Some(row) = row(domain, &wait, party, roster) {
+                    rows.push(row).expect("approval waits are bounded by live changes");
+                }
+                break;
+            }
         }
     }
     cut(rows.into_boxed(), crate::room::approval_rows(&env.limits))
@@ -36,8 +46,14 @@ fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
     clippy::too_many_lines,
     reason = "the watcher-specific approval carries both signer eligibility and forge size"
 )]
-pub(super) fn row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Option<ApprovalRow> {
-    let role = domain.engine.core().people.role(party, wait.project)?;
+fn row(
+    domain: &Domain,
+    wait: &forge::ApprovalWait,
+    party: u64,
+    roster: &jig_domain_contract::settings::Roster,
+) -> Option<ApprovalRow> {
+    let watcher = roster_member(roster, party)?;
+    let role = watcher.role;
     let mut chosen = None;
     for approval in &wait.short {
         if approval.role == role.number() {
@@ -57,7 +73,14 @@ pub(super) fn row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Op
             return None;
         }
     }
-    let eligible = super::kinds::eligible_members(domain, wait.project, wait.forge, approval.role);
+    let mut eligible = List::with_capacity(u32::try_from(roster.members.len()).expect("bounded project roster"));
+    for member in &roster.members {
+        if member.role.number() == approval.role
+            && super::forge_route::forge_human(domain, wait.forge, member.number, &member.identity)
+        {
+            eligible.push(member.number).expect("bounded project roster");
+        }
+    }
     let mut signed = List::with_capacity(8);
     for review in approval.counted.iter().take(8) {
         signed.push(person(domain, review.person)).expect("eight signed people");
@@ -89,7 +112,7 @@ pub(super) fn row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Op
     }
     let yours = if eligible.len() < approval.required {
         YourReview::TooFew
-    } else if !super::forge_route::forge_human(domain, wait.project, wait.forge, party) {
+    } else if !super::forge_route::forge_human(domain, wait.forge, party, &watcher.identity) {
         YourReview::NoAccount
     } else if approval.role != role.number() {
         YourReview::OtherRole
@@ -138,6 +161,19 @@ pub(super) fn row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Op
             None => None,
         },
     })
+}
+
+#[expect(clippy::manual_find, reason = "scan the ask's roster without callbacks")]
+fn roster_member(
+    roster: &jig_domain_contract::settings::Roster,
+    number: u64,
+) -> Option<&jig_domain_contract::settings::Member> {
+    for member in &roster.members {
+        if member.number == number {
+            return Some(member);
+        }
+    }
+    None
 }
 
 fn person(domain: &Domain, person: u64) -> ApprovalPerson {

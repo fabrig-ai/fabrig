@@ -84,7 +84,7 @@ pub(in crate::route) fn seeded(
         goal,
         tasks::Executor::Agent { charter: repairs.goal.charter },
         &spec,
-        Some(triager),
+        &[triager],
         true,
         &[forge_route::GOAL_BRANCH_SYMBOL],
         &mut names,

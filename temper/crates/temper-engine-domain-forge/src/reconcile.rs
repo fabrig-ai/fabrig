@@ -257,16 +257,49 @@ impl Reconciliation {
     }
 }
 impl Domain {
+    /// Names whose liveness can affect linking, including rows that can outlive a task.
+    #[must_use]
+    pub fn restore_task_numbers(&self) -> skein_lib::Set<u64> {
+        let capacity = self
+            .reconciliation
+            .references
+            .len()
+            .saturating_add(self.names.len())
+            .saturating_add(self.tiers.len())
+            .saturating_add(self.landing.rows.len());
+        let mut tasks = skein_lib::Set::with_capacity(capacity);
+        for reference in &self.reconciliation.references {
+            match reference.need {
+                Need::Task { task, .. } | Need::EntryOwner { task, .. } | Need::Entry { task, .. } => {
+                    tasks.insert(task).expect("bounded by restore references");
+                }
+                Need::Forge(_) | Need::Repository(_) => {}
+            }
+        }
+        for (task, _) in &self.names {
+            tasks.insert(*task).expect("bounded by names rows");
+        }
+        for (_, row) in &self.tiers {
+            if let Some(task) = row.task {
+                tasks.insert(task).expect("bounded by tier rows");
+            }
+        }
+        for (task, _) in &self.landing.rows {
+            tasks.insert(*task).expect("bounded by landing rows");
+        }
+        tasks
+    }
+
     /// The first required restored link whose target is absent (jig/docs/design/domain/engine/restart.md).
     #[must_use]
-    pub fn missing_link(&self, tasks: &jig_domain_tasks::Domain) -> Option<MissingLink> {
+    pub fn missing_link(&self, tasks: &skein_lib::Set<u64>) -> Option<MissingLink> {
         if self.restore_fit_failure().is_some() {
             return None;
         }
         for reference in &self.reconciliation.references {
             let live = match reference.need {
                 Need::Task { task, .. } | Need::EntryOwner { task, .. } | Need::Entry { task, .. } => {
-                    tasks.task(task).is_some()
+                    tasks.contains(&task)
                 }
                 Need::Forge(_) | Need::Repository(_) => false,
             };

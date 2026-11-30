@@ -16,6 +16,7 @@ pub(crate) fn document(
     scope: ApplicationScope,
     subject: Token,
     party: u64,
+    rosters: &[jig_domain_contract::settings::Roster],
 ) {
     let mut ways = match scope {
         ApplicationScope::Project(project)
@@ -31,7 +32,7 @@ pub(crate) fn document(
         && scope == ApplicationScope::Own
         && subject == Token::new(crate::APPROVALS_SUBJECT)
     {
-        Some(super::approvals::document(domain, env, party))
+        Some(super::approvals::document(domain, env, party, rosters))
     } else {
         None
     };

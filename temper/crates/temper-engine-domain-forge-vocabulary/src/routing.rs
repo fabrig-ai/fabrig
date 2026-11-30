@@ -565,10 +565,16 @@ pub fn repair_verdict(kind: forge_change::Delegate, code: u32) -> bool {
 
 // Only a procedure's own hold can be released by the deployment (jig's domain/tasks/changes.md).
 pub fn own_hold(task: &tasks::TaskRecord) -> bool {
-    if task.placed.is_some() {
+    own_hold_phase(&task.phase, task.placed)
+}
+
+/// The phase and placement suffice to identify a procedure's own hold.
+#[must_use]
+pub fn own_hold_phase(phase: &tasks::Phase, placed: Option<u64>) -> bool {
+    if placed.is_some() {
         return false;
     }
-    match task.phase {
+    match phase {
         tasks::Phase::Held { why, .. } => match why {
             tasks::Hold::Procedure | tasks::Hold::EffectFailed | tasks::Hold::Stalled | tasks::Hold::Budget => true,
             tasks::Hold::Exceeded(_)

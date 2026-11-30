@@ -1,5 +1,5 @@
 //! The engine's application port: start, settings, and application replies.
-use super::{Decision, Delivery, Domain, Env, Limits, emit, forge_route};
+use super::{Decision, Delivery, Domain, Env, Limits, Work, emit, forge, forge_route};
 use jig_domain_brief as brief;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
@@ -67,7 +67,8 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             domain.settings_kept = kept;
             domain.settings_unnamed = unnamed;
         }
-        Out::SettingsHead { .. } | Out::SoleOwner { .. } => {}
+        Out::SettingsHead { .. } => {}
+        Out::SoleOwner { person } => sole_owner(domain, person),
         Out::CaughtUp { connector } => {
             domain.caught_up.insert(connector).expect("one catch-up per configured connector");
         }
@@ -76,7 +77,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::Status { .. } => unreachable!("status is taken by the synchronous exchange"),
         Out::Start { phase } => {
             domain.start_phase = phase;
-            domain.start_report = if phase.is_some() { Some(super::forge::Report::new(env.now)) } else { None };
+            domain.start_report = if phase.is_some() { Some(forge::Report::new(env.now)) } else { None };
             #[cfg(test)]
             if let Some(phase) = phase {
                 domain.start_phases.push(phase);
@@ -199,6 +200,13 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | Out::NotesRefused { .. } => {
             unreachable!("application output is now")
         }
+    }
+}
+
+fn sole_owner(domain: &mut Domain, person: Option<u64>) {
+    domain.sole_owner = person;
+    if domain.opened {
+        domain.work.push(Work::Forge(forge::Event::Owner { party: person }));
     }
 }
 

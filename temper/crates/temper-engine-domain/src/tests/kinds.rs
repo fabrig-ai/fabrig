@@ -85,7 +85,7 @@ fn ask(domain: &mut Domain, env: &Env<RootLimits>, decision: &mut Decision, ask:
 
 // Structural tests step the root at a handoff; copy its fixture's facts into that handoff.
 #[expect(clippy::manual_map, reason = "fixture boxes optional charter facts without closures")]
-fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts> {
+pub(crate) fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts> {
     use jig_domain_contract::settings::{CharterFacts, Facts, Member, Project, Roster};
     let core = domain.engine.core();
     let mut facts = Facts::rules_only(core.current.newest(), core.current.rules().clone());

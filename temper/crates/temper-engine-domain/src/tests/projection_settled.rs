@@ -29,7 +29,7 @@ pub(crate) fn make_task(
     make_task_with_budget(domain, env, tracked, executor, creator, super::held_assignment().run.authority, 1)
 }
 
-pub(super) fn make_task_with_budget(
+pub(crate) fn make_task_with_budget(
     domain: &mut crate::Domain,
     env: &Env<crate::Limits>,
     tracked: Option<u32>,

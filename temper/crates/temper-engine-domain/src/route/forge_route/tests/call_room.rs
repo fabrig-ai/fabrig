@@ -29,6 +29,10 @@ fn fixture(full: bool) -> (Domain, Env<Limits>, CallKey) {
 }
 
 fn fixture_with_proposal(full: bool, proposal: bool) -> (Domain, Env<Limits>, CallKey) {
+    fixture_with_deletion(full, proposal, false)
+}
+
+fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain, Env<Limits>, CallKey) {
     use jig_domain_tasks as tasks;
     let (source, _, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
     let mut caller = source.engine.core().tasks.task(task).unwrap().clone();
@@ -63,14 +67,27 @@ fn fixture_with_proposal(full: bool, proposal: bool) -> (Domain, Env<Limits>, Ca
     let mut limits = crate::tests::resume_fixture::limits();
     limits.forge.entries = 1;
     limits.authority.segments = 8;
+    let mut records = skein_lib::List::with_capacity(4);
+    for row in [
+        jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(caller))),
+        jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(change_task))),
+        jig_domain_core::Record::Tasks(tasks::Stored::Ledger(funding)),
+    ] {
+        records.push(crate::Record::Core(row)).unwrap();
+    }
+    if deleting {
+        records
+            .push(crate::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::Deletion {
+                project: 1,
+                step: jig_domain_people::DeletionStep::Tasks,
+                grace: Some(limits.tasks.grace),
+            })))
+            .unwrap();
+    }
     let (mut domain, env) = crate::tests::resume_fixture::root_with_records(
         crate::tests::resume_fixture::config(7),
         &limits,
-        &[
-            crate::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(caller)))),
-            crate::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(change_task)))),
-            crate::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ledger(funding))),
-        ],
+        records.as_slice(),
     );
     let mut repository = adopted(1);
     repository.project = 1;
@@ -108,6 +125,9 @@ fn fixture_with_proposal(full: bool, proposal: bool) -> (Domain, Env<Limits>, Ca
             ),
         )
         .unwrap();
+    let caller = domain.call_renders.get_mut(&RIGHT).unwrap();
+    caller.project = Some(1);
+    caller.project_open = true;
     if full {
         step(&mut domain, &env, forge::Event::Enqueue { entry: entry(1, key.task) });
     }
@@ -131,7 +151,14 @@ fn entry(number: u64, task: u64) -> skein_forge_client::Entry {
     }
 }
 
+fn call_deadline(domain: &Domain, env: &Env<Limits>, key: CallKey) -> skein_lib::Wall {
+    skein_lib::Wall::from_nanos(
+        env.wall.as_nanos().saturating_add(domain.engine.core().charter_of(key.task).policy.call_timeout.as_nanos()),
+    )
+}
+
 fn call(domain: &mut Domain, env: &Env<Limits>, key: CallKey, decision: &mut Decision) {
+    let deadline = call_deadline(domain, env, key);
     route::effect_call(
         domain,
         env,
@@ -142,6 +169,7 @@ fn call(domain: &mut Domain, env: &Env<Limits>, key: CallKey, decision: &mut Dec
         forge::What::Issue(1),
         write(),
         None,
+        deadline,
     );
 }
 
@@ -464,6 +492,7 @@ fn a_full_outbox_does_not_hide_a_calls_permanent_refusal() {
             env.limits.forge.client.op_bytes = 1;
         }
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        let deadline = call_deadline(&domain, &env, key);
         route::effect_call(
             &mut domain,
             &env,
@@ -474,10 +503,72 @@ fn a_full_outbox_does_not_hide_a_calls_permanent_refusal() {
             forge::What::Issue(1),
             write(),
             None,
+            deadline,
         );
         let answer = rendered(&mut domain, &env, decision);
         assert_eq!(answer, CallAnswer::ForgeEffectRefused(expected));
         assert!(domain.forge_effects.is_empty());
         assert!(domain.work.is_empty());
     }
+}
+
+#[test]
+fn a_forge_call_during_project_deletion_is_forbidden() {
+    use jig_domain_contract::requests;
+    use jig_domain_core as core;
+    const PROJECT: u32 = 1;
+    const OWNER: Token = Token::new(72);
+    let (mut domain, env, key) = fixture_with_deletion(false, false, true);
+    let original = domain.call_renders.remove(&RIGHT).unwrap();
+    domain
+        .staged_calls
+        .insert(
+            OWNER,
+            host_route::Staged {
+                task: key.task,
+                attempt: key.attempt,
+                reply_bound: None,
+                name: original.name,
+                tool: original.tool,
+                body: crate::Call {
+                    completion: key.completion,
+                    position: key.position,
+                    tool: crate::Tool::EffectForge {
+                        repository: adopted(1).provider,
+                        resource: forge::What::Issue(1),
+                        write: Box::new(write()),
+                    },
+                },
+            },
+        )
+        .unwrap();
+    let caller = requests::Caller {
+        context: domain.engine.core().tasks.run_context(key.task).expect("caller is live during grace"),
+        delegation: domain.engine.core().tasks.delegation(key.task).unwrap(),
+        project_open: domain.engine.core().open_project(PROJECT),
+        tools: jig_domain_tasks::Tools(0),
+        tool_families: core::ToolFamilies::JIG,
+        creating_offer: None,
+        roster: jig_domain_contract::settings::Roster { scope: PROJECT, members: Box::new([]) },
+        tail_priority: 0,
+    };
+    let deadline = call_deadline(&domain, &env, key);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    host_route::take_up(
+        &mut domain,
+        &env,
+        &mut decision,
+        requests::Ask::Call {
+            owner: OWNER,
+            to: ReplyTo::new(RIGHT),
+            key,
+            deadline,
+            caller: Box::new(caller),
+            disposition: requests::Disposition::Fresh,
+            named_tasks: Box::new([]),
+        },
+        None,
+    );
+    crate::route::route_into(&mut domain, &env, &mut decision);
+    assert_eq!(rendered(&mut domain, &env, decision), CallAnswer::ForgeEffectRefused(Error::Forbidden));
 }

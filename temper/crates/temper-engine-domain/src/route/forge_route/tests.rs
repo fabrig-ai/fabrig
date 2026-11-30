@@ -471,6 +471,88 @@ fn a_nested_goal_holding_its_branch_under_its_own_number_keeps_the_default_desti
     assert_eq!(destination.as_ref(), b"main");
 }
 
+fn goal_topic_fixture(
+    closer_ended: bool,
+) -> (super::Domain, skein_lib::Env<super::Limits>, Box<super::tasks::RunContext>, super::forge::Topic) {
+    use super::{forge, tasks};
+    let (mut domain, env) = goal_holds_branch();
+    make_goal_task(&mut domain, &env, GOAL_CHANGE, tasks::Party::Task(GOAL_TASK), Box::new([]));
+    let mut context = domain.engine.core().tasks.run_context(GOAL_CHANGE).unwrap();
+    let connector = domain.config.forge_connector;
+    context.executor = tasks::Executor::Procedure { connector, code: super::CHANGE_CODE };
+    let repo = adopted(1);
+    let branch = if closer_ended { repo.landing } else { b"the-next".as_slice().into() };
+    if closer_ended {
+        context.goal.as_mut().unwrap().ended_by =
+            tasks::EndedBy::Closer(tasks::Closer { connector, code: super::GOAL_CLOSER_CODE });
+    }
+    context.spec.parameters = Box::new([
+        tasks::Parameter::Resource { name: 1, connector, resource: forge::tag(1, 1) },
+        tasks::Parameter::Bytes { name: 2, value: branch.clone() },
+        tasks::Parameter::Bytes { name: 6, value: b"crates".as_slice().into() },
+    ]);
+    let (_, _, step) = domain.forge.offered_step(GOAL_CHANGE).unwrap();
+    domain.forge.answer_procedure_step(GOAL_CHANGE, step);
+    domain.work.clear();
+    (domain, env, context, forge::Topic::Landings { repository: repo.provider, branch })
+}
+
+fn receive_goal_ask(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, ask: jig_domain_contract::Ask) {
+    let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let connector = domain.config.forge_connector;
+    super::super::asks::ask(domain, env, &mut decision, connector, ask);
+    super::super::route_into(domain, env, &mut decision);
+    crate::tests::accept_step(domain, env, decision);
+}
+
+#[test]
+fn a_made_change_subscribes_its_goal_before_the_first_offer() {
+    let (mut domain, env, context, topic) = goal_topic_fixture(false);
+    receive_goal_ask(&mut domain, &env, jig_domain_contract::Ask::Procedures(procedures::Ask::Made { context }));
+    let subscriber = domain.forge.topic_subscriber(GOAL_TASK, &topic).expect("goal subscribed from the made member");
+    assert_eq!(subscriber.goal_tasks.as_deref(), Some([GOAL_CHANGE].as_slice()));
+    assert_eq!(domain.forge.offered_step(GOAL_CHANGE), None);
+}
+
+#[test]
+fn a_closer_goal_ignores_its_members_default_landing_branch() {
+    let (mut domain, env, context, topic) = goal_topic_fixture(true);
+    receive_goal_ask(&mut domain, &env, jig_domain_contract::Ask::Procedures(procedures::Ask::Made { context }));
+    assert!(domain.forge.topic_subscriber(GOAL_TASK, &topic).is_none());
+}
+
+#[test]
+fn a_plan_feed_subscribes_its_already_known_member() {
+    use jig_domain_contract::projections::{Ask, ProjectionFeed, ProjectionGoal, ProjectionTask};
+    let (mut domain, env, context, topic) = goal_topic_fixture(false);
+    let goal = context.goal.as_ref().unwrap();
+    let feed = ProjectionFeed {
+        goal: ProjectionGoal {
+            number: goal.task,
+            project: context.project,
+            priority: 1,
+            words: goal.words.clone(),
+            phase: goal.phase.clone(),
+        },
+        plan: Box::new([ProjectionTask {
+            number: context.task,
+            requester: context.requester,
+            words: context.spec.words.clone(),
+            phase: context.phase.clone(),
+        }]),
+        milestones: Box::new([]),
+        closing: false,
+    };
+    domain.forge.keep_procedure_context(context);
+    receive_goal_ask(
+        &mut domain,
+        &env,
+        jig_domain_contract::Ask::Projections(Ask::Project { feed: Box::new(feed), context: None }),
+    );
+    let subscriber = domain.forge.topic_subscriber(GOAL_TASK, &topic).expect("goal subscribed from the feed");
+    assert_eq!(subscriber.goal_tasks.as_deref(), Some([GOAL_CHANGE].as_slice()));
+}
+
 fn make_goal_task(
     domain: &mut super::Domain,
     env: &skein_lib::Env<super::Limits>,
@@ -493,6 +575,24 @@ fn make_goal_task(
         &mut out,
     );
     assert!(domain.engine.core().tasks.task(number).is_some(), "fixture task made");
+    let state = &domain.engine.core().tasks;
+    let context = state.task_context(number).unwrap();
+    let mut taken = skein_lib::List::uncapped();
+    for holding in &state.task(number).unwrap().holdings {
+        if let tasks::Holding::Write { resource, .. } = holding
+            && state.holder(resource) == Some(number)
+        {
+            taken.push(resource.clone()).unwrap();
+        }
+    }
+    if let Some((connector, code, step)) = state.procedure_due(number) {
+        domain.forge.offer_procedure_step(connector, code, step, context.clone());
+    } else {
+        domain.forge.keep_procedure_context(context.clone());
+    }
+    for resource in taken.into_boxed() {
+        domain.forge.resource_taken(resource, context.clone());
+    }
 }
 
 fn change_goal_holdings(
@@ -583,11 +683,10 @@ fn a_change_from_inside_the_goals_subtree_into_its_branch_is_admitted() {
     }
 }
 
-#[test]
-fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_releases_on_veto() {
-    use super::{Work, forge, forge_change, tasks};
-    use jig_domain_core::effects::connector;
-    const ENTRY: u64 = 11;
+const MERGE_ENTRY: u64 = 11;
+
+fn held_merge() -> (super::Domain, skein_lib::Env<super::Limits>, super::tasks::Name, super::forge::Request) {
+    use super::{forge, forge_change, tasks};
     let (mut domain, mut env) = goal_holds_branch();
     // forge, host, owner, repository, branch, temper, root, marker/task.
     env.limits.authority.segments = 8;
@@ -606,27 +705,60 @@ fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_re
         &env.limits.tasks,
     )
     .unwrap();
+    restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    while domain.work.pop().is_some() {}
+    let merge = forge::Request::ChangeDecision {
+        task: GOAL_CHANGE,
+        decision: forge_change::Decision::Effect(forge_change::Effect::Merge { head: SHA1, base: SHA1 }),
+        entry: Some(MERGE_ENTRY),
+        evidence: Some(passed_evidence(prior, SHA1, SHA1)),
+        close_at: None,
+        close_refusal: None,
+    };
+    (domain, env, resource, merge)
+}
+
+#[test]
+fn a_busy_writer_refuses_the_merge_without_an_effect() {
+    use super::{Work, forge};
+    const OTHER_ENTRY: u64 = 12;
+    let (mut domain, env, resource, merge) = held_merge();
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let _taken = super::take_effect_writer(&mut domain, &env, &mut decision, GOAL_TASK, OTHER_ENTRY, &resource);
+    crate::tests::accept_step(&mut domain, &env, decision);
+    forge_request(&mut domain, &env, merge);
+    let mut vetoed = false;
+    while let Some(work) = domain.work.pop() {
+        if let Work::Forge(forge::Event::VetoChange { task: GOAL_CHANGE, entry: MERGE_ENTRY, .. }) = work {
+            vetoed = true;
+        }
+        if let Work::Connector(_, Up::Effects(effects::Up::Start { .. })) = work {
+            panic!("a refused writer cannot start an effect");
+        }
+    }
+    assert!(vetoed, "the engine's writer refusal vetoes the merge");
+    assert_eq!(
+        domain.forge.writer_slot(&resource),
+        Some((resource_port::Writer::Effect { entry: OTHER_ENTRY }, Some(GOAL_TASK)))
+    );
+}
+
+#[test]
+fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_releases_on_veto() {
+    use super::{Work, tasks};
+    use jig_domain_core::effects::connector;
+    let (mut domain, env, resource, merge) = held_merge();
     let authority_name = super::resource_name(
         &adopted(1),
-        &super::branch_what(&row.base, env.limits.forge.name_bytes).unwrap(),
+        &super::branch_what(b"temper/8/g8", env.limits.forge.name_bytes).unwrap(),
         env.limits.authority.segments,
     )
     .unwrap();
-    restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-    while domain.work.pop().is_some() {}
-    forge_request(
-        &mut domain,
-        &env,
-        forge::Request::ChangeDecision {
-            task: GOAL_CHANGE,
-            decision: forge_change::Decision::Effect(forge_change::Effect::Merge { head: SHA1, base: SHA1 }),
-            entry: Some(ENTRY),
-            evidence: Some(passed_evidence(prior, SHA1, SHA1)),
-            close_at: None,
-            close_refusal: None,
-        },
+    forge_request(&mut domain, &env, merge);
+    assert_eq!(
+        domain.engine.core().tasks.writer(&resource).unwrap().writer,
+        tasks::Writer::Effect { entry: MERGE_ENTRY }
     );
-    assert_eq!(domain.engine.core().tasks.writer(&resource).unwrap().writer, tasks::Writer::Effect { entry: ENTRY });
     let Some(Work::Connector(_, Up::Effects(effects::Up::Start { owner, .. }))) = domain.work.pop() else {
         panic!("the reserved merge goes to authority")
     };
@@ -760,7 +892,16 @@ fn a_review_counts_only_from_the_forge_it_was_made_on() {
         (forge::user_key(2, 9), linked, 1, 7, true),
         (forge::user_key(2, 9), linked, 3, 7, false),
     ] {
-        let (domain, env) = forge_party_with_link(key, link);
+        let (domain, env) = forge_party_with_link(key.clone(), link);
+        let roster = jig_domain_contract::settings::Roster {
+            scope: 5,
+            members: Box::new([jig_domain_contract::settings::Member {
+                number: 1,
+                kind: jig_domain_contract::settings::PartyKind::Person,
+                role: super::people::Role::Maintainer,
+                identity: key,
+            }]),
+        };
         let mut row = change_row(None);
         row.repository = api::Repository { forge, repository: 1 };
         let evidence = forge::ChangeEvidence {
@@ -778,7 +919,7 @@ fn a_review_counts_only_from_the_forge_it_was_made_on() {
             }]),
             ..passed_evidence(row.change.clone(), SHA1, SHA1)
         };
-        let facts = super::landing_reviewers(&domain, &env, &row, &evidence).expect("review facts");
+        let facts = super::landing_reviewers(&domain, &env, &row, &evidence, &roster).expect("review facts");
         if counted {
             assert_eq!(
                 facts.reviewers.as_ref(),
@@ -833,7 +974,11 @@ fn forge_human_is_known_on_its_forge_and_is_not_its_writer() {
                 }),
             );
         }
-        assert_eq!(super::forge_human(&domain, project, forge, 1), counted, "key {key:?}, writer forge {writer_forge}");
+        assert_eq!(
+            domain.engine.core().people.role(1, project).is_some() && super::forge_human(&domain, forge, 1, &key),
+            counted,
+            "key {key:?}, writer forge {writer_forge}"
+        );
     }
 }
 
@@ -880,7 +1025,7 @@ fn person_forges_names_each_forge_once_with_its_own_user_and_writer() {
         assert_eq!(domain.forge.readable_repositories(5).len(), if second_repository { 3 } else { 2 });
         let [first, other] = users;
         assert_eq!(
-            super::person_forges(&domain, 5, 1).as_ref(),
+            super::person_forges(&domain, 5, 1, &key).as_ref(),
             &[
                 crate::PersonForge { host: b"forge.example".as_slice().into(), user: first, writer },
                 crate::PersonForge { host: b"other.example".as_slice().into(), user: other, writer: false },
@@ -2354,6 +2499,66 @@ fn forge_request(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>
     crate::tests::accept_test_decision(domain, &env.limits.journal, decision, true);
 }
 
+const FAILED_ENTRY: u64 = 8;
+const FAILED_EFFECT_WORDS: &[u8] = b"The forge refused the issue post";
+
+fn report_call_outcome(
+    domain: &mut super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    task: u64,
+    outcome: skein_forge_client::Outcome,
+) {
+    let mut output = skein_lib::Queue::uncapped();
+    output.push(super::forge::Request::Outcome {
+        entry: FAILED_ENTRY,
+        task,
+        outcome,
+        account: Some(FAILED_EFFECT_WORDS.into()),
+    });
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::outputs(domain, env, &mut decision, &mut output);
+    super::super::route_into(domain, env, &mut decision);
+    crate::tests::accept_step(domain, env, decision);
+}
+
+#[test]
+fn a_failed_outbox_call_holds_with_the_forges_words() {
+    use super::tasks;
+    let (mut domain, env, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
+    report_call_outcome(
+        &mut domain,
+        &env,
+        task,
+        skein_forge_client::Outcome::Failed(skein_forge::api::Error::Forbidden),
+    );
+    let tasks::Phase::Held { why, source, .. } = &domain.engine.core().tasks.task(task).unwrap().phase else {
+        panic!("the failed effect holds the calling task");
+    };
+    let expected =
+        tasks::HoldSource::Account { connector: 0, entry: Some(FAILED_ENTRY), words: FAILED_EFFECT_WORDS.into() };
+    assert_eq!((*why, source.as_deref()), (tasks::Hold::EffectFailed, Some(&expected)));
+}
+
+#[test]
+fn withdrawal_during_cancellation_does_not_hold_the_caller() {
+    use super::tasks;
+    let (mut domain, env, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
+    drop(crate::tests::drive_task(
+        &mut domain,
+        &env,
+        tasks::Event::Cancel {
+            reply_to: crate::route::internal(u64::MAX),
+            by: tasks::Party::Deployment { project: 1 },
+            operation: tasks::Cancel { task, reason: b"stop work".as_slice().into(), grace: None, message: None },
+        },
+    ));
+    report_call_outcome(&mut domain, &env, task, skein_forge_client::Outcome::Withdrawn);
+    let phase = &domain.engine.core().tasks.task(task).unwrap().phase;
+    let tasks::Phase::Closing(tasks::Closing { ending: tasks::Ending::Cancelled { .. }, .. }) = phase else {
+        panic!("withdrawal interrupted cancellation: {phase:?}");
+    };
+}
+
 fn decide_tier(
     domain: &mut super::Domain,
     env: &skein_lib::Env<super::Limits>,
@@ -2500,7 +2705,7 @@ fn a_landing_merge_waiting_on_authority_is_deferred_not_vetoed() {
     use super::{Work, authority, forge};
     let (mut domain, env) = procedure_root();
     while domain.work.pop().is_some() {}
-    super::drop_landing(&mut domain, &env, 91, 61, None, authority::Answer::Wait, true);
+    super::drop_landing(&mut domain, &env, 91, 61, None, authority::Answer::Wait, true, None);
     let Some(Work::Forge(event)) = domain.work.pop() else { panic!("deferred merge") };
     assert_eq!(event, forge::Event::DeferLandingMerge { task: 61, entry: 91 });
     assert!(domain.work.is_empty(), "waiting does not hold the landing");
@@ -3505,8 +3710,10 @@ fn live_delegate_amendment(
 }
 
 fn offer_fixture_procedure(domain: &mut super::Domain, task: u64) {
+    let (connector, code, step) = domain.engine.core().tasks.procedure_due(task).expect("due fixture procedure");
     let context = domain.engine.core().tasks.run_context(task).expect("due fixture procedure");
     test_access::core_mut(&mut domain.engine).tasks.offer_procedure(&context);
+    domain.forge.offer_procedure_step(connector, code, step, context);
 }
 
 fn live_amendment_step(
@@ -3919,6 +4126,8 @@ fn change_choice_world_with_producer_speeds(
     limits.authority.executors = 4;
     limits.authority.segments = 8;
     let (mut domain, env) = crate::tests::resume_fixture::root_with_config_and_limits(config, &limits);
+    let facts = crate::tests::settings_facts(&domain);
+    domain.forge.revise_charter_floors(&facts.current);
     domain.forge.restore_begin(env.wall);
     let mut repository = adopted(1);
     repository.project = 1;
@@ -4116,9 +4325,15 @@ fn a_changes_llm_choices_are_checked_against_their_own_charters_and_run_models()
             llm,
             ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
         };
+        drop(change_choice_batch(&domain, &env, &context, change.clone()).unwrap());
+        let (charter, choice) = if let Some(choice) = &change.llm.producer {
+            (6, choice)
+        } else {
+            (4, change.llm.review.as_ref().unwrap())
+        };
         assert_eq!(
-            change_choice_batch(&domain, &env, &context, change).unwrap_err(),
-            tasks::Refusal::Llm { model, why: tasks::LlmFault::Charter }
+            domain.engine.core().tasks.check_llm(charter, context.authority.models, choice),
+            Err(tasks::Refusal::Llm { model, why: tasks::LlmFault::Charter })
         );
     }
     let llm = crate::ChangeLlm { producer: Some(choice(1, None)), review: Some(choice(2, None)) };
@@ -4128,9 +4343,10 @@ fn a_changes_llm_choices_are_checked_against_their_own_charters_and_run_models()
         llm,
         ..crate::ChangeCall::words(b"Make the fix".as_slice().into(), None)
     };
+    drop(change_choice_batch(&domain, &env, &context, change.clone()).unwrap());
     assert_eq!(
-        change_choice_batch(&domain, &env, &context, change).unwrap_err(),
-        tasks::Refusal::Llm { model: 1, why: tasks::LlmFault::Authority }
+        domain.engine.core().tasks.check_llm(6, context.authority.models, change.llm.producer.as_ref().unwrap()),
+        Err(tasks::Refusal::Llm { model: 1, why: tasks::LlmFault::Authority })
     );
 }
 
@@ -4153,14 +4369,13 @@ fn an_undeclared_change_speed_names_the_models_speeds_in_order() {
     ] {
         let (domain, env, context) = change_choice_world_with_producer_speeds(declared);
         // The same model may run as main and sub-agent, at different speeds.
-        let change = a_change_with_producer_choice(super::tasks::LlmChoice {
+        let picked = super::tasks::LlmChoice {
             subagents: Box::new([choice_at_speed(1, None, b"ultrafast").main]),
             ..choice_at_speed(1, None, b"standard")
-        });
-        let Err(super::ChangeRefused::Words(words)) = super::change_batch(&domain, &env, 1, &context, &[change]) else {
-            panic!("the producer's speed was not refused in words")
         };
-        assert_eq!(words.as_ref(), expected);
+        assert_eq!(super::speed_refusal(&domain, 1, b"ultrafast").as_ref(), expected);
+        let words = producer_refusal(domain, &env, context, picked);
+        assert_eq!(words.as_ref(), b"the change's producer choice names model producer at speed ultrafast, which charter 6 no longer allows; cancel the change or make it again");
     }
 }
 
@@ -4250,6 +4465,9 @@ fn change_start_in(
     repository.project = context.project;
     domain.forge.restore_begin(env.wall);
     restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
+    let facts = crate::tests::settings_facts(&domain);
+    domain.forge.revise_charter_floors(&facts.current);
+    domain.forge.keep_procedure_context(context.clone());
     (domain, env, context)
 }
 
@@ -4489,6 +4707,166 @@ fn a_changes_spending_floors_use_its_saved_charters() {
             assert_eq!(spend.review, expected);
         }
     }
+}
+
+fn producer_read() -> super::forge_change::Facts {
+    use super::forge_change::{self, Ci, Pull, Status};
+    use skein_lib::Duration;
+    forge_change::Facts {
+        copy_holder: None,
+        failed_checks: 0,
+        release_blocked: false,
+        produced_nothing: None,
+        revision: 0,
+        taken: None,
+        fault: forge_change::Fault::Change,
+        rerun: false,
+        regate: false,
+        measure: false,
+        semantic_recheck: false,
+        recheck: forge_change::Recheck::None,
+        repair_head: None,
+        source_head: None,
+        pending: Box::new([]),
+        ask: None,
+        landing: None,
+        branch: Some(SHA1),
+        titled: false,
+        expected_base: SHA1,
+        pull: Pull::Open { head: SHA1, base: SHA1 },
+        ci: Ci { head: SHA1, status: Status::Passed },
+        execution: None,
+        execution_outage: Duration::ZERO,
+        base_ci: Ci { head: SHA1, status: Status::Passed },
+        base_tip: SHA1,
+        base_read: SHA1,
+        contains_base: Status::Passed,
+        contains_head: Status::Unknown,
+        temper_dir: forge_change::TemperDir::Uncovered,
+        merge_job: false,
+        delegate: None,
+        catch_up: None,
+        follows: false,
+        close: false,
+        close_tips: None,
+        close_at: None,
+        contains_catch_up: Status::Pending,
+        updates: true,
+        mergeable: Status::Passed,
+        gates: Box::new([]),
+        live_gate: None,
+        writer_taken: false,
+        requester_branch: false,
+        drift: None,
+        behind: None,
+        update_head: true,
+        first: false,
+        may_merge: true,
+        queue_repair_active: false,
+        kept: false,
+        asking: false,
+        settling: None,
+        verification: forge_change::Verification::Unfollowed,
+        verification_bound: Duration::from_secs(7200),
+        wait: forge_change::Wait::Cleared,
+    }
+}
+
+#[test]
+fn a_new_charter_floor_holds_the_change_with_recovery() {
+    use super::{forge, forge_change};
+    const PRODUCER: u32 = 2;
+    const AVAILABLE: u64 = 64;
+    let (mut domain, env, mut context) = change_start_fixture();
+    let task = context.task;
+    context.numbers.budget = AVAILABLE;
+    context.tasks_left = 2;
+    context.authority.delegation.depth = 1;
+    domain.forge.keep_procedure_context(context);
+    let mut row = task_change_row(task, None);
+    row.repository = adopted(1).provider;
+    row.producing_charter = PRODUCER;
+    row.review_charter = 1;
+    row.change.state = forge_change::State::Producing { requested: false };
+    let change = row.change.clone();
+    restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    let mut facts = crate::tests::settings_facts(&domain);
+    let mut charters = skein_lib::List::from_boxed(facts.current.charters);
+    let mut producer = charters.as_slice()[0].clone();
+    let offered = producer.offered.as_deref_mut().unwrap();
+    offered.number = PRODUCER;
+    offered.policy.reserve_turns = 1000;
+    producer.made.number = PRODUCER;
+    charters.raise(charters.capacity() + 1);
+    charters.push(producer).unwrap();
+    facts.current.charters = charters.into_boxed();
+    facts.current.rules.minimum_run_spend = 0;
+    receive_goal_ask(
+        &mut domain,
+        &env,
+        jig_domain_contract::Ask::Settings(jig_domain_contract::settings::Ask::Revision { facts }),
+    );
+    let forge::Event::StepChange { heard, .. } =
+        super::change_step(&domain, &env, task, MERGE_ENTRY, adopted(1).provider, b"main", false)
+    else {
+        panic!("the root offers the change step")
+    };
+    let stepped = forge_change::step(&change, &producer_read(), &heard, env.wall, &env.limits.forge.change_policy);
+    let forge_change::Decision::Hold(forge_change::Cause::Authority(hold)) = stepped.decision else {
+        panic!("the revised producer's floor holds the change: {:?}", stepped.decision);
+    };
+    assert_eq!((hold.lack, hold.had, hold.recovery.task), (forge_change::AuthorityLack::Spend, AVAILABLE, task));
+    assert!(
+        skein_lib::bytes::find(&forge_change::authority_words(hold), b"or ask afresh; bare release holds again")
+            .is_some()
+    );
+}
+
+#[test]
+fn a_refused_producing_model_holds_the_change() {
+    let (domain, env, context) = change_choice_world();
+    let words = producer_refusal(domain, &env, context, choice(2, None));
+    assert!(words.starts_with(b"the change's producer choice names model review"), "account {words:?}");
+}
+
+fn producer_refusal(
+    mut domain: super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    context: super::tasks::DelegationContext,
+    choice: super::tasks::LlmChoice,
+) -> Box<[u8]> {
+    use super::{forge, forge_change, tasks};
+
+    let mut authority = temper_engine_step_kit::assignment::held_assignment().run.authority;
+    authority.delegation.depth = 1;
+    authority.delegation.tasks = 2;
+    authority.delegation.kinds = Box::new([tasks::AuthorityExecutor::Charter(6)]);
+    authority.models = context.authority.models;
+    let task = crate::tests::make_task_with_budget(
+        &mut domain,
+        env,
+        None,
+        tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE },
+        context.requester,
+        authority,
+        1,
+    );
+    let mut row = task_change_row(task, None);
+    row.repository = adopted(1).provider;
+    row.producing_charter = 6;
+    row.review_charter = 4;
+    row.producing_llm = Some(choice);
+    restore_forge_with_engine_waits(&mut domain, env, forge::Stored::Change(Box::new(row)));
+    offer_fixture_procedure(&mut domain, task);
+    super::change_decision(&mut domain, env, task, forge_change::Decision::Delegate(forge_change::Delegate::Produce));
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::super::route_into(&mut domain, env, &mut decision);
+    crate::tests::accept_step(&mut domain, env, decision);
+    let tasks::Phase::Held { source: Some(source), .. } = &domain.engine.core().tasks.task(task).unwrap().phase else {
+        panic!("the refused producer holds its change");
+    };
+    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("forge refusal account") };
+    words.clone()
 }
 
 #[test]
@@ -5040,6 +5418,7 @@ fn failed_change_procedure() -> (super::Domain, skein_lib::Env<super::Limits>, u
     row.producer_failure = Some(FAILED_CHANGE_WORDS.into());
     domain.forge.restore_begin(env.wall);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    offer_fixture_procedure(&mut domain, task);
     (domain, env, task)
 }
 
@@ -5102,9 +5481,25 @@ fn a_refused_change_step_still_holds_its_task_with_the_failure_words() {
 fn a_stale_change_step_still_holds_its_task_with_the_failure_words() {
     use super::forge_change;
     let (mut domain, env, task) = failed_change_procedure();
+    let (connector, code, step) = domain.forge.offered_step(task).unwrap();
     super::change_decision(&mut domain, &env, task, forge_change::Decision::Wait { until: None });
+    let mut stale = super::ProcedureStep::new(super::StepEnd::Wait);
+    stale.ops = Box::new([Op::Create { batch: Batch::Tasks(Box::new([])) }]);
+    domain.work.push(super::super::procedure_step(connector, task, step, code, stale));
     super::change_decision(&mut domain, &env, task, forge_change::Decision::Hold(forge_change::Cause::Failed));
-    apply_change_task_work(&mut domain, &env);
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    crate::tests::accept_step(&mut domain, &env, decision);
+    let mut stale = false;
+    for fact in &domain.facts {
+        if let crate::Fact::StepRefused { task: refused, problem, .. } = fact
+            && *refused == task
+            && problem.why == super::tasks::Refusal::Attempt
+        {
+            stale = true;
+        }
+    }
+    assert!(stale, "jig refused the stale offer");
     assert_failed_change_task(&domain, task);
 }
 

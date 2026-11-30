@@ -13,15 +13,8 @@ const COPY: &[u8] = b"temper/7/p8";
 const OFFER: &[u8] = b"temper/7/o8";
 
 fn resolve(world: &World, names: &mut List<forge::Name>) -> Result<Box<[tasks::Holding]>, Option<HoldingsRefusal>> {
-    let tasks = jig_tasks_kit::domain(&jig_tasks_kit::LIMITS, 21);
     let limits = super::task_limits();
-    let scope = Holdings {
-        forge: world.domain(),
-        tasks: &tasks,
-        connector: CONNECTOR,
-        forge_limits: &LIMITS,
-        task_limits: &limits,
-    };
+    let scope = Holdings { forge: world.domain(), connector: CONNECTOR, forge_limits: &LIMITS, task_limits: &limits };
     let spec =
         tasks::Spec { job: None, asks: false, words: Box::new([]), inputs: Box::new([]), parameters: Box::new([]) };
     scope.prepare(
@@ -30,7 +23,7 @@ fn resolve(world: &World, names: &mut List<forge::Name>) -> Result<Box<[tasks::H
         HOLDER,
         tasks::Executor::Person(tasks::PersonAddress::Person(1)),
         &spec,
-        None,
+        &[],
         false,
         &[COPY_SYMBOL],
         names,

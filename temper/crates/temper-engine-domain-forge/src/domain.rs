@@ -397,6 +397,8 @@ pub struct Domain {
     pub(crate) change_steps: Map<u64, crate::parts::ChangeFact>,
     task_holds: Map<u64, TaskHold>,
     task_facts: task_facts::Facts,
+    charter_floors: Map<u32, u64>,
+    minimum_run_spend: u64,
     /// The cold part last put, also held while restart collects the two parts.
     pub(crate) change_cold: Map<u64, crate::ChangeCold>,
     /// Progress parts awaiting the restore fit barrier.
@@ -1271,6 +1273,8 @@ impl Domain {
             change_steps: Map::with_capacity(l.changes),
             task_holds: Map::with_capacity(l.changes),
             task_facts: task_facts::Facts::new(),
+            charter_floors: Map::uncapped(),
+            minimum_run_spend: 0,
             change_cold: Map::with_capacity(l.changes),
             change_hot: Map::with_capacity(l.changes),
             steps: Map::with_capacity(l.changes),
@@ -1710,16 +1714,14 @@ impl Domain {
     }
 
     /// Split restored live and kept names (temper/docs/design/domain/forge/effects.md, 2).
-    pub fn link_names(&mut self, tasks: &jig_domain_tasks::Domain, limits: &Limits) {
+    pub fn link_names(&mut self, tasks: &Set<u64>, limits: &Limits) {
         if self.restore_fit.is_some() {
             return;
         }
         let mut absent = List::with_capacity(self.names.capacity());
         let mut live = 0_u32;
         for (task, _) in &self.names {
-            if tasks.task(*task).is_none() {
-                absent.push(*task).expect("bounded restored names");
-            } else {
+            if tasks.contains(task) {
                 if let Err(failure) =
                     restore::room(RecordKind::Names, RestoreSet::Rows(RecordKind::Names), live, limits.tasks, false)
                 {
@@ -1727,6 +1729,8 @@ impl Domain {
                     return;
                 }
                 live = live.checked_add(1).expect("bounded live names");
+            } else {
+                absent.push(*task).expect("bounded restored names");
             }
         }
         for task in absent.into_boxed() {
@@ -2940,7 +2944,12 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::RoomUnavailable { task } => crate::room::pass(d, task),
         Event::Client(event) => child(d, env, event, out),
         Event::Restore { record } => restore(d, env, record),
-        Event::Restored { clock } => restored(d, env, clock, out),
+        Event::Restored { clock } => {
+            restored(d, env, clock, out);
+            if d.restore_fit_failure().is_none() && d.unjoined_change().is_none() {
+                report_restored(out);
+            }
+        }
         Event::WaitsRefused { .. } => unreachable!("a refusal never steps the connector"),
         Event::CatchUp => {
             d.catching_up_report = Some(crate::Report::new(env.now));
@@ -11807,6 +11816,9 @@ pub(super) fn restored(
     crate::removal::restart(d, out);
     crate::removal::restart_releases(d, env, out);
     crate::status::rebuild_queues(d, &env.limits, out);
+}
+
+pub(super) fn report_restored(out: &mut Queue<Request>) {
     emit(out, Request::Up(jig::Up::Lifecycle(jig::lifecycle::Up::Done { stage: RestartStage::Restored })));
 }
 

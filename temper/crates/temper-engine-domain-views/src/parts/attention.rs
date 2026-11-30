@@ -1,6 +1,5 @@
 //! Join the row's attention from memory (temper/docs/design/client/forge/parts.md, 4).
 use super::{Core, List, Map, Memory, Queue, Set, TaskLine, Wall, d, encode, forge, tasks};
-use crate::changes_from;
 use encode::{ChangeFact, fact};
 use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge_change as change;
@@ -200,18 +199,25 @@ impl Marks {
     }
 }
 
-fn saved(core: &Core, forge: &forge::Domain, task: u64, change: &change::Change) -> Option<Saved> {
+fn saved(forge: &forge::Domain, task: u64, change: &change::Change) -> Option<Saved> {
     let fact = fact(change)?;
     let row = forge.change(task)?;
     let project = project(forge, row)?;
-    let chat = changes_from::live_chat(core, project, task);
+    let chat = if let Some(context) = forge.procedure_context(task)
+        && context.project == project
+        && let Some(chat) = &context.served_chat
+    {
+        Some(chat.task)
+    } else {
+        None
+    };
     Some(Saved { fact, project, goal: row.goal, milestone: row.milestone, chat })
 }
 
-pub fn restored(memory: &mut Memory, core: &Core, forge: &forge::Domain) {
+pub fn restored(memory: &mut Memory, forge: &forge::Domain) {
     let mut marks = Marks::new();
     for (task, row) in forge.changes() {
-        if let Some(kept) = saved(core, forge, *task, &row.change) {
+        if let Some(kept) = saved(forge, *task, &row.change) {
             marks.saved.insert(*task, kept).expect("retained change attention");
         }
     }
@@ -221,27 +227,37 @@ pub fn restored(memory: &mut Memory, core: &Core, forge: &forge::Domain) {
 #[must_use]
 pub fn change_saved(
     memory: &mut Memory,
-    core: &Core,
     forge: &forge::Domain,
     depth: u32,
     hot: &forge::ChangeHot,
 ) -> Option<List<u64>> {
-    let next = saved(core, forge, hot.task, &hot.change);
-    changed(&mut memory.attention, core, depth, hot.task, next)
+    let next = saved(forge, hot.task, &hot.change);
+    changed(&mut memory.attention, forge.procedure_context(hot.task), depth, hot.task, next)
 }
 
 #[must_use]
-pub fn change_erased(memory: &mut Memory, core: &Core, depth: u32, task: u64) -> Option<List<u64>> {
-    changed(&mut memory.attention, core, depth, task, None)
+pub fn change_erased(
+    memory: &mut Memory,
+    context: Option<&tasks::RunContext>,
+    depth: u32,
+    task: u64,
+) -> Option<List<u64>> {
+    changed(&mut memory.attention, context, depth, task, None)
 }
 
-fn changed(marks: &mut Marks, core: &Core, depth: u32, task: u64, mut next: Option<Saved>) -> Option<List<u64>> {
+fn changed(
+    marks: &mut Marks,
+    context: Option<&tasks::RunContext>,
+    depth: u32,
+    task: u64,
+    mut next: Option<Saved>,
+) -> Option<List<u64>> {
     let old = marks.saved.get(&task).copied();
     // Jig can drop the task before the forge finishes saving the step's progress.
     if let Some(next) = &mut next
         && let Some(old) = old
         && next.project == old.project
-        && core.tasks.task(task).is_none()
+        && context.is_none()
     {
         next.chat = old.chat;
     }
@@ -264,15 +280,12 @@ fn changed(marks: &mut Marks, core: &Core, depth: u32, task: u64, mut next: Opti
         for number in [saved.goal, saved.milestone, saved.chat].into_iter().flatten() {
             names.insert(number).expect("change's piece mark");
         }
-        let mut number = task;
-        for _ in 0..depth {
-            let Some(live) = core.tasks.task(number) else { break };
-            if live.project != saved.project {
-                break;
+        if let Some(context) = context
+            && context.project == saved.project
+        {
+            for ancestor in &context.lineage {
+                names.insert(ancestor.task).expect("change ancestor mark");
             }
-            let tasks::Party::Task(parent) = live.requester else { break };
-            names.insert(parent).expect("change ancestor mark");
-            number = parent;
         }
     }
     let mut marked = List::with_capacity(names.len());
