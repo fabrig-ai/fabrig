@@ -292,7 +292,7 @@ pub(crate) fn question(
     if row.requester != tasks::Party::Person(party) {
         return Err(people::Refusal::Unknown);
     }
-    if core.procedure_answers_off(row) {
+    if core.procedure_answers_off(row, ticket) {
         return Err(people::Refusal::NotOffered);
     }
     if let Some(ticket) = ticket {
@@ -302,7 +302,7 @@ pub(crate) fn question(
         if let Some(by) = ticket.by {
             return Err(crate::routing::refusals::answered(message, by));
         }
-        if core.question_requester(row, message) != Some(party) {
+        if core.question_requester(row, Some(ticket)) != Some(party) {
             return Err(people::Refusal::Unknown);
         }
     } else {
