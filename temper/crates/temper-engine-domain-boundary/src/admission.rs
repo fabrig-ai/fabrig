@@ -85,6 +85,8 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::ReachableAnswered { .. }
             | forge::Event::AcceptAnswered { .. }
             | forge::Event::InstallAnswered { .. }
+            | forge::Event::LinkStarted { .. }
+            | forge::Event::LinkFinished { .. }
             | forge::Event::WayEnded { .. }
             | forge::Event::ConnectEnded { .. }
             | forge::Event::Owner { .. }

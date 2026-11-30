@@ -2532,6 +2532,8 @@ impl World {
                 | top::Request::Connect { .. }
                 | top::Request::Replace { .. }
                 | top::Request::Reachable { .. }
+                | top::Request::LinkStart { .. }
+                | top::Request::LinkFinish { .. }
                 | top::Request::Install { .. }
                 | top::Request::Accept { .. }
                 | top::Request::Manifest { .. }

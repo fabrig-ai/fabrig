@@ -2300,6 +2300,12 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::InstallAnswered { forge, request, answer, stopped } => {
             crate::connect::installed(d, forge, request, answer, stopped, out);
         }
+        Event::LinkStarted { forge, .. } => {
+            out.push(Request::LinkNoted { forge, note: crate::LinkNote::StartUnclaimed });
+        }
+        Event::LinkFinished { forge, .. } => {
+            out.push(Request::LinkNoted { forge, note: crate::LinkNote::FinishUnclaimed });
+        }
         Event::WayEnded { forge, why } => crate::connect::way_ended(d, forge, &why, out),
         Event::Owner { party } => crate::link::owner(d, party, out),
         Event::PersonOf { forge, answer } => crate::link::person_of(d, forge, answer, out),

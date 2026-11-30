@@ -80,6 +80,8 @@ fn refused(d: &mut Domain, ask: Ask, role: Option<PartyRole>, carried: Option<Ca
         | Request::Replace { .. }
         | Request::Connect { .. }
         | Request::Manifest { .. }
+        | Request::LinkStart { .. }
+        | Request::LinkFinish { .. }
         | Request::Install { .. }
         | Request::Accept { .. } = r
         {

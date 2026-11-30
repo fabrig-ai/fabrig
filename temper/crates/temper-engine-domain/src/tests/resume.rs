@@ -539,6 +539,8 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
                 | Request::Manifest { .. }
                 | Request::AdoptAccess { .. }
                 | Request::Reachable { .. }
+                | Request::LinkStart { .. }
+                | Request::LinkFinish { .. }
                 | Request::Install { .. }
                 | Request::Accept { .. }
                 | Request::EraseCarried { .. }

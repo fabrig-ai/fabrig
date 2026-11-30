@@ -730,6 +730,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Manifest { .. }
         | Request::AdoptAccess { .. }
         | Request::Reachable { .. }
+        | Request::LinkStart { .. }
+        | Request::LinkFinish { .. }
         | Request::Install { .. }
         | Request::Accept { .. }
         | Request::CarriedUnused { .. }
@@ -845,6 +847,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Manifest { .. }
         | Request::AdoptAccess { .. }
         | Request::Reachable { .. }
+        | Request::LinkStart { .. }
+        | Request::LinkFinish { .. }
         | Request::Install { .. }
         | Request::Accept { .. }
         | Request::CarriedUnused { .. }
@@ -953,6 +957,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::Manifest { .. }
         | Request::AdoptAccess { .. }
         | Request::Reachable { .. }
+        | Request::LinkStart { .. }
+        | Request::LinkFinish { .. }
         | Request::Install { .. }
         | Request::Accept { .. }
         | Request::CarriedUnused { .. }

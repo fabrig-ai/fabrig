@@ -628,6 +628,8 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
                 temper_engine_domain_forge::LinkNote::Writer => "refused, temper's writer",
                 temper_engine_domain_forge::LinkNote::Replaced => "replaced",
                 temper_engine_domain_forge::LinkNote::Cleared => "cleared",
+                temper_engine_domain_forge::LinkNote::StartUnclaimed => "dropped unclaimed LinkStarted",
+                temper_engine_domain_forge::LinkNote::FinishUnclaimed => "dropped unclaimed LinkFinished",
             };
             format!("forge {forge}'s person: {words}\n")
         }

@@ -365,6 +365,30 @@ pub enum InstallAnswer {
     Refused(ForgeRefusal),
 }
 /// An existing installation, verified and retained by the setup host.
+/// The service's answer to a person's Forgejo authorization start (adoption-person.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub enum LinkStart {
+    Address(Box<[u8]>),
+    Busy,
+    NoWeb,
+}
+impl core::fmt::Debug for LinkStart {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::Address(_) => "Address([redacted])",
+            Self::Busy => "Busy",
+            Self::NoWeb => "NoWeb",
+        })
+    }
+}
+
+/// The identity the service checked and handed to the person who started.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum LinkEvidence {
+    User { person: u64, user: u64, login: Box<[u8]> },
+    Unknown,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum AcceptAnswer {
     Accepted { installation: u64 },
@@ -545,6 +569,8 @@ pub enum PersonAnswer {
 /// What happened to the forge's link (temper/docs/design/domain/forge/adoption-person.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum LinkNote {
+    StartUnclaimed,
+    FinishUnclaimed,
     Gone,
     Writer,
     Replaced,
@@ -2824,6 +2850,16 @@ pub enum Event {
         answer: InstallAnswer,
         stopped: Option<Box<[u8]>>,
     },
+    LinkStarted {
+        forge: u16,
+        request: Token,
+        answer: LinkStart,
+    },
+    LinkFinished {
+        forge: u16,
+        request: Token,
+        answer: LinkEvidence,
+    },
     /// The latest held GitHub way ended without an installation (client/forge/served.md, 1).
     WayEnded {
         forge: u16,
@@ -3570,6 +3606,19 @@ pub enum Request {
         forge: u16,
         request: Token,
         back: Option<Box<[u8]>>,
+    },
+    LinkStart {
+        forge: u16,
+        person: u64,
+        request: Token,
+        client: Box<[u8]>,
+        place: Place,
+    },
+    LinkFinish {
+        forge: u16,
+        person: u64,
+        request: Token,
+        code: Box<[u8]>,
     },
     AdoptAccess {
         forge: u16,

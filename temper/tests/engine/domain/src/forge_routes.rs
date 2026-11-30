@@ -3477,6 +3477,8 @@ impl World {
                 | engine::Request::Replace { .. }
                 | engine::Request::Manifest { .. }
                 | engine::Request::Reachable { .. }
+                | engine::Request::LinkStart { .. }
+                | engine::Request::LinkFinish { .. }
                 | engine::Request::Install { .. }
                 | engine::Request::Accept { .. }
                 | engine::Request::EraseCarried { .. }

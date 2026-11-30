@@ -826,6 +826,19 @@ pub enum Request {
         request: Token,
         back: Option<Box<[u8]>>,
     },
+    LinkStart {
+        forge: u16,
+        person: u64,
+        request: Token,
+        client: Box<[u8]>,
+        place: forge::Place,
+    },
+    LinkFinish {
+        forge: u16,
+        person: u64,
+        request: Token,
+        code: Box<[u8]>,
+    },
     EraseCarried {
         number: u64,
     },

@@ -307,6 +307,8 @@ fn outputs(
             | Request::Connect { .. }
             | Request::Manifest { .. }
             | Request::Accept { .. }
+            | Request::LinkStart { .. }
+            | Request::LinkFinish { .. }
             | Request::Install { .. }
             | Request::AdoptAccess { .. }
             | Request::Reachable { .. }

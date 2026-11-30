@@ -118,6 +118,8 @@ fn pump(service: &mut crate::Service) -> Option<w::Outcome> {
                 | root::Request::AdoptAccess { .. }
                 | root::Request::Reachable { .. }
                 | root::Request::Accept { .. }
+                | root::Request::LinkStart { .. }
+                | root::Request::LinkFinish { .. }
                 | root::Request::Install { .. }
                 | root::Request::EraseCarried { .. }
                 | root::Request::Setup { .. }

@@ -5227,6 +5227,15 @@ fn outputs_judging(
             forge::Request::Install { forge, request, back } => {
                 assert!(super::now(domain, Request::Install { forge, request, back }), "install door");
             }
+            forge::Request::LinkStart { forge, person, request, client, place } => {
+                assert!(
+                    super::now(domain, Request::LinkStart { forge, person, request, client, place }),
+                    "link start door"
+                );
+            }
+            forge::Request::LinkFinish { forge, person, request, code } => {
+                assert!(super::now(domain, Request::LinkFinish { forge, person, request, code }), "link finish door");
+            }
             forge::Request::Bound { request, answer } => {
                 emit(decision, &env.limits, Delivery::Bound { request, answer });
             }
