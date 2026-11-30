@@ -513,10 +513,15 @@ fn resource_ask(
             domain.port.steps.remove(&task);
             return;
         }
-        resources::Ask::Hold { .. } | resources::Ask::RepairRefused { .. } | resources::Ask::DelegateRefused { .. } => {
-            return;
-        }
-        resources::Ask::Left { .. } | resources::Ask::Forget { .. } => return,
+        resources::Ask::Hold { .. }
+        | resources::Ask::HoldTaken { .. }
+        | resources::Ask::HoldReleased { .. }
+        | resources::Ask::WriterTaken { .. }
+        | resources::Ask::WriterFreed { .. }
+        | resources::Ask::RepairRefused { .. }
+        | resources::Ask::DelegateRefused { .. }
+        | resources::Ask::Left { .. }
+        | resources::Ask::Forget { .. } => return,
         resources::Ask::Lost { task, attempt, resources } => {
             for resource in resources {
                 let call = SystemRequest::ReadFact { resource: path(resource.path.clone()), observed: env.wall };

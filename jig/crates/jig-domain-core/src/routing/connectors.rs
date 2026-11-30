@@ -130,7 +130,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 task_operation(core, env, work, tasks::Event::EffectInFlight { reply_to: reply, task, resource, entry })
             }
             resources::Up::WriterFreed { resource, entry } => {
-                task_operation(core, env, work, tasks::Event::EffectSettled { resource, entry })
+                task_operation(core, env, work, tasks::Event::EffectSettled { resource, entry, task: None })
             }
         },
         Up::Effects(up) => crate::effects::up(core, env, work, source, up),

@@ -4,6 +4,13 @@ use crate::domain::{Domain, record, refused};
 use crate::{Limits, Name, Party, Refusal, Request, Stored, Writer, WriterSlot};
 use skein_lib::{Env, Queue, ReplyTo};
 
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub(crate) struct LiveWriter {
+    pub(crate) saved: WriterSlot,
+    // A restored effect's durable slot carries the entry but not the task.
+    effect_task: Option<u64>,
+}
+
 fn covers(domain: &Domain, task: u64, resource: &Name, limit: u32) -> bool {
     let Some(holder) = crate::holds::writer_holder(domain, resource) else { return false };
     below(domain, task, holder, limit)
@@ -34,31 +41,53 @@ fn room(domain: &Domain, count: u32) -> bool {
     }
 }
 
-fn take(domain: &mut Domain, resource: Name, writer: Writer, out: &mut Queue<Request>) {
+fn take(domain: &mut Domain, task: u64, resource: Name, writer: Writer, out: &mut Queue<Request>) {
     let current = domain.writers.get(&resource);
     assert!(current.is_none(), "take writer slot for {resource:?}: {writer:?} needs a vacant slot, found {current:?}");
     let Some(number) = domain.next_writer.checked_add(1) else {
         unreachable!("take writer slot for {resource:?}: next slot number must fit for {writer:?}");
     };
     let slot = WriterSlot { number, resource: resource.clone(), writer, lost: false };
-    let inserted = domain.writers.insert(resource, slot.clone());
+    let effect_task = match writer {
+        Writer::Effect { .. } => Some(task),
+        Writer::Run { .. } => None,
+    };
+    let inserted = domain.writers.insert(resource, LiveWriter { saved: slot.clone(), effect_task });
     assert!(inserted == Ok(None), "take writer slot for {:?}: {writer:?} must have admitted room", slot.resource);
     domain.next_writer = number;
+    out.push(Request::WriterTaken { task, resource: slot.resource.clone(), writer });
     out.push(Request::Save { record: Stored::Writer(slot) });
 }
 
-fn held<'a>(domain: &'a mut Domain, resource: &Name, writer: Writer) -> &'a mut WriterSlot {
+fn held<'a>(domain: &'a mut Domain, resource: &Name, writer: Writer) -> &'a mut LiveWriter {
     let Some(slot) = domain.writers.get_mut(resource) else {
         unreachable!("writer slot for {resource:?}: expected {writer:?}, found vacant");
     };
-    assert!(slot.writer == writer, "writer slot for {resource:?}: expected {writer:?}, found {:?}", slot.writer);
+    assert!(
+        slot.saved.writer == writer,
+        "writer slot for {resource:?}: expected {writer:?}, found {:?}",
+        slot.saved.writer
+    );
     slot
 }
 
-fn free(domain: &mut Domain, env: &Env<Limits>, resource: &Name, writer: Writer, out: &mut Queue<Request>) {
-    let number = held(domain, resource, writer).number;
+fn free(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    resource: &Name,
+    writer: Writer,
+    effect_task: Option<u64>,
+    out: &mut Queue<Request>,
+) {
+    let live = held(domain, resource, writer);
+    let number = live.saved.number;
+    let task = match writer {
+        Writer::Run { task, .. } => Some(task),
+        Writer::Effect { .. } => live.effect_task.or(effect_task),
+    };
     domain.writers.remove(resource);
     out.push(Request::Erase { key: crate::Key::Writer(number) });
+    out.push(Request::WriterFreed { task, resource: resource.clone(), writer });
     // A hold handed downward can wait for its ancestor's run writer.
     // Ordinary delegate results and effect settlements have their own wake
     // routes, after the connector has received their outcome.
@@ -124,7 +153,7 @@ pub(crate) fn claim(
     }
     let owner = Writer::Run { task, attempt };
     for resource in writes {
-        take(domain, resource.clone(), owner, out);
+        take(domain, task, resource.clone(), owner, out);
     }
     Ok(())
 }
@@ -141,7 +170,7 @@ pub(crate) fn answered(
     let mut resources = skein_lib::List::with_capacity(domain.writers.capacity());
     // Runs that wrote nothing have no slots to mark or free.
     for (resource, slot) in &domain.writers {
-        if slot.writer == writer {
+        if slot.saved.writer == writer {
             let added = resources.push(resource.clone());
             assert!(added.is_ok(), "collect writer slot for {resource:?}: {writer:?} must fit in the slot list");
         }
@@ -149,25 +178,25 @@ pub(crate) fn answered(
     for resource in &resources {
         if lost {
             let slot = held(domain, resource, writer);
-            slot.lost = true;
-            out.push(Request::Save { record: Stored::Writer(slot.clone()) });
+            slot.saved.lost = true;
+            out.push(Request::Save { record: Stored::Writer(slot.saved.clone()) });
         } else {
-            free(domain, env, resource, writer, out);
+            free(domain, env, resource, writer, None, out);
         }
     }
 }
 
 pub(crate) fn read_afresh(domain: &mut Domain, env: &Env<Limits>, resource: &Name, out: &mut Queue<Request>) {
-    let Some(WriterSlot { writer: writer @ Writer::Run { .. }, lost: true, .. }) = domain.writers.get(resource) else {
+    let Some(WriterSlot { writer: writer @ Writer::Run { .. }, lost: true, .. }) = domain.writer(resource) else {
         return;
     };
-    free(domain, env, resource, *writer, out);
+    free(domain, env, resource, *writer, None, out);
 }
 
 /// Keep a run writer's task and hold owner until its answer or lost-attempt fresh read.
 pub(crate) fn closing_blocked(domain: &Domain, task: u64) -> bool {
     for (resource, slot) in &domain.writers {
-        match slot.writer {
+        match slot.saved.writer {
             Writer::Run { task: owner, .. } => {
                 if owner == task || crate::holds::writer_holder(domain, resource) == Some(task) {
                     return true;
@@ -179,17 +208,41 @@ pub(crate) fn closing_blocked(domain: &Domain, task: u64) -> bool {
     false
 }
 
+enum EffectAdmission {
+    Take,
+    AlreadyHeld,
+    Invalid,
+    Busy,
+    Full,
+}
+
+fn effect_admission(
+    domain: &Domain,
+    limits: &Limits,
+    task: u64,
+    resource: &Name,
+    entry: Option<u64>,
+) -> EffectAdmission {
+    if !crate::holds::valid_name(limits, resource)
+        || !covers(domain, task, resource, limits.depth.saturating_add(1))
+        || entry == Some(0)
+    {
+        return EffectAdmission::Invalid;
+    }
+    if let Some(slot) = domain.writers.get(resource) {
+        return match slot.saved.writer {
+            Writer::Effect { entry: current } if entry == Some(current) => EffectAdmission::AlreadyHeld,
+            Writer::Effect { .. } | Writer::Run { .. } => EffectAdmission::Busy,
+        };
+    }
+    if room(domain, 1) { EffectAdmission::Take } else { EffectAdmission::Full }
+}
+
 /// Pure whole-set preflight; a repeated procedure entry keeps its own slot.
 pub(crate) fn effect_ready(domain: &Domain, limits: &Limits, task: u64, resource: &Name, entry: Option<u64>) -> bool {
-    if !crate::holds::valid_name(limits, resource) || !covers(domain, task, resource, limits.depth.saturating_add(1)) {
-        return false;
-    }
-    match domain.writers.get(resource) {
-        Some(slot) => match slot.writer {
-            Writer::Effect { entry: current } => entry == Some(current),
-            Writer::Run { .. } => false,
-        },
-        None => room(domain, 1),
+    match effect_admission(domain, limits, task, resource, entry) {
+        EffectAdmission::Take | EffectAdmission::AlreadyHeld => true,
+        EffectAdmission::Invalid | EffectAdmission::Busy | EffectAdmission::Full => false,
     }
 }
 
@@ -202,40 +255,34 @@ pub(crate) fn effect_in_flight(
     entry: u64,
     out: &mut Queue<Request>,
 ) {
-    let limits = &env.limits;
-    if !crate::holds::valid_name(limits, &resource)
-        || !covers(domain, task, &resource, limits.depth.saturating_add(1))
-        || entry == 0
-    {
-        refused(to, Some(task), Refusal::Holds, out);
-    } else if let Some(slot) = domain.writers.get(&resource) {
-        if slot.writer == (Writer::Effect { entry }) {
+    match effect_admission(domain, &env.limits, task, &resource, Some(entry)) {
+        EffectAdmission::Take => {
+            take(domain, task, resource, Writer::Effect { entry }, out);
             out.push(Request::Done { reply_to: to });
-        } else {
-            out.push(Request::WriterWaiting { reply_to: to, task: Some(task), resource });
         }
-    } else if !room(domain, 1) {
-        let Some(row) = record(domain, task) else {
-            unreachable!("effect {entry} on {resource:?}: the covered task {task} must be live");
-        };
-        let project = row.project;
-        crate::capacity::refuse(
-            domain,
-            env,
-            to,
-            Some(task),
-            Refusal::Holds,
-            crate::Capacity {
-                project: Some(project),
-                by: Party::Task(task),
-                action: crate::CapacityAction::Effect { entry },
-                cause: crate::CapacityCause::Writers { limit: domain.writers.capacity() },
-            },
-            out,
-        );
-    } else {
-        take(domain, resource, Writer::Effect { entry }, out);
-        out.push(Request::Done { reply_to: to });
+        EffectAdmission::AlreadyHeld => out.push(Request::Done { reply_to: to }),
+        EffectAdmission::Invalid => refused(to, Some(task), Refusal::Holds, out),
+        EffectAdmission::Busy => refused(to, Some(task), Refusal::HoldTaken, out),
+        EffectAdmission::Full => {
+            let Some(row) = record(domain, task) else {
+                unreachable!("effect {entry} on {resource:?}: the covered task {task} must be live");
+            };
+            let project = row.project;
+            crate::capacity::refuse(
+                domain,
+                env,
+                to,
+                Some(task),
+                Refusal::Holds,
+                crate::Capacity {
+                    project: Some(project),
+                    by: Party::Task(task),
+                    action: crate::CapacityAction::Effect { entry },
+                    cause: crate::CapacityCause::Writers { limit: domain.writers.capacity() },
+                },
+                out,
+            );
+        }
     }
 }
 
@@ -244,14 +291,15 @@ pub(crate) fn effect_settled(
     env: &Env<Limits>,
     resource: &Name,
     entry: u64,
+    task: Option<u64>,
     out: &mut Queue<Request>,
 ) {
     let writer = Writer::Effect { entry };
     // This entry may have no slot here, including after an earlier settlement.
     if let Some(slot) = domain.writers.get(resource)
-        && slot.writer == writer
+        && slot.saved.writer == writer
     {
-        free(domain, env, resource, writer, out);
+        free(domain, env, resource, writer, task, out);
     }
 }
 
@@ -260,12 +308,15 @@ pub(crate) fn restore(domain: &mut Domain, limits: &Limits, slot: WriterSlot) ->
     crate::stored::fit::name(&slot.resource, limits)?;
     crate::stored::fit::room(crate::RestoreBound::Writers, domain.writers.len(), domain.writers.capacity())?;
     domain.next_writer = domain.next_writer.max(slot.number);
-    assert!(domain.writers.insert(slot.resource.clone(), slot) == Ok(None), "restored writer admitted");
+    let resource = slot.resource.clone();
+    let live = LiveWriter { saved: slot, effect_task: None };
+    assert!(domain.writers.insert(resource, live) == Ok(None), "restored writer admitted");
     Ok(())
 }
 
 pub(crate) fn link(domain: &Domain) -> Result<(), crate::RestoreFailure> {
     for (_, slot) in &domain.writers {
+        let slot = &slot.saved;
         let key = crate::Key::Writer(slot.number);
         match slot.writer {
             Writer::Run { task, .. } => {

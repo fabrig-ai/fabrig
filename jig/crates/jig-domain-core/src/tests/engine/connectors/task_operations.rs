@@ -155,7 +155,7 @@ fn writer_and_retained() {
             &mut port,
             &env,
             EMPTY,
-            tasks::Event::EffectSettled { resource: resource.clone(), entry },
+            tasks::Event::EffectSettled { resource: resource.clone(), entry, task: None },
             Up::Resources(resources::Up::WriterFreed { resource: resource.clone(), entry }),
             false,
         ));
@@ -257,4 +257,145 @@ fn interests_and_notice() {
         true,
     ));
     assert!(port.core().tasks.task(TASK).unwrap().subscriptions.is_empty());
+}
+
+fn assert_hold_notices(out: &Queue<Request>, expected: &[(Connector, resources::Ask)]) {
+    let mut expected = expected.iter();
+    for request in out {
+        if let Request::Ask(
+            connector,
+            contract::Ask::Resources(
+                ask @ (resources::Ask::Hold { .. }
+                | resources::Ask::HoldTaken { .. }
+                | resources::Ask::HoldReleased { .. }
+                | resources::Ask::WriterTaken { .. }
+                | resources::Ask::WriterFreed { .. }),
+            ),
+        ) = request
+        {
+            assert_eq!(expected.next(), Some(&(*connector, ask.clone())), "unexpected notice");
+        }
+    }
+    assert_eq!(expected.next(), None, "missing resource notice");
+}
+
+#[test]
+fn only_the_resource_connector_learns_each_live_hold_and_writer_change() {
+    const FIRST_HOLD_ENTRY: u64 = 1;
+    let (mut core, limits) = tree_core_with_write_hold();
+    let resource = resources::Name { connector: DECLARER.0, path: Box::new([Box::from(b"held".as_slice())]) };
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Resource {
+            name: resource.clone(),
+            hold: tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits },
+        },
+    );
+    let mut member = new_row(&core, ROOT, tasks::Funder::Period { project: PROJECT, period: 1 }, None);
+    member.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1 }]);
+    let mut engine = Engine::from_core(core);
+    let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
+    let reply = || ReplyTo::new(OWNER);
+    let mut out = Queue::uncapped();
+    crate::tests::step_core_for_test(
+        &mut engine,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply_to: reply(),
+            creator: tasks::Party::Person(PERSON),
+            batch: Box::new([member]),
+        }),
+        &mut out,
+    );
+    assert_hold_notices(
+        &out,
+        &[(DECLARER, resources::Ask::Hold { task: ROOT, resource: resource.clone(), entry: FIRST_HOLD_ENTRY })],
+    );
+    let writer = resources::Writer::Effect { entry: ENTRY };
+    for (up, notice) in [
+        (
+            resources::Up::Writer { reply: reply(), task: ROOT, resource: resource.clone(), entry: ENTRY },
+            resources::Ask::WriterTaken { task: Some(ROOT), resource: resource.clone(), writer },
+        ),
+        (
+            resources::Up::WriterFreed { resource: resource.clone(), entry: ENTRY },
+            resources::Ask::WriterFreed { task: Some(ROOT), resource: resource.clone(), writer },
+        ),
+    ] {
+        let mut out = Queue::uncapped();
+        engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Resources(up)), &mut out);
+        assert_hold_notices(&out, &[(DECLARER, notice)]);
+    }
+    let mut out = Queue::uncapped();
+    crate::tests::step_core_for_test(
+        &mut engine,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: reply(),
+            by: tasks::Party::Person(PERSON),
+            operation: tasks::Cancel { task: ROOT, reason: Box::new([]), grace: None, message: None },
+        }),
+        &mut out,
+    );
+    assert_hold_notices(&out, &[(DECLARER, resources::Ask::HoldReleased { task: ROOT, resource })]);
+    assert!(engine.core().tasks.task(ROOT).is_none());
+}
+
+#[test]
+fn a_busy_effect_writer_is_refused_and_can_retry_after_the_slot_is_freed() {
+    const WAITING: u64 = ENTRY + 1;
+    let resource = resources::Name { connector: EMPTY.0, path: Box::new([Box::from(b"held".as_slice())]) };
+    let holding = resources::Holding::Write { resource: resource.clone(), kind: 1 };
+    let (mut engine, env) = write_tree(&resource, &holding);
+    let take = |entry| {
+        Event::Connector(
+            EMPTY,
+            Up::Resources(resources::Up::Writer {
+                reply: ReplyTo::new(OWNER),
+                task: CHILD,
+                resource: resource.clone(),
+                entry,
+            }),
+        )
+    };
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, take(ENTRY), &mut out);
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, take(WAITING), &mut out);
+    assert_hold_notices(&out, &[]);
+    let mut refused = false;
+    for request in &out {
+        if let Request::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = request {
+            assert!(!refused, "one refusal per request");
+            assert_eq!((*request, problem.task, problem.why), (OWNER, Some(CHILD), tasks::Refusal::HoldTaken));
+            refused = true;
+        }
+    }
+    assert!(refused, "the busy take must say why");
+    assert_eq!(engine.core().tasks.writer(&resource).unwrap().writer, resources::Writer::Effect { entry: ENTRY });
+    let mut out = Queue::uncapped();
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Connector(EMPTY, Up::Resources(resources::Up::WriterFreed { resource: resource.clone(), entry: ENTRY })),
+        &mut out,
+    );
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, take(WAITING), &mut out);
+    assert_hold_notices(
+        &out,
+        &[(
+            EMPTY,
+            resources::Ask::WriterTaken {
+                task: Some(CHILD),
+                resource: resource.clone(),
+                writer: resources::Writer::Effect { entry: WAITING },
+            },
+        )],
+    );
+    assert_eq!(engine.core().tasks.writer(&resource).unwrap().writer, resources::Writer::Effect { entry: WAITING });
 }

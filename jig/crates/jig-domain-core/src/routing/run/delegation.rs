@@ -278,6 +278,7 @@ fn delegate_validated(
         unreachable!("new delegate flight")
     };
     let BatchKind::Delegation { checked, .. } = &route.kind else { unreachable!("delegation route") };
+    let parent_lineage = core.tasks.parent_lineage(Some(key.task));
     let mut out = Queue::uncapped();
     for &connector in core.connector_recipients.resources.as_ref() {
         out.push(Output::Port(Request::Ask(
@@ -285,7 +286,14 @@ fn delegate_validated(
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
                 request,
                 from: key.task,
-                members: holdings_need(root, &route.members, checked, env.limits.tasks.batch, connector).into_boxed(),
+                members: holdings_need(
+                    (root, &parent_lineage),
+                    &route.members,
+                    checked,
+                    env.limits.tasks.batch,
+                    connector,
+                )
+                .into_boxed(),
             }),
         )));
     }
@@ -490,6 +498,7 @@ pub(crate) fn propose_batch(
     else {
         unreachable!("new proposal flight")
     };
+    let parent_lineage = core.tasks.parent_lineage(Some(key.task));
     let mut out = Queue::uncapped();
     for &connector in core.connector_recipients.resources.as_ref() {
         out.push(Output::Port(Request::Ask(
@@ -497,7 +506,8 @@ pub(crate) fn propose_batch(
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
                 request,
                 from: key.task,
-                members: holdings_need(root, &route.members, &[], env.limits.tasks.batch, connector).into_boxed(),
+                members: holdings_need((root, &parent_lineage), &route.members, &[], env.limits.tasks.batch, connector)
+                    .into_boxed(),
             }),
         )));
     }
@@ -738,6 +748,7 @@ pub(crate) fn procedure_step(
             if remaining == 0 {
                 return finish_procedure_holdings(core, env, work, task, step, parts, members, &checked);
             }
+            let parent_lineage = core.tasks.parent_lineage(Some(task));
             let mut asked = List::with_capacity(u32::try_from(members.len()).expect("bounded procedure batch"));
             for (member, &executor) in members.iter().zip(checked.iter()) {
                 asked
@@ -748,6 +759,7 @@ pub(crate) fn procedure_step(
                         executor,
                         spec: member.spec.clone(),
                         tracked: member.tracked.is_some(),
+                        parent_lineage: parent_lineage.clone(),
                         symbols: Box::new([]),
                     })
                     .expect("one holdings request per member");
@@ -1006,7 +1018,7 @@ pub(crate) fn route_start_recurring(
 }
 
 fn holdings_need(
-    root: u64,
+    (root, parent_lineage): (u64, &[u64]),
     members: &[tasks::New],
     checked: &[tasks::Executor],
     capacity: u32,
@@ -1028,6 +1040,7 @@ fn holdings_need(
                 executor: checked.get(at).copied().unwrap_or(member.executor),
                 spec: member.spec.clone(),
                 tracked: member.tracked.is_some(),
+                parent_lineage: parent_lineage.into(),
                 symbols: symbols.into_boxed(),
             })
             .expect("one holdings request per member");

@@ -143,15 +143,16 @@ pub(crate) fn begin_creation(
         crate::routing::refusals::pool_again(&mut routed.work, request, people::Again::Busy);
         return;
     }
-    let root = match &kind {
-        CreationKind::Batch { beneath: Some(task), .. } => {
-            let Some(root) = core.tasks.root(*task) else {
+    let parent = creation_parent(&kind);
+    let root = match parent {
+        Some(task) => {
+            let Some(root) = core.tasks.root(task) else {
                 pool_refused(&mut routed.work, request, people::Refusal::Unknown);
                 return;
             };
             Some(root)
         }
-        CreationKind::Batch { beneath: None, .. } | CreationKind::Propose { .. } => None,
+        None => None,
     };
     let remaining =
         u32::try_from(core.connector_recipients.resources.len()).expect("configured connector count fits u32");
@@ -175,7 +176,14 @@ pub(crate) fn begin_creation(
     let executor = creation_executor(&creating.kind, 0, first.executor);
     let first_symbols = creating.symbols.first().expect("one symbol list per member").clone();
     let request = core.fly(crate::routing::flight::Flight::Creating { request, route: creating });
-    creation_holdings(core, &mut routed.out, request, root.unwrap_or(first.number), (&first, executor), &first_symbols);
+    creation_holdings(
+        core,
+        &mut routed.out,
+        request,
+        (root.unwrap_or(first.number), parent),
+        (&first, executor),
+        &first_symbols,
+    );
 }
 
 pub(crate) fn created_holdings(
@@ -221,7 +229,8 @@ pub(crate) fn created_holdings(
         let root = creating.root.unwrap_or(member.number);
         let executor = creation_executor(&creating.kind, creating.at, member.executor);
         let symbols = creating.symbols.get(creating.at).expect("one symbol list per member").clone();
-        creation_holdings(core, &mut routed.out, request, root, (&member, executor), &symbols);
+        let parent = creation_parent(&creating.kind);
+        creation_holdings(core, &mut routed.out, request, (root, parent), (&member, executor), &symbols);
         return;
     }
     let (request, creating) = core.take_creation(request).expect("completed creation flight");
@@ -543,14 +552,22 @@ fn creation_executor(kind: &CreationKind, at: usize, requested: tasks::Executor)
     }
 }
 
+fn creation_parent(kind: &CreationKind) -> Option<u64> {
+    match kind {
+        CreationKind::Batch { beneath, .. } => *beneath,
+        CreationKind::Propose { .. } => None,
+    }
+}
+
 fn creation_holdings(
     core: &Core,
     out: &mut Queue<Output>,
     request: Token,
-    root: u64,
+    (root, parent): (u64, Option<u64>),
     (new, executor): (&tasks::New, tasks::Executor),
     symbols: &[people::Symbol],
 ) {
+    let parent_lineage = core.tasks.parent_lineage(parent);
     for &connector in core.connector_recipients.resources.as_ref() {
         let mut named = List::with_capacity(u32::try_from(symbols.len()).expect("bounded member symbols"));
         for symbol in symbols {
@@ -568,6 +585,7 @@ fn creation_holdings(
                 executor,
                 spec: new.spec.clone(),
                 tracked: new.tracked.is_some(),
+                parent_lineage: parent_lineage.clone(),
                 symbols: named.into_boxed(),
             }),
         )));

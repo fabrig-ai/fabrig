@@ -292,7 +292,11 @@ fn resources(
             step_system(domain, env, Event::Unnamed { task }, system);
             return;
         }
-        resources::Ask::Hold { .. }
+        resources::Ask::HoldTaken { .. }
+        | resources::Ask::HoldReleased { .. }
+        | resources::Ask::WriterTaken { .. }
+        | resources::Ask::WriterFreed { .. }
+        | resources::Ask::Hold { .. }
         | resources::Ask::Left { .. }
         | resources::Ask::Forget { .. }
         | resources::Ask::Lost { .. }

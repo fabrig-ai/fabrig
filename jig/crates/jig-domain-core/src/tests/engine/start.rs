@@ -675,6 +675,63 @@ fn only_the_current_connector_finishes_restore_and_roles_decide_nothing() {
 }
 
 #[test]
+fn a_connector_learns_its_standing_holds_and_writers_immediately_after_restore() {
+    let run_resource = resources::Name { connector: FIRST.0, path: Box::new([b"a run".as_slice().into()]) };
+    let effect_resource = resources::Name { connector: FIRST.0, path: Box::new([b"an effect".as_slice().into()]) };
+    let run = resources::Writer::Run { task: 1, attempt: 1 };
+    let effect = resources::Writer::Effect { entry: 1 };
+    let mut rows = List::with_capacity(7);
+    for mut row in live_rows() {
+        if let Record::Tasks(tasks::Stored::Live(task)) = &mut row {
+            task.holds_taken = true;
+            task.holdings = Box::new([
+                resources::Holding::Write { resource: run_resource.clone(), kind: 1 },
+                resources::Holding::Write { resource: effect_resource.clone(), kind: 1 },
+            ]);
+        }
+        rows.push(row).unwrap();
+    }
+    for (number, resource, writer) in [(1, &run_resource, run), (2, &effect_resource, effect)] {
+        rows.push(Record::Tasks(tasks::Stored::Writer(tasks::WriterSlot {
+            number,
+            resource: resource.clone(),
+            writer,
+            lost: writer == run,
+        })))
+        .unwrap();
+    }
+    let mut world = World::new(rows.into_boxed(), 7);
+    world.reach_loaded_restore();
+    for name in [&run_resource, &effect_resource] {
+        world.step(Event::Connector(
+            FIRST,
+            Up::Resources(resources::Up::Resource {
+                project: 1,
+                name: name.clone(),
+                role: resources::ResourceRole::Owned,
+                hold: resources::HoldKind::Exclusive { wait: true },
+            }),
+        ));
+        assert!(world.out.is_empty());
+    }
+    world.step(restored(FIRST));
+    for expected in [
+        resources::Ask::HoldTaken { task: 1, resource: run_resource.clone() },
+        resources::Ask::HoldTaken { task: 1, resource: effect_resource.clone() },
+        resources::Ask::WriterTaken { task: Some(1), resource: run_resource, writer: run },
+        resources::Ask::WriterTaken { task: None, resource: effect_resource, writer: effect },
+    ] {
+        let Some(Request::Ask(connector, Ask::Resources(ask))) = world.out.pop() else {
+            panic!("expected standing resource notification {expected:?}");
+        };
+        assert_eq!((connector, ask), (FIRST, expected));
+    }
+    world.restore(SECOND);
+    world.step(restored(SECOND));
+    world.phase(Phase::Link); // No standing resources were told to the second connector.
+}
+
+#[test]
 fn unfit_refuses_once_in_the_owning_connector_phase() {
     let mut world = World::new(Box::new([]), 2);
     world.reach_restore();

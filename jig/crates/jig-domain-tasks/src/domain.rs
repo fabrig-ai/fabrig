@@ -110,7 +110,7 @@ pub struct Domain {
     pub(crate) report_pins: Map<skein_lib::Token, skein_lib::Set<crate::Name>>,
     pub(crate) pools: Map<crate::Name, crate::PoolSlots>,
     pub(crate) next_pool: u64,
-    pub(crate) writers: Map<crate::Name, crate::WriterSlot>,
+    pub(crate) writers: Map<crate::Name, crate::writers::LiveWriter>,
     pub(crate) next_writer: u64,
     pub(crate) funding: Map<crate::Funder, crate::FundingRecord>,
     pub(crate) placed: Map<u64, crate::PlacedHold>,
@@ -481,16 +481,51 @@ impl Domain {
         Some(self.resources.get(name)?.hold)
     }
 
+    /// Task requesters from the given parent to its root, inclusive.
+    #[must_use]
+    pub fn parent_lineage(&self, parent: Option<u64>) -> Box<[u64]> {
+        let Some(parent) = parent else { return Box::new([]) };
+        let Some(mut row) = record(self, parent) else { return Box::new([]) };
+        let count = row.depth.checked_add(1).expect("bounded tree depth");
+        let mut lineage = List::with_capacity(count);
+        for _ in 0..count {
+            lineage.push(row.number).expect("one name per ancestor");
+            match row.requester {
+                Party::Task(parent) => row = record(self, parent).expect("ancestor of live task"),
+                Party::Person(_) | Party::Deployment { .. } => break,
+            }
+        }
+        lineage.into_boxed()
+    }
+
     /// Current authentic holder of an opaque exclusive resource.
     #[must_use]
     pub fn holder(&self, resource: &crate::Name) -> Option<u64> {
         crate::holds::writer_holder(self, resource)
     }
 
+    /// Held resources to tell their connector at restoration. Shared names are not held.
+    #[must_use]
+    pub fn standing_holds(&self, connector: u16) -> Box<[(u64, crate::Name)]> {
+        crate::holds::standing(self, connector)
+    }
+
+    /// The connector's restored slots, including lost attempts awaiting fresh reads.
+    #[must_use]
+    pub fn standing_writers(&self, connector: u16) -> Box<[crate::WriterSlot]> {
+        let mut slots = List::with_capacity(self.writers.len());
+        for (resource, slot) in &self.writers {
+            if resource.connector == connector {
+                slots.push(slot.saved.clone()).expect("subset of the writer slots");
+            }
+        }
+        slots.into_boxed()
+    }
+
     /// Current authentic writer slot, including a lost attempt awaiting a fresh read.
     #[must_use]
     pub fn writer(&self, resource: &crate::Name) -> Option<&crate::WriterSlot> {
-        self.writers.get(resource)
+        Some(&self.writers.get(resource)?.saved)
     }
 
     /// Whether one held resource may admit this effect, without taking its slot.
@@ -505,7 +540,7 @@ impl Domain {
     pub fn lost_writes(&self, task: u64, attempt: u64) -> Box<[crate::Name]> {
         let mut names = List::with_capacity(self.writers.capacity());
         for (name, slot) in &self.writers {
-            if slot.lost && slot.writer == (crate::Writer::Run { task, attempt }) {
+            if slot.saved.lost && slot.saved.writer == (crate::Writer::Run { task, attempt }) {
                 names.push(name.clone()).expect("bounded lost writer names");
             }
         }
@@ -517,7 +552,7 @@ impl Domain {
     pub fn effect_writers(&self, entry: u64) -> Box<[crate::Name]> {
         let mut names = List::with_capacity(self.writers.capacity());
         for (name, slot) in &self.writers {
-            if slot.writer == (crate::Writer::Effect { entry }) {
+            if slot.saved.writer == (crate::Writer::Effect { entry }) {
                 names.push(name.clone()).expect("bounded writer names");
             }
         }
@@ -1074,7 +1109,9 @@ pub fn step_with_charters(
         Event::EffectInFlight { reply_to, task, resource, entry } => {
             crate::writers::effect_in_flight(domain, env, reply_to, task, resource, entry, out);
         }
-        Event::EffectSettled { resource, entry } => crate::writers::effect_settled(domain, env, &resource, entry, out),
+        Event::EffectSettled { resource, entry, task } => {
+            crate::writers::effect_settled(domain, env, &resource, entry, task, out);
+        }
         Event::RecordWords { reply_to, task, messages } => {
             crate::words::record(domain, env, reply_to, task, &messages, out);
         }
@@ -1798,6 +1835,7 @@ pub(crate) fn make_admitted(
             }
             match to {
                 Some(child) => {
+                    crate::holds::released(domain, number, holding, out);
                     let mut known = false;
                     for existing in &handed {
                         if *existing == child {

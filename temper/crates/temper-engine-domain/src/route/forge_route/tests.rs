@@ -343,6 +343,7 @@ fn holdings_asks_keep_the_refused_symbol() {
         executor: tasks::Executor::Person(tasks::PersonAddress::Person(1)),
         spec: goal_spec(),
         tracked: true,
+        parent_lineage: Box::new([]),
         symbols: Box::new([UNKNOWN_SYMBOL]),
     });
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);

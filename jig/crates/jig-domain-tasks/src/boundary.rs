@@ -1125,6 +1125,8 @@ pub enum Event {
     EffectSettled {
         resource: Name,
         entry: u64,
+        /// The settling outbox's task, when it reports one.
+        task: Option<u64>,
     },
     /// Notification changing only the matching `Claimed` attempt to `Running`; absent/stale inputs
     /// are ignored and no reply is owed.
@@ -1326,6 +1328,23 @@ pub enum Request {
     Taken {
         task: u64,
         holdings: Box<[Holding]>,
+    },
+    /// A task no longer owns this resource's hold.
+    HoldReleased {
+        task: u64,
+        resource: Name,
+    },
+    /// This writer took a resource's slot.
+    WriterTaken {
+        task: u64,
+        resource: Name,
+        writer: Writer,
+    },
+    /// This writer freed a resource's slot; restored effects may be known by entry alone.
+    WriterFreed {
+        task: Option<u64>,
+        resource: Name,
+        writer: Writer,
     },
     /// One task entered or changed position in a resource's waiting queue.
     Waiting {

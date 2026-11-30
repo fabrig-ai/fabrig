@@ -325,6 +325,7 @@ pub(super) fn connector_ask(
             spec,
             tracked,
             symbols,
+            ..
         }) => {
             let (holdings, refused) = if connector == domain.config.forge_connector {
                 match forge_route::task_holdings(
@@ -509,6 +510,12 @@ pub(super) fn connector_ask(
             | parts::Ask::Drop { .. }
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
+        )
+        | Ask::Resources(
+            resources::Ask::HoldTaken { .. }
+            | resources::Ask::HoldReleased { .. }
+            | resources::Ask::WriterTaken { .. }
+            | resources::Ask::WriterFreed { .. },
         )
         | Ask::Procedures(
             procedures::Ask::Made { .. }

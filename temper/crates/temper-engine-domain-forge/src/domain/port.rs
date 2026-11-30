@@ -98,7 +98,12 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
                 take(d, env, entry, task, name, None, out);
             }
         }
-        resources::Ask::Left { .. } | resources::Ask::Forget { .. } => {}
+        resources::Ask::HoldTaken { .. }
+        | resources::Ask::HoldReleased { .. }
+        | resources::Ask::WriterTaken { .. }
+        | resources::Ask::WriterFreed { .. }
+        | resources::Ask::Left { .. }
+        | resources::Ask::Forget { .. } => {}
         resources::Ask::Lost { task, attempt, .. } => super::lost(d, env, task, attempt, out),
         resources::Ask::Holdings { .. }
         | resources::Ask::DelegateHoldings { .. }

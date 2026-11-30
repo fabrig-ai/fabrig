@@ -546,6 +546,9 @@ impl World {
             Request::Timer { task, subscription } => self.route_timer(*task, *subscription),
             Request::Taken { .. }
             | Request::Waiting { .. }
+            | Request::HoldReleased { .. }
+            | Request::WriterTaken { .. }
+            | Request::WriterFreed { .. }
             | Request::WriterWaiting { .. }
             | Request::EndTopic { .. }
             | Request::ResolveUncertain { .. }
@@ -977,6 +980,9 @@ impl World {
                 }
                 Request::Taken { .. }
                 | Request::Waiting { .. }
+                | Request::HoldReleased { .. }
+                | Request::WriterTaken { .. }
+                | Request::WriterFreed { .. }
                 | Request::Made { .. }
                 | Request::RecurringDue { .. }
                 | Request::ProcedureNotice { .. }
@@ -1106,6 +1112,9 @@ impl World {
             match request {
                 Request::Taken { .. }
                 | Request::Waiting { .. }
+                | Request::HoldReleased { .. }
+                | Request::WriterTaken { .. }
+                | Request::WriterFreed { .. }
                 | Request::Save { .. }
                 | Request::RecurringDue { .. }
                 | Request::Erase { .. }
