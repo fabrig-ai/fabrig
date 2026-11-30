@@ -2,7 +2,8 @@
 
 Provisional, 2026-11-28, revised 2026-11-29, from `../draft/ways-temper-dir.md`, sections 1,
 6 and 8 (`../draft/ways.execution.md`, W2), and `../draft/one-door.md`,
-7 (`../draft/one-door.execution.md`, C1). What temper reads of a
+7 (`../draft/one-door.execution.md`, C1), and revised 2026-11-30 from
+the draft temper-dir-settings, for its plan's goal S1, for `ci.toml`. What temper reads of a
 repository's `.temper/` and the one judgement it makes of it: its
 entries, each file's form and format, names, links and home. The forge
 makes it of the files it reads at one commit, both for the project's
@@ -13,7 +14,8 @@ is `way-file.md`, which adds its checks to this judgement.
 ## 1. In one page
 
 - **Temper's method files** are `ways.toml`, `ways/` and `charters/`;
-  with `hooks/` they are what temper reads of `.temper/` (2). Anything
+  with `hooks/` and `ci.toml`, a repository's gates and tiers
+  (`ci-file.md`), they are what temper reads of `.temper/` (2). Anything
   else there is neither read nor judged.
 - **Each file has a form** (3): `ways.toml` and a way's file are TOML,
   read by `skein-toml` (`skein/docs/design/data/toml.md`); a charter's
@@ -25,7 +27,7 @@ is `way-file.md`, which adds its checks to this judgement.
 - **Links** (5): `offer` names files that exist and `[default]` names
   offered ways; a symbolic link stands only at a hook's name.
 - **Home** (6): the method files sit in the project's home repository
-  alone.
+  alone; `hooks/` and `ci.toml` are each repository's own.
 - **Formats** (7): each file's `format`, absent 1; every shipped format
   reads, and a newer one is refused by name.
 - **A charter's file** (3.3): a front matter naming its `format` and
@@ -43,10 +45,14 @@ is `way-file.md`, which adds its checks to this judgement.
 | `.temper/ways/` | a directory of `NAME.toml` regular files | each file's bytes (3.2) |
 | `.temper/charters/` | a directory of `.temper/charters/NAME.md` regular files | each file's bytes (3.3) |
 | `.temper/hooks/` | a directory | its listing; `config.toml`'s bytes (3.4) |
+| `.temper/ci.toml` | a regular file | its bytes (`ci-file.md`); then the forge's workflow directory's listing and each branch its tiers name (`ci-file.md`, 5) |
 
 - **A tree holds temper's method** where `.temper/` holds `ways.toml`,
   `ways/` or `charters/`, as any kind of entry: the judgement says so
   (8), and the forge's design says what follows from it.
+- **A tree holds `ci.toml`** where `.temper/` holds an entry of that
+  name, of any kind: the judgement says so too (8). `ci.toml` is no
+  method file: a tree holding it alone holds no method.
 - **`ways/` and `charters/` are temper's alone:** an entry there that
   isn't a regular file named `.temper/ways/NAME.toml` or `.temper/charters/NAME.md` is a fault, a
   directory, a link or a submodule among them.
@@ -181,6 +187,9 @@ this judgement's, at its line. Missing, it is silent.
   live in its home repository, and it has none``.
 - **Hooks are each repository's own:** `hooks/` is judged in every
   repository.
+- **So is `ci.toml`:** it names the workflows of the repository that
+  holds it, and is judged in every repository, the home or not
+  (`ci-file.md`, 5).
 - **A context repository's `.temper/`** is never read.
 
 ## 7. Formats
@@ -191,6 +200,7 @@ this judgement's, at its line. Missing, it is silent.
 | a way's file | `format`, a key of its top table | 1 |
 | a charter's file | `format = N`, its front matter's line | 1 |
 | `hooks/config.toml` | `format = N`, before any header (`hooks.md`, 2.3) | 1 |
+| `ci.toml` | `format`, a key of its top table (`ci-file.md`, 7) | 1 |
 
 - **The rule is `configuration/file-formats.md`'s,** whole: absent is 1;
   a format moves only for what an older file can't say, with its moves'
@@ -220,9 +230,13 @@ this judgement's, at its line. Missing, it is silent.
   file section 2 reads, and whether its read was cut; whether the
   repository is the project's home, with the home's name; and the
   deployment's charters, as the root last gave them to the forge (8.1).
-- **What it gives:** whether the tree holds temper's method (2), and its
-  faults, in order, at most 16, the count of those past 16 beside them.
-  No fault is a good tree.
+  Where the tree holds `ci.toml`, also the forge's workflow directory's
+  listing at the commit, whether each branch its tiers name exists, the
+  deployment's bounds on gates and tiers, and whether an owner of the
+  project can sign on the repository's forge (8.2).
+- **What it gives:** whether the tree holds temper's method (2), whether
+  it holds `ci.toml` (2), and its faults, in order, at most 16, the
+  count of those past 16 beside them. No fault is a good tree.
 - **A charter's file, judged whole** (3.3, 8.1): its front matter and its
   part headings; then its settings charter, `settings` or its own name,
   one the deployment's charters hold:
@@ -237,9 +251,10 @@ this judgement's, at its line. Missing, it is silent.
   deployment's tasks hold at most 32``.
 - **Its order** is the reader's: entries before files; paths in byte
   order; in a file, its format first (7), then its lines in order, then,
-  for a charter's file, its settings charter and its room, and for a
-  way's file, its recipes' agreement, the guardrails and its charters
-  (`way-file.md`, 9); the charters' count after the files; home last.
+  for a charter's file, its settings charter and its room, for a way's
+  file, its recipes' agreement, the guardrails and its charters
+  (`way-file.md`, 9), and for `ci.toml`, its checks in `ci-file.md`, 5's
+  order; the charters' count after the files; home last.
 - **Bounds:** at most 64 files read, each within its section's bytes,
   at most 524,288 bytes in all. A listing or a file the forge cut is a
   fault, ``FILE: past what temper reads, 65,536 bytes``; past the files'
@@ -273,6 +288,22 @@ this judgement's, at its line. Missing, it is silent.
   (`jig/docs/design/domain/engine/project-charters.md`, 6) until the next
   read.
 
+### 8.2 Who can sign
+
+- **What it is:** for each project, the forges of its writable
+  repositories where no owner of the project can sign a change, each
+  with why: the playground's forge, which has no accounts, or a forge
+  where no person holding the project's owner role has an account the
+  forge knows, as `temper_dir_sign_off` is refused there
+  (`../domain/forge/temper-dir.md`, 5).
+- **Given by the root,** which holds the people, their roles and their
+  forge accounts, as it gives the deployment's charters (8.1): at its
+  start, before the forge's first read, and in each decision that makes
+  a settings revision, takes an adoption, or binds or unbinds a person's
+  forge account. The forge keeps the last in memory, never in the store.
+- **Read only for `ci.toml`:** a tree that doesn't hold it judges the
+  same whatever this says.
+
 ## 9. Testing
 
 Focused, with fuzzy where it says, in the judgement's crate.
@@ -284,6 +315,10 @@ Focused, with fuzzy where it says, in the judgement's crate.
   instructions alone; and the writer's text of any instructions and
   parts reading back to them, fuzzy too.
 - **The fixtures** of 7 read with no fault.
+- **`ci.toml`:** each check of `ci-file.md`, 5, with its words, in the
+  forge's crate where it needs the bounds, the reads or who can sign; a
+  tree holding `ci.toml` alone holds no method; who can sign read only
+  where the tree holds it.
 - **Order and bound:** a tree with more than 16 faults names the first
   16, in order, and the count past them.
 - **Fuzzy:** any tree within the bounds, of any entries, kinds and
@@ -295,6 +330,9 @@ Focused, with fuzzy where it says, in the judgement's crate.
 - **No version moves:** every `.temper/` file's newest format is 1, the
   form of every file written before this design, and `hooks/config.toml`
   without `format` reads as before.
+- **`ci.toml` is new** at format 1: a build before it neither reads nor
+  judges it (1), so its landing before the redeploy changes nothing
+  (`ci-file.md`, 8).
 - **Older builds** refuse `format` in `hooks/config.toml`, as a key
   before any header; nothing temper writes names it
   (`configuration/file-formats.md`, 9).

@@ -1,7 +1,11 @@
 # landing-settings: status
 
-2026-11-29. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
+2026-11-30. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
 
+- **Not yet:** 1.4: no repository takes its gates, tiers and tries from its own revision's `ci.toml` at a start, and none is known as waiting.
+- **Not yet:** 1.4: kind 5's entry for a repository its file holds is not refused.
+- **Not yet:** 1.4: no gate dispatch, tier run or landing log entry records `checks`.
+- **Not yet:** 1.4: no client shows a repository's file-held rows, and `see settings gates` neither names the file nor writes one out.
 
 - **Not yet:** 1.1: kind 4 has no `wait` [in flight: change 8587].
 - **Not yet:** 1.2: adoption's checks under `turn` of each gate's workflow and its triggers, of a reporting gate's workflow declaring `temper_tests` (left with the others by the user's word, goal 4045), and of the forge's autodetect and allowance of a manual merge.

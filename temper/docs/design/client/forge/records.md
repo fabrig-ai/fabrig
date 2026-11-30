@@ -154,7 +154,7 @@
   document, since holders read the core (`../../domain/areas.md`,
   section 4). Its document, `Findings`: `project`; `rows`, at most 128,
   newest first, each `FindingRow { number, kind, severity, area, state,
-  title, holder, at, why, hander, goal, reason, cleared }`, `holder` a
+  title, holder, at, why, hander, goal, reason, cleared, no_longer_run }`, `holder` a
   `Holder`, `at` when it was
   filed, `why` the last hand-off's, option, and `hander` who made that
   hand-off, a task or a party as `filer` is, option, present with `why`
@@ -162,7 +162,11 @@
   option, the task it was routed to; `reason`, option, a drop's, text
   of 400; `cleared`, option, a `FindingClearing { tier, run, at }`, the
   tier, its signature's source, bytes of 64, the run that cleared it
-  and when (`../../domain/red-findings.md`, section 6); `areas`, at most 16, each
+  and when (`../../domain/red-findings.md`, section 6); `no_longer_run`,
+  option, bytes of 64, `none` when absent: an uncleared finding's tier,
+  its signature's source, where that tier is no longer among its
+  repository's tiers in force (`../../domain/after-landing-runs.md`,
+  section 1), derived as the document is made; `areas`, at most 16, each
   `AreaRow { name, words, owner, holder }`, `owner` an `AreaOwner` (`../../protocol/configuration/settings-kinds.md`, 1) and
   `holder` an option of `Holder`, none where its owner does not stand;
   `triager`, its owner, option, and its holder; and `cut`, whether rows

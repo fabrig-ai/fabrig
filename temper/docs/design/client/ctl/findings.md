@@ -34,11 +34,13 @@ read one and its reds after landing".
   held by HOLDER: WORDS`, and its triager's line, then its findings
   newest first, a line each: `P/N`, state, kind, severity, area or `-`,
   holder, title, ` · ` between them; a cleared finding's line then
-  ends ` · cleared by TIER run N`. `[cut]` follows where the document
+  ends ` · cleared by TIER run N`, and an uncleared one whose tier is no
+  longer run (`../../domain/after-landing-runs.md`, section 1)
+  ` · tier TIER, no longer run`. `[cut]` follows where the document
   was cut.
 - **Its JSON,** the record `findings`: as before, each row with its
-  `goal` and `reason`, null where it has none, and `cleared`, `{tier,
-  run, at}` or null.
+  `goal` and `reason`, null where it has none, `cleared`, `{tier,
+  run, at}` or null, and `no_longer_run`, the tier's name or null.
 
 ## 3. `finding show`
 
@@ -49,7 +51,8 @@ read one and its reds after landing".
   `, the commit's first twelve hex digits, then each goal, `goal G`,
   then ` in milestone M` and `, person P` where it has them, `; `
   between goals, or `no goal`; then, where cleared, `cleared: TIER run N
-  at TIME`, UTC to the minute; then its body.
+  at TIME`, UTC to the minute, or, where its tier is no longer run,
+  `tier TIER, no longer run`; then its body.
 
   ```
   blame: owned
