@@ -74,7 +74,7 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     let hold = tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits };
     send_task(&mut core, &limits, tasks::Event::Resource { name: resource.clone(), hold });
     let mut asked = goal(&context, BUDGET);
-    asked.holdings = Box::new([tasks::Holding::Write { resource, kind: 1 }]);
+    asked.holdings = Box::new([tasks::Holding::Write { resource, kind: 1, idle_bound: None }]);
     let spec = asked.spec.clone();
     let contract = asked.contract.clone();
     let llm = asked.llm.clone();
@@ -179,7 +179,7 @@ fn check_make_requires_the_resource_report_before_saying_a_goal_can_be_made() {
     let number = seed.number();
     let resource = tasks::Name { connector: 1, path: Box::new([Box::from(*b"g")]) };
     let mut asked = goal(&context, BUDGET);
-    asked.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1 }]);
+    asked.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
     let make = seed.goal(TASK, &context, asked).expect("fits the requester");
     assert_eq!(core.check_make(&env.limits, &make), Err(tasks::Refusal::Unreported));
     connector_step(

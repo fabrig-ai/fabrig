@@ -120,6 +120,7 @@ record Effect
 enum Writer = d::Writer
 record WriterSlot = d::WriterSlot
 record PoolSlots = d::PoolSlots
+record IdleBound = d::IdleBound
 record WriteHolding
 record SlotHolding
 enum Holding = d::Holding

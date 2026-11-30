@@ -25,7 +25,11 @@ fn name() -> Name {
 }
 
 fn holding(pooled: bool) -> Holding {
-    if pooled { Holding::Slot { pool: name(), kind: KIND } } else { Holding::Write { resource: name(), kind: KIND } }
+    if pooled {
+        Holding::Slot { pool: name(), kind: KIND }
+    } else {
+        Holding::Write { resource: name(), kind: KIND, idle_bound: None }
+    }
 }
 
 fn configured(limits: &Limits, pooled: bool) -> World {
@@ -779,7 +783,7 @@ fn a_hand_down_uses_the_resource_name_despite_a_different_declared_kind() {
     creator.holdings = Box::new([holding(false)]);
     assert_eq!(world.make(PERSON_PARTY, vec![creator]), Reply::Made(vec![ROOT]));
     let mut member = task(WAITER, &[]);
-    member.holdings = Box::new([Holding::Write { resource: name(), kind: OTHER_KIND }]);
+    member.holdings = Box::new([Holding::Write { resource: name(), kind: OTHER_KIND, idle_bound: None }]);
     assert_eq!(world.make(Party::Task(ROOT), vec![member]), Reply::Made(vec![WAITER]));
     assert!(world.record(ROOT).holdings.is_empty());
     assert!(world.record(WAITER).holds_taken);

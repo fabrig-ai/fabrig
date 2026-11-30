@@ -33,7 +33,7 @@ fn name(id: u8) -> Name {
 }
 
 fn write_hold(id: u8) -> Holding {
-    Holding::Write { resource: name(id), kind: KIND }
+    Holding::Write { resource: name(id), kind: KIND, idle_bound: None }
 }
 
 fn configure(h: &mut Harness) {

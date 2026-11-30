@@ -7,8 +7,8 @@
 )]
 use crate::domain::{Domain, publish, record, task_mut};
 use crate::{
-    HoldKind, Holding, Limits, Name, New, Party, Phase, PoolSlots, Problem, Refusal, Request, ResourceKind, Stored,
-    Taken, TaskRecord, Was,
+    HoldKind, Holding, IdleBound, Limits, Name, New, Party, Phase, PoolSlots, Problem, Refusal, Request, ResourceKind,
+    Stored, Taken, TaskRecord, Was,
 };
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, Set, Token};
@@ -402,6 +402,11 @@ pub(crate) fn check_batch(domain: &Domain, limits: &Limits, creator: Party, batc
             if !shape(limits, name(needed)) {
                 return Err(Problem::new(Some(new.number), Refusal::Holds));
             }
+            if let Holding::Write { idle_bound: Some(bound), .. } = needed
+                && !valid_idle_bound(bound)
+            {
+                return Err(Problem::new(Some(new.number), Refusal::Holds));
+            }
             if available_access(domain, new.project, name(needed)) == crate::ResourceAccess::Unavailable {
                 return Err(Problem::new(Some(new.number), Refusal::ResourceUnavailable));
             }
@@ -733,6 +738,44 @@ pub(crate) fn standing(domain: &Domain, connector: u16) -> Box<[(u64, Name)]> {
     holds.into_boxed()
 }
 
+fn valid_idle_bound(bound: &IdleBound) -> bool {
+    // Leave room for `Idle since YYYY-MM-DDTHH:MMZ: ` in a 512-byte hold account.
+    bound.span.as_nanos() != 0 && bound.words.len() <= 482 && skein_lib::bytes::is_utf8(&bound.words)
+}
+
+pub(crate) fn idle_bound(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    name: &Name,
+    bound: Option<IdleBound>,
+    out: &mut Queue<Request>,
+) {
+    if !domain.ready() {
+        return;
+    }
+    if let Some(bound) = &bound
+        && !valid_idle_bound(bound)
+    {
+        return;
+    }
+    let Some(row) = task_mut(domain, task) else { return };
+    if !row.record.holds_taken {
+        return;
+    }
+    for holding in &mut row.record.holdings {
+        if let Holding::Write { resource, idle_bound, .. } = holding
+            && resource == name
+        {
+            if *idle_bound != bound {
+                *idle_bound = bound;
+                publish(domain, env, task, out);
+            }
+            return;
+        }
+    }
+}
+
 /// A connector's failed-resource cleanup can leave its resource for the tree root.
 /// Transfer ownership before the failed task ends, so admission still sees a holder.
 pub(crate) fn retained(
@@ -775,17 +818,17 @@ pub(crate) fn retained(
         return;
     }
     let mut kept = List::with_capacity(capacity);
-    let mut found = false;
+    let mut found = None;
     for held in &child.holdings {
         if same(held, holding) {
-            found = true;
+            found = Some(held);
         } else {
             kept.push(held.clone()).expect("child holds bounded");
         }
     }
-    if !found {
-        return;
-    }
+    let Some(held) = found else { return };
+    // Keep the existing bound, not a new policy from the transfer's selector.
+    let holding = held.clone();
     let mut owned = List::with_capacity(capacity);
     for held in &parent.holdings {
         owned.push(held.clone()).expect("root holds bounded");
@@ -795,11 +838,11 @@ pub(crate) fn retained(
     task_mut(domain, root).expect("retaining root live").record.holdings = owned.into_boxed();
     publish(domain, env, task, out);
     publish(domain, env, root, out);
-    if rule(domain, holding) != Some(HoldKind::Shared) {
-        released(domain, task, holding, out);
+    if rule(domain, &holding) != Some(HoldKind::Shared) {
+        released(domain, task, &holding, out);
         out.push(Request::Taken { task: root, holdings: Box::new([holding.clone()]) });
     }
-    check_waiters(domain, env, name(holding), out);
+    check_waiters(domain, env, name(&holding), out);
 }
 
 /// Rebuild the wall-projected wait timers after all live rows were restored.

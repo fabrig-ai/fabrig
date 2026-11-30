@@ -1,4 +1,6 @@
 //! A member's symbols and connector refusals (domain/tasks/holds.md, 1 and 2).
+
+mod idle;
 use super::{
     fill::{ask, goal, signed_in},
     *,

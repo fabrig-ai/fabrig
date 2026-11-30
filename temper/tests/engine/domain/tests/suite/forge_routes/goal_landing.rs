@@ -48,7 +48,11 @@ pub(super) fn row(world: &World, task: u64) -> forge_top::ChangeRow {
 
 pub(super) fn assert_goal_holds(world: &World, goal: u64, branch: &[u8]) {
     assert_eq!(forge_hold(world, branch).expect("goal branch hold").task, goal);
-    assert!(live_task(world, goal).holdings.contains(&tasks::Holding::Write { resource: resource(branch), kind: 1 }));
+    assert!(live_task(world, goal).holdings.contains(&tasks::Holding::Write {
+        resource: resource(branch),
+        kind: 1,
+        idle_bound: None
+    }));
 }
 
 fn enable_scope_questions(world: &mut World) {

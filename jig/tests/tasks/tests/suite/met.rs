@@ -227,7 +227,8 @@ fn a_live_met_leaves_all_ordinary_sender_room_available() {
 fn a_waiters_last_dependency_removed_returns_it_to_its_place_without_a_met() {
     let mut world = World::new(872, LIMITS);
     world.configure_holds(1, vec![ResourceKind { kind: 1, hold: HoldKind::Exclusive { taken: Taken::Waits } }]);
-    let resource = Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1 };
+    let resource =
+        Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1, idle_bound: None };
     for number in [OTHER, KEPT] {
         let mut new = task(number, &[]);
         new.holdings = Box::new([resource.clone()]);

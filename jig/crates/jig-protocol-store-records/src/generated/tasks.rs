@@ -860,11 +860,36 @@ pub fn pool_slots_to_domain(record: crate::tasks_v13::PoolSlots, context: &crate
     })
 }
 
+#[must_use]
+pub fn idle_bound_to_record(value: &jig_domain_core_vocabulary::tasks::IdleBound) -> crate::tasks_v13::IdleBound {
+    let jig_domain_core_vocabulary::tasks::IdleBound { span: field_000000, words: field_000001 } = value;
+    crate::tasks_v13::IdleBound {
+        span: *field_000000,
+        words: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn idle_bound_to_domain(record: crate::tasks_v13::IdleBound) -> jig_domain_core_vocabulary::tasks::IdleBound {
+    let crate::tasks_v13::IdleBound { span: field_000000, words: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::IdleBound {
+        span: field_000000,
+        words: field_000001
+    }
+}
+
 pub fn holding_to_record(value: &jig_domain_core_vocabulary::tasks::Holding, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Holding, crate::tasks_v13::Problem> {
     Ok(match value {
-        jig_domain_core_vocabulary::tasks::Holding::Write { resource: field_000000, kind: field_000001 } => crate::tasks_v13::Holding::Write(crate::tasks_v13::WriteHolding {
+        jig_domain_core_vocabulary::tasks::Holding::Write { resource: field_000000, kind: field_000001, idle_bound: field_000002 } => crate::tasks_v13::Holding::Write(crate::tasks_v13::WriteHolding {
             resource: crate::codec::tasks::name_to_record(field_000000, context)?,
-            kind: *field_000001
+            kind: *field_000001,
+            idle_bound: match field_000002 {
+                Some(item) => {
+                    let converted = idle_bound_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         jig_domain_core_vocabulary::tasks::Holding::Slot { pool: field_000000, kind: field_000001 } => crate::tasks_v13::Holding::Slot(crate::tasks_v13::SlotHolding {
             pool: crate::codec::tasks::name_to_record(field_000000, context)?,
@@ -876,10 +901,17 @@ pub fn holding_to_record(value: &jig_domain_core_vocabulary::tasks::Holding, con
 pub fn holding_to_domain(record: crate::tasks_v13::Holding, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Holding, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::Holding::Write(held) => {
-            let crate::tasks_v13::WriteHolding { resource: field_000000, kind: field_000001 } = held;
+            let crate::tasks_v13::WriteHolding { resource: field_000000, kind: field_000001, idle_bound: field_000002 } = held;
             jig_domain_core_vocabulary::tasks::Holding::Write {
                 resource: crate::codec::tasks::name_to_domain(field_000000, context)?,
-                kind: field_000001
+                kind: field_000001,
+                idle_bound: match field_000002 {
+                    Some(item) => {
+                        let converted = idle_bound_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         crate::tasks_v13::Holding::Slot(held) => {

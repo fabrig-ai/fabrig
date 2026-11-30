@@ -325,7 +325,7 @@ fn task_with_lineage(
     let mut resources = List::with_capacity(limits.documents.lines);
     for value in row.holdings.iter().take(bound(limits)) {
         let (name, kind, part_kind) = match value {
-            tasks::Holding::Write { resource, kind } => (resource, *kind, PartKind::Resource),
+            tasks::Holding::Write { resource, kind, .. } => (resource, *kind, PartKind::Resource),
             tasks::Holding::Slot { pool, kind } => (pool, *kind, PartKind::Pool),
         };
         let slot = core.tasks.writer(name);

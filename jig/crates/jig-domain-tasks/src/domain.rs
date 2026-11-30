@@ -1262,6 +1262,9 @@ pub fn step_with_charters(
         Event::Hold { task, why } => crate::run::hold(domain, env, task, why, out),
         Event::HoldFrom { task, why, source } => crate::run::hold_from(domain, env, task, why, Some(source), out),
         Event::EffectsSettled { task } => crate::closing::effects_settled(domain, env, task, out),
+        Event::IdleBound { task, resource, bound } => {
+            crate::holds::idle_bound(domain, env, task, &resource, bound, out);
+        }
         Event::Retained { task, root, holding } => crate::holds::retained(domain, env, task, root, &holding, out),
         Event::Settled { task } => crate::closing::settled(domain, env, task, out),
         Event::QuestionOwedNotice { task, message } => crate::questions::owed(domain, env, task, message, out),

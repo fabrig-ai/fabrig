@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0xc5, 0x5a, 0x2f, 0x79, 0xf2, 0x76, 0x05, 0x06, 0x51, 0xea, 0x39, 0xca, 0x7a, 0xf0, 0x8c, 0x88, 0x28, 0x11, 0x01,
-    0x63, 0x8a, 0x84, 0x48, 0x8a, 0x65, 0xec, 0x30, 0xfc, 0xf0, 0x3f, 0xac, 0xe4,
+    0xef, 0x2c, 0xc5, 0xa1, 0x4c, 0x4c, 0xf2, 0x64, 0x23, 0xeb, 0xc7, 0xa2, 0x8b, 0x3c, 0xc4, 0xd4, 0xb3, 0x6a, 0xb2,
+    0x90, 0xd9, 0xfe, 0x3a, 0x0b, 0xa1, 0x54, 0xa5, 0xc0, 0x2f, 0xd8, 0x86, 0xf4,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -40,6 +40,7 @@ pub struct Limits {
     pub authority_note_resources: u32,
     pub segment_bytes: u32,
     pub name_path: u32,
+    pub idle_bound_words: u32,
     pub charter_project_value: u32,
     pub charter_composed_way: u32,
     pub charter_composed_recipe: u32,
@@ -178,6 +179,7 @@ pub const CEILINGS: Limits = Limits {
     authority_note_resources: 65_536,
     segment_bytes: 4_096,
     name_path: 65_536,
+    idle_bound_words: 482,
     charter_project_value: 32,
     charter_composed_way: 32,
     charter_composed_recipe: 32,
@@ -316,6 +318,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "authority_note_resources",
     "segment_bytes",
     "name_path",
+    "idle_bound_words",
     "charter_project_value",
     "charter_composed_way",
     "charter_composed_recipe",
@@ -458,6 +461,7 @@ impl Limits {
             self.authority_note_resources,
             self.segment_bytes,
             self.name_path,
+            self.idle_bound_words,
             self.charter_project_value,
             self.charter_composed_way,
             self.charter_composed_recipe,
@@ -601,6 +605,7 @@ impl Limits {
             authority_note_resources: self.authority_note_resources.min(most),
             segment_bytes: self.segment_bytes.min(most),
             name_path: self.name_path.min(most),
+            idle_bound_words: self.idle_bound_words.min(most),
             charter_project_value: self.charter_project_value.min(most),
             charter_composed_way: self.charter_composed_way.min(most),
             charter_composed_recipe: self.charter_composed_recipe.min(most),
@@ -741,6 +746,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AUTHORITY_NOTE_RESOURCES,
     paths::SEGMENT_BYTES,
     paths::NAME_PATH,
+    paths::IDLE_BOUND_WORDS,
     paths::CHARTER_PROJECT_VALUE,
     paths::CHARTER_COMPOSED_WAY,
     paths::CHARTER_COMPOSED_RECIPE,
@@ -1055,8 +1061,12 @@ pub mod paths {
     pub const POOL_SLOTS_POOL: Path = Path::new("PoolSlots.pool");
     pub const POOL_SLOTS_SLOTS: Path = Path::new("PoolSlots.slots");
     pub const POOL_SLOTS_TAIL: Path = Path::new("PoolSlots (tail)");
+    pub const IDLE_BOUND_SPAN: Path = Path::new("IdleBound.span");
+    pub const IDLE_BOUND_WORDS: Path = Path::new("IdleBound.words");
+    pub const IDLE_BOUND_TAIL: Path = Path::new("IdleBound (tail)");
     pub const WRITE_HOLDING_RESOURCE: Path = Path::new("WriteHolding.resource");
     pub const WRITE_HOLDING_KIND: Path = Path::new("WriteHolding.kind");
+    pub const WRITE_HOLDING_IDLE_BOUND: Path = Path::new("WriteHolding.idle_bound");
     pub const WRITE_HOLDING_TAIL: Path = Path::new("WriteHolding (tail)");
     pub const SLOT_HOLDING_POOL: Path = Path::new("SlotHolding.pool");
     pub const SLOT_HOLDING_KIND: Path = Path::new("SlotHolding.kind");
@@ -5977,11 +5987,66 @@ impl Record for PoolSlots {
     }
 }
 
+// Type: IdleBound.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct IdleBound {
+    pub span: skein_lib::Duration,
+    pub words: Box<[u8]>,
+}
+
+// Record: IdleBound.
+impl IdleBound {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, idle_bound_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for IdleBound {
+    type Limits = Limits;
+    const TAIL: Path = paths::IDLE_BOUND_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "IdleBound")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "IdleBound")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Span, &self.span, limits, out, paths::IDLE_BOUND_SPAN)?;
+        field::write(field::Text { limit: limits.idle_bound_words.min(CEILINGS.idle_bound_words) }, &self.words, limits, out, paths::IDLE_BOUND_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            span: field::read(field::Span, limits, reader, paths::IDLE_BOUND_SPAN)?,
+            words: field::read(field::Text { limit: limits.idle_bound_words.min(CEILINGS.idle_bound_words) }, limits, reader, paths::IDLE_BOUND_WORDS)?,
+        })
+    }
+}
+
 // Type: WriteHolding.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WriteHolding {
     pub resource: Name,
     pub kind: u16,
+    pub idle_bound: Option<IdleBound>,
 }
 
 // Record: WriteHolding.
@@ -5989,11 +6054,13 @@ impl WriteHolding {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("Name"),
         skein_codec::bounds::Node::Scalar(2),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Named("IdleBound"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
+    pub const ENCODED_AT_ZERO: u64 = 21;
 }
 
 impl Record for WriteHolding {
@@ -6020,6 +6087,7 @@ impl Record for WriteHolding {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.resource, limits, out, paths::WRITE_HOLDING_RESOURCE)?;
         field::write(field::U16, &self.kind, limits, out, paths::WRITE_HOLDING_KIND)?;
+        field::write(field::Optional { item: field::Nested }, &self.idle_bound, limits, out, paths::WRITE_HOLDING_IDLE_BOUND)?;
         Ok(())
     }
 
@@ -6027,6 +6095,7 @@ impl Record for WriteHolding {
         Ok(Self {
             resource: field::read(field::Nested, limits, reader, paths::WRITE_HOLDING_RESOURCE)?,
             kind: field::read(field::U16, limits, reader, paths::WRITE_HOLDING_KIND)?,
+            idle_bound: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WRITE_HOLDING_IDLE_BOUND)?,
         })
     }
 }
@@ -6101,7 +6170,7 @@ impl Holding {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 22;
 }
 
 impl Record for Holding {
@@ -25688,6 +25757,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Holding", nodes: Holding::SHAPE },
     skein_codec::bounds::Declaration { name: "HotDefinition", nodes: HotDefinition::SHAPE },
     skein_codec::bounds::Declaration { name: "HotHistory", nodes: HotHistory::SHAPE },
+    skein_codec::bounds::Declaration { name: "IdleBound", nodes: IdleBound::SHAPE },
     skein_codec::bounds::Declaration { name: "InboxItem", nodes: InboxItem::SHAPE },
     skein_codec::bounds::Declaration { name: "InvalidResult", nodes: InvalidResult::SHAPE },
     skein_codec::bounds::Declaration { name: "JobContract", nodes: JobContract::SHAPE },
@@ -25947,6 +26017,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.authority_note_resources,
     CEILINGS.segment_bytes,
     CEILINGS.name_path,
+    CEILINGS.idle_bound_words,
     CEILINGS.charter_project_value,
     CEILINGS.charter_composed_way,
     CEILINGS.charter_composed_recipe,

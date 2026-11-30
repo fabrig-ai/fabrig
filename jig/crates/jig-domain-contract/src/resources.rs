@@ -2,7 +2,7 @@
 
 use crate::ops::{Executor, Hold, HoldSource, Refusal, Spec};
 use alloc::boxed::Box;
-use skein_lib::{ReplyTo, Token};
+use skein_lib::{Duration, ReplyTo, Token};
 
 /// What one adopted resource permits this project to do.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -41,9 +41,18 @@ pub struct Name {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Holding {
     /// Exclusive write resource and its connector-defined kind.
-    Write { resource: Name, kind: u16 },
+    Write { resource: Name, kind: u16, idle_bound: Option<IdleBound> },
     /// Counted pool resource and its connector-defined kind.
     Slot { pool: Name, kind: u16 },
+}
+
+/// When jig holds this resource's idle holder (jig/docs/design/domain/tasks/holds.md, 5).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct IdleBound {
+    /// A nonzero duration of uninterrupted idle time.
+    pub span: Duration,
+    /// UTF-8 words after the idle timestamp, at most 482 bytes.
+    pub words: Box<[u8]>,
 }
 
 /// Whether a busy resource refuses admission or queues its next holder.
@@ -175,6 +184,8 @@ pub enum Up {
     },
     /// Unasked: a resource's role and hold kind.
     Resource { project: u32, name: Name, role: ResourceRole, hold: HoldKind },
+    /// Set or clear the idle bound on this connector's standing write holding.
+    IdleBound { task: u64, resource: Name, bound: Option<IdleBound> },
     /// Unasked: a pool's slot count.
     PoolSlots { name: Name, slots: u32 },
     /// Unasked: a task's resource drifted.

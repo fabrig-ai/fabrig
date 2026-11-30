@@ -53,7 +53,7 @@ fn name(value: u8) -> Name {
     Name { connector: 1, path: Box::new([Box::new([value])]) }
 }
 fn write(value: u8, kind: u16) -> Holding {
-    Holding::Write { resource: name(value), kind }
+    Holding::Write { resource: name(value), kind, idle_bound: None }
 }
 fn slot() -> Holding {
     Holding::Slot { pool: name(2), kind: 2 }

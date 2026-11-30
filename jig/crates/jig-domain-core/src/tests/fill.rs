@@ -204,7 +204,7 @@ fn take_write_holdings(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
                 access: tasks::ResourceAccess::Writable,
             },
         );
-        holdings.push(tasks::Holding::Write { resource, kind: 1 }).unwrap();
+        holdings.push(tasks::Holding::Write { resource, kind: 1, idle_bound: None }).unwrap();
     }
     member.holdings = holdings.into_boxed();
     step(

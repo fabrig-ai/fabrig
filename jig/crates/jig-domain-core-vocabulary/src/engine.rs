@@ -70,6 +70,7 @@ fn connector_class(up: &Up) -> Class {
         | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => Class::New,
         Up::Resources(up) => match up {
             resources::Up::Resource { .. }
+            | resources::Up::IdleBound { .. }
             | resources::Up::PoolSlots { .. }
             | resources::Up::Drift { .. }
             | resources::Up::Hold { .. } => Class::New,

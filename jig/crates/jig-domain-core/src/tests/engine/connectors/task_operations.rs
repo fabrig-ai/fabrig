@@ -125,7 +125,7 @@ fn write_tree(resource: &resources::Name, holding: &resources::Holding) -> (Engi
 fn writer_and_retained() {
     const OTHER_ENTRY: u64 = ENTRY + 1;
     let resource = resources::Name { connector: EMPTY.0, path: Box::new([Box::from(b"held".as_slice())]) };
-    let holding = resources::Holding::Write { resource: resource.clone(), kind: 1 };
+    let holding = resources::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None };
     let (mut direct, env) = write_tree(&resource, &holding);
     let (mut port, _) = write_tree(&resource, &holding);
     let reply = || ReplyTo::new(OWNER);
@@ -293,7 +293,7 @@ fn only_the_resource_connector_learns_each_live_hold_and_writer_change() {
         },
     );
     let mut member = new_row(&core, ROOT, tasks::Funder::Period { project: PROJECT, period: 1 }, None);
-    member.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1 }]);
+    member.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
     let mut engine = Engine::from_core(core);
     let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
     let reply = || ReplyTo::new(OWNER);
@@ -349,7 +349,7 @@ fn only_the_resource_connector_learns_each_live_hold_and_writer_change() {
 fn a_busy_effect_writer_is_refused_and_can_retry_after_the_slot_is_freed() {
     const WAITING: u64 = ENTRY + 1;
     let resource = resources::Name { connector: EMPTY.0, path: Box::new([Box::from(b"held".as_slice())]) };
-    let holding = resources::Holding::Write { resource: resource.clone(), kind: 1 };
+    let holding = resources::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None };
     let (mut engine, env) = write_tree(&resource, &holding);
     let take = |entry| {
         Event::Connector(

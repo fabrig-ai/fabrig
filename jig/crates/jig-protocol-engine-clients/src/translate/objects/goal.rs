@@ -107,7 +107,7 @@ pub fn goal(models: &[crate::Model], value: &t::New, limits: &w::Limits) -> Resu
     let mut holdings = List::with_capacity(super::super::count(value.holdings.len())?);
     for row in &value.holdings {
         let (name, kind) = match row {
-            t::Holding::Write { resource, kind } => (resource, *kind),
+            t::Holding::Write { resource, kind, .. } => (resource, *kind),
             t::Holding::Slot { pool, kind } => (pool, *kind),
         };
         let mut path = List::with_capacity(super::super::count(name.path.len())?);

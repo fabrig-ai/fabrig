@@ -665,7 +665,7 @@ fn resource_wait_names_the_holder_and_counts_from_the_latest_join() {
     }
     for (task, made) in [(1, Wall::EPOCH), (2, SINCE)] {
         let mut member = new_row(&core, task, tasks::Funder::Period { project: 1, period: 1 }, None);
-        member.holdings = Box::new([tasks::Holding::Write { resource: name.clone(), kind: 1 }]);
+        member.holdings = Box::new([tasks::Holding::Write { resource: name.clone(), kind: 1, idle_bound: None }]);
         fixtures::make_batch_at(&mut core, &limits, tasks::Party::Person(1), Box::new([member]), made);
     }
     let mut row = core.tasks.task(2).unwrap().clone();

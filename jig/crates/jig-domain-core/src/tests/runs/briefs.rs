@@ -208,8 +208,8 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
         &[1, 2],
         6,
         Box::new([
-            tasks::Holding::Write { resource: one.clone(), kind: 1 },
-            tasks::Holding::Write { resource: two.clone(), kind: 1 },
+            tasks::Holding::Write { resource: one.clone(), kind: 1, idle_bound: None },
+            tasks::Holding::Write { resource: two.clone(), kind: 1, idle_bound: None },
         ]),
     );
     let out = finish_index(&mut engine, &env, TASK);

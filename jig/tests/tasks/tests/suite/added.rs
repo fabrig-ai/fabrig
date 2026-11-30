@@ -409,7 +409,7 @@ fn a_dependency_on_an_ancestor_names_the_circle_in_order() {
 }
 
 fn resource() -> Holding {
-    Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1 }
+    Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1, idle_bound: None }
 }
 
 #[test]

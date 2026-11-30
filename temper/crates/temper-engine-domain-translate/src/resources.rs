@@ -262,7 +262,7 @@ pub fn forge_name(connector: u16, resource: &tasks::Name, limit: u32) -> Option<
 
 #[must_use]
 pub fn write_holding(connector: u16, name: &forge::Name, limits: &tasks::Limits) -> Option<tasks::Holding> {
-    Some(tasks::Holding::Write { resource: hub_name(connector, name, limits)?, kind: 1 })
+    Some(tasks::Holding::Write { resource: hub_name(connector, name, limits)?, kind: 1, idle_bound: None })
 }
 
 #[cfg(test)]

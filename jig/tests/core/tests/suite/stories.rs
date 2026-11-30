@@ -1060,6 +1060,7 @@ fn a_batch_waits_without_creating_a_task_or_reserving_funding_until_its_resource
                 holdings: Box::new([tasks::Holding::Write {
                     resource: tasks::Name { connector: FIRST_CONNECTOR, path: resource.segments().into() },
                     kind: 1,
+                    idle_bound: None,
                 }]),
                 wake: tasks::WakePolicy::DEFAULT,
                 recurring: None,

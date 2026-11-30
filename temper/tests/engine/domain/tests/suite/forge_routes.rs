@@ -2504,7 +2504,7 @@ fn a_chat_made_before_its_home_was_adopted_reads_the_home_and_says_why() {
     let task = live_task(&world, assignment.task);
     let branch = format!("temper/{}/r{}", task.root, task.number).into_bytes();
     assert!(task.holdings.iter().any(|holding| matches!(holding,
-    tasks::Holding::Write { resource, kind: 1 }
+    tasks::Holding::Write { resource, kind: 1, idle_bound: None }
         if resource.connector == 0 && resource.path.as_ref() == [
             Box::from(forge_world::REPO.forge.to_be_bytes()),
             Box::from(forge_world::REPO.repository.to_be_bytes()),

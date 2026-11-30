@@ -1,5 +1,6 @@
 //! Taking the outcomes of a task's waits (jig/docs/design/domain/engine/waits.md, 5).
 
+mod idle;
 mod words;
 
 use super::{activity, own};
@@ -192,6 +193,11 @@ pub(crate) fn refresh(core: &mut Core) {
             Some(agenda) => Some(agenda.first.at),
             None => None,
         };
+        let at = match (at, idle::first(row)) {
+            (Some(wait), Some((bound, ..))) => Some(wait.min(bound)),
+            (None, Some((bound, ..))) => Some(bound),
+            (wait, None) => wait,
+        };
         core.wait_alarms.arm(task, at);
     }
 }
@@ -218,7 +224,21 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     }
     let Some(task) = core.wait_alarms.expire(env.wall) else { return out };
     let Some(row) = core.tasks.task(task) else { return out };
-    let Some(agenda) = agenda(core, row, activity(core, row)) else { return out };
+    let agenda = agenda(core, row, activity(core, row));
+    if let Some((at, since, connector, words)) = idle::first(row)
+        && match &agenda {
+            Some(wait) => at < wait.first.at,
+            None => true,
+        }
+    {
+        if at > env.wall {
+            core.wait_alarms.arm(task, Some(at));
+        } else {
+            crate::routing::children::append_tasks(core, env, idle::hold(task, since, connector, words), &mut out);
+        }
+        return out;
+    }
+    let Some(agenda) = agenda else { return out };
     if agenda.first.at > env.wall {
         // The wait no longer has this bound.
         core.wait_alarms.arm(task, Some(agenda.first.at));

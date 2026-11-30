@@ -153,8 +153,8 @@ fn projection_writers(procedure: bool) -> ProjectionWriterFixture {
     }
     let mut holder = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
     holder.holdings = Box::new([
-        tasks::Holding::Write { resource: resources[0].clone(), kind: 1 },
-        tasks::Holding::Write { resource: resources[1].clone(), kind: 1 },
+        tasks::Holding::Write { resource: resources[0].clone(), kind: 1, idle_bound: None },
+        tasks::Holding::Write { resource: resources[1].clone(), kind: 1, idle_bound: None },
     ]);
     if procedure {
         holder.executor = tasks::Executor::Procedure { connector: 2, code: 1 };

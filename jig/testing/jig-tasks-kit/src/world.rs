@@ -684,6 +684,7 @@ impl World {
             | Event::Hold { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
+            | Event::IdleBound { .. }
             | Event::Retained { .. }
             | Event::Settled { .. }
             | Event::Restore { .. }
@@ -818,6 +819,7 @@ impl World {
             | Event::Hold { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
+            | Event::IdleBound { .. }
             | Event::Retained { .. }
             | Event::Settled { .. }
             | Event::Restore { .. }

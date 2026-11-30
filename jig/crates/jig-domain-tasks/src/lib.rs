@@ -170,8 +170,8 @@ pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, vali
 pub use boundary::{
     Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
     DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,
-    HoldingEntry, HoldingEntryKind, InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New, NewsClass,
-    NewsWait, NoticeState, NumberedEntry, Parameter, Party, PersonAddress, PersonAnswer, PersonOffer,
+    HoldingEntry, HoldingEntryKind, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New,
+    NewsClass, NewsWait, NoticeState, NumberedEntry, Parameter, Party, PersonAddress, PersonAnswer, PersonOffer,
     PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision, ProcedureInput, ProcedureMessage,
     QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap, RecurringState,
     RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups, ResultKind,

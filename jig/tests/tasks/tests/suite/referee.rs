@@ -187,7 +187,7 @@ fn resource_referee_rejects_duplicate_holds_partial_holds_pool_overadmission_and
     use jig_domain_tasks::{Holding, Name as ResourceName, PoolSlots, Writer, WriterSlot};
     use jig_tasks_world::{LIMITS, World, task};
     let resource = ResourceName { connector: 1, path: Box::new([Box::new([1])]) };
-    let holding = Holding::Write { resource: resource.clone(), kind: 1 };
+    let holding = Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None };
     let mut world = World::new(500, LIMITS);
     world.make(Party::Person(1), vec![task(1, &[]), task(2, &[])]);
     let mut first = world.record(1).clone();
@@ -626,7 +626,7 @@ fn live_queue_and_dependency_circles_are_judged_from_rows() {
         let holding = if pooled {
             Holding::Slot { pool: resource.clone(), kind: 2 }
         } else {
-            Holding::Write { resource: resource.clone(), kind: 1 }
+            Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }
         };
         holder.holdings = Box::new([holding.clone()]);
         waiter.holdings = Box::new([holding]);
@@ -686,7 +686,7 @@ fn shared_writes_allow_two_holders_but_exclusive_writes_do_not() {
     let mut live = Vec::new();
     for number in [1, 2] {
         let mut row = world.record(number).clone();
-        row.holdings = Box::new([Holding::Write { resource: name.clone(), kind: 1 }]);
+        row.holdings = Box::new([Holding::Write { resource: name.clone(), kind: 1, idle_bound: None }]);
         live.push(row);
     }
     // A named report wins over the configured Exclusive kind.
@@ -704,7 +704,7 @@ fn a_shared_waiter_adds_no_queue_edge_even_when_its_holder_waits_for_it() {
     let mut holder = world.record(1).clone();
     let mut waiter = world.record(2).clone();
     holder.waiting_on = Box::new([2]);
-    holder.holdings = Box::new([Holding::Write { resource: name.clone(), kind: 1 }]);
+    holder.holdings = Box::new([Holding::Write { resource: name.clone(), kind: 1, idle_bound: None }]);
     waiter.phase = Phase::Waiting;
     waiter.holds_taken = false;
     waiter.hold_wait_since = Some(skein_lib::Wall::EPOCH);

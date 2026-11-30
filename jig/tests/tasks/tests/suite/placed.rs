@@ -727,8 +727,11 @@ fn inheriting_a_procedures_resource_under_a_stop_starts_no_activation() {
         1,
         vec![tasks::ResourceKind { kind: 1, hold: tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits } }],
     );
-    let resource =
-        tasks::Holding::Write { resource: tasks::Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1 };
+    let resource = tasks::Holding::Write {
+        resource: tasks::Name { connector: 1, path: Box::new([Box::new([1])]) },
+        kind: 1,
+        idle_bound: None,
+    };
     let mut procedure = task(1, &[]);
     procedure.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
     procedure.holdings = Box::new([resource.clone()]);

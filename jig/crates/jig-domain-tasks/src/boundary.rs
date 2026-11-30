@@ -18,7 +18,7 @@ pub use jig_domain_contract::ops::{
     SubscriptionKind, SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
 };
 pub use jig_domain_contract::procedures::{DelegationContext, ProcedureDecision, ProcedureMessage, StepEnd};
-pub use jig_domain_contract::resources::{Holding, Name};
+pub use jig_domain_contract::resources::{Holding, IdleBound, Name};
 pub use jig_domain_contract::topics::{NewsClass, Subscription};
 use skein_lib::{List, ReplyTo, Wall};
 
@@ -1193,6 +1193,12 @@ pub enum Event {
     EffectsSettled {
         /// Closing task whose prior effects have settled.
         task: u64,
+    },
+    /// A connector set or cleared a standing write holding's idle bound.
+    IdleBound {
+        task: u64,
+        resource: Name,
+        bound: Option<IdleBound>,
     },
     /// A connector kept one failed task's resource for its tree root until that root closes.
     Retained {

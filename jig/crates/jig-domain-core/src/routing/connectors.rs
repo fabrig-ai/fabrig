@@ -101,6 +101,12 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 crate::effects::resource(core, &env.limits, work, project, name, role, hold);
                 stopping::empty()
             }
+            resources::Up::IdleBound { task, resource, bound } => {
+                if resource.connector != source {
+                    return stopping::empty();
+                }
+                task_operation(core, env, work, tasks::Event::IdleBound { task, resource, bound })
+            }
             resources::Up::PoolSlots { name, slots } => {
                 work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Slots { pool: name, slots })));
                 stopping::empty()

@@ -74,7 +74,8 @@ impl Harness {
             match row {
                 core::Record::Core(core::CoreRecord::Deployment(header)) => header.connector_rows = ENTRY,
                 core::Record::Tasks(tasks::Stored::Live(row)) if row.number == task => {
-                    row.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1 }]);
+                    row.holdings =
+                        Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
                     row.holds_taken = true;
                 }
                 _ => {}

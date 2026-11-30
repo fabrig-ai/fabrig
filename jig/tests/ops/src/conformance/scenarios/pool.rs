@@ -195,6 +195,7 @@ fn start(world: &mut World, index: usize) {
                             path: infra::Resource::Environment(environment(index)).segments(),
                         },
                         kind: 2,
+                        idle_bound: None,
                     },
                     tasks::Holding::Slot {
                         pool: tasks::Name {

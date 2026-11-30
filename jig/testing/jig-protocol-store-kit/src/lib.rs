@@ -256,7 +256,7 @@ pub fn task_creation(number: u64) -> jig_domain_tasks::New {
         funder: Funder::Period { project: 3, period: 5 },
         dependencies: Box::new([17]),
         holdings: Box::new([
-            Holding::Write { resource: task_name(), kind: 2 },
+            Holding::Write { resource: task_name(), kind: 2, idle_bound: None },
             Holding::Slot { pool: task_name(), kind: 3 },
         ]),
         wake: task_wake(),

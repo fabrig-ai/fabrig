@@ -177,7 +177,7 @@ fn job_with_planners(holds: Box<[tasks::Name]>, limits: &Limits, planners: &[u16
     parent.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
     let mut holdings = List::with_capacity(limits.tasks.holdings);
     for resource in holds {
-        holdings.push(tasks::Holding::Write { resource, kind: 1 }).expect("fixture holdings");
+        holdings.push(tasks::Holding::Write { resource, kind: 1, idle_bound: None }).expect("fixture holdings");
     }
     parent.holdings = holdings.into_boxed();
     fixtures::make_batch(&mut core, limits, tasks::Party::Person(1), Box::new([parent]));

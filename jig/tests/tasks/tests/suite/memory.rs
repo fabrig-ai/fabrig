@@ -764,6 +764,7 @@ fn retained_root_holds_and_new_live_holds_fit_the_index_together() {
                 path: Box::new([Box::new([u8::try_from(child).expect("small task identity")])]),
             },
             kind: 1,
+            idle_bound: None,
         };
         let mut new = task(child, &[]);
         new.holdings = Box::new([holding.clone()]);

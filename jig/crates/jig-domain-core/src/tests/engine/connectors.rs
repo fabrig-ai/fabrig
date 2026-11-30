@@ -639,7 +639,7 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
     let reply = || ReplyTo::new(OWNER);
     let funder = open_period(core, &env, PROJECT);
     let mut run = crate::tests::new_row(core, TASK, funder, None);
-    run.holdings = names.clone().map(|resource| tasks::Holding::Write { resource, kind: 1 }).into();
+    run.holdings = names.clone().map(|resource| tasks::Holding::Write { resource, kind: 1, idle_bound: None }).into();
     fixtures::make_batch(core, &env.limits, tasks::Party::Person(1), Box::new([run]));
     crate::tests::send_task(core, &env.limits, tasks::Event::Prepare { reply_to: reply(), task: TASK });
     crate::tests::send_task(

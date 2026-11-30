@@ -130,7 +130,7 @@ pub(crate) fn loaded(
 fn holds_copy(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> bool {
     let bound = env.limits.forge.name_bytes;
     for holding in &holder.holdings {
-        if let tasks::Holding::Write { resource, kind: 1 } = holding
+        if let tasks::Holding::Write { resource, kind: 1, .. } = holding
             && let Some(name) = forge::routing::forge_name(domain.config.forge_connector, resource, bound)
             && let Some(repository) =
                 domain.forge.repository_tag(holder.project, forge::tag(name.forge, name.repository))

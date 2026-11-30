@@ -685,8 +685,8 @@ fn a_connector_learns_its_standing_holds_and_writers_immediately_after_restore()
         if let Record::Tasks(tasks::Stored::Live(task)) = &mut row {
             task.holds_taken = true;
             task.holdings = Box::new([
-                resources::Holding::Write { resource: run_resource.clone(), kind: 1 },
-                resources::Holding::Write { resource: effect_resource.clone(), kind: 1 },
+                resources::Holding::Write { resource: run_resource.clone(), kind: 1, idle_bound: None },
+                resources::Holding::Write { resource: effect_resource.clone(), kind: 1, idle_bound: None },
             ]);
         }
         rows.push(row).unwrap();

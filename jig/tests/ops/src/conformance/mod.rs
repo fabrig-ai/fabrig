@@ -1098,6 +1098,7 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<O
                         .segments(),
                     },
                     kind: 1,
+                    idle_bound: None,
                 }]),
                 wake: tasks::WakePolicy::DEFAULT,
                 recurring: None,

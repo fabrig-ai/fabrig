@@ -186,14 +186,16 @@ fn normalize(core: &Core, limits: &tasks::Limits, batch: &mut [tasks::New]) {
     for member in batch {
         let mut holdings = List::with_capacity(limits.holdings);
         for holding in core::mem::replace(&mut member.holdings, Box::new([])) {
-            let (name, kind) = match holding {
-                tasks::Holding::Write { resource, kind } => (resource, kind),
-                tasks::Holding::Slot { pool, kind } => (pool, kind),
+            let (name, kind, idle_bound) = match holding {
+                tasks::Holding::Write { resource, kind, idle_bound } => (resource, kind, idle_bound),
+                tasks::Holding::Slot { pool, kind } => (pool, kind, None),
             };
             match core.tasks.resource_hold(&name).expect("every resource reported") {
                 tasks::HoldKind::Shared => {}
                 tasks::HoldKind::Exclusive { .. } => {
-                    holdings.push(tasks::Holding::Write { resource: name, kind }).expect("bounded holdings");
+                    holdings
+                        .push(tasks::Holding::Write { resource: name, kind, idle_bound })
+                        .expect("bounded holdings");
                 }
                 tasks::HoldKind::Pooled { .. } => {
                     holdings.push(tasks::Holding::Slot { pool: name, kind }).expect("bounded holdings");

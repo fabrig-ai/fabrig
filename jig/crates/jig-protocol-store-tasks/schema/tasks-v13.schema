@@ -82,7 +82,8 @@ record Effect { entry: u64 }
 enum Writer { run: Run, effect: Effect }
 record WriterSlot { number: u64 resource: Name writer: Writer lost: bool }
 record PoolSlots { number: u64 pool: Name slots: u32 }
-record WriteHolding { resource: Name kind: u16 }
+record IdleBound { span: duration words: text 482 }
+record WriteHolding { resource: Name kind: u16 idle_bound: option IdleBound = none }
 record SlotHolding { pool: Name kind: u16 }
 enum Holding { write: WriteHolding, slot: SlotHolding }
 record WakeBatch { count: u32 age: duration }

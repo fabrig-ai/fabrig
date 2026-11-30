@@ -255,6 +255,7 @@ pub(crate) fn take_reply(reply: &mut skein_lib::ReplyTo) -> skein_lib::ReplyTo {
     core::mem::replace(reply, skein_lib::ReplyTo::new(Token::new(0)))
 }
 
+#[expect(clippy::too_many_lines, reason = "exhaustive task events declare whether they carry a reply")]
 fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::ReplyTo> {
     use jig_domain_tasks as tasks;
     match event {
@@ -311,6 +312,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         tasks::Event::MoveToNewest { .. }
         | tasks::Event::CloseProject { .. }
         | tasks::Event::Charters { .. }
+        | tasks::Event::IdleBound { .. }
         | tasks::Event::Resource { .. }
         | tasks::Event::ResourceAccess { .. }
         | tasks::Event::Kinds { .. }

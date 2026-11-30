@@ -10,7 +10,7 @@ use jig_tasks_world::{LIMITS, Reply, World, task};
 use skein_lib::{Duration, ReplyTo, Token};
 
 fn resource(value: u8) -> Holding {
-    Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([value])]) }, kind: 1 }
+    Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([value])]) }, kind: 1, idle_bound: None }
 }
 
 fn pool(value: u8) -> Holding {

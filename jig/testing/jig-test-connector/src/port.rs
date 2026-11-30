@@ -583,7 +583,9 @@ fn holdings(
                 let role = domain.resource_role(project, &described.path).unwrap_or(crate::ResourceRole::Unavailable);
                 let report = resource_report(domain, project, &described.path, role, described.hold);
                 let holding = match described.hold {
-                    crate::Hold::Exclusive { .. } => Some(resources::Holding::Write { resource, kind: 1 }),
+                    crate::Hold::Exclusive { .. } => {
+                        Some(resources::Holding::Write { resource, kind: 1, idle_bound: None })
+                    }
                     crate::Hold::Pooled { .. } => Some(resources::Holding::Slot { pool: resource, kind: 2 }),
                     crate::Hold::None => None,
                 };

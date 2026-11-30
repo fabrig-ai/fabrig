@@ -251,6 +251,7 @@ fn a_tracked_task_naming_its_own_goal_branch_holds_g_in_the_home() {
             ]),
         },
         kind: 1,
+        idle_bound: None,
     };
     assert_eq!(
         holdings.as_ref(),
@@ -266,6 +267,7 @@ fn a_tracked_task_naming_its_own_goal_branch_holds_g_in_the_home() {
                     ])
                 },
                 kind: 1,
+                idle_bound: None,
             }
         ]
     );
@@ -570,7 +572,9 @@ fn a_change_from_inside_the_goals_subtree_into_its_branch_is_admitted() {
     make_goal_task(&mut domain, &env, GOAL_DELEGATE, super::tasks::Party::Task(GOAL_TASK), Box::new([]));
     for parent in [GOAL_TASK, GOAL_DELEGATE] {
         let holdings = change_goal_holdings(&mut domain, &env, Some(parent), 1).expect("goal's change admitted");
-        let [super::tasks::Holding::Write { resource, kind: 1 }] = holdings.as_ref() else { panic!("change branch") };
+        let [super::tasks::Holding::Write { resource, kind: 1, idle_bound: None }] = holdings.as_ref() else {
+            panic!("change branch")
+        };
         assert_eq!(resource.path[2].as_ref(), b"temper/8/c10");
     }
 }
