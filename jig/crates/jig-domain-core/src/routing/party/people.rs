@@ -26,7 +26,7 @@ use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_contract::ops::{Amending, Batch, MessageKind, NotePlace, Op, Proposed};
 use jig_domain_people as people;
-use skein_lib::{Env, Queue, ReplyTo};
+use skein_lib::{Env, List, Queue, ReplyTo};
 
 pub(crate) fn route_people(
     core: &mut Core,
@@ -161,6 +161,7 @@ pub(crate) fn tag_people_part(
         pending.push(child.pop().expect("party output count"));
     }
     let mut routed = super::dispatch::Routed::new(work);
+    let mut rosters = List::uncapped();
     for _ in 0..env.limits.routes {
         let Some(next) = pending.pop() else { break };
         let request = match next {
@@ -194,6 +195,9 @@ pub(crate) fn tag_people_part(
                 continue;
             }
             people::Request::Save { record } => {
+                if let people::Stored::Roles { project, .. } = &record {
+                    rosters.push(*project).expect("uncapped roster saves");
+                }
                 crate::routing::view::routes::touch_people_row(core, &record);
                 Output::Port(Request::Write(Write::Save(Record::People(record))))
             }
@@ -746,5 +750,9 @@ pub(crate) fn tag_people_part(
         routed.out.push(request);
     }
     assert!(pending.is_empty(), "party_routes_drained");
+    // ReadingLost from the roster must reach the old requester's tree first.
+    for project in rosters.into_boxed() {
+        routed.work.push(Work::MoveStanding { project, preferred: None, period: None });
+    }
     routed.finish(work)
 }

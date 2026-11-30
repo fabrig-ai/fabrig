@@ -38,6 +38,12 @@ pub(crate) enum Work {
         next: Option<skein_lib::Wall>,
         before: Option<tasks::PeriodTimes>,
     },
+    /// Transfer orphaned standing tasks after a roster save or an open period.
+    MoveStanding {
+        project: u32,
+        preferred: Option<u64>,
+        period: Option<u64>,
+    },
     Store(crate::engine::store::In),
     Connector(u16, jig_domain_contract::Up),
     Activate(Box<jig_domain_tasks::RunContext>),

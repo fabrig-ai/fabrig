@@ -15,6 +15,7 @@ pub(crate) mod refusals;
 pub(crate) mod run;
 pub(crate) mod settings;
 pub(crate) mod sibling_routes;
+mod standing;
 pub(crate) mod step;
 pub(crate) mod stopping;
 pub(crate) mod task;
@@ -675,6 +676,9 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
             let mut out = step_one(core, env, event, work);
             core.tell_funding_period_change(project, period, before, &mut out);
             out
+        }
+        Work::MoveStanding { project, preferred, period } => {
+            standing::move_leavers(core, env, project, preferred, period)
         }
         Work::Activate(context) => route_activate(core, env, work, context),
         Work::Connector(connector, up) => connectors::step(core, env, work, connector, up),

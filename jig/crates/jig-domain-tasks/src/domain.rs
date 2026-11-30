@@ -608,6 +608,23 @@ impl Domain {
         numbers.into_boxed()
     }
 
+    /// Movable, person-requested tasks ended by standing, in task-number order.
+    #[must_use]
+    pub fn person_standing_tasks(&self, project: u32) -> Box<[u64]> {
+        let mut numbers = List::with_capacity(self.names.len());
+        for (number, id) in &self.names {
+            let row = &self.tasks.get(*id).expect("name indexes live task").record;
+            if row.project == project
+                && row.flags.ended_by == crate::EndedBy::Standing
+                && let Party::Person(_) = row.requester
+                && crate::moving::mutable(&row.phase)
+            {
+                numbers.push(*number).expect("one identity per task");
+            }
+        }
+        numbers.into_boxed()
+    }
+
     /// Borrow a recurring task's durable template for root authority checks.
     #[must_use]
     pub fn recurring_template(&self, task: u64) -> Option<&crate::RecurringTemplate> {

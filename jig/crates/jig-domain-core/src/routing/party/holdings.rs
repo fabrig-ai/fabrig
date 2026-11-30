@@ -401,6 +401,7 @@ pub(crate) fn roles_route(
     for _ in 0..reroutes.len() {
         routed.work.push(Work::Event(CoreEvent::Tasks(reroutes.pop().expect("bounded proposal recheck"))));
     }
+    routed.work.push(Work::MoveStanding { project, preferred: Some(person), period: None });
     routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
         request,
         outcome: people::Outcome::RolesSet { project },

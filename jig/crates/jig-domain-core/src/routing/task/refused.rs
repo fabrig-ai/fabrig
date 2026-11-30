@@ -197,7 +197,8 @@ fn refuse_flight(
                 problem,
             }))));
         }
-        Flight::Party { .. }
+        Flight::Internal(Internal::MoveStanding)
+        | Flight::Party { .. }
         | Flight::PartyPart { .. }
         | Flight::EndedMark { .. }
         | Flight::Key { .. }

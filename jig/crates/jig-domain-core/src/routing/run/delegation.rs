@@ -1000,6 +1000,7 @@ pub(crate) fn route_period(
         for task in core.tasks.standing_tasks(project) {
             work.push(Work::Event(CoreEvent::Tasks(tasks::Event::RenewStanding { task, period })));
         }
+        work.push(Work::MoveStanding { project, preferred: None, period: Some(period) });
     }
     Queue::uncapped()
 }
