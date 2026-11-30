@@ -807,7 +807,12 @@ impl Application for Ops {
             root::Output::Assemble(Assemble::CharterRoom { .. }) => {
                 unreachable!("this root supplies no measured host-part costs")
             }
-            root::Output::Assemble(Assemble::Claimed(_) | Assemble::Dropped { .. }) => {
+            root::Output::Assemble(
+                Assemble::Claimed(_)
+                | Assemble::Dropped { .. }
+                | Assemble::ProofRestored { .. }
+                | Assemble::ProofDropped { .. },
+            ) => {
                 unreachable!("assignments are assembled by the root")
             }
             root::Output::Commit { .. } | root::Output::Stop => unreachable!("harness consumed commit/stop"),

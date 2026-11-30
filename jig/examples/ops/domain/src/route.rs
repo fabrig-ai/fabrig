@@ -312,6 +312,8 @@ fn hosting_held(decision: &mut Decision<Write, Output>, value: Assemble) {
         Assemble::Claimed(claimed) => child(decision, Released::Hosting(crate::assemble::assemble(*claimed))),
         Assemble::Answer { .. } => held(decision, Output::Assemble(value)),
         Assemble::Dropped { .. }
+        | Assemble::ProofRestored { .. }
+        | Assemble::ProofDropped { .. }
         | Assemble::Read { .. }
         | Assemble::Effect { .. }
         | Assemble::CharterRoom { .. }
@@ -322,7 +324,7 @@ fn hosting_held(decision: &mut Decision<Write, Output>, value: Assemble) {
 
 fn hosting_now(domain: &mut Domain, value: Assemble) {
     match value {
-        Assemble::Dropped { .. } => {}
+        Assemble::Dropped { .. } | Assemble::ProofRestored { .. } | Assemble::ProofDropped { .. } => {}
         Assemble::Read { .. }
         | Assemble::Effect { .. }
         | Assemble::Refused { .. }

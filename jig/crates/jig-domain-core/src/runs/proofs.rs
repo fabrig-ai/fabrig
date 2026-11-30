@@ -1,9 +1,41 @@
 //! Live run proofs and their restoration bounds (`jig/docs/design/domain/engine/restart.md` and `jig/docs/design/domain/engine/executors.md`).
-use crate::{Core, CoreKey, Key, RunProof, TerminalRecord, start};
+use crate::engine::{Peer, Request, host::Assemble};
+use crate::{Core, CoreKey, Key, Output, RunProof, TerminalRecord, start};
 use jig_domain_tasks as tasks;
-use skein_lib::{Token, length::len_u64};
+use skein_lib::{Queue, Token, length::len_u64};
+
+pub(crate) fn tell_dropped(proof: &RunProof, out: &mut Queue<Output>) {
+    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::ProofDropped {
+        task: proof.task,
+        attempt: proof.attempt,
+    }))));
+}
 
 impl Core {
+    /// The tool families of the charter named by the executor, at this decision.
+    pub(crate) fn call_tools(&self, executor: tasks::Executor) -> tasks::Tools {
+        match executor {
+            tasks::Executor::Agent { charter } => match self.charter(charter) {
+                Some(charter) => charter.policy.tools,
+                None => tasks::Tools(0),
+            },
+            tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => {
+                tasks::Tools(0)
+            }
+        }
+    }
+
+    pub(crate) fn tell_restored_proofs(&self, out: &mut Queue<Output>) {
+        for (&task, proof) in &self.proofs {
+            let executor = self.tasks.task(task).expect("linked proof has a live task").executor;
+            out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::ProofRestored {
+                task,
+                attempt: proof.attempt,
+                tools: self.call_tools(executor),
+            }))));
+        }
+    }
+
     /// Whether a live task still holds this exact fenced attempt.
     #[must_use]
     pub fn current_proof(&self, task: u64, attempt: u64) -> bool {

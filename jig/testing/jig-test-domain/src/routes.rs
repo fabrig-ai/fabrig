@@ -94,7 +94,9 @@ fn route_engine_outputs(
             core::Request::Held(Peer::Hosting(value @ Assemble::Answer { .. })) => {
                 hold(decision, Delivery::Assemble(value));
             }
-            core::Request::Now(Peer::Hosting(Assemble::Dropped { .. })) => {}
+            core::Request::Now(Peer::Hosting(
+                Assemble::Dropped { .. } | Assemble::ProofRestored { .. } | Assemble::ProofDropped { .. },
+            )) => {}
             core::Request::Now(Peer::Hosting(Assemble::NoteBusy { to, .. })) => crate::stopping::call(to, work),
             core::Request::Now(Peer::Hosting(
                 value @ (Assemble::Read { .. }
@@ -105,6 +107,8 @@ fn route_engine_outputs(
             core::Request::Now(Peer::Hosting(Assemble::Claimed(_) | Assemble::Answer { .. }))
             | core::Request::Held(Peer::Hosting(
                 Assemble::Dropped { .. }
+                | Assemble::ProofRestored { .. }
+                | Assemble::ProofDropped { .. }
                 | Assemble::Read { .. }
                 | Assemble::Effect { .. }
                 | Assemble::CharterRoom { .. }

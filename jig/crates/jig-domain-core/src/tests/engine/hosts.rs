@@ -670,6 +670,58 @@ fn a_finished_run_uses_its_decoded_result_and_acknowledges_after_commit() {
     panic!("held terminal acknowledgement: {ack:?}");
 }
 
+fn proof_drops(out: &Queue<Request>) -> skein_lib::List<(u64, u64)> {
+    let mut dropped = skein_lib::List::with_capacity(1);
+    for output in out {
+        if let Request::Now(Peer::Hosting(Assemble::ProofDropped { task, attempt })) = output {
+            dropped.push((*task, *attempt)).expect("no duplicate proof drop");
+        }
+    }
+    dropped
+}
+
+#[test]
+fn a_run_finishing_with_a_result_drops_its_proof_once() {
+    let (mut engine, env, attempt) = assigned();
+    let result = tasks::TaskResult::Report { words: b"decoded result".as_slice().into() };
+    let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(finished(attempt, 0, result))));
+    assert_eq!(proof_drops(&out).as_slice(), &[(RUN.raw(), attempt.raw())]);
+    let ack = step(&mut engine, &env, Event::Resume(resume_from(&out)));
+    assert!(proof_drops(&ack).is_empty());
+}
+
+#[test]
+fn cancelling_a_task_with_a_live_run_drops_its_proof_once() {
+    let (mut engine, env, attempt) = assigned();
+    let task = RUN.raw();
+    let mut out = Queue::uncapped();
+    tests::step_core_for_test(
+        &mut engine,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(77)),
+            by: tasks::Party::Person(1),
+            operation: tasks::Cancel { task, reason: b"cancel the run".as_slice().into(), grace: None, message: None },
+        }),
+        &mut out,
+    );
+    assert!(proof_drops(&out).is_empty(), "the proof is still needed for the stop's answer");
+    let cancel = step(&mut engine, &env, Event::Resume(resume_from(&out)));
+    let mut stopped = None;
+    for output in &cancel {
+        if let Request::Held(Peer::Host(FIRST, Down::Link(link::LinkDown::Cancel { run: RUN, attempt }, _))) = output {
+            assert!(stopped.replace(*attempt).is_none(), "one stop for the live run");
+        }
+    }
+    assert_eq!(stopped, Some(attempt), "the assigned run is stopped");
+    assert!(proof_drops(&cancel).is_empty());
+    let ended = run_answer(attempt, link::Ending::Parked { work: work() }, 0, None);
+    let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended)));
+    assert_eq!(proof_drops(&out).as_slice(), &[(task, attempt.raw())]);
+    let ack = step(&mut engine, &env, Event::Resume(resume_from(&out)));
+    assert!(proof_drops(&ack).is_empty());
+}
+
 #[test]
 fn a_failed_run_uses_the_default_end_unless_the_application_read_it() {
     let failure = tasks::End::Finished {

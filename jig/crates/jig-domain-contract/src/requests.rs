@@ -2,7 +2,7 @@
 
 use crate::effects::OutboxOutcome;
 use crate::ops::{
-    CallKey, Op, Outcome, Role, RunContext,
+    CallKey, Op, Outcome, Role, RunContext, Tools,
     party::{Again, Holding},
 };
 use crate::procedures::DelegationContext;
@@ -88,6 +88,10 @@ impl PartyIntent {
 pub struct Caller {
     pub context: Box<RunContext>,
     pub delegation: DelegationContext,
+    /// Tool families in the executor's current charter, or none without one.
+    pub tools: Tools,
+    /// The calling task's project roster in this decision.
+    pub roster: crate::settings::Roster,
 }
 
 /// What remains for a connector to do with a call. A settled answer goes

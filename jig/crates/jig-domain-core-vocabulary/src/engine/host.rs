@@ -236,6 +236,17 @@ impl Hosting {
 #[derive(Hash, Debug)]
 pub enum Assemble {
     Claimed(Box<Claimed>),
+    /// A proof standing at startup, before the restored runs can make calls.
+    ProofRestored {
+        task: u64,
+        attempt: u64,
+        tools: tasks::Tools,
+    },
+    /// The engine no longer keeps this attempt's proof.
+    ProofDropped {
+        task: u64,
+        attempt: u64,
+    },
     /// A named core call answer, assembled and delivered after its decision commits.
     Answer {
         to: ReplyTo,

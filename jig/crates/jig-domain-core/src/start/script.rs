@@ -240,6 +240,7 @@ impl Core {
                     "linked people complete after durable Wires"
                 );
                 let _adoption = self.start_ask(Phase::AdoptRuns);
+                self.tell_restored_proofs(out);
                 for _ in 0..self.start.held.len() {
                     let request = self.start.held.pop().expect("start output held through Wires");
                     out.push(request);

@@ -520,6 +520,28 @@ fn a_replacement_claim_keeps_a_call_decision_without_a_rendered_answer() {
 }
 
 #[test]
+fn a_replacement_claim_drops_the_previous_attempts_proof_once() {
+    let (mut engine, env) = agent(&[], 6);
+    let core = &mut engine.core;
+    let previous = fresh(&mut core.counters, Family::Run).expect("previous attempt number");
+    let proof = RunProof::claimed(TASK, previous, previous, None, fleet::HostKind::Worker);
+    assert!(core.proofs.insert(TASK, proof).expect("fixture proof room").is_none());
+
+    let out = finish_index(&mut engine, &env, TASK);
+    let mut dropped = None;
+    for request in &out {
+        if let Request::Now(Peer::Hosting(Assemble::ProofDropped { task, attempt })) = request {
+            assert!(dropped.replace((*task, *attempt)).is_none(), "one drop notice");
+        }
+    }
+    assert_eq!(dropped, Some((TASK, previous)));
+    let runs = claimed(&out);
+    let [run] = runs.as_slice() else { panic!("one held replacement claim") };
+    assert!(engine.core().current_proof(TASK, run.attempt));
+    assert!(!engine.core().current_proof(TASK, previous));
+}
+
+#[test]
 fn the_last_size_prepares_the_run_with_the_placed_order() {
     let (mut engine, env) = agent(&[SERVING], 6);
     finish_index(&mut engine, &env, TASK);

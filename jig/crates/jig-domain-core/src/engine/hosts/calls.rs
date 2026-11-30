@@ -135,7 +135,9 @@ pub(in crate::engine) fn call(
 pub(super) fn caller(core: &Core, task: u64) -> Option<Box<requests::Caller>> {
     let delegation = core.tasks.delegation(task)?;
     let context = core.tasks.run_context(task)?;
-    Some(Box::new(requests::Caller { context, delegation }))
+    let tools = core.call_tools(context.executor);
+    let roster = crate::settings::facts::roster(core, delegation.project);
+    Some(Box::new(requests::Caller { context, delegation, tools, roster }))
 }
 
 fn drop_staged(decoded: Decoded, out: &mut Queue<Request>) {

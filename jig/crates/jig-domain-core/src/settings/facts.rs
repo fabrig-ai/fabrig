@@ -184,7 +184,7 @@ fn tell(core: &Core, connector: u16, mut facts: Facts, out: &mut Queue<Output>) 
     )));
 }
 
-fn roster(core: &Core, scope: u32) -> Roster {
+pub(crate) fn roster(core: &Core, scope: u32) -> Roster {
     let holders = core.people.project_members(scope).unwrap_or_default();
     let mut members = List::with_capacity(u32::try_from(holders.len()).expect("bounded roster"));
     for holder in holders {

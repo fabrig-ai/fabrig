@@ -1,6 +1,8 @@
 //! Restart through the engine ports, with a paged store and a journal release boundary
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
 
+mod call_facts;
+
 use super::{Engine, Event, Request, SEED, config, engine, environment, fresh_engine};
 use crate::engine::Class;
 use crate::{
@@ -253,6 +255,10 @@ impl World {
 
     fn opened(&mut self) -> OpenedFunding {
         self.phase(Phase::AdoptRuns);
+        self.opened_after_adopt()
+    }
+
+    fn opened_after_adopt(&mut self) -> OpenedFunding {
         while let Some(Request::Write(_) | Request::Now(Peer::Account(_))) = self.out.iter().next() {
             drop(self.out.pop());
         }
@@ -306,11 +312,14 @@ fn header() -> Record {
 }
 
 fn live_rows() -> Box<[Record]> {
-    live_rows_with_procedures(&environment(), &[])
+    live_rows_with_executors(&environment(), config(SEED), &[])
 }
 
-fn live_rows_with_procedures(env: &Env<Limits>, procedures: &[(u64, Connector)]) -> Box<[Record]> {
-    let fixture = config(SEED);
+fn live_rows_with_executors(
+    env: &Env<Limits>,
+    fixture: crate::Config,
+    executors: &[(u64, tasks::Executor)],
+) -> Box<[Record]> {
     let declarations = empty_declarations(&fixture);
     let mut core = Core::new(fixture, &declarations, &env.limits).expect("fixture configuration");
     let mut first = finish_start(&mut core, env);
@@ -326,7 +335,7 @@ fn live_rows_with_procedures(env: &Env<Limits>, procedures: &[(u64, Connector)])
     make_task(&mut core, &env.limits, 1);
     let task = core.tasks.task(1).expect("saved task").clone();
     let mut deployment = header();
-    let count = 5_u32.checked_add(u32::try_from(procedures.len()).unwrap()).unwrap();
+    let count = 5_u32.checked_add(u32::try_from(executors.len()).unwrap()).unwrap();
     let mut rows = List::with_capacity(count);
     for row in [
         Record::Tasks(tasks::Stored::Live(Box::new(task.clone()))),
@@ -335,14 +344,14 @@ fn live_rows_with_procedures(env: &Env<Limits>, procedures: &[(u64, Connector)])
     ] {
         rows.push(row).expect("fixture row room");
     }
-    for &(number, connector) in procedures {
+    for &(number, executor) in executors {
         let mut new = new_row(&core, number, task.funder, None);
-        new.executor = tasks::Executor::Procedure { connector: connector.0, code: 1 };
+        new.executor = executor;
         fixtures::make_batch(&mut core, &env.limits, tasks::Party::Person(1), Box::new([new]));
-        let row = core.tasks.task(number).expect("made procedure");
+        let row = core.tasks.task(number).expect("made task");
         rows.push(Record::Tasks(tasks::Stored::Live(Box::new(row.clone())))).expect("fixture row room");
     }
-    if let Some(&(number, _)) = procedures.last() {
+    if let Some(&(number, _)) = executors.last() {
         let Record::Core(CoreRecord::Deployment(header)) = &mut deployment else { panic!("deployment header") };
         header.tasks = number;
     }
@@ -357,8 +366,12 @@ fn each_connector_is_told_its_live_procedures_after_restore_and_before_catch_up(
     let mut env = environment();
     env.limits.tasks.tasks = 4;
     env.limits.tasks.project_tasks = 4;
-    let members = [(2, FIRST), (3, FIRST), (4, SECOND)];
-    let rows = live_rows_with_procedures(&env, &members);
+    let members = [
+        (2, tasks::Executor::Procedure { connector: FIRST.0, code: 1 }),
+        (3, tasks::Executor::Procedure { connector: FIRST.0, code: 1 }),
+        (4, tasks::Executor::Procedure { connector: SECOND.0, code: 1 }),
+    ];
+    let rows = live_rows_with_executors(&env, config(SEED), &members);
     let mut world = World::with_env(env, rows, 8);
     world.open();
     world.phase(Phase::LoadCore);
