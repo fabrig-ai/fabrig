@@ -2,7 +2,11 @@
 use super::super::{Work, forge, forge_change as change, tasks};
 use super::{SHA1, SHA256, change_start_fixture, restore_forge, task_change_row, turn_project};
 use alloc::boxed::Box;
-use jig_domain_core::Event;
+use jig_domain_contract::{
+    Connector, Up,
+    ops::{Batch, Op},
+    procedures,
+};
 use jig_domain_link::{JobBound, JobKind};
 use skein_lib::{Duration, Queue};
 
@@ -38,17 +42,21 @@ fn the_root_keeps_the_close_tips_through_admission() {
     });
     let mut journal = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     super::super::outputs(&mut domain, &env, &mut journal, &mut out);
-    let Some(Work::Core(Event::ProcedureStep { connector, task: parent, step, decision, .. })) = domain.work.pop()
+    let Some(Work::Connector(
+        Connector(connector),
+        Up::Procedures(procedures::Up::Step { task: parent, step, decision, .. }),
+    )) = domain.work.pop()
     else {
         panic!("close job offered in a procedure step");
     };
-    let [job] = decision.batch.as_ref() else { panic!("one close job offered") };
+    let [Op::Create { batch: Batch::Tasks(batch) }] = decision.ops.as_ref() else { panic!("close job offered") };
+    let [job] = batch.as_ref() else { panic!("one close job offered") };
     super::super::super::asks::ask(
         &mut domain,
         &env,
         &mut journal,
         connector,
-        jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::StepMade {
+        jig_domain_contract::Ask::Procedures(procedures::Ask::StepMade {
             task: parent,
             step,
             first: Some(CHILD),

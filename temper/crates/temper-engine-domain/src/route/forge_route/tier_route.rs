@@ -109,7 +109,7 @@ pub(super) fn tier_decision(
     if let Some(projection) = projection {
         decision.words = projected_words(domain, task, &projection);
     }
-    domain.work.push(Work::Core(jig_domain_core::Event::ProcedureStep { task, step, connector, code, decision }));
+    domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
 }
 
 pub(super) fn describe_tier_effect(

@@ -4,12 +4,15 @@
 use super::Proposing;
 use crate::routing::{HoldingsNeed, Work, effect::procedure::ProcedureCall};
 use crate::vocabulary::connector_ask;
-use jig_domain_contract as contract;
+use jig_domain_contract::{
+    self as contract,
+    ops::{Actor, Batch, Op, Why, party},
+};
 
 use crate::loads::point::Point;
 use crate::{
     CallHolder, CallKey, CallPart, Core, Delegate, Dependency, Event, HoldingsRefusal, Limits, ProcedureStep, Request,
-    StepRefusal, ToolKind,
+    ToolKind,
     routing::{
         BatchKind, DelegateCreation, ProcedureCreation,
         run::calls::{call_decision, named_propose, proposal_refused},
@@ -531,8 +534,23 @@ pub(crate) fn procedure_step(
     mut decision: ProcedureStep,
 ) -> Queue<Request> {
     let ProcedureCall { task, step, connector } = call;
+    let actor = Actor::Procedure { task, step };
+    let mut has_batch = false;
+    for op in &decision.ops {
+        if !jig_domain_authority::offered(&actor, op) {
+            return crate::routing::effect::procedure::refused(
+                core,
+                task,
+                step,
+                Why::Refusal(party::Refusal::NotOffered),
+            );
+        }
+        if let Op::Create { .. } = op {
+            has_batch = true;
+        }
+    }
     if core.tasks.procedure_due(task) != Some((connector, procedure_code, step)) {
-        if !decision.batch.is_empty() {
+        if has_batch {
             return crate::routing::effect::procedure::refused(
                 core,
                 task,
@@ -542,7 +560,24 @@ pub(crate) fn procedure_step(
         }
         return Queue::uncapped();
     }
-    let checked = match core.delegate_executors(&env.limits, task, &decision.batch, None) {
+    let mut batch = None;
+    for op in &mut decision.ops {
+        let Op::Create { batch: Batch::Tasks(members) } = op else { continue };
+        if batch.is_some() {
+            return crate::routing::effect::procedure::refused(
+                core,
+                task,
+                step,
+                crate::routing::effect::procedure::problem(task, tasks::Refusal::Batch),
+            );
+        }
+        batch = Some(core::mem::replace(members, Box::new([])));
+    }
+    let mut batch = match batch {
+        Some(batch) => batch,
+        None => Box::new([]),
+    };
+    let checked = match core.delegate_executors(&env.limits, task, &batch, None) {
         Ok(checked) => checked,
         Err(why) => {
             return crate::routing::effect::procedure::refused(
@@ -553,9 +588,9 @@ pub(crate) fn procedure_step(
             );
         }
     };
-    core.take_models(task, &mut decision.batch);
-    core.take_deadline(task, &mut decision.batch);
-    if let Err(why) = core.task_as_allowed(task, &mut decision.batch) {
+    core.take_models(task, &mut batch);
+    core.take_deadline(task, &mut batch);
+    if let Err(why) = core.task_as_allowed(task, &mut batch) {
         return crate::routing::effect::procedure::refused(
             core,
             task,
@@ -563,7 +598,7 @@ pub(crate) fn procedure_step(
             crate::routing::effect::procedure::problem(task, why),
         );
     }
-    for member in &mut decision.batch {
+    for member in &mut batch {
         if let Err(why) = crate::runs::delegation::job_member(&core.jobs, member) {
             return crate::routing::effect::procedure::refused(
                 core,
@@ -577,7 +612,6 @@ pub(crate) fn procedure_step(
         Ok(parts) => parts,
         Err(why) => return crate::routing::effect::procedure::refused(core, task, step, why),
     };
-    let batch = decision.batch;
     let mut out = Queue::uncapped();
     match batch.as_ref() {
         [] => {
@@ -686,11 +720,11 @@ pub(crate) fn procedure_step(
             let bindings = match core.bind_batch(&env.limits, Some(task), &members, Some(&checked)) {
                 Ok(bindings) => bindings,
                 Err(problem) => {
-                    return crate::routing::effect::procedure::refused(core, task, step, StepRefusal::Refused(problem));
+                    return crate::routing::effect::procedure::refused(core, task, step, Why::Problem(problem));
                 }
             };
             if let Err(problem) = core.resolve_llm(&env.limits, &members, &bindings) {
-                return crate::routing::effect::procedure::refused(core, task, step, StepRefusal::Refused(problem));
+                return crate::routing::effect::procedure::refused(core, task, step, Why::Problem(problem));
             }
             let remaining =
                 u32::try_from(core.connector_recipients.resources.len()).expect("configured connector count fits u32");
@@ -787,7 +821,7 @@ pub(crate) fn procedure_holdings(
         };
         if let Some(refused) = flight.refused {
             let problem = holdings_problem(flight.members.first().expect("nonempty procedure batch").number, refused);
-            return crate::routing::effect::procedure::refused(core, task, step, StepRefusal::Refused(problem));
+            return crate::routing::effect::procedure::refused(core, task, step, Why::Problem(problem));
         }
         if flight.failed {
             return crate::routing::effect::procedure::refused(
@@ -825,11 +859,11 @@ fn finish_procedure_holdings(
     let bindings = match core.bind_batch(&env.limits, Some(task), &members, Some(checked)) {
         Ok(bindings) => bindings,
         Err(problem) => {
-            return crate::routing::effect::procedure::refused(core, task, step, StepRefusal::Refused(problem));
+            return crate::routing::effect::procedure::refused(core, task, step, Why::Problem(problem));
         }
     };
     if let Err(problem) = core.resolve_llm(&env.limits, &members, &bindings) {
-        return crate::routing::effect::procedure::refused(core, task, step, StepRefusal::Refused(problem));
+        return crate::routing::effect::procedure::refused(core, task, step, Why::Problem(problem));
     }
     decision.batch = members;
     crate::admission::deadlines::resolve(&mut decision.batch, env.wall);

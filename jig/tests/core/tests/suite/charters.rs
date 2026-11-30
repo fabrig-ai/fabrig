@@ -48,7 +48,12 @@ fn research_step(world: &World, task: u64) -> core::ProcedureStep {
     let mut member = research_on_first_charter(world);
     member.authority = jig_core_world::fixtures::live_row(world, task).authority.clone();
     member.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    core::ProcedureStep { batch: Box::new([member]), ..core::ProcedureStep::new(core::StepEnd::Wait) }
+    core::ProcedureStep {
+        ops: Box::new([jig_domain_contract::ops::Op::Create {
+            batch: jig_domain_contract::ops::Batch::Tasks(Box::new([member])),
+        }]),
+        ..core::ProcedureStep::new(core::StepEnd::Wait)
+    }
 }
 
 #[test]
@@ -127,8 +132,12 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
     let env = world.env().with(world.env().limits.core);
     let mut recovered = crate::first_support::with_effects(configuration.core, &env.limits, &[]);
     super::start_links::reopen(recovered.core_mut(), &world, &env);
-    let mut requests =
-        core::step(recovered.core_mut(), &env, core::Event::ProcedureStep { task, step, connector, code, decision });
+    let mut requests = jig_core_world::test_support::answer_connector(
+        &mut recovered,
+        &env,
+        connector,
+        jig::Up::Procedures(jig::procedures::Up::Step { task, step, code, decision }),
+    );
     let mut refusal = None;
     while let Some(request) = requests.pop() {
         match request {
@@ -173,10 +182,13 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
     assert!(
         matches!(
             refusal,
-            Some(core::StepRefusal::Refused(tasks::Problem {
-                why: tasks::Refusal::Llm { model: 1, why: tasks::LlmFault::Charter },
-                ..
-            }))
+            Some(jig_domain_contract::ops::Refused {
+                at: None,
+                why: jig_domain_contract::ops::Why::Problem(tasks::Problem {
+                    why: tasks::Refusal::Llm { model: 1, why: tasks::LlmFault::Charter },
+                    ..
+                })
+            })
         ),
         "expected model 1 refused by its charter, got {refusal:?}"
     );
