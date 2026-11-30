@@ -6,12 +6,15 @@ extern crate alloc;
 use alloc::boxed::Box;
 use temper_protocol_ways::judgement::{FILE_BYTES, WAYS, WAYS_TOML};
 
+mod areas;
 mod charter;
 mod ci;
 mod judge;
 mod reading;
+mod toml_write;
 mod way_judgement;
 
+pub use areas::{AREAS_TOML, AreasFile, FileArea, read_areas, write_areas};
 pub use charter::{CharterRoom, DeploymentCharters, FloorReviewer, read_project_charter};
 pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Workflows, read_ci, write_ci};
 pub use reading::{MethodFile, Reading, Unread};
@@ -27,7 +30,7 @@ const ROOT: &[u8] = b".temper";
 const CHARTERS: &[u8] = b".temper/charters";
 const HOOKS: &[u8] = b".temper/hooks";
 const DIRECTORIES: [&[u8]; 3] = [CHARTERS, HOOKS, WAYS];
-const METHOD: [&[u8]; 3] = [CHARTERS, WAYS, WAYS_TOML];
+const METHOD: [&[u8]; 4] = [AREAS_TOML, CHARTERS, WAYS, WAYS_TOML];
 const FILES: u32 = 64;
 const TOTAL_BYTES: u32 = 524_288;
 const READER: &[u8] = b"temper-engine";
@@ -77,8 +80,10 @@ pub fn touched(paths: &[Box<[u8]>], whole: bool) -> Touch {
         if path.as_ref() == CI_TOML {
             return Touch::Ci;
         }
-        method |=
-            path.as_ref() == WAYS_TOML || path.starts_with(b".temper/ways/") || path.starts_with(b".temper/charters/");
+        method |= path.as_ref() == AREAS_TOML
+            || path.as_ref() == WAYS_TOML
+            || path.starts_with(b".temper/ways/")
+            || path.starts_with(b".temper/charters/");
         temper |= path.starts_with(b".temper/");
     }
     if method {

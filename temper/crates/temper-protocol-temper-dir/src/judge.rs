@@ -1,7 +1,8 @@
 //! Ordering and wording the tree's faults (temper/docs/design/protocol/temper-dir.md, 8).
 use crate::reading::{Format, Held, Kept, Reading};
 use crate::{
-    CI_TOML, DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Signers, Verdict, charter, read_ci, way_judgement,
+    AREAS_TOML, CI_TOML, DeploymentCharters, Fault, Home, METHOD, READER, ROOT, Signers, Verdict, charter, read_areas,
+    read_ci, way_judgement,
 };
 use alloc::boxed::Box;
 use skein_lib::bytes;
@@ -75,6 +76,13 @@ impl Reading {
                     }
                     Format::Charter => charter::check(path, body, deployment, &mut report),
                     Format::Hooks => hooks_config(path, body, &mut report),
+                    Format::Areas => {
+                        if let Err(faults) = read_areas(body) {
+                            for fault in faults {
+                                report.add(path, fault.line, fault.why);
+                            }
+                        }
+                    }
                     Format::Ci => {
                         for fault in &mut ci_faults {
                             report.add(path, fault.line, fault.why);
@@ -94,12 +102,11 @@ impl Reading {
             }
         }
         charter::check_count(charters, deployment, &mut report);
-        let away = home_words(home);
         for path in METHOD {
             if self.entries.contains_key(path)
-                && let Some(why) = &away
+                && let Some(why) = home_words(&home, path)
             {
-                report.add(path, 0, why.clone());
+                report.add(path, 0, why);
             }
         }
         let (faults, more) = report.into_parts();
@@ -122,13 +129,14 @@ pub(crate) fn cut_words() -> Box<[u8]> {
     bytes::copy_of(b"past what temper reads, 65,536 bytes")
 }
 
-fn home_words(home: Home) -> Option<Box<[u8]>> {
-    const START: &[u8] = b"a project's ways live in its home repository, ";
-    match home {
-        Home::Here => None,
-        Home::Elsewhere { name } => Some(bytes::concat(&[START, &name])),
-        Home::None => Some(bytes::concat(&[START, b"and it has none"])),
-    }
+fn home_words(home: &Home, path: &[u8]) -> Option<Box<[u8]>> {
+    let name: &[u8] = match home {
+        Home::Here => return None,
+        Home::Elsewhere { name } => name,
+        Home::None => b"and it has none",
+    };
+    let subject: &[u8] = if path == AREAS_TOML { b"areas" } else { b"ways" };
+    Some(bytes::concat(&[b"a project's ", subject, b" live in its home repository, ", name]))
 }
 
 fn hooks_config(path: &[u8], body: &[u8], report: &mut Report) {
