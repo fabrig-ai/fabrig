@@ -8,7 +8,7 @@
 
 
 
-- **Not yet:** the whole document: the stock charters (`chat.txt`, `../../../charters/stock/goal.md`)
+- **Not yet:** the whole document: the stock charters (`chat.txt`, `../../../../crates/temper-engine-service-stock/charters/goal.md`)
   say sign-ins, machines and a plan's go-ahead always wait but name no
   kind for them, where this section has them `money` or `irreversible`;
   a call naming them `other` waits all the same.

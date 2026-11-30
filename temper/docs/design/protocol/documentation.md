@@ -301,7 +301,9 @@ to a suite's time beyond milliseconds.
 ## 7. Open questions
 
 - **Translations.** Default: English only.
-- **The site.** The user's: whatever it renders of `temper-docs`' `help/`.
+- **The site.** None renders the help pages: `temper help` and
+  `read_docs` are their only readers, through `temper-docs` (the
+  user, 2026-11-30).
 - **A page of a release's changes,** read by Ask temper when
   a release's revision changed a default (`../draft/configuring.md`,
   3.2). Default: a page `releases`, newest first, joining the map with

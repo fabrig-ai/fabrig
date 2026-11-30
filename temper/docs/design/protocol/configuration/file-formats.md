@@ -161,9 +161,14 @@ In order, for every file of section 2:
 
 ## 7. Frozen fixtures
 
-- **Where:** `temper/docs/examples/formats/`, a directory per kind of
-  file and format: `temper-toml/1/`, `settings/1/` and `charters/1/`.
-  The landing that makes a format adds its directories.
+- **Where:** beside the tests that read them, in the reading package's
+  `formats/` directory, a directory per kind of file and format
+  (`../../draft/own-files.md`, 3.2): temper-config-shell's
+  `temper-toml/1/`; temper-client-tools' `settings/1/` and
+  `charters/1/`, side by side, since a settings overlay names its
+  charters as `../../charters/F`; temper-protocol-temper-dir's
+  `temper-dir/1/` and `ways/1/` (`../temper-dir.md`; `../way-file.md`).
+  The landing that makes a format adds its directories there.
 - **What each format's holds:** for `temper.toml`, one file per shape,
   `box.toml`, `engine.toml` and `worker.toml`, each holding every public
   key its shape reads at that format (`file.md`, 3.1), internal and test
@@ -175,9 +180,11 @@ In order, for every file of section 2:
   `design`, which an overlay may leave out (`../../client/ctl/overlays.md`, 2). Format 1's name no
   `format`, as no file written before this design does.
 - **Never edited after its release:** a focused check in
-  `tests/boundary/` refuses a tree in which a file under
-  `temper/docs/examples/formats/` that its base holds is changed or
-  gone, comparing bytes; a new file or directory passes. Its base is the
+  `tests/boundary/` refuses a tree in which a file under one of those
+  `formats/` directories, the roots it names, that its base holds is
+  changed or gone, comparing bytes; a new file or directory passes. A
+  format's fixtures that move to another package move no byte, and the
+  landing that moves them names their new root. Its base is the
   landing's, found as the host tools' contracts check finds it
   (`tests/boundary/tests/repository/host_tools.rs`). A fixture found wrong after
   its release stays: the next format's fixtures show the right form.

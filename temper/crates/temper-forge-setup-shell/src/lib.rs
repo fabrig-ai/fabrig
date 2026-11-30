@@ -8,6 +8,10 @@ pub mod process;
 pub mod run;
 pub mod setup_file;
 pub mod words;
+
+#[doc(hidden)]
+pub mod testing;
+
 use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
 pub(crate) fn path(bytes: &[u8]) -> &Path {
     Path::new(OsStr::from_bytes(bytes))

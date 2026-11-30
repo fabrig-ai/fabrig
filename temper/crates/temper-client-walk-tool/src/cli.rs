@@ -4,7 +4,7 @@ use std::{
     ffi::OsStr,
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
-    process::ExitCode,
+    process::{Command as Child, ExitCode, Stdio},
 };
 
 const OUT: Settings = Settings {
@@ -60,11 +60,10 @@ pub const TABLE: Table = Table {
 pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
     #[expect(
         clippy::disallowed_methods,
-        reason = "the binary's capture: arguments once (skein/docs/foundation/cli.md, 6)"
+        reason = "the binary's capture: arguments and environment once (skein/docs/foundation/cli.md, 6)"
     )]
-    let arguments = skein_shell::arguments();
-    let repository = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.."));
-    let answer = answer(repository, &arguments, version, commit);
+    let (arguments, environment) = (skein_shell::arguments(), skein_shell::environment());
+    let answer = answer_with(|| checkout(&environment), &arguments, version, commit);
     print!("{}", answer.stdout);
     eprint!("{}", answer.stderr);
     ExitCode::from(answer.code)
@@ -74,6 +73,38 @@ pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
 #[must_use]
 pub fn answer(
     repository: &Path,
+    arguments: &[Box<[u8]>],
+    version: &'static str,
+    commit: &'static str,
+) -> crate::Answer {
+    answer_with(|| Ok(repository.to_owned()), arguments, version, commit)
+}
+
+type EnvironmentEntry = (Box<[u8]>, Box<[u8]>);
+
+fn checkout(environment: &[EnvironmentEntry]) -> Result<PathBuf, String> {
+    let cwd = std::env::current_dir().map_err(|why| format!("cannot determine working directory: {why}"))?;
+    let output = Child::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .env_clear()
+        .envs(environment.iter().map(|(name, value)| (OsStr::from_bytes(name), OsStr::from_bytes(value))))
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .output();
+    if let Ok(output) = output
+        && output.status.success()
+        && let Some(bytes) = output.stdout.strip_suffix(b"\n")
+    {
+        let root = Path::new(OsStr::from_bytes(bytes));
+        if root.is_absolute() {
+            return Ok(root.to_owned());
+        }
+    }
+    Err(format!("{} is not in a Git checkout", cwd.display()))
+}
+
+fn answer_with(
+    repository: impl FnOnce() -> Result<PathBuf, String>,
     arguments: &[Box<[u8]>],
     version: &'static str,
     commit: &'static str,
@@ -107,7 +138,11 @@ pub fn answer(
                     names.push(name.to_owned());
                 }
             }
-            crate::run(repository, command, &names, out.as_deref(), in_place)
+            let repository = match repository() {
+                Ok(repository) => repository,
+                Err(why) => return refuse(command, &why),
+            };
+            crate::run(&repository, command, &names, out.as_deref(), in_place)
         }
     }
 }

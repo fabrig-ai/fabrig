@@ -77,6 +77,7 @@ temper-config-shell.workspace = true
 skein-fork.workspace = true
 smith-protocol-channel.workspace = true
 temper-limits-fixtures.workspace = true
+temper-reference-settings.workspace = true
 temper-engine-service-startup.workspace = true
 smith-transcript.workspace = true
 jig-engine-clients-kit.workspace = true

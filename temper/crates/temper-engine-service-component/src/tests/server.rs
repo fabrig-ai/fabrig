@@ -275,12 +275,13 @@ fn the_playground_and_service_share_the_push_page_policy() {
     }
 }
 
+#[expect(clippy::disallowed_macros, reason = "the tests compare and parse the checked-in template")]
+const PLAYGROUND_HEADERS: &str = include_str!("../clients/playground-headers");
+
 #[test]
-#[expect(clippy::disallowed_macros, reason = "the checked-in headers template must equal the policy's bytes")]
 fn the_playgrounds_headers_file_is_the_policys() {
-    let template = include_bytes!("../../../temper-playground-page/playground/headers");
-    assert!(template.is_ascii());
-    assert_eq!(template.as_slice(), &*crate::clients::policy::headers(b"{bundle}"));
+    assert!(PLAYGROUND_HEADERS.is_ascii());
+    assert_eq!(PLAYGROUND_HEADERS.as_bytes(), &*crate::clients::policy::headers(b"{bundle}"));
     assert_eq!(
         &*crate::clients::policy::headers(b"/bundle/0123"),
         b"/*: Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; manifest-src 'self'\n\
@@ -291,6 +292,25 @@ fn the_playgrounds_headers_file_is_the_policys() {
 /bundle/0123/*: Cache-Control: public, max-age=31536000, immutable\n\
 /*: Cache-Control: no-cache\n"
     );
+}
+
+#[test]
+fn the_playgrounds_headers_apply_policy_to_the_page_and_cache_the_bundle() {
+    let text = PLAYGROUND_HEADERS.replace("{bundle}", "/bundle/digest");
+    let fields_for = temper_playground_serve_tool::headers(&text);
+    let page = fields_for("/");
+    assert!(page.get("Content-Security-Policy").expect("page policy").contains("worker-src 'self'"));
+    for (name, value) in [
+        ("X-Content-Type-Options", "nosniff"),
+        ("Cross-Origin-Opener-Policy", "same-origin"),
+        ("Cross-Origin-Resource-Policy", "same-origin"),
+        ("Referrer-Policy", "no-referrer"),
+        ("Cache-Control", "no-cache"),
+    ] {
+        assert_eq!(page.get(name).expect("page header"), value, "{name}");
+    }
+    let file = fields_for("/bundle/digest/boot.js");
+    assert_eq!(file.get("Cache-Control").expect("bundle cache policy"), "public, max-age=31536000, immutable");
 }
 
 // A one-byte read body is deliberately withheld to retain each mounted call.

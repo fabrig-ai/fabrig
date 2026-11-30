@@ -338,6 +338,7 @@ members = [
     "temper/testing/temper-faults",
     "temper/testing/temper-workload",
     "temper/testing/temper-limits-fixtures",
+    "temper/testing/temper-reference-settings",
     "temper/testing/temper-agent-fixtures",
     "temper/testing/temper-landing-fixtures",
     "temper/testing/temper-engine-step-kit",
@@ -753,6 +754,7 @@ temper-deployment-fixtures = { path = "temper/testing/temper-deployment-fixtures
 temper-box-kit = { path = "temper/testing/temper-box-kit" }
 temper-process-guard = { path = "temper/testing/temper-process-guard" }
 temper-limits-fixtures = { path = "temper/testing/temper-limits-fixtures" }
+temper-reference-settings = { path = "temper/testing/temper-reference-settings" }
 jig-protocol-config-fixtures = { path = "jig/testing/jig-protocol-config-fixtures" }
 temper-fixtures = { path = "temper/testing/temper-fixtures" }
 temper-faults = { path = "temper/testing/temper-faults" }

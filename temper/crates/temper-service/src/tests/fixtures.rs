@@ -1,11 +1,8 @@
 use crate::{limits, settings};
 use jig_domain_link::{Bounds, EndpointBound};
 use skein_lib::{Secret, Time, Token};
+use temper_limits_fixtures::engine_figures::over as jig_limits_over;
 use temper_protocol_records_forge as forge_records;
-
-#[path = "../../../../testing/engine_limit_figures.rs"]
-mod engine_figures;
-use engine_figures::over as jig_limits_over;
 
 // An inline project policy is refused with its enclosing moved member.
 pub const INLINE_PROJECTS: &[u8] = br#"[{"number": 1, "roles": [{"connector": 1, "permission": 1, "role": 0}],
@@ -766,7 +763,6 @@ pub fn turn_document() -> Start {
     with(&document, b"engine.limits.overrides", &serde_json::to_vec(&overrides).unwrap())
 }
 
-#[path = "../../../../testing/startup_fixture.rs"]
 mod typed;
 pub use typed::{Input, Start};
 
