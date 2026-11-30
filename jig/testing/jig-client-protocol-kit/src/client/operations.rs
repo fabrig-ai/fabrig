@@ -131,10 +131,12 @@ impl Story {
         client: jig_client_domain::Limits,
         edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
     ) -> Self {
-        Self::live_batch_serving(seed, holder, client, None, edit)
+        let mut story = Self::batch_serving(seed, holder, client, None, edit);
+        story.sign_in_ready();
+        story
     }
 
-    fn live_batch_serving(
+    fn batch_serving(
         seed: u64,
         holder: bool,
         client: jig_client_domain::Limits,
@@ -164,33 +166,48 @@ impl Story {
                 jig_protocol_engine_clients::Component::new(settings, &story.engine.env, &mut story.engine.out)
                     .expect("test deployment serves the part owner");
         }
-        story.sign_in();
-        assert!(
-            story.run_until(|s| s.client.link().state == jig_client::Link::Live, RUNNING_WAIT),
-            "link {:?}, start {:?}",
-            story.client.link().state,
-            story.engine.driver.world.domain.start_failure(),
-        );
         story
     }
+
+    fn sign_in_ready(&mut self) {
+        self.sign_in();
+        assert!(
+            self.run_until(|s| s.client.link().state == jig_client::Link::Live, RUNNING_WAIT),
+            "link {:?}, start {:?}",
+            self.client.link().state,
+            self.engine.driver.world.domain.start_failure(),
+        );
+    }
+
     /// A two-root world whose test connector hands its part asks to the story.
     #[must_use]
     pub fn live_batch_parts(seed: u64) -> Self {
-        Self::live_parts(seed, crate::fixtures::batch_config(seed))
+        let mut story = Self::parts(seed, crate::fixtures::batch_config(seed), |_| {});
+        story.sign_in_ready();
+        story
     }
 
     /// The parts fixture also admits person tasks in the project's inbox.
     #[must_use]
     pub fn live_person_parts(seed: u64) -> Self {
-        Self::live_parts(seed, crate::fixtures::person_batch_config(seed))
+        let mut story = Self::person_parts(seed, |_| {});
+        story.sign_in_ready();
+        story
     }
 
-    fn live_parts(seed: u64, mut config: jig_test_domain::Config) -> Self {
+    /// The person-parts fixture before sign-in, so a referee can see the first stream open.
+    #[must_use]
+    pub fn person_parts(seed: u64, edit: impl FnOnce(&mut jig_test_domain::Limits)) -> Self {
+        Self::parts(seed, crate::fixtures::person_batch_config(seed), edit)
+    }
+
+    fn parts(seed: u64, mut config: jig_test_domain::Config, edit: impl FnOnce(&mut jig_test_domain::Limits)) -> Self {
         config.core.parts = jig_test_domain::parts::kinds();
         let owner = jig_protocol_engine_clients::Served { family: Some(7), version: 12, layout: [7; 32] };
         let mut story =
-            Self::live_batch_serving(seed, true, crate::fixtures::domain_limits(), Some(owner), |current, _| {
+            Self::batch_serving(seed, true, crate::fixtures::domain_limits(), Some(owner), |current, limits| {
                 *current = config;
+                edit(limits);
             });
         story.engine.driver.world.domain.script_parts();
         story
@@ -205,12 +222,28 @@ impl Story {
         ));
     }
 
+    pub fn free_parts(&mut self, connector: u16) {
+        self.engine.driver.world.send(jig_test_domain::Event::connector_up(
+            connector,
+            jig_domain_contract::Up::Parts(jig_domain_contract::parts::Up::Freed),
+        ));
+    }
+
     pub fn part_ask(&mut self, within: Duration) -> Option<(u16, jig_domain_core::PartsAsk)> {
+        self.part_ask_until(within, |_| false)
+    }
+
+    /// Drive to a part ask, a story's stopping condition, or its deadline.
+    pub fn part_ask_until(
+        &mut self,
+        within: Duration,
+        done: impl Fn(&Self) -> bool,
+    ) -> Option<(u16, jig_domain_core::PartsAsk)> {
         let mut ask = None;
         self.run_until_step(
             |story| {
                 ask = story.engine.driver.world.domain.take_parts();
-                ask.is_some()
+                ask.is_some() || done(story)
             },
             within,
         );

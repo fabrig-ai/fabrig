@@ -75,6 +75,10 @@ impl State {
         self.held = Some(made);
     }
 
+    pub(crate) fn held(&self) -> Option<[u8; 32]> {
+        Some(self.held.as_ref()?.bytes)
+    }
+
     pub(crate) fn stage(&mut self, made: Made) {
         self.pending = Some(made);
     }

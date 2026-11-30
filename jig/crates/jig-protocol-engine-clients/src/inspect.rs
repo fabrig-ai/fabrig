@@ -74,4 +74,19 @@ impl Component {
         let deadline = if !stream.closing() && stream.opened && !stream.waiting { Some(stream.deadline) } else { None };
         Some((*owner, deadline))
     }
+
+    /// The last taken digest, not the staged one (skein/docs/design/testing/inspection.md, 2).
+    #[must_use]
+    pub fn inspection_watch_digest(&self, name: [u8; 16], watch: u64) -> Option<[u8; 32]> {
+        for (_, stream) in &self.streams {
+            if stream.name == name {
+                for (_, binding) in &stream.watches {
+                    if binding.name == watch {
+                        return binding.digest.held();
+                    }
+                }
+            }
+        }
+        None
+    }
 }

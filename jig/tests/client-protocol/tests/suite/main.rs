@@ -19,6 +19,7 @@ mod fuzzy {
     mod client;
     mod protocol;
     mod public_path;
+    mod watch_state;
 }
 
 mod public;

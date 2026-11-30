@@ -13,23 +13,27 @@ fn opening_a_stream_names_the_clients_wire_version() {
     }));
 }
 
+fn opened_me_digest(opened: &w::Opened) -> [u8; 32] {
+    let mut input = skein_lib::Writer::new(w::LAYOUT.len().checked_add(opened.me.record.len()).unwrap());
+    input.put(&w::LAYOUT).unwrap();
+    input.put(&opened.me.record).unwrap();
+    skein_lib::sha256::digest(&input.finish())
+}
+
 #[test]
-fn the_opened_stream_delivers_me_and_watch_zero_delivers_its_later_value() {
+fn the_opened_stream_delivers_me_with_its_digest_and_watch_zero_delivers_its_later_value() {
     let mut h = fixtures::Harness::new(&fixtures::limits());
     h.link.step(Time::ZERO, Event::OpenStream, &mut h.out);
     h.clear();
-    h.stream_record(&fixtures::hello_event(fixtures::HEARTBEAT));
+    let opened = fixtures::opened(fixtures::HEARTBEAT);
+    let digest = opened_me_digest(&opened);
+    h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Opened(opened.clone())));
     assert!(h.has(&Request::Hello { family: None, served: true }));
-    let delivered = Request::Watch {
+    assert!(h.has(&Request::Watch {
         watch: Token::new(0),
-        event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(fixtures::frame()))),
-    };
-    assert!(h.has(&delivered));
+        event: c::WatchEvent::Document { value: c::Delivery::Me(Box::new(fixtures::frame())), digest },
+    }));
     h.assert_no_watch_exchange();
-    let bytes = fixtures::hello_event(fixtures::HEARTBEAT);
-    let w::StreamEvent::Opened(opened) = w::StreamEvent::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap() else {
-        panic!("opened fixture");
-    };
     let mut document = opened.me;
     let mut me = fixtures::frame_record();
     me.needs_total = 8;
@@ -151,12 +155,13 @@ fn matching_layouts_serve_jig_and_the_family_regardless_of_hello_ranges() {
         h.clear();
         let mut opened = fixtures::opened(fixtures::HEARTBEAT);
         opened.hello.served = skein_lib::List::from_boxed(Box::from(ranges));
+        let digest = opened_me_digest(&opened);
         h.stream_record(&fixtures::event_bytes(&w::StreamEvent::Opened(opened)));
         assert!(h.has(&Request::Hello { family: None, served: true }), "{ranges:?}");
         assert!(h.has(&Request::Hello { family: Some(fixtures::OWNER.family), served: true }), "{ranges:?}");
         assert!(h.has(&Request::Watch {
             watch: Token::new(0),
-            event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(fixtures::frame()))),
+            event: c::WatchEvent::Document { value: c::Delivery::Me(Box::new(fixtures::frame())), digest },
         }));
         assert!(!h.has(&Request::CloseStream));
     }

@@ -378,6 +378,11 @@ impl Client {
     pub fn document(&self, handle: Handle) -> Option<Document<'_>> {
         self.domain.document(handle)
     }
+    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    #[must_use]
+    pub fn inspection_watch_digest(&self, handle: Handle) -> Option<[u8; 32]> {
+        self.domain.inspection_watch_digest(handle)
+    }
     #[must_use]
     pub fn text(&self, handle: Handle) -> Option<&domain::contract::RunText> {
         self.domain.text(handle)

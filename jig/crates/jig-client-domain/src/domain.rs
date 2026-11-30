@@ -94,6 +94,12 @@ impl Domain {
         };
         Some(Document { state: held.state, latest })
     }
+    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    #[must_use]
+    pub fn inspection_watch_digest(&self, handle: Handle) -> Option<[u8; 32]> {
+        let id = self.handles.get(&handle)?.watch?;
+        self.watches.get(&id)?.latest.as_ref()?.digest
+    }
     pub(crate) fn token(&mut self) -> Token {
         let name = self.next;
         self.next = self.next.checked_add(1).expect("client names never wrap");

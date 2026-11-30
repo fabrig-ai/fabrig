@@ -99,11 +99,18 @@ impl Watches {
                 let value = crate::translate::watches::delivery(&record.record, limits)?;
                 check_delivery(&value, &opening.parts)?;
                 self.opened(watch, out);
-                let event = match digest {
-                    Some(digest) => WatchEvent::Document { value, digest },
-                    None => WatchEvent::Delivered(value),
+                let digest = match digest {
+                    Some(digest) => digest,
+                    None => {
+                        // The stream's implicit me comes in Opened without a
+                        // digest or a subject envelope. Its layout was checked.
+                        let mut hash = skein_lib::sha256::Sha256::new();
+                        hash.update(&w::LAYOUT);
+                        hash.update(&record.record);
+                        hash.finish()
+                    }
                 };
-                out.push(Request::Watch { watch, event });
+                out.push(Request::Watch { watch, event: WatchEvent::Document { value, digest } });
                 Ok(())
             }
         }

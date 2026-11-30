@@ -5,6 +5,7 @@ mod facts;
 mod operations;
 mod shapes;
 mod thread;
+mod watch_trace;
 use crate::{engine::Engine, fixtures, net::Net};
 use jig_client::{self as client, Ask, Event, Handle, Key, Latest, Link, Outcome, Readable, Told, Watchable};
 use jig_client_kit::{ClientId, harness::Observed};
@@ -14,6 +15,7 @@ use skein_lib::Reader;
 use skein_lib::{Duration, List, Queue, Time, stream::Down};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
+pub use watch_trace::WatchTraffic;
 
 #[derive(Default, Eq, PartialEq, Debug)]
 pub struct WatchRecords {
@@ -114,6 +116,7 @@ pub struct Front {
     exchanges: u64,
     largest_saved_record: usize,
     watch_records: Option<WatchRecords>,
+    watch_trace: Option<watch_trace::Trace>,
 }
 impl Front {
     fn new(seed: u64) -> Self {
@@ -141,13 +144,21 @@ impl Front {
             exchanges: 0,
             largest_saved_record: 0,
             watch_records: None,
+            watch_trace: None,
         }
     }
     fn event(&mut self, now: Time, event: Event) {
-        if let Some(records) = &mut self.watch_records
+        let observed = if (self.watch_records.is_some() || self.watch_trace.is_some())
             && let Event::Streamed { message: client::Streamed::Record(bytes) } = &event
         {
-            match w::StreamEvent::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("observed watch record") {
+            Some(watch_trace::decode(bytes))
+        } else {
+            None
+        };
+        if let Some(records) = &mut self.watch_records
+            && let Some(observed) = &observed
+        {
+            match observed {
                 w::StreamEvent::Unchanged(_) => records.unchanged += 1,
                 w::StreamEvent::Delivery(delivery) if delivery.watch != 0 => records.whole += 1,
                 w::StreamEvent::Hello(_)
@@ -161,6 +172,11 @@ impl Front {
             self.referee.carry(value.expose());
         }
         self.client.step(now, fixtures::wall(now), event, &mut self.out);
+        if let Some(trace) = &mut self.watch_trace
+            && let Some(event) = observed
+        {
+            trace.received(&self.client, event);
+        }
     }
     fn advance(&mut self, now: Time, id: ClientId, net: &mut Net, engine: &mut Engine) -> bool {
         let active = !self.up.is_empty() || !self.out.is_empty() || !self.below.is_empty();
@@ -223,6 +239,9 @@ impl Front {
             }
             client::Request::Exchange { exchange, credential, message } => {
                 self.exchanges += 1;
+                if let Some(trace) = &mut self.watch_trace {
+                    trace.exchange(&message);
+                }
                 if let client::Message::Request(bytes) = &message {
                     let keyed =
                         w::Keyed::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("client's keyed request");
@@ -689,6 +708,11 @@ impl Story {
             let mut active = self.engine.poll();
             while let Some(request) = self.engine.out.pop() {
                 active = true;
+                if let Some(trace) = &mut self.front.watch_trace
+                    && let jig_protocol_engine_clients::Request::Transport(message) = &request
+                {
+                    trace.sent(message);
+                }
                 if let Some(request) = self.engine.request(request)
                     && let Some(event) = self.net.io(request)
                 {
