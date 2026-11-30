@@ -434,14 +434,8 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
     }
     parts.rows = rows;
     assert_eq!(
-        {
-            let value = parts;
-            match value.encode(limits) {
-                Ok(_) => Ok(value),
-                Err(problem) => Err(problem),
-            }
-        },
-        Err(v1::Problem { path: v1::paths::FINDINGS_ROWS, reason: skein_codec::Reason::Bound })
+        parts.encode(limits).unwrap_err(),
+        v1::Problem { path: v1::paths::FINDINGS_ROWS, reason: skein_codec::Reason::Bound }
     );
     let mut parts = document;
     let mut areas = List::with_capacity(17);
@@ -450,14 +444,8 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
     }
     parts.areas = areas;
     assert_eq!(
-        {
-            let value = parts;
-            match value.encode(limits) {
-                Ok(_) => Ok(value),
-                Err(problem) => Err(problem),
-            }
-        },
-        Err(v1::Problem { path: v1::paths::FINDINGS_AREAS, reason: skein_codec::Reason::Bound })
+        parts.encode(limits).unwrap_err(),
+        v1::Problem { path: v1::paths::FINDINGS_AREAS, reason: skein_codec::Reason::Bound }
     );
     for (name, words) in [(33, 480), (32, 481)] {
         (v1::AreaRow { name: filled(name), words: filled(words), owner: Some(owner()), holder: None })
