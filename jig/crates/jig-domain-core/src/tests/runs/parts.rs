@@ -1,5 +1,6 @@
 //! Run preparation chooses instructions and messages for its reasons (jig/docs/design/domain/engine/executors.md, 1).
 use super::briefs::{SERVING, plan_fixture, section, tree_core_with_sections};
+use crate::engine::{Out, Peer};
 use crate::routing::run::{
     parts::{offered_kinds, run_instructions},
     preparation,
@@ -231,7 +232,7 @@ fn sent_words_follow_prepared_parts_and_always_complete_their_route() {
     }
 }
 
-fn arrive(core: &mut Core, limits: &Limits, from: tasks::Party, kind: tasks::MessageKind) -> Box<[Request]> {
+fn arrive(core: &mut Core, limits: &Limits, from: tasks::Party, kind: tasks::MessageKind) -> Box<[Output]> {
     watch_outputs(
         core,
         limits,
@@ -254,11 +255,10 @@ fn arrive(core: &mut Core, limits: &Limits, from: tasks::Party, kind: tasks::Mes
     )
 }
 
-fn notes_load(out: &[Request]) -> Token {
+fn notes_load(out: &[Output]) -> Token {
     for request in out {
-        if let Request::Held(held) = request
-            && let Held::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) =
-                held.as_ref()
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) = held
         {
             return *owner;
         }
@@ -269,13 +269,12 @@ fn notes_load(out: &[Request]) -> Token {
 fn finish_brief(core: &mut Core, limits: &Limits, mut owner: Token) {
     // The fixture reads its goal, project and deployment scopes.
     const SCOPES: u32 = 3;
-    let mut out: Box<[Request]> = Box::new([]);
+    let mut out: Box<[Output]> = Box::new([]);
     for _ in 0..SCOPES {
         out = watch_store_outputs(core, limits, point_answer(owner, None, false));
         for request in &out {
-            if let Request::Held(held) = request
-                && let Held::Store(engine_store::Out::Load { load: next, range: engine_store::Range::Notes(_) }) =
-                    held.as_ref()
+            if let Output::Port(Out::Held(held)) = request
+                && let Peer::Store(engine_store::Out::Load { load: next, range: engine_store::Range::Notes(_) }) = held
             {
                 owner = *next;
             }
@@ -283,8 +282,10 @@ fn finish_brief(core: &mut Core, limits: &Limits, mut owner: Token) {
     }
     let mut planned = false;
     for request in &out {
-        if let Request::Ask { connector: SERVING, ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Plan(plan))) } =
-            request
+        if let Output::Port(Out::Ask(
+            jig_domain_contract::Connector(SERVING),
+            contract::Ask::Parts(parts::Ask::Plan(plan)),
+        )) = request
             && plan.task == 1
         {
             planned = true;
@@ -306,7 +307,7 @@ fn answer_plan(core: &mut Core, limits: &Limits) {
     );
 }
 
-fn finish_section(core: &mut Core, limits: &Limits) -> Box<[Request]> {
+fn finish_section(core: &mut Core, limits: &Limits) -> Box<[Output]> {
     watch_connector_outputs(
         core,
         limits,

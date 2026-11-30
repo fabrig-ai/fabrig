@@ -1,5 +1,6 @@
 //! A run woken by a word that never enters its inbox, a held delegate's escalation,
 //! prepares as current (domain/engine/executors.md).
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use jig_domain_link::{Form, Scheme};
 
@@ -46,8 +47,8 @@ fn a_held_delegates_escalation_prepares_its_requesters_next_run() {
     assert!(core.contexts.contains_key(&REQUESTER));
     let mut notes = false;
     for request in out {
-        if let Request::Held(held) = request
-            && let Held::Store(engine_store::Out::Load { range: engine_store::Range::Notes(_), .. }) = *held
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Notes(_), .. }) = held
         {
             notes = true;
         }

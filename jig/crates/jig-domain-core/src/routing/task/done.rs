@@ -1,9 +1,9 @@
 //! Successful task continuations and their named-call terminals
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::vocabulary::connector_ask;
+use crate::engine::Out;
 use crate::{
-    CallPart, Core, GoalRoute, Limits, PersonProposalRoute, PersonTaskRoute, Request, RoutedCall,
+    CallPart, Core, GoalRoute, Limits, Output, PersonProposalRoute, PersonTaskRoute, RoutedCall,
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
 };
 use jig_domain_contract as contract;
@@ -16,7 +16,7 @@ pub(crate) fn done(
     env: &Env<Limits>,
     reply_to: ReplyTo,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let token = reply_to.into_token();
     match core.land_task(token) {
@@ -30,7 +30,7 @@ pub(crate) fn complete(
     env: &Env<Limits>,
     flight: Flight,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     match flight {
         Flight::Internal(crate::routing::flight::Internal::Deletion { project }) => {
@@ -139,20 +139,20 @@ fn call_done(
     route: RoutedCall,
     effect: Option<(u16, Token)>,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let (key, part) = match route {
         RoutedCall::Propose { key, proposal } => {
             if let Some((connector, owner)) = effect {
-                out.push(connector_ask(
-                    connector,
+                out.push(Output::Port(Out::Ask(
+                    contract::Connector(connector),
                     contract::Ask::Effects(contract::effects::Ask::KeepProposal {
                         owner,
                         proposal,
                         task: key.task,
                         project: core.tasks.task(key.task).expect("proposing task exists").project,
                     }),
-                ));
+                )));
             }
             let tasks::ProposalState::Pending { holder, .. } =
                 core.tasks.proposal(key.task, proposal).expect("admitted proposal").state
@@ -191,10 +191,10 @@ fn call_done(
         }
         RoutedCall::Subscribe { key, subscription, topic } => {
             if let Some((connector, topic)) = topic {
-                out.push(connector_ask(
-                    connector,
+                out.push(Output::Port(Out::Ask(
+                    contract::Connector(connector),
                     contract::Ask::Topics(contract::topics::Ask::Subscribed { request, key, subscription, topic }),
-                ));
+                )));
             }
             (key, CallPart::Subscribed { subscription })
         }
@@ -203,10 +203,10 @@ fn call_done(
                 core.tasks.break_quiet_wake(key.task, key.attempt);
             }
             if let Some((connector, topic)) = topic {
-                out.push(connector_ask(
-                    connector,
+                out.push(Output::Port(Out::Ask(
+                    contract::Connector(connector),
                     contract::Ask::Topics(contract::topics::Ask::Unsubscribed { request, key, subscription, topic }),
-                ));
+                )));
             }
             (key, CallPart::Unsubscribed)
         }

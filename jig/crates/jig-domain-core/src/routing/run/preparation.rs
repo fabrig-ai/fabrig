@@ -2,9 +2,9 @@
 //! notes and account children (`domain/engine/vocabulary.md`, section 1.4, and `domain/engine/executors-transcripts.md`, section 1).
 
 use crate::engine::application;
-use crate::vocabulary::connector_ask;
+use crate::engine::{Out, Peer};
 use crate::{
-    Assignment, ClaimedRun, Core, Event, Limits, Now, Request, RunCharter, RunProof,
+    Assignment, ClaimedRun, Core, Event, Limits, Output, RunCharter, RunProof,
     engine::store,
     routing::{NoteRoute, Work},
 };
@@ -29,7 +29,7 @@ pub(crate) fn begin(core: &mut Core, task: u64) -> Option<u64> {
     clippy::too_many_lines,
     reason = "one fenced preparation builds the exact allowance, grants and claim together"
 )]
-pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
+pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> Queue<Output> {
     let mut out = Queue::uncapped();
     let Some(context) = core.contexts.get(&task).cloned() else {
         super::briefs::release(core, task, &mut out);
@@ -300,7 +300,7 @@ pub(super) fn take_credentials(core: &mut Core, task: u64) -> Box<[u32]> {
     core::mem::replace(&mut core.brief_workspaces.get_mut(&task).expect("prepared workspace").credentials, Box::new([]))
 }
 
-pub(super) fn hold(core: &mut Core, work: &mut Queue<Work>, task: u64, why: tasks::Hold) -> Queue<Request> {
+pub(super) fn hold(core: &mut Core, work: &mut Queue<Work>, task: u64, why: tasks::Hold) -> Queue<Output> {
     let mut out = Queue::uncapped();
     clear_failed_preparation(core, task, &mut out);
     work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why })));
@@ -311,21 +311,21 @@ pub(super) fn wait_for_readiness(
     core: &mut Core,
     work: &mut Queue<Work>,
     context: Box<tasks::RunContext>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let task = context.task;
     let credentials = take_credentials(core, task);
     drop(core.workspace_credentials.insert(task, credentials).expect("live task credential room"));
     wait_for_preparation(core, work, task)
 }
 
-pub(super) fn wait_for_preparation(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
+pub(super) fn wait_for_preparation(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Output> {
     let mut out = Queue::uncapped();
     clear_failed_preparation(core, task, &mut out);
     work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
     out
 }
 
-pub(crate) fn start_brief(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
+pub(crate) fn start_brief(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) -> Queue<Output> {
     if let Some(transcript) = core.transcripts.get_mut(&task) {
         transcript.loaded = true;
     }
@@ -386,7 +386,7 @@ pub(crate) fn plan_brief(
     task: u64,
     lines: List<notes::Line>,
     more: u32,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let out = Queue::uncapped();
     let Some(context) = core.contexts.get(&task) else {
         return out;
@@ -591,7 +591,7 @@ fn prepare_agent(
     context: Box<tasks::RunContext>,
     from: Option<(u64, u32)>,
     moved: bool,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     let number = context.task;
     work.push(Work::Event(Event::Tasks(tasks::Event::Prepare {
@@ -627,7 +627,7 @@ pub(crate) fn route_activate(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     context: Box<tasks::RunContext>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let number = context.task;
     let mut out = Queue::uncapped();
     match context.executor {
@@ -649,10 +649,10 @@ pub(crate) fn route_activate(
             if let Some(step) = context.previous_attempt.checked_add(1) {
                 core.tasks.offer_procedure(&context);
                 let chat = core.tasks.served_chat(number);
-                out.push(connector_ask(
-                    connector,
+                out.push(Output::Port(Out::Ask(
+                    contract::Connector(connector),
                     contract::Ask::Procedures(contract::procedures::Ask::Start { context, step, chat }),
-                ));
+                )));
             } else {
                 work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task: number, why: tasks::Hold::Effects })));
             }
@@ -677,7 +677,7 @@ pub(crate) fn route_preparation_failed(
     work: &mut Queue<Work>,
     task: u64,
     failure: brief::GatherFailure,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     clear_failed_preparation(core, task, &mut out);
     let event = preparation_failure(task, failure, &mut out);
@@ -685,7 +685,7 @@ pub(crate) fn route_preparation_failed(
     out
 }
 
-pub(crate) fn clear_failed_preparation(core: &mut Core, task: u64, out: &mut Queue<Request>) {
+pub(crate) fn clear_failed_preparation(core: &mut Core, task: u64, out: &mut Queue<Output>) {
     super::briefs::release(core, task, out);
     super::results::clear(core, task);
     drop(core.contexts.remove(&task));
@@ -694,10 +694,10 @@ pub(crate) fn clear_failed_preparation(core: &mut Core, task: u64, out: &mut Que
 }
 
 /// One classification and log route for every brief failure (domain/engine/briefs.md, 1.1).
-pub(crate) fn preparation_failure(task: u64, failure: brief::GatherFailure, out: &mut Queue<Request>) -> tasks::Event {
+pub(crate) fn preparation_failure(task: u64, failure: brief::GatherFailure, out: &mut Queue<Output>) -> tasks::Event {
     let reason = failure.reason();
     let fate = failure.fate;
-    out.push(Request::Now(Box::new(Now::Application(application::Out::BriefFailed { task, failure }))));
+    out.push(Output::Port(Out::Now(Peer::Application(application::Out::BriefFailed { task, failure }))));
     match fate {
         brief::GatherFate::Capacity => tasks::Event::PreparationPaused { task, reason },
         brief::GatherFate::Transient => {
@@ -718,7 +718,7 @@ pub(crate) fn transcript_loaded(
     work: &mut Queue<Work>,
     task: u64,
     answer: store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     match answer {
         store::Answer::Failed(store::Failure::Unread) => return transcript_unread(core, work, task),
         store::Answer::Rows(store::Rows::Records { .. } | store::Rows::Read { .. } | store::Rows::Start { .. })
@@ -754,7 +754,7 @@ pub(crate) fn transcript_loaded(
     start_brief(core, env, work, task)
 }
 
-fn transcript_failed(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
+fn transcript_failed(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Output> {
     route_preparation_failed(
         core,
         work,
@@ -767,7 +767,7 @@ fn transcript_failed(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queu
     )
 }
 
-fn transcript_unread(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Request> {
+fn transcript_unread(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Output> {
     if let Some(transcript) = core.transcripts.get(&task)
         && transcript.closed
     {
@@ -789,9 +789,9 @@ fn transcript_unread(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queu
             },
         );
         if let Some(proof) = core.proofs.get(&task) {
-            out.push(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::RunProof(
+            out.push(Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::RunProof(
                 proof.clone(),
-            )))));
+            ))))));
         }
         return out;
     }

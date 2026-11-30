@@ -1,6 +1,5 @@
-//! Child entry points and their requests in the core's vocabulary
-//! (`domain/engine/README.md`, section 3, and `domain/engine/vocabulary.md`, section 1). A root receives a whole child
-//! request batch and routes it within the same decision.
+//! Route child work to completion within one decision, producing marked engine outputs
+//! (`jig/docs/design/domain/engine/vocabulary.md`, 1.4 and 2.3).
 
 #![expect(clippy::mod_module_files, reason = "the route split keeps dispatch in routing/mod.rs")]
 
@@ -24,7 +23,8 @@ pub(crate) mod view;
 
 use crate::engine::application;
 use crate::engine::host::Hosting;
-pub use crate::vocabulary::{Event, Held, HoldingsNeed, Limits, Request, Timer, ToolKind};
+use crate::engine::{Out, Peer};
+pub(crate) use crate::vocabulary::{Event, HoldingsNeed, Limits, Output, Timer, ToolKind};
 use crate::{
     CallHolder, CallKey, CallPart, Core, RoutedCall,
     engine::party::{In as PartyIn, Out as PartyOut},
@@ -350,7 +350,7 @@ impl Core {
 }
 
 /// Route one child event and each sibling continuation within one core decision.
-pub fn step(core: &mut Core, env: &Env<Limits>, event: Event) -> Queue<Request> {
+pub(crate) fn step(core: &mut Core, env: &Env<Limits>, event: Event) -> Queue<Output> {
     core.start_input();
     let phase = core.start_phase();
     #[expect(clippy::wildcard_enum_match_arm, reason = "only restore entrances and kind installation need validation")]
@@ -372,7 +372,7 @@ pub fn step(core: &mut Core, env: &Env<Limits>, event: Event) -> Queue<Request> 
 }
 
 /// Store completions take the same decision entrance, including during stopping.
-pub(crate) fn step_store(core: &mut Core, env: &Env<Limits>, input: crate::engine::store::In) -> Queue<Request> {
+pub(crate) fn step_store(core: &mut Core, env: &Env<Limits>, input: crate::engine::store::In) -> Queue<Output> {
     use crate::engine::store::In;
     match &input {
         In::Loaded { load, .. } => {
@@ -418,7 +418,7 @@ pub(crate) fn step_connector(
     env: &Env<Limits>,
     jig_domain_contract::Connector(connector): jig_domain_contract::Connector,
     up: jig_domain_contract::Up,
-) -> Queue<Request> {
+) -> Queue<Output> {
     use jig_domain_contract::{Up, effects, lifecycle};
     match up {
         Up::Lifecycle(lifecycle::Up::Adopt { .. }) => {
@@ -475,7 +475,7 @@ fn step_topics(
     env: &Env<Limits>,
     connector: u16,
     up: jig_domain_contract::topics::Up,
-) -> Queue<Request> {
+) -> Queue<Output> {
     use jig_domain_contract::{Ask, Up, topics};
     // These exchanges replace acquiring a number or a flight in place. They
     // do not advance unrelated work before the connector preflights its row.
@@ -494,11 +494,11 @@ fn step_topics(
         | topics::Up::Notice { .. }) => return decide(core, env, Work::Connector(connector, Up::Topics(up))),
     };
     let mut out = Queue::uncapped();
-    out.push(crate::vocabulary::connector_ask(connector, Ask::Topics(answer)));
+    out.push(Output::Port(Out::Ask(jig_domain_contract::Connector(connector), Ask::Topics(answer))));
     out
 }
 
-pub(crate) fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Request> {
+pub(crate) fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Output> {
     let oldest = core.current.oldest;
     core.run_now = env.now;
     core.run_wall = env.wall;
@@ -522,7 +522,7 @@ pub(crate) fn drain_siblings(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     remaining: u32,
     resume_notes: bool,
 ) {
@@ -549,7 +549,7 @@ pub(crate) fn drain_siblings(
 }
 
 /// Want every configured account once, after the restart has restored the core's own ranges.
-pub fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     core.start_input();
     if let Some(phase) = core.start_phase() {
         assert!(phase == crate::start::Phase::Link, "account wants attach after all loading");
@@ -568,8 +568,8 @@ pub fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
         for _ in 0..out.len() {
             let request = out.pop().expect("bounded restored accounts output");
             match request {
-                Request::Write(_) => writes.push(request),
-                Request::Ask { .. } | Request::Held(_) | Request::Now(_) => {
+                Output::Port(Out::Write(_)) => writes.push(request),
+                Output::Port(Out::Ask(..) | Out::Held(_) | Out::Now(_)) | Output::Host(_) => {
                     core.start.held.push(request);
                 }
             }
@@ -598,7 +598,7 @@ pub(crate) fn start_task_outputs(
     core: &mut Core,
     env: &Env<Limits>,
     child: Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let mut routed = tag_task_outputs(core, env, child);
     core.judgements.issued(&routed);
@@ -609,7 +609,7 @@ pub(crate) fn start_task_outputs(
 }
 
 /// Resume the fleet's next held placement or relay through the core's sibling routes.
-pub fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     core.start_runtime_input();
     let oldest = core.current.oldest;
     core.run_now = env.now;
@@ -634,7 +634,7 @@ pub fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     out
 }
 
-fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Work>) -> Queue<Request> {
+fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Work>) -> Queue<Output> {
     match next {
         Work::StartBrief { .. }
         | Work::BriefNotes { .. }
@@ -679,7 +679,7 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
 }
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher for core events")]
-fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<Work>) -> Queue<Request> {
+fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<Work>) -> Queue<Output> {
     let event = match stopping::gate(core, event) {
         Ok(event) => event,
         Err(answer) => return answer,
@@ -701,7 +701,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         }
         Event::Party(PartyIn::SignIn { reply_to, .. }) if !core.ready() => {
             let mut out = Queue::uncapped();
-            out.push(Request::Held(Box::new(Held::Party(PartyOut::Reply {
+            out.push(Output::Port(Out::Held(Peer::Party(PartyOut::Reply {
                 to: reply_to,
                 reply: people::Reply::Again(people::Again::NotReady),
             }))));
@@ -724,7 +724,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::Party(PartyIn::Unwatch { watcher }) => {
             let Some(watcher) = core.watch_token(watcher) else {
                 let mut out = Queue::uncapped();
-                out.push(Request::Held(Box::new(Held::Party(PartyOut::WatchEnded {
+                out.push(Output::Port(Out::Held(Peer::Party(PartyOut::WatchEnded {
                     watcher,
                     why: views::End::Unwatched,
                 }))));
@@ -791,14 +791,14 @@ fn route_application(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     input: application::In,
-) -> Queue<Request> {
+) -> Queue<Output> {
     use application::In;
     match input {
         In::MoveRecipes { root, recipes } => {
             let mut child = Queue::uncapped();
             let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
             let mut out = tag_task_outputs(core, env, child);
-            out.push(Request::Now(Box::new(crate::Now::Application(application::Out::RecipesMoved { root, result }))));
+            out.push(Output::Port(Out::Now(Peer::Application(application::Out::RecipesMoved { root, result }))));
             out
         }
         In::Charters(set) => core.take_project_charters(&env.limits, set),
@@ -829,7 +829,7 @@ fn route_application(
     }
 }
 
-fn refuse_procedure_act(core: &Core, task: u64, step: u64, carrying: Option<crate::Carrying>) -> Queue<Request> {
+fn refuse_procedure_act(core: &Core, task: u64, step: u64, carrying: Option<crate::Carrying>) -> Queue<Output> {
     let out = effect::procedure::refused(
         core,
         task,
@@ -839,7 +839,7 @@ fn refuse_procedure_act(core: &Core, task: u64, step: u64, carrying: Option<crat
     unused_act_carrying(carrying, out)
 }
 
-fn unused_act_carrying(carrying: Option<crate::Carrying>, out: Queue<Request>) -> Queue<Request> {
+fn unused_act_carrying(carrying: Option<crate::Carrying>, out: Queue<Output>) -> Queue<Output> {
     let carried = match carrying {
         Some(crate::Carrying::Key(value)) => Some(value),
         Some(crate::Carrying::Application { carried, .. }) => carried,
@@ -850,7 +850,7 @@ fn unused_act_carrying(carrying: Option<crate::Carrying>, out: Queue<Request>) -
 
 /// Fire one due timer, returning its whole bounded request batch.
 #[expect(clippy::too_many_lines, reason = "the timer vocabulary routes each owner's requests exhaustively")]
-pub fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Request> {
+pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Output> {
     if timer == Timer::Advance {
         if core.stopping {
             return stopping::empty();
@@ -965,17 +965,17 @@ pub(crate) fn tag_ended_mark(
     env: &Env<Limits>,
     child: Queue<people::Request>,
     work: &mut Queue<Work>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     party::people::tag_people(core, env, child, work)
 }
 
 /// Drain deletion's bounded sibling decisions without a new root input or extent.
-pub(crate) fn deletion_people(core: &mut Core, env: &Env<Limits>, event: people::Event, out: &mut Queue<Request>) {
+pub(crate) fn deletion_people(core: &mut Core, env: &Env<Limits>, event: people::Event, out: &mut Queue<Output>) {
     children::append_people(core, env, event, out);
 }
 
 /// Drain deletion's bounded sibling decisions without a new root input or extent.
-pub(crate) fn deletion_event(core: &mut Core, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
+pub(crate) fn deletion_event(core: &mut Core, env: &Env<Limits>, event: Event, out: &mut Queue<Output>) {
     let previous = core.deletions.route(true);
     let mut work = Queue::uncapped();
     work.push(Work::Event(event));
@@ -983,12 +983,7 @@ pub(crate) fn deletion_event(core: &mut Core, env: &Env<Limits>, event: Event, o
         let Some(event) = work.pop() else { break };
         let mut batch = step_work(core, env, event, &mut work);
         for _ in 0..batch.len() {
-            let request = batch.pop().expect("deletion child output count");
-            match request {
-                request @ (Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_)) => {
-                    out.push(request);
-                }
-            }
+            out.push(batch.pop().expect("deletion child output count"));
         }
     }
     assert!(work.is_empty(), "deletion sibling routes drained");

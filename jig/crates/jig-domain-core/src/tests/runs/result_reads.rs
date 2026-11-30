@@ -27,13 +27,13 @@ fn preparing() -> (Core, Limits) {
     (core, limits)
 }
 
-pub(in crate::tests) fn requested(out: &[Request], wanted: u64) -> Token {
+pub(in crate::tests) fn requested(out: &[Output], wanted: u64) -> Token {
     for request in out {
-        if let Request::Held(held) = request
-            && let Held::Store(engine_store::Out::Load {
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Store(engine_store::Out::Load {
                 load: request,
                 range: engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(task))),
-            }) = held.as_ref()
+            }) = held
         {
             assert_eq!(*task, wanted);
             return *request;
@@ -50,7 +50,7 @@ fn ended(number: u64) -> Box<tasks::TaskRecord> {
     Box::new(fixtures::ended_report(number, tasks::Party::Person(1)))
 }
 
-fn answer(core: &mut Core, limits: &Limits, request: Token, row: Option<Box<tasks::TaskRecord>>) -> Box<[Request]> {
+fn answer(core: &mut Core, limits: &Limits, request: Token, row: Option<Box<tasks::TaskRecord>>) -> Box<[Output]> {
     watch_store_outputs(core, limits, ended_answer(request, row, false))
 }
 
@@ -95,18 +95,18 @@ fn warm_shared_notes(core: &mut Core, limits: &Limits) {
         Event::Notes(notes::Event::Index { owner: Token::new(700), scopes, most: limits.notes.lines }),
     );
     for _ in 0..SCOPES {
-        let [Request::Held(held)] = out.as_ref() else { panic!("one cold notes scope") };
-        let Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) }) = held.as_ref() else {
+        let [Output::Port(Out::Held(held))] = out.as_ref() else { panic!("one cold notes scope") };
+        let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) }) = held else {
             panic!("notes load")
         };
         out = watch_store_outputs(core, limits, point_answer(*load, None, false));
     }
-    let [Request::Now(now)] = out.as_ref() else { panic!("notes index complete") };
-    let Now::Application(application::Out::Indexed { .. }) = now.as_ref() else { panic!("notes indexed") };
+    let [Output::Port(Out::Now(now))] = out.as_ref() else { panic!("notes index complete") };
+    let Peer::Application(application::Out::Indexed { .. }) = now else { panic!("notes indexed") };
 }
 
 fn activate(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Queue<Out> {
-    crate::routing::children::remember_due(engine.core_mut(), task, false);
+    crate::routing::children::remember_due(&mut engine.core, task, false);
     let mut outputs = Queue::uncapped();
     engine::fire(engine, env, Timer::Activate, &mut outputs);
     let mut out = Queue::uncapped();
@@ -230,7 +230,7 @@ fn assert_no_failure(report: &application::Out) {
     }
 }
 
-fn assert_empty(out: &[Request]) {
+fn assert_empty(out: &[Output]) {
     assert!(out.is_empty());
 }
 
@@ -253,8 +253,8 @@ fn dependencies_and_inputs_load_in_order_before_the_notes() {
     );
     let mut notes_loaded = false;
     for request in &out {
-        if let Request::Held(held) = request
-            && let Held::Store(engine_store::Out::Load { range: engine_store::Range::Notes(_), .. }) = held.as_ref()
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Notes(_), .. }) = held
         {
             notes_loaded = true;
         }
@@ -329,8 +329,8 @@ fn unavailable_or_rejected_results_back_off_without_spending_attempts() {
         assert!((core.note_flights() == 0), "{label}");
         let mut failures = 0_u32;
         for request in &out {
-            if let Request::Now(now) = request
-                && let Now::Application(application::Out::BriefFailed { task, failure }) = now.as_ref()
+            if let Output::Port(Out::Now(now)) = request
+                && let Peer::Application(application::Out::BriefFailed { task, failure }) = now
             {
                 assert_eq!(*task, PREPARING);
                 assert_eq!(

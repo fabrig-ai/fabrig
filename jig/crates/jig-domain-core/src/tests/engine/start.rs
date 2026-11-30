@@ -4,7 +4,7 @@
 use super::{Engine, In, Out, SEED, config, engine, environment, fresh_engine};
 use crate::engine::Class;
 use crate::{
-    Core, CoreRecord, Counters, Key, Limits, Record, Request,
+    Core, CoreRecord, Counters, Key, Limits, Output, Record,
     documents::StoreCensus,
     effects::resources::Key as ResourceKey,
     engine::{Peer, Resume, application, store},
@@ -255,8 +255,9 @@ fn live_rows() -> Box<[Record]> {
     let mut first = finish_start(&mut core, &env);
     let mut policy = None;
     for _ in 0..first.len() {
-        if let Some(Request::Write(store::Write::Save(record @ Record::People(people::Stored::Policy { .. })))) =
-            first.pop()
+        if let Some(Output::Port(Out::Write(store::Write::Save(
+            record @ Record::People(people::Stored::Policy { .. }),
+        )))) = first.pop()
         {
             policy = Some(record);
         }

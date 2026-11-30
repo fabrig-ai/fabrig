@@ -1,7 +1,7 @@
 //! Direct core entrances for fixtures of the testing application.
 
 use alloc::boxed::Box;
-pub use jig_domain_core::Event as CoreEvent;
+pub use jig_domain_core::test_access::Event as CoreEvent;
 use jig_domain_core::{
     Core,
     engine::{Engine, Out},

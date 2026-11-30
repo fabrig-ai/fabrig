@@ -1,6 +1,6 @@
 //! Point-load continuations (jig/docs/design/domain/engine/decisions.md, 1.3).
 use crate::{
-    CallKey, Core, CoreKey, CoreRecord, Event, Key, Limits, Record, Request,
+    CallKey, Core, CoreKey, CoreRecord, Event, Key, Limits, Output, Record,
     engine::store,
     routing::{
         Work, ended_marks,
@@ -64,7 +64,7 @@ pub(super) fn loaded(
     work: &mut Queue<Work>,
     point: Point,
     answer: store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let (row, busy) = match answer {
         store::Answer::Rows(store::Rows::Records { records, more: false }) if records.len() <= 1 => {
             (checked_row(&point.range(), records.into_iter().next()), false)

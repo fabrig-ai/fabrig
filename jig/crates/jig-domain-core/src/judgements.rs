@@ -1,7 +1,7 @@
 //! Connector judgements live only through the decision's hand-offs
 //! (jig/docs/design/domain/engine/vocabulary.md, 2.5).
 
-use crate::{Ask, Request};
+use crate::{Output, engine::Out};
 use jig_domain_contract::{
     self as contract, effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,
 };
@@ -37,12 +37,12 @@ impl Pending {
     /// Record the judgements in the batch that leaves the core, not asks held
     /// for a later phase of the start. Public reads register at construction,
     /// where they still have the token used to issue the one-use `ReplyTo`.
-    pub(crate) fn issued(&mut self, out: &Queue<Request>) {
+    pub(crate) fn issued(&mut self, out: &Queue<Output>) {
         for request in out {
-            if let Request::Ask { connector, ask: Ask::Connector(ask) } = request
+            if let Output::Port(Out::Ask(connector, ask)) = request
                 && let Some(subject) = subject(ask)
             {
-                self.asked(*connector, subject);
+                self.asked(connector.0, subject);
             }
         }
     }

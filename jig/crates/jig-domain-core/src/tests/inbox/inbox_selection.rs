@@ -1,5 +1,6 @@
 //! Inbox selection contexts preserve the source's membership and original rows.
 use crate::engine::store as engine_store;
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use tasks::{Newest, Update, UpdateObject};
 
@@ -168,7 +169,7 @@ fn assert_source_needs(core: &mut Core, limits: &Limits, expected: &[InboxObject
     let mut found = List::with_capacity(count);
     for _ in 0..=expected.len() {
         core.reclaim();
-        let Held::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) = read_start(
+        let Peer::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) = read_start(
             core,
             limits,
             10,
@@ -267,7 +268,7 @@ fn stored_page(
 ) -> crate::reads::Answer {
     core.reclaim();
     let filter = crate::reads::Filter { project: Some(1), goal };
-    let Held::Store(engine_store::Out::Load { load, .. }) = read_start(
+    let Peer::Store(engine_store::Out::Load { load, .. }) = read_start(
         core,
         limits,
         10,
@@ -399,7 +400,7 @@ fn cancelled_chat() -> (Core, Limits, Box<[Record]>) {
         tasks::Event::Settled { task },
     ] {
         for output in watch_outputs(&mut core, &limits, Event::Tasks(event)) {
-            if let Request::Write(Write::Save(record)) = output
+            if let Output::Port(Out::Write(Write::Save(record))) = output
                 && let Record::Tasks(
                     tasks::Stored::Activity(tasks::ActivityLine { line: tasks::Line::Turn { .. }, .. })
                     | tasks::Stored::Update(_)
@@ -518,7 +519,7 @@ fn chat_mark(seen: people::Seen, key: u8) -> Event {
     }
 }
 
-fn start_chat_mark(core: &mut Core, limits: &Limits, seen: people::Seen, key: u8) -> Box<[Request]> {
+fn start_chat_mark(core: &mut Core, limits: &Limits, seen: people::Seen, key: u8) -> Box<[Output]> {
     core.reclaim();
     watch_outputs(core, limits, chat_mark(seen, key))
 }
@@ -551,15 +552,15 @@ fn a_failed_ended_conversation_header_answers_busy_once_without_loading_its_posi
     assert!(out.is_empty(), "a duplicate terminal changes nothing");
 }
 
-fn mark_chat_seen(core: &mut Core, limits: &Limits, records: &[Record], seen: people::Seen) -> Box<[Request]> {
+fn mark_chat_seen(core: &mut Core, limits: &Limits, records: &[Record], seen: people::Seen) -> Box<[Output]> {
     let outputs = start_chat_mark(core, limits, seen, 1);
     let mut request = None;
     for output in &outputs {
-        if let Request::Held(held) = output
-            && let Held::Store(engine_store::Out::Load {
+        if let Output::Port(Out::Held(held)) = output
+            && let Peer::Store(engine_store::Out::Load {
                 load: wanted,
                 range: engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(CHAT))),
-            }) = held.as_ref()
+            }) = held
         {
             request = Some(*wanted);
             break;
@@ -570,12 +571,12 @@ fn mark_chat_seen(core: &mut Core, limits: &Limits, records: &[Record], seen: pe
         watch_store_outputs(core, limits, ended_answer(request, Some(Box::new(chat_owner(records).clone())), false));
     let mut joined = None;
     for output in &loaded {
-        if let Request::Held(held) = output
-            && let Held::Store(engine_store::Out::Load {
+        if let Output::Port(Out::Held(held)) = output
+            && let Peer::Store(engine_store::Out::Load {
                 load: wanted,
                 range:
                     engine_store::Range::Record(Key::People(people::Key::EndedRead { task: CHAT, party: CHAT_PARTY })),
-            }) = held.as_ref()
+            }) = held
         {
             joined = Some(*wanted);
             break;
@@ -592,11 +593,11 @@ fn repeated_chat_mark() -> (Core, Limits, tasks::TaskRecord, Token) {
     let outputs = start_chat_mark(&mut core, &limits, seen, 1);
     let mut request = None;
     for output in &outputs {
-        if let Request::Held(held) = output
-            && let Held::Store(engine_store::Out::Load {
+        if let Output::Port(Out::Held(held)) = output
+            && let Peer::Store(engine_store::Out::Load {
                 load: wanted,
                 range: engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(CHAT))),
-            }) = held.as_ref()
+            }) = held
         {
             request = Some(*wanted);
             break;
@@ -620,15 +621,15 @@ fn assert_refused_chat_mark(
     );
 }
 
-fn assert_mark_without_writes(outputs: &[Request], expected: people::Reply) {
+fn assert_mark_without_writes(outputs: &[Output], expected: people::Reply) {
     let mut wrote = false;
     let mut replies = List::with_capacity(1);
     for output in outputs {
-        if let Request::Write(_) = output {
+        if let Output::Port(Out::Write(_)) = output {
             wrote = true;
         }
-        if let Request::Held(held) = output
-            && let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = held.as_ref()
+        if let Output::Port(Out::Held(held)) = output
+            && let Peer::Party(crate::engine::party::Out::Reply { reply, .. }) = held
         {
             replies.push(reply.clone()).unwrap();
         }
@@ -664,12 +665,12 @@ fn overlapping_seen_stays_busy_during_header_and_position_loads() {
     let outputs = watch_store_outputs(&mut core, &limits, ended_answer(request, Some(Box::new(row)), false));
     let mut loading = None;
     for output in &outputs {
-        if let Request::Held(held) = output
-            && let Held::Store(engine_store::Out::Load {
+        if let Output::Port(Out::Held(held)) = output
+            && let Peer::Store(engine_store::Out::Load {
                 load: wanted,
                 range:
                     engine_store::Range::Record(Key::People(people::Key::EndedRead { task: CHAT, party: CHAT_PARTY })),
-            }) = held.as_ref()
+            }) = held
         {
             assert_ne!(*wanted, request);
             loading = Some(*wanted);
@@ -729,11 +730,11 @@ fn reading_the_last_turn_preserves_kept_result_and_history() {
         mark_chat_seen(&mut core, &limits, &records, people::Seen::Conversation { task: CHAT, through: FINAL_REPLY });
     let mut saved = false;
     for output in &marked {
-        if let Request::Write(Write::Save(Record::People(people::Stored::EndedRead {
+        if let Output::Port(Out::Write(Write::Save(Record::People(people::Stored::EndedRead {
             task: CHAT,
             party: CHAT_PARTY,
             through: FINAL_REPLY,
-        }))) = output
+        })))) = output
         {
             saved = true;
             break;
@@ -757,7 +758,7 @@ fn reading_the_last_turn_preserves_kept_result_and_history() {
     };
     assert!(page.rows.is_empty());
     core.reclaim();
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(&mut core, &limits, CHAT_SIGN_IN, crate::reads::Read::Task { task: CHAT })
     else {
         panic!("kept task load")
@@ -782,7 +783,7 @@ fn reading_the_last_turn_preserves_kept_result_and_history() {
     assert_eq!(reason.bytes.as_ref(), b"close the chat");
     assert_eq!(report.bytes.as_ref(), b"final report");
     core.reclaim();
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(&mut core, &limits, CHAT_SIGN_IN, crate::reads::Read::Activity { task: CHAT, before: None })
     else {
         panic!("kept activity load")
@@ -826,7 +827,7 @@ fn inbox_membership_matches_the_original_read_predicate_at_every_requester_bound
                     expected.push(entry.clone()).unwrap();
                 }
             }
-            let Held::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) =
+            let Peer::Party(crate::engine::party::Out::Read { answer: crate::reads::Answer::Page(page), .. }) =
                 read_start(
                     &mut core,
                     &limits,

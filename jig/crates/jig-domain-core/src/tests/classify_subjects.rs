@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::documents::{Proposer, QueryOrder, SubjectShape as Shape, TaskQuery, Touch};
+use crate::engine::{Out, Peer};
 use jig_domain_contract as contract;
 use jig_domain_people::ApplicationScope;
 
@@ -142,20 +143,17 @@ fn subject_partitions_preserve_watch_routing() {
         assert_eq!(application_subject(&core, watcher), application, "{:?}", row.subject);
         let mut refused = refused_subject(watcher, &row.subject, WatchRefusal::Busy);
         if let Some((connector, subject, ..)) = application {
-            let Some(Request::Ask {
-                connector: found_connector,
-                ask:
-                    crate::Ask::Connector(contract::Ask::Parts(contract::parts::Ask::DropDocument {
-                        subject: found_subject,
-                    })),
-            }) = refused.pop()
+            let Some(Output::Port(Out::Ask(
+                contract::Connector(found_connector),
+                contract::Ask::Parts(contract::parts::Ask::DropDocument { subject: found_subject }),
+            ))) = refused.pop()
             else {
                 panic!("application document dropped before refusal: {:?}", row.subject);
             };
             assert_eq!((found_connector, found_subject), (connector, subject), "{:?}", row.subject);
         }
-        let Some(Request::Now(now)) = refused.pop() else { panic!("watch refused: {:?}", row.subject) };
-        let Now::Party(crate::engine::party::Out::WatchRefused { watcher: found, why }) = *now else {
+        let Some(Output::Port(Out::Now(now))) = refused.pop() else { panic!("watch refused: {:?}", row.subject) };
+        let Peer::Party(crate::engine::party::Out::WatchRefused { watcher: found, why }) = now else {
             panic!("watch refusal: {now:?}")
         };
         assert_eq!(found, watcher, "{:?}", row.subject);

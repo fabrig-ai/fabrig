@@ -1,6 +1,7 @@
 //! Brief failure classification at bounded core routes (domain/engine/briefs.md, 1.1).
 use super::briefs::{self, SERVING, plan_fixture, section};
 use crate::engine::application;
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use jig_domain_brief as brief;
 use jig_domain_contract::parts;
@@ -15,11 +16,11 @@ fn preparing() -> (Core, Limits) {
     (core, limits)
 }
 
-fn logged(out: &[Request], expected: brief::GatherFailure) {
+fn logged(out: &[Output], expected: brief::GatherFailure) {
     let mut count = 0_u32;
     for request in out {
-        if let Request::Now(now) = request
-            && let Now::Application(application::Out::BriefFailed { task, failure }) = now.as_ref()
+        if let Output::Port(Out::Now(now)) = request
+            && let Peer::Application(application::Out::BriefFailed { task, failure }) = now
         {
             assert_eq!((*task, failure.clone()), (1, expected.clone()));
             count = count.checked_add(1).unwrap();
@@ -67,10 +68,10 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
         );
         let mut dropped = List::with_capacity(3);
         for request in &out {
-            if let Request::Ask {
-                connector: SERVING,
-                ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 1, part: section })),
-            } = request
+            if let Output::Port(Out::Ask(
+                jig_domain_contract::Connector(SERVING),
+                contract::Ask::Parts(parts::Ask::Drop { task: 1, part: section }),
+            )) = request
             {
                 dropped.push(*section).unwrap();
             }

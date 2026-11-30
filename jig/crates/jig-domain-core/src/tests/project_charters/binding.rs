@@ -3,6 +3,7 @@ use super::*;
 use crate::documents::task_from_row;
 use crate::engine::application;
 use crate::engine::host::Assemble;
+use crate::engine::{Out, Peer};
 use crate::routing::run::parts::{offered_kinds, project_words, run_instructions};
 use crate::settings::{self as s, Overlay};
 use jig_domain_contract as contract;
@@ -94,7 +95,7 @@ pub(in crate::tests) fn take(core: &mut Core, env: &Env<Limits>, revision: u64, 
     assert!(saved(&step(core, env, Event::Application(application::In::Charters(input.clone()))), &input));
 }
 
-fn make(core: &mut Core, env: &Env<Limits>, new: tasks::New) -> Queue<Request> {
+fn make(core: &mut Core, env: &Env<Limits>, new: tasks::New) -> Queue<Output> {
     step(
         core,
         env,
@@ -160,7 +161,7 @@ enum Path {
 
 const PATHS: [Path; 5] = [Path::Party, Path::Run, Path::Procedure, Path::Recurring, Path::Proposal];
 
-fn party(core: &mut Core, env: &Env<Limits>, key: u8, ask: jig_domain_people::PartyIntent) -> Queue<Request> {
+fn party(core: &mut Core, env: &Env<Limits>, key: u8, ask: jig_domain_people::PartyIntent) -> Queue<Output> {
     step(
         core,
         env,
@@ -189,7 +190,7 @@ fn parent(core: &mut Core, env: &Env<Limits>, row: tasks::New) {
     assert!(core.tasks.task(PARENT).is_some(), "parent made: {out:?}");
 }
 
-fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Request> {
+fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Output> {
     match path {
         Path::Party => {
             let mut member = fixtures::member(b"child", 10);
@@ -429,8 +430,8 @@ fn settings_remap_the_executor_models_and_hosts_but_not_the_scope() {
     assert!(core.tasks.task(CHILD).is_none());
     let mut why = None;
     for request in &refused {
-        if let Request::Now(now) = request
-            && let Now::Application(crate::engine::application::Out::RequestRefused { problem, .. }) = now.as_ref()
+        if let Output::Port(Out::Now(now)) = request
+            && let Peer::Application(crate::engine::application::Out::RequestRefused { problem, .. }) = now
         {
             why = Some(problem.why);
         }
@@ -585,7 +586,7 @@ fn moving_settings_keeps_the_set_and_scope_but_takes_the_new_overlay() {
     );
 }
 
-fn expect_refused(core: &Core, requests: &Queue<Request>, path: Path) {
+fn expect_refused(core: &Core, requests: &Queue<Output>, path: Path) {
     use contract::procedures::Ask::StepRefused as ProcedureRefused;
     assert!(core.tasks.task(CHILD).is_none(), "{path:?} must not make a child");
     if path == Path::Recurring {
@@ -593,35 +594,34 @@ fn expect_refused(core: &Core, requests: &Queue<Request>, path: Path) {
         return;
     }
     for request in requests {
-        if let Request::Held(held) = request {
-            if let Held::Party(crate::engine::party::Out::Reply {
+        if let Output::Port(Out::Held(held)) = request {
+            if let Peer::Party(crate::engine::party::Out::Reply {
                 reply:
                     people::Reply::Outcome(people::Outcome::Refused(people::Refused {
                         at: None,
                         why: people::Why::Refusal(people::Refusal::NotOffered),
                     })),
                 ..
-            }) = held.as_ref()
+            }) = held
                 && (path == Path::Party || path == Path::Proposal)
             {
                 return;
             }
-            if let Held::Hosting(Assemble::Answer { part: CallPart::DelegationRefused(problem), .. }) = held.as_ref()
+            if let Peer::Hosting(Assemble::Answer { part: CallPart::DelegationRefused(problem), .. }) = held
                 && path == Path::Run
                 && problem.why == tasks::Refusal::Executor
             {
                 return;
             }
         }
-        if let Request::Ask {
-            ask:
-                Ask::Connector(contract::Ask::Procedures(ProcedureRefused {
-                    why:
-                        jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(problem) },
-                    ..
-                })),
-            ..
-        } = request
+        if let Output::Port(Out::Ask(
+            _,
+            contract::Ask::Procedures(ProcedureRefused {
+                why:
+                    jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(problem) },
+                ..
+            }),
+        )) = request
             && path == Path::Procedure
             && problem.why == tasks::Refusal::Executor
         {
@@ -695,7 +695,7 @@ fn a_creation_waiting_for_holdings_uses_the_newest_set_only_for_the_same_executo
             let asked = create(&mut core, &env, path);
             let mut answer = None;
             for request in &asked {
-                let Request::Ask { connector: 1, ask: Ask::Connector(contract::Ask::Resources(ask)) } = request else {
+                let Output::Port(Out::Ask(contract::Connector(1), contract::Ask::Resources(ask))) = request else {
                     continue;
                 };
                 if let ResourceAsk::Holdings { request, executor, .. } = ask {
@@ -791,10 +791,10 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
     );
     let mut request = None;
     while let Some(row) = out.pop() {
-        if let Request::Ask {
-            ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::Decide { request: made, .. })),
-            ..
-        } = row
+        if let Output::Port(Out::Ask(
+            _,
+            contract::Ask::Requests(contract::requests::Ask::Decide { request: made, .. }),
+        )) = row
         {
             request = Some(made);
         }
@@ -867,8 +867,8 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     );
     let mut moved = false;
     while let Some(request) = out.pop() {
-        if let Request::Now(now) = request
-            && let Now::Application(application::Out::RecipesMoved { root, result }) = *now
+        if let Output::Port(Out::Now(now)) = request
+            && let Peer::Application(application::Out::RecipesMoved { root, result }) = now
         {
             assert_eq!((root, result), (PARENT, Ok(2)));
             moved = true;
@@ -960,10 +960,10 @@ fn a_run_delegate_asks_the_connector_for_its_recipe_symbols() {
     );
     let mut observed = false;
     while let Some(output) = out.pop() {
-        if let Request::Ask {
-            connector: 1,
-            ask: Ask::Connector(contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { members, .. })),
-        } = output
+        if let Output::Port(Out::Ask(
+            contract::Connector(1),
+            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { members, .. }),
+        )) = output
         {
             assert_eq!(&*members[0].symbols, &[9]);
             observed = true;

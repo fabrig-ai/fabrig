@@ -5,7 +5,7 @@
 //! for this preparation alone. Its required section cannot be cut.
 
 use crate::{
-    Core, Event, Limits, Request,
+    Core, Event, Limits, Output,
     routing::{NoteBrief, NoteRoute, Work},
 };
 use alloc::boxed::Box;
@@ -118,7 +118,7 @@ pub(crate) fn indexed(
     task: u64,
     lines: List<notes::Line>,
     more: u32,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if let Some(context) = core.contexts.get(&task)
         && super::parts::preparation_current(core, context)
         && party(core, task).is_some()
@@ -140,7 +140,7 @@ pub(crate) fn refused(
     work: &mut Queue<Work>,
     task: u64,
     why: notes::Refusal,
-) -> Queue<Request> {
+) -> Queue<Output> {
     clear(core, task);
     match why {
         notes::Refusal::Busy => {

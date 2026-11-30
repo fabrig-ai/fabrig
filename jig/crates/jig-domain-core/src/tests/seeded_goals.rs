@@ -252,7 +252,7 @@ fn a_seed_exchange_returns_the_same_project_seed_without_advancing_other_work() 
     }
     assert_eq!(engine.core().counters.deployment, expected.counters.deployment, "unused seeds still take numbers");
 
-    for core in [&mut expected, engine.core_mut()] {
+    for core in [&mut expected, (&mut engine.core)] {
         send_task(
             core,
             &limits,

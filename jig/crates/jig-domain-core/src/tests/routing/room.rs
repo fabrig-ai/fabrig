@@ -1,4 +1,5 @@
 //! The procedure refusal and its durable room condition leave the core together.
+use crate::engine::Out;
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops::{Refused, Why};
@@ -46,22 +47,21 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
     let mut refused = 0_u32;
     while let Some(request) = out.pop() {
         match request {
-            Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row)))) if row.number == 1 => {
+            Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) if row.number == 1 => {
                 assert_eq!(row.room_wait, Some(wait));
                 assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
                 saved = saved.checked_add(1).unwrap();
             }
-            Request::Ask {
-                connector: 1,
-                ask:
-                    Ask::Connector(contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task: 1, step, why })),
-            } => {
+            Output::Port(Out::Ask(
+                contract::Connector(1),
+                contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task: 1, step, why }),
+            )) => {
                 assert_eq!(step, step_number);
                 let Refused { at: None, why: Why::Problem(problem) } = why else { panic!("task refusal") };
                 assert_eq!(tasks::freeing_count(&problem), Some(tasks::LiveRoom::Deployment));
                 refused = refused.checked_add(1).unwrap();
             }
-            Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_) => {}
+            Output::Port(Out::Write(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_)) | Output::Host(_) => {}
         }
     }
     assert_eq!((saved, refused), (1, 1));

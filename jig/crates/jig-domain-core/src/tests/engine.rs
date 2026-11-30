@@ -6,10 +6,11 @@ mod controls;
 mod hosts;
 mod parties;
 mod start;
+use crate::engine::Peer;
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::{
-    Config, Core, Event, Limits, Request, Timer,
+    Config, Core, Event, Limits, Output, Timer,
     engine::{self, Admit, Engine, In, Out},
     tests::{config, fixtures, limits},
 };
@@ -44,7 +45,7 @@ fn started_twins() -> (Core, Engine, Env<Limits>) {
     let env = environment();
     let (mut core, mut engine) = twins(&config(SEED), &env.limits);
     fixtures::open_core(&mut core, &env);
-    fixtures::open_core(engine.core_mut(), &env);
+    fixtures::open_core(&mut engine.core, &env);
     (core, engine, env)
 }
 
@@ -57,22 +58,22 @@ fn unwatch() -> engine::party::In {
     engine::party::In::Unwatch { watcher: WATCHER }
 }
 
-fn same_decision(core: &Core, engine: &Engine, requests: &Queue<Request>, out: &Queue<Out>) {
+fn same_decision(core: &Core, engine: &Engine, requests: &Queue<Output>, out: &Queue<Out>) {
     use engine::Peer;
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(requests.len(), out.len(), "decision length: {out:?}");
     for (request, output) in requests.iter().zip(out) {
-        if let Request::Held(held) = request
-            && let crate::Held::Store(load) = held.as_ref()
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Store(load) = held
         {
             let Out::Held(Peer::Store(wrapped)) = output else { panic!("one held store load: {output:?}") };
             assert_eq!(hash.hash_one(load), hash.hash_one(wrapped), "{wrapped:?} differs from {load:?}");
-        } else if let Request::Held(held) = request
-            && let crate::Held::Party(value) = held.as_ref()
+        } else if let Output::Port(Out::Held(held)) = request
+            && let Peer::Party(value) = held
         {
             let Out::Held(Peer::Party(wrapped)) = output else { panic!("held party output: {output:?}") };
             assert_eq!(hash.hash_one(value), hash.hash_one(wrapped), "{wrapped:?} differs from {value:?}");
-        } else if let Request::Write(write) = request {
+        } else if let Output::Port(Out::Write(write)) = request {
             let Out::Write(wrapped) = output else { panic!("one store write: {output:?}") };
             assert_eq!(hash.hash_one(write), hash.hash_one(wrapped), "{wrapped:?} differs from {write:?}");
         } else {
@@ -99,11 +100,11 @@ fn step_keeps_the_existing_output_at_the_front() {
     const PROJECT: u32 = 1;
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
-    fixtures::open_core(engine.core_mut(), &env);
+    fixtures::open_core(&mut engine.core, &env);
     let mut out = Queue::uncapped();
-    out.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: PROJECT })));
+    out.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: PROJECT })));
     engine::step(&mut engine, &env, In::Party(unwatch()), &mut out);
-    let Some(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project }))) = out.pop() else {
+    let Some(Out::Held(Peer::Application(application::Out::ProjectMade { project }))) = out.pop() else {
         panic!("existing output first")
     };
     assert_eq!(project, PROJECT);
@@ -114,18 +115,18 @@ fn append_converts_a_load_at_its_place_in_the_batch() {
     use engine::{Peer, store};
 
     let mut requests = Queue::uncapped();
-    requests.push(Request::Held(Box::new(crate::Held::Application(application::Out::ProjectMade { project: 1 }))));
-    requests.push(Request::Held(Box::new(crate::Held::Store(store::Out::Load {
+    requests.push(Output::Port(Out::Held(Peer::Application(application::Out::ProjectMade { project: 1 }))));
+    requests.push(Output::Port(Out::Held(Peer::Store(store::Out::Load {
         load: Token::new(17),
         range: store::Range::Window { task: 2, from: (3, 4) },
     }))));
-    requests.push(Request::Held(Box::new(crate::Held::Application(application::Out::Drained))));
+    requests.push(Output::Port(Out::Held(Peer::Application(application::Out::Drained))));
 
     let mut out = Queue::uncapped();
     out.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 9 })));
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
-    engine::append(&mut engine, &env, requests, &mut out);
+    engine::hosts::emit(&mut engine.core, &env, requests, &mut out);
     let Some(Out::Held(Peer::Application(application::Out::ProjectMade { project: 9 }))) = out.pop() else {
         panic!("existing output first")
     };
@@ -165,14 +166,14 @@ fn arm_timer(core: &mut Core, env: &Env<Limits>) {
     drop(crate::fire(core, env, Timer::Retention));
     fixtures::arm_task_alarm(core, &env.limits);
     drop(crate::step(core, env, Event::Party(sign_in())));
-    drop(crate::finish_decision(core, env));
+    drop(super::finish_decision(core, env));
     let _header = core.decision_header(true);
 }
 
 fn timer_twins() -> (Core, Engine, Env<Limits>) {
     let (mut core, mut engine, env) = started_twins();
     arm_timer(&mut core, &env);
-    arm_timer(engine.core_mut(), &env);
+    arm_timer(&mut engine.core, &env);
     (core, engine, env)
 }
 
@@ -240,7 +241,7 @@ fn sealing_adds_only_the_last_write_of_a_writing_decision() {
 fn idle_counts_the_bootstrap_header_until_numbered() {
     let mut engine = fresh_engine(&limits());
     assert!(!engine::idle(&engine), "a dirty deployment header owes finishing");
-    assert!(engine.core_mut().decision_header(false).is_some());
+    assert!(engine.core.decision_header(false).is_some());
     assert!(engine::idle(&engine), "a fresh engine with a clean header has no work to advance");
     for admit in [Admit::All, Admit::Finishing] {
         assert_ne!(engine::due(&engine, Time::ZERO, Wall::EPOCH, admit), Some(Timer::Advance));
@@ -251,14 +252,14 @@ fn engine_with_placement_ready() -> (Engine, Env<Limits>) {
     use jig_domain_fleet as fleet;
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
-    fixtures::open_core(engine.core_mut(), &env);
-    let _header = engine.core_mut().decision_header(false);
+    fixtures::open_core(&mut engine.core, &env);
+    let _header = engine.core.decision_header(false);
     assert!(engine::idle(&engine));
     let run = Token::new(1);
     let attempt = Token::new(2);
     let mut out = Queue::uncapped();
     fleet::step(
-        &mut engine.core_mut().fleet,
+        &mut engine.core.fleet,
         &env.with(env.limits.fleet),
         fleet::Event::Start {
             reply_to: ReplyTo::new(attempt),
@@ -299,11 +300,11 @@ fn idle_counts_a_queued_placement_until_stopping() {
     let mut expected = Queue::uncapped();
     let (mut direct, _) = engine_with_placement_ready();
     engine::step(&mut direct, &env, In::Application(application::In::Stopping), &mut expected);
-    out.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: 1 })));
-    expected.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: 1 })));
-    let requests = crate::finish_decision(direct.core_mut(), &env);
+    out.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 1 })));
+    expected.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 1 })));
+    let requests = super::finish_decision(&mut direct.core, &env);
     assert!(!requests.is_empty(), "the reference pass owes its drain terminal");
-    engine::append(&mut direct, &env, requests, &mut expected);
+    engine::hosts::emit(&mut direct.core, &env, requests, &mut expected);
     engine::finish(&mut engine, &env, &mut out);
     assert_eq!(hash.hash_one(&out), hash.hash_one(&expected), "the finish pass appends the same marked outputs");
     assert_eq!(hash.hash_one(engine.core()), hash.hash_one(direct.core()));
@@ -316,7 +317,7 @@ fn idle_does_not_count_placement_while_settling() {
     let (mut engine, env) = engine_with_placement_ready();
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, In::Application(application::In::Settling), &mut out);
-    let _header = engine.core_mut().decision_header(false);
+    let _header = engine.core.decision_header(false);
     assert!(engine.core().fleet.is_ready(), "the placement is still queued");
     assert!(engine::idle(&engine), "settling does not resume placement");
 }
@@ -324,8 +325,8 @@ fn idle_does_not_count_placement_while_settling() {
 #[test]
 fn idle_does_not_count_effect_staging() {
     let mut engine = fresh_engine(&limits());
-    let _header = engine.core_mut().decision_header(false);
-    let _owner = engine.core_mut().effect_owner();
+    let _header = engine.core.decision_header(false);
+    let _owner = engine.core.effect_owner();
     assert!(!engine.core().quiescent(true));
     assert!(engine::idle(&engine), "the effect waits for the rest of its input");
 }
@@ -356,7 +357,7 @@ fn construction_at_the_bound_preserves_the_core_state() {
 #[test]
 fn mutable_access_updates_the_shared_core() {
     let mut engine = fresh_engine(&limits());
-    let header = engine.core_mut().counters.next_commit();
+    let header = engine.core.counters.next_commit();
     assert_eq!(engine.core().counters.deployment(), header);
 }
 
@@ -376,10 +377,8 @@ fn read_input() -> In {
 }
 
 fn read_load(out: &mut Queue<Out>) -> Token {
-    let Some(Out::Held(engine::Peer::Store(engine::store::Out::Load {
-        load,
-        range: engine::store::Range::Read(range),
-    }))) = out.pop()
+    let Some(Out::Held(Peer::Store(engine::store::Out::Load { load, range: engine::store::Range::Read(range) }))) =
+        out.pop()
     else {
         panic!("one held store load: {out:?}")
     };
@@ -399,7 +398,7 @@ fn store_answer(
 }
 
 fn read_answer(out: &mut Queue<Out>) -> crate::reads::Answer {
-    let Some(Out::Held(engine::Peer::Party(engine::party::Out::Read { reply, answer }))) = out.pop() else {
+    let Some(Out::Held(Peer::Party(engine::party::Out::Read { reply, answer }))) = out.pop() else {
         panic!("one held read answer: {out:?}")
     };
     assert_eq!(reply, READ_REPLY);
@@ -411,11 +410,11 @@ fn read_answer(out: &mut Queue<Out>) -> crate::reads::Answer {
 fn the_store_port_round_trips_a_retained_task_read() {
     use jig_domain_tasks as tasks;
     let (mut engine, env) = retained_fixture();
-    let _header = engine.core_mut().decision_header(false);
+    let _header = engine.core.decision_header(false);
     let mut out = Queue::uncapped();
-    out.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: 1 })));
+    out.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 1 })));
     engine::step(&mut engine, &env, read_input(), &mut out);
-    let Some(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: 1 }))) = out.pop() else {
+    let Some(Out::Held(Peer::Application(application::Out::ProjectMade { project: 1 }))) = out.pop() else {
         panic!("previous output stays first")
     };
     let load = read_load(&mut out);
@@ -493,7 +492,7 @@ fn a_failed_or_wrong_shaped_store_answer_ends_a_read_as_busy() {
         let load = read_load(&mut out);
         store_answer(&mut engine, &env, load, result, &mut out);
         assert_eq!(read_answer(&mut out), crate::reads::Answer::None(crate::reads::Why::Busy));
-        engine.core_mut().reclaim();
+        engine.core.reclaim();
     }
 }
 
@@ -521,7 +520,7 @@ fn notes_request(engine: &mut Engine, env: &Env<Limits>, event: notes::Event) ->
 fn notes_page(out: &Queue<Out>, expected: notes::Range) -> Token {
     let mut token = None;
     for output in out {
-        if let Out::Held(engine::Peer::Store(engine::store::Out::Load { load, range })) = output {
+        if let Out::Held(Peer::Store(engine::store::Out::Load { load, range })) = output {
             assert_eq!(range, &engine::store::Range::Notes(expected.clone()));
             assert!(token.replace(*load).is_none(), "one held store request");
         }
@@ -610,7 +609,7 @@ fn a_scope_recall_loads_and_returns_two_notes_in_order_through_the_port() {
     );
     let mut recalled = false;
     for output in &out {
-        if let Out::Now(engine::Peer::Application(application::Out::Recalled { owner: to, entries, more })) = output {
+        if let Out::Now(Peer::Application(application::Out::Recalled { owner: to, entries, more })) = output {
             assert_eq!(*to, owner);
             assert_eq!(entries.as_slice(), wanted);
             assert!(!more);
@@ -623,7 +622,7 @@ fn a_scope_recall_loads_and_returns_two_notes_in_order_through_the_port() {
 }
 
 fn no_store_request(output: &Out) {
-    if let Out::Held(engine::Peer::Store(_)) = output {
+    if let Out::Held(Peer::Store(_)) = output {
         panic!("no store request while the work lane is full: {output:?}");
     }
 }
@@ -632,7 +631,7 @@ fn assert_notes_busy(out: &Queue<Out>, owner: Token) {
     let mut refused = false;
     for output in out {
         no_store_request(output);
-        if let Out::Now(engine::Peer::Application(application::Out::NotesRefused { owner: to, why })) = output {
+        if let Out::Now(Peer::Application(application::Out::NotesRefused { owner: to, why })) = output {
             assert_eq!((*to, *why), (owner, notes::Refusal::Busy));
             assert!(!refused, "one refusal");
             refused = true;
@@ -666,12 +665,12 @@ fn a_notes_load_refuses_full_room_once_and_a_project_drop_retries_after_the_wind
     env.limits.load_slots = 1;
     let mut engine = fresh_engine(&env.limits);
     let owner = Token::new(900);
-    let Request::Held(window) = engine.core_mut().loads.window(7, (1, 1)) else { panic!("window holds work room") };
-    let crate::Held::Store(engine::store::Out::Load { load: window, .. }) = *window else { panic!("store window") };
+    let Output::Port(Out::Held(window)) = engine.core.loads.window(7, (1, 1)) else { panic!("window holds work room") };
+    let Peer::Store(engine::store::Out::Load { load: window, .. }) = window else { panic!("store window") };
     assert_notes_busy(&notes_request(&mut engine, &env, recall(owner)), owner);
     let key = crate::CallKey { task: 3, attempt: 1, completion: 1, position: 1 };
     let proof = crate::RunProof::claimed(key.task, key.attempt, 1, None, jig_domain_fleet::HostKind::Worker);
-    let core = engine.core_mut();
+    let core = &mut engine.core;
     core.proofs.insert(key.task, proof).expect("current call proof");
     assert!(core.reserve_call(key, crate::CallHolder::Routed));
     let to = ReplyTo::new(owner);
@@ -679,7 +678,7 @@ fn a_notes_load_refuses_full_room_once_and_a_project_drop_retries_after_the_wind
     let mut seen = false;
     for output in &notes_request(&mut engine, &env, recall(call)) {
         no_store_request(output);
-        if let Out::Now(engine::Peer::Hosting(Assemble::NoteBusy { to: waiter, key: held })) = output {
+        if let Out::Now(Peer::Hosting(Assemble::NoteBusy { to: waiter, key: held })) = output {
             assert!(!seen, "one call pressure answer");
             assert_eq!(waiter, &ReplyTo::new(owner));
             assert_eq!(*held, key);
@@ -736,10 +735,10 @@ fn terminal_work_keeps_quiescence_behind_reclaim() {
     const WINDOW: (u64, u32) = (1, 1);
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
-    let window = super::fixture_window(engine.core_mut(), TASK, WINDOW);
+    let window = super::fixture_window(&mut engine.core, TASK, WINDOW);
     let _out = notes_terminal(&mut engine, &env, window, engine::store::Answer::Failed(engine::store::Failure::Failed));
     let empty_before = engine.core().loads.is_empty();
-    engine.core_mut().reclaim();
+    engine.core.reclaim();
     assert_eq!((empty_before, engine.core().loads.is_empty()), (false, true));
 }
 

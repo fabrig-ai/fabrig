@@ -1,12 +1,13 @@
 //! Link obligations and stored diagnostics (jig/docs/design/domain/engine/restart.md).
 #![expect(clippy::disallowed_macros, reason = "stored fixtures exercise byte limits")]
 use crate::engine::application;
+use crate::engine::{Out, Peer};
 use crate::tests::new_core;
 use crate::{
     CoreRecord, Event, Restored,
     start::Linked,
     tests::start::{
-        Action, Core, Env, Failure, Key, Phase, Queue, Request, Time, Wall, config, people, step_phase, tasks,
+        Action, Core, Env, Failure, Key, Output, Phase, Queue, Time, Wall, config, people, step_phase, tasks,
     },
 };
 use skein_lib::Token;
@@ -44,8 +45,8 @@ fn loaded() -> (Core, Env<crate::Limits>) {
 fn restore_person(core: &mut Core, env: &Env<crate::Limits>, record: people::Stored) {
     let mut out = crate::step(core, env, Event::People(people::Event::Restore { record }));
     while let Some(request) = out.pop() {
-        if let Request::Now(now) = request
-            && let crate::Now::Application(application::Out::RestoreRefused) = *now
+        if let Output::Port(Out::Now(now)) = request
+            && let Peer::Application(application::Out::RestoreRefused) = now
         {
             panic!("the start emits no RestoreRefused");
         }
@@ -56,8 +57,8 @@ fn restore_task(core: &mut Core, env: &Env<crate::Limits>, record: tasks::Stored
     assert!(core.restore_task_row(&record));
     let mut out = crate::step(core, env, Event::Tasks(tasks::Event::Restore { record }));
     while let Some(request) = out.pop() {
-        if let Request::Now(now) = request
-            && let crate::Now::Application(application::Out::RestoreRefused) = *now
+        if let Output::Port(Out::Now(now)) = request
+            && let Peer::Application(application::Out::RestoreRefused) = now
         {
             panic!("the start emits no RestoreRefused");
         }
@@ -68,7 +69,7 @@ fn link(core: &mut Core, env: &Env<crate::Limits>) -> Action {
     link_writes(core, env, &mut Queue::uncapped())
 }
 
-fn link_writes(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Request>) -> Action {
+fn link_writes(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) -> Action {
     step_phase(core.start_done(env, Phase::LoadCore, out), Phase::LoadInbox);
     let mut previous = Phase::LoadInbox;
     for connector in core.connectors.clone() {

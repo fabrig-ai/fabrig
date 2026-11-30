@@ -2,7 +2,7 @@
 //! (`domain/people/acts.md`, section 1). These complete keyed decisions, not reads.
 
 use crate::{
-    Core, EscalationDecisionRecord, Event, Limits, Request,
+    Core, EscalationDecisionRecord, Event, Limits, Output,
     routing::{Work, party::dispatch::Party},
 };
 use jig_domain_authority as authority;
@@ -24,7 +24,7 @@ pub(crate) fn route_ended_escalation(
     work: &mut Queue<Work>,
     party: Party,
     reply: Escalation,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Escalation { task, revision, row, busy } = reply;
     let Party { request, person, project, .. } = party;
 
@@ -101,7 +101,7 @@ pub(crate) fn route_ended_proposal(
     proposal: u64,
     row: Option<crate::ProposalDecisionRecord>,
     busy: bool,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Party { request, person, project, .. } = party;
 
     let outcome = if busy {
@@ -171,7 +171,7 @@ pub(crate) fn decided_proposal(
     proposal: u64,
     row: Option<tasks::Proposal>,
     busy: bool,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if core.pending_calls.get(&key) != Some(&crate::CallHolder::DecidedProposal(proposal)) {
         return Queue::uncapped();
     }

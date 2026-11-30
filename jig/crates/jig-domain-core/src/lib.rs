@@ -31,6 +31,8 @@ pub mod start;
 mod stored;
 #[cfg(feature = "test-access")]
 pub mod test_access;
+#[cfg(all(test, not(feature = "test-access")))]
+mod test_access;
 #[cfg(test)]
 mod tests;
 use jig_domain_core_vocabulary::translate;
@@ -70,8 +72,8 @@ pub use crate::{
         EffectKey, EffectOrigin, EffectPurpose,
         projections::{
             MilestoneId, Projection, ProjectionFeed, ProjectionGoal, ProjectionGoalHot, ProjectionKey,
-            ProjectionMilestone, ProjectionRecord, ProjectionTask, ProjectionTaskHot, finish_decision,
-            projection_bytes, projection_record_bytes,
+            ProjectionMilestone, ProjectionRecord, ProjectionTask, ProjectionTaskHot, projection_bytes,
+            projection_record_bytes,
         },
     },
     funding::pools::CreateStart,
@@ -85,11 +87,7 @@ pub use crate::{
         PublicGoal, PublicHold, PublicLine, PublicPhase, PublicProject, PublicProjects, PublicRead,
     },
     reads::{ProposalRead, SettingsAnswer, SettingsRead},
-    routing::{
-        fire, resume_fleet,
-        sibling_routes::{MadeRoute, PersonMessage, SentRoute},
-        step, want_accounts,
-    },
+    routing::sibling_routes::{MadeRoute, PersonMessage, SentRoute},
     runs::{
         brief_text::{BriefPart, BriefTextLimits, note_index_text, read_brief_part},
         conversation::{DeliveryOutcome, Settled, SettledAnswer, SettledCall},
@@ -124,12 +122,14 @@ pub use crate::{
         tasks_authority,
     },
     vocabulary::{
-        Ask, Assignment, Carried, Carrying, Claimed, ClaimedRun, CoreBriefBudgets, Event, Held, HoldingsRefusal,
-        Limits, Now, PublicIndexLimits, Request, RetentionLimits, Timer, ToolKind, WatchRefusal, Write,
+        Assignment, Carried, Carrying, Claimed, ClaimedRun, CoreBriefBudgets, HoldingsRefusal, Limits,
+        PublicIndexLimits, RetentionLimits, Timer, ToolKind, WatchRefusal, Write,
     },
 };
 
-pub use jig_domain_core_vocabulary::host_work;
+use effects::projections::finish_decision;
+use routing::{fire, step};
+use vocabulary::{Event, Output};
 
 pub use jig_domain_core_vocabulary::{
     AtBound, Bound, Config, ConfiguredPolicy, EndpointFacts, Figures, GATHERING, Guide, MadePart, Nearest, PartAsk,

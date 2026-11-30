@@ -1,15 +1,16 @@
 //! Core-owned task indexes, saved in the owner's decision (protocol/store/loads.md 4).
-use crate::{Core, Record, Request, Write};
+use crate::engine::Out;
+use crate::{Core, Output, Record, Write};
 use jig_domain_tasks as tasks;
 use skein_lib::Queue;
 
-pub(crate) fn save(core: &Core, record: &tasks::Stored, at: skein_lib::Wall, out: &mut Queue<Request>) {
+pub(crate) fn save(core: &Core, record: &tasks::Stored, at: skein_lib::Wall, out: &mut Queue<Output>) {
     let update = match record {
         tasks::Stored::Ended(task) => {
             match task.requester {
                 tasks::Party::Person(party) => {
                     let row = tasks::ResultRow { party, position: task.result_position, task: task.number };
-                    out.push(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Result(row)))));
+                    out.push(Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Result(row))))));
                 }
                 tasks::Party::Task(_) | tasks::Party::Deployment { .. } => {}
             }
@@ -90,6 +91,6 @@ pub(crate) fn save(core: &Core, record: &tasks::Stored, at: skein_lib::Wall, out
         | tasks::Stored::ClosedLedger(_) => None,
     };
     if let Some(update) = update {
-        out.push(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Update(update)))));
+        out.push(Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Update(update))))));
     }
 }

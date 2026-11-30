@@ -1,5 +1,7 @@
 //! Parts kept between turns (jig/docs/design/domain/engine/executors-transcripts.md, 1).
-use crate::{Core, CoreKey, CoreRecord, Held, Key, PartRecord, Record, Request, Write, start};
+use crate::engine::Out;
+use crate::engine::hosts::HostWork;
+use crate::{Core, CoreKey, CoreRecord, Key, Output, PartRecord, Record, Write, start};
 use alloc::boxed::Box;
 use jig_domain_link::KeptPart;
 use skein_lib::{List, Map, Queue, Set, length::len_u64};
@@ -28,7 +30,7 @@ impl Core {
         assert!(inserted == Ok(None), "kept part {key:?} takes a vacant place in the admitted part room");
     }
 
-    pub(crate) fn keep_part(&mut self, record: PartRecord) -> Queue<Request> {
+    pub(crate) fn keep_part(&mut self, record: PartRecord) -> Queue<Output> {
         let mut out = Queue::uncapped();
         let key = record.key;
         if !self.current_proof(key.task, key.attempt) {
@@ -36,11 +38,11 @@ impl Core {
         }
         let proof = self.proofs.get(&key.task).expect("current proof");
         if key.number <= proof.kept_part {
-            out.push(Request::Held(Box::new(Held::TaskPartKept { key })));
+            out.push(Output::Host(HostWork::TaskPartKept { key }));
             return out;
         }
         if proof.kept_part.checked_add(1) != Some(key.number) {
-            out.push(Request::Now(Box::new(crate::Now::PartBusy { key })));
+            out.push(Output::Host(HostWork::PartBusy { key }));
             return out;
         }
         let committed = match proof.turn {
@@ -55,19 +57,19 @@ impl Core {
                 self.retire_parts(key.task, None, &mut out);
             } else {
                 self.insert_part(record.clone());
-                out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Part(record)))));
+                out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Part(record))))));
             }
         }
         let proof = self.proofs.get_mut(&key.task).expect("current part proof");
         if key.number > proof.kept_part {
             proof.kept_part = key.number;
-            out.push(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone())))));
+            out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
         }
-        out.push(Request::Held(Box::new(Held::TaskPartKept { key })));
+        out.push(Output::Host(HostWork::TaskPartKept { key }));
         out
     }
 
-    pub(crate) fn retire_parts(&mut self, task: u64, through: Option<(u64, u32)>, out: &mut Queue<Request>) {
+    pub(crate) fn retire_parts(&mut self, task: u64, through: Option<(u64, u32)>, out: &mut Queue<Output>) {
         let mut retired = List::with_capacity(self.kept_parts.len());
         for (&key, part) in &self.kept_parts {
             let moot = match through {
@@ -82,7 +84,7 @@ impl Core {
         for key in retired.into_boxed() {
             let removed = self.kept_parts.remove(&key).is_some();
             assert!(removed, "enumerated kept part {key:?} still holds its place at retirement");
-            out.push(Request::Write(Write::Erase(Key::Core(CoreKey::Part(key)))));
+            out.push(Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Part(key))))));
         }
     }
 

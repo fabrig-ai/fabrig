@@ -8,7 +8,8 @@ mod index;
 #[path = "public/reads.rs"]
 mod reads;
 
-use crate::{Event, Held, PublicAnswer, PublicApplication, PublicRead, Request, step};
+use crate::engine::{Out, Peer};
+use crate::{Event, Output, PublicAnswer, PublicApplication, PublicRead, step};
 use skein_lib::{Env, ReplyTo, Time, Token, Wall};
 
 #[test]
@@ -25,8 +26,8 @@ fn a_public_read_is_answered_unknown_and_commits_nothing() {
         assert!(event.new_work());
         let mut out = step(&mut core, &env, event);
         assert_eq!(out.len(), 1, "only the terminal leaves: no write, load or mark");
-        let Some(Request::Held(held)) = out.pop() else { panic!("a public terminal is held") };
-        let Held::Party(crate::engine::party::Out::PublicRead { reply, answer }) = *held else {
+        let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("a public terminal is held") };
+        let Peer::Party(crate::engine::party::Out::PublicRead { reply, answer }) = held else {
             panic!("a public read has its own answer")
         };
         assert_eq!(reply.into_token(), token);

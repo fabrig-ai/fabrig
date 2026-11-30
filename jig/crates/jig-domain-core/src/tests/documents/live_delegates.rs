@@ -1,4 +1,5 @@
 //! Actual task admission, charging, moving, document bounds and watched delivery.
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 
 #[test]
@@ -195,8 +196,8 @@ fn a_delegate_change_refreshes_its_requesters_task_document() {
     let out = finish_watch_outputs(&mut core, &limits);
     let mut delivered = false;
     for request in &out {
-        let Request::Held(held) = request else { continue };
-        let Held::Party(crate::engine::party::Out::Delivery { watcher, document, .. }) = held.as_ref() else {
+        let Output::Port(Out::Held(held)) = request else { continue };
+        let Peer::Party(crate::engine::party::Out::Delivery { watcher, document, .. }) = held else {
             continue;
         };
         if *watcher == Token::new(30) {

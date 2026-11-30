@@ -1,12 +1,13 @@
 //! Configuration's first-start project seed and the deployment's roles
 //! (protocol/configuration-engine.md, 1, and protocol/configuration.md, 7; domain/people/README.md, 3).
 
+use crate::engine::Out;
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_people as people;
 use skein_lib::{Env, List, Map, Queue};
 
-use crate::{Core, Family, Limits, Record, Request, Write, fresh};
+use crate::{Core, Family, Limits, Output, Record, Write, fresh};
 
 fn project_rows(core: &mut Core) -> Queue<(u32, authority::Policy)> {
     let projects = core::mem::replace(&mut core.seed_projects, Box::new([]));
@@ -21,7 +22,7 @@ fn project_rows(core: &mut Core) -> Queue<(u32, authority::Policy)> {
     rows
 }
 
-pub(crate) fn start_seed(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>) {
+pub(crate) fn start_seed(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>) {
     let mut projects = project_rows(core);
     for _ in 0..projects.len() {
         let (project, policy) = projects.pop().expect("configured project");
@@ -51,7 +52,7 @@ pub(crate) fn start_seed(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Req
             crate::routing::step::step_people(core, env, people::Event::Restore { record: record.clone() }, &mut child);
             assert!(child.is_empty(), "selected seed emits only explicit writes");
         }
-        out.push(Request::Write(Write::Save(Record::People(record))));
+        out.push(Output::Port(Out::Write(Write::Save(Record::People(record)))));
     }
 }
 

@@ -9,6 +9,7 @@
 pub(in crate::tests) mod catalogue;
 mod lists;
 
+use crate::engine::Out;
 use crate::{
     documents::{AccountLine, Accounts, LastEnd, SignInLine, SourceLine},
     tests::*,
@@ -812,7 +813,10 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
     assert_eq!(core.accounts.account_facts(OWN), core::slice::from_ref(&expected));
     let mut saved = None;
     for request in &out {
-        if let Request::Write(Write::Save(Record::Accounts(accounts::Stored::Facts { account: OWN, facts }))) = request
+        if let Output::Port(Out::Write(Write::Save(Record::Accounts(accounts::Stored::Facts {
+            account: OWN,
+            facts,
+        })))) = request
         {
             assert!(saved.replace(facts.as_ref()).is_none(), "one facts write");
         }

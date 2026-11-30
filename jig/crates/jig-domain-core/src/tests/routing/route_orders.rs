@@ -1,4 +1,5 @@
 //! Carried ownership precedes the whole admission output (skein's programming-model.md, 7.2).
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use jig_domain_contract as contract;
 
@@ -41,11 +42,11 @@ fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
     );
     let mut sign_in = None;
     while let Some(request) = signed.pop() {
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Reply {
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Reply {
                 reply: people::Reply::SignedIn { sign_in: number, .. },
                 ..
-            }) = *held
+            }) = held
         {
             sign_in = Some(number);
         }
@@ -62,25 +63,24 @@ fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
     }
     assert_eq!(outputs.len(), OUTPUTS);
     let [
-        Request::Held(unused),
-        Request::Write(Write::Erase(Key::People(people::Key::Answer(erased)))),
-        Request::Write(Write::Save(Record::People(people::Stored::Answer { key, outcome, .. }))),
-        Request::Held(answer),
-        Request::Ask {
-            connector: CONNECTOR,
-            ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::Drop { owner: OWNER })),
-        },
+        Output::Port(Out::Held(unused)),
+        Output::Port(Out::Write(Write::Erase(Key::People(people::Key::Answer(erased))))),
+        Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Answer { key, outcome, .. })))),
+        Output::Port(Out::Held(answer)),
+        Output::Port(Out::Ask(
+            contract::Connector(CONNECTOR),
+            contract::Ask::Requests(contract::requests::Ask::Drop { owner: OWNER }),
+        )),
     ] = outputs.as_slice()
     else {
         panic!("unused, erase, save, answer, owner drop: {outputs:?}")
     };
-    let Held::Party(crate::engine::party::Out::CarriedUnused { number: VALUE }) = unused.as_ref() else {
+    let Peer::Party(crate::engine::party::Out::CarriedUnused { number: VALUE }) = unused else {
         panic!("unused carried value is first")
     };
     assert_eq!(*erased, people::RequestKey { person: 1, key: KEY });
     assert_eq!(key, erased);
-    let Held::Party(crate::engine::party::Out::Reply { to, reply: people::Reply::Outcome(reply) }) = answer.as_ref()
-    else {
+    let Peer::Party(crate::engine::party::Out::Reply { to, reply: people::Reply::Outcome(reply) }) = answer else {
         panic!("one keyed answer")
     };
     assert_eq!(*to, ReplyTo::new(REPLY));

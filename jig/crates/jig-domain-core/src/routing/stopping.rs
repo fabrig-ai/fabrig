@@ -1,11 +1,10 @@
 //! Admission while the engine drains (domain/engine/restart.md, 5).
 use crate::engine::application;
-use crate::engine::host::Assemble;
 use crate::engine::host::Hosting;
+use crate::engine::hosts::HostWork;
 use crate::engine::party::{In as PartyIn, Out as PartyOut};
-use crate::host_work::HostWork;
-use crate::{CallHolder, CallKey, Core, Event, Held, Limits, Now, Request, effects::projections, routing};
-use alloc::boxed::Box;
+use crate::engine::{Out, Peer};
+use crate::{CallHolder, CallKey, Core, Event, Limits, Output, effects::projections, routing};
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -28,7 +27,7 @@ impl Core {
 
 /// Settle each agent claim on a host in this process as interrupted, then
 /// refuse what would commit (jig/docs/design/domain/engine/restart.md, 5).
-pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::Work>) -> Queue<Request> {
+pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::Work>) -> Queue<Output> {
     let mut claims = List::with_capacity(core.proofs.len());
     for (&task, proof) in &core.proofs {
         if !core.start_opened()
@@ -54,7 +53,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::
             out.push(forgotten.pop().expect("interrupted fleet output count"));
         }
         core.remember_unpriced_terminal(run, attempt, tasks::End::Recheck);
-        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
+        out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
         let token = core.internal(super::flight::Internal::Acknowledge);
         super::children::append_tasks(
             core,
@@ -78,7 +77,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::
         core.counters.deployment.restart_wait_ms = Some(kept.max(wait.as_millis()));
         core.counters.header = crate::numbers::Header::Dirty;
         core.restart_said = true;
-        out.push(Request::Held(Box::new(Held::Application(application::Out::Restarting { wait }))));
+        out.push(Output::Port(Out::Held(Peer::Application(application::Out::Restarting { wait }))));
     }
     core.stopping = true;
     crate::start::port::stop(core);
@@ -110,37 +109,37 @@ pub(crate) fn interrupted(core: &Core, run: Token, attempt: Token) -> bool {
     }
 }
 
-pub(crate) fn empty() -> Queue<Request> {
+pub(crate) fn empty() -> Queue<Output> {
     answer(None)
 }
-fn answer(value: Option<Request>) -> Queue<Request> {
+fn answer(value: Option<Output>) -> Queue<Output> {
     let mut out = Queue::uncapped();
     if let Some(value) = value {
         out.push(value);
     }
     out
 }
-fn party(to: ReplyTo) -> Queue<Request> {
-    answer(Some(Request::Held(Box::new(Held::Party(PartyOut::Reply {
+fn party(to: ReplyTo) -> Queue<Output> {
+    answer(Some(Output::Port(Out::Held(Peer::Party(PartyOut::Reply {
         to,
         reply: people::Reply::Again(people::Again::NotReady),
     })))))
 }
-fn watch(watcher: Token) -> Queue<Request> {
-    answer(Some(Request::Held(Box::new(Held::Party(PartyOut::WatchEnded { watcher, why: views::End::Stopping })))))
+fn watch(watcher: Token) -> Queue<Output> {
+    answer(Some(Output::Port(Out::Held(Peer::Party(PartyOut::WatchEnded { watcher, why: views::End::Stopping })))))
 }
-pub(super) fn call(to: ReplyTo) -> Queue<Request> {
-    answer(Some(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to })))))
+pub(super) fn call(to: ReplyTo) -> Queue<Output> {
+    answer(Some(Output::Host(HostWork::CallBusy { to })))
 }
 
-pub(super) fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Request> {
+pub(super) fn continued_call(core: &mut Core, to: ReplyTo, key: CallKey) -> Queue<Output> {
     if core.pending_calls.get(&key) == Some(&CallHolder::Application) {
         core.release_pending_call(key);
     }
     call(to)
 }
 
-pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request>> {
+pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Output>> {
     if !core.stopping {
         return Ok(event);
     }
@@ -156,7 +155,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         | Event::Party(PartyIn::Read { reader: crate::reads::Reader::Run { to, .. }, .. })
         | Event::Hosting(Hosting::Read { reader: crate::reads::Reader::Run { to, .. }, .. }) => Err(call(to)),
         Event::Fleet(fleet::Event::Hello { worker: 0, channel, .. }) => {
-            Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
+            Err(answer(Some(Output::Host(HostWork::Refuse { channel, hello: None }))))
         }
         Event::Fleet(event) => Ok(Event::Fleet(event)),
         event @ (Event::Act { .. }
@@ -192,11 +191,11 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
     }
 }
 
-fn application_gate(input: application::In) -> Result<Event, Queue<Request>> {
+fn application_gate(input: application::In) -> Result<Event, Queue<Output>> {
     use application::In;
     match input {
         In::MoveRecipes { root, .. } => {
-            Err(answer(Some(Request::Now(Box::new(Now::Application(application::Out::RecipesMoved {
+            Err(answer(Some(Output::Port(Out::Now(Peer::Application(application::Out::RecipesMoved {
                 root,
                 result: Err(tasks::MoveRefusal::Unknown),
             }))))))
@@ -213,7 +212,7 @@ fn application_gate(input: application::In) -> Result<Event, Queue<Request>> {
     }
 }
 
-fn people_gate(event: people::Event) -> Result<Event, Queue<Request>> {
+fn people_gate(event: people::Event) -> Result<Event, Queue<Output>> {
     match event {
         people::Event::Whose { reply_to, .. } | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
         people::Event::ConversationSeen { .. } => Err(empty()),
@@ -236,16 +235,16 @@ fn people_gate(event: people::Event) -> Result<Event, Queue<Request>> {
     }
 }
 /// The journal holds this terminal behind every earlier commit.
-pub(crate) fn drained(core: &mut Core, out: &mut Queue<Request>) {
+pub(crate) fn drained(core: &mut Core, out: &mut Queue<Output>) {
     if core.draining == Some(true) && (core.watch_flights() == 0) {
         core.draining = Some(false);
-        out.push(Request::Held(Box::new(Held::Application(application::Out::Drained))));
+        out.push(Output::Port(Out::Held(Peer::Application(application::Out::Drained))));
     }
 }
 
 impl Core {
     /// Reclaim retired child slots at the application's iteration boundary.
-    pub fn reclaim(&mut self) {
+    pub(crate) fn reclaim(&mut self) {
         self.tasks.reclaim();
         self.people.reclaim();
         self.fleet.reclaim();

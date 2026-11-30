@@ -1,6 +1,7 @@
 //! Report retention and whole-batch admission (domain/tasks/holds.md, 2).
 use super::{fill::signed_in, *};
 use crate::engine::host::Assemble;
+use crate::engine::{Out, Peer};
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
 
@@ -60,7 +61,7 @@ fn name(prefix: u8, number: u8) -> tasks::Name {
     tasks::Name { connector: 1, path: Box::new([Box::from([prefix]), Box::from([number])]) }
 }
 
-fn report(core: &mut Core, env: &Env<Limits>, prefix: u8, number: u8) -> Queue<Request> {
+fn report(core: &mut Core, env: &Env<Limits>, prefix: u8, number: u8) -> Queue<Output> {
     connector_step(
         core,
         env,
@@ -122,16 +123,13 @@ fn begin_at(core: &mut Core, env: &Env<Limits>, count: usize, position: u32) -> 
     );
     let mut request = None;
     while let Some(next) = out.pop() {
-        if let Request::Held(ref held) = next {
+        if let Output::Port(Out::Held(ref held)) = next {
             panic!("early answer: {held:?}");
         }
-        if let Request::Ask {
-            connector,
-            ask:
-                Ask::Connector(contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
-                    request: token, ..
-                })),
-        } = next
+        if let Output::Port(Out::Ask(
+            contract::Connector(connector),
+            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { request: token, .. }),
+        )) = next
         {
             assert_eq!(connector, 1);
             assert!(request.replace(token).is_none());
@@ -140,11 +138,11 @@ fn begin_at(core: &mut Core, env: &Env<Limits>, count: usize, position: u32) -> 
     request.expect("delegation asks holdings")
 }
 
-fn answer(core: &mut Core, env: &Env<Limits>, request: Token, count: u8) -> Queue<Request> {
+fn answer(core: &mut Core, env: &Env<Limits>, request: Token, count: u8) -> Queue<Output> {
     answer_names(core, env, request, b'c', count)
 }
 
-fn answer_names(core: &mut Core, env: &Env<Limits>, request: Token, prefix: u8, count: u8) -> Queue<Request> {
+fn answer_names(core: &mut Core, env: &Env<Limits>, request: Token, prefix: u8, count: u8) -> Queue<Output> {
     let mut holdings = List::with_capacity(env.limits.tasks.batch);
     for number in 1..=count {
         holdings.push(Box::from([tasks::Holding::Write { resource: name(prefix, number), kind: 1 }])).unwrap();
@@ -162,11 +160,11 @@ fn answer_names(core: &mut Core, env: &Env<Limits>, request: Token, prefix: u8, 
     )
 }
 
-fn call_answer(mut out: Queue<Request>) -> Option<CallPart> {
+fn call_answer(mut out: Queue<Output>) -> Option<CallPart> {
     let mut answer = None;
     while let Some(next) = out.pop() {
-        if let Request::Held(held) = next
-            && let Held::Hosting(Assemble::Answer { part, .. }) = *held
+        if let Output::Port(Out::Held(held)) = next
+            && let Peer::Hosting(Assemble::Answer { part, .. }) = held
         {
             assert!(answer.replace(part).is_none(), "one answer");
         }
@@ -358,8 +356,8 @@ fn one_report_decides_every_waiting_batch_even_when_the_first_is_refused() {
     );
     let mut refused = List::with_capacity(2);
     while let Some(next) = out.pop() {
-        if let Request::Held(held) = next
-            && let Held::Hosting(Assemble::Answer { part: CallPart::DelegationRefused(problem), .. }) = *held
+        if let Output::Port(Out::Held(held)) = next
+            && let Peer::Hosting(Assemble::Answer { part: CallPart::DelegationRefused(problem), .. }) = held
         {
             assert_eq!(problem.why, tasks::Refusal::ResourceUnavailable);
             refused.push(problem.task.expect("refused member")).unwrap();

@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/tasks/README.md, section 4). Inputs and holdings have
 //! already returned; connector-report retries enter this same judgement.
 use crate::{
-    Core, Event, Limits, Request,
+    Core, Event, Limits, Output,
     routing::{
         Work,
         flight::{Flight, Kind},
@@ -131,7 +131,7 @@ pub(crate) fn admit(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     mut event: tasks::Event,
-) -> Result<tasks::Event, Queue<Request>> {
+) -> Result<tasks::Event, Queue<Output>> {
     let Some(request) = super::super::flight::request_token(&mut event) else { return Ok(event) };
     let tasks::Event::Make { batch, places, .. } = &mut event else { return Ok(event) };
     let Some(evidence) = admission(core, request) else { return Ok(event) };

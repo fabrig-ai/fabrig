@@ -1,8 +1,8 @@
 //! Settings restore precedes live work; stored defaults survive until its holders are known (domain/engine/settings-store.md, 1, and domain/engine/settings.md, 8).
 use crate::engine::application;
-use crate::vocabulary::connector_ask;
+use crate::engine::{Out, Peer};
 use crate::{
-    Core, CoreKey, CoreRecord, HeldLimit, Limits, Now, Request, Write,
+    Core, CoreKey, CoreRecord, HeldLimit, Limits, Output, Write,
     settings::{
         CharterVersion, Decider, Default, Edit, Failure, Fault, Head, Item, Key, Record, Revision, Setting, VersionKey,
     },
@@ -251,7 +251,7 @@ impl Core {
         self.start_settings_finish(env, &mut Queue::uncapped()).is_none()
     }
 
-    pub(crate) fn finish_restored_settings(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) -> bool {
+    pub(crate) fn finish_restored_settings(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> bool {
         if self.settings_restore.ready || self.restore_failure.is_some() {
             return self.restore_failure.is_none();
         }
@@ -416,19 +416,19 @@ impl Core {
         self.settings_restore.catalogue_told
     }
 
-    pub(crate) fn tell_catalogue(&self, out: &mut Queue<Request>) {
-        out.push(Request::Now(Box::new(Now::Application(application::Out::Catalogue {
+    pub(crate) fn tell_catalogue(&self, out: &mut Queue<Output>) {
+        out.push(Output::Port(Out::Now(Peer::Application(application::Out::Catalogue {
             models: super::catalogue::entries(&self.current),
         }))));
     }
-    fn tell_start_catalogue(&mut self, out: &mut Queue<Request>) {
+    fn tell_start_catalogue(&mut self, out: &mut Queue<Output>) {
         if !self.settings_restore.catalogue_told && self.restore_failure.is_none() {
             self.tell_catalogue(out);
             self.settings_restore.catalogue_told = true;
         }
     }
 
-    pub(crate) fn tell_providers(&self, out: &mut Queue<Request>) {
+    pub(crate) fn tell_providers(&self, out: &mut Queue<Output>) {
         let mut providers = List::with_capacity(super::PROVIDERS);
         for number in 1..=super::PROVIDERS {
             if let Some(value) = self.current.value(Setting::Provider(number))
@@ -438,9 +438,9 @@ impl Core {
                 providers.push(value.clone()).expect("provider number bound");
             }
         }
-        out.push(Request::Now(Box::new(Now::Application(application::Out::Providers(providers.into_boxed())))));
+        out.push(Output::Port(Out::Now(Peer::Application(application::Out::Providers(providers.into_boxed())))));
     }
-    pub(crate) fn tell_workers(&mut self, limits: &Limits, out: &mut Queue<Request>) {
+    pub(crate) fn tell_workers(&mut self, limits: &Limits, out: &mut Queue<Output>) {
         let mut workers = List::with_capacity(limits.fleet.configured_workers);
         let mut admitted = List::with_capacity(limits.fleet.configured_workers);
         for &setting in &self.current.offered() {
@@ -453,10 +453,10 @@ impl Core {
         }
         self.fleet
             .configure_workers(crate::limits::problems(workers.as_slice(), limits).expect("checked worker settings"));
-        out.push(Request::Now(Box::new(Now::Application(application::Out::Workers(admitted.into_boxed())))));
+        out.push(Output::Port(Out::Now(Peer::Application(application::Out::Workers(admitted.into_boxed())))));
     }
 
-    pub(crate) fn tell_settings(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) {
+    pub(crate) fn tell_settings(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) {
         self.tell_workers(&env.limits, out);
         self.tell_providers(out);
         self.tell_replaced_settings(env, true, true);
@@ -539,7 +539,7 @@ impl Core {
         items
     }
 
-    fn release_restored_heads(&mut self, env: &Env<Limits>, after: &Map<u32, ()>, out: &mut Queue<Request>) {
+    fn release_restored_heads(&mut self, env: &Env<Limits>, after: &Map<u32, ()>, out: &mut Queue<Output>) {
         for _ in 0..self.held.heads.len() {
             let mut orphan = None;
             for (&revision, _) in &self.held.heads {
@@ -554,11 +554,11 @@ impl Core {
         }
     }
 
-    pub(crate) fn commit_restored_settings(&mut self, env: &Env<Limits>, room: u32) -> Queue<Request> {
+    pub(crate) fn commit_restored_settings(&mut self, env: &Env<Limits>, room: u32) -> Queue<Output> {
         self.write_restored_settings(env, room)
     }
 
-    fn prepare_application_release(&mut self, out: &mut Queue<Request>) -> bool {
+    fn prepare_application_release(&mut self, out: &mut Queue<Output>) -> bool {
         if self.restore_failure.is_some() {
             return false;
         }
@@ -584,7 +584,7 @@ impl Core {
     }
 
     #[expect(clippy::too_many_lines, reason = "the startup decision records each release item and its replaced state")]
-    pub(crate) fn write_restored_settings(&mut self, env: &Env<Limits>, room: u32) -> Queue<Request> {
+    pub(crate) fn write_restored_settings(&mut self, env: &Env<Limits>, room: u32) -> Queue<Output> {
         let mut out = Queue::uncapped();
         if !self.prepare_application_release(&mut out) {
             if self.settings_restore.held {
@@ -683,7 +683,7 @@ impl Core {
             if self.current.overlay(item.setting).is_some() {
                 for write in super::charters::stamp(&mut self.current, core::slice::from_ref(item), newest).into_boxed()
                 {
-                    out.push(Request::Write(write));
+                    out.push(Output::Port(Out::Write(write)));
                 }
             }
         }
@@ -694,7 +694,7 @@ impl Core {
             }
         }
         for write in super::charters::stamp(&mut self.current, implicit.as_slice(), newest).into_boxed() {
-            out.push(Request::Write(write));
+            out.push(Output::Port(Out::Write(write)));
         }
         self.settings.models = super::catalogue::table(&self.current);
         super::charters::rebuild(&mut self.current, &env.limits);
@@ -736,7 +736,7 @@ impl Core {
             forget_replaced(self, before, &mut out);
         }
         for write in writes.into_boxed() {
-            out.push(Request::Write(write));
+            out.push(Output::Port(Out::Write(write)));
         }
         // Archive-only starts still save their changed history extent.
         self.finish_extent(oldest_before, &mut out);
@@ -824,7 +824,7 @@ pub(crate) fn revision_writes_with_hold(
     (writes, oldest)
 }
 
-pub(crate) fn first_start(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>) -> bool {
+pub(crate) fn first_start(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>) -> bool {
     if core.refuse_numbers() {
         return false;
     }
@@ -844,28 +844,28 @@ pub(crate) fn first_start(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Re
     core.current.head.at = env.wall;
     core.tell_start_catalogue(out);
     for (&setting, default) in &core.current.defaults {
-        out.push(Request::Write(save(Record::Default { setting, default: default.clone() })));
+        out.push(Output::Port(Out::Write(save(Record::Default { setting, default: default.clone() }))));
     }
     let applications = super::application::save_start(core, Some(1), out);
-    out.push(Request::Write(save(Record::Revision {
+    out.push(Output::Port(Out::Write(save(Record::Revision {
         history: false,
         revision: Revision { head: core.current.head.clone(), items: Box::new([]), applications },
-    })));
-    out.push(Request::Write(save(Record::Extent { oldest: 0, keys: core.current.keys })));
+    }))));
+    out.push(Output::Port(Out::Write(save(Record::Extent { oldest: 0, keys: core.current.keys }))));
     true
 }
 
 /// Erasing history and its connector values belongs to one decision (domain/engine/settings.md, 10).
-pub(crate) fn forget_replaced(core: &Core, before: u32, out: &mut Queue<Request>) {
+pub(crate) fn forget_replaced(core: &Core, before: u32, out: &mut Queue<Output>) {
     let mut connectors = Map::with_capacity(u32::try_from(core.kinds.len()).expect("declared kinds"));
     for kind in &core.kinds {
         connectors.insert(kind.connector, ()).expect("kind owners");
     }
     for (&connector, ()) in &connectors {
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::ForgetReplaced { before: u64::from(before) }),
-        ));
+        )));
     }
 }
 /// Notify only when a record fell outside retained history, including the old newest.

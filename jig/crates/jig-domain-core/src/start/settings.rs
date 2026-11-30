@@ -1,5 +1,5 @@
 //! Settings fits and the release revision belong to the start (jig/docs/design/domain/engine/restart.md, jig/docs/design/domain/engine/settings-store.md, 1).
-use crate::{Core, Limits, Request, settings, start::Failure};
+use crate::{Core, Limits, Output, settings, start::Failure};
 use skein_lib::{Env, Queue};
 
 impl Core {
@@ -11,7 +11,7 @@ impl Core {
         }
     }
 
-    pub(super) fn start_application_seed(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) -> Option<Failure> {
+    pub(super) fn start_application_seed(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> Option<Failure> {
         if self.application_first_start() {
             super::first::start_seed(self, env, out);
             self.start_collect_failure();
@@ -19,13 +19,13 @@ impl Core {
         self.start_failure()
     }
 
-    pub(crate) fn start_settings_finish(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) -> Option<Failure> {
+    pub(crate) fn start_settings_finish(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> Option<Failure> {
         let _finished = self.finish_restored_settings(env, out);
         self.start_collect_failure();
         self.start_failure()
     }
 
-    pub(super) fn start_settings_commit(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) -> Option<Failure> {
+    pub(super) fn start_settings_commit(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> Option<Failure> {
         let room = settings::writes_bound(&env.limits).expect("configured settings writes").saturating_sub(1);
         let mut cleanup = Queue::uncapped();
         self.prune_project_charters(&mut cleanup);

@@ -156,10 +156,10 @@ fn a_reserved_pool_leaves_only_its_remaining_room_and_none_takes_no_number() {
     let first = core.pool_seed(POOL_PROJECT, ALICE).unwrap();
     let mut engine = Engine::from_core(core);
     drop(repair(&mut engine, &env, first));
-    let last = engine.core_mut().pool_seed(POOL_PROJECT, ALICE).unwrap();
+    let last = engine.core.pool_seed(POOL_PROJECT, ALICE).unwrap();
     assert_eq!(last.budget, 1000, "reservations leave less than the run cap");
     drop(repair(&mut engine, &env, last));
-    let core = engine.core_mut();
+    let core = &mut engine.core;
     let before = core.counters.deployment;
     let funding = *core.tasks.funding(POOL).unwrap();
     assert_eq!(funding.numbers.reserved, funding.numbers.budget);

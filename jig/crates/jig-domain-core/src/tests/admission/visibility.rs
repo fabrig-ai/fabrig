@@ -1,4 +1,5 @@
 //! Visibility decisions, projections and kept rows (jig/docs/design/domain/people/public-reading.md, 2).
+use crate::engine::{Out, Peer};
 use crate::tests::new_core;
 use crate::tests::*;
 
@@ -54,7 +55,7 @@ fn authenticated() -> (Core, Limits) {
     (core, limits)
 }
 
-fn ask(core: &mut Core, limits: &Limits, person: u64, key: u8, public: bool) -> Box<[Request]> {
+fn ask(core: &mut Core, limits: &Limits, person: u64, key: u8, public: bool) -> Box<[Output]> {
     watch_outputs(
         core,
         limits,
@@ -74,18 +75,17 @@ fn ask(core: &mut Core, limits: &Limits, person: u64, key: u8, public: bool) -> 
     )
 }
 
-fn assert_answer(rows: &[Request], expected: people::Outcome) {
+fn assert_answer(rows: &[Output], expected: people::Outcome) {
     let mut replies = 0_u32;
     let mut saved = 0_u32;
     for row in rows {
-        if let Request::Held(held) = row
-            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
-                held.as_ref()
+        if let Output::Port(Out::Held(held)) = row
+            && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
         {
             assert_eq!(*outcome, expected);
             replies = replies.checked_add(1).unwrap();
         }
-        if let Request::Write(Write::Save(Record::People(people::Stored::Answer { outcome, .. }))) = row {
+        if let Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Answer { outcome, .. })))) = row {
             assert_eq!(*outcome, expected);
             saved = saved.checked_add(1).unwrap();
         }
@@ -93,19 +93,21 @@ fn assert_answer(rows: &[Request], expected: people::Outcome) {
     assert_eq!((replies, saved), (1, 1), "{rows:?}");
 }
 
-fn public_write(row: &Request, public: bool) -> bool {
+fn public_write(row: &Output, public: bool) -> bool {
     match row {
-        Request::Write(Write::Save(Record::People(people::Stored::Public { project }))) => public && *project == 1,
-        Request::Write(Write::Erase(Key::People(people::Key::Public(project)))) => !public && *project == 1,
-        Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_) => false,
+        Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Public { project })))) => {
+            public && *project == 1
+        }
+        Output::Port(Out::Write(Write::Erase(Key::People(people::Key::Public(project))))) => !public && *project == 1,
+        Output::Port(Out::Write(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_)) | Output::Host(_) => false,
     }
 }
 
-fn assert_frames(rows: &[Request], public: bool) {
+fn assert_frames(rows: &[Output], public: bool) {
     let mut parties = List::with_capacity(2);
     for row in rows {
-        if let Request::Held(held) = row
-            && let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = held.as_ref()
+        if let Output::Port(Out::Held(held)) = row
+            && let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = held
             && let Document::Frame(frame) = document.as_ref()
         {
             assert_eq!(frame.projects.len(), 1);
@@ -192,7 +194,7 @@ fn routed(
     project: u32,
     role: Option<people::Role>,
     expected: people::Refusal,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut child = Queue::uncapped();
     child.push(people::Request::Route {
         request: Token::new(90),

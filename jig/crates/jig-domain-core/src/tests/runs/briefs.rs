@@ -1,5 +1,6 @@
 //! A preparation's connector port (jig/docs/design/domain/engine/briefs.md, 1.4).
 
+use crate::engine::Peer;
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{self, Engine, In, Out};
@@ -30,7 +31,7 @@ pub(super) fn prepare(core: &mut Core, limits: &Limits, task: u64) {
 }
 
 /// Bare preparation fixtures start at the notes continuation.
-pub(super) fn plan_fixture(core: &mut Core, limits: &Limits, task: u64) -> Box<[Request]> {
+pub(super) fn plan_fixture(core: &mut Core, limits: &Limits, task: u64) -> Box<[Output]> {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
     let mut work = Queue::uncapped();
     let mut out = preparation::plan_brief(core, &env, &mut work, task, List::with_capacity(0), 0);
@@ -95,8 +96,8 @@ fn answer(engine: &mut Engine, env: &Env<Limits>, connector: u16, up: parts::Up)
 }
 
 pub(in crate::tests) fn finish_index(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Box<[Out]> {
-    prepare(engine.core_mut(), &env.limits, task);
-    let load = fixture_window(engine.core_mut(), task, (1, 1));
+    prepare(&mut engine.core, &env.limits, task);
+    let load = fixture_window(&mut engine.core, task, (1, 1));
     let mut out = step(
         engine,
         env,
@@ -144,9 +145,9 @@ fn now(out: &[Out]) -> List<&Out> {
     outputs
 }
 
-pub(super) fn agent_assignment(request: &Request) -> Option<&Assignment> {
-    if let Request::Held(held) = request
-        && let Held::Hosting(Assemble::Claimed(claimed)) = held.as_ref()
+pub(super) fn agent_assignment(request: &Output) -> Option<&Assignment> {
+    if let Output::Port(Out::Held(held)) = request
+        && let Peer::Hosting(Assemble::Claimed(claimed)) = held
         && let ClaimedRun::Agent { assignment, .. } = &claimed.run
     {
         return Some(assignment);
@@ -260,10 +261,10 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
         tool: b"read".as_slice().into(),
         answer: SettledAnswer::Host { error: false, body: b"earlier answer".as_slice().into() },
     };
-    engine.core_mut().call_settled.insert(key, call.clone()).unwrap();
+    engine.core.call_settled.insert(key, call.clone()).unwrap();
     assert!(judged(&mut engine, &env, 2, attempt, SECOND_WORKSPACE, true).is_empty(), "all claims must answer");
     let out = judged(&mut engine, &env, 1, attempt, FIRST_WORKSPACE, true);
-    drop(finish_decision(engine.core_mut(), &env));
+    drop(finish_decision(&mut engine.core, &env));
     assert_eq!(
         parts_asks(&out).as_slice(),
         [
@@ -336,7 +337,7 @@ fn awaiting_claim() -> (Engine, Env<Limits>, u64) {
 fn a_connector_refusal_pauses_without_a_try_and_drops_the_workspace_and_sections() {
     let (mut engine, env, attempt) = awaiting_claim();
     let out = judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, false);
-    drop(finish_decision(engine.core_mut(), &env));
+    drop(finish_decision(&mut engine.core, &env));
     assert_eq!(drops(&out, TASK).as_slice(), [FIRST_WORKSPACE, HOME, PULL]);
     assert!(claimed(&out).is_empty());
     assert!(now(&out).is_empty());
@@ -501,7 +502,7 @@ fn with_no_planner_the_notes_answer_prepares_the_run() {
 #[test]
 fn a_replacement_claim_keeps_a_call_decision_without_a_rendered_answer() {
     let (mut engine, env) = agent(&[], 6);
-    let core = engine.core_mut();
+    let core = &mut engine.core;
     let previous = fresh(&mut core.counters, Family::Run).unwrap();
     let key = CallKey { task: TASK, attempt: previous, completion: 2, position: 1 };
     let part = CallPart::Effect { connector: SERVING, entry: 1, deadline: Wall::EPOCH, outcome: None };
@@ -606,8 +607,8 @@ fn a_child_refusal_drops_sections_not_admitted_to_gathering() {
 #[test]
 fn a_notes_index_from_an_abandoned_preparation_cannot_plan_the_replacement_brief() {
     let (mut engine, env) = agent(&[SERVING], 6);
-    engine.core_mut().opened = true;
-    crate::routing::children::remember_due(engine.core_mut(), TASK, false);
+    engine.core.opened = true;
+    crate::routing::children::remember_due(&mut engine.core, TASK, false);
     let mut batch = Queue::uncapped();
     engine::fire(&mut engine, &env, Timer::Activate, &mut batch);
     let mut out = batch.into_boxed();
@@ -668,10 +669,10 @@ fn stale_preparation_abandons_a_plan_or_drops_each_held_part() {
             }
         }
         if advances == 3 {
-            engine.core_mut().settling = true;
+            engine.core.settling = true;
             sized(&mut engine, &env, TASK, HOME, 8);
             sized(&mut engine, &env, TASK, PULL, 9);
-            engine.core_mut().settling = false;
+            engine.core.settling = false;
         }
         let mut out = Queue::uncapped();
         step_core_for_test(

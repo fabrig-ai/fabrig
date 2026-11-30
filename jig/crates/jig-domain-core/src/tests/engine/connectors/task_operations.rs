@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::engine::Class;
+use crate::engine::Peer;
 use crate::engine::host::Down;
 use crate::tests::{new_row, send_task, tree_core_with_write_hold};
 use jig_domain_link::LinkDown;
@@ -55,7 +56,7 @@ fn hold(source: Option<Box<ops::HoldSource>>) {
     let (mut port, _, assigned_attempt) = assigned();
     assert_eq!(attempt, assigned_attempt);
     let task = RUN.raw();
-    for core in [direct.core_mut(), port.core_mut()] {
+    for core in [&mut direct.core, (&mut port.core)] {
         send_task(core, &env.limits, tasks::Event::Started { task, attempt: attempt.raw() });
         let tasks::Phase::Active(tasks::Active::Running { .. }) = core.tasks.task(task).unwrap().phase else {
             panic!("fixture is running");
@@ -165,7 +166,7 @@ fn writer_and_retained() {
             assert_eq!(slot.unwrap().writer, resources::Writer::Effect { entry: ENTRY });
         }
     }
-    for core in [direct.core_mut(), port.core_mut()] {
+    for core in [&mut direct.core, (&mut port.core)] {
         send_task(
             core,
             &env.limits,
@@ -200,9 +201,7 @@ fn interests_and_notice() {
     let (mut direct, env) = engine_with_subscribing_run();
     let (mut port, _) = engine_with_subscribing_run();
     let reserve = |engine: &mut Engine| {
-        ReplyTo::new(
-            engine.core_mut().reserve_connector_subscription(OWNER, CALL, SUBSCRIPTION, DECLARER.0, TOPIC).unwrap(),
-        )
+        ReplyTo::new(engine.core.reserve_connector_subscription(OWNER, CALL, SUBSCRIPTION, DECLARER.0, TOPIC).unwrap())
     };
     let direct_reply = reserve(&mut direct);
     let port_reply = reserve(&mut port);

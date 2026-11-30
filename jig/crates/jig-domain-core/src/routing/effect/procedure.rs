@@ -1,6 +1,6 @@
 //! Whole procedure-step admission and the connector's same-decision outcome.
-use crate::vocabulary::connector_ask;
-use crate::{Core, Limits, ProcedureStep, Request};
+use crate::engine::Out;
+use crate::{Core, Limits, Output, ProcedureStep};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     self as contract,
@@ -19,19 +19,19 @@ pub(crate) fn problem(task: u64, why: tasks::Refusal) -> Why {
     Why::Problem(tasks::Problem { task: Some(task), why, blocked_by: None, recipe: None, capacity: None })
 }
 
-pub(crate) fn refused(core: &Core, task: u64, step: u64, why: Why) -> Queue<Request> {
+pub(crate) fn refused(core: &Core, task: u64, step: u64, why: Why) -> Queue<Output> {
     let mut out = Queue::uncapped();
     if let Some(row) = core.tasks.task(task)
         && let tasks::Executor::Procedure { connector, .. } = row.executor
     {
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Procedures(contract::procedures::Ask::StepRefused {
                 task,
                 step,
                 why: Refused { at: None, why },
             }),
-        ));
+        )));
     }
     out
 }
@@ -112,7 +112,7 @@ pub(crate) fn apply(
     step: u64,
     read: Option<u64>,
     decision: tasks::ProcedureDecision,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let token = reply_to.into_token();
     let bindings = match core.bind_batch(&env.limits, Some(task), &decision.batch, None) {
         Ok(bindings) => bindings,
@@ -170,15 +170,15 @@ pub(crate) fn apply(
     if let Some(row) = core.tasks.task(task)
         && let tasks::Executor::Procedure { connector, .. } = row.executor
     {
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Procedures(contract::procedures::Ask::StepMade {
                 task,
                 step,
                 first,
                 revisions: revisions.into_boxed(),
             }),
-        ));
+        )));
     }
     // The connector records the admitted batch before a retained wake can
     // activate its next step against that connector's state.
@@ -211,12 +211,12 @@ fn drain_refusal(child: &mut Queue<tasks::Request>) -> Option<Why> {
     refusal
 }
 
-fn defer_immediate(out: &mut Queue<Request>) -> Queue<Request> {
+fn defer_immediate(out: &mut Queue<Output>) -> Queue<Output> {
     let mut later = Queue::uncapped();
     // Keep the routed output in place when no event has to follow StepMade.
     let mut defer = false;
     for request in out.iter() {
-        if let Request::Now(_) = request {
+        if request.is_now() {
             defer = true;
             break;
         }
@@ -224,22 +224,21 @@ fn defer_immediate(out: &mut Queue<Request>) -> Queue<Request> {
     if defer {
         for _ in 0..out.len() {
             let request = out.pop().expect("routed step count");
-            match request {
-                Request::Now(now) => later.push(Request::Now(now)),
-                Request::Write(_) | Request::Ask { .. } | Request::Held(_) => {
-                    out.push(request);
-                }
+            if request.is_now() {
+                later.push(request);
+            } else {
+                out.push(request);
             }
         }
     }
     later
 }
 
-pub(crate) fn append_problem(core: &Core, task: u64, step: u64, problem: tasks::Problem, out: &mut Queue<Request>) {
+pub(crate) fn append_problem(core: &Core, task: u64, step: u64, problem: tasks::Problem, out: &mut Queue<Output>) {
     let mut requests = refused(core, task, step, Why::Problem(problem));
     for _ in 0..requests.len() {
-        if let Some(Request::Ask { connector, ask }) = requests.pop() {
-            out.push(Request::Ask { connector, ask });
+        if let Some(ask @ Output::Port(Out::Ask(..))) = requests.pop() {
+            out.push(ask);
         }
     }
 }

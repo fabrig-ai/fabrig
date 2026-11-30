@@ -1,9 +1,7 @@
 //! Offered topic calls are reads before they enter the task hub (domain/authority-checks.md, 1.5).
 use crate::engine::host::Assemble;
-use crate::{
-    CallHolder, CallKey, CallPart, Core, Event, Family, Held, Limits, Request, RoutedCall, fresh, routing::Work,
-};
-use alloc::boxed::Box;
+use crate::engine::{Out, Peer};
+use crate::{CallHolder, CallKey, CallPart, Core, Event, Family, Limits, Output, RoutedCall, fresh, routing::Work};
 use jig_domain_authority as authority;
 use jig_domain_contract::topics;
 use jig_domain_tasks as tasks;
@@ -33,22 +31,18 @@ pub(crate) fn subscribe(
     key: CallKey,
     topic: (u16, u64),
     resources: &[authority::Effect],
-) -> Queue<Request> {
+) -> Queue<Output> {
     let (connector, topic) = topic;
     let mut out = Queue::uncapped();
     if !core.current_proof(key.task, key.attempt) {
         return out;
     }
     if let Some(record) = core.call_record(key) {
-        out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part: record.part }))));
+        out.push(Output::Port(Out::Held(Peer::Hosting(Assemble::Answer { to, key, part: record.part }))));
         return out;
     }
     if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
-        out.push(Request::Now(Box::new(crate::Now::Hosting(Assemble::Effect {
-            to,
-            key,
-            part: CallPart::Unavailable,
-        }))));
+        out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
         return out;
     }
     let mut findings = Queue::uncapped();

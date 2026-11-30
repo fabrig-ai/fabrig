@@ -2,6 +2,7 @@
 //! (jig/docs/design/domain/engine/project-charters.md, 2–4 and 6).
 use super::*;
 use crate::engine::application;
+use crate::engine::{Out, Peer};
 
 pub(super) mod binding;
 
@@ -41,7 +42,7 @@ pub(super) fn kept_key(revision: u64) -> Key {
     Key::Core(CoreKey::Settings(crate::settings::Key::ProjectCharters { project: PROJECT, revision }))
 }
 
-fn send(core: &mut Core, limits: &Limits, set: ProjectCharters) -> Queue<Request> {
+fn send(core: &mut Core, limits: &Limits, set: ProjectCharters) -> Queue<Output> {
     step(
         core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
@@ -49,11 +50,11 @@ fn send(core: &mut Core, limits: &Limits, set: ProjectCharters) -> Queue<Request
     )
 }
 
-fn saved(out: &Queue<Request>, set: &ProjectCharters) -> bool {
+fn saved(out: &Queue<Output>, set: &ProjectCharters) -> bool {
     for request in out {
-        if let Request::Write(Write::Save(Record::Core(CoreRecord::Settings(
+        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(
             crate::settings::Record::ProjectCharters(found),
-        )))) = request
+        ))))) = request
             && found == set
         {
             return true;
@@ -62,9 +63,9 @@ fn saved(out: &Queue<Request>, set: &ProjectCharters) -> bool {
     false
 }
 
-pub(super) fn erased(out: &Queue<Request>, revision: u64) -> bool {
+pub(super) fn erased(out: &Queue<Output>, revision: u64) -> bool {
     for request in out {
-        if let Request::Write(Write::Erase(key)) = request
+        if let Output::Port(Out::Write(Write::Erase(key))) = request
             && *key == kept_key(revision)
         {
             return true;
@@ -106,8 +107,8 @@ fn project_charter_sets_are_taken_or_refused_whole() {
     ] {
         let expected = (input.project, input.revision, fault);
         let mut out = send(&mut core, &limits, input);
-        let Some(Request::Now(now)) = out.pop() else { panic!("expected refusal for {expected:?}: {out:?}") };
-        let Now::Application(application::Out::ChartersRefused { project, revision, fault }) = *now else {
+        let Some(Output::Port(Out::Now(now))) = out.pop() else { panic!("expected refusal for {expected:?}: {out:?}") };
+        let Peer::Application(application::Out::ChartersRefused { project, revision, fault }) = now else {
             panic!("refusal")
         };
         assert_eq!((project, revision, fault), expected);
@@ -144,8 +145,8 @@ fn composed_charters_share_the_sets_count_and_words_bounds() {
         (bytes, Fault::Bytes { charter: key.into(), bound: limits.run_bytes }),
     ] {
         let mut out = send(&mut core, &limits, input);
-        let Some(Request::Now(now)) = out.pop() else { panic!("expected composed charter refusal: {out:?}") };
-        let Now::Application(application::Out::ChartersRefused { project, revision, fault: found }) = *now else {
+        let Some(Output::Port(Out::Now(now))) = out.pop() else { panic!("expected composed charter refusal: {out:?}") };
+        let Peer::Application(application::Out::ChartersRefused { project, revision, fault: found }) = now else {
             panic!("{now:?}")
         };
         assert_eq!((project, revision, found), (PROJECT, 2, fault));

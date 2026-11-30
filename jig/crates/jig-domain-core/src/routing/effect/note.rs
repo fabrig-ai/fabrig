@@ -3,8 +3,9 @@
 
 use crate::engine::application;
 use crate::engine::host::Assemble;
+use crate::engine::{Out, Peer};
 use crate::{
-    CallPart, Core, Event, Key, Limits, Now, Record, Request, RoutedCall, Write,
+    CallPart, Core, Event, Key, Limits, Output, Record, RoutedCall, Write,
     engine::store,
     reads::Answer,
     routing::{
@@ -27,7 +28,7 @@ pub(crate) fn route_notes(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     event: notes::Event,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut child = Queue::uncapped();
     crate::routing::step::step_notes(core, env, event, &mut child);
     tag_notes(core, env, work, child)
@@ -39,7 +40,7 @@ pub(crate) fn loaded(
     work: &mut Queue<Work>,
     owner: Token,
     result: store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let event = page(owner, result, &env.limits.notes).unwrap_or(notes::Event::LoadFailed { owner });
     route_notes(core, env, work, event)
 }
@@ -69,7 +70,7 @@ fn load(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     owner: Token,
     range: notes::Range,
 ) {
@@ -154,7 +155,7 @@ pub(crate) fn tag_notes(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     mut child: Queue<notes::Request>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     for _ in 0..child.len() {
         match child.pop().expect("note output count") {
@@ -166,13 +167,13 @@ pub(crate) fn tag_notes(
                     notes::Record::Entry(entry) => crate::routing::run::now::written(core, work, entry),
                     notes::Record::Line(line) => crate::routing::view::part_marks::note(core, &line.scope),
                 }
-                out.push(Request::Write(Write::Save(Record::Notes(record))));
+                out.push(Output::Port(Out::Write(Write::Save(Record::Notes(record)))));
             }
             notes::Request::Erase { key } => {
                 if let notes::Key::Line { scope, .. } = &key {
                     crate::routing::view::part_marks::note(core, scope);
                 }
-                out.push(Request::Write(Write::Erase(Key::Notes(key))));
+                out.push(Output::Port(Out::Write(Write::Erase(Key::Notes(key)))));
             }
             notes::Request::Load { owner, range } => {
                 load(core, env, work, &mut out, owner, range);
@@ -264,7 +265,7 @@ pub(crate) fn tag_notes(
                     unreachable!("a run owns this recall")
                 }
                 Some(NoteRoute::AbandonedPreparation) => {}
-                None => out.push(Request::Now(Box::new(Now::Application(application::Out::Recalled {
+                None => out.push(Output::Port(Out::Now(Peer::Application(application::Out::Recalled {
                     owner,
                     entries,
                     more,
@@ -281,7 +282,7 @@ pub(crate) fn tag_notes(
                 }
                 Some(NoteRoute::AbandonedPreparation) => {}
                 None => {
-                    out.push(Request::Now(Box::new(Now::Application(application::Out::Indexed {
+                    out.push(Output::Port(Out::Now(Peer::Application(application::Out::Indexed {
                         owner,
                         lines,
                         more,
@@ -293,7 +294,7 @@ pub(crate) fn tag_notes(
                     notes::Refusal::Busy => {
                         core.release_pending_call(key);
                         if core.current_proof(key.task, key.attempt) {
-                            out.push(Request::Now(Box::new(Now::Hosting(Assemble::NoteBusy { to, key }))));
+                            out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::NoteBusy { to, key }))));
                         }
                     }
                     notes::Refusal::Oversized
@@ -353,7 +354,7 @@ pub(crate) fn tag_notes(
                 Some(NoteRoute::Deletion { project }) => crate::admission::deletion::notes_refused(core, project),
                 Some(NoteRoute::AbandonedPreparation) => {}
                 None => {
-                    out.push(Request::Now(Box::new(Now::Application(application::Out::NotesRefused { owner, why }))));
+                    out.push(Output::Port(Out::Now(Peer::Application(application::Out::NotesRefused { owner, why }))));
                 }
             },
         }
@@ -475,7 +476,7 @@ pub(crate) fn edit_note_request(
     }
 }
 
-fn append(mut from: Queue<Request>, to: &mut Queue<Request>) {
+fn append(mut from: Queue<Output>, to: &mut Queue<Output>) {
     for _ in 0..from.len() {
         to.push(from.pop().expect("preference output count"));
     }
@@ -504,8 +505,8 @@ mod tests {
         child.push(notes::Request::Indexed { owner, lines: lines.clone(), more: 3 });
         let mut out =
             tag_notes(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, &mut Queue::uncapped(), child);
-        let Some(Request::Now(answer)) = out.pop() else { panic!("root index answer") };
-        let Now::Application(application::Out::Indexed { owner: echoed, lines: got, more }) = *answer else {
+        let Some(Output::Port(Out::Now(answer))) = out.pop() else { panic!("root index answer") };
+        let Peer::Application(application::Out::Indexed { owner: echoed, lines: got, more }) = answer else {
             panic!("index answer")
         };
         assert_eq!(echoed, owner);
@@ -535,8 +536,8 @@ mod tests {
         child.push(notes::Request::Recalled { owner, entries: entries.clone(), more: true });
         let mut out =
             tag_notes(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, &mut Queue::uncapped(), child);
-        let Some(Request::Now(answer)) = out.pop() else { panic!("root recall answer") };
-        let Now::Application(application::Out::Recalled { owner: echoed, entries: got, more }) = *answer else {
+        let Some(Output::Port(Out::Now(answer))) = out.pop() else { panic!("root recall answer") };
+        let Peer::Application(application::Out::Recalled { owner: echoed, entries: got, more }) = answer else {
             panic!("recall answer")
         };
         assert_eq!(echoed, owner);

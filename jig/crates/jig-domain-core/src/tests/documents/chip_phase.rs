@@ -1,4 +1,5 @@
 //! Chip facts through public row constructors and the fleet owner entry point.
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_link::Operation;
@@ -215,8 +216,8 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
     let out = finish_watch_outputs(&mut core, &limits);
     let mut watchers = skein_lib::Set::with_capacity(2);
     for request in &out {
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Delivery { watcher, .. }) = held.as_ref()
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Delivery { watcher, .. }) = held
         {
             assert!(watchers.insert(*watcher).unwrap());
         }

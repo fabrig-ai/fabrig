@@ -1,5 +1,6 @@
 //! The public timer route preserves the ordinary decision journal boundary.
 #![expect(clippy::disallowed_macros, reason = "unit tests build fixtures and inspect selected child events")]
+use crate::engine::{Out, Peer};
 use crate::tests::new_core;
 use crate::tests::*;
 use skein_lib::{Journal, Released};
@@ -49,25 +50,27 @@ pub(in crate::tests) fn timer_core(answers: bool) -> (Core, Env<Limits>) {
     (core, env)
 }
 
-fn accept(journal: &mut Journal<Write, Box<Held>>, requests: Queue<Request>) -> u32 {
+fn accept(journal: &mut Journal<Write, Peer>, requests: Queue<Output>) -> u32 {
     let mut out = requests;
     let mut decision = journal.decide();
     let mut writes = 0_u32;
     while let Some(request) = out.pop() {
         match request {
-            Request::Write(write) => {
+            Output::Port(Out::Write(write)) => {
                 decision.push_write(write);
                 writes = writes.checked_add(1).unwrap();
             }
-            Request::Held(held) => decision.push_held(held),
-            Request::Ask { .. } | Request::Now(_) => panic!("timer/reply must not escape the journal"),
+            Output::Port(Out::Held(held)) => decision.push_held(held),
+            Output::Port(Out::Ask(..) | Out::Now(_)) | Output::Host(_) => {
+                panic!("timer/reply must not escape the journal")
+            }
         }
     }
     journal.accept(decision);
     writes
 }
 
-fn journal() -> Journal<Write, Box<Held>> {
+fn journal() -> Journal<Write, Peer> {
     Journal::uncapped(4, 0)
 }
 
@@ -111,7 +114,7 @@ fn people_timer_expires_signins_durably_and_later_replies_wait_for_that_commit()
     assert_eq!(journal.release(&mut released), Released::Some);
     assert_eq!(released.len(), 1);
     let held = released.pop().unwrap();
-    let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::SignedOut, .. }) = held.as_ref() else {
+    let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::SignedOut, .. }) = held else {
         panic!("expired session reply")
     };
 }

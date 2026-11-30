@@ -11,11 +11,11 @@
 //! | Changed | Decision finishing | Open or closing | Save and one feed per connector |
 //! | Closing | Last connector settles | Absent | Erase and forget asks |
 
-use crate::vocabulary::connector_ask;
+use crate::engine::Out;
 use jig_domain_contract as contract;
 pub use jig_domain_core_vocabulary::effects::projections::*;
 
-use crate::{Core, CoreKey, CoreRecord, Limits, Record, Request, Write};
+use crate::{Core, CoreKey, CoreRecord, Limits, Output, Record, Write};
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue};
@@ -40,8 +40,8 @@ pub(crate) fn header(state: &Projection) -> ProjectionRecord {
     }
 }
 
-fn write(out: &mut Queue<Request>, record: ProjectionRecord) {
-    out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(record)))));
+fn write(out: &mut Queue<Output>, record: ProjectionRecord) {
+    out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Projection(record))))));
 }
 
 fn goal(row: &tasks::TaskRecord) -> ProjectionGoal {
@@ -54,7 +54,7 @@ fn goal(row: &tasks::TaskRecord) -> ProjectionGoal {
     }
 }
 
-pub(crate) fn save(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, out: &mut Queue<Request>) {
+pub(crate) fn save(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, out: &mut Queue<Output>) {
     save_in(core, limits, row, row.number, out);
     let mut requester = row.requester;
     // Every enclosing tracked subtree receives the task, within its admitted depth.
@@ -71,7 +71,7 @@ pub(crate) fn save(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, ou
     }
 }
 
-fn save_in(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, number: u64, out: &mut Queue<Request>) {
+fn save_in(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, number: u64, out: &mut Queue<Output>) {
     assert!(phase_within(&row.phase, limits), "task phase fits its projection");
     let fresh = number == row.number && row.tracked.is_some() && !core.projections.contains_key(&number);
     if fresh {
@@ -113,7 +113,7 @@ fn save_in(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, number: u6
     }
 }
 
-fn save_plan_task(state: &mut Projection, row: &tasks::TaskRecord, capacity: u32, out: &mut Queue<Request>) {
+fn save_plan_task(state: &mut Projection, row: &tasks::TaskRecord, capacity: u32, out: &mut Queue<Output>) {
     let goal = state.goal.number;
     for old in &mut state.plan {
         if old.number != row.number {
@@ -152,7 +152,7 @@ pub(crate) fn history(
     limits: &Limits,
     task: u64,
     milestone: ProjectionMilestone,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let root = match core.tasks.task(task) {
         Some(row) => {
@@ -193,7 +193,7 @@ pub(crate) fn history(
     }
 }
 
-fn history_in(core: &mut Core, root: u64, milestone: ProjectionMilestone, out: &mut Queue<Request>) {
+fn history_in(core: &mut Core, root: u64, milestone: ProjectionMilestone, out: &mut Queue<Output>) {
     let Some(state) = core.projections.get_mut(&root) else { return };
     let saved = milestone.clone();
     let count = u32::try_from(state.milestones.len()).expect("milestone count fits u32");
@@ -250,7 +250,7 @@ pub(crate) fn owed(core: &Core) -> bool {
 
 /// Complete a composed root decision's projection handoffs. Repeated calls
 /// retain subsequent changes but never feed a goal twice under one commit.
-pub fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     core.start_runtime_input();
     let outstanding = core.judgements.outstanding();
     assert!(outstanding.is_none(), "connector judgements must be answered within their decision: {outstanding:?}");
@@ -295,10 +295,10 @@ pub fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
                 state.pending.clone_from(&core.connector_recipients.projections);
             }
             for milestone in &state.milestones {
-                out.push(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(milestone_key(
+                out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(milestone_key(
                     state.goal.number,
                     milestone.identity,
-                ))))));
+                )))))));
             }
             let milestones = core::mem::replace(&mut state.milestones, Box::new([]));
             if core.connector_recipients.projections.is_empty() {
@@ -313,15 +313,15 @@ pub fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
             && let Some((&last, earlier)) = core.connector_recipients.projections.split_last()
         {
             for &connector in earlier {
-                out.push(connector_ask(
-                    connector,
+                out.push(Output::Port(Out::Ask(
+                    contract::Connector(connector),
                     contract::Ask::Projections(contract::projections::Ask::Project { feed: Box::new(feed.clone()) }),
-                ));
+                )));
             }
-            out.push(connector_ask(
-                last,
+            out.push(Output::Port(Out::Ask(
+                contract::Connector(last),
                 contract::Ask::Projections(contract::projections::Ask::Project { feed: Box::new(feed) }),
-            ));
+            )));
         }
         let ended = match state.goal.phase {
             tasks::Phase::Ended(_) => true,
@@ -344,7 +344,7 @@ pub fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     out
 }
 
-pub(crate) fn settled(core: &mut Core, goal: u64, connector: u16, out: &mut Queue<Request>) {
+pub(crate) fn settled(core: &mut Core, goal: u64, connector: u16, out: &mut Queue<Output>) {
     let Some(state) = core.projections.get_mut(&goal) else { return };
     if !core.connector_recipients.projections.contains(&connector) || !state.pending.contains(&connector) {
         return;
@@ -363,28 +363,32 @@ pub(crate) fn settled(core: &mut Core, goal: u64, connector: u16, out: &mut Queu
     }
 }
 
-fn forget(core: &mut Core, goal: u64, out: &mut Queue<Request>) {
+fn forget(core: &mut Core, goal: u64, out: &mut Queue<Output>) {
     let state = core.projections.remove(&goal).expect("closing feed state retained");
     for row in &state.plan {
-        out.push(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::TaskWords {
+        out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(
+            ProjectionKey::TaskWords { goal, task: row.number },
+        ))))));
+        out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::Task {
             goal,
             task: row.number,
-        })))));
-        out.push(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::Task {
-            goal,
-            task: row.number,
-        })))));
+        }))))));
     }
     for milestone in &state.milestones {
-        out.push(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(milestone_key(
+        out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(milestone_key(
             goal,
             milestone.identity,
-        ))))));
+        )))))));
     }
-    out.push(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::GoalWords(goal))))));
-    out.push(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::Goal(goal))))));
+    out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::GoalWords(
+        goal,
+    )))))));
+    out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::Goal(goal)))))));
     for &connector in core.connector_recipients.projections.as_ref() {
-        out.push(connector_ask(connector, contract::Ask::Projections(contract::projections::Ask::Forget { goal })));
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
+            contract::Ask::Projections(contract::projections::Ask::Forget { goal }),
+        )));
     }
 }
 

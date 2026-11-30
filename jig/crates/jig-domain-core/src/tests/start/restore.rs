@@ -1,9 +1,10 @@
 //! The core owns the start's record families and child sequencing (domain/engine/restart.md).
+use crate::engine::Out;
 use crate::tests::new_core;
 use crate::{
     CoreRecord, Record, Restore, Write, accounts,
     tests::start::{
-        Action, Core, Env, Phase, Queue, Request, SweepInput, Time, Wall, config, limits, people, step_phase, tasks,
+        Action, Core, Env, Output, Phase, Queue, SweepInput, Time, Wall, config, limits, people, step_phase, tasks,
     },
 };
 
@@ -153,7 +154,7 @@ fn sweep_rows_wait_inside_the_core_for_their_decisions() {
         let Action::Commit(token) = core.start_sweep(&env, SweepInput::Next, &mut out) else {
             panic!("each expired row needs its own decision")
         };
-        let Some(Request::Write(Write::Erase(key))) = out.pop() else { panic!("expiry erase") };
+        let Some(Output::Port(Out::Write(Write::Erase(key)))) = out.pop() else { panic!("expiry erase") };
         assert_eq!(key, crate::Key::People(people::Key::SignIn(number)));
         assert!(out.is_empty());
         step_phase(core.start_resume(&env, token, &mut out), Phase::Sweep);

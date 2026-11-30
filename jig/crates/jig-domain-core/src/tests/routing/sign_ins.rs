@@ -1,4 +1,5 @@
 //! A sign-in is named only by its own reply (`domain/people/README.md`, section 3).
+use crate::engine::{Out, Peer};
 use crate::tests::{fixtures::newcomer, routing::engine_timers::timer_core, *};
 
 #[test]
@@ -18,13 +19,13 @@ fn a_sign_in_reply_names_the_sign_in_its_decision_saved() {
     let mut named = None;
     for _ in 0..out.len() {
         let request = out.pop().expect("output count");
-        if let Request::Write(Write::Save(Record::People(people::Stored::SignIn { number, .. }))) = &request {
+        if let Output::Port(Out::Write(Write::Save(Record::People(people::Stored::SignIn { number, .. })))) = &request {
             saved = Some(*number);
         }
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Reply {
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Reply {
                 reply: people::Reply::SignedIn { sign_in, .. }, ..
-            }) = *held
+            }) = held
         {
             named = Some(sign_in);
         }
@@ -51,13 +52,14 @@ fn a_sign_in_cap_reaches_peoples_save_and_reply() {
     let mut answered = None;
     for _ in 0..out.len() {
         let request = out.pop().expect("output count");
-        if let Request::Write(Write::Save(Record::People(people::Stored::SignIn { expires, .. }))) = &request {
+        if let Output::Port(Out::Write(Write::Save(Record::People(people::Stored::SignIn { expires, .. })))) = &request
+        {
             saved = Some(*expires);
         }
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Reply {
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Reply {
                 reply: people::Reply::SignedIn { expires, .. }, ..
-            }) = *held
+            }) = held
         {
             answered = Some(expires);
         }
@@ -106,10 +108,10 @@ fn a_replayed_live_sign_in_names_the_same_sign_in() {
     );
     let mut replayed = None;
     for _ in 0..out.len() {
-        if let Request::Held(held) = out.pop().expect("output count")
-            && let Held::Party(crate::engine::party::Out::Reply {
+        if let Output::Port(Out::Held(held)) = out.pop().expect("output count")
+            && let Peer::Party(crate::engine::party::Out::Reply {
                 reply: people::Reply::SignedIn { sign_in, .. }, ..
-            }) = *held
+            }) = held
         {
             replayed = Some(sign_in);
         }
@@ -138,11 +140,11 @@ fn the_held_sign_in_reaches_people_untouched() {
     let mut answer = None;
     for _ in 0..out.len() {
         let request = out.pop().expect("output count");
-        if let Request::Write(Write::Save(Record::People(people::Stored::SignIn { .. }))) = &request {
+        if let Output::Port(Out::Write(Write::Save(Record::People(people::Stored::SignIn { .. })))) = &request {
             panic!("reuse writes no sign-in");
         }
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = *held
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Reply { reply, .. }) = held
         {
             answer = Some(reply);
         }

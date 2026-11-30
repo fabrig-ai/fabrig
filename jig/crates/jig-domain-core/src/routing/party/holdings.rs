@@ -3,9 +3,9 @@
 //! (`domain/people/acts.md`, section 1). Controls and decisions are separate
 //! families so each route file stays under 1,500 lines.
 
-use crate::vocabulary::connector_ask;
+use crate::engine::Out;
 use crate::{
-    Core, Event, HoldingsRefusal, Limits, PersonTaskRoute, Record, Request, Write,
+    Core, Event, HoldingsRefusal, Limits, Output, PersonTaskRoute, Record, Write,
     routing::{
         Creation, CreationKind, Work,
         party::dispatch::{Party, Routed},
@@ -26,7 +26,7 @@ pub(crate) fn route_holdings(
     connector: u16,
     holdings: Option<Box<[tasks::Holding]>>,
     refused: Option<HoldingsRefusal>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut routed = Routed::new(work);
     created_holdings(core, env, &mut routed, request, connector, holdings, refused);
     routed.finish(work)
@@ -354,7 +354,7 @@ pub(crate) fn roles_route(
         match applied.pop().expect("role application output count") {
             people::Request::Save { record } => {
                 crate::routing::view::routes::touch_people_row(core, &record);
-                routed.out.push(Request::Write(Write::Save(Record::People(record))));
+                routed.out.push(Output::Port(Out::Write(Write::Save(Record::People(record)))));
             }
             people::Request::ReadingLost { project, parties } => {
                 routed.work.push(Work::Event(Event::Tasks(tasks::Event::ReadingLost { project, parties })));
@@ -461,10 +461,10 @@ pub(crate) fn adopt_request(
 
     match core.role_allowed(person, project, env.limits.tasks.tree_tasks) {
         Ok(()) => {
-            routed.out.push(connector_ask(
-                adoption.resource.connector,
+            routed.out.push(Output::Port(Out::Ask(
+                contract::Connector(adoption.resource.connector),
                 contract::Ask::Lifecycle(contract::lifecycle::Ask::Adopt { request, project, adoption }),
-            ));
+            )));
         }
         Err(why) => {
             routed.work.push(Work::Event(Event::People(people::Event::Decided {
@@ -489,11 +489,11 @@ pub(crate) fn change_policy_request(
         Ok((snapshot, resize)) => {
             core.touch_project_parties(project);
             let name = core.names.get(&project).expect("project policy has a name").clone();
-            routed.out.push(Request::Write(Write::Save(Record::People(people::Stored::Policy {
+            routed.out.push(Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Policy {
                 project,
                 name,
                 value: snapshot,
-            }))));
+            })))));
             if let Some(budget) = resize.period {
                 routed.work.push(Work::Event(Event::Tasks(tasks::Event::ResizePeriod {
                     reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
@@ -537,7 +537,7 @@ fn creation_executor(kind: &CreationKind, at: usize, requested: tasks::Executor)
 
 fn creation_holdings(
     core: &Core,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     request: Token,
     root: u64,
     (new, executor): (&tasks::New, tasks::Executor),
@@ -550,8 +550,8 @@ fn creation_holdings(
                 named.push(symbol.symbol).expect("at most the member symbols");
             }
         }
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::Holdings {
                 request,
                 project: new.project,
@@ -562,6 +562,6 @@ fn creation_holdings(
                 tracked: new.tracked.is_some(),
                 symbols: named.into_boxed(),
             }),
-        ));
+        )));
     }
 }

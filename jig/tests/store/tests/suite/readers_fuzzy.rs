@@ -8,7 +8,6 @@ use jig_domain_core::{
 use jig_domain_tasks as tasks;
 use jig_protocol_store::{Restore, Row, Write, keys, restore::Item};
 use jig_store_world::{World, root};
-use jig_test_domain::test_support as domain_test;
 use skein_lib::{Queue, Rng};
 use skein_lib::{Token, Wall};
 use skein_world::{
@@ -261,7 +260,7 @@ fn joined_answer(
 ) -> reads::Answer {
     let env = stand.env().with(stand.env().limits.core);
     let sign_in = stand.sign_in.expect("signed in");
-    domain_test::core_mut(&mut stand.domain).reclaim();
+    stand.domain.reclaim();
     let mut output = Queue::uncapped();
     engine::step(
         stand.domain.engine_mut(),

@@ -1,5 +1,6 @@
 //! Timer passes use deletion's one walk (protocol/store/retention.md, 4–6).
-use super::{Core, Env, Erasing, Key, Limits, Mode, Phase, Queue, Request, Walk, Write, people, reads, tasks};
+use super::{Core, Env, Erasing, Key, Limits, Mode, Output, Phase, Queue, Walk, Write, people, reads, tasks};
+use crate::engine::Out;
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, Wall};
 use tasks::{RetentionRow, RetentionStage as Stage};
@@ -41,13 +42,13 @@ fn following(stage: Stage) -> Option<Stage> {
     }
 }
 
-pub(super) fn next(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, mut walk: Walk) {
+pub(super) fn next(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, mut walk: Walk) {
     if let Some(row) = walk.retention.rows.pop() {
         if row.stage == Stage::Turns {
             if core.tasks.stub(row.number).is_some() {
                 defer(out, row, env.wall);
             } else {
-                out.push(Request::Write(Write::DropTranscript { task: row.number }));
+                out.push(Output::Port(Out::Write(Write::DropTranscript { task: row.number })));
                 move_row(out, row, Some(Stage::Record));
             }
             // One task per decision, with the next read behind this commit.
@@ -81,7 +82,7 @@ pub(super) fn next(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>,
         walk.retention.stage = stage;
     }
 }
-fn keys(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, walk: Walk, keys: Box<[Key]>) {
+fn keys(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, walk: Walk, keys: Box<[Key]>) {
     core.erasures.walk = Some(walk);
     super::ask(core, env, out, reads::Scope::ErasureKeys { keys }, None, 1);
 }
@@ -90,7 +91,7 @@ fn keys(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, walk: Walk
 pub(super) fn loaded(
     core: &mut Core,
     env: &Env<Limits>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     mut walk: Walk,
     rows: Box<[reads::Row]>,
     range: reads::Range,
@@ -127,7 +128,7 @@ pub(super) fn loaded(
             reads::erase_load(core, reads::Range { after, ..range }, out);
         } else {
             for key in keys.into_boxed() {
-                out.push(Request::Write(Write::Erase(key)));
+                out.push(Output::Port(Out::Write(Write::Erase(key))));
             }
             move_row(out, row, None);
             next(core, env, out, walk);
@@ -164,7 +165,7 @@ pub(super) fn loaded(
             Some(crate::Record::Tasks(tasks::Stored::Summary(summary))) => {
                 if row.stage == Stage::Summary {
                     super::erase_ended_indexes(core, &summary, out);
-                    out.push(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Summary(row.number)))));
+                    out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::Summary(row.number))))));
                     move_row(out, row, None);
                     next(core, env, out, walk);
                 } else {
@@ -238,10 +239,10 @@ pub(super) fn loaded(
         Pending::Proposal { row, proposal } => {
             let at = match value {
                 Some(crate::Record::Core(crate::CoreRecord::ProposalDecision(decision))) => {
-                    out.push(Request::Write(Write::Erase(Key::Core(crate::CoreKey::ProposalDecision {
+                    out.push(Output::Port(Out::Write(Write::Erase(Key::Core(crate::CoreKey::ProposalDecision {
                         proposer: decision.proposer,
                         proposal: decision.proposal,
-                    }))));
+                    })))));
                     decision.at
                 }
                 None => row.since,
@@ -259,8 +260,8 @@ pub(super) fn loaded(
                 task: proposal.first(),
                 object: tasks::UpdateObject::Proposal { proposal: tasks::Newest::of(row.number) },
             };
-            out.push(Request::Write(Write::Erase(Key::Tasks(update.key()))));
-            out.push(Request::Write(Write::Erase(Key::Tasks(tasks::Key::DecidedProposal(row.number)))));
+            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(update.key())))));
+            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::DecidedProposal(row.number))))));
             move_row(out, row, None);
             next(core, env, out, walk);
         }
@@ -282,7 +283,7 @@ fn owner(record: &tasks::TaskRecord, party: u64) -> reads::forget::Owner {
 fn erase_record(
     core: &mut Core,
     env: &Env<Limits>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     mut walk: Walk,
     row: RetentionRow,
     record: &tasks::TaskRecord,
@@ -299,19 +300,19 @@ fn erase_record(
     });
     super::own_rows(core, env, out, walk, None);
 }
-fn defer(out: &mut Queue<Request>, row: RetentionRow, now: Wall) {
+fn defer(out: &mut Queue<Output>, row: RetentionRow, now: Wall) {
     move_row(out, row, None);
-    out.push(Request::Write(Write::Save(crate::Record::Tasks(tasks::Stored::Retention(RetentionRow {
+    out.push(Output::Port(Out::Write(Write::Save(crate::Record::Tasks(tasks::Stored::Retention(RetentionRow {
         since: now,
         ..row
-    })))));
+    }))))));
 }
-pub(super) fn move_row(out: &mut Queue<Request>, row: RetentionRow, next: Option<Stage>) {
-    out.push(Request::Write(Write::Erase(Key::Tasks(row.key()))));
+pub(super) fn move_row(out: &mut Queue<Output>, row: RetentionRow, next: Option<Stage>) {
+    out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(row.key())))));
     if let Some(stage) = next {
-        out.push(Request::Write(Write::Save(crate::Record::Tasks(tasks::Stored::Retention(RetentionRow {
+        out.push(Output::Port(Out::Write(Write::Save(crate::Record::Tasks(tasks::Stored::Retention(RetentionRow {
             stage,
             ..row
-        })))));
+        }))))));
     }
 }

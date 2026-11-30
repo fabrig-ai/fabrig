@@ -10,9 +10,9 @@
 //! | Delivered | child clears its in-flight mark | next current held delivery if changed |
 //! | Unwatch | child closes after outstanding terminals | held watch ending |
 
-use crate::vocabulary::connector_ask;
+use crate::engine::{Out, Peer};
 use crate::{
-    Core, Held, Limits, Now, Request, WatchBinding, WatchRefusal, WatchedSubject,
+    Core, Limits, Output, WatchBinding, WatchRefusal, WatchedSubject,
     documents::{self, Missing, Subject, SubjectShape, Watched, Window},
 };
 use alloc::boxed::Box;
@@ -109,7 +109,7 @@ fn closed_subject(core: &Core, party: u64, subject: &Subject) -> bool {
     not(test),
     expect(dead_code, reason = "the deletion driver calls this integration point when beginning deletion")
 )]
-pub(crate) fn close_views(core: &mut Core, env: &Env<Limits>, project: u32) -> Queue<Request> {
+pub(crate) fn close_views(core: &mut Core, env: &Env<Limits>, project: u32) -> Queue<Output> {
     let mut subjects = List::with_capacity(core.view_names.len());
     for (name, watched) in &core.view_names {
         if watched.watchers == 0 {
@@ -129,7 +129,7 @@ pub(crate) fn close_views(core: &mut Core, env: &Env<Limits>, project: u32) -> Q
     out
 }
 
-pub(crate) fn route_view(core: &mut Core, env: &Env<Limits>, event: views::Event) -> Queue<Request> {
+pub(crate) fn route_view(core: &mut Core, env: &Env<Limits>, event: views::Event) -> Queue<Output> {
     if let views::Event::EndWatch { watcher, .. } = &event {
         withdraw_terminal(core, *watcher);
     }
@@ -141,7 +141,7 @@ pub(crate) use super::marks::{touch_number, touch_people_row, touch_task};
 
 // Construct and move each document into the decision that asked for it.
 #[expect(clippy::too_many_lines, reason = "watch construction and delivery share one bounded scratch")]
-pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<views::Request>) -> Queue<Request> {
+pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<views::Request>) -> Queue<Output> {
     let mut ready = Queue::uncapped();
     let mut documents = Map::with_capacity(env.limits.views.watchers);
     let mut out = Queue::uncapped();
@@ -151,10 +151,10 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 if let Some((connector, subject, scope, party, window)) = application_subject(core, watcher)
                     && !watch_closed(core, watcher)
                 {
-                    out.push(connector_ask(
-                        connector,
+                    out.push(Output::Port(Out::Ask(
+                        contract::Connector(connector),
                         contract::Ask::Parts(contract::parts::Ask::Document { watcher, scope, subject, party, window }),
-                    ));
+                    )));
                     continue;
                 }
                 let outcome = match watch_document(core, &env.limits, watcher, env.now, env.wall) {
@@ -204,7 +204,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
             views::Request::Make { .. } => unreachable!("construction answered within the step"),
             views::Request::Deliver { watcher, .. } => match application_subject(core, watcher) {
                 Some((connector, subject, _, _, _)) => {
-                    out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::ApplicationDelivery {
+                    out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::ApplicationDelivery {
                         watcher: core.watcher(watcher).expect("bound watcher"),
                         connector,
                         subject,
@@ -212,7 +212,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 }
                 None => {
                     let document = documents.remove(&watcher).expect("delivery follows construction");
-                    out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Delivery {
+                    out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Delivery {
                         watcher: core.watcher(watcher).expect("bound watcher"),
                         document: Box::new(document),
                     }))));
@@ -227,7 +227,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 let why = match refusal {
                     views::Refusal::Busy => WatchRefusal::Busy,
                 };
-                out.push(Request::Now(Box::new(Now::Party(crate::engine::party::Out::WatchRefused {
+                out.push(Output::Port(Out::Now(Peer::Party(crate::engine::party::Out::WatchRefused {
                     watcher: external,
                     why,
                 }))));
@@ -237,7 +237,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 let subject = &core.view_names.get(binding.subject).expect("bound stream subject").subject;
                 let Subject::Run { task } = subject else { unreachable!("only runs stream text") };
                 crate::reads::withheld::live(core, binding.party, *task, &mut call, &mut writing);
-                out.push(Request::Now(Box::new(Now::Party(crate::engine::party::Out::RunText {
+                out.push(Output::Port(Out::Now(Peer::Party(crate::engine::party::Out::RunText {
                     watcher: core.watcher(watcher).expect("bound watcher"),
                     turn,
                     from,
@@ -253,7 +253,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
     out
 }
 
-fn watch_ended(core: &mut Core, watcher: Token, why: views::End) -> Request {
+fn watch_ended(core: &mut Core, watcher: Token, why: views::End) -> Output {
     use crate::engine::party;
 
     let external = core.watcher(watcher).expect("bound watcher");
@@ -264,21 +264,24 @@ fn watch_ended(core: &mut Core, watcher: Token, why: views::End) -> Request {
         None => party::Out::WatchEnded { watcher: external, why },
     };
     forget_watch(core, watcher);
-    Request::Held(Box::new(Held::Party(value)))
+    Output::Port(Out::Held(Peer::Party(value)))
 }
 
-fn refused(watcher: Token, why: WatchRefusal) -> Queue<Request> {
+fn refused(watcher: Token, why: WatchRefusal) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
+    out.push(Output::Port(Out::Now(Peer::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
     out
 }
 
-fn refused_subject(watcher: Token, subject: &Subject, why: WatchRefusal) -> Queue<Request> {
+fn refused_subject(watcher: Token, subject: &Subject, why: WatchRefusal) -> Queue<Output> {
     match subject.shape() {
         SubjectShape::Application { connector, subject, .. } => {
             let mut out = Queue::uncapped();
-            out.push(connector_ask(connector, contract::Ask::Parts(contract::parts::Ask::DropDocument { subject })));
-            out.push(Request::Now(Box::new(Now::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
+            out.push(Output::Port(Out::Ask(
+                contract::Connector(connector),
+                contract::Ask::Parts(contract::parts::Ask::DropDocument { subject }),
+            )));
+            out.push(Output::Port(Out::Now(Peer::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
             out
         }
         SubjectShape::Run(_) | SubjectShape::Retained(_) | SubjectShape::Chips | SubjectShape::Other => {
@@ -294,7 +297,7 @@ pub(crate) fn open(
     sign_in: u64,
     subject: Watched,
     window: Window,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let follow = match &subject {
         Watched::Run { task } => Some(views::Follow { run: Token::new(*task), turn: None, offset: 0 }),
         Watched::Frame
@@ -320,7 +323,7 @@ pub(crate) fn open_run(
     task: u64,
     turn: Option<views::TurnName>,
     offset: u32,
-) -> Queue<Request> {
+) -> Queue<Output> {
     open_follow(
         core,
         env,
@@ -341,7 +344,7 @@ fn open_follow(
     subject: Watched,
     window: Window,
     follow: Option<views::Follow>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Some(party) = core.people.person(sign_in, env.now, env.wall) else {
         return match subject {
             Watched::Application { scope, connector, subject } => {
@@ -497,7 +500,7 @@ fn application_subject(
 }
 
 /// Marks are gathered until all of the decision's connector handoffs finish.
-pub(crate) fn marked(core: &mut Core, connector: u16, subjects: List<Token>) -> Queue<Request> {
+pub(crate) fn marked(core: &mut Core, connector: u16, subjects: List<Token>) -> Queue<Output> {
     for (_, flight) in &core.flights {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let subject = &core.view_names.get(binding.subject).expect("bound application subject").subject;
@@ -609,7 +612,7 @@ pub(crate) fn run_text(
     written: Written,
     text: Box<[u8]>,
     call: Option<views::Call>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Written { run, turn, offset } = written;
     let mut out = Queue::uncapped();
     append_stream(super::marks::end_invalid(core, env), &mut out);
@@ -642,7 +645,7 @@ pub(crate) fn run_input(
     id: Box<[u8]>,
     tool: Box<[u8]>,
     input: Box<[u8]>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Written { run, turn, offset } = written;
     let mut out = Queue::uncapped();
     append_stream(super::marks::end_invalid(core, env), &mut out);
@@ -674,7 +677,7 @@ pub(crate) fn run_call(
     run: Token,
     attempt: Token,
     call: views::Call,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let live = match core.proofs.get(&run.raw()) {
         Some(proof) => proof.attempt == attempt.raw() && proof.terminal.is_none(),
         None => false,
@@ -691,7 +694,7 @@ pub(crate) fn run_call(
     out
 }
 
-fn changed_run(core: &mut Core, env: &Env<Limits>, run: Token, out: &mut Queue<Request>) {
+fn changed_run(core: &mut Core, env: &Env<Limits>, run: Token, out: &mut Queue<Output>) {
     let mut named = None;
     for (_, flight) in &core.flights {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
@@ -715,13 +718,13 @@ fn changed_run(core: &mut Core, env: &Env<Limits>, run: Token, out: &mut Queue<R
     }
 }
 
-pub(crate) fn stream_delivered(core: &mut Core, env: &Env<Limits>, watcher: Token) -> Queue<Request> {
+pub(crate) fn stream_delivered(core: &mut Core, env: &Env<Limits>, watcher: Token) -> Queue<Output> {
     let mut out = Queue::uncapped();
     append_stream(super::marks::end_invalid(core, env), &mut out);
     append_stream(route_view(core, env, views::Event::StreamDelivered { watcher }), &mut out);
     out
 }
-fn append_stream(requests: Queue<Request>, out: &mut Queue<Request>) {
+fn append_stream(requests: Queue<Output>, out: &mut Queue<Output>) {
     let mut requests = requests;
     for _ in 0..requests.len() {
         let request = requests.pop().expect("stream output count");
@@ -747,7 +750,7 @@ pub(crate) fn retained_made(
     env: &Env<Limits>,
     watcher: Token,
     document: Result<documents::Document, views::End>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut child = Queue::uncapped();
     let outcome = match &document {
         Ok(_) => views::Made::Ready,
@@ -767,7 +770,7 @@ pub(crate) fn retained_made(
         match child.pop().expect("made output count") {
             views::Request::Deliver { .. } => {
                 let document = document.expect("ready retained document");
-                out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Delivery {
+                out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Delivery {
                     watcher: core.watcher(watcher).expect("bound watcher"),
                     document: Box::new(document),
                 }))));
@@ -776,7 +779,7 @@ pub(crate) fn retained_made(
             views::Request::Ended { end, .. } => {
                 let external = core.watcher(watcher).expect("bound watcher");
                 forget_watch(core, watcher);
-                out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::WatchEnded {
+                out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::WatchEnded {
                     watcher: external,
                     why: end,
                 }))));
@@ -796,7 +799,7 @@ pub(crate) fn parts_made(
     env: &Env<Limits>,
     watcher: Token,
     document: Result<documents::Document, views::End>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let outcome = match &document {
         Ok(_) => views::Made::Ready,
         Err(why) => views::Made::Gone { why: *why },
@@ -808,7 +811,7 @@ pub(crate) fn parts_made(
     let mut document = document.ok();
     while let Some(request) = child.pop() {
         if let views::Request::Deliver { watcher } = request {
-            out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Delivery {
+            out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Delivery {
                 watcher: core.watcher(watcher).expect("bound parts watcher"),
                 document: Box::new(document.take().expect("ready parts document")),
             }))));

@@ -1,6 +1,6 @@
 //! Application-owned settings (jig/docs/design/domain/engine/settings-application.md, 1).
 
-use crate::vocabulary::connector_ask;
+use crate::engine::Out;
 use jig_domain_contract as contract;
 pub use jig_domain_core_vocabulary::settings::application::*;
 
@@ -8,7 +8,7 @@ use alloc::boxed::Box;
 
 use super::{Change, Current, Failure, Fault, Setting};
 use crate::{
-    Core, Event, Limits, Request,
+    Core, Event, Limits, Output,
     effects::connector,
     routing::{Work, party::dispatch::Routed},
 };
@@ -221,15 +221,15 @@ pub(crate) fn start(
             .insert(Some(Group { connector, positions: positions.into_boxed(), judged: None }))
             .expect("one group per connector")
             .token();
-        routed.out.push(connector_ask(
-            connector,
+        routed.out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::Judge {
                 owner,
                 revision: u64::from(number),
                 proposal: proposal_number(core, proposal),
                 items: items.into_boxed(),
             }),
-        ));
+        )));
     }
     core.settings_judging.decision = Some(Decision { request, person, change, room, proposal });
 }
@@ -246,7 +246,7 @@ pub(crate) fn judged(
     work: &mut Queue<Work>,
     owner: Token,
     answers: Box<[connector::Judged]>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let group = core
         .settings_judging
         .groups
@@ -419,7 +419,7 @@ fn setting_of(item: &Item) -> Setting {
 /// Values leave with `KeepSettings`; only metadata and sized edits enter jig's records.
 pub(crate) fn keep(
     core: &mut Core,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     kept: Box<[Kept]>,
     revision: u32,
     proposal: Option<u64>,
@@ -452,14 +452,14 @@ pub(crate) fn keep(
                 items.push(accepted.item.clone()).expect("accepted group");
             }
         }
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::Keep {
                 revision: u64::from(revision),
                 proposal,
                 items: items.into_boxed(),
             }),
-        ));
+        )));
     }
     for accepted in kept {
         let setting = setting_of(&accepted.item);
@@ -489,9 +489,9 @@ pub(crate) fn keep(
                 .insert(setting, accepted.state.clone())
                 .expect("checked application settings count"),
         );
-        out.push(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
+        out.push(Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
             super::Record::Application { setting, state: accepted.state },
-        )))));
+        ))))));
     }
     records.into_boxed()
 }
@@ -504,7 +504,7 @@ fn proposal_number(core: &Core, proposal: Option<(people::Proposer, u32)>) -> Op
 }
 
 /// Values cross to their connectors only when the tasks child keeps the proposal.
-pub(crate) fn keep_proposal(core: &Core, set: &mut super::Proposal, proposal: u64, out: &mut Queue<Request>) {
+pub(crate) fn keep_proposal(core: &Core, set: &mut super::Proposal, proposal: u64, out: &mut Queue<Output>) {
     let bound = u32::try_from(set.items.len()).expect("bounded proposal items");
     let mut connectors = Map::with_capacity(bound);
     let mut applications = List::with_capacity(bound);
@@ -537,23 +537,26 @@ pub(crate) fn keep_proposal(core: &Core, set: &mut super::Proposal, proposal: u6
                 items.push(item).expect("connector proposal items");
             }
         }
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::KeepProposal { proposal, items: items.into_boxed() }),
-        ));
+        )));
     }
     set.items = jig.into_boxed();
     set.applications = applications.into_boxed();
 }
 
-pub(crate) fn drop_proposal(core: &Core, items: &[Recorded], proposal: u64, out: &mut Queue<Request>) {
+pub(crate) fn drop_proposal(core: &Core, items: &[Recorded], proposal: u64, out: &mut Queue<Output>) {
     let mut connectors = Map::with_capacity(u32::try_from(items.len()).expect("bounded proposal items"));
     for item in items {
         let connector = kind_of(&core.kinds, item.kind).expect("kept proposal kind").connector;
         connectors.insert(connector, ()).expect("one connector per item");
     }
     for (&connector, ()) in &connectors {
-        out.push(connector_ask(connector, contract::Ask::Settings(contract::settings::Ask::DropProposal { proposal })));
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
+            contract::Ask::Settings(contract::settings::Ask::DropProposal { proposal }),
+        )));
     }
 }
 
@@ -917,22 +920,22 @@ pub(crate) fn defaults_changed(core: &Core) -> bool {
         Starting::Saved => false,
     }
 }
-pub(crate) fn save_start(core: &mut Core, revision: Option<u32>, out: &mut Queue<Request>) -> Box<[RevisionRecorded]> {
+pub(crate) fn save_start(core: &mut Core, revision: Option<u32>, out: &mut Queue<Output>) -> Box<[RevisionRecorded]> {
     match core::mem::replace(&mut core.settings_restore.applications, Starting::Saved) {
         Starting::Prepared { connectors, edits, writes } => {
             for write in writes {
-                out.push(Request::Write(write));
+                out.push(Output::Port(Out::Write(write)));
             }
             for connector in connectors {
-                out.push(connector_ask(
-                    connector,
+                out.push(Output::Port(Out::Ask(
+                    contract::Connector(connector),
                     contract::Ask::Settings(contract::settings::Ask::SaveDefaults {
                         revision: match revision {
                             Some(number) => Some(u64::from(number)),
                             None => None,
                         },
                     }),
-                ));
+                )));
             }
             let mut records = List::with_capacity(u32::try_from(edits.len()).expect("bounded release items"));
             for item in edits {
@@ -963,7 +966,7 @@ pub(crate) fn changed(current: &Current, setting: Setting) -> bool {
     }
 }
 
-pub(crate) fn drop_project(core: &mut Core, project: u32, out: &mut Queue<Request>) {
+pub(crate) fn drop_project(core: &mut Core, project: u32, out: &mut Queue<Output>) {
     let mut erased = List::with_capacity(core.current.applications.len());
     for (&setting, _) in &core.current.applications {
         let Some(Name { scope, .. }) = named(setting) else { continue };
@@ -973,8 +976,8 @@ pub(crate) fn drop_project(core: &mut Core, project: u32, out: &mut Queue<Reques
     }
     for setting in erased.into_boxed() {
         drop(core.current.applications.remove(&setting));
-        out.push(Request::Write(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(super::Key::Changed(
-            setting,
+        out.push(Output::Port(Out::Write(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(
+            super::Key::Changed(setting),
         ))))));
     }
 }

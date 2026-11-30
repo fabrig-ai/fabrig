@@ -1,5 +1,6 @@
 //! Small core steps with public bounds enabled (jig/docs/design/domain/people/public-reading.md, 6).
 use super::*;
+use crate::engine::Out;
 use crate::tests::new_core;
 use jig_domain_contract as contract;
 
@@ -290,10 +291,10 @@ pub(super) fn finish_changes(core: &mut Core, limits: &Limits) {
             return;
         }
         for _ in 0..out.len() {
-            if let Some(Request::Ask {
-                connector,
-                ask: crate::Ask::Connector(contract::Ask::Projections(contract::projections::Ask::Project { feed })),
-            }) = out.pop()
+            if let Some(Output::Port(Out::Ask(
+                contract::Connector(connector),
+                contract::Ask::Projections(contract::projections::Ask::Project { feed }),
+            ))) = out.pop()
                 && feed.closing
             {
                 let _settled = crate::tests::connector_step(

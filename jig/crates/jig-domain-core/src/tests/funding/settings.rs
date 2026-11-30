@@ -1,5 +1,6 @@
 //! First-start project funding after deployment settings change
 //! (jig/docs/design/domain/engine/settings.md, 2; jig/docs/design/domain/people/acts.md, 2).
+use crate::engine::{Out, Peer};
 use crate::tests::new_core;
 use crate::{settings as s, tests::*};
 
@@ -77,9 +78,8 @@ fn fund(core: &mut Core, limits: &Limits, key: u8, change: people::PolicyChange)
     );
     let mut outcome = None;
     for request in &out {
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(reply), .. }) =
-                held.as_ref()
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(reply), .. }) = held
         {
             assert!(outcome.is_none(), "one funding answer");
             outcome = Some(reply);

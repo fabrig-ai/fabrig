@@ -5,6 +5,7 @@
     clippy::disallowed_macros,
     reason = "unit fixtures are ordinary Rust under programming-model.md, 10.2"
 )]
+use crate::engine::{Out, Peer};
 use crate::tests::runs::run_choice::{account, granted, host, inventory, login};
 use crate::tests::*;
 use jig_domain_link::{LoginState, SourceName};
@@ -573,8 +574,10 @@ fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
         assert_eq!(before != after, due, "{name}: only expiry moves the offer");
         let mut deliveries = finish_decision(&mut core, &env);
         if due {
-            let Some(Request::Held(held)) = deliveries.pop() else { panic!("{name}: a due firing delivers me") };
-            let Held::Party(crate::engine::party::Out::Delivery { watcher, document }) = *held else {
+            let Some(Output::Port(Out::Held(held))) = deliveries.pop() else {
+                panic!("{name}: a due firing delivers me")
+            };
+            let Peer::Party(crate::engine::party::Out::Delivery { watcher, document }) = held else {
                 panic!("{name}: a Frame delivery")
             };
             assert_eq!(watcher, WATCHER, "{name}");

@@ -1,6 +1,7 @@
 //! Whole project policies in settings decisions (jig/docs/design/domain/engine/settings.md, 2, jig/docs/design/domain/engine/settings-proposals.md, 1).
+use crate::engine::Out;
 use crate::routing::{Work, party::dispatch::Routed};
-use crate::{Core, Event, Limits, Request, settings as s};
+use crate::{Core, Event, Limits, Output, settings as s};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, ReplyTo};
@@ -98,11 +99,11 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
         core.commit_policy(project, value.policy.clone(), value.permissions.clone(), value.templates.clone());
         core.touch_project_parties(project);
         let name = core.names.get(&project).expect("live project name").clone();
-        routed.out.push(Request::Write(crate::Write::Save(crate::Record::People(people::Stored::Policy {
+        routed.out.push(Output::Port(Out::Write(crate::Write::Save(crate::Record::People(people::Stored::Policy {
             project,
             name,
             value: snapshot,
-        }))));
+        })))));
         let period = core.period(project);
         let period_before = core.period_budget(project);
         if let Some(budget) = resize.period

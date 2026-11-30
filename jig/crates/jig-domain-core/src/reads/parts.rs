@@ -2,8 +2,8 @@
 //! A read's Pending owns its page; a watch also waits there, keeping the views child Making.
 
 use super::{Answer, Destination, EndedGroup, Pending, Range, Scope, TaskPage, Why};
-use crate::vocabulary::connector_ask;
-use crate::{Core, Limits, MadePart, PartAsk, PartFailure, PartsAsk, Request, RowPart, documents};
+use crate::engine::Out;
+use crate::{Core, Limits, MadePart, Output, PartAsk, PartFailure, PartsAsk, RowPart, documents};
 use alloc::{boxed::Box, vec::IntoIter};
 use jig_domain_contract as contract;
 use skein_lib::{Env, List, Map, Queue, Token};
@@ -98,7 +98,7 @@ fn slots(kinds: u32, value: RowPart) -> List<RowPart> {
     parts
 }
 
-fn emit(core: &Core, name: Token) -> Queue<Request> {
+fn emit(core: &Core, name: Token) -> Queue<Output> {
     let pending = core.loads.read(name).expect("making answer");
     let page = pending.tasks.as_ref().expect("making page");
     let making = pending.parts.as_ref().expect("making parts");
@@ -121,20 +121,20 @@ fn emit(core: &Core, name: Token) -> Queue<Request> {
         for row in page.live.iter().chain(ended.iter()) {
             rows.push(row.clone()).expect("answer rows");
         }
-        out.push(connector_ask(
-            *connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(*connector),
             contract::Ask::Parts(contract::parts::Ask::Lines(PartsAsk {
                 token: name,
                 party: pending.party,
                 kinds,
                 rows,
             })),
-        ));
+        )));
     }
     out
 }
 
-pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, mut page: Box<TaskPage>) -> Queue<Request> {
+pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, mut page: Box<TaskPage>) -> Queue<Output> {
     let Scope::Tasks { query } = &core.loads.read(name).expect("task read").range.scope else {
         unreachable!("task query")
     };
@@ -156,7 +156,7 @@ pub(super) fn read(
     query: documents::TaskQuery,
     mut page: Box<TaskPage>,
     continuing: bool,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let making = prepare(core, &query.parts, &mut page);
     if making.waiting.is_empty() {
         return super::answer(destination, Answer::Tasks(page));
@@ -189,7 +189,7 @@ fn range(env: &Env<Limits>, party: u64, query: documents::TaskQuery) -> Range {
     }
 }
 
-pub(crate) fn watch(core: &mut Core, env: &Env<Limits>, watcher: Token, lines: documents::Lines) -> Queue<Request> {
+pub(crate) fn watch(core: &mut Core, env: &Env<Limits>, watcher: Token, lines: documents::Lines) -> Queue<Output> {
     let documents::Lines { query, lines, next, ended_mark } = lines;
     let mut page = Box::new(TaskPage { live: lines, live_next: None, ended: EndedGroup::None, ended_mark });
     let mut making = prepare(core, &query.parts, &mut page);
@@ -230,7 +230,7 @@ pub(crate) fn inbox(
     env: &Env<Limits>,
     watcher: Token,
     mut document: documents::Inbox,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let binding = core.watch_binding(watcher).expect("making inbox watch");
     let subject = &core.view_names.get(binding.subject).expect("bound inbox subject").subject;
     let documents::Subject::Inbox { project, parts, .. } = subject else { unreachable!("inbox subject") };
@@ -279,7 +279,7 @@ fn watch_page(
     scope: Scope,
     mut page: Box<TaskPage>,
     making: Making,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let _marked = core.watch_part_marks.remove(&watcher);
     let binding = core.watch_binding_mut(watcher).expect("making watch");
     binding.parts = retry::Wait::None;
@@ -341,7 +341,7 @@ pub(crate) fn answered(
     connector: u16,
     name: Token,
     parts: List<MadePart>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Some(pending) = core.loads.read_mut(name) else { return Queue::uncapped() };
     let Some(making) = &mut pending.parts else { return Queue::uncapped() };
     let Some(slots) = making.waiting.remove(&connector) else { return Queue::uncapped() };
@@ -414,7 +414,7 @@ fn fill(rows: &mut List<documents::TaskLine>, slots: &List<Slot>, parts: &mut In
     }
 }
 
-fn finish(core: &mut Core, env: &Env<Limits>, name: Token) -> Queue<Request> {
+fn finish(core: &mut Core, env: &Env<Limits>, name: Token) -> Queue<Output> {
     let pending = core.loads.read_mut(name).expect("completed parts");
     let destination = core::mem::replace(&mut pending.destination, Destination::Done);
     let page = pending.tasks.take().expect("completed page");

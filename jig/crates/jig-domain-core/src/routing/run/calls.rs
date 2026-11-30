@@ -4,10 +4,11 @@
 
 use super::{Call, Proposing};
 use crate::engine::host::Assemble;
-use crate::host_work::HostWork;
+use crate::engine::hosts::HostWork;
+use crate::engine::{Out, Peer};
 use crate::{
-    CallHolder, CallKey, CallPart, CallRecord, Carrying, Core, CoreRecord, Event, Held, Limits, Now, Record, Request,
-    RoutedCall, ToolKind, Write,
+    CallHolder, CallKey, CallPart, CallRecord, Carrying, Core, CoreRecord, Event, Limits, Output, Record, RoutedCall,
+    ToolKind, Write,
     routing::{NoteRoute, Work, run::delegation::propose_batch},
 };
 use alloc::boxed::Box;
@@ -28,33 +29,28 @@ fn connector_topic(kind: tasks::SubscriptionKind) -> Option<(u16, u64)> {
     }
 }
 
-pub(crate) fn call_decision(core: &mut Core, out: &mut Queue<Request>, to: ReplyTo, key: CallKey, part: CallPart) {
+pub(crate) fn call_decision(core: &mut Core, out: &mut Queue<Output>, to: ReplyTo, key: CallKey, part: CallPart) {
     if !core.decide_pending_call(key, part.clone()) {
         return;
     }
-    out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Call(CallRecord {
+    out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Call(CallRecord {
         key,
         part: part.clone(),
         settled: core.call_settled.get(&key).cloned(),
-    })))));
-    out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part }))));
+    }))))));
+    out.push(Output::Port(Out::Held(Peer::Hosting(Assemble::Answer { to, key, part }))));
 }
 
-pub(crate) fn admit_named_call(
-    core: &mut Core,
-    out: &mut Queue<Request>,
-    to: ReplyTo,
-    key: CallKey,
-) -> Option<ReplyTo> {
+pub(crate) fn admit_named_call(core: &mut Core, out: &mut Queue<Output>, to: ReplyTo, key: CallKey) -> Option<ReplyTo> {
     if !core.current_proof(key.task, key.attempt) {
         return None;
     }
     if let Some(part) = core.call_parts.get(&key) {
-        out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part: part.clone() }))));
+        out.push(Output::Port(Out::Held(Peer::Hosting(Assemble::Answer { to, key, part: part.clone() }))));
         return None;
     }
     if !core.reserve_call(key, CallHolder::Routed) {
-        out.push(Request::Now(Box::new(Now::Host(HostWork::CallBusy { to }))));
+        out.push(Output::Host(HostWork::CallBusy { to }));
         return None;
     }
     Some(to)
@@ -66,7 +62,7 @@ pub(crate) fn escalation_refused(
     key: CallKey,
     task: u64,
     why: tasks::Refusal,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     call_decision(
         core,
@@ -84,7 +80,7 @@ pub(crate) fn escalation_refused(
     out
 }
 
-pub(crate) fn proposal_refused(core: &mut Core, to: ReplyTo, key: CallKey, why: tasks::Refusal) -> Queue<Request> {
+pub(crate) fn proposal_refused(core: &mut Core, to: ReplyTo, key: CallKey, why: tasks::Refusal) -> Queue<Output> {
     let mut out = Queue::uncapped();
     call_decision(
         core,
@@ -110,7 +106,7 @@ pub(crate) fn named_proposal_accept(
     to: ReplyTo,
     key: CallKey,
     proposal: tasks::Proposal,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let token = to.into_token();
     let to = ReplyTo::new(token);
     if crate::routing::party::proposal_revisions::call(core, work, token, key, &proposal) {
@@ -284,7 +280,7 @@ pub(crate) fn named_proposal_decide(
     proposer: u64,
     proposal: u64,
     choice: ProposalDecision,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Call { to, key } = call;
     let Some(pending) = core.tasks.proposal(proposer, proposal) else {
         return proposal_refused(core, to, key, tasks::Refusal::Unknown);
@@ -345,7 +341,7 @@ pub(crate) fn named_propose(
     proposing: Proposing,
     mut action: tasks::ProposalAction,
     admitted: &mut Option<Token>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Proposing { to, key, reason, as_holder } = proposing;
     if reason.len() > skein_lib::length::usize_of(env.limits.tasks.message_bytes) {
         return proposal_refused(core, to, key, tasks::Refusal::Read);
@@ -418,7 +414,7 @@ pub(crate) fn named_escalation(
     task: u64,
     revision: u64,
     choice: EscalationDecision,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Call { to, key } = call;
     let Some(context) = core.tasks.escalation(task) else {
         return escalation_refused(core, to, key, task, tasks::Refusal::Unknown);
@@ -487,7 +483,7 @@ pub(crate) fn act(
     act: Act,
     carrying: Option<Carrying>,
     models: &[Box<[u8]>],
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut offered = true;
     for op in &act.ops {
         if !authority::offered(&act.by, op) {
@@ -529,10 +525,10 @@ pub(crate) fn act(
     decide_act(core, env, work, Call { to, key }, op, carrying)
 }
 
-fn unavailable(to: ReplyTo, key: CallKey) -> Queue<Request> {
+fn unavailable(to: ReplyTo, key: CallKey) -> Queue<Output> {
     let mut out = Queue::uncapped();
     // Like an unavailable read or effect, this answer has no call row to render durably.
-    out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
+    out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
     out
 }
 
@@ -548,7 +544,7 @@ fn decide_act(
     call: Call,
     op: Op,
     carrying: Option<Carrying>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Call { to, key } = call;
     let mut out = Queue::uncapped();
     if let Op::EditNote { place, name, change } = op {
@@ -1044,7 +1040,7 @@ fn op_tool_kind(op: &Op) -> ToolKind {
     }
 }
 
-pub(crate) fn route_named_answer(core: &mut Core, to: ReplyTo, key: CallKey, part: CallPart) -> Queue<Request> {
+pub(crate) fn route_named_answer(core: &mut Core, to: ReplyTo, key: CallKey, part: CallPart) -> Queue<Output> {
     // A translated answer can complete a reserved application call or be the
     // whole decision of a new call (for example, a refusal of its input).
     if core.pending_calls.get(&key) == Some(&CallHolder::Application) {
@@ -1057,7 +1053,7 @@ pub(crate) fn route_named_answer(core: &mut Core, to: ReplyTo, key: CallKey, par
     out
 }
 
-pub(crate) fn route_pending_answer(core: &mut Core, to: ReplyTo, key: CallKey, part: CallPart) -> Queue<Request> {
+pub(crate) fn route_pending_answer(core: &mut Core, to: ReplyTo, key: CallKey, part: CallPart) -> Queue<Output> {
     let mut out = Queue::uncapped();
     call_decision(core, &mut out, to, key, part);
     out
@@ -1077,7 +1073,7 @@ pub(crate) fn named_amend(
     work: &mut Queue<Work>,
     amend: AgentAmend,
     evidence: crate::routing::party::amendment_reads::Evidence,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let AgentAmend { token, key, target, revision, mut amendment } = amend;
     let mut out = Queue::uncapped();
     if let Some(part) = core.authorize_tool(key, ToolKind::Control) {

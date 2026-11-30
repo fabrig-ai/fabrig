@@ -9,10 +9,10 @@ use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract::{StartProblem, Up, requests};
-use jig_domain_core::Core;
 use jig_domain_core::engine::{self, Admit, Engine};
 #[cfg(any(test, feature = "test-access"))]
 use jig_domain_core::test_access;
+use jig_domain_core::{Core, Timer};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
@@ -1409,11 +1409,11 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             return;
         }
         let timer = engine::due(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
-        if !domain.settling.active() && timer == Some(jig_domain_core::Timer::Activate) {
+        if !domain.settling.active() && timer == Some(Timer::Activate) {
             fire_activation(domain, env, out);
             return;
         }
-        let advance = timer == Some(jig_domain_core::Timer::Advance) || !engine::idle(&domain.engine);
+        let advance = timer == Some(Timer::Advance) || !engine::idle(&domain.engine);
         if !(advance || timer.is_some() && domain.start_runtime()) {
             let Some(deadline) = domain.deadline(env, false) else { return };
             if deadline > env.now {
@@ -1425,7 +1425,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
         let mut fleet_empty = true;
         if advance {
             // Resume owns ready work even if a child timer is due in the fire pass.
-            let outputs = crate::engine::fire(&mut domain.engine, env, jig_domain_core::Timer::Advance);
+            let outputs = crate::engine::fire(&mut domain.engine, env, Timer::Advance);
             fleet_empty = outputs.is_empty();
             route_engine_requests(domain, env, &mut decision, outputs);
         }
@@ -1444,7 +1444,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
 fn fire_activation(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     domain.settled = None;
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    let routed = crate::engine::fire(&mut domain.engine, env, jig_domain_core::Timer::Activate);
+    let routed = crate::engine::fire(&mut domain.engine, env, Timer::Activate);
     route_engine_requests(domain, env, &mut decision, routed);
     route_into(domain, env, &mut decision);
     close(domain, env, decision, out);
@@ -1478,9 +1478,12 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
         return;
     }
     // Activation and Advance are admitted in Resume, after released outputs and forge work.
-    let timer = engine::due_deferring_activation(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
+    let timer = engine::due(&domain.engine, env.now, env.wall, timer_admit(domain, &env.limits));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    if let Some(timer) = timer {
+    if let Some(timer) = timer
+        && timer != Timer::Activate
+        && timer != Timer::Advance
+    {
         let routed = crate::engine::fire(&mut domain.engine, env, timer);
         route_engine_requests(domain, env, &mut decision, routed);
     }

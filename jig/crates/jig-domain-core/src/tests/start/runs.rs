@@ -1,10 +1,11 @@
 //! Adoption fits and opening use the same state (domain/engine/restart.md, domain/engine/fleet.md).
+use crate::engine::Out;
 use crate::tests::new_core;
 use crate::{
     CoreRecord, Event, RunProof, fleet, people,
     start::{Continuation, LiveSet},
     tests::start::{
-        Action, Core, Env, Failure, Key, Phase, Queue, Request, SweepInput, Time, Wall, config, step_phase, tasks,
+        Action, Core, Env, Failure, Key, Output, Phase, Queue, SweepInput, Time, Wall, config, step_phase, tasks,
         through_link,
     },
 };
@@ -111,7 +112,7 @@ fn restore(core: &mut Core, env: &Env<crate::Limits>, record: tasks::Stored) {
     drop(crate::step(core, env, Event::Tasks(tasks::Event::Restore { record })));
 }
 
-pub(in crate::tests) fn wires(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Request>) -> Continuation {
+pub(in crate::tests) fn wires(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) -> Continuation {
     through_link(core, env, out);
     step_phase(core.start_sweep(env, SweepInput::Finished, out), Phase::Switch);
     step_phase(core.start_done(env, Phase::Switch, out), Phase::Wires);
@@ -121,7 +122,7 @@ pub(in crate::tests) fn wires(core: &mut Core, env: &Env<crate::Limits>, out: &m
     token
 }
 
-fn open(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Request>) {
+fn open(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) {
     let mut action = Action::Step(core.start_phase().expect("start in progress"));
     for _ in 0..8_u32 {
         action = match action {
@@ -270,7 +271,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         let mut saved = List::with_capacity(writes.len());
         let mut saved_task = false;
         for _ in 0..writes.len() {
-            if let Request::Write(crate::Write::Save(row)) = writes.pop().expect("writer output count") {
+            if let Output::Port(Out::Write(crate::Write::Save(row))) = writes.pop().expect("writer output count") {
                 if let crate::Record::Tasks(tasks::Stored::Live(live)) = &row {
                     saved_task |= live.number == DUE;
                 }

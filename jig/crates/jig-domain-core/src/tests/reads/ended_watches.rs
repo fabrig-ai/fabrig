@@ -1,5 +1,6 @@
 //! Retained task facts are final deliveries, not evidence inferred from a watch end.
 use crate::engine::store as engine_store;
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 
 const WATCHER: Token = Token::new(30);
@@ -28,8 +29,8 @@ fn open_retained(core: &mut Core, limits: &Limits, subject: Watched) -> Token {
         limits,
         Event::Party(crate::engine::party::In::Watch { watcher: WATCHER, sign_in: 10, subject, window: window() }),
     );
-    let Request::Held(held) = &out[0] else { panic!("held load") };
-    let Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held.as_ref() else {
+    let Output::Port(Out::Held(held)) = &out[0] else { panic!("held load") };
+    let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
         panic!("retained load")
     };
     assert_eq!(range.scope, crate::reads::Scope::Task { task: RETAINED });
@@ -37,7 +38,7 @@ fn open_retained(core: &mut Core, limits: &Limits, subject: Watched) -> Token {
     *load
 }
 
-fn loaded(core: &mut Core, limits: &Limits, load: Token, row: tasks::TaskRecord) -> Box<[Request]> {
+fn loaded(core: &mut Core, limits: &Limits, load: Token, row: tasks::TaskRecord) -> Box<[Output]> {
     watch_store_outputs(
         core,
         limits,
@@ -51,11 +52,9 @@ fn loaded(core: &mut Core, limits: &Limits, load: Token, row: tasks::TaskRecord)
     )
 }
 
-fn final_document(out: &[Request]) -> &Document {
-    let Request::Held(held) = &out[0] else { panic!("held delivery") };
-    let Held::Party(crate::engine::party::Out::Delivery { watcher, document }) = held.as_ref() else {
-        panic!("final document")
-    };
+fn final_document(out: &[Output]) -> &Document {
+    let Output::Port(Out::Held(held)) = &out[0] else { panic!("held delivery") };
+    let Peer::Party(crate::engine::party::Out::Delivery { watcher, document }) = held else { panic!("final document") };
     assert_eq!(*watcher, WATCHER);
     assert_eq!(out.len(), 1, "no end before the delivery terminal");
     document

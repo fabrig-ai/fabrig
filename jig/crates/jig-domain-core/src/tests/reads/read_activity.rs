@@ -1,4 +1,5 @@
 //! Activity pages retain the one turn supplied beside each line.
+use crate::engine::Peer;
 use crate::engine::store as engine_store;
 use crate::tests::*;
 fn line() -> tasks::ActivityLine {
@@ -42,7 +43,7 @@ fn answer(
     let mut row = stored_row(Record::Tasks(tasks::Stored::Activity(line())), Some(owner));
     row.related = related;
     row.unjoined = unjoined;
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(core, limits, 10, crate::reads::Read::Activity { task: 1, before: None })
     else {
         panic!("activity load")
@@ -113,7 +114,7 @@ fn failure(owner: Box<tasks::TaskRecord>, why: crate::reads::TurnFailure) -> eng
     engine_store::Answer::Failed(engine_store::Failure::TurnProblem { task: 1, attempt: 1, turn: 2, owner, why })
 }
 fn turn_load(core: &mut Core, limits: &Limits) -> Token {
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(core, limits, 10, crate::reads::Read::Turn { task: 1, attempt: 1, turn: 2 })
     else {
         panic!("turn load")
@@ -211,7 +212,7 @@ fn earlier_beside_a_line_reads_as_a_cursor_there_does() {
     for (query, answer) in queries.into_iter().zip(&mut answers) {
         let (mut core, limits) = watch_core();
         let owner = core.tasks.task(task).unwrap().clone();
-        let Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) =
+        let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) =
             read_start(&mut core, &limits, 10, query)
         else {
             panic!("activity load")
@@ -240,7 +241,7 @@ fn later_beside_a_line_loads_the_forward_range() {
     let (mut core, limits) = watch_core();
     let task = 1;
     let position = 3;
-    let Held::Store(engine_store::Out::Load { range: engine_store::Range::Read(range), .. }) =
+    let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Read(range), .. }) =
         read_start(&mut core, &limits, 10, Read::ActivityBeside { task, position, side: Side::Later })
     else {
         panic!("activity load")
@@ -256,7 +257,7 @@ fn beside_a_line_of_an_invisible_task_is_unknown() {
     for side in [Side::Earlier, Side::Later] {
         let (mut core, limits) = watch_core();
         watch_outputs(&mut core, &limits, Event::People(people::Event::Roles { project: 1, holdings: Box::new([]) }));
-        let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+        let Peer::Party(crate::engine::party::Out::Read { answer, .. }) =
             read_start(&mut core, &limits, 10, Read::ActivityBeside { task: 1, position: 3, side })
         else {
             panic!("invisible activity must not load")

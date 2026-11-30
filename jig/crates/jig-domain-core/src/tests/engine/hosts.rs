@@ -1,9 +1,9 @@
 //! Hosts send records and receive held decisions through the engine's port.
 use super::{environment, fixtures};
 use crate::engine::application;
-use crate::engine::host::Assemble;
+use crate::engine::{host::Assemble, hosts::HostWork};
 use crate::{
-    CoreRecord, Event, Held, Limits, Record, Request, SettledAnswer, SettledCall, Timer,
+    CoreRecord, Event, Limits, Output, Record, SettledAnswer, SettledCall, Timer,
     engine::{
         self, Admit, Class, Engine, In, Out, Peer, Resume,
         host::{self, Assembled, Channel, Down, Hosting, Job},
@@ -37,7 +37,7 @@ fn fresh(jobs: Box<[link::JobBound]>) -> (Engine, Env<Limits>) {
     config.jobs = jobs;
     let declarations = tests::empty_declarations(&config);
     let mut engine = Engine::new(config, &declarations, &env.limits).unwrap();
-    fixtures::open_core(engine.core_mut(), &env);
+    fixtures::open_core(&mut engine.core, &env);
     (engine, env)
 }
 
@@ -78,9 +78,9 @@ fn hello(engine: &mut Engine, env: &Env<Limits>, channel: Channel, worker: u32, 
 }
 
 fn place(engine: &mut Engine, env: &Env<Limits>) -> Queue<Out> {
-    let requests = crate::resume_fleet(engine.core_mut(), env);
+    let requests = crate::routing::resume_fleet(&mut engine.core, env);
     let mut out = Queue::uncapped();
-    engine::append(engine, env, requests, &mut out);
+    engine::hosts::emit(&mut engine.core, env, requests, &mut out);
     out
 }
 
@@ -118,7 +118,7 @@ fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
     hello(&mut engine, &env, FIRST, 0, Box::new([]));
     host(&mut engine, &env, FIRST, host::In::Up(link::LinkUp::Logins { logins: Box::new([]) }));
     if guide_limit != 0 {
-        engine.core_mut().connector_recipients.plans.insert(WORKSPACE.0).unwrap();
+        engine.core.connector_recipients.plans.insert(WORKSPACE.0).unwrap();
     }
     let mut outputs = briefs::finish_index(&mut engine, &env, RUN.raw());
     if guide_limit != 0 {
@@ -319,7 +319,7 @@ fn stray() -> (Engine, Env<Limits>, crate::Assignment) {
     let Assembled::Run { assignment, .. } = assembled else { panic!("a durable claim") };
     let attempt = Token::new(assignment.attempt);
     // The fleet has restarted; its worker lists the durable claim before adoption.
-    engine.core_mut().fleet = run_choice::placement_fleet(engine.core(), &env.limits);
+    engine.core.fleet = run_choice::placement_fleet(engine.core(), &env.limits);
     let hello_out = host(
         &mut engine,
         &env,
@@ -868,13 +868,13 @@ fn a_wall_due_effect_answer_is_held_under_both_admissions() {
         let (to, key) = admit_staged(&mut engine, &env, attempt, b"kept effect");
         let reply = to.into_token();
         let part = crate::CallPart::Effect { connector: CONNECTOR.0, entry: ENTRY, deadline, outcome: None };
-        engine.core_mut().call_parts.insert(key, part.clone()).unwrap();
+        engine.core.call_parts.insert(key, part.clone()).unwrap();
         engine
-            .core_mut()
+            .core
             .effect_replies
             .insert(ENTRY, crate::effects::Waiting::fixture(ReplyTo::new(reply), key, deadline))
             .unwrap();
-        tests::settle_fleet(&mut engine.core_mut().fleet, &env.with(env.limits.fleet));
+        tests::settle_fleet(&mut engine.core.fleet, &env.with(env.limits.fleet));
         let mut staging = Queue::uncapped();
         engine::finish(&mut engine, &env, &mut staging);
         engine::seal(&mut engine, true, &mut staging);
@@ -924,7 +924,7 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
         let (to, key) = admit_staged(&mut engine, &env, attempt, name);
         let to = if part { retain_part(&mut engine, &env, to, key) } else { to };
         if exhausted {
-            engine.core_mut().counters.deployment.calls = u64::MAX;
+            engine.core.counters.deployment.calls = u64::MAX;
         }
         let right = to.into_token();
         let mut out = step(
@@ -1072,14 +1072,9 @@ fn word(number: u64) -> tasks::Word {
 
 fn held_word(engine: &mut Engine, env: &Env<Limits>, attempt: Token, word: tasks::Word) -> Queue<Out> {
     let mut requests = Queue::uncapped();
-    requests.push(Request::Held(Box::new(Held::Relay {
-        task: RUN.raw(),
-        attempt: attempt.raw(),
-        previous: None,
-        word,
-    })));
+    requests.push(Output::Host(HostWork::Relay { task: RUN.raw(), attempt: attempt.raw(), word }));
     let mut out = Queue::uncapped();
-    engine::append(engine, env, requests, &mut out);
+    engine::hosts::emit(&mut engine.core, env, requests, &mut out);
     out
 }
 
@@ -1202,14 +1197,14 @@ fn a_stray_answers_part_waits_for_adoption_even_after_link_loss() {
 #[test]
 fn invalid_answer_parts_change_the_fleets_reading_not_the_wire_ending() {
     let (mut engine, env, attempt) = assigned();
-    while engine.core_mut().fleet.pop_fact().is_some() {}
+    while engine.core.fleet.pop_fact().is_some() {}
     let mut ended = finished(attempt, 1, tasks::TaskResult::Report { words: b"result".as_slice().into() });
     ended.invalid = true;
     drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended))));
     assert_eq!(recorded(&engine).end, tasks::End::Failed(tasks::Class::Invalid));
     engine::reclaim(&mut engine);
     let mut failed = false;
-    while let Some(fact) = engine.core_mut().fleet.pop_fact() {
+    while let Some(fact) = engine.core.fleet.pop_fact() {
         if let fleet::Fact::Answered { answer } = fact {
             assert_eq!(answer, fleet::Answer::Failed { turned: None });
             failed = true;

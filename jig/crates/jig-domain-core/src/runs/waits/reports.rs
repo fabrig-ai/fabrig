@@ -1,8 +1,6 @@
 //! Procedure wait reports (jig/docs/design/domain/engine/waits.md, 6).
-use crate::vocabulary::connector_ask;
-use crate::{
-    Bound, Core, Figures, Limits, ReportRefusal, Reported, ReportedBound, Request, Wait, WaitKind, WaitObject,
-};
+use crate::engine::Out;
+use crate::{Bound, Core, Figures, Limits, Output, ReportRefusal, Reported, ReportedBound, Wait, WaitKind, WaitObject};
 use jig_domain_contract as contract;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, List, Queue, Wall};
@@ -13,13 +11,13 @@ pub(crate) fn report(
     connector: u16,
     task: u64,
     waits: List<Reported>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     if let Err(why) = admit(core, connector, task, waits.as_slice()) {
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Procedures(contract::procedures::Ask::WaitsRefused { task, why }),
-        ));
+        )));
         return out;
     }
     if waits.is_empty() {

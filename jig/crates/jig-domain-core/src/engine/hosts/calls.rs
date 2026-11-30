@@ -54,12 +54,12 @@ pub(in crate::engine) fn call(
         Decoded::Act { completion, position, op, carrying } => {
             let key = key(run, attempt, completion, position);
             if let Some(act) = engine.core.run_act(key, to, *op, carrying) {
-                core_event(engine, env, Event::Hosting(act), out);
+                core_event(&mut engine.core, env, Event::Hosting(act), out);
             }
         }
         Decoded::Read { completion, position, standing, read } => {
             let reader = Reader::Run { to, key: key(run, attempt, completion, position), standing };
-            core_event(engine, env, Event::Read { reader, read }, out);
+            core_event(&mut engine.core, env, Event::Read { reader, read }, out);
         }
         Decoded::Staged { completion, position, connector, owner, read } => {
             if let Some(read) = read {

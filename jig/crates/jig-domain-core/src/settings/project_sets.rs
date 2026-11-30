@@ -1,10 +1,8 @@
 //! Project charter retention (jig/docs/design/domain/engine/project-charters.md, 2–4 and 8).
 
 use crate::engine::application;
-use crate::{
-    Core, CoreKey, CoreRecord, Key, Limits, Now, ProjectCharters, ProjectChartersFault, Record, Request, Write,
-};
-use alloc::boxed::Box;
+use crate::engine::{Out, Peer};
+use crate::{Core, CoreKey, CoreRecord, Key, Limits, Output, ProjectCharters, ProjectChartersFault, Record, Write};
 use skein_lib::{List, Queue};
 
 type SetKey = (u32, u64);
@@ -25,7 +23,7 @@ impl Core {
         self.project_charter_sets.get(&(project, revision))
     }
 
-    pub(crate) fn take_project_charters(&mut self, limits: &Limits, set: ProjectCharters) -> Queue<Request> {
+    pub(crate) fn take_project_charters(&mut self, limits: &Limits, set: ProjectCharters) -> Queue<Output> {
         let project = set.project;
         let revision = set.revision;
         let previous = self.project_charters(project);
@@ -45,8 +43,8 @@ impl Core {
             self.erase_project_charters((project, previous), &mut out);
         }
         self.tasks.set_project_charters(project, revision);
-        out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(super::Record::ProjectCharters(
-            set.clone(),
+        out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(
+            super::Record::ProjectCharters(set.clone()),
         ))))));
         assert!(self.project_charter_sets.insert((project, revision), set) == Ok(None), "project and task slots");
         out
@@ -85,13 +83,13 @@ impl Core {
         }
     }
 
-    pub(crate) fn release_project_charters(&mut self, project: u32, revision: u64, out: &mut Queue<Request>) {
+    pub(crate) fn release_project_charters(&mut self, project: u32, revision: u64, out: &mut Queue<Output>) {
         if revision != self.project_charters(project) && !self.tasks.holds_project_charters(project, revision) {
             self.erase_project_charters((project, revision), out);
         }
     }
 
-    pub(crate) fn prune_project_charters(&mut self, out: &mut Queue<Request>) {
+    pub(crate) fn prune_project_charters(&mut self, out: &mut Queue<Output>) {
         let mut unused = List::with_capacity(self.project_charter_sets.len());
         for (&(project, revision), _) in &self.project_charter_sets {
             let newest = self.authority.policy(project).is_some() && revision == self.project_charters(project);
@@ -104,7 +102,7 @@ impl Core {
         }
     }
 
-    pub(crate) fn erase_project_charter_sets(&mut self, project: u32, out: &mut Queue<Request>) {
+    pub(crate) fn erase_project_charter_sets(&mut self, project: u32, out: &mut Queue<Output>) {
         self.tasks.set_project_charters(project, 0);
         let range = (project, 0)..=(project, u64::MAX);
         for _ in 0..self.project_charter_sets.len() {
@@ -114,9 +112,9 @@ impl Core {
         }
     }
 
-    fn erase_project_charters(&mut self, key: SetKey, out: &mut Queue<Request>) {
+    fn erase_project_charters(&mut self, key: SetKey, out: &mut Queue<Output>) {
         if self.project_charter_sets.remove(&key).is_some() {
-            out.push(Request::Write(Write::Erase(record_key(key))));
+            out.push(Output::Port(Out::Write(Write::Erase(record_key(key)))));
         }
     }
 }
@@ -125,8 +123,8 @@ fn record_key((project, revision): SetKey) -> Key {
     Key::Core(CoreKey::Settings(super::Key::ProjectCharters { project, revision }))
 }
 
-pub(crate) fn refused(project: u32, revision: u64, fault: ProjectChartersFault) -> Queue<Request> {
+pub(crate) fn refused(project: u32, revision: u64, fault: ProjectChartersFault) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::Application(application::Out::ChartersRefused { project, revision, fault }))));
+    out.push(Output::Port(Out::Now(Peer::Application(application::Out::ChartersRefused { project, revision, fault }))));
     out
 }

@@ -5,6 +5,10 @@ use crate::{
     settings::*,
     tests::{RESTORE_POLICY_BYTES, config, limits, restoring_sized_policy},
 };
+use crate::{
+    Output,
+    engine::{Out, Peer},
+};
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, Time};
 
@@ -737,10 +741,9 @@ fn releasing_multiple_revisions_writes_one_extent_after_all_copies_and_erases() 
     assert_eq!(out.len(), 7, "two copies, two Held erases, two Charter erases and one extent");
     let mut extents = 0_u32;
     for request in &out {
-        if let crate::Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent {
-            oldest,
-            ..
-        })))) = request
+        if let Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(
+            Record::Extent { oldest, .. },
+        ))))) = request
         {
             extents += 1;
             assert_eq!(*oldest, 1);
@@ -748,15 +751,15 @@ fn releasing_multiple_revisions_writes_one_extent_after_all_copies_and_erases() 
     }
     assert_eq!(extents, 1);
     for _ in 0_u32..6 {
-        let Some(crate::Request::Write(write)) = out.pop() else { panic!("revision write") };
+        let Some(Output::Port(Out::Write(write))) = out.pop() else { panic!("revision write") };
         if let crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent { .. }))) = write {
             panic!("extent follows every revision write");
         }
     }
-    let Some(crate::Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent {
+    let Some(Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent {
         oldest: 1,
         ..
-    }))))) = out.pop()
+    })))))) = out.pop()
     else {
         panic!("extent follows every revision write")
     };
@@ -963,7 +966,7 @@ fn a_held_revision_left_without_holders_is_released_by_the_start() {
     let mut erased_version = false;
     let mut saved_extent = false;
     while let Some(request) = out.pop() {
-        if let crate::Request::Write(write) = request {
+        if let Output::Port(Out::Write(write)) = request {
             if let crate::Write::CopySettingsRevision(number) = &write {
                 copied |= *number == 1;
             }
@@ -1634,7 +1637,7 @@ fn decide_worker(
     core: &mut Core,
     env: &Env<Limits>,
     items: Box<[Item]>,
-) -> (Result<u32, people::Refusal>, skein_lib::Queue<crate::Request>) {
+) -> (Result<u32, people::Refusal>, skein_lib::Queue<Output>) {
     let mut work = skein_lib::Queue::uncapped();
     let mut routed = crate::routing::party::dispatch::Routed::new(&mut work);
     let against = core.current.newest();
@@ -1649,10 +1652,10 @@ fn decide_worker(
     );
     (result, routed.finish(&mut work))
 }
-fn workers_told(out: &skein_lib::Queue<crate::Request>) -> Option<&[WorkerSetting]> {
+fn workers_told(out: &skein_lib::Queue<Output>) -> Option<&[WorkerSetting]> {
     for request in out {
-        if let crate::Request::Now(now) = request
-            && let crate::Now::Application(application::Out::Workers(workers)) = now.as_ref()
+        if let Output::Port(Out::Now(now)) = request
+            && let Peer::Application(application::Out::Workers(workers)) = now
         {
             return Some(workers);
         }
@@ -1661,7 +1664,7 @@ fn workers_told(out: &skein_lib::Queue<crate::Request>) -> Option<&[WorkerSettin
 }
 #[test]
 fn worker_replacement_reports_now_after_the_revision_write() {
-    use crate::engine::{Out, Peer, append_to_core};
+    use crate::engine::{Out, Peer};
     let limits = limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut core = new_core(config(1), &limits).expect("default workers");
@@ -1671,7 +1674,7 @@ fn worker_replacement_reports_now_after_the_revision_write() {
     let (result, requests) = decide_worker(&mut core, &env, Box::new([worker_item(new.clone())]));
     let number = result.expect("worker replacement accepted");
     let mut out = skein_lib::Queue::uncapped();
-    append_to_core(&mut core, &env, requests, &mut out);
+    crate::engine::hosts::emit(&mut core, &env, requests, &mut out);
     let mut written = false;
     let mut told = false;
     for output in &out {
@@ -1792,10 +1795,10 @@ fn workers_restore_replace_and_refuse_removing_a_linked_channel() {
 fn provider_item(value: ProviderSetting) -> Item {
     Item { setting: Setting::Provider(value.provider.number), edit: Edit::Set(Value::Provider(Box::new(value))) }
 }
-fn providers_told(out: &skein_lib::Queue<crate::Request>) -> Option<&[ProviderSetting]> {
+fn providers_told(out: &skein_lib::Queue<Output>) -> Option<&[ProviderSetting]> {
     for request in out {
-        if let crate::Request::Now(now) = request
-            && let crate::Now::Application(application::Out::Providers(values)) = now.as_ref()
+        if let Output::Port(Out::Now(now)) = request
+            && let Peer::Application(application::Out::Providers(values)) = now
         {
             return Some(values);
         }

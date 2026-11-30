@@ -1,5 +1,6 @@
 //! The core names own watch subjects from live and restored sign-ins (protocol/client/README.md, 5).
 use crate::engine::application;
+use crate::engine::{Out, Peer};
 use crate::tests::new_core;
 use crate::tests::*;
 use jig_domain_contract as contract;
@@ -28,25 +29,28 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
     let mut records = List::with_capacity(u32::try_from(out.len()).expect("bounded sign-in outputs"));
     for request in out {
         match request {
-            Request::Write(Write::Save(record)) => records.push(record).expect("decision records"),
-            Request::Held(value) => {
-                if let Held::Party(crate::engine::party::Out::Reply {
+            Output::Port(Out::Write(Write::Save(record))) => records.push(record).expect("decision records"),
+            Output::Port(Out::Held(value)) => {
+                if let Peer::Party(crate::engine::party::Out::Reply {
                     reply: people::Reply::SignedIn { sign_in: number, .. },
                     ..
-                }) = *value
+                }) = value
                 {
                     sign_in = Some(number);
                 }
             }
-            Request::Write(
-                Write::Erase(_)
-                | Write::Wires
-                | Write::CopySettingsRevision(_)
-                | Write::DropHistory { .. }
-                | Write::DropTranscript { .. },
+            Output::Port(
+                Out::Write(
+                    Write::Erase(_)
+                    | Write::Wires
+                    | Write::CopySettingsRevision(_)
+                    | Write::DropHistory { .. }
+                    | Write::DropTranscript { .. },
+                )
+                | Out::Ask(..)
+                | Out::Now(_),
             )
-            | Request::Ask { .. }
-            | Request::Now(_) => {}
+            | Output::Host(_) => {}
         }
     }
     (sign_in.expect("live sign-in reply"), records.into_boxed())
@@ -77,7 +81,7 @@ fn started_signed_core() -> (Core, Limits, u64, Box<[Record]>) {
         seeded.len().checked_add(u32::try_from(records.len()).expect("sign-in records")).expect("saved records"),
     );
     while let Some(request) = seeded.pop() {
-        if let Request::Write(Write::Save(record)) = request {
+        if let Output::Port(Out::Write(Write::Save(record))) = request {
             saved.push(record).expect("saved records");
         }
     }
@@ -88,7 +92,7 @@ fn started_signed_core() -> (Core, Limits, u64, Box<[Record]>) {
     (core, limits, sign_in, records)
 }
 
-fn open(core: &mut Core, limits: &Limits, sign_in: u64, watcher: u64, subject: Watched) -> Box<[Request]> {
+fn open(core: &mut Core, limits: &Limits, sign_in: u64, watcher: u64, subject: Watched) -> Box<[Output]> {
     watch_outputs(
         core,
         limits,
@@ -106,11 +110,9 @@ fn named(core: &Core, watcher: u64) -> &Subject {
     &core.view_names.get(binding.subject).expect("bound subject").subject
 }
 
-fn frame_party(out: &[Request]) -> u64 {
-    let Request::Held(value) = &out[0] else { panic!("held delivery") };
-    let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = value.as_ref() else {
-        panic!("document delivery")
-    };
+fn frame_party(out: &[Output]) -> u64 {
+    let Output::Port(Out::Held(value)) = &out[0] else { panic!("held delivery") };
+    let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = value else { panic!("document delivery") };
     let Document::Frame(frame) = document.as_ref() else { panic!("frame delivery") };
     frame.party
 }
@@ -312,7 +314,7 @@ fn a_period_ledger_save_leaves_an_accounts_watch_unmarked() {
     );
     let mut saved = false;
     for request in &out {
-        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ledger(_)))) = request {
+        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Ledger(_))))) = request {
             saved = true;
         }
     }
@@ -391,19 +393,19 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
     let mut replies = 0_u32;
     for request in out {
         match request {
-            Request::Held(value) => {
-                if let Held::Party(crate::engine::party::Out::Reply {
+            Output::Port(Out::Held(value)) => {
+                if let Peer::Party(crate::engine::party::Out::Reply {
                     to: destination,
                     reply: people::Reply::Signer(signer),
-                }) = *value
+                }) = value
                 {
                     assert_eq!(destination.into_token(), to);
                     assert_eq!(signer, Some(people::Signer { identity: identity(1), kind: people::Kind::Person }));
                     replies = replies.saturating_add(1);
                 }
             }
-            Request::Write(_) => panic!("Whose writes nothing"),
-            Request::Ask { .. } | Request::Now(_) => {}
+            Output::Port(Out::Write(_)) => panic!("Whose writes nothing"),
+            Output::Port(Out::Ask(..) | Out::Now(_)) | Output::Host(_) => {}
         }
     }
     assert_eq!(replies, 1);
@@ -413,15 +415,15 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
     let mut answered = false;
     for request in out {
         match request {
-            Request::Held(value) => {
-                if let Held::Party(crate::engine::party::Out::Reply { to: destination, reply }) = *value {
+            Output::Port(Out::Held(value)) => {
+                if let Peer::Party(crate::engine::party::Out::Reply { to: destination, reply }) = value {
                     assert_eq!(destination.into_token(), to);
                     assert_eq!(reply, people::Reply::Again(people::Again::NotReady));
                     answered = true;
                 }
             }
-            Request::Write(_) => panic!("Whose writes nothing while stopping"),
-            Request::Ask { .. } | Request::Now(_) => {}
+            Output::Port(Out::Write(_)) => panic!("Whose writes nothing while stopping"),
+            Output::Port(Out::Ask(..) | Out::Now(_)) | Output::Host(_) => {}
         }
     }
     assert!(answered);
@@ -470,10 +472,10 @@ fn an_application_wait_permits_idle_while_its_effect_is_unanswered() {
     );
     let mut application = None;
     for row in &mut out {
-        if let Request::Ask {
-            ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::Decide { request, token, .. })),
-            ..
-        } = row
+        if let Output::Port(Out::Ask(
+            _,
+            contract::Ask::Requests(contract::requests::Ask::Decide { request, token, .. }),
+        )) = row
         {
             application = Some((*request, *token));
         }

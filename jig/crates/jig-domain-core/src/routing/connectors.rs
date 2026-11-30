@@ -7,7 +7,8 @@ use super::{
     run::{briefs, delegation},
     stopping, task, view,
 };
-use crate::{Core, Limits, Request, judgements::Subject};
+use crate::engine::Out;
+use crate::{Core, Limits, Output, judgements::Subject};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Up, effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,
@@ -18,7 +19,7 @@ use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo};
 
 /// Numbering is synchronous bookkeeping: it neither drains sibling work nor wakes any loads.
-pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumbers, out: &mut Queue<Request>) {
+pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumbers, out: &mut Queue<Output>) {
     let (request, entry) = match up {
         effects::EntryNumbers::Reserve { request } => {
             let entry = core.counters.reserve_connector_candidate();
@@ -35,7 +36,7 @@ pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumb
         effects::EntryNumbers::Review => {
             if let Some(through) = core.counters.connector_candidate_ceiling() {
                 let ask = jig_domain_contract::Ask::Effects(effects::Ask::EntryCandidateCeiling { through });
-                out.push(crate::vocabulary::connector_ask(source, ask));
+                out.push(Output::Port(Out::Ask(jig_domain_contract::Connector(source), ask)));
             }
             return;
         }
@@ -47,11 +48,11 @@ pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumb
         }
     };
     let ask = jig_domain_contract::Ask::Effects(effects::Ask::EntryNumbered { request, entry });
-    out.push(crate::vocabulary::connector_ask(source, ask));
+    out.push(Output::Port(Out::Ask(jig_domain_contract::Connector(source), ask)));
 }
 
 #[expect(clippy::too_many_lines, reason = "exhaustive cases route each capability to its owner")]
-pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, source: u16, up: Up) -> Queue<Request> {
+pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, source: u16, up: Up) -> Queue<Output> {
     match up {
         Up::Lifecycle(up) => match up {
             lifecycle::Up::Done { .. } => stopping::empty(), // catch-up reports go to the start
@@ -285,7 +286,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
 }
 
 // Take the task event's entrance in this route, without using a sibling slot.
-fn task_operation(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: tasks::Event) -> Queue<Request> {
+fn task_operation(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: tasks::Event) -> Queue<Output> {
     super::step_one(core, env, crate::Event::Tasks(event), work)
 }
 
@@ -294,7 +295,7 @@ pub(crate) fn task_event(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     event: tasks::Event,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = task::route_tasks(core, env, work, event);
     crate::admission::deletion::advance(core, env, &mut out);
     out

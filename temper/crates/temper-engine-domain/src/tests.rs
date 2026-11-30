@@ -684,9 +684,9 @@ fn prepared_assignment(domain: &mut Domain, limits: &crate::JournalLimits) -> Bo
 
 mod internal_drive {
     use jig_domain_core::{
-        Event, Limits,
+        Limits,
         engine::{Engine, Out},
-        test_access,
+        test_access::{self, Event},
     };
     use skein_lib::{Env, Queue};
 

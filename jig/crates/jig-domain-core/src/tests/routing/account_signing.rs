@@ -1,6 +1,7 @@
 //! A party's sign-in and sign-out, admitted by people, reach the accounts' component as the core's
 //! root outputs, and the component's answers reach the accounts child and the party's outcome
 //! (`domain/people/acts.md`, 1; `domain/accounts.md`, 3.3 and section 5).
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use jig_domain_link::{Form, Membership, Scheme};
 
@@ -75,20 +76,21 @@ fn stepped(core: &mut Core, env: &Env<Limits>, event: Event) -> (Option<accounts
     let (mut asked, mut answered) = (None, None);
     while let Some(request) = out.pop() {
         match request {
-            Request::Now(now) => {
-                let Now::Account(request) = *now else { panic!("only the accounts' component is asked") };
+            Output::Port(Out::Now(now)) => {
+                let Peer::Account(request) = now else { panic!("only the accounts' component is asked") };
                 assert!(asked.replace(request).is_none(), "one ask: {asked:?}");
             }
-            Request::Held(held) => {
-                let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
-                    *held
+            Output::Port(Out::Held(held)) => {
+                let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
                 else {
                     panic!("only the party's outcome is held: {held:?}");
                 };
                 assert!(answered.replace(outcome).is_none(), "one outcome: {answered:?}");
             }
-            Request::Write(_) => {}
-            Request::Ask { .. } => panic!("only the accounts' component is asked: {request:?}"),
+            Output::Port(Out::Write(_)) => {}
+            Output::Port(Out::Ask(..)) | Output::Host(_) => {
+                panic!("only the accounts' component is asked: {request:?}")
+            }
         }
     }
     (asked, answered)
@@ -205,9 +207,10 @@ fn a_value_is_in_no_committed_row() {
     );
     let mut source = None;
     while let Some(request) = out.pop() {
-        if let Request::Now(now) = request
-            && let Now::Account(accounts::Request::Signing(accounts::Signing::Keep { source: number, carried, .. })) =
-                *now
+        if let Output::Port(Out::Now(now)) = request
+            && let Peer::Account(accounts::Request::Signing(accounts::Signing::Keep {
+                source: number, carried, ..
+            })) = now
         {
             assert_eq!(carried, 1_u64 << 63_u32);
             source = Some(number);
@@ -236,8 +239,8 @@ fn a_value_is_in_no_committed_row() {
     );
     let mut unused = 0_u32;
     while let Some(request) = duplicate.pop() {
-        if let Request::Held(held) = request {
-            let Held::Party(crate::engine::party::Out::CarriedUnused { number }) = *held else {
+        if let Output::Port(Out::Held(held)) = request {
+            let Peer::Party(crate::engine::party::Out::CarriedUnused { number }) = held else {
                 panic!("only the duplicate LLM key value is unused")
             };
             assert_eq!(number, (1_u64 << 63_u32) + 1);
@@ -258,7 +261,7 @@ fn a_value_is_in_no_committed_row() {
     );
     let mut saved = 0_u32;
     while let Some(request) = out.pop() {
-        if let Request::Write(Write::Save(record)) = request {
+        if let Output::Port(Out::Write(Write::Save(record))) = request {
             match record {
                 Record::People(people::Stored::Answer { key, intent: retained, outcome, .. }) => {
                     saved += 1;
@@ -422,7 +425,10 @@ fn a_refresh_marks_the_accounts_documents_only_when_facts_change() {
             assert_eq!(core.changed_views.contains(&subject), changes, "{holder:?}");
             let mut saved = None;
             for request in &out {
-                if let Request::Write(Write::Save(Record::Accounts(accounts::Stored::Facts { facts, .. }))) = request {
+                if let Output::Port(Out::Write(Write::Save(Record::Accounts(accounts::Stored::Facts {
+                    facts, ..
+                })))) = request
+                {
                     assert!(saved.replace(facts).is_none(), "one facts write");
                 }
             }

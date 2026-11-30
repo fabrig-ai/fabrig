@@ -12,6 +12,7 @@ mod widening;
 mod widening_funds;
 
 use crate::engine::host::Assemble;
+use crate::engine::{Out, Peer};
 use crate::{
     acts as offers,
     acts::{Act, Admission, Beyond, Bounds},
@@ -365,17 +366,20 @@ fn an_observers_core_role_refusals_match_their_offers() {
             let mut saved = 0;
             for row in &out {
                 match row {
-                    Request::Held(held) => {
-                        if let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = &**held {
+                    Output::Port(Out::Held(held)) => {
+                        if let Peer::Party(crate::engine::party::Out::Reply { reply, .. }) = held {
                             replied |= *reply == people::Reply::Outcome(outcome.clone());
                         }
                     }
-                    Request::Write(Write::Save(Record::People(people::Stored::Answer { outcome: value, .. }))) => {
+                    Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Answer {
+                        outcome: value,
+                        ..
+                    })))) => {
                         assert_eq!(*value, outcome);
                         saved += 1;
                     }
-                    Request::Write(Write::Save(Record::Tasks(_))) => panic!("refused act wrote a task"),
-                    Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
+                    Output::Port(Out::Write(Write::Save(Record::Tasks(_)))) => panic!("refused act wrote a task"),
+                    Output::Port(Out::Write(_) | Out::Ask(..) | Out::Now(_)) | Output::Host(_) => {}
                 }
             }
             assert!(replied, "index {index}, replay {replay}: {out:?}");
@@ -698,8 +702,8 @@ fn ask_reply(core: &mut Core, limits: &Limits, key: u8, ask: jig_domain_people::
         },
     );
     for row in &out {
-        if let Request::Held(held) = row
-            && let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = &**held
+        if let Output::Port(Out::Held(held)) = row
+            && let Peer::Party(crate::engine::party::Out::Reply { reply, .. }) = held
         {
             return reply.clone();
         }
@@ -1000,7 +1004,7 @@ fn procedure_goal_bounds_refuse_an_incomplete_executor_list() {
     );
 }
 
-fn keyed_proposal(core: &mut Core, limits: &Limits, key: u8, proposer: Proposer) -> Queue<Request> {
+fn keyed_proposal(core: &mut Core, limits: &Limits, key: u8, proposer: Proposer) -> Queue<Output> {
     step(
         core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
@@ -1021,11 +1025,10 @@ fn keyed_proposal(core: &mut Core, limits: &Limits, key: u8, proposer: Proposer)
     )
 }
 
-fn proposal_answer(out: &Queue<Request>) -> people::Outcome {
+fn proposal_answer(out: &Queue<Output>) -> people::Outcome {
     for row in out {
-        if let Request::Held(held) = row
-            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
-                &**held
+        if let Output::Port(Out::Held(held)) = row
+            && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
         {
             return outcome.clone();
         }
@@ -1094,7 +1097,8 @@ fn a_task_and_a_party_with_identical_proposal_numbers_are_decided_separately() {
                 }
             );
             for request in &out {
-                if let Request::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(row)))) = request {
+                if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(row))))) = request
+                {
                     let key = CoreKey::ProposalDecision { proposer: row.proposer, proposal: row.proposal };
                     assert!(archives.insert(key, *row).is_none(), "makers retain separate immutable histories");
                 }
@@ -1138,12 +1142,12 @@ fn an_ended_proposal_decision_requires_the_exact_maker() {
             let out = keyed_proposal(&mut core, &limits, 1, proposer);
             let mut named_request = None;
             for output in &out {
-                if let Request::Held(held) = output
-                    && let Held::Store(engine_store::Out::Load {
+                if let Output::Port(Out::Held(held)) = output
+                    && let Peer::Store(engine_store::Out::Load {
                         load: request,
                         range:
                             engine_store::Range::Record(Key::Core(CoreKey::ProposalDecision { proposer: named, proposal })),
-                    }) = &**held
+                    }) = held
                 {
                     assert_eq!((*named, *proposal), (proposer, 10));
                     assert!(named_request.replace(*request).is_none(), "one exact ended load");
@@ -1445,8 +1449,8 @@ fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
         );
         let mut part = None;
         for row in &out {
-            if let Request::Held(held) = row
-                && let Held::Hosting(Assemble::Answer { key: answered, part: answer, .. }) = held.as_ref()
+            if let Output::Port(Out::Held(held)) = row
+                && let Peer::Hosting(Assemble::Answer { key: answered, part: answer, .. }) = held
                 && *answered == key
             {
                 assert!(part.replace(answer.clone()).is_none());
@@ -1559,7 +1563,7 @@ fn person_task_and_escalation_gets_share_the_engine_load_room() {
     engine::step(&mut engine, &env, In::Store(point_answer(load, None, false)), &mut out);
     let missing = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown));
     assert_point_reply(&mut out, missing.clone());
-    engine.core_mut().reclaim();
+    engine.core.reclaim();
     step_core_for_test(&mut engine, &env, point_ask(3, escalation), &mut out);
     let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {
         panic!("held escalation decision load")

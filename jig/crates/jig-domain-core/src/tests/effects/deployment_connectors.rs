@@ -1,5 +1,6 @@
 //! Configured deployment connector references are supplied independently of their
 //! owners' values (`client/domain/pages.md`, 7; `client/domain/root.md`, 6).
+use crate::engine::{Out, Peer};
 use crate::{documents::Deployment, tests::*};
 use jig_domain_link::{EndpointBound, Hello, Login, LoginState, SourceFailure, SourceName};
 
@@ -335,10 +336,8 @@ fn census_reports_replace_the_deployment_and_deliver_each_to_its_watcher() {
             window: window(),
         }),
     );
-    let Request::Held(held) = &first[0] else { panic!("held deployment") };
-    let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = held.as_ref() else {
-        panic!("deployment delivery")
-    };
+    let Output::Port(Out::Held(held)) = &first[0] else { panic!("held deployment") };
+    let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = held else { panic!("deployment delivery") };
     let Document::Deployment(value) = document.as_ref() else { panic!("deployment") };
     assert_eq!(value.census, None);
     for commit in [12, 13] {
@@ -364,8 +363,8 @@ fn census_reports_replace_the_deployment_and_deliver_each_to_its_watcher() {
         assert_eq!(deployment(&core, &limits).census, Some(census.clone()));
         let changed = finish_watch_outputs(&mut core, &limits);
         assert_eq!(changed.len(), 1, "each report marks the deployment");
-        let Request::Held(held) = &changed[0] else { panic!("held deployment") };
-        let Held::Party(crate::engine::party::Out::Delivery { watcher: delivered, document }) = held.as_ref() else {
+        let Output::Port(Out::Held(held)) = &changed[0] else { panic!("held deployment") };
+        let Peer::Party(crate::engine::party::Out::Delivery { watcher: delivered, document }) = held else {
             panic!("deployment delivery")
         };
         assert_eq!(*delivered, watcher);
@@ -484,11 +483,8 @@ fn a_hellos_reason_reaches_the_held_refusal() {
             },
         }),
     );
-    let Some(Request::Held(held)) = out.pop() else {
+    let Some(Output::Host(HostWork::Refuse { channel: refused, hello })) = out.pop() else {
         panic!("held hello refusal");
-    };
-    let Held::Refuse { channel: refused, hello } = *held else {
-        panic!("hello refusal");
     };
     assert_eq!(refused, channel);
     assert_eq!(hello, expected);

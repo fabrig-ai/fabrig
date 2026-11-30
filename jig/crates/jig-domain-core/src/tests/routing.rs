@@ -10,6 +10,7 @@ mod erase;
 mod room;
 
 use crate::engine::application;
+use crate::engine::{Out, Peer};
 use crate::tests::{routing::engine_timers::timer_core, *};
 
 #[test]
@@ -17,10 +18,8 @@ fn an_unknown_unwatch_answers_with_its_ending() {
     let (mut core, env) = timer_core(false);
     let watcher = Token::new(900);
     let mut out = step(&mut core, &env, Event::Party(crate::engine::party::In::Unwatch { watcher }));
-    let Some(Request::Held(held)) = out.pop() else { panic!("watch ending") };
-    let Held::Party(crate::engine::party::Out::WatchEnded { watcher: got, why }) = *held else {
-        panic!("watch ending")
-    };
+    let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("watch ending") };
+    let Peer::Party(crate::engine::party::Out::WatchEnded { watcher: got, why }) = held else { panic!("watch ending") };
     assert_eq!(got, watcher);
     assert_eq!(why, views::End::Unwatched);
     assert!(out.is_empty());

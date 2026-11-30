@@ -7,6 +7,7 @@
 )]
 use crate::engine::application;
 use crate::engine::host::Assemble;
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use jig_domain_link::{
     Bounds, CountKind, EndpointBound, Form, GrantTable, Hello, Hosting, Login, LoginMethod, LoginState, Phase, Scheme,
@@ -591,14 +592,10 @@ fn a_due_procedure_steps_before_a_due_agent() {
         let requests = fire(&mut core, &env, Timer::Activate);
         let mut started = None;
         for request in &requests {
-            if let Request::Ask {
-                ask:
-                    Ask::Connector(jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::Start {
-                        context,
-                        ..
-                    })),
-                ..
-            } = request
+            if let Output::Port(Out::Ask(
+                _,
+                jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::Start { context, .. }),
+            )) = request
             {
                 assert!(started.replace(context.task).is_none(), "one procedure step");
             }
@@ -1017,9 +1014,7 @@ fn a_usable_terminal_pauses_each_claim_without_spending_a_try() {
         env.wall = Wall::from_nanos(until.as_nanos() - 1);
         let out = fire(&mut core, &env, Timer::Tasks);
         for request in &out {
-            if let Request::Held(held) = request
-                && let Held::Assign { .. } = held.as_ref()
-            {
+            if let Output::Host(HostWork::Assign { .. }) = request {
                 panic!("no assignment before the pause ends")
             }
         }
@@ -2123,7 +2118,9 @@ fn a_finite_conversations_finish_keeps_spend_and_saved_work_without_a_result() {
     assert!(task.parked_result.is_none());
     assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
     for request in &out {
-        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Result(_) | tasks::Stored::Ended(_)))) = request
+        if let Output::Port(Out::Write(Write::Save(Record::Tasks(
+            tasks::Stored::Result(_) | tasks::Stored::Ended(_),
+        )))) = request
         {
             panic!("a conversation's finish is not a task result");
         }
@@ -2276,15 +2273,10 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     );
     let mut asked = false;
     for request in &out {
-        if let Request::Ask {
-            connector: 1,
-            ask:
-                Ask::Connector(contract::Ask::Parts(parts::Ask::Claim {
-                    task: OPEN_TASK,
-                    attempt: named,
-                    part: asked_part,
-                })),
-        } = request
+        if let Output::Port(Out::Ask(
+            jig_domain_contract::Connector(1),
+            contract::Ask::Parts(parts::Ask::Claim { task: OPEN_TASK, attempt: named, part: asked_part }),
+        )) = request
         {
             assert_eq!((*named, *asked_part), (attempt, part));
             asked = true;
@@ -2305,22 +2297,20 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     );
     let mut dropped = false;
     for request in &out {
-        if let Request::Ask {
-            connector: 1,
-            ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: OPEN_TASK, part: dropped_part })),
-        } = request
+        if let Output::Port(Out::Ask(
+            jig_domain_contract::Connector(1),
+            contract::Ask::Parts(parts::Ask::Drop { task: OPEN_TASK, part: dropped_part }),
+        )) = request
         {
             assert_eq!(*dropped_part, part);
             dropped = true;
         }
-        if let Request::Held(held) = request
-            && let Held::Hosting(Assemble::Claimed(_)) = held.as_ref()
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Hosting(Assemble::Claimed(_)) = held
         {
             panic!("the moved alternative cannot claim");
         }
-        if let Request::Now(now) = request
-            && let Now::Hosting(Assemble::Dropped { .. }) = now.as_ref()
-        {
+        if let Output::Host(HostWork::DropAssignment { .. }) = request {
             panic!("there was no assignment");
         }
     }

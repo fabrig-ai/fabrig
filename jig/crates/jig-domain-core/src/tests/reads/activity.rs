@@ -6,6 +6,7 @@
     clippy::match_like_matches_macro,
     reason = "unit tests build fixtures and inspect selected child events"
 )]
+use crate::engine::Out;
 use crate::tests::*;
 
 fn claim(attempt: u64, resumed: bool) -> Event {
@@ -55,21 +56,24 @@ fn turn(number: u32, spent: u64, read: Option<u64>, refused: Option<u64>) -> jig
     }
 }
 
-fn records(mut out: Queue<Request>) -> Vec<Record> {
+fn records(mut out: Queue<Output>) -> Vec<Record> {
     let mut records = Vec::new();
     while let Some(request) = out.pop() {
         match request {
-            Request::Write(Write::Save(record)) => records.push(record),
-            Request::Write(
-                Write::Erase(_)
-                | Write::Wires
-                | Write::CopySettingsRevision(_)
-                | Write::DropHistory { .. }
-                | Write::DropTranscript { .. },
+            Output::Port(Out::Write(Write::Save(record))) => records.push(record),
+            Output::Port(
+                Out::Write(
+                    Write::Erase(_)
+                    | Write::Wires
+                    | Write::CopySettingsRevision(_)
+                    | Write::DropHistory { .. }
+                    | Write::DropTranscript { .. },
+                )
+                | Out::Now(_)
+                | Out::Ask(..)
+                | Out::Held(_),
             )
-            | Request::Now(_)
-            | Request::Ask { .. }
-            | Request::Held(_) => {}
+            | Output::Host(_) => {}
         }
     }
     records

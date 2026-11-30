@@ -27,7 +27,7 @@ fn reply() -> ReplyTo {
 fn parties_keep_the_old_answers_and_marks() {
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
-    fixtures::open_core(engine.core_mut(), &env);
+    fixtures::open_core(&mut engine.core, &env);
     let mut signed = step(&mut engine, &env, sign_in(), Class::New);
     let Some(Out::Write(_)) = signed.pop() else { panic!("sign-in writes before release") };
     let mut session = None;
@@ -132,7 +132,7 @@ fn held_reply(out: &Queue<Out>, sign_out: bool) {
 fn public_read_continuations_are_held_and_consumed_once() {
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
-    fixtures::open_core(engine.core_mut(), &env);
+    fixtures::open_core(&mut engine.core, &env);
     let read = PublicRead { owner: 0, kind: 1, version: 1, project: None, task: None };
     let mut out = step(&mut engine, &env, party::In::PublicRead { reply: reply(), read }, Class::Public);
     let Some(Out::Held(Peer::Resume(first))) = out.pop() else { panic!("only a held continuation before durability") };
@@ -140,7 +140,7 @@ fn public_read_continuations_are_held_and_consumed_once() {
     assert!((engine::PUBLIC_RESUME_START..engine::hosts::RESUME_START).contains(&first.0.raw()));
     assert_eq!(engine::class(&In::Resume(first)), Class::Taken);
 
-    let _header = engine.core_mut().counters.commit_header();
+    let _header = engine.core.counters.commit_header();
     engine::step(&mut engine, &env, In::Resume(first), &mut out);
     let Some(Out::Held(Peer::Resume(next))) = out.pop() else { panic!("newer commit extends the wait") };
     assert_ne!(first, next);

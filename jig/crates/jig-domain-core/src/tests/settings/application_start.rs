@@ -1,4 +1,5 @@
 //! Application defaults join the start's revision and project deletion (jig/docs/design/domain/engine/settings-application.md, 1, and jig/docs/design/domain/engine/settings-proposals.md, 1, and jig/docs/design/domain/engine/settings-store.md, 1).
+use crate::engine::{Out, Peer};
 use crate::settings::{self as s, Kind, KindScope, application as app};
 use crate::start::{Action, ApplicationWhy, Failure, Phase};
 use crate::tests::new_core;
@@ -38,7 +39,7 @@ fn complete(
     env: &Env<Limits>,
     action: Action,
     defaults: Box<[connector::DefaultState]>,
-) -> Box<[Request]> {
+) -> Box<[Output]> {
     complete_with_dropped(core, env, action, defaults, Box::new([]))
 }
 fn complete_with_dropped(
@@ -47,7 +48,7 @@ fn complete_with_dropped(
     mut action: Action,
     defaults: Box<[connector::DefaultState]>,
     dropped: Box<[connector::DroppedDefault]>,
-) -> Box<[Request]> {
+) -> Box<[Output]> {
     let mut defaults = Some(defaults);
     let mut dropped = Some(dropped);
     let mut out = Queue::uncapped();
@@ -85,20 +86,20 @@ fn complete_with_dropped(
     }
     panic!("bounded start");
 }
-fn first() -> (Core, Env<Limits>, Box<[Request]>) {
+fn first() -> (Core, Env<Limits>, Box<[Output]>) {
     first_with_defaults(Box::new([default(3, true)]))
 }
-fn first_with_defaults(defaults: Box<[connector::DefaultState]>) -> (Core, Env<Limits>, Box<[Request]>) {
+fn first_with_defaults(defaults: Box<[connector::DefaultState]>) -> (Core, Env<Limits>, Box<[Output]>) {
     let env = environment();
     let mut core = new_core(configuration(), &env.limits).unwrap();
     let action = core.start_begin(false, env.wall);
     let out = complete(&mut core, &env, action, defaults);
     (core, env, out)
 }
-fn snapshot(core: &mut Core, out: &[Request]) -> Map<Key, Record> {
+fn snapshot(core: &mut Core, out: &[Output]) -> Map<Key, Record> {
     let mut rows = Map::with_capacity(128);
     for request in out {
-        if let Request::Write(Write::Save(record)) = request {
+        if let Output::Port(Out::Write(Write::Save(record))) = request {
             rows.insert(record.key(), record.clone()).unwrap();
         }
     }
@@ -118,26 +119,26 @@ fn restart(configured: Config, env: &Env<Limits>, rows: &Map<Key, Record>) -> Co
     }
     core
 }
-fn saved(out: &[Request]) -> Box<[(u16, Option<u64>)]> {
+fn saved(out: &[Output]) -> Box<[(u16, Option<u64>)]> {
     let mut saves = List::with_capacity(4);
     for request in out {
-        if let Request::Ask {
-            connector,
-            ask: Ask::Connector(contract::Ask::Settings(contract::settings::Ask::SaveDefaults { revision })),
-        } = request
+        if let Output::Port(Out::Ask(
+            contract::Connector(connector),
+            contract::Ask::Settings(contract::settings::Ask::SaveDefaults { revision }),
+        )) = request
         {
             saves.push((*connector, *revision)).unwrap();
         }
     }
     saves.into_boxed()
 }
-fn revisions(out: &[Request]) -> Box<[s::Revision]> {
+fn revisions(out: &[Output]) -> Box<[s::Revision]> {
     let mut revisions = List::with_capacity(4);
     for request in out {
-        if let Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
+        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
             history: false,
             revision,
-        })))) = request
+        }))))) = request
         {
             revisions.push(revision.clone()).unwrap();
         }
@@ -241,7 +242,7 @@ fn a_dropped_default_is_erased_in_a_release_revision() {
     assert_eq!(saved(&out).as_ref(), &[(2, Some(2))]);
     let mut erased = false;
     for request in &out {
-        if let Request::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::Changed(found))))) = request {
+        if let Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::Changed(found)))))) = request {
             erased |= *found == setting(1, 0, 1);
         }
     }
@@ -419,9 +420,8 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
     let mut released = List::with_capacity(2);
     while let Some(request) = pending.pop() {
         match request {
-            Request::Held(held) => {
-                if let Held::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) =
-                    *held
+            Output::Port(Out::Held(held)) => {
+                if let Peer::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) = held
                 {
                     let mut follow = crate::routing::step_store(&mut core, &env, point_answer(owner, None, false));
                     while let Some(request) = follow.pop() {
@@ -429,18 +429,18 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
                     }
                 }
             }
-            Request::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::Changed(setting))))) => {
+            Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::Changed(setting)))))) => {
                 erased.push(setting).unwrap();
             }
-            Request::Ask {
-                connector,
-                ask: Ask::Connector(contract::Ask::Lifecycle(contract::lifecycle::Ask::ReleaseProject { project: 1 })),
-            } => {
+            Output::Port(Out::Ask(
+                contract::Connector(connector),
+                contract::Ask::Lifecycle(contract::lifecycle::Ask::ReleaseProject { project: 1 }),
+            )) => {
                 assert!(!core.current.applications.contains_key(&setting(2, 1, 1)));
                 assert!(!core.current.applications.contains_key(&setting(2, 1, 2)));
                 released.push(connector).unwrap();
             }
-            Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
+            Output::Port(Out::Write(_) | Out::Ask(..) | Out::Now(_)) | Output::Host(_) => {}
         }
     }
     assert_eq!(erased.as_slice(), &[setting(2, 1, 1), setting(2, 1, 2)]);
@@ -448,12 +448,12 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
     assert!(core.current.applications.contains_key(&setting(1, 0, 1)));
     assert!(core.current.applications.contains_key(&setting(2, 2, 1)));
 }
-fn finish_start_without_defaults(core: &mut Core, env: &Env<Limits>) -> Box<[Request]> {
+fn finish_start_without_defaults(core: &mut Core, env: &Env<Limits>) -> Box<[Output]> {
     let action = core.start_begin(false, env.wall);
     complete(core, env, action, Box::default())
 }
 
-fn collect(mut out: Queue<Request>) -> Box<[Request]> {
+fn collect(mut out: Queue<Output>) -> Box<[Output]> {
     let mut requests = List::with_capacity(out.len());
     while let Some(request) = out.pop() {
         requests.push(request).unwrap();
@@ -572,15 +572,17 @@ fn dropped() -> Box<[connector::DroppedDefault]> {
     Box::new([connector::DroppedDefault { kind: 1, scope: 0, number: 1 }])
 }
 
-fn assert_no_application_write(out: &[Request], target: s::Setting) {
+fn assert_no_application_write(out: &[Output], target: s::Setting) {
     for request in out {
-        if let Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Application {
-            setting, ..
-        })))) = request
+        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Application {
+            setting,
+            ..
+        }))))) = request
         {
             assert_ne!(*setting, target, "kept state is not written");
         }
-        if let Request::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::Changed(setting))))) = request {
+        if let Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::Changed(setting)))))) = request
+        {
             assert_ne!(*setting, target, "kept state is not erased");
         }
     }

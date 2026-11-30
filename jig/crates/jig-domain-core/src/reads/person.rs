@@ -2,7 +2,8 @@
 use super::{Answer, Destination, Read, RunReadKind, Why};
 use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
-use crate::{CallKey, Core, Limits, Now, Request, ToolKind};
+use crate::engine::{Out, Peer};
+use crate::{CallKey, Core, Limits, Output, ToolKind};
 use alloc::boxed::Box;
 use jig_domain_people::{ApplicationScope, Proposer};
 use jig_domain_tasks::Party;
@@ -63,10 +64,10 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
     }
 }
 
-pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Request> {
+pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Output> {
     if let Some(part) = core.authorize_tool(key, ToolKind::Ask) {
         let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part }))));
+        out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
     let task = core.tasks.task(key.task).expect("authorized run's task");
@@ -125,11 +126,11 @@ pub(super) fn valid(core: &Core, key: CallKey, project: u32, party: u64) -> bool
         && core.people.role(party, project).is_some()
 }
 
-pub(super) fn answer(to: ReplyTo, key: CallKey, answer: Answer) -> Queue<Request> {
+pub(super) fn answer(to: ReplyTo, key: CallKey, answer: Answer) -> Queue<Output> {
     super::run_answer(to, key, RunReadKind::Requester, super::withheld::person_answer(answer))
 }
 
-fn unknown(to: ReplyTo, key: CallKey) -> Queue<Request> {
+fn unknown(to: ReplyTo, key: CallKey) -> Queue<Output> {
     answer(to, key, Answer::None(Why::Unknown))
 }
 
@@ -139,7 +140,7 @@ pub(super) fn owner_loaded(
     env: &Env<Limits>,
     name: Token,
     result: engine_store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let pending = core.loads.read_mut(name).expect("pending owner check");
     let Destination::Person { to, key, project, owner_read: Some(read) } =
         core::mem::replace(&mut pending.destination, Destination::Done)

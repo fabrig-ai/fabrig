@@ -1,5 +1,5 @@
 //! Task-origin controls fill the finish message before entering the tasks child.
-use crate::{CallKey, CallPart, Core, Event, Request, RoutedCall, routing::Work};
+use crate::{CallKey, CallPart, Core, Event, Output, RoutedCall, routing::Work};
 use jig_domain_tasks as tasks;
 use skein_lib::{Queue, ReplyTo};
 
@@ -9,7 +9,7 @@ pub(crate) fn control(
     to: ReplyTo,
     key: CallKey,
     mut cancel: tasks::Cancel,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     let target = cancel.task;
     if cancel.grace.is_some() {

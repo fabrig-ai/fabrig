@@ -12,7 +12,7 @@ use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
 
-use crate::{Core, Event, Limits, Request, RetainedResult};
+use crate::{Core, Event, Limits, Output, RetainedResult};
 
 #[derive(Hash, Debug)]
 pub(crate) struct ResultRead {
@@ -90,7 +90,7 @@ pub(crate) fn clear(core: &mut Core, task: u64) {
     }
 }
 
-pub(crate) fn begin(core: &mut Core, work: &mut Queue<Work>, task: u64, ids: Box<[u64]>) -> Queue<Request> {
+pub(crate) fn begin(core: &mut Core, work: &mut Queue<Work>, task: u64, ids: Box<[u64]>) -> Queue<Output> {
     let out = Queue::uncapped();
     for (_, flight) in &core.flights {
         let crate::routing::flight::Flight::ResultRead(read) = flight else { continue };
@@ -145,7 +145,7 @@ pub(crate) fn loaded(
     request: Token,
     row: Option<Box<tasks::TaskRecord>>,
     busy: bool,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
 
     let Some(mut read) = core.take_result_read(request) else { return out };
@@ -257,7 +257,7 @@ pub(crate) fn loaded(
 pub(crate) fn wait(
     core: &mut Core,
     work: &mut Queue<Work>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     next: u64,
     amendment: AmendmentRead,
 ) {

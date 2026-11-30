@@ -1,6 +1,7 @@
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 
-fn report(core: &mut Core, limits: &Limits, attempt: u64, retry: u32, offset: u32, text: &[u8]) -> Box<[Request]> {
+fn report(core: &mut Core, limits: &Limits, attempt: u64, retry: u32, offset: u32, text: &[u8]) -> Box<[Output]> {
     watch_outputs(
         core,
         limits,
@@ -15,32 +16,32 @@ fn report(core: &mut Core, limits: &Limits, attempt: u64, retry: u32, offset: u3
         },
     )
 }
-fn current_stream(out: &[Request]) -> &Request {
+fn current_stream(out: &[Output]) -> &Output {
     for request in out {
-        if let Request::Now(now) = request
-            && let Now::Party(crate::engine::party::Out::RunText { .. }) = now.as_ref()
+        if let Output::Port(Out::Now(now)) = request
+            && let Peer::Party(crate::engine::party::Out::RunText { .. }) = now
         {
             return request;
         }
     }
     panic!("current supplied retry reaches the public stream boundary")
 }
-fn is_empty(out: &[Request]) -> bool {
+fn is_empty(out: &[Output]) -> bool {
     out.is_empty()
 }
-fn has_write(out: &[Request]) -> bool {
+fn has_write(out: &[Output]) -> bool {
     for request in out {
         match request {
-            Request::Write(..) => return true,
-            Request::Ask { .. } | Request::Held(..) | Request::Now(..) => {}
+            Output::Port(Out::Write(..)) => return true,
+            Output::Port(Out::Ask(..) | Out::Held(..) | Out::Now(..)) | Output::Host(_) => {}
         }
     }
     false
 }
-fn has_watch_end(out: &[Request]) -> bool {
+fn has_watch_end(out: &[Output]) -> bool {
     for request in out {
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::WatchEnded { .. }) = held.as_ref()
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::WatchEnded { .. }) = held
         {
             return true;
         }
@@ -137,8 +138,8 @@ fn opaque_content_calls_are_attempt_fenced_without_deriving_a_text_turn() {
             window: window(),
         }),
     );
-    let Request::Now(now) = current_stream(&opened) else { panic!("now stream") };
-    let Now::Party(crate::engine::party::Out::RunText { turn, text, call: Some(shown), .. }) = now.as_ref() else {
+    let Output::Port(Out::Now(now)) = current_stream(&opened) else { panic!("now stream") };
+    let Peer::Party(crate::engine::party::Out::RunText { turn, text, call: Some(shown), .. }) = now else {
         panic!("opaque current call")
     };
     assert_eq!(*turn, views::TurnName { attempt: 7, turn: 1, retry: 1 });
@@ -156,17 +157,17 @@ fn content_call(id: &[u8]) -> views::Call {
         began: None,
     }
 }
-fn delivered_run(out: &[Request]) -> Option<&Run> {
+fn delivered_run(out: &[Output]) -> Option<&Run> {
     for request in out {
         match request {
-            Request::Held(held) => {
-                if let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = held.as_ref()
+            Output::Port(Out::Held(held)) => {
+                if let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = held
                     && let Document::Run(run) = document.as_ref()
                 {
                     return Some(run);
                 }
             }
-            Request::Write(..) | Request::Ask { .. } | Request::Now(..) => {}
+            Output::Port(Out::Write(..) | Out::Ask(..) | Out::Now(..)) | Output::Host(_) => {}
         }
     }
     None

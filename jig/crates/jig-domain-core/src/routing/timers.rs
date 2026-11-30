@@ -83,12 +83,6 @@ impl Core {
         self.ordinary_due(now, wall, new_work)
     }
 
-    pub(crate) fn due_deferring_activation(&self, now: Time, wall: Wall, new_work: bool) -> Option<Timer> {
-        let timer = self.ordinary_due(now, wall, new_work)?;
-        // When no ordinary timer is due, there is nothing for activation to precede.
-        if self.activation_deadline(now, wall, new_work).is_some() { None } else { Some(timer) }
-    }
-
     fn ordinary_due(&self, now: Time, wall: Wall, new_work: bool) -> Option<Timer> {
         for (timer, deadline) in self.deadlines(now, wall) {
             if self.timer_runs(timer, new_work)
@@ -111,7 +105,7 @@ impl Core {
 
     /// The deployment row this decision writes, if any (domain/engine/decisions.md, 1.4).
     #[must_use]
-    pub fn decision_header(&mut self, wrote: bool) -> Option<Record> {
+    pub(crate) fn decision_header(&mut self, wrote: bool) -> Option<Record> {
         let marked = core::mem::replace(&mut self.ended_groups.changed, false);
         if wrote || marked || self.counters.dirty() { Some(self.counters.commit_record()) } else { None }
     }

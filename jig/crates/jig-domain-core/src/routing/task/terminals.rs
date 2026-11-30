@@ -1,9 +1,10 @@
 //! Task acknowledgements, holdings, and keyed terminals
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::vocabulary::connector_ask;
+use crate::engine::Out;
+use crate::engine::hosts::HostWork;
 use crate::{
-    CallPart, Core, CoreRecord, Held, Key, Limits, PersonTaskRoute, Record, Request, SentRoute, Write,
+    CallPart, Core, CoreRecord, Key, Limits, Output, PersonTaskRoute, Record, SentRoute, Write,
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
 };
 use alloc::boxed::Box;
@@ -12,7 +13,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo};
 
-pub(crate) fn lifted(core: &mut Core, env: &Env<Limits>, reply_to: ReplyTo, released: u32, out: &mut Queue<Request>) {
+pub(crate) fn lifted(core: &mut Core, env: &Env<Limits>, reply_to: ReplyTo, released: u32, out: &mut Queue<Output>) {
     let token = reply_to.into_token();
     let Some(Flight::PersonTask { request, route: PersonTaskRoute::Lift(hold) }) = core.land_task(token) else {
         return;
@@ -25,22 +26,25 @@ pub(crate) fn lifted(core: &mut Core, env: &Env<Limits>, reply_to: ReplyTo, rele
     );
 }
 
-pub(crate) fn released(core: &mut Core, env: &Env<Limits>, revision: u32, out: &mut Queue<Request>) {
+pub(crate) fn released(core: &mut Core, env: &Env<Limits>, revision: u32, out: &mut Queue<Output>) {
     core.release_revision(env, revision, out);
 }
 
-pub(crate) fn erase(key: tasks::Key, out: &mut Queue<Request>) {
-    out.push(Request::Write(Write::Erase(Key::Tasks(key))));
+pub(crate) fn erase(key: tasks::Key, out: &mut Queue<Output>) {
+    out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(key)))));
 }
 
-pub(crate) fn relay(core: &mut Core, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+pub(crate) fn relay(core: &mut Core, env: &Env<Limits>, task: u64, out: &mut Queue<Output>) {
     let Some(relay) = crate::effects::relays::next(core, task, env.limits.tasks.run_inbox) else { return };
-    out.push(Request::Held(Box::new(relay)));
+    out.push(Output::Host(relay));
 }
 
-pub(crate) fn resolve_uncertain(core: &mut Core, entry: u64, again: bool, out: &mut Queue<Request>) {
+pub(crate) fn resolve_uncertain(core: &mut Core, entry: u64, again: bool, out: &mut Queue<Output>) {
     for connector in &core.connector_recipients.effects {
-        out.push(connector_ask(*connector, contract::Ask::Effects(contract::effects::Ask::Resolve { entry, again })));
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(*connector),
+            contract::Ask::Effects(contract::effects::Ask::Resolve { entry, again }),
+        )));
     }
 }
 
@@ -50,7 +54,7 @@ pub(crate) fn sent(
     reply_to: ReplyTo,
     task: u64,
     word: tasks::Word,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let request = reply_to.into_token();
     match core.sent(request, task, &word, env.limits.tasks.inbox_messages, env.limits.tasks.tasks) {
@@ -62,8 +66,8 @@ pub(crate) fn sent(
     }
 }
 
-pub(crate) fn stop(task: u64, attempt: u64, out: &mut Queue<Request>) {
-    out.push(Request::Held(Box::new(Held::StopRun { task, attempt })));
+pub(crate) fn stop(task: u64, attempt: u64, out: &mut Queue<Output>) {
+    out.push(Output::Host(HostWork::StopRun { task, attempt }));
 }
 
 pub(crate) fn restore_refused(core: &mut Core) {
@@ -77,7 +81,7 @@ pub(crate) fn taken(
     task: u64,
     holdings: Box<[tasks::Holding]>,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let mut entries = List::with_capacity(u32::try_from(holdings.len()).expect("bounded task holdings"));
     for holding in holdings {
@@ -102,15 +106,18 @@ pub(crate) fn taken(
         }
     }
     for (resource, entry) in entries.into_boxed() {
-        out.push(connector_ask(
-            resource.connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(resource.connector),
             contract::Ask::Resources(contract::resources::Ask::Hold { task, resource, entry }),
-        ));
+        )));
     }
 }
 
-pub(crate) fn end_topic(task: u64, subscription: u64, connector: u16, out: &mut Queue<Request>) {
-    out.push(connector_ask(connector, contract::Ask::Topics(contract::topics::Ask::Ended { task, subscription })));
+pub(crate) fn end_topic(task: u64, subscription: u64, connector: u16, out: &mut Queue<Output>) {
+    out.push(Output::Port(Out::Ask(
+        contract::Connector(connector),
+        contract::Ask::Topics(contract::topics::Ask::Ended { task, subscription }),
+    )));
 }
 
 pub(crate) fn writer_waiting(
@@ -118,7 +125,7 @@ pub(crate) fn writer_waiting(
     env: &Env<Limits>,
     task: u64,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     if crate::routing::run::claim::discard(core, task, out) {
         let mut follow = Queue::uncapped();
@@ -137,7 +144,7 @@ pub(crate) fn acknowledged(
     task: u64,
     attempt: u64,
     parked: bool,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let token = reply_to.into_token();
     let _flight = core.land_task(token);
@@ -146,11 +153,11 @@ pub(crate) fn acknowledged(
             if parked {
                 terminal.end = tasks::End::Parked;
             }
-            out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Terminal(terminal.clone())))));
+            out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Terminal(terminal.clone()))))));
         }
-        out.push(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone())))));
+        out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     }
-    out.push(Request::Held(Box::new(Held::TaskTerminalAcknowledged { task, attempt })));
+    out.push(Output::Host(HostWork::TaskTerminalAcknowledged { task, attempt }));
     let lost = core.tasks.lost_writes(task, attempt);
     for &connector in core.connector_recipients.resources.as_ref() {
         let mut resources = List::with_capacity(u32::try_from(lost.len()).expect("bounded lost names"));
@@ -159,13 +166,13 @@ pub(crate) fn acknowledged(
                 resources.push(name.clone()).expect("one name per lost writer");
             }
         }
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::Lost {
                 task,
                 attempt,
                 resources: resources.into_boxed(),
             }),
-        ));
+        )));
     }
 }

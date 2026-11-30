@@ -212,4 +212,4 @@ fn send_asked(
     out.push(Out::Now(Peer::Host(channel, Down::Link(wire::LinkDown::Asked { run, attempt, number, answer }))));
 }
 
-pub(super) use down::{held, now};
+pub(crate) use down::{HostWork, emit};

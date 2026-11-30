@@ -1,9 +1,9 @@
 //! One serialized walk for deletion and retention
 //! (jig/docs/design/protocol/store/growth.md, 1.1; retention.md, 5–6).
 mod retention;
+use crate::engine::Out;
 use crate::engine::store as engine_store;
-use crate::vocabulary::connector_ask;
-use crate::{Core, Key, Limits, Request, Write, reads};
+use crate::{Core, Key, Limits, Output, Write, reads};
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
 use jig_domain_people as people;
@@ -76,7 +76,7 @@ enum Phase {
     Record,
 }
 
-pub(crate) fn scan(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, select: Select) {
+pub(crate) fn scan(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, select: Select) {
     if let Select::Retention = select {
         if core.erasures.retention_running {
             return;
@@ -90,11 +90,11 @@ pub(crate) fn scan(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>,
     }
     begin(core, env, out, select);
 }
-fn begin(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, select: Select) {
+fn begin(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, select: Select) {
     let walk = Walk { select, after: None, task: None, retention: retention::Pass::new() };
     next_record(core, env, out, walk);
 }
-fn next_record(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, walk: Walk) {
+fn next_record(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, walk: Walk) {
     match walk.select {
         Select::Retention => retention::next(core, env, out, walk),
         Select::Project(_) => {
@@ -111,7 +111,7 @@ fn next_record(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, wal
 fn ask(
     core: &mut Core,
     env: &Env<Limits>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     scope: reads::Scope,
     after: Option<reads::Position>,
     rows: u32,
@@ -123,7 +123,7 @@ fn ask(
     );
 }
 
-pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, load: Token, result: engine_store::Answer) -> Queue<Request> {
+pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, load: Token, result: engine_store::Answer) -> Queue<Output> {
     let range = reads::erase_range(core, load);
     let mut out = Queue::uncapped();
     let (rows, next) = match result {
@@ -170,7 +170,7 @@ pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, load: Token, result: en
     }
     out
 }
-fn own_rows(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, walk: Walk, after: Option<reads::Position>) {
+fn own_rows(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, walk: Walk, after: Option<reads::Position>) {
     let task = walk.task.as_ref().expect("erasing task");
     let scope = task.mode.scope(task.record.number);
     core.erasures.walk = Some(walk);
@@ -180,7 +180,7 @@ fn own_rows(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, walk: 
 fn task_rows(
     core: &mut Core,
     env: &Env<Limits>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     mut walk: Walk,
     mut task: Erasing,
     range: reads::Range,
@@ -192,7 +192,7 @@ fn task_rows(
         Phase::Rows => {
             for row in rows {
                 erase_reply(&task.record, &row.value, out);
-                out.push(Request::Write(Write::Erase(row.value.key())));
+                out.push(Output::Port(Out::Write(Write::Erase(row.value.key()))));
             }
             let after = if next.is_some() {
                 next
@@ -212,13 +212,13 @@ fn task_rows(
         }
         Phase::Record => {
             assert!(rows.is_empty() && next.is_none(), "rows gone before owner");
-            out.push(Request::Write(Write::DropHistory { task: number }));
+            out.push(Output::Port(Out::Write(Write::DropHistory { task: number })));
             if let Mode::Whole | Mode::Record { .. } = task.mode {
-                out.push(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Ended(number)))));
+                out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::Ended(number))))));
                 unname(core, number, out);
             }
             if task.mode.whole() {
-                out.push(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Summary(number)))));
+                out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::Summary(number))))));
             }
             match task.mode {
                 Mode::Whole => {}
@@ -231,12 +231,15 @@ fn task_rows(
         }
     }
 }
-fn unname(core: &Core, task: u64, out: &mut Queue<Request>) {
+fn unname(core: &Core, task: u64, out: &mut Queue<Output>) {
     for &connector in core.connector_recipients.resources.as_ref() {
-        out.push(connector_ask(connector, contract::Ask::Resources(contract::resources::Ask::Unname { task })));
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
+            contract::Ask::Resources(contract::resources::Ask::Unname { task }),
+        )));
     }
 }
-fn finish(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, select: Select) {
+fn finish(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, select: Select) {
     match select {
         Select::Project(project) => crate::admission::deletion::tasks_erased(core, env, out, project),
         Select::Retention => {
@@ -249,7 +252,7 @@ fn finish(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, select: 
     }
 }
 
-fn erase_reply(record: &tasks::TaskSummary, value: &crate::Record, out: &mut Queue<Request>) {
+fn erase_reply(record: &tasks::TaskSummary, value: &crate::Record, out: &mut Queue<Output>) {
     let line = match value {
         crate::Record::Tasks(tasks::Stored::Activity(line)) => line,
         crate::Record::Tasks(_)
@@ -288,7 +291,7 @@ fn erase_reply(record: &tasks::TaskSummary, value: &crate::Record, out: &mut Que
                 activity: tasks::Newest::of(line.position),
             },
         };
-        out.push(Request::Write(Write::Erase(Key::Tasks(update.key()))));
+        out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(update.key())))));
     }
 }
 
@@ -297,9 +300,9 @@ fn erase_indexes(
     env: &Env<Limits>,
     record: &tasks::TaskSummary,
     whole: bool,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
-    out.push(Request::Write(Write::DropTranscript { task: record.number }));
+    out.push(Output::Port(Out::Write(Write::DropTranscript { task: record.number })));
     if whole {
         erase_ended_indexes(core, record, out);
     }
@@ -308,43 +311,46 @@ fn erase_indexes(
             let update =
                 tasks::Update { party, at: record.ended_at, task: record.number, object: tasks::UpdateObject::Result };
             for key in [update.key(), tasks::Key::Result { party, position: record.result_position }] {
-                out.push(Request::Write(Write::Erase(Key::Tasks(key))));
+                out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(key)))));
             }
             // Both positions go even when the party is no longer in memory.
             for key in [
                 people::Key::EndedRead { task: record.number, party },
                 people::Key::ReadConversation { task: record.number, party },
             ] {
-                out.push(Request::Write(Write::Erase(Key::People(key))));
+                out.push(Output::Port(Out::Write(Write::Erase(Key::People(key)))));
             }
             forget_party(core, env, record, party, out);
         }
         tasks::Party::Task(requester) => {
-            out.push(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Delegate { requester, task: record.number }))));
+            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::Delegate {
+                requester,
+                task: record.number,
+            })))));
         }
         tasks::Party::Deployment { .. } => {}
     }
 }
-fn erase_ended_indexes(core: &mut Core, record: &tasks::TaskSummary, out: &mut Queue<Request>) {
+fn erase_ended_indexes(core: &mut Core, record: &tasks::TaskSummary, out: &mut Queue<Output>) {
     core.ended_index_changed(record.requester, record.project, record.label, record.flags.listed);
     match record.requester {
         tasks::Party::Person(party) => {
             let index =
                 tasks::EndedByParty { party, label: record.label, ended_at: record.ended_at, task: record.number };
-            out.push(Request::Write(Write::Erase(Key::Tasks(index.key()))));
+            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(index.key())))));
         }
         tasks::Party::Task(requester) => {
-            out.push(Request::Write(Write::Erase(Key::Tasks(tasks::Key::EndedDelegate {
+            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::EndedDelegate {
                 requester,
                 task: record.number,
-            }))));
+            })))));
         }
         tasks::Party::Deployment { .. } => {}
     }
     erase_project_index(record, out);
 }
 
-fn erase_project_index(record: &tasks::TaskSummary, out: &mut Queue<Request>) {
+fn erase_project_index(record: &tasks::TaskSummary, out: &mut Queue<Output>) {
     if record.flags.listed {
         let index = tasks::EndedByProject {
             project: record.project,
@@ -352,11 +358,11 @@ fn erase_project_index(record: &tasks::TaskSummary, out: &mut Queue<Request>) {
             ended_at: record.ended_at,
             task: record.number,
         };
-        out.push(Request::Write(Write::Erase(Key::Tasks(index.key()))));
+        out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(index.key())))));
     }
 }
 
-fn forget_party(core: &mut Core, env: &Env<Limits>, record: &tasks::TaskSummary, party: u64, out: &mut Queue<Request>) {
+fn forget_party(core: &mut Core, env: &Env<Limits>, record: &tasks::TaskSummary, party: u64, out: &mut Queue<Output>) {
     drop(core.ended_chats.remove(&record.number));
     core.touch_party(party);
     let event = people::Event::Forget {
@@ -369,7 +375,7 @@ fn forget_party(core: &mut Core, env: &Env<Limits>, record: &tasks::TaskSummary,
     crate::routing::step::step_people(core, env, event, &mut child);
     for _ in 0..child.len() {
         match child.pop().expect("forget output count") {
-            people::Request::Erase { key } => out.push(Request::Write(Write::Erase(Key::People(key)))),
+            people::Request::Erase { key } => out.push(Output::Port(Out::Write(Write::Erase(Key::People(key))))),
             people::Request::Act { .. }
             | people::Request::Acted { .. }
             | people::Request::ConnectorActed { .. }

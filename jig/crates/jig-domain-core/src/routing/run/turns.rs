@@ -1,6 +1,7 @@
 //! Turns and their current windows commit together (domain/engine/executors-transcripts.md, 1).
-use crate::{Core, CoreKey, CoreRecord, Held, Key, Limits, Record, Request, Write};
-use alloc::boxed::Box;
+use crate::engine::Out;
+use crate::engine::hosts::HostWork;
+use crate::{Core, CoreKey, CoreRecord, Key, Limits, Output, Record, Write};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue};
 
@@ -9,7 +10,7 @@ pub(crate) fn route_accepted_turn(
     env: &Env<Limits>,
     accepted: tasks::Accepted,
     record: crate::TurnRecord,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let (task, attempt, turn) = (record.task, record.attempt, record.turn);
     let refused = &core.tasks.task(task).expect("accepted turn task live").refused;
     let proof = core.proofs.get_mut(&task).expect("turn proof reserved before child mutation");
@@ -28,10 +29,10 @@ pub(crate) fn route_accepted_turn(
             if record.opens_window {
                 proof.window = Some(crate::CurrentWindow { attempt, turn, closed: false });
             }
-            out.push(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone())))));
-            out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Turn(record)))));
+            out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
+            out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Turn(record))))));
             for key in core.retire_calls(task, attempt, turn, env.limits.call_records) {
-                out.push(Request::Write(Write::Erase(Key::Core(CoreKey::Call(key)))));
+                out.push(Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Call(key))))));
             }
 
             core.retire_parts(task, Some((attempt, turn)), &mut out);
@@ -39,9 +40,9 @@ pub(crate) fn route_accepted_turn(
         }
         tasks::Accepted::Already => {}
     }
-    out.push(Request::Held(Box::new(Held::TaskTurnKept { task, attempt, turn })));
+    out.push(Output::Host(HostWork::TaskTurnKept { task, attempt, turn }));
     if let Some(relay) = crate::effects::relays::next(core, task, env.limits.tasks.run_inbox) {
-        out.push(Request::Held(Box::new(relay)));
+        out.push(Output::Host(relay));
     }
     out
 }

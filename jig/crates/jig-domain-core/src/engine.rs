@@ -3,13 +3,11 @@
 
 pub use jig_domain_core_vocabulary::engine::*;
 
-use crate::{Ask, Config, Core, Event, Held, Limits, Now, Request, Timer, host_work::HostWork, start::port};
+use crate::{Config, Core, Event, Limits, Timer, start::port};
 
 pub(crate) mod hosts;
 use alloc::boxed::Box;
-use jig_domain_contract::{
-    self as contract, Connector, Declaration, StartProblem, Up, lifecycle, procedures, requests,
-};
+use jig_domain_contract::{self as contract, Declaration, StartProblem, Up, lifecycle, procedures, requests};
 use jig_domain_fleet as fleet;
 
 use skein_lib::{Env, Queue, Time, Wall};
@@ -20,7 +18,7 @@ pub(crate) const PUBLIC_RESUME_START: u64 = 1_u64 << 62_u32;
 /// The core behind the functions a root calls.
 #[derive(Hash, Debug)]
 pub struct Engine {
-    core: Core,
+    pub(crate) core: Core,
 }
 
 impl Engine {
@@ -42,19 +40,14 @@ impl Engine {
         self.core.hosting.port.pieces_dropped()
     }
 
-    /// Shared access to the core while the ports are being introduced.
+    /// Shared access to the core for the application's reads.
     #[must_use]
     pub fn core(&self) -> &Core {
         &self.core
     }
-
-    /// Exclusive access to the core while the ports are being introduced.
-    pub fn core_mut(&mut self) -> &mut Core {
-        &mut self.core
-    }
 }
 
-/// Take one input as one decision, appending the core's requests in order.
+/// Take one input as one decision, appending its outputs in order.
 #[expect(clippy::too_many_lines, reason = "the port dispatcher keeps early refusals beside the admitted inputs")]
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     use crate::reads::{Read, Reader, settings};
@@ -66,14 +59,14 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
             read: Read::RevisionMetadata { project, number },
         }) => {
             let requests = settings::revision_metadata(&mut engine.core, env, reply, sign_in, project, number);
-            append_to_core(&mut engine.core, env, requests, out);
+            hosts::emit(&mut engine.core, env, requests, out);
         }
         In::Party(party::In::Read {
             reader: Reader::Party { reply, sign_in },
             read: Read::ProjectProposal { project, proposer, number },
         }) => {
             let requests = settings::project_proposal(&mut engine.core, env, reply, sign_in, project, proposer, number);
-            append_to_core(&mut engine.core, env, requests, out);
+            hosts::emit(&mut engine.core, env, requests, out);
         }
         In::Party(input) => {
             let judged = match &engine.core.charter_room {
@@ -81,7 +74,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
                 None => Ok(input),
             };
             match judged {
-                Ok(input) => core_event(engine, env, Event::Party(input), out),
+                Ok(input) => core_event(&mut engine.core, env, Event::Party(input), out),
                 Err((to, at, setting, failure)) => {
                     let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
                     out.push(Out::Held(Peer::Party(party::Out::Reply {
@@ -91,8 +84,8 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
                 }
             }
         }
-        In::Application(input) => core_event(engine, env, Event::Application(input), out),
-        In::Account(event) => core_event(engine, env, Event::Account(event), out),
+        In::Application(input) => core_event(&mut engine.core, env, Event::Application(input), out),
+        In::Account(event) => core_event(&mut engine.core, env, Event::Account(event), out),
         In::Host(_, host::In::Ended(ended)) if engine.core.start_failure().is_some() => {
             if let Some((connector, part)) = ended.part {
                 out.push(Out::Ask(
@@ -110,12 +103,12 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
                     attempt: attempt.raw(),
                     guides,
                 });
-                core_event(engine, env, event, out);
+                core_event(&mut engine.core, env, event, out);
             }
         }
         In::Host(channel, input) => {
             if let Some(event) = hosts::input(&mut engine.core.hosting.port, channel, input) {
-                core_event(engine, env, event, out);
+                core_event(&mut engine.core, env, event, out);
             }
         }
         In::Hosting(host::Hosting::Answered { to, answer }) => {
@@ -135,11 +128,11 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
         }
         In::Hosting(host::Hosting::Assembled(input)) => {
             let event = hosts::assembled(&mut engine.core.hosting.port, input);
-            core_event(engine, env, event, out);
+            core_event(&mut engine.core, env, event, out);
         }
         In::Hosting(host::Hosting::Asked { channel, run, attempt, number, answer }) => {
             let event = Event::Fleet(fleet::Event::Asked { channel: channel.0, run, attempt, number, answer });
-            core_event(engine, env, event, out);
+            core_event(&mut engine.core, env, event, out);
         }
         // A description for a retired run does not enter a decision. A
         // reserved application call still owns its completion and can drain.
@@ -153,11 +146,11 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
             | host::Hosting::Decided { .. }
             | host::Hosting::Subscribe { .. }),
         ) => {
-            core_event(engine, env, Event::Hosting(input), out);
+            core_event(&mut engine.core, env, Event::Hosting(input), out);
         }
         In::Resume(resume) if resume.0.raw() >= hosts::RESUME_START => {
             match engine.core.hosting.port.resume(resume.0) {
-                Some(hosts::Continuation::Fleet(event)) => core_event(engine, env, Event::Fleet(event), out),
+                Some(hosts::Continuation::Fleet(event)) => core_event(&mut engine.core, env, Event::Fleet(event), out),
                 Some(hosts::Continuation::Relay { to, call }) => {
                     hosts::calls::answered(&mut engine.core, to, Some(call), out);
                 }
@@ -166,7 +159,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
         }
         In::Resume(resume) if resume.0.raw() >= PUBLIC_RESUME_START => {
             if let Some(read) = engine.core.public_resumes.take(resume) {
-                core_event(engine, env, Event::PublicResume { read }, out);
+                core_event(&mut engine.core, env, Event::PublicResume { read }, out);
             }
         }
         // These exchanges answer before the caller continues; they advance no other work.
@@ -226,24 +219,24 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<
             unreachable!("not a start, store or connector port input")
         }
     }
-    append(engine, env, batch, out);
+    hosts::emit(&mut engine.core, env, batch, out);
 }
 
-fn core_event(engine: &mut Engine, env: &Env<Limits>, event: Event, out: &mut Queue<Out>) {
-    let requests = crate::step(&mut engine.core, env, event);
-    append(engine, env, requests, out);
+pub(crate) fn core_event(core: &mut Core, env: &Env<Limits>, event: Event, out: &mut Queue<Out>) {
+    let batch = crate::routing::step(core, env, event);
+    hosts::emit(core, env, batch, out);
 }
 
-/// Fire one due timer as one decision, appending the core's requests in order.
+/// Fire one due timer as one decision, appending its outputs in order.
 pub fn fire(engine: &mut Engine, env: &Env<Limits>, timer: Timer, out: &mut Queue<Out>) {
     let requests = crate::fire(&mut engine.core, env, timer);
-    append(engine, env, requests, out);
+    hosts::emit(&mut engine.core, env, requests, out);
 }
 
 /// Append the decision's finishing outputs after its synchronous hand-offs.
 pub fn finish(engine: &mut Engine, env: &Env<Limits>, out: &mut Queue<Out>) {
     let requests = crate::finish_decision(&mut engine.core, env);
-    append(engine, env, requests, out);
+    hosts::emit(&mut engine.core, env, requests, out);
 }
 
 /// Append the deployment header as the last write of a writing decision.
@@ -268,13 +261,6 @@ pub fn due(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Timer
     if timer.is_none() && !engine.core.stopping() && !idle(engine) { Some(Timer::Advance) } else { timer }
 }
 
-/// A child timer to fire when the root handles activation and advance in a separate pass.
-/// A due activation still takes precedence over every other engine timer.
-#[must_use]
-pub fn due_deferring_activation(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Timer> {
-    engine.core.due_deferring_activation(now, wall, admit == Admit::All)
-}
-
 /// The earliest deadline under the root's admission, including owed work now.
 #[must_use]
 pub fn next_deadline(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Option<Time> {
@@ -293,79 +279,4 @@ pub fn idle(engine: &Engine) -> bool {
     !(core.finish_owed()
         || !core.stopping()
             && (core.fleet.ready_to_resume(!core.settling()) || crate::admission::deletion::ready(core)))
-}
-
-/// Append requests from a direct core entrance, keeping every output at its place.
-pub fn append(engine: &mut Engine, env: &Env<Limits>, requests: Queue<Request>, out: &mut Queue<Out>) {
-    append_to_core(&mut engine.core, env, requests, out);
-}
-
-pub(crate) fn append_to_core(core: &mut Core, env: &Env<Limits>, requests: Queue<Request>, out: &mut Queue<Out>) {
-    let mut pending = Queue::uncapped();
-    append_host_port(core, requests, &mut pending, out);
-    drain(core, env, &mut pending, out);
-}
-
-fn append_host_port(core: &mut Core, mut requests: Queue<Request>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
-    for _ in 0..requests.len() {
-        route(core, requests.pop().expect("core request count"), pending, out);
-    }
-}
-
-fn route(core: &mut Core, request: Request, events: &mut Queue<Event>, out: &mut Queue<Out>) {
-    match request {
-        Request::Ask { connector, ask: Ask::Connector(ask) } => out.push(Out::Ask(Connector(connector), ask)),
-        Request::Write(write) => out.push(Out::Write(write)),
-        Request::Held(held) => match *held {
-            Held::Hosting(value) => out.push(Out::Held(Peer::Hosting(value))),
-            Held::Party(value) => out.push(Out::Held(Peer::Party(value))),
-            Held::Resume(value) => out.push(Out::Held(Peer::Resume(value))),
-            Held::Store(load) => out.push(Out::Held(Peer::Store(load))),
-            Held::Connector(connector, released) => out.push(Out::Held(Peer::Connector(connector, released))),
-            Held::Application(value) => out.push(Out::Held(Peer::Application(value))),
-            Held::Assign { .. }
-            | Held::ReadUsage { .. }
-            | Held::ReadList { .. }
-            | Held::Sources { .. }
-            | Held::CheckSource { .. }
-            | Held::PauseWorker { .. }
-            | Held::SignOutSource { .. }
-            | Held::Grant { .. }
-            | Held::Inbound { .. }
-            | Held::Relay { .. }
-            | Held::Acknowledge { .. }
-            | Held::TaskTerminalAcknowledged { .. }
-            | Held::TaskPartKept { .. }
-            | Held::AcknowledgePart { .. }
-            | Held::PartBusy { .. }
-            | Held::TaskTurnKept { .. }
-            | Held::AcknowledgeTurn { .. }
-            | Held::Cancel { .. }
-            | Held::Refuse { .. }
-            | Held::TurnBusy { .. }
-            | Held::StopRun { .. } => hosts::held(&mut core.hosting.port, *held, out),
-        },
-        Request::Now(now) => match *now {
-            Now::Party(value) => out.push(Out::Now(Peer::Party(value))),
-            Now::Application(value) => out.push(Out::Now(Peer::Application(value))),
-            Now::Account(request) => out.push(Out::Now(Peer::Account(request))),
-            Now::Hosting(value) => {
-                if let host::Assemble::Dropped { task } = value {
-                    core.hosting.port.drop_assignment(task);
-                }
-                out.push(Out::Now(Peer::Hosting(value)));
-            }
-            Now::Host(HostWork::CallBusy { to }) => hosts::calls::answered(core, to, None, out),
-            Now::Host(_) | Now::PartBusy { .. } => hosts::now(&mut core.hosting.port, *now, events, out),
-        },
-    }
-}
-
-fn drain(core: &mut Core, env: &Env<Limits>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
-    for _ in 0..env.limits.routes {
-        let Some(event) = pending.pop() else { break };
-        let requests = crate::step(core, env, event);
-        append_host_port(core, requests, pending, out);
-    }
-    assert!(pending.is_empty(), "host continuations finish in one decision");
 }

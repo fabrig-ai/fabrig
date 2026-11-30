@@ -1,6 +1,7 @@
 //! Connector notifications and documents retain only their opaque owner references.
 
 use crate::engine::host::Assemble;
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops::{Batch, Op, Refused, Why};
@@ -231,15 +232,13 @@ fn projection_outcomes_settle_only_their_writers_without_holding_or_waking_a_pro
                 contract::Up::Projections(contract::projections::Up::Outbox { entry: entries[0], outcome }),
             );
             while let Some(request) = out.pop() {
-                if let Request::Held(held) = &request
-                    && let Held::Hosting(Assemble::Answer { .. }) = **held
+                if let Output::Port(Out::Held(held)) = &request
+                    && let Peer::Hosting(Assemble::Answer { .. }) = *held
                 {
                     panic!("projection answered a call");
                 }
-                if let Request::Ask {
-                    ask: Ask::Connector(contract::Ask::Procedures(contract::procedures::Ask::Start { .. })),
-                    ..
-                } = request
+                if let Output::Port(Out::Ask(_, contract::Ask::Procedures(contract::procedures::Ask::Start { .. }))) =
+                    request
                 {
                     panic!("projection started a procedure");
                 }
@@ -408,15 +407,14 @@ fn a_refused_procedure_batch_sends_its_findings_to_its_connector() {
     );
     let mut refused = false;
     while let Some(request) = out.pop() {
-        if let Request::Ask {
-            connector: 2,
-            ask:
-                Ask::Connector(contract::Ask::Procedures(contract::procedures::Ask::StepRefused {
-                    task: 1,
-                    why: Refused { at: None, why: Why::Denied { findings, .. } },
-                    ..
-                })),
-        } = request
+        if let Output::Port(Out::Ask(
+            contract::Connector(2),
+            contract::Ask::Procedures(contract::procedures::Ask::StepRefused {
+                task: 1,
+                why: Refused { at: None, why: Why::Denied { findings, .. } },
+                ..
+            }),
+        )) = request
         {
             assert!(!findings.is_empty(), "the admission findings reach the connector");
             refused = true;

@@ -1,3 +1,4 @@
+use crate::engine::{Out, Peer};
 use crate::tests::new_core;
 use crate::tests::*;
 use jig_domain_link::{Form, Scheme};
@@ -132,9 +133,9 @@ fn assert_fresh_brief_tail(cut: bool) {
     for _ in 0..limits.notes.scopes {
         let mut owner = None;
         for request in &out {
-            if let Request::Held(held) = request
-                && let Held::Store(engine_store::Out::Load { load: loaded, range: engine_store::Range::Notes(_) }) =
-                    held.as_ref()
+            if let Output::Port(Out::Held(held)) = request
+                && let Peer::Store(engine_store::Out::Load { load: loaded, range: engine_store::Range::Notes(_) }) =
+                    held
             {
                 owner = Some(*loaded);
             }
@@ -146,7 +147,7 @@ fn assert_fresh_brief_tail(cut: bool) {
     }
     let mut tail_claim = None;
     for request in &out {
-        if let Request::Ask { connector: 1, ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Plan(plan))) } =
+        if let Output::Port(Out::Ask(jig_domain_contract::Connector(1), contract::Ask::Parts(parts::Ask::Plan(plan)))) =
             request
         {
             // The task's required text precedes the required tail.
@@ -282,7 +283,7 @@ fn assert_prepares(
             assert_eq!(*conversation, if resume { 1 } else { *attempt });
             prepared = true;
         }
-        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Activity(row)))) = request
+        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Activity(row))))) = request
             && let tasks::Line::RunBegan { fresh: why, .. } = &row.line
         {
             assert_eq!(*why, fresh, "the claim keeps why before the proof is replaced");

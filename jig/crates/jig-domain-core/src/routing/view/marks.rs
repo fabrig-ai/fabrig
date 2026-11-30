@@ -5,7 +5,7 @@
 //! the views child asks for documents from the decision's final live state.
 
 use crate::{
-    Core, Limits, Request,
+    Core, Limits, Output,
     documents::{self, Proposer, Subject, Touch},
     routing::Work,
 };
@@ -399,7 +399,7 @@ fn ending(core: &Core, watcher: Token, binding: &crate::WatchBinding, env: &Env<
     }
 }
 
-pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     let reconcile_runs = retention_owed(core);
     if core.changed_views.is_empty() && core.watch_part_marks.is_empty() && !reconcile_runs {
         return end_invalid(core, env);
@@ -445,7 +445,7 @@ pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Reques
     out
 }
 
-pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     let mut any = core.draining == Some(true) && (core.watch_flights() == 0);
     for (id, flight) in &core.flights {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
@@ -476,7 +476,7 @@ pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Request> 
     out
 }
 
-fn append(requests: Queue<Request>, out: &mut Queue<Request>) {
+fn append(requests: Queue<Output>, out: &mut Queue<Output>) {
     let mut requests = requests;
     for _ in 0..requests.len() {
         let request = requests.pop().expect("watch route outputs");

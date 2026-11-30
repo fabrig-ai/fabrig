@@ -3,7 +3,8 @@
 mod words;
 
 use super::{activity, own};
-use crate::{AtBound, Bound, Core, Figures, Limits, Request, Wait, WaitKind, WaitObject};
+use crate::engine::hosts::HostWork;
+use crate::{AtBound, Bound, Core, Figures, Limits, Output, Wait, WaitKind, WaitObject};
 use alloc::boxed::Box;
 use jig_domain_people::EntryKind;
 use jig_domain_tasks::{self as tasks, Active, EscalationHolder as Holder, Hold, HoldSource, Phase, TaskRecord};
@@ -210,7 +211,7 @@ pub(crate) fn quiet_news_due(core: &Core, event: &tasks::Event, wall: Wall) -> b
     }
 }
 
-pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     let mut out = Queue::uncapped();
     if !core.start_opened() {
         return out;
@@ -240,7 +241,7 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     let source = Box::new(HoldSource::Wait { words: words::source(core.wait_limits.waits, &agenda, quiet_wakes) });
     if let Some(attempt) = agenda.attempt {
         assert!(core.wait_alarms.parking.insert(task, Park { attempt, why, source }).is_ok(), "one park per task");
-        out.push(Request::Held(Box::new(crate::Held::StopRun { task, attempt })));
+        out.push(Output::Host(HostWork::StopRun { task, attempt }));
     } else {
         crate::routing::children::append_tasks(core, env, tasks::Event::HoldFrom { task, why, source }, &mut out);
     }
@@ -404,14 +405,7 @@ fn dispatch(wait: &Wait, figures: Figures, moving: Option<Wall>, may_hold: bool)
     Some(Outcome { at, action })
 }
 
-fn pass_question(
-    core: &mut Core,
-    env: &Env<Limits>,
-    asker: u64,
-    question: u64,
-    from: Holder,
-    out: &mut Queue<Request>,
-) {
+fn pass_question(core: &mut Core, env: &Env<Limits>, asker: u64, question: u64, from: Holder, out: &mut Queue<Output>) {
     let Some(row) = core.tasks.task(asker) else { return };
     let Some(holder) = crate::admission::escalation::next_question_holder(core, &core.wait_limits, row, from) else {
         return;

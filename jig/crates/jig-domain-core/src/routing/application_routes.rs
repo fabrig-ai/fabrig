@@ -2,9 +2,9 @@
 //! (`domain/connectors-facts.md`, section 1.5; `domain/model.md`, section 5).
 //! Closed at once (jig/docs/design/domain/people/acts.md, 2).
 
-use crate::vocabulary::connector_ask;
+use crate::engine::{Out, Peer};
 use crate::{
-    Core, Event, Family, Held, Limits, Request, fresh,
+    Core, Event, Family, Limits, Output, fresh,
     routing::{
         Work,
         party::dispatch::{Party, Routed},
@@ -42,7 +42,7 @@ pub(crate) fn start(
     act: Box<Act>,
     models: Box<[Box<[u8]>]>,
     input: Input,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Actor::Party { sign_in, .. } = act.by else { unreachable!("party application input") };
     let closed = match act.scope {
         people::ApplicationScope::Project(project) => !core.open_project(project),
@@ -51,15 +51,15 @@ pub(crate) fn start(
     if closed && core.people.person(sign_in, env.now, env.wall).is_some() {
         let Actor::Party { reply: reply_to, .. } = act.by else { unreachable!("party application input") };
         let mut out = Queue::uncapped();
-        out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply {
+        out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Reply {
             to: reply_to,
             reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
         }))));
         if core.connectors.contains(&input.connector) {
-            out.push(connector_ask(
-                input.connector,
+            out.push(Output::Port(Out::Ask(
+                contract::Connector(input.connector),
                 contract::Ask::Requests(contract::requests::Ask::Drop { owner: input.owner }),
-            ));
+            )));
         }
         return first(input.carried, out);
     }
@@ -75,10 +75,10 @@ pub(crate) fn start(
     };
     let mut out = first(unused, routed);
     if core.connectors.contains(&connector) {
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Out::Ask(
+            contract::Connector(connector),
             contract::Ask::Requests(contract::requests::Ask::Drop { owner: input.owner }),
-        ));
+        )));
     }
     out
 }
@@ -92,14 +92,14 @@ pub(crate) fn number(carried: Option<crate::Carried>) -> Option<u64> {
 }
 
 /// The output naming a carried value the core left unused.
-pub(crate) fn unused(number: u64) -> Request {
-    Request::Held(Box::new(Held::Party(crate::engine::party::Out::CarriedUnused { number })))
+pub(crate) fn unused(number: u64) -> Output {
+    Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::CarriedUnused { number })))
 }
 
 /// Puts the carried value's unused output before every other output, so
 /// the clients' component hears of it before the request's answer. The
 /// remaining outputs retain their order.
-pub(crate) fn first(unused: Option<u64>, requests: Queue<Request>) -> Queue<Request> {
+pub(crate) fn first(unused: Option<u64>, requests: Queue<Output>) -> Queue<Output> {
     let Some(number) = unused else { return requests };
     let mut rest = requests;
     let mut out = Queue::uncapped();
@@ -151,8 +151,8 @@ pub(crate) fn admitted(
     let token = Token::new(number);
     let request = core
         .fly(super::flight::Flight::Application { request, route: Flight { connector, token, part: false, carried } });
-    routed.out.push(connector_ask(
-        connector,
+    routed.out.push(Output::Port(Out::Ask(
+        contract::Connector(connector),
         contract::Ask::Requests(contract::requests::Ask::Decide {
             request,
             token,
@@ -162,7 +162,7 @@ pub(crate) fn admitted(
             role,
             retention: env.limits.people.request_retention,
         }),
-    ));
+    )));
 }
 
 pub(crate) fn part(
@@ -171,7 +171,7 @@ pub(crate) fn part(
     work: &mut Queue<Work>,
     request: Token,
     intent: people::PartyIntent,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Some((original, flight)) = core.application_mut(request) else { return empty() };
     assert!(!flight.part, "one synchronous core part at a time");
     let connector = flight.connector;
@@ -188,12 +188,12 @@ pub(crate) fn part(
     }
 }
 
-pub(crate) fn answer(connector: u16, request: Token, outcome: people::Outcome) -> Queue<Request> {
+pub(crate) fn answer(connector: u16, request: Token, outcome: people::Outcome) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(connector_ask(
-        connector,
+    out.push(Output::Port(Out::Ask(
+        contract::Connector(connector),
         contract::Ask::Requests(contract::requests::Ask::PartAnswered { request, outcome }),
-    ));
+    )));
     out
 }
 
@@ -203,7 +203,7 @@ pub(crate) fn finished(
     work: &mut Queue<Work>,
     request: Token,
     outcome: Result<Token, people::Again>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Some((request, flight)) = core.take_application(request) else { return empty() };
     assert!(!flight.part, "core part settled before whole outcome");
     let (outcome, unused) = match outcome {
@@ -216,6 +216,6 @@ pub(crate) fn finished(
     first(unused, super::party::people::route_people(core, env, work, people::Event::Decided { request, outcome }))
 }
 
-fn empty() -> Queue<Request> {
+fn empty() -> Queue<Output> {
     Queue::uncapped()
 }

@@ -1,6 +1,7 @@
 //! List counts respect visibility; keyed retries retain their first answer
 //! (jig/docs/design/client/domain/contract/requests.md, 1, and jig/docs/design/client/domain/contract/documents.md, 1).
 use super::*;
+use crate::engine::{Out, Peer};
 
 #[test]
 fn me_adds_the_largest_visible_list_omission_to_the_charters_count() {
@@ -160,26 +161,26 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
             let mut saved = 0_u32;
             while let Some(request) = out.pop() {
                 match request {
-                    Request::Held(held) => {
-                        if let Held::Party(crate::engine::party::Out::Reply {
+                    Output::Port(Out::Held(held)) => {
+                        if let Peer::Party(crate::engine::party::Out::Reply {
                             reply: people::Reply::Outcome(outcome),
                             ..
-                        }) = *held
+                        }) = held
                         {
                             assert_eq!(outcome, expected);
                             answered += 1;
                         }
                     }
-                    Request::Write(Write::Save(Record::People(people::Stored::Answer {
+                    Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Answer {
                         intent: kept,
                         outcome,
                         ..
-                    }))) => {
+                    })))) => {
                         assert_eq!(*kept, ask.clone());
                         assert_eq!(outcome, expected);
                         saved += 1;
                     }
-                    Request::Write(_) | Request::Now(_) | Request::Ask { .. } => {}
+                    Output::Port(Out::Write(_) | Out::Now(_) | Out::Ask(..)) | Output::Host(_) => {}
                 }
             }
             assert_eq!(answered, 1);
@@ -267,8 +268,16 @@ fn a_key_first_accounts_list_takes_the_direct_way_where_configured() {
 
 fn finish_read(core: &mut Core, env: &Env<Limits>, read: u64, expected_endpoint: u32) {
     let mut out = resume_fleet(core, env);
-    let Request::Held(held) = out.pop().expect("a queued read reaches the worker") else { panic!("worker read") };
-    let Held::ReadList { channel, read: sent, endpoint, grant } = *held else { panic!("worker read") };
+    let Output::Port(Out::Held(held)) = out.pop().expect("a queued read reaches the worker") else {
+        panic!("worker read")
+    };
+    let Peer::Host(
+        crate::engine::host::Channel(channel),
+        crate::engine::host::Down::Link(jig_domain_link::LinkDown::ReadList { read: sent, endpoint, grant }),
+    ) = held
+    else {
+        panic!("worker read")
+    };
     assert_eq!(sent, read);
     assert_eq!(endpoint, expected_endpoint);
     assert_eq!(grant.account, FIRST_SOURCE);

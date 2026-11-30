@@ -1,6 +1,7 @@
 //! A person's projectless task (jig/docs/design/domain/authority.md, 6.1).
 use super::runs::run_choice::{account, granted, host};
 use crate::engine::application;
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use jig_domain_contract as contract;
 
@@ -496,8 +497,8 @@ fn failures_past_the_tries_hold_without_an_inbox_until_cancelled() {
             }),
         );
         for request in &out {
-            if let Request::Now(now) = request
-                && let Now::Application(application::Out::RestoreRefused) = now.as_ref()
+            if let Output::Port(Out::Now(now)) = request
+                && let Peer::Application(application::Out::RestoreRefused) = now
             {
                 panic!("no recipient is valid for projectless work");
             }
@@ -577,10 +578,10 @@ fn ending_summary_keeps_the_core_assigned_result_position() {
     let mut ended = None;
     let mut summary = None;
     for request in &out {
-        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row)))) = request {
+        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row))))) = request {
             ended = Some(row);
         }
-        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Summary(row)))) = request {
+        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Summary(row))))) = request {
             summary = Some(row);
         }
     }

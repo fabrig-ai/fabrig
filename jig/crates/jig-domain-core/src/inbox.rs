@@ -452,7 +452,7 @@ pub(crate) fn seen_conversation_loaded(
     request: skein_lib::Token,
     row: Option<Box<tasks::TaskRecord>>,
     busy: bool,
-) -> Queue<crate::Request> {
+) -> Queue<crate::Output> {
     let Some((party, people::Seen::Conversation { task, .. })) =
         core.people.seen_context(core.people_request(request).expect("party route"))
     else {

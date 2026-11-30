@@ -1,5 +1,6 @@
 //! Turn and answer admission fences (domain/engine/executors-transcripts.md, 1, and domain/engine/executors.md, 4).
-use crate::{Core, Event, Limits, Request, TurnRecord, routing::Work};
+use crate::engine::Out;
+use crate::{Core, Event, Limits, Output, TurnRecord, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
@@ -14,21 +15,21 @@ pub(crate) fn route_answer(
     attempt: Token,
     answer: jig_domain_fleet::Terminal,
     worker: Option<u32>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     if !core.current_proof(run.raw(), attempt.raw()) {
         crate::routing::children::forget_answer_part(answer.part, &mut out);
         return out;
     }
     if let Some((connector, part)) = answer.part {
-        out.push(crate::vocabulary::connector_ask(
-            connector.0,
+        out.push(Output::Port(Out::Ask(
+            connector,
             jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Left {
                 task: run.raw(),
                 attempt: attempt.raw(),
                 part,
             }),
-        ));
+        )));
     }
     let jig_domain_fleet::Terminal {
         outcome,
@@ -292,7 +293,7 @@ pub(crate) fn route_turn(
     run: Token,
     attempt: Token,
     turn: jig_domain_link::Turn,
-) -> (Queue<Request>, bool) {
+) -> (Queue<Output>, bool) {
     assert!(core.current_proof(run.raw(), attempt.raw()), "current turn has reserved proof");
     let proof = core.proofs.get(&run.raw()).expect("current proof");
     let last_read = match proof.turn {

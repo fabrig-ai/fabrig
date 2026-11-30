@@ -1,5 +1,6 @@
 //! Closed at once (jig/docs/design/domain/people/acts.md, 2).
 use crate::engine::store as engine_store;
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
@@ -67,8 +68,8 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
     let closed = watch_outputs(&mut core, &limits, application(1));
     let unknown = watch_outputs(&mut core, &limits, application(99));
     let [
-        Request::Held(unknown_reply),
-        Request::Ask { ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::Drop { .. })), .. },
+        Output::Port(Out::Held(unknown_reply)),
+        Output::Port(Out::Ask(_, contract::Ask::Requests(contract::requests::Ask::Drop { .. }))),
     ] = unknown.as_ref()
     else {
         panic!("unknown project refuses without a save: {unknown:?}");
@@ -80,16 +81,16 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
     }
     assert!(core.application_input.is_none());
     let [
-        Request::Held(reply),
-        Request::Ask { ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::Drop { .. })), .. },
+        Output::Port(Out::Held(reply)),
+        Output::Port(Out::Ask(_, contract::Ask::Requests(contract::requests::Ask::Drop { .. }))),
     ] = closed.as_ref()
     else {
         panic!("refusal has no flight or save: {closed:?}");
     };
-    let Held::Party(crate::engine::party::Out::Reply { reply: closed_reply, .. }) = reply.as_ref() else {
+    let Peer::Party(crate::engine::party::Out::Reply { reply: closed_reply, .. }) = reply else {
         panic!("closed reply");
     };
-    let Held::Party(crate::engine::party::Out::Reply { reply: unknown_reply, .. }) = unknown_reply.as_ref() else {
+    let Peer::Party(crate::engine::party::Out::Reply { reply: unknown_reply, .. }) = unknown_reply else {
         panic!("unknown reply");
     };
     assert_eq!(closed_reply, unknown_reply);
@@ -109,15 +110,13 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
             },
         );
         let [
-            Request::Ask {
-                ask: Ask::Connector(contract::Ask::Parts(contract::parts::Ask::DropDocument { .. })), ..
-            },
-            Request::Held(value),
+            Output::Port(Out::Ask(_, contract::Ask::Parts(contract::parts::Ask::DropDocument { .. }))),
+            Output::Port(Out::Held(value)),
         ] = out.as_ref()
         else {
             panic!("read refuses without a handoff or save: {out:?}");
         };
-        let Held::Party(crate::engine::party::Out::Read { answer, .. }) = value.as_ref() else {
+        let Peer::Party(crate::engine::party::Out::Read { answer, .. }) = value else {
             panic!("read refusal");
         };
         assert_eq!(*answer, crate::reads::Answer::None(crate::reads::Why::Unknown));
@@ -164,23 +163,22 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
     close(&mut core);
     let mut out =
         crate::routing::view::routes::close_views(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, 1);
-    let Some(Request::Held(value)) = out.pop() else {
+    let Some(Output::Port(Out::Held(value))) = out.pop() else {
         panic!("held watch ending");
     };
-    let Held::Party(crate::engine::party::Out::WatchEnded { watcher: ended, why }) = value.as_ref() else {
+    let Peer::Party(crate::engine::party::Out::WatchEnded { watcher: ended, why }) = value else {
         panic!("watch ending");
     };
-    assert_eq!((*ended, *why), (watcher, views::End::Gone));
+    assert_eq!((ended, why), (watcher, views::End::Gone));
     let out = watch_outputs(
         &mut core,
         &limits,
         Event::Party(crate::engine::party::In::Delivered { watcher: application_watcher }),
     );
-    let Request::Held(value) = &out[0] else {
+    let Output::Port(Out::Held(value)) = &out[0] else {
         panic!("held application watch ending");
     };
-    let Held::Party(crate::engine::party::Out::ApplicationWatchEnded { watcher: ended, why, .. }) = value.as_ref()
-    else {
+    let Peer::Party(crate::engine::party::Out::ApplicationWatchEnded { watcher: ended, why, .. }) = value else {
         panic!("application watch ending");
     };
     assert_eq!((*ended, *why), (application_watcher, views::End::Gone));
@@ -237,7 +235,7 @@ fn a_closed_project_gets_no_repair_and_no_connector_resource() {
 #[test]
 fn no_party_reads_a_closed_projects_scope() {
     let (mut core, limits) = two_parties();
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(&mut core, &limits, 10, crate::reads::Read::Notes { project: 1, from: None })
     else {
         panic!("an open project can load notes");
@@ -265,7 +263,7 @@ fn no_party_reads_a_closed_projects_scope() {
                 },
                 crate::reads::Read::Activity { task: 1, before: None },
             ] {
-                let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+                let Peer::Party(crate::engine::party::Out::Read { answer, .. }) =
                     read_start(&mut core, &limits, sign_in, read)
                 else {
                     panic!("a closed scope admits no load");
@@ -448,7 +446,7 @@ fn project_documents(
     project: u32,
     rows: Box<[crate::reads::Row]>,
 ) -> Box<crate::reads::Page> {
-    let Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) =
+    let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) =
         read_start(core, limits, sign_in, crate::reads::Read::Notes { project, from: None })
     else {
         panic!("project notes load")
@@ -481,7 +479,7 @@ fn project_notes_hold_goal_scoped_rows_alone() {
                 crate::reads::admits(1, &scope, &Key::Notes(notes::Key::Line { scope: owner.clone(), name })),
                 owner == goal
             );
-            let Held::Store(engine_store::Out::Load { load, .. }) =
+            let Peer::Store(engine_store::Out::Load { load, .. }) =
                 read_start(&mut core, &limits, 10, crate::reads::Read::Notes { project, from: None })
             else {
                 panic!("notes load")
@@ -559,7 +557,7 @@ fn project_notes_are_the_projects_visibility() {
         Box::new([document_row(1, notes::Scope::Goal { project: 1, goal: 1 })]),
     );
     assert_eq!(page.rows.len(), 1, "an observer reads another party's chat");
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(&mut core, &limits, 11, crate::reads::Read::Notes { project: 1, from: None })
     else {
         panic!("observer load")
@@ -577,7 +575,7 @@ fn project_notes_are_the_projects_visibility() {
         ),
         Some(crate::reads::Answer::None(crate::reads::Why::Unknown))
     );
-    let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+    let Peer::Party(crate::engine::party::Out::Read { answer, .. }) =
         read_start(&mut core, &limits, 11, crate::reads::Read::Notes { project: 1, from: None })
     else {
         panic!("no project role admits no load")
@@ -613,9 +611,8 @@ fn write_chat_document(core: &mut Core, limits: &Limits, task: u64, title: &[u8]
     for _ in 0_u32..2 {
         let mut owner = None;
         for request in &out {
-            if let Request::Held(value) = request
-                && let Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) }) =
-                    value.as_ref()
+            if let Output::Port(Out::Held(value)) = request
+                && let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) }) = value
             {
                 assert!(owner.is_none(), "one notes load at a time");
                 owner = Some(*load);
@@ -626,7 +623,7 @@ fn write_chat_document(core: &mut Core, limits: &Limits, task: u64, title: &[u8]
     }
     let mut entry = None;
     for request in out {
-        if let Request::Write(Write::Save(Record::Notes(notes::Record::Entry(value)))) = request {
+        if let Output::Port(Out::Write(Write::Save(Record::Notes(notes::Record::Entry(value))))) = request {
             assert!(entry.is_none(), "one document written by this chat");
             entry = Some(value);
         }
@@ -671,7 +668,7 @@ fn a_party_lists_two_chats_documents() {
     }
     assert_eq!(page.next, None, "one read lists both documents");
     remove_observer(&mut core, &limits);
-    let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+    let Peer::Party(crate::engine::party::Out::Read { answer, .. }) =
         read_start(&mut core, &limits, 11, crate::reads::Read::Notes { project: 1, from: None })
     else {
         panic!("a party with no role reads none")

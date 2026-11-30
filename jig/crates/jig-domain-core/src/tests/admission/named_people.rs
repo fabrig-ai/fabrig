@@ -1,5 +1,6 @@
 //! Raw application batches answer unknown names before changing a child
 //! (jig/docs/design/domain/engine/decisions.md, 1.1).
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 
 const PERSON: u64 = 1;
@@ -119,13 +120,13 @@ fn raw_writers_refuse_unknown_people_before_any_child_changes() {
             let mut writes = Queue::uncapped();
             while let Some(request) = out.pop() {
                 match request {
-                    Request::Now(now) => {
-                        if let Now::Application(application::Out::RequestRefused { problem, .. }) = *now {
+                    Output::Port(Out::Now(now)) => {
+                        if let Peer::Application(application::Out::RequestRefused { problem, .. }) = now {
                             refused = Some(problem);
                         }
                     }
-                    Request::Write(write) => writes.push(write),
-                    Request::Held(_) | Request::Ask { .. } => {}
+                    Output::Port(Out::Write(write)) => writes.push(write),
+                    Output::Port(Out::Held(_) | Out::Ask(..)) | Output::Host(_) => {}
                 }
             }
             if named == PERSON {

@@ -2,6 +2,7 @@
 //! `client/domain/contract/reads.md`, 1, and `client/domain/contract/watches.md`, 1.1–1.2; `domain/engine/views.md`.
 
 use crate::engine::application;
+use crate::engine::{Out, Peer};
 use crate::tests::*;
 
 const CONFIGURED_PROJECTS: u32 = 2; // The fixture seeds projects 1 and 2.
@@ -71,21 +72,21 @@ fn period_core(configured: u64) -> (Core, Limits) {
     (core, limits)
 }
 
-fn has_write(out: &[Request]) -> bool {
+fn has_write(out: &[Output]) -> bool {
     for request in out {
         match request {
-            Request::Write(_) => return true,
-            Request::Held(_) | Request::Now(_) | Request::Ask { .. } => {}
+            Output::Port(Out::Write(_)) => return true,
+            Output::Port(Out::Held(_) | Out::Now(_) | Out::Ask(..)) | Output::Host(_) => {}
         }
     }
     false
 }
 
-fn frame_delivery(out: &[Request], watcher: Token) -> Option<Frame> {
+fn frame_delivery(out: &[Output], watcher: Token) -> Option<Frame> {
     let mut delivered = None;
     for request in out {
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Delivery { watcher: actual, document }) = held.as_ref()
+        if let Output::Port(Out::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Delivery { watcher: actual, document }) = held
             && *actual == watcher
         {
             let Document::Frame(frame) = document.as_ref() else { panic!("watched frame") };
@@ -121,7 +122,7 @@ fn assert_frame_project_pool(frame: &Frame, pool: Option<&Ledger>) {
     assert_eq!(named, 1, "the frame names the project to reread");
 }
 
-fn held_project_read(core: &mut Core, limits: &Limits) -> (Project, Box<Held>) {
+fn held_project_read(core: &mut Core, limits: &Limits) -> (Project, Peer) {
     let out = watch_outputs(
         core,
         limits,
@@ -133,11 +134,11 @@ fn held_project_read(core: &mut Core, limits: &Limits) -> (Project, Box<Held>) {
     let mut answer = None;
     for request in out {
         match request {
-            Request::Held(held) => {
-                let Held::Party(crate::engine::party::Out::Read {
+            Output::Port(Out::Held(held)) => {
+                let Peer::Party(crate::engine::party::Out::Read {
                     answer: crate::reads::Answer::Document(document),
                     ..
-                }) = held.as_ref()
+                }) = &held
                 else {
                     panic!("authenticated held live read")
                 };
@@ -145,13 +146,15 @@ fn held_project_read(core: &mut Core, limits: &Limits) -> (Project, Box<Held>) {
                 assert!(answer.is_none(), "one held answer per read");
                 answer = Some((project.as_ref().clone(), held));
             }
-            Request::Write(_) | Request::Now(_) | Request::Ask { .. } => panic!("read decides nothing"),
+            Output::Port(Out::Write(_) | Out::Now(_) | Out::Ask(..)) | Output::Host(_) => {
+                panic!("read decides nothing")
+            }
         }
     }
     answer.expect("authenticated project read answer")
 }
 
-fn period_outputs(core: &mut Core, limits: &Limits, project: u32, period: u64, budget: u64) -> Box<[Request]> {
+fn period_outputs(core: &mut Core, limits: &Limits, project: u32, period: u64, budget: u64) -> Box<[Output]> {
     let first = watch_outputs(
         core,
         limits,
@@ -203,7 +206,7 @@ fn a_cross_project_period_holds_the_frame_signal_and_project_reread_until_durabi
     let out = period_outputs(&mut core, &limits, 2, 2, 1000);
     let mut funding_writes = 0_u32;
     for request in &out {
-        if let Request::Write(Write::Save(Record::Tasks(record))) = request {
+        if let Output::Port(Out::Write(Write::Save(Record::Tasks(record)))) = request {
             let tasks::Stored::Ledger(row) = record else {
                 let tasks::Stored::ClosedLedger(row) = record else { panic!("no task in the period fixture") };
                 assert_eq!(row.funder, tasks::Funder::Period { project: 2, period: 1 });
@@ -220,18 +223,18 @@ fn a_cross_project_period_holds_the_frame_signal_and_project_reread_until_durabi
     let frame = frame_delivery(&out, watcher).expect("cross-project frame signal is held");
     assert_frame_project_pool(&frame, before.pools.get(0));
     let room = limits.routes;
-    let mut journal = skein_lib::Journal::<Write, Box<Held>>::uncapped(room, 0);
+    let mut journal = skein_lib::Journal::<Write, Peer>::uncapped(room, 0);
     let mut decision = journal.decide();
     let mut writes = 0_u32;
     for request in out {
         match request {
-            Request::Write(write) => {
+            Output::Port(Out::Write(write)) => {
                 decision.push_write(write);
                 writes = writes.checked_add(1).expect("bounded period outputs");
             }
-            Request::Held(held) => decision.push_held(held),
-            Request::Now(_) => {}
-            Request::Ask { .. } => panic!("no connector or recurring work in this fixture"),
+            Output::Port(Out::Held(held)) => decision.push_held(held),
+            Output::Port(Out::Now(_)) => {}
+            Output::Port(Out::Ask(..)) | Output::Host(_) => panic!("no connector or recurring work in this fixture"),
         }
     }
     assert!(writes > 0, "the new project period is a durable decision");
@@ -253,17 +256,17 @@ fn a_cross_project_period_holds_the_frame_signal_and_project_reread_until_durabi
     let mut observed = 0_u32;
     let mut read_answers = 0_u32;
     while let Some(held) = released.pop() {
-        if let Held::Party(crate::engine::party::Out::Delivery { watcher: actual, document }) = held.as_ref() {
-            assert_eq!(*actual, watcher);
+        if let Peer::Party(crate::engine::party::Out::Delivery { watcher: actual, document }) = held {
+            assert_eq!(actual, watcher);
             assert_eq!(document.as_ref(), &Document::Frame(frame.clone()));
             observed = observed.checked_add(1).expect("bounded period outputs");
-        } else if let Held::Party(crate::engine::party::Out::Read {
-            answer: crate::reads::Answer::Document(document),
+        } else if let Peer::Party(crate::engine::party::Out::Read {
+            answer: crate::reads::Answer::Document(ref document),
             ..
-        }) = held.as_ref()
+        }) = held
         {
             assert_eq!(document.as_ref(), &Document::Project(Box::new(after.clone())));
-            let Held::Party(crate::engine::party::Out::Read { reply, .. }) = *held else { panic!("read answer") };
+            let Peer::Party(crate::engine::party::Out::Read { reply, .. }) = held else { panic!("read answer") };
             assert_eq!(reply.into_token(), Token::new(90));
             read_answers = read_answers.checked_add(1).expect("one read answer");
         } else {

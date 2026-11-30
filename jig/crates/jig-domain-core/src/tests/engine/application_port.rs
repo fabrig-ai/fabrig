@@ -40,7 +40,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
     cfg.owners = Box::new([people::InitialOwner { project: people::DEPLOYMENT, identity: owner.key.clone() }]);
     let declarations = crate::tests::empty_declarations(&cfg);
     let mut engine = Engine::new(cfg, &declarations, &env.limits).expect("configured application");
-    fixtures::open_core(engine.core_mut(), &env);
+    fixtures::open_core(&mut engine.core, &env);
     let mut signed_in = Queue::uncapped();
     let sign_in = party::In::SignIn { until: None, held: None, reply_to: ReplyTo::new(REPLY), identity: owner };
     engine::step(&mut engine, &env, In::Party(sign_in), &mut signed_in);
@@ -107,13 +107,13 @@ fn stopping_and_settled_stopping_keep_their_held_reports() {
     env.limits.fleet.restart_wait = wait;
     for settled in [false, true] {
         let mut engine = fresh_engine(&env.limits);
-        fixtures::open_core(engine.core_mut(), &env);
+        fixtures::open_core(&mut engine.core, &env);
         if settled {
             assert!(enter(&mut engine, &env, application::In::Settling).is_empty());
         }
         let mut out = enter(&mut engine, &env, application::In::Stopping);
-        let finishing = crate::effects::projections::finish_decision(engine.core_mut(), &env);
-        engine::append(&mut engine, &env, finishing, &mut out);
+        let finishing = crate::effects::projections::finish_decision(&mut engine.core, &env);
+        engine::hosts::emit(&mut engine.core, &env, finishing, &mut out);
         let mut reports = Queue::uncapped();
         for output in &out {
             if let Out::Held(Peer::Application(report)) = output {
@@ -140,7 +140,7 @@ fn charter_refusal_and_notes_index_are_now() {
     const OWNER: Token = Token::new(88);
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
-    fixtures::open_core(engine.core_mut(), &env);
+    fixtures::open_core(&mut engine.core, &env);
     let mut out = enter(
         &mut engine,
         &env,
