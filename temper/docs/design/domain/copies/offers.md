@@ -494,8 +494,9 @@ As both clients will draw them (`../../draft/archive/pair.md`, 3.7;
 running; paused, parked; asks you, a hold on the chat or on its change
 waiting for the person; landing, its change live; landed, its change
 landed since the last turn; closed, its chat ended while its record
-stays. The wire's names for them stay as the build before gave them. The
-record goes with its refs (`README.md`, 2), keeping no snapshot: then
+stays. The wire's names for them stay as the build before gave them. Its
+work's states, and whether it is attended, are `following.md`, 6 and
+7. The record goes with its refs (`README.md`, 2), keeping no snapshot: then
 `task show` prints the ended task alone, as any task's.
 
 ## 8. Upgrades

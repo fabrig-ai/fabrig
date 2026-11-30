@@ -1,6 +1,8 @@
 # README: status
 
-2026-11-28. Where the tree's code lags or departs from [README.md](README.md).
+2026-11-30. Where the tree's code lags or departs from [README.md](README.md).
+
+- **Not yet:** 1, the documents a change was handed: no change carries bytes parameter 23 [in flight: change 26533].
 
 
 

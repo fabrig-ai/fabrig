@@ -265,7 +265,9 @@ copy and run as before (`../agent/agents.md`).
   or `chat close`, which move its live work to its person (5).
 - **The work it started:** `task show` on a chat lists, for each offer
   it started, the offer's number and way and the work's root, with that
-  task's state, from the copy's record (`offers.md`, 3.2).
+  task's state, from the copy's record (`offers.md`, 3.2), and each
+  work's state, its questions waiting with the chat's suggestion and
+  whether the chat is attended (`following.md`, 6 and 7).
 
 ## 7. Upgrades
 

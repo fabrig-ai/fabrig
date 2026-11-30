@@ -381,7 +381,11 @@ entry naming the task or proposal it is and its project:
   reading a question leaves it open for its person. No task answers it
   for them: the asked task's own answer to a question that waits in its
   person's inbox is refused, naming that its person answers it there,
-  so a conversation never answers for its person; the person's answer
+  so a conversation never answers for its person by its run's own
+  answer. The application may answer as it: an answer it makes for the
+  conversation's run, the outcome of a host-tool call of that run it
+  judged, is admitted as the conversation's, settling the question here,
+  the conversation hearing no notice of its own answer; the person's answer
   reaches the asking task as its requester's answer, and the asked task
   hears a notice naming the question answered, with the answer words cut
   at 256 bytes on a UTF-8 boundary and marked when cut (../tasks/lifecycle-endings.md, 1). A
