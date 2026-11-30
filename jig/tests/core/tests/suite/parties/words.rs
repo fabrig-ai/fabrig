@@ -44,7 +44,7 @@ pub(crate) fn count(world: &mut World) -> u32 {
     me.need_counts.words
 }
 
-fn read_words(world: &mut World, task: u64, message: u64) -> &reads::Answer {
+pub(crate) fn read_words(world: &mut World, task: u64, message: u64) -> &reads::Answer {
     jig_core_world::reads::ask(world, 3912, reads::Read::Words { task, message });
     jig_core_world::reads::latest(world)
 }

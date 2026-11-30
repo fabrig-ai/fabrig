@@ -330,10 +330,9 @@ fn ordinary_words_stay_at_an_agent_or_undeclared_procedure() {
     }
 }
 
-#[test]
-fn a_procedure_and_its_gathering_both_pass_up_the_delegates_words() {
-    let (config, limits) = configured(404, &[NEITHER], 12, None);
-    let mut world = world(404, config, &limits);
+pub(crate) fn non_reading_procedure_chain(seed: u64) -> (World, u64, u64, u64) {
+    let (config, limits) = configured(seed, &[NEITHER], 12, None);
+    let mut world = world(seed, config, &limits);
     let gathering = party_make(&mut world, None, GATHERING, 2, 90);
     let procedure = party_make(&mut world, Some(gathering), PROCEDURE, 1, 91);
     let delegate = child(&world, AGENT);
@@ -346,6 +345,12 @@ fn a_procedure_and_its_gathering_both_pass_up_the_delegates_words() {
     });
     finish_chat(&mut world, 0, b"");
     assert_eq!(world.assigned.as_ref().expect("delegate").task, sender);
+    (world, gathering, procedure, sender)
+}
+
+#[test]
+fn a_procedure_and_its_gathering_both_pass_up_the_delegates_words() {
+    let (mut world, gathering, procedure, sender) = non_reading_procedure_chain(404);
     send(&mut world, procedure, 0, MessageKind::Words, b"for the gathering's person");
     let message = sent(&world);
     assert_eq!(

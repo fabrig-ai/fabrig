@@ -76,6 +76,7 @@ mod orders;
 mod parking;
 mod parties;
 mod passed_messages;
+mod passed_words;
 mod peers;
 mod per_wake;
 mod person_reads;
@@ -134,6 +135,7 @@ mod fuzzy {
     mod deletion;
     mod faults;
     mod passed_messages;
+    mod passed_words;
     mod project_charters;
     mod reads;
     mod resource_reports;

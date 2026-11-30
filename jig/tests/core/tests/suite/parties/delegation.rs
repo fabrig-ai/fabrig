@@ -5,8 +5,8 @@ use jig_domain_authority as a;
 use jig_domain_contract::ops;
 use skein_lib::Wall;
 
-const G: u64 = FIRST;
-const A: u64 = 3;
+pub(crate) const G: u64 = FIRST;
+pub(crate) const A: u64 = 3;
 const B: u64 = 4;
 const CLOSE: people::Closer = people::Closer { connector: CONNECTOR, code: PROCEDURE };
 const CLOSER_REPORT: &[u8] = b"Milestone T9: x";
@@ -417,6 +417,18 @@ fn gathering_question(world: &mut World) -> u64 {
     *message
 }
 
+pub(crate) fn answer_gathering_question(world: &mut World, sign_in: u64, question: u64, words: &[u8]) {
+    ask_as(
+        world,
+        sign_in,
+        118,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            ops::Op::Message { task: G, words: words.into(), kind: tasks::MessageKind::Answer { question } },
+        ),
+    );
+}
+
 #[test]
 fn a_gatherings_delegate_asks_its_person_and_hears_the_answer_from_its_requester() {
     use jig_domain_core::{documents, reads};
@@ -435,19 +447,7 @@ fn a_gatherings_delegate_asks_its_person_and_hears_the_answer_from_its_requester
     let documents::Document::Question(document) = frame.as_ref() else { panic!("question document") };
     assert_eq!(document.from, tasks::Party::Task(A));
     assert_eq!(document.words.bytes.as_ref(), b"proceed?");
-    ask_as(
-        &mut world,
-        sign_in,
-        118,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-            jig_domain_contract::ops::Op::Message {
-                task: G,
-                words: b"proceed".as_slice().into(),
-                kind: jig_domain_contract::ops::MessageKind::Answer { question },
-            },
-        ),
-    );
+    answer_gathering_question(&mut world, sign_in, question, b"proceed");
     assert!(live_row(&world, A).questions.is_empty(), "answer: {:?}", world.people_answers.last());
     assert!(live_row(&world, A).inbox.iter().any(|word| word.from == tasks::Party::Task(G)
         && word.kind == tasks::MessageKind::Answer { question }
@@ -457,19 +457,21 @@ fn a_gatherings_delegate_asks_its_person_and_hears_the_answer_from_its_requester
     assert_eq!(inbox(&mut world, sign_in, reads::Group::Questions).as_slice(), NO_QUESTIONS);
 }
 
-#[test]
-fn a_deployments_gathering_refuses_its_delegates_unread_words_and_question() {
-    use jig_domain_core::{self as core, reads};
-    let seed = 389;
+pub(crate) fn deployment_gathering(seed: u64) -> World {
     let mut world = question_world(seed, true);
     // A deployment-owned gathering is a restored fixture, not a person's Create.
     let mut row = live_row(&world, G).clone();
     row.requester = tasks::Party::Deployment { project: PROJECT };
-    world
-        .store
-        .seed(Box::new([jig_test_domain::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row))))]));
+    crate::passed_messages::seed_row(&mut world, row);
     world.restart(seed, false);
     crate::run_helpers::hello(&mut world);
+    world
+}
+
+#[test]
+fn a_deployments_gathering_refuses_its_delegates_unread_words_and_question() {
+    use jig_domain_core::{self as core, reads};
+    let mut world = deployment_gathering(389);
     let before = (live_row(&world, G).clone(), live_row(&world, A).clone());
     for (position, kind, question) in [(0, tasks::MessageKind::Words, false), (1, tasks::MessageKind::Question, true)] {
         crate::passed_messages::send(&mut world, G, position, kind, b"proceed");
