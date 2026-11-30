@@ -47,6 +47,7 @@ fn old_sets() -> OwnerSets {
         // Keep only the types registered by the dev binary.
         types: match family.name {
             "jig-store-core" => &family.types[..8],
+            "jig-store-tasks" => fixtures::types_before_work(&family),
             "jig-store-settings" => &family.types[..7],
             _ => family.types,
         },
