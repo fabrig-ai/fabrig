@@ -1,5 +1,5 @@
 //! Take up application asks after the fleet fences them (jig/docs/design/domain/engine/decoding.md, 4).
-//! Documents push outcomes arrive here (temper/docs/design/domain/documents/contracts.md, 1).
+//! Documents push outcomes arrive here (temper/docs/design/domain/documents/README.md, 4, *Settled*).
 use super::{Decision, Delivery, Domain, Env, Limits, Work, forge_route};
 use crate::HostDelivery;
 use crate::wire::{self, Answer, Ask, Asking};

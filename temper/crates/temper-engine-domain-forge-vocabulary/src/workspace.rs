@@ -64,7 +64,7 @@ pub struct ForgeRepository {
 }
 
 /// A work's separate documents directory, hosted in the project's home
-/// (temper/docs/design/domain/documents/contracts.md, 1).
+/// (temper/docs/design/domain/documents/README.md, 2 and 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DocumentsItem {
     pub tag: u64,
@@ -102,7 +102,7 @@ impl Default for ForgeWorkspace {
 }
 
 /// The edits and bounded unified diff of a documents push
-/// (temper/docs/design/domain/documents/contracts.md, 1).
+/// (temper/docs/design/domain/documents/README.md, 4, *Admitted*).
 #[derive(Clone, Default, PartialEq, Eq, Hash, Debug)]
 pub struct DocumentsChange {
     pub files: Box<[EditedDocument]>,

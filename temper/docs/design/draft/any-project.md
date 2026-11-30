@@ -123,7 +123,7 @@ A sixth file in the stock's set ([stock-charters.md](stock-charters.md), section
 | `coordinator`, on the reasons the stock's parts name today, `first` among them | a corrected shared shape delivered before the answer; on a result, missing detail sent to the lasting design, the contracts or an amended spec, as fits; the correction in the note, with its **Not yet** or departure entry where design and delivery part |
 
 The stock's words drop the same in that landing, so that nothing is said twice.
-- **What goes in the goal's documents for fabrig:** only the goal's contracts document, the shapes its changes share that no lasting document needs. Under the charters before A3's it sits beside the area's design as a document named `contracts`, with a status file of its own, and the goal's last change deletes both ([design-economy.md](design-economy.md), 4.3). Until 2026-11-09 it lived under a tree's `docs/plan/GOAL/notes/` instead, now retired. As the documents' `contracts.md` it has no status file, and nothing of it lands. The words that delete it, and that amend the deleting change's `after`, go, and [design-economy.md](design-economy.md), 4.3 follows (10, question 4).
+- **What goes in the goal's documents for fabrig:** only the goal's contracts document, the shapes its changes share that no lasting document needs. Under the charters before A3's it sits beside the area's design as a document named `contracts`, with a status file of its own, and the goal's last change deletes both ([design-economy.md](design-economy.md), 4.3). Until 2026-11-09 it lived under a tree's `docs/plan/GOAL/notes/` instead, now retired. As a file in the goal's documents ([../domain/documents/README.md](../domain/documents/README.md), 3), it has no status file, and nothing of it lands. The words that delete it, and that amend the deleting change's `after`, go, and [design-economy.md](design-economy.md), 4.3 follows (10, question 4).
 - **What stays where it is:** the lasting design in each tree's `docs/design/`, the drafts with their status and execution files, as `DESIGN.md` says; the specs, which are the changes' words in temper's store and never files; and the goal's decisions, in its report note.
 
 ## 5. A goal's own plan
@@ -146,7 +146,7 @@ The stock's words drop the same in that landing, so that nothing is said twice.
 
 - **Rung 1:** the goal writes no documents, and its page shows no plan.
 - **Rung 2:** the whole design is in its documents.
-- **Rungs 3 and 4:** the design that stays goes where the project keeps it, delivered to g like any design and landing with the goal. The documents' `contracts.md` holds only the shapes the goal's changes share.
+- **Rungs 3 and 4:** the design that stays goes where the project keeps it, delivered to g like any design and landing with the goal. The contracts file in the goal's documents ([../domain/documents/README.md](../domain/documents/README.md), 3) holds only the shapes the goal's changes share.
 
 ## 6. Goals and milestones in any project
 

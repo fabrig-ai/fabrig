@@ -405,11 +405,11 @@ worlds, the forge's and the engine's worlds; real-git stories compiled.
   brief's line, `.goal/` landing as content; a `goal` hold's goal landing
   by its prepared head as before.
 - **A story** in the world of `../copies/README.md`, 8, *A story*: a
-  goal's designer writes `contracts.md` and delivers; a change's run
-  reads it; the coordinator corrects it and the running change hears the
-  news; the change's next run reads the correction; the goal closes and
-  its documents are kept; and a chat saving documents with its copy and
-  offering with them.
+  goal's designer writes a contracts file in the goal's documents (3)
+  and delivers; a change's run reads it; the coordinator corrects it and
+  the running change hears the news; the change's next run reads the
+  correction; the goal closes and its documents are kept; and a chat
+  saving documents with its copy and offering with them.
 - **Fuzzy:** saves, deliveries, stale moves, run ends, restarts and
   releases in any order: the record's head is always a commit temper's
   save pushed and the ref holds, and no save pushes a tree past the
