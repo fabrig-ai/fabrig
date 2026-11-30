@@ -218,11 +218,9 @@ impl Draw {
                 park(world, asker)?;
             }
             (Act::QuestionEnd, tasks::DeferUntil::Answer { question }) => {
-                world.enqueue(root::Event::CoreForTest(core::test_access::CoreEvent::Tasks(tasks::Event::CancelQuestion {
-                    reply_to: ReplyTo::new(Token::new(9400)),
-                    task: holder,
-                    question,
-                })));
+                world.enqueue(root::Event::CoreForTest(core::test_access::CoreEvent::Tasks(
+                    tasks::Event::CancelQuestion { reply_to: ReplyTo::new(Token::new(9400)), task: holder, question },
+                )));
                 world.try_drain()?;
                 if !row(world, holder).is_some_and(|row| {
                     row.inbox.iter().any(|word| word.kind == (tasks::MessageKind::QuestionEnded { question }))
@@ -254,10 +252,9 @@ impl Draw {
                 // Inject the people child's reading-loss report; a reference
                 // watch would survive it and would not end the deferral.
                 let person = driver.persons[driver.workload.tasks[self.pair.goal].party.index()];
-                world.enqueue(root::Event::CoreForTest(core::test_access::CoreEvent::Tasks(tasks::Event::ReadingLost {
-                    project: 1,
-                    parties: Box::new([person]),
-                })));
+                world.enqueue(root::Event::CoreForTest(core::test_access::CoreEvent::Tasks(
+                    tasks::Event::ReadingLost { project: 1, parties: Box::new([person]) },
+                )));
                 world.try_drain()?;
             }
             (Act::TaskEnd, tasks::DeferUntil::Task { task }) => {
