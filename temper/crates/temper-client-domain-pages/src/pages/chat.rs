@@ -470,7 +470,7 @@ impl Chat {
             Told::Ended { handle, why: jig_client::Why::SubjectEnded | jig_client::Why::Unknown }
                 if handle == self.goal_read =>
             {
-                self.read_goal(out)
+                self.read_goal(out);
             }
             Told::Ended { handle, .. } if handle == self.goal_read => {}
             Told::Page { handle, page } if handle == self.goal_read => self.goal_page(page),
