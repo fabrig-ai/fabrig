@@ -1279,20 +1279,12 @@ dependencies = [
  "jig-client-test-protocol-wire",
  "jig-client-test-records",
  "jig-client-test-values",
- "jig-client-view-codec",
- "jig-ops-client-protocol-wire",
- "jig-protocol-accounts",
- "jig-protocol-engine-clients",
- "jig-protocol-store",
- "jig-protocol-worker-wire",
  "jig-test-profile",
- "jig-test-store",
  "skein-codec",
  "skein-codec-memory",
  "skein-codegen",
  "skein-heap",
  "skein-lib",
- "skein-scratch",
  "skein-world",
 ]
 
@@ -2401,19 +2393,13 @@ name = "jig-store-codecs-world"
 version = "0.0.0"
 dependencies = [
  "jig-client-protocol-wire",
- "jig-client-test-protocol-wire",
- "jig-client-view-codec",
  "jig-domain-core",
  "jig-domain-fleet",
  "jig-domain-people",
  "jig-domain-tasks",
- "jig-ops-client-protocol-wire",
- "jig-protocol-accounts",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
- "jig-protocol-engine-clients",
  "jig-protocol-store",
- "jig-protocol-worker-wire",
  "jig-test-store",
  "skein-codec",
  "skein-codec-memory",
@@ -2422,7 +2408,6 @@ dependencies = [
  "skein-kv",
  "skein-lib",
  "skein-oauth",
- "skein-scratch",
  "skein-world",
 ]
 

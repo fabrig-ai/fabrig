@@ -3,7 +3,6 @@
 github-conformance 1
 jig-client-view-codec 1
 jig-worker-wire-world 2
-jig/tests/codec-families.rs 16
 skein-browser-world 1
 skein-codec 1
 skein-codegen 1
