@@ -2,8 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [records.md](records.md).
 
-- **Not yet:** *A project's findings*: `FindingRow` has no `no_longer_run` [in flight: change 26477].
-- **Not yet:** *A project's ways*: `WaysPanel` and `SettingAnswer` have no `files` [in flight: change 26496].
 
 
 
