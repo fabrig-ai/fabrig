@@ -2205,6 +2205,137 @@ fn keys_typed_during_the_file_sign_in_stay_in_the_box() {
 }
 
 #[test]
+fn local_commands_run_before_sign_in() {
+    for front in [false, true] {
+        for (row, command) in ["/theme", "/help", "/log"].into_iter().enumerate() {
+            if command == "/log" && !front {
+                continue;
+            }
+            for send in [false, true] {
+                let mut host = host();
+                assert!(start_local(&mut host, front, true, None, None).local);
+                assert!(temper_client_tui::landing(&host.root));
+                if front {
+                    host.report(Report::Stage(BoxStage::Fetching { done: 1, total: None }));
+                }
+                let duties = startup_command(&mut host, command, row, send);
+                empty(&duties);
+                assert_eq!(host.words(), b"", "{command} (send={send}, front={front}) must clear the box");
+                assert_eq!(host.state().field(), b"");
+                match command {
+                    "/theme" => check_startup_theme(&mut host),
+                    "/help" => check_startup_help(&mut host, front),
+                    "/log" => {
+                        let frame = text(&mut host);
+                        assert!(frame.lines().any(|line| line.trim() == "/log"));
+                        assert!(frame.contains("Nothing yet."));
+                    }
+                    _ => unreachable!("startup command"),
+                }
+            }
+        }
+    }
+}
+
+fn startup_command(host: &mut Host, command: &str, row: usize, send: bool) -> Duties {
+    if send {
+        typed(host, command.as_bytes());
+        return give(host, Event::Send);
+    }
+    key_words(host, "/");
+    assert!(has_option(host, command.as_bytes()), "{command} must be offered");
+    for _ in 0..row {
+        empty(&host.report(Report::Key(Key::Down)));
+    }
+    host.report(Report::Key(Key::Enter))
+}
+
+fn check_startup_theme(host: &mut Host) {
+    use temper_client_tui::theme::{THEME_KEY, ThemeChoice};
+    assert!(host.state().theme_list());
+    host.frame();
+    for _ in 0..2 {
+        empty(&host.report(Report::Key(Key::Down)));
+    }
+    let duties = host.report(Report::Key(Key::Enter));
+    let [Request::Save { records }] = duties.asked.as_slice() else {
+        panic!("one theme saved: {:?}", duties.asked);
+    };
+    assert_eq!(records.as_slice(), &[jig_client::Record { key: THEME_KEY.into(), bytes: b"dark".as_slice().into() }]);
+    assert_eq!(host.state().theme_choice(), ThemeChoice::Dark);
+    assert!(!host.state().theme_list());
+    assert!(text(host).contains("Theme: dark."));
+}
+
+fn check_startup_help(host: &mut Host, front: bool) {
+    assert_eq!(host.root.pages().notes(), &[terminal::Note::Help]);
+    let frame = text(host);
+    let commands: Vec<_> = frame
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            line.starts_with('/').then_some(line)
+        })
+        .collect();
+    let expected = if front {
+        &[
+            "/theme  Auto, light or dark",
+            "/help   Commands and keys",
+            "/log    The box's recent log",
+            "/quit   Close temper and stop the box",
+        ][..]
+    } else {
+        &["/theme  Auto, light or dark", "/help   Commands and keys", "/quit   Close temper"][..]
+    };
+    assert_eq!(commands, expected, "{frame}");
+}
+
+#[test]
+fn quit_before_sign_in_closes_or_stops_the_box() {
+    use crate::host::Stop;
+    for (front, stage) in
+        [(false, BoxStage::Finding), (true, BoxStage::Fetching { done: 1, total: None }), (true, BoxStage::Running)]
+    {
+        for (command, send) in [("/quit", false), ("/quit", true), ("/exit", true)] {
+            let mut host = host();
+            assert!(start_local(&mut host, front, true, None, None).local);
+            if front {
+                host.report(Report::Stage(stage.clone()));
+            }
+            let duties = startup_command(&mut host, command, if front { 3 } else { 2 }, send);
+            assert_eq!(duties.close, !front, "{stage:?}: {command} (send={send})");
+            assert_eq!(duties.stop, front.then_some(Stop::First), "{stage:?}: {command} (send={send})");
+            assert!(!host.state().quitting());
+            if front {
+                assert_eq!(host.state().box_stage(), &BoxStage::Stopping);
+            }
+        }
+    }
+}
+
+#[test]
+fn other_words_wait_for_sign_in() {
+    for (front, words) in [(false, "/log"), (false, "/new"), (false, "/x"), (true, "/web"), (true, "/theme x")] {
+        let mut host = host();
+        assert!(start_local(&mut host, front, true, None, None).local);
+        if front {
+            host.report(Report::Stage(BoxStage::Running));
+        }
+        host.frame();
+        empty(&host.report(Report::Key(Key::Paste(words.as_bytes().into()))));
+        assert!(text(&mut host).contains(&format!("❯ {words}")));
+        assert_eq!(host.event_of(&Key::Enter), Some(Event::Send), "{words} must have no menu row");
+        let written = host.state().box_written();
+        empty(&host.report(Report::Key(Key::Enter)));
+        assert_eq!(host.words(), words.as_bytes());
+        assert_eq!(host.state().box_written(), written);
+        assert_eq!(host.state().notice(), Some(&temper_client_tui::Notice::SigningIn));
+        assert_eq!(host.root.pages().notes(), &[]);
+        assert!(text(&mut host).contains("Still signing in"));
+    }
+}
+
+#[test]
 fn a_box_set_up_before_starts_then_leaves_the_screen_at_me() {
     for projects in [false, true] {
         let mut host = host();
