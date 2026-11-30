@@ -1110,6 +1110,9 @@ fn world_in_layout(
                         | v1::Read::RevisionSetting(_)
                         | v1::Read::ProposalItems(_)
                         | v1::Read::Ways(_)
+                        | v1::Read::TaskDetails(_)
+                        | v1::Read::DocumentsShow(_)
+                        | v1::Read::DocumentsVersions(_)
                         | v1::Read::Copy(_) => {}
                     }
                 }

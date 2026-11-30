@@ -245,3 +245,11 @@ fn owned_forge_landing(model: support::forge_land::LiveModel<'_>) {
     });
     scratch.remove();
 }
+
+#[test]
+#[ignore = "live: owned Forgejo, through bin/temper-box/proof-live.sh documents-refs"]
+fn documents_refs_on_owned_forgejo() {
+    let scratch = support::Scratch::live();
+    support::forgejo::Throwaway::documents_proof(&scratch).unwrap_or_else(|why| panic!("{why}"));
+    scratch.remove();
+}

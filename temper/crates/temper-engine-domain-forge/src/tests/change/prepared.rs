@@ -122,7 +122,7 @@ fn prepared_landing_validates_parents_before_any_pull_or_ci_read() {
                 &mut d,
                 Read::Commits { before: S, after, page: 1 },
                 Ok(Answer::Commits {
-                    commits: Box::new([CommitMessage { id: after, parents, message: Box::new([]) }]),
+                    commits: Box::new([CommitMessage { time: 0, id: after, parents, message: Box::new([]) }]),
                     more: false,
                 }),
             )

@@ -277,6 +277,27 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
   of our own code ends the test without it, and the launcher's lines
   say what it returned and stopped.
 
+- **A work's documents' ref on the owned forge,**
+  `documents_refs_on_owned_forgejo` in `bin/temper-box/tests/live.rs`,
+  run by `bin/temper-box/proof-live.sh documents-refs`: what
+  `../domain/documents/README.md`, 9 relies on, against the pinned
+  Forgejo with no model and no engine. Its fixture is public, its
+  workflow on every push.
+  - **The story** (`temper-box-kit`'s `documents_refs`, shared with
+    section 3's): git pushes a commit holding one file to
+    `refs/temper/temper/1/d2` under an empty lease; a plain clone holds
+    neither the ref nor its commit; a fetch by the ref's full name
+    answers its tip and the file's bytes; the file API at that commit
+    answers the same bytes; the web page of the file at that commit
+    opens; the ref's tip read by the API is the pushed head.
+  - **No workflow:** no run names the ref's head; the control, a push
+    of a branch (`temper/documents-control`), must start a push run that
+    succeeds within 180 seconds, polled every 4. A control that fails or
+    never comes makes the story inconclusive, never a pass.
+  - **Teardown:** the run's refs are deleted by push under the run's own
+    last head, never a stranger's lease; one not deleted fails the story
+    after the rest are tried.
+
 ## 3. GitHub landing and restart
 
 - **A chat's change lands on github.com, through a restart,** a test
@@ -399,6 +420,16 @@ section 1; skein/docs/foundation/testing-strategy.md, 2.9).
     (making the App, installing it) are the fixtures', made once by
     hand, and a failing or stalled check is the process tier's on
     fakes.
+- **A work's documents' ref on github.com,** `documents_refs_on_github_com`
+  in `bin/temper-box/tests/live_github.rs`, run by
+  `scripts/proof-live-github.sh fabrig-ai FIXTURES documents-refs`:
+  section 2's story on the same App, owner and probe repository, through
+  the guarded relay, the ref `refs/temper/temper/live-RUN/d2`, the
+  control branch under the run's prefix. The relay's guard admits that
+  exact ref and no other under `refs/temper/`. The probe must be public,
+  for the file's web permalink, and hold a workflow on every push, for
+  the control; a private probe fails the story by name. Its teardown is
+  the landing story's, the ref's deletion added.
 
 ## 4. The live ladder
 

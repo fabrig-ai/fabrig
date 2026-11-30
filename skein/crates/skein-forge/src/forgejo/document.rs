@@ -558,6 +558,7 @@ pub(crate) fn job() -> Job {
 /// A comparison's full commit fields.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CommitMessage {
+    pub time: u64,
     pub id: ObjectId,
     pub parents: Box<[ObjectId]>,
     pub message: Box<[u8]>,

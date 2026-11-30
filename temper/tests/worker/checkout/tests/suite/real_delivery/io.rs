@@ -22,9 +22,12 @@ pub(super) struct Driver {
 }
 impl Driver {
     pub fn new(root: &Path) -> Self {
+        Self::with_program(root, b"/usr/bin/git")
+    }
+    pub fn with_program(root: &Path, program: &[u8]) -> Self {
         let root_fd = skein_shell::open_root(root).expect("worker root");
         let settings = Settings {
-            git: Some(b"/usr/bin/git".as_slice().into()),
+            git: Some(program.into()),
             home: root.join("home").as_os_str().as_encoded_bytes().into(),
             root: root_fd,
             prefix: 6_u64 << 60,

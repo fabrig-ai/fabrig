@@ -83,7 +83,11 @@ fn fixture(jobs: Box<[jig_domain_link::JobBound]>, project_plan: bool) -> (World
     batch[0].words = GOAL_WORDS.into();
     batch[0].contract = people::Contract::Report { words: 4096 };
     batch[0].flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 0, code: 6 });
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, intent);
+    let goal = if project_plan {
+        assigned_chat(&mut world, GOAL_REQUEST, intent)
+    } else {
+        super::goal_branch::assigned_goal_with_ownership(&mut world, intent, forge_top::DotGoal::Goal)
+    };
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     (world, goal, branch)
@@ -130,11 +134,11 @@ fn plan_is_on_branch(world: &mut World, branch: &[u8]) {
 }
 
 fn assert_kept(world: &mut World, goal: u64, tip: u64, text: &[u8]) {
-    let key = Key::Forge(forge_top::Key::GoalPlan { goal });
+    let key = Key::Forge(forge_top::Key::KeptDocuments { work: goal });
     for _ in 0..STEPS {
         if let Some(Record::Forge { row }) = world.store.rows.get(&key)
-            && let forge_top::Stored::GoalPlan(plan) = row.as_ref()
-            && let forge_top::GoalPlanState::Kept { files, left } = &plan.state
+            && let forge_top::Stored::KeptDocuments(plan) = row.as_ref()
+            && let forge_top::KeptState::Kept { files, left } = &plan.state
             && plan.commit == translate::commit(tip)
         {
             let [file] = files.as_ref() else { panic!("one kept plan file: {files:?}") };

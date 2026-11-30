@@ -89,10 +89,15 @@ pub fn change_files(
         }
         tree.insert(file.path.clone(), file.content.clone()).or(Err(Error::Full))?;
     }
-    let commit = git::store(
-        domain,
-        Object { parent: tip, merge_parent: None, tree, message: copy_of(message), author: None, committer: None },
-    )?;
+    let commit = domain.store(Object {
+        time: domain.wall.as_secs(),
+        parent: tip,
+        merge_parent: None,
+        tree,
+        message: copy_of(message),
+        author: None,
+        committer: None,
+    })?;
     let stored = domain.repositories.get_mut(id).expect("named repository");
     stored.has.insert(commit).expect("room for every commit");
     stored.branches.insert(copy_of(target), commit).expect("branch room checked");

@@ -13,6 +13,7 @@ use skein_lib::{Decimal, List, Writer, bytes, usize_of};
 pub enum Select {
     Document,
     Permission(u64),
+    Ref(Box<[u8]>),
     Branch(Box<[u8]>),
     Branches(Page),
     Review(u64),
@@ -135,6 +136,7 @@ pub fn follow(request: &Request, answer: &Answer) -> Result<Option<(a::Read, Sel
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }
@@ -162,6 +164,7 @@ pub fn follow(request: &Request, answer: &Answer) -> Result<Option<(a::Read, Sel
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::DeleteBranch { .. } => return Ok(None),
     };
     Ok(Some(next))
@@ -194,6 +197,7 @@ pub fn select(config: &Config, request: &Request, range: Option<Range>) -> Resul
         | Request::EditRepoHook { .. }
         | Request::DeleteRepoHook { .. }
         | Request::CreateUser { .. } => Err(a::Error::Refused),
+        Request::Ref { reference, .. } => Ok(Select::Ref(reference.clone())),
         Request::Branch { name, .. } => Ok(Select::Branch(name.clone())),
         Request::Branches { page, .. } => Ok(Select::Branches(*page)),
         Request::Permission { login, .. } => {
@@ -233,6 +237,7 @@ pub fn select(config: &Config, request: &Request, range: Option<Range>) -> Resul
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Tree { .. }
         | Request::WorkflowRuns { .. }
         | Request::Dispatch { .. }
@@ -309,6 +314,7 @@ fn status(request: &Request) -> u16 {
         | crate::Route::CombinedStatus
         | crate::Route::Reviews
         | crate::Route::ReviewComments
+        | crate::Route::Ref
         | crate::Route::Branch
         | crate::Route::Branches
         | crate::Route::Protection
@@ -319,6 +325,7 @@ fn status(request: &Request) -> u16 {
         | crate::Route::Artifacts
         | crate::Route::ArtifactZip
         | crate::Route::Commits
+        | crate::Route::History
         | crate::Route::Compare
         | crate::Route::Contents
         | crate::Route::Raw
@@ -367,6 +374,7 @@ fn document(
             let user = match select {
                 Select::Permission(user) => *user,
                 Select::Document
+                | Select::Ref(_)
                 | Select::Branch(_)
                 | Select::Branches(_)
                 | Select::Review(_)
@@ -378,18 +386,16 @@ fn document(
                 user: setup.resolve_user(config, user),
             }))
         }
-        Answer::Commit(commit) => {
-            let name = match select {
-                Select::Branch(name) => name,
-                Select::Document
-                | Select::Permission(_)
-                | Select::Branches(_)
-                | Select::Review(_)
-                | Select::Status(_)
-                | Select::Raw(_) => return Err(a::Error::Refused),
-            };
-            Ok(server::Answer::Branch(answers::branch(config, request, name, *commit)))
-        }
+        Answer::Commit(commit) => match select {
+            Select::Ref(name) => Ok(server::Answer::Ref(answers::branch(config, request, name, *commit))),
+            Select::Branch(name) => Ok(server::Answer::Branch(answers::branch(config, request, name, *commit))),
+            Select::Document
+            | Select::Permission(_)
+            | Select::Branches(_)
+            | Select::Review(_)
+            | Select::Status(_)
+            | Select::Raw(_) => Err(a::Error::Refused),
+        },
         Answer::Cloned { branches: values, .. } => branches(config, request, select, values),
         Answer::Pull(pull) => pull_document(config, setup, request, select, pull, answer),
         Answer::Checks(checks) => match select {
@@ -413,9 +419,12 @@ fn document(
                 Err(a::Error::Missing(a::What::Commit))
             }
             Select::Document => answers::read(config, setup, request, answer),
-            Select::Permission(_) | Select::Branch(_) | Select::Branches(_) | Select::Review(_) | Select::Raw(_) => {
-                Err(a::Error::Refused)
-            }
+            Select::Permission(_)
+            | Select::Ref(_)
+            | Select::Branch(_)
+            | Select::Branches(_)
+            | Select::Review(_)
+            | Select::Raw(_) => Err(a::Error::Refused),
         },
         Answer::Copied { .. }
         | Answer::Located { .. }
@@ -464,7 +473,7 @@ pub fn answer(
     select: &Select,
     answer: &Answer,
 ) -> Result<Reply, a::Error> {
-    bounded::answer(config, limits, answer).ok_or(a::Error::TooLarge)?;
+    bounded::answer(config, limits, request, answer).ok_or(a::Error::TooLarge)?;
     match answer {
         Answer::Artifact { artifact, .. } => {
             let Request::ArtifactZip { .. } = request else {
@@ -493,6 +502,7 @@ pub fn answer(
                 Select::Raw(range) => *range,
                 Select::Document
                 | Select::Permission(_)
+                | Select::Ref(_)
                 | Select::Branch(_)
                 | Select::Branches(_)
                 | Select::Review(_)
@@ -737,9 +747,12 @@ fn pull_document(
                 answers::read(config, setup, request, answer)
             }
         }
-        Select::Permission(_) | Select::Branch(_) | Select::Branches(_) | Select::Status(_) | Select::Raw(_) => {
-            Err(a::Error::Refused)
-        }
+        Select::Permission(_)
+        | Select::Ref(_)
+        | Select::Branch(_)
+        | Select::Branches(_)
+        | Select::Status(_)
+        | Select::Raw(_) => Err(a::Error::Refused),
     }
 }
 
@@ -768,6 +781,7 @@ fn branches(
         Select::Branches(page) => *page,
         Select::Document
         | Select::Permission(_)
+        | Select::Ref(_)
         | Select::Branch(_)
         | Select::Review(_)
         | Select::Status(_)
@@ -843,7 +857,7 @@ mod bounded {
     }
     /// The temporary document's arrays, text and user objects fit one encoded-answer budget.
     #[expect(clippy::too_many_lines, reason = "each domain answer explicitly prices its temporary document")]
-    pub fn answer(config: &Config, limits: &Limits, answer: &a::Answer) -> Option<()> {
+    pub fn answer(config: &Config, limits: &Limits, request: &super::Request, answer: &a::Answer) -> Option<()> {
         let mut user = 21usize;
         for (_, login) in &config.users {
             user = user.max(login.len());
@@ -926,7 +940,12 @@ mod bounded {
                 }
             }
             a::Answer::Commits { commits } => {
-                for commit in commits {
+                let priced = if let super::Request::History { page, .. } = request {
+                    super::answers::history_page(config, *page, commits)
+                } else {
+                    commits
+                };
+                for commit in priced {
                     let parents = commit.parents.len().checked_mul(size_of::<skein_forge::forgejo::id::ObjectId>())?;
                     budget.row(commit.message.len().checked_add(parents)?)?;
                 }

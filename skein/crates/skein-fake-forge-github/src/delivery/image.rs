@@ -206,6 +206,7 @@ fn write_payload(out: &mut Encoder, payload: &Delivery) {
                 }
             }
         }
+        Delivery::IgnoredPush { .. } => unreachable!("an ignored push cannot be released by the fake"),
         Delivery::Other => {
             out.num(9);
         }

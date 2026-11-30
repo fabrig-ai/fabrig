@@ -299,6 +299,20 @@ pub fn decode_follows_panel(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Fol
     if reader.is_empty() { Some(record) } else { None }
 }
 
+/// A documents version selector, a full hash or at least 12 of its hex digits.
+#[must_use]
+pub fn documents_selector(at: &[u8]) -> bool {
+    if !(12..=64).contains(&at.len()) {
+        return false;
+    }
+    for byte in at {
+        if !byte.is_ascii_hexdigit() {
+            return false;
+        }
+    }
+    true
+}
+
 /// Encode which of the family's reads is requested.
 #[must_use]
 pub fn reading(record: &v1::Reading) -> Box<[u8]> {

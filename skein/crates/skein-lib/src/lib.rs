@@ -24,6 +24,7 @@ pub mod bytes;
 mod crypto_rng;
 mod deadlines;
 mod decimal;
+pub mod diff;
 mod digest;
 mod env;
 mod fixed;

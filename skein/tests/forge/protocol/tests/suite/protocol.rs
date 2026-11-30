@@ -504,11 +504,13 @@ fn commit_messages_cross_two_pages_through_the_fakes_http_routes() {
             Answer::Commits {
                 commits: Box::new([
                     api::CommitMessage {
+                        time: 0,
                         id: commit(first),
                         parents: Box::new([commit(ROOT)]),
                         message: Box::from(*b"first\n\nTrailer: one\n"),
                     },
                     api::CommitMessage {
+                        time: 0,
                         id: commit(second),
                         parents: Box::new([commit(first)]),
                         message: Box::from(*b"second\n\nTrailer: two\n"),
@@ -521,6 +523,7 @@ fn commit_messages_cross_two_pages_through_the_fakes_http_routes() {
             2,
             Answer::Commits {
                 commits: Box::new([api::CommitMessage {
+                    time: 0,
                     id: commit(third),
                     parents: Box::new([commit(second)]),
                     message: Box::from(*b"third\n\nTrailer: three\n"),

@@ -87,7 +87,12 @@ fn checked_repair(
                 commits: if before == fixtures::HEAD {
                     Box::new([])
                 } else {
-                    Box::new([CommitMessage { id: fixtures::HEAD, parents: Box::new([]), message: Box::new([]) }])
+                    Box::new([CommitMessage {
+                        time: 0,
+                        id: fixtures::HEAD,
+                        parents: Box::new([]),
+                        message: Box::new([]),
+                    }])
                 },
                 more: false,
             },
@@ -308,7 +313,7 @@ fn read_ci_step(
                 commits: if before == head {
                     Box::new([])
                 } else {
-                    Box::new([CommitMessage { id: head, parents: Box::new([]), message: Box::new([]) }])
+                    Box::new([CommitMessage { time: 0, id: head, parents: Box::new([]), message: Box::new([]) }])
                 },
                 more: false,
             },

@@ -146,7 +146,7 @@ fn commit_read() -> Read {
     Read::Commits { before: [1; 32], after: [2; 32], page: 1 }
 }
 fn commit_message() -> api::CommitMessage {
-    api::CommitMessage { id: [2; 32], parents: Box::new([[1; 32]]), message: Box::from(*b"message\n") }
+    api::CommitMessage { time: 0, id: [2; 32], parents: Box::new([[1; 32]]), message: Box::from(*b"message\n") }
 }
 #[test]
 fn artifacts_and_commit_pages_check_admission() {
@@ -178,7 +178,7 @@ fn artifact_bytes_and_commit_ids_must_fit_the_call() {
 #[test]
 fn commit_parents_and_messages_obey_the_answer_bounds() {
     // A native commit slot and one parent precede the message payload.
-    const COMMIT_OVERHEAD: u32 = 64 + 32;
+    const COMMIT_OVERHEAD: u32 = 72 + 32;
     let mut value = commit_message();
     value.parents = super::fixtures::recovery::repeated([1; 32], LIMITS.rows + 1);
     assert!(crate::bounds::answer(&Answer::Commits { commits: Box::new([value]), more: false }, &LIMITS).is_err());

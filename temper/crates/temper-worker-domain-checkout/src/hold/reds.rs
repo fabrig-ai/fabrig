@@ -71,6 +71,8 @@ pub(super) fn done(
                     git::Done::Results { bytes } => bytes,
                     git::Done::Paths { .. }
                     | git::Done::ParentUnreachable { .. }
+                    | git::Done::DocumentFiles { .. }
+                    | git::Done::InvalidDocuments(_)
                     | git::Done::Looked { .. }
                     | git::Done::IsAncestor { .. }
                     | git::Done::Message { .. }
@@ -123,8 +125,12 @@ fn run(holding: &Holding, id: Id<Hold>, mut running: Running, env: &Env<Limits>,
         if running.asked == Asked::Nothing {
             return begin(holding, id, to, message, env, out);
         }
-        let push =
-            super::Push { to, message, landings: skein_lib::List::with_capacity(count(holding.repositories.len())) };
+        let push = super::Push {
+            to,
+            message,
+            landings: skein_lib::List::with_capacity(count(holding.repositories.len())),
+            documents: None,
+        };
         return end_push(holding, push, running.asked, out);
     }
     match running.asked {
@@ -135,8 +141,12 @@ fn run(holding: &Holding, id: Id<Hold>, mut running: Running, env: &Env<Limits>,
 
 pub(super) fn stopped(holding: &Holding, running: Running, out: &mut Queue<Request>) -> State {
     if let Some((to, message)) = running.push {
-        let push =
-            super::Push { to, message, landings: skein_lib::List::with_capacity(count(holding.repositories.len())) };
+        let push = super::Push {
+            to,
+            message,
+            landings: skein_lib::List::with_capacity(count(holding.repositories.len())),
+            documents: None,
+        };
         return end_push(holding, push, running.asked, out);
     }
     match running.asked {

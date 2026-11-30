@@ -260,6 +260,7 @@ fn raw_request(request: &request::Request) -> bool {
         | request::Request::CombinedStatus { .. }
         | request::Request::Reviews { .. }
         | request::Request::ReviewComments { .. }
+        | request::Request::Ref { .. }
         | request::Request::Branch { .. }
         | request::Request::Branches { .. }
         | request::Request::Protection { .. }
@@ -270,6 +271,7 @@ fn raw_request(request: &request::Request) -> bool {
         | request::Request::PullFiles { .. }
         | request::Request::Compare { .. }
         | request::Request::Commits { .. }
+        | request::Request::History { .. }
         | request::Request::Tree { .. }
         | request::Request::WorkflowRuns { .. }
         | request::Request::Dispatch { .. }

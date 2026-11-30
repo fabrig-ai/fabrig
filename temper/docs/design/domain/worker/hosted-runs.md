@@ -87,6 +87,13 @@ temper's workspace items beside it:
   replay start replays the copy onto an exact commit and pushes it under
   its lease before the run starts, a conflict starting the run from the
   copy as it was and named in the answer (`../copies/offers.md`, 6).
+- **Documents,** for a run that holds a work's documents
+  (`../documents/README.md`, 3): the home's remote and identity, the
+  directory's name, the ref's full name, the commit to prepare it at,
+  and whether the run saves it. Prepare makes the directory beside the
+  repositories; a writable one is saved at each delivery and at step 7
+  (`../documents/README.md`, 4). Dropped for a worker whose layout lacks
+  it, as `droppable` (`../../protocol/wires.md`, 5).
 - **Charter.** smith's, as the engine wrote it (../agent/charter.md),
   carried as bytes. The worker gives it to the agent with the workspace
   it prepared: where the repositories sit, which may be written, and for
@@ -135,7 +142,9 @@ A hosted run's lifecycle is the hub's, in nine steps (jig's
 - **Step 7, save,** if the assignment asks, at park, at an unfinished end
   and at cancel: commit what the writable repositories hold and push it
   to each repository's own saved-work destination, where one is named,
-  so a later run on any worker starts from it.
+  so a later run on any worker starts from it, and save the run's
+  writable documents to their ref, whatever the end
+  (`../documents/README.md`, 4).
   A run that ended with a landed change has nothing left to save, and
   nor has one whose agent never started. A run that started from a merge
   in progress saves it as a merge commit once its conflicts are resolved;

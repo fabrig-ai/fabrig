@@ -62,6 +62,7 @@ pub fn disk_snapshot(disk: &Checkout) -> BTreeMap<Vec<u8>, (Vec<u8>, u64)> {
 #[must_use]
 pub fn workspace(op: &Op) -> Option<Token> {
     match op {
+        Op::Documents { at, .. } => Some(at.workspace),
         Op::Store { .. } => None,
         Op::Keep { workspace, .. } | Op::Make { workspace, .. } => Some(*workspace),
         Op::Clone { at, .. }
@@ -94,6 +95,7 @@ pub fn workspace(op: &Op) -> Option<Token> {
 #[must_use]
 pub fn identity(op: &Op) -> Option<u32> {
     match op {
+        Op::Documents { operation, .. } => operation.identity(),
         Op::Store { identity, .. }
         | Op::CheckOut { identity, .. }
         | Op::Contents { identity, .. }
@@ -127,6 +129,12 @@ pub fn identity(op: &Op) -> Option<u32> {
 #[must_use]
 pub fn remote(op: &Op) -> Option<&[u8]> {
     match op {
+        Op::Documents { operation, .. } => match operation.as_ref() {
+            temper_worker_domain_checkout::documents::Operation::Prepare { remote, .. }
+            | temper_worker_domain_checkout::documents::Operation::Push { remote, .. }
+            | temper_worker_domain_checkout::documents::Operation::Tip { remote, .. } => Some(remote),
+            _ => None,
+        },
         Op::Store { remote, .. }
         | Op::Fetch { remote, .. }
         | Op::Counts { remote, .. }
@@ -165,6 +173,9 @@ pub fn perform(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Chec
 #[expect(clippy::too_many_lines, reason = "the world translates every checkout operation in one table")]
 fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Checkout, op: Op) -> Done {
     match op {
+        Op::Documents { at, operation } => {
+            temper_fake_git::documents::perform(forge, disk, &dir(at.workspace), &at, *operation)
+        }
         Op::Replay { .. } | Op::FinishHook { .. } => panic!("copy sequences are exercised with real git"),
         Op::Tracked { .. } | Op::PushLeased { .. } => panic!("finish git is scripted at the worker boundary"),
         Op::Keep { workspace, mark } => {

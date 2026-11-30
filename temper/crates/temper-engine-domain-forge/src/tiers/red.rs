@@ -291,7 +291,8 @@ fn receives(d: &Domain, subscriber: &Subscriber, verification: &Verification, to
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     false

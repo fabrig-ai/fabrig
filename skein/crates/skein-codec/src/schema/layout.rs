@@ -2,10 +2,9 @@
 
 use super::grammar::Parsed;
 use super::{
-    DeclIx, Declaration, Field, FieldIx, Held, Schema, SchemaError, Shape, Span, Type, TypeIx, VariantIx, Wrong, add,
-    spelled,
+    DeclIx, Declaration, Field, FieldIx, Held, SchemaError, Shape, Span, Type, TypeIx, VariantIx, Wrong, add, spelled,
 };
-use skein_lib::{Set, bytes};
+use skein_lib::{List, Map, Set};
 
 fn error(line: u32, at: Span, wrong: Wrong) -> SchemaError {
     SchemaError { line, at, wrong }
@@ -15,11 +14,16 @@ fn sum(left: u64, right: u64, line: u32, at: Span) -> Result<u64, SchemaError> {
     left.checked_add(right).ok_or(error(line, at, Wrong::Overflow))
 }
 
-fn resolve(schema: &Schema, name: Span, line: u32) -> Result<DeclIx, SchemaError> {
-    schema.find(schema.spelled(name)).ok_or(error(line, name, Wrong::Undeclared))
+fn resolve(known: &Map<&[u8], DeclIx>, text: &[u8], name: Span, line: u32) -> Result<DeclIx, SchemaError> {
+    known.get(spelled(text, name)).copied().ok_or(error(line, name, Wrong::Undeclared))
 }
 
-fn resolve_field(parsed: &mut Parsed, field: Field) -> Result<u32, SchemaError> {
+fn resolve_field(
+    parsed: &mut Parsed,
+    text: &[u8],
+    known: &Map<&[u8], DeclIx>,
+    field: Field,
+) -> Result<u32, SchemaError> {
     let mut end = field.ty.index();
     // Every wrapper advances to the next type; the chain ends within the table.
     for _ in 0..parsed.schema.types.len() {
@@ -30,18 +34,18 @@ fn resolve_field(parsed: &mut Parsed, field: Field) -> Result<u32, SchemaError> 
                 end = item.index();
             }
             Type::Named(_) => {
-                let at = resolve(&parsed.schema, name, field.line)?;
+                let at = resolve(known, text, name, field.line)?;
                 *parsed.schema.types.get_mut(end).expect("type belongs to this table") = Type::Named(at);
                 break;
             }
             Type::Bytes { bound, held: Held::Pieces(_) } => {
-                let at = resolve(&parsed.schema, name, field.line)?;
+                let at = resolve(known, text, name, field.line)?;
                 *parsed.schema.types.get_mut(end).expect("type belongs to this table") =
                     Type::Bytes { bound, held: Held::Pieces(at) };
                 break;
             }
             Type::Secret { bound, held: Held::Pieces(_) } => {
-                let at = resolve(&parsed.schema, name, field.line)?;
+                let at = resolve(known, text, name, field.line)?;
                 *parsed.schema.types.get_mut(end).expect("type belongs to this table") =
                     Type::Secret { bound, held: Held::Pieces(at) };
                 break;
@@ -61,8 +65,8 @@ fn resolve_field(parsed: &mut Parsed, field: Field) -> Result<u32, SchemaError> 
     Ok(end)
 }
 
-fn field_size(parsed: &mut Parsed, field: Field) -> Result<u64, SchemaError> {
-    let end = resolve_field(parsed, field)?;
+fn field_size(parsed: &mut Parsed, text: &[u8], known: &Map<&[u8], DeclIx>, field: Field) -> Result<u64, SchemaError> {
+    let end = resolve_field(parsed, text, known, field)?;
     let mut size = 0;
     for at in (field.ty.index()..=end).rev() {
         size = match parsed.schema.ty(TypeIx::new(at)) {
@@ -89,6 +93,7 @@ fn field_size(parsed: &mut Parsed, field: Field) -> Result<u64, SchemaError> {
 fn record_size(
     parsed: &mut Parsed,
     text: &[u8],
+    known: &Map<&[u8], DeclIx>,
     versioned: bool,
     first: FieldIx,
     count: u32,
@@ -105,11 +110,11 @@ fn record_size(
                 return Err(error(field.line, field.name, Wrong::DuplicateField));
             }
             if live {
-                let size = field_size(parsed, field)?;
+                let size = field_size(parsed, text, known, field)?;
                 maximum = sum(maximum, size, field.line, field.name)?;
                 minimum = sum(minimum, u64::from(parsed.schema.fewest_bytes(field.ty)), field.line, field.name)?;
             } else {
-                resolve_field(parsed, field)?;
+                resolve_field(parsed, text, known, field)?;
             }
         }
     }
@@ -119,6 +124,7 @@ fn record_size(
 fn enum_size(
     parsed: &mut Parsed,
     text: &[u8],
+    known: &Map<&[u8], DeclIx>,
     declaration: Declaration,
     first: VariantIx,
     count: u32,
@@ -139,7 +145,7 @@ fn enum_size(
         }
         let (least, most) = match *parsed.payloads.get(at).expect("one payload span per variant") {
             Some(name) => {
-                let record = resolve(&parsed.schema, name, variant.line)?;
+                let record = resolve(known, text, name, variant.line)?;
                 match parsed.schema.declaration(record).shape {
                     Shape::Enum { .. } => return Err(error(variant.line, variant.name, Wrong::NotRecord)),
                     Shape::Record { .. } => {}
@@ -158,24 +164,32 @@ fn enum_size(
 
 /// Uses the original text to borrow member names while resolving types in the owned schema.
 pub(super) fn check(parsed: &mut Parsed, text: &[u8]) -> Result<(), SchemaError> {
+    let mut known = Map::with_capacity(parsed.schema.declarations());
     for index in 0..parsed.schema.declarations() {
         let at = DeclIx::new(index);
         let declaration = parsed.schema.declaration(at);
         let (minimum, maximum) = match declaration.shape {
-            Shape::Record { versioned, first, count } => record_size(parsed, text, versioned, first, count, at)?,
-            Shape::Enum { first, count } => enum_size(parsed, text, declaration, first, count)?,
+            Shape::Record { versioned, first, count } => {
+                record_size(parsed, text, &known, versioned, first, count, at)?
+            }
+            Shape::Enum { first, count } => enum_size(parsed, text, &known, declaration, first, count)?,
         };
-        let name = parsed.schema.spelled(declaration.name);
-        if parsed.schema.names.contains_key(name) {
+        let name = spelled(text, declaration.name);
+        if known.contains_key(name) {
             return Err(error(declaration.line, declaration.name, Wrong::DuplicateType));
         }
         let Ok(maximum) = u32::try_from(maximum) else {
             return Err(error(declaration.line, declaration.name, Wrong::Large));
         };
         let minimum = u32::try_from(minimum).expect("minimum does not exceed the checked maximum");
-        parsed.schema.names.insert(bytes::copy_of(name), at).expect("at most one name per declaration");
+        known.insert(name, at).expect("at most one name per declaration");
         parsed.schema.minimum.push(minimum).expect("at most one minimum per declaration");
         parsed.schema.maximum.push(maximum).expect("at most one maximum per declaration");
     }
+    let mut names = List::with_capacity(known.len());
+    for (_, at) in &known {
+        names.push(*at).expect("one index per declaration");
+    }
+    parsed.schema.names = names.into_boxed();
     Ok(())
 }

@@ -569,6 +569,7 @@ fn restored_follows_wait_for_their_source_read_and_queue_only_the_fresh_tip() {
                 queued = true;
                 Answer::Commits {
                     commits: Box::new([api::CommitMessage {
+                        time: 0,
                         id: FRESH,
                         parents: Box::new([BASE]),
                         message: b"fresh".as_slice().into(),

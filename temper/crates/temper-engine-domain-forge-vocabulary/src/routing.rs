@@ -118,7 +118,7 @@ pub fn append(out: &mut List<u8>, bytes: &[u8]) {
 
 pub fn topic_name(topic: &forge::Topic, limits: &forge::Limits) -> Option<forge::Name> {
     let (repository, what) = match topic {
-        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => return None,
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => return None,
         forge::Topic::Landings { repository, branch } => {
             let mut parts = List::with_capacity(limits.name_bytes);
             let mut start = 0;
@@ -189,6 +189,8 @@ pub fn read_name(repository: &forge::Repository, read: &skein_forge::api::Read, 
         | skein_forge::api::Read::Run { .. }
         | skein_forge::api::Read::Artifact { .. }
         | skein_forge::api::Read::Commits { .. }
+        | skein_forge::api::Read::Ref { .. }
+        | skein_forge::api::Read::History { .. }
         | skein_forge::api::Read::Tree { .. }
         | skein_forge::api::Read::Permission { .. } => None,
     };
@@ -309,6 +311,16 @@ pub fn tree_branch(
         return None;
     }
     Some(bytes::concat(&parts))
+}
+
+/// The directory for one assignment, numbered past its repository names.
+#[must_use]
+pub fn documents_directory(index: u64) -> Box<[u8]> {
+    if index == 1 {
+        Box::from(b"documents".as_slice())
+    } else {
+        bytes::concat(&[b"documents-", Decimal::of(index).as_bytes()])
+    }
 }
 
 /// An engine-owned copy or offer ref (temper/docs/design/domain/copies/README.md, 2).

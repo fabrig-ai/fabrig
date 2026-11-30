@@ -29,6 +29,30 @@ pub(crate) fn check(items: &Workspace, limits: &Limits) -> Result<(), &'static [
             }
         }
     }
+    if let Some(item) = &items.documents {
+        if count >= u64::from(crate::agent::MAX_DIRECTORIES) {
+            return Err(b"too many directories with documents");
+        }
+        if !name(&item.name, limits) || !component(&item.name) {
+            return Err(b"documents directory name");
+        }
+        for repository in &items.repositories {
+            if repository.name == item.name {
+                return Err(b"documents directory names a repository");
+            }
+        }
+        if !name(&item.remote, limits) {
+            return Err(b"documents remote");
+        }
+        if !name(&item.reference, limits) || !checkout::documents::valid_reference(&item.reference) {
+            return Err(b"documents reference");
+        }
+        if let Some(program) = &item.git
+            && (!program.starts_with(b"/") || len(program) > u64::from(checkout::PROGRAM_BYTES) || program.contains(&0))
+        {
+            return Err(b"documents git");
+        }
+    }
     Ok(())
 }
 

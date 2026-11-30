@@ -61,12 +61,32 @@ pub(crate) fn reply(domain: &Domain, reply_bytes: u32, reply: host::CallAnswer) 
     }
 }
 
+#[cfg(test)]
 pub(crate) fn landings(
     landings: &[checkout::Landing],
     branches: &[Option<Box<[u8]>>],
     unchecked: bool,
 ) -> smith::Delivery {
-    let mut receipts = List::with_capacity(u32::try_from(landings.len()).expect("bounded directories"));
+    landings_with_documents(landings, branches, unchecked, None)
+}
+
+pub(crate) fn landings_with_documents(
+    landings: &[checkout::Landing],
+    branches: &[Option<Box<[u8]>>],
+    unchecked: bool,
+    documents: Option<(&checkout::documents::Saved, &[u8])>,
+) -> smith::Delivery {
+    let directory = u32::try_from(landings.len()).expect("bounded directories");
+    let mut receipts =
+        List::with_capacity(directory.checked_add(u32::from(documents.is_some())).expect("one extra mount"));
+    let documents = if let Some((outcome, reference)) = documents {
+        match document_delivery(directory, outcome, reference, unchecked) {
+            Ok(receipt) => receipt,
+            Err(delivery) => return delivery,
+        }
+    } else {
+        None
+    };
     let mut first = None;
     let mut moved = false;
     for (directory, landing) in landings.iter().enumerate() {
@@ -142,6 +162,9 @@ pub(crate) fn landings(
             first = failure;
         }
     }
+    if let Some(receipt) = documents {
+        receipts.push(receipt).expect("room for documents receipt");
+    }
     if moved {
         smith::Delivery::Stale
     } else if let Some(failed) = first {
@@ -152,6 +175,51 @@ pub(crate) fn landings(
         smith::Delivery::Delivered(
             smith::Delivered::new(receipts.into_boxed()).expect("one unique receipt per changed directory"),
         )
+    }
+}
+
+#[expect(clippy::result_large_err, reason = "smith's fixed diagnostic travels inline")]
+fn document_delivery(
+    directory: u32,
+    saved: &checkout::documents::Saved,
+    reference: &[u8],
+    unchecked: bool,
+) -> Result<Option<smith::Receipt>, smith::Delivery> {
+    use checkout::{Landing, documents::Saved};
+    let landing = match saved {
+        Saved::Invalid(invalid) => return Err(refused(directory, Some(&invalid.name), &invalid.words())),
+        Saved::Landing(landing) => landing.as_ref(),
+        Saved::Untold { words } => {
+            return Err(failed(directory, smith::DeliveryReason::RefusedByTarget, &smith::Diagnostic::new(words, 0)));
+        }
+    };
+    match landing {
+        Landing::Landed { commit } => Ok(Some(
+            smith::Receipt::new(directory, receipt_text(&commit.raw(), reference, unchecked, None))
+                .expect("bounded documents ref and commit"),
+        )),
+        Landing::Unchanged => Ok(None),
+        Landing::Moved => Err(smith::Delivery::Stale),
+        Landing::Unadmitted { words } => Err(refused(directory, None, words)),
+        Landing::Failed | Landing::Aborted => {
+            Err(failed(directory, smith::DeliveryReason::Unknown, &smith::Diagnostic::empty()))
+        }
+        Landing::Explained { fault, diagnostic } => Err(failed(
+            directory,
+            reason(crate::translate::push_reason(*fault)),
+            &smith::Diagnostic::new(diagnostic.output(), diagnostic.cut()),
+        )),
+        Landing::Refused
+        | Landing::Conflicted { .. }
+        | Landing::Prefixes { .. }
+        | Landing::CaughtUp { .. }
+        | Landing::CaughtUpSaved { .. }
+        | Landing::CaughtUpConflict { .. }
+        | Landing::DesignMerged { .. }
+        | Landing::DesignConflict { .. }
+        | Landing::DesignCode { .. }
+        | Landing::DesignMoving
+        | Landing::DesignUnchecked => unreachable!("documents do not merge or project branches"),
     }
 }
 

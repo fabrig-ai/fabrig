@@ -74,6 +74,7 @@ its own types, close to ../../forge/vocabulary.md, section 1; the layers above t
 - **It refuses what Forgejo refuses:** too little permission, an undefined
   label, an empty title, a stale head on merge, a merge its base's
   protection does not allow. It keeps what Forgejo keeps and no more.
+- **`Read::Ref { name }`** reads the tip from the branch map for `refs/heads/` or the full-ref map otherwise, returning `Missing` for no match without changing the image.
 - **Listings are Forgejo's:** items updated at or after a time, at the
   forge's resolution, least recently updated first, paged by number. A page
   is read from the order as it stands when its call arrives, so an item
@@ -490,7 +491,8 @@ domain gives an image of its state and is built again from one.
   slots among them, with its permissions, labels, issues and pull
   requests on their numbering, comments, reviews, statuses, Actions'
   workflows, runs and jobs, merges, protection, queue, wiki and hooks'
-  settings; the store's commits and the counters that number commits,
+  settings; its full refs (section 3) and its commits' times; the store's
+  commits and the counters that number commits,
   comments, reviews, runs and jobs, so that a restored domain's next
   commit id is the one it would have made (section 3); the clock's last
   reading; and its `Rng`'s state, so that its draws go on as they
@@ -535,6 +537,20 @@ against.
 - **Every move of a branch** is observed, starts CI on the new head, and
   moves the head of each open pull request that follows it. `advance` is
   the world's other party moving a branch under a run.
+- **Full refs** (temper's `refs/temper/...`, `temper/docs/design/domain/documents/README.md`,
+  2) are held in a second bounded table of complete ref names, beside the
+  branches and on the same commit graph, so a commit uploaded under one is
+  read by hash as any other. `PushRef { reference, commit, expected }`
+  needs write and uploads the commit and its ancestry under a lease:
+  `expected: None` leases the ref's absence, `Some(head)` that exact head;
+  any other state is `Error::Stale`, transferring no objects.
+  `Fetch { want: Want::Ref(reference) }` needs read. Such a ref is never
+  a branch: `Clone` and the branch listings leave it out, and a move of one
+  is not observed, starts no CI, fires no hook and moves no pull request.
+- **History:** `Read::History { head, page }` answers `Answer::Commits`,
+  newest first from `head` along first parents, paged; each row carries
+  the committer's time in Unix seconds (`CommitMessage::time`), as a
+  range's rows also do. A range stays oldest first.
 - **The scenario's commits:** `commit` returns `None` for an unchanged tree;
   `merge_commit` and `commit_tree` store one anyway. A parent's id is less
   than its child's, as `git::Remote` asks (checkout.md, section 4).

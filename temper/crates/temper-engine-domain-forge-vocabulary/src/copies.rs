@@ -125,6 +125,7 @@ pub enum CopySaveOutcome {
 pub struct CopyOfferView {
     pub number: u32,
     pub commit: Commit,
+    pub documents: Option<Commit>,
     pub title: Box<[u8]>,
     pub saves_after: u32,
     pub prompt: Option<Box<[u8]>>,
@@ -190,6 +191,22 @@ pub struct CopySave {
     pub outcome: CopyLanding,
 }
 
+impl CopySave {
+    #[must_use]
+    pub fn view(&self) -> CopySaveView {
+        let outcome = match self.outcome {
+            CopyLanding::Conflicted { .. } => CopySaveOutcome::Conflicted,
+            CopyLanding::Explained(_) => CopySaveOutcome::Explained,
+            CopyLanding::Landed { .. } => CopySaveOutcome::Landed,
+            CopyLanding::Moved => CopySaveOutcome::Moved,
+            CopyLanding::Failed => CopySaveOutcome::Failed,
+            CopyLanding::Refused => CopySaveOutcome::Refused,
+            CopyLanding::Unchanged => CopySaveOutcome::Unchanged,
+        };
+        CopySaveView { at: self.at, outcome }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CopyLanding {
     Conflicted { files: Box<[Box<[u8]>]> },
@@ -251,6 +268,7 @@ pub struct OfferFacts {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOffer {
+    pub documents: Option<Commit>,
     pub number: u32,
     pub commit: Commit,
     pub base: Commit,

@@ -14,6 +14,50 @@ pub fn landed_to_domain(record: temper_protocol_worker_wire::v1::Landed) -> temp
 }
 
 #[must_use]
+pub fn push_reason_to_domain(record: temper_protocol_worker_wire::v1::PushReason) -> temper_engine_domain_forge::CopyPushReason {
+    match record {
+        temper_protocol_worker_wire::v1::PushReason::MissingRepository => temper_engine_domain_forge::CopyPushReason::MissingRepository,
+        temper_protocol_worker_wire::v1::PushReason::MissingBranch => temper_engine_domain_forge::CopyPushReason::MissingBranch,
+        temper_protocol_worker_wire::v1::PushReason::MissingCommit => temper_engine_domain_forge::CopyPushReason::MissingCommit,
+        temper_protocol_worker_wire::v1::PushReason::Refused => temper_engine_domain_forge::CopyPushReason::Refused,
+        temper_protocol_worker_wire::v1::PushReason::Unreachable => temper_engine_domain_forge::CopyPushReason::Unreachable,
+        temper_protocol_worker_wire::v1::PushReason::Broken => temper_engine_domain_forge::CopyPushReason::Broken,
+        temper_protocol_worker_wire::v1::PushReason::TimedOut => temper_engine_domain_forge::CopyPushReason::TimedOut,
+        temper_protocol_worker_wire::v1::PushReason::Cancelled => temper_engine_domain_forge::CopyPushReason::Cancelled,
+        temper_protocol_worker_wire::v1::PushReason::Unavailable => temper_engine_domain_forge::CopyPushReason::Unavailable,
+        temper_protocol_worker_wire::v1::PushReason::Busy => temper_engine_domain_forge::CopyPushReason::Busy,
+        temper_protocol_worker_wire::v1::PushReason::TooLarge => temper_engine_domain_forge::CopyPushReason::TooLarge,
+        temper_protocol_worker_wire::v1::PushReason::Nothing => temper_engine_domain_forge::CopyPushReason::Nothing,
+        temper_protocol_worker_wire::v1::PushReason::Unknown => temper_engine_domain_forge::CopyPushReason::Unknown,
+    }
+}
+
+#[must_use]
+pub fn diagnostic_to_domain(record: temper_protocol_worker_wire::v1::Diagnostic) -> temper_engine_domain_forge::CopyDiagnostic {
+    let temper_protocol_worker_wire::v1::Diagnostic { output: field_000000, cut: field_000001 } = record;
+    temper_engine_domain_forge::CopyDiagnostic {
+        output: field_000000,
+        cut: field_000001
+    }
+}
+
+#[must_use]
+pub fn push_failure_to_domain(record: temper_protocol_worker_wire::v1::PushFailure) -> temper_engine_domain_forge::CopyPushFailure {
+    let temper_protocol_worker_wire::v1::PushFailure { repository: field_000000, reason: field_000001, diagnostic: field_000002 } = record;
+    temper_engine_domain_forge::CopyPushFailure {
+        repository: match field_000000 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        reason: push_reason_to_domain(field_000001),
+        diagnostic: diagnostic_to_domain(field_000002)
+    }
+}
+
+#[must_use]
 pub fn missing_to_domain(record: temper_protocol_worker_wire::v1::Missing) -> temper_engine_domain::Missing {
     match record {
         temper_protocol_worker_wire::v1::Missing::Repository => temper_engine_domain::Missing::Repository,
@@ -84,6 +128,58 @@ pub fn check_results_to_domain(record: temper_protocol_worker_wire::v1::CheckRes
             Box::from(translated)
         }
     })
+}
+
+#[must_use]
+pub fn document_edit_to_domain(record: temper_protocol_worker_wire::v1::DocumentEdit) -> temper_engine_domain::DocumentEdit {
+    match record {
+        temper_protocol_worker_wire::v1::DocumentEdit::Added => temper_engine_domain::DocumentEdit::Added,
+        temper_protocol_worker_wire::v1::DocumentEdit::Changed => temper_engine_domain::DocumentEdit::Changed,
+        temper_protocol_worker_wire::v1::DocumentEdit::Removed => temper_engine_domain::DocumentEdit::Removed,
+    }
+}
+
+#[must_use]
+pub fn edited_document_to_domain(record: temper_protocol_worker_wire::v1::EditedDocument) -> temper_engine_domain::EditedDocument {
+    let temper_protocol_worker_wire::v1::EditedDocument { name: field_000000, edit: field_000001 } = record;
+    temper_engine_domain::EditedDocument {
+        name: field_000000,
+        edit: document_edit_to_domain(field_000001)
+    }
+}
+
+#[must_use]
+pub fn documents_change_to_domain(record: temper_protocol_worker_wire::v1::DocumentsChange) -> temper_engine_domain::DocumentsChange {
+    let temper_protocol_worker_wire::v1::DocumentsChange { files: field_000000, patch: field_000001, cut: field_000002 } = record;
+    temper_engine_domain::DocumentsChange {
+        files: {
+            let source = field_000000;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = edited_document_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        patch: field_000001,
+        cut: field_000002
+    }
+}
+
+#[must_use]
+pub fn documents_landing_to_domain(record: temper_protocol_worker_wire::v1::DocumentsLanding) -> temper_engine_domain_forge::CopyLanding {
+    match record {
+        temper_protocol_worker_wire::v1::DocumentsLanding::Landed(held) => {
+            let temper_protocol_worker_wire::v1::Commit { commit: field_000000 } = held;
+            temper_engine_domain_forge::CopyLanding::Landed {
+                commit: field_000000
+            }
+        },
+        temper_protocol_worker_wire::v1::DocumentsLanding::Moved => temper_engine_domain_forge::CopyLanding::Moved,
+        temper_protocol_worker_wire::v1::DocumentsLanding::Explained(held) => temper_engine_domain_forge::CopyLanding::Explained(push_failure_to_domain(held)),
+        temper_protocol_worker_wire::v1::DocumentsLanding::Failed => temper_engine_domain_forge::CopyLanding::Failed,
+    }
 }
 
 pub fn red_to_record(value: &temper_engine_domain::RunRed) -> Result<temper_protocol_worker_wire::v1::Red, temper_protocol_worker_wire::v1::Problem> {

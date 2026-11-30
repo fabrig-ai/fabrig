@@ -46,6 +46,7 @@ pub struct Workspace {
     disk: Disk,
     used: Use,
     borrowing: Box<[Box<[u8]>]>,
+    documents: Option<Box<[u8]>>,
 }
 
 /// What a workspace's directory holds.
@@ -274,6 +275,7 @@ impl Cache {
                 disk: Disk::Holds { repositories: clones.into_boxed() },
                 used: Use::Idle { since: self.releases },
                 borrowing: Box::new([]),
+                documents: None,
             };
             let id = self.workspaces.insert(workspace).expect("checked capacity");
             self.keys.insert(key, id).expect("workspace capacity");
@@ -309,16 +311,39 @@ impl Cache {
         None
     }
 
-    pub(crate) fn hold(&mut self, key: Box<[u8]>, repositories: &[Repository]) -> Result<Granted, Refusal> {
-        let (workspace, cached) = self.workspace(key, repositories)?;
-        let mut remotes = List::with_capacity(count(repositories.len()));
+    #[expect(clippy::manual_map, reason = "the step subset takes the optional directory without a closure")]
+    pub(crate) fn hold(
+        &mut self,
+        key: Box<[u8]>,
+        repositories: &[Repository],
+        documents: Option<&crate::documents::Item>,
+    ) -> Result<Granted, Refusal> {
+        let name = if let Some(item) = documents { Some(item.name.as_ref()) } else { None };
+        let (workspace, cached) = self.workspace(key, repositories, name)?;
+        let capacity = count(repositories.len())
+            .checked_add(u32::from(documents.is_some()))
+            .expect("one extra store for documents");
+        let mut remotes = List::with_capacity(capacity);
         for repository in repositories {
             remotes.push(copy_of(&repository.remote)).expect("spec room");
         }
-        self.workspaces.get_mut(workspace).expect("held workspace").borrowing = remotes.into_boxed();
-        let mut stores = List::with_capacity(count(repositories.len()));
-        for repository in repositories {
-            let store = self.store(&repository.remote);
+        if let Some(item) = documents {
+            remotes.push(item.remote.clone()).expect("spec room");
+        }
+        let entry = self.workspaces.get_mut(workspace).expect("held workspace");
+        entry.borrowing = remotes.into_boxed();
+        entry.documents = if let Some(name) = name { Some(copy_of(name)) } else { None };
+        let mut stores = List::with_capacity(capacity);
+        for index in 0..capacity {
+            let remote = self
+                .workspaces
+                .get(workspace)
+                .expect("held workspace")
+                .borrowing
+                .get(skein_lib::usize_of(index))
+                .expect("one per item")
+                .clone();
+            let store = self.store(&remote);
             let entry = self.stores.get(store).expect("assigned store");
             stores.push(Borrowed { store, token: entry.token, aside: entry.aside }).expect("spec room");
         }
@@ -432,7 +457,12 @@ impl Cache {
     /// `repositories`: its own if it has one, a new one, or the least
     /// recently used idle one, evicted. Refused if its own is held, or if
     /// every workspace is.
-    fn workspace(&mut self, key: Box<[u8]>, repositories: &[Repository]) -> Result<(Id<Workspace>, Cached), Refusal> {
+    fn workspace(
+        &mut self,
+        key: Box<[u8]>,
+        repositories: &[Repository],
+        documents: Option<&[u8]>,
+    ) -> Result<(Id<Workspace>, Cached), Refusal> {
         if let Some(found) = self.keys.get(&*key) {
             let id = *found;
             let workspace = self.workspaces.get_mut(id).expect("a key names a workspace of the cache");
@@ -447,7 +477,10 @@ impl Cache {
             }
             // Restoring a saved commit starts with an empty directory. Local untracked
             // leftovers never accompany the retained transcript into its saved tree.
-            if !starts_saved(repositories) && holds_exactly(&workspace.disk, repositories) {
+            if workspace.documents.as_deref() == documents
+                && !starts_saved(repositories)
+                && holds_exactly(&workspace.disk, repositories)
+            {
                 return Ok((id, Cached::Reused));
             }
             workspace.disk = Disk::Unknown;
@@ -461,6 +494,7 @@ impl Cache {
                 disk: Disk::Unknown,
                 used: Use::Held,
                 borrowing: Box::new([]),
+                documents: None,
             };
             self.next_token = self.next_token.checked_add(1_u64 << 32).expect("workspace token lifetime");
             let id = self.workspaces.insert(workspace).expect("checked for room above");
@@ -468,7 +502,7 @@ impl Cache {
             assert!(made.is_none(), "a workstream has one workspace");
             return Ok((
                 id,
-                if self.reuse && !has_copy(repositories) && !starts_saved(repositories) {
+                if self.reuse && !repositories.is_empty() && !has_copy(repositories) && !starts_saved(repositories) {
                     Cached::Looking
                 } else {
                     Cached::New
@@ -485,6 +519,8 @@ impl Cache {
         let gone = self.keys.remove(&*workspace.key);
         assert!(gone == Some(id), "a workspace is keyed by its workstream");
         let kept = workspace.kept.is_none()
+            && workspace.documents.is_none()
+            && !repositories.is_empty()
             && self.reuse
             && !has_copy(repositories)
             && !starts_saved(repositories)
@@ -497,6 +533,7 @@ impl Cache {
             disk,
             used: Use::Held,
             borrowing: Box::new([]),
+            documents: None,
         };
         let made = self.keys.insert(key, id).expect("room for the key of the workspace evicted");
         assert!(made.is_none(), "a workstream has one workspace");
@@ -579,7 +616,8 @@ impl Cache {
             | Op::Tracked { .. }
             | Op::Commit { snapshot: None, .. }
             | Op::Push { .. }
-            | Op::PushLeased { .. } => {}
+            | Op::PushLeased { .. }
+            | Op::Documents { .. } => {}
         }
     }
 

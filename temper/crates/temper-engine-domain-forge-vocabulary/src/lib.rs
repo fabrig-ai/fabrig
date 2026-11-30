@@ -88,6 +88,7 @@ pub mod views;
 pub mod workflows;
 pub use copies::*;
 pub mod workspace;
+pub use workspace::{DocumentEdit, DocumentsChange, EditedDocument};
 pub mod writes;
 pub use writes::{Actor, Full, Seen, Sender, WRITES, WriteState, Writes, Written};
 
@@ -392,7 +393,10 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::Milestone(row) => Key::Milestone(row.task),
         Stored::ProjectFacts(row) => Key::ProjectFacts { project: row.project },
         Stored::DotTemperRevision(row) => Key::DotTemperRevision { project: row.project },
-        Stored::GoalPlan(row) => Key::GoalPlan { goal: row.goal },
+        Stored::KeptDocuments(row) => Key::KeptDocuments { work: row.work },
+        Stored::Documents(row) => Key::Documents { work: row.work },
+        Stored::PendingDocumentsChange(row) => Key::PendingDocumentsChange { work: row.work, order: row.order },
+        Stored::PendingOfferDocuments(row) => Key::PendingOfferDocuments { name: row.name.clone(), order: row.order },
         Stored::PersonBrief(row) => Key::PersonBrief { party: row.party, project: row.project },
         Stored::Device(row) => Key::Device { party: row.party, number: row.number },
         Stored::LandedDraft(row) => Key::LandedDraft { repository: row.repository, path: row.path.clone() },
@@ -510,7 +514,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => 0,
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => 0,
         }
     }
     match record {
@@ -925,11 +930,26 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             }
             Some(held)
         }
-        Stored::GoalPlan(row) => match &row.state {
-            GoalPlanState::Reading => Some(0),
-            GoalPlanState::Kept { files, .. } => {
+        Stored::PendingOfferDocuments(row) => name(&row.name),
+        Stored::PendingDocumentsChange(row) => {
+            let change = &row.change;
+            let mut held = bytes(&change.patch).checked_add(
+                skein_lib::len_u64(change.files.len()).checked_mul(u64::try_from(size_of::<EditedDocument>()).ok()?)?,
+            )?;
+            for file in &change.files {
+                held = held.checked_add(bytes(&file.name))?;
+            }
+            Some(held)
+        }
+        Stored::Documents(row) => bytes(&row.reference).checked_add(match &row.saved {
+            Some(CopySave { outcome: CopyLanding::Explained(failure), .. }) => bytes(&failure.diagnostic.output),
+            Some(_) | None => 0,
+        }),
+        Stored::KeptDocuments(row) => match &row.state {
+            KeptState::Reading => Some(0),
+            KeptState::Kept { files, .. } => {
                 let mut held =
-                    skein_lib::len_u64(files.len()).checked_mul(u64::try_from(size_of::<GoalPlanFile>()).ok()?)?;
+                    skein_lib::len_u64(files.len()).checked_mul(u64::try_from(size_of::<DocumentFile>()).ok()?)?;
                 for file in files {
                     held = held.checked_add(bytes(&file.name))?.checked_add(bytes(&file.bytes))?;
                 }

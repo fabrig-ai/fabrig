@@ -65,6 +65,10 @@ use crate::translate;
 #[derive(Debug)]
 pub(crate) struct Items {
     workstream: u64,
+    task: Token,
+    attempt: Token,
+    documents: Option<Document>,
+    saved_documents: Option<Box<wire::Landing>>,
     hook_timeout_max_seconds: u32,
     spec: Option<wire::Workspace>,
     tags: Box<[u64]>,
@@ -76,6 +80,12 @@ pub(crate) struct Items {
     recovered: bool,
     delivery: Option<agent::Delivery>,
     preparation: Option<wire::Preparation>,
+}
+
+#[derive(Debug)]
+struct Document {
+    tag: u64,
+    reference: Box<[u8]>,
 }
 
 /// Stages an engine assignment's workspace items at the root, and gives the
@@ -93,13 +103,13 @@ pub(crate) fn stage(
     mut items: wire::Workspace,
 ) -> Option<host::Assignment> {
     let run = &mut assignment.assignment;
-    if items.repositories.is_empty() {
+    if items.repositories.is_empty() && items.documents.is_none() {
         run.workspace = None;
         run.save = false;
         return Some(assignment);
     }
     let workstream = run.workspace.expect("the root checked the items come with a workstream").workstream;
-    let mut saving = false;
+    let mut saving = if let Some(item) = &items.documents { item.writable } else { false };
     for repository in &mut items.repositories {
         let writable = match repository.access {
             wire::Access::Writable { .. } | wire::Access::Prefixes { .. } => true,
@@ -163,6 +173,14 @@ fn stage_items(
     }
     let entry = Items {
         workstream,
+        task: run,
+        attempt,
+        documents: if let Some(item) = &items.documents {
+            Some(Document { tag: item.tag, reference: item.reference.clone() })
+        } else {
+            None
+        },
+        saved_documents: None,
         hook_timeout_max_seconds: items.hook_timeout_max_seconds,
         spec: Some(items),
         tags: tags.into_boxed(),
@@ -180,7 +198,7 @@ fn stage_items(
     }
     let token = Token::new(domain.next_items);
     domain.next_items = domain.next_items.checked_add(1).expect("a u64 of items outlasts the worker");
-    let old = domain.items.insert(token, entry).expect("checked for room above");
+    let old = domain.items.insert(token, Box::new(entry)).expect("checked for room above");
     assert!(old.is_none(), "each items' token is new");
     let old = domain.items_by_run.insert((run, attempt), token).expect("room for each staged run");
     assert!(old.is_none(), "the root dropped an attempt it hosts");
@@ -250,6 +268,7 @@ fn work_parts(
     let mut landed = List::with_capacity(0);
     let mut replayed: Box<[wire::Replayed]> = Box::new([]);
     let mut saved = None;
+    let mut documents = None;
     if let Some(work) = work {
         if let Some(left) = work.left {
             let items = domain.items.get(&left).expect("a run's items live to its answer");
@@ -265,6 +284,7 @@ fn work_parts(
         if let Some(at) = work.saved {
             let items = domain.items.get(&at).expect("a run's items live to its answer");
             saved.clone_from(&items.saved);
+            documents.clone_from(&items.saved_documents);
         }
     }
     let preparation = match preparation {
@@ -277,7 +297,7 @@ fn work_parts(
         }
         None => None,
     };
-    (wire::Work { landed: landed.into_boxed(), saved, replayed }, preparation)
+    (wire::Work { documents, landed: landed.into_boxed(), saved, replayed }, preparation)
 }
 
 /// The engine is done with the answer of the run `run`'s attempt `attempt`,
@@ -301,6 +321,7 @@ pub(crate) struct Workspace {
     /// Each repository's directory, what the agent calls it, and whether it
     /// may be written, in the assignment's order.
     roots: Box<[Root]>,
+    documents: Option<Box<Root>>,
     conflicts: Box<[checkout::Conflicts]>,
     state: State,
     report_write: Option<(Token, Write)>,
@@ -355,7 +376,7 @@ impl Then {
 pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token, workspace: host::Workspace) {
     let items = workspace.items;
     let staged = domain.items.get_mut(&items).expect("the root staged the workspace items");
-    let workstream = staged.workstream;
+    let (workstream, task, attempt) = (staged.workstream, staged.task.raw(), staged.attempt.raw());
     let spec = staged.spec.take().expect("prepared once");
     let repositories = u32::try_from(spec.repositories.len()).expect("the root checked the repositories");
     let mut roots = List::with_capacity(repositories);
@@ -379,6 +400,11 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
         items,
         repositories,
         roots: roots.into_boxed(),
+        documents: if let Some(item) = &spec.documents {
+            Some(Box::new(Root { name: item.name.clone(), writable: item.writable, head: None, qualified: None }))
+        } else {
+            None
+        },
         conflicts: Box::new([]),
         state: preparing,
         report_write: None,
@@ -386,7 +412,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
     let id = domain.workspaces.insert(record).expect("a workspace for every slot");
     let fresh = domain.preparing.insert(owner, id).expect("a prepare for every slot");
     assert!(fresh.is_none(), "a run's workspace is prepared once");
-    let mut spec = translate::spec(workstream, spec);
+    let mut spec = translate::spec(workstream, task, attempt, spec);
     let client = id.token();
     let prepare = if crate::jobs::checkout_spec(domain, owner, &mut spec) {
         checkout::Event::PrepareMergeJob { client, spec }
@@ -549,7 +575,11 @@ pub(crate) fn prepared(domain: &mut Domain, env: &Env<Limits>, client: Token, pr
         checkout::Prepared::Refused { refusal } => Some(translate::checkout_refusal(*refusal)),
         checkout::Prepared::Failed { failure, .. } => {
             let items = domain.items.get(&items).expect("the assignment lives through prepare");
-            Some(translate::failure(*failure, &items.tags))
+            Some(translate::failure(
+                *failure,
+                &items.tags,
+                if let Some(item) = &items.documents { Some(item.tag) } else { None },
+            ))
         }
         checkout::Prepared::Candidate { .. } | checkout::Prepared::Recovered { .. } => {
             unreachable!("special preparation moved to workspace metadata")
@@ -604,7 +634,7 @@ pub(crate) fn prepared(domain: &mut Domain, env: &Env<Limits>, client: Token, pr
 }
 
 /// The push or the save for `client` ended, with `outcome`.
-pub(crate) fn wrote(domain: &mut Domain, env: &Env<Limits>, client: Token, outcome: checkout::Outcome, push: bool) {
+pub(crate) fn wrote(domain: &mut Domain, env: &Env<Limits>, client: Token, mut outcome: checkout::Outcome, push: bool) {
     let owner = domain.workspaces.get(Id::from_token(client)).expect("a delivering workspace lives").run;
     if push {
         crate::jobs::delivered(domain, owner, &outcome);
@@ -613,15 +643,25 @@ pub(crate) fn wrote(domain: &mut Domain, env: &Env<Limits>, client: Token, outco
     let record = domain.workspaces.get_mut(id).expect("a workspace lives until it is released");
     let repositories = record.repositories;
     let items = record.items;
-    if push && let checkout::Outcome::Pushed { landings } = &outcome {
+    if push && let checkout::Outcome::Pushed { landings, .. } = &outcome {
         let unchecked = record_unchecked(&record.state);
         let next = domain.items.get_mut(&items).expect("workspace items live until the answer");
         record_landings(next, landings, unchecked);
     }
     let next = domain.items.get(&items).expect("workspace items live until the answer");
     let feedback = match &outcome {
-        checkout::Outcome::Pushed { landings } => {
-            crate::smith_delivery::landings(landings, &next.branches, record_unchecked(&record.state))
+        checkout::Outcome::Pushed { landings, documents } => {
+            let docs = if let Some(saved) = documents {
+                Some((saved.as_ref(), next.documents.as_ref().expect("assigned documents").reference.as_ref()))
+            } else {
+                None
+            };
+            crate::smith_delivery::landings_with_documents(
+                landings,
+                &next.branches,
+                record_unchecked(&record.state),
+                docs,
+            )
         }
         checkout::Outcome::Refused { .. } => agent::Delivery::Failed(agent::DeliveryFailure {
             directory: 0,
@@ -629,14 +669,31 @@ pub(crate) fn wrote(domain: &mut Domain, env: &Env<Limits>, client: Token, outco
             diagnostic: agent::Diagnostic::empty(),
         }),
     };
+    let documents =
+        if let checkout::Outcome::Pushed { documents, .. } = &mut outcome { documents.take() } else { None };
     let landings = translate::landings(outcome, repositories);
     let next = domain.items.get_mut(&items).expect("workspace items live until the answer");
+    let changed = if let Some(saved) = &documents {
+        if let checkout::documents::Saved::Landing(landing) = saved.as_ref() { matches_landed(landing) } else { false }
+    } else {
+        false
+    };
+    if !push
+        && let Some(root) = &record.documents
+        && root.writable
+    {
+        next.saved_documents = Some(Box::new(if let Some(saved) = documents {
+            translate::saved_documents(*saved)
+        } else {
+            wire::Landing::Failed
+        }));
+    }
 
     let mut then = Then::NOTHING;
     let state = mem::replace(&mut record.state, State::Closed);
     record.state = match state {
         State::Ready { hold, directory, asked: Some(writing) } => {
-            let done = record_written(next, items, landings, push, feedback);
+            let done = record_written(next, items, landings, push, feedback, changed);
             written(hold, directory, writing.owner, done, &mut then)
         }
         State::Ready { asked: None, .. } | State::Preparing { .. } | State::Releasing | State::Closed => {
@@ -644,6 +701,29 @@ pub(crate) fn wrote(domain: &mut Domain, env: &Env<Limits>, client: Token, outco
         }
     };
     follow(domain, env, id, then);
+}
+
+fn matches_landed(landing: &checkout::Landing) -> bool {
+    match landing {
+        checkout::Landing::Landed { .. } => true,
+        checkout::Landing::Moved
+        | checkout::Landing::Failed
+        | checkout::Landing::Refused
+        | checkout::Landing::Aborted
+        | checkout::Landing::Unadmitted { .. }
+        | checkout::Landing::Explained { .. }
+        | checkout::Landing::Unchanged
+        | checkout::Landing::CaughtUp { .. }
+        | checkout::Landing::CaughtUpSaved { .. }
+        | checkout::Landing::CaughtUpConflict { .. }
+        | checkout::Landing::DesignMerged { .. }
+        | checkout::Landing::DesignConflict { .. }
+        | checkout::Landing::DesignCode { .. }
+        | checkout::Landing::DesignMoving
+        | checkout::Landing::DesignUnchecked
+        | checkout::Landing::Conflicted { .. }
+        | checkout::Landing::Prefixes { .. } => false,
+    }
 }
 
 /// Keep the last landing's provenance with its commit (protocol/channel.md, 5).
@@ -689,9 +769,9 @@ fn record_written(
     landings: Box<[wire::Landing]>,
     push: bool,
     feedback: agent::Delivery,
+    mut changed: bool,
 ) -> Written {
     if push {
-        let mut changed = false;
         for landing in &landings {
             match landing {
                 wire::Landing::Landed { .. } => {
@@ -922,7 +1002,9 @@ pub(crate) fn directories(domain: &mut Domain, workspace: Token) -> (Token, Box<
         State::Ready { directory, .. } => directory,
         State::Preparing { .. } | State::Releasing | State::Closed => unreachable!("only a prepared workspace starts"),
     };
-    let mut roots = List::with_capacity(record.repositories);
+    let mut roots = List::with_capacity(
+        record.repositories.checked_add(u32::from(record.documents.is_some())).expect("room for a documents mount"),
+    );
     for root in &record.roots {
         roots
             .push(agent::Directory {
@@ -939,6 +1021,20 @@ pub(crate) fn directories(domain: &mut Domain, workspace: Token) -> (Token, Box<
     }
     for conflicts in mem::replace(&mut record.conflicts, Box::new([])) {
         roots.get_mut(conflicts.repository).expect("known repository").conflicts = conflicts.files;
+    }
+    if let Some(root) = &record.documents {
+        roots
+            .push(agent::Directory {
+                results: None,
+                hooks: None,
+                root: directory,
+                name: root.name.clone(),
+                host: Box::new([]),
+                writable: root.writable,
+                git: false,
+                conflicts: Box::new([]),
+            })
+            .expect("room for documents mount");
     }
     (directory, roots.into_boxed())
 }
@@ -1056,8 +1152,17 @@ pub(crate) fn reports_sent(domain: &mut Domain, env: &Env<Limits>, owner: Token)
 pub(crate) fn report_repository(domain: &Domain, client: Token, repository: u32) -> Option<(Token, u64)> {
     let workspace = domain.workspaces.get(Id::from_token(client))?;
     let items = domain.items.get(&workspace.items)?;
-    Some((workspace.run, *items.tags.get(usize::try_from(repository).ok()?)?))
+    let index = usize::try_from(repository).ok()?;
+    let tag = if let Some(tag) = items.tags.get(index) {
+        *tag
+    } else if index == items.tags.len() {
+        items.documents.as_ref()?.tag
+    } else {
+        return None;
+    };
+    Some((workspace.run, tag))
 }
+
 /// Ask the engine whether this hold's unreachable starting head has landed.
 pub(crate) fn dependency_landed(
     domain: &mut Domain,
@@ -1254,6 +1359,7 @@ mod tests {
                     &next.branches,
                     false,
                 ),
+                false,
             );
             match written {
                 Written::Delivered(delivery) => {

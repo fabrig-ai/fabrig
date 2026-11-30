@@ -88,7 +88,9 @@ pub(super) fn pushed(
                     Err(failure) => super::verify(holding, id, push, repository, asked, failure, env, out),
                 };
             }
-            Done::Results { .. }
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
@@ -122,7 +124,9 @@ pub(super) fn pushed(
                 out,
             );
         }
-        other @ (Done::Results { .. }
+        other @ (Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
+        | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
@@ -148,7 +152,9 @@ pub(super) fn pushed(
                 tips.head = commit;
                 tips.merging = None;
             }
-            Done::Results { .. }
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
@@ -178,7 +184,9 @@ pub(super) fn pushed(
                 super::tips_mut(holding, repository).expected = Some(commit);
                 Step::Compare
             }
-            Done::Results { .. }
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
@@ -205,7 +213,9 @@ pub(super) fn pushed(
                 tips.design_merged = delivery.tip;
                 Step::Merge
             }
-            Done::Results { .. }
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
@@ -226,7 +236,9 @@ pub(super) fn pushed(
         },
         Step::Merge => match done {
             Done::Merged => Step::Commit,
-            Done::Results { .. }
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
@@ -248,7 +260,9 @@ pub(super) fn pushed(
         Step::Commit => Step::CheckOut,
         Step::CheckOut => match done {
             Done::Succeeded => Step::Paths,
-            Done::Results { .. }
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
             | Done::Looked { .. }
@@ -269,7 +283,9 @@ pub(super) fn pushed(
         },
         Step::Paths => match done {
             Done::ParentUnreachable { .. } => unreachable!("a path query has no snapshot"),
-            Done::Results { .. } => unreachable!("results terminal for a path query"),
+            Done::DocumentFiles { .. } | Done::InvalidDocuments(_) | Done::Results { .. } => {
+                unreachable!("results terminal for a path query")
+            }
             Done::Paths { files, goal_plan } => {
                 for path in files {
                     if goal_plan.is_some() || !path.ends_with(b".md") {

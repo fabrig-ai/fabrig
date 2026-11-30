@@ -24,6 +24,10 @@ pub(super) fn route(method: Method, bytes: &[u8], limits: &Limits) -> Result<Rou
     }
     let at = Repo { owner: owner.clone(), name: name.clone() };
     let request = match tail {
+        [commits] if &**commits == b"commits" => {
+            let sha = query_value(&target.query, b"sha").ok_or(Unrouted::Malformed)?;
+            Request::History { at, head: id::read(&sha).ok_or(Unrouted::Malformed)?, page: page(&target.query)? }
+        }
         [git, trees, object] if &**git == b"git" && &**trees == b"trees" => {
             let page_number = match query_value(&target.query, b"page") {
                 Some(v) => Some(u32::try_from(number_value(&v)?).or(Err(Unrouted::Malformed))?),
@@ -125,33 +129,13 @@ pub(super) fn write(json: &mut Encoder, answer: &Answer) {
             json.key(b"total_commits");
             json.unsigned(len_u64(commits.len()));
             json.key(b"commits");
-            json.array_start();
-            for commit in commits {
-                json.object_start();
-                json.key(b"sha");
-                json.string(&id::write(&commit.id));
-                json.key(b"parents");
-                json.array_start();
-                for parent in &commit.parents {
-                    json.object_start();
-                    json.key(b"sha");
-                    json.string(&id::write(parent));
-                    json.object_end();
-                }
-                json.array_end();
-                json.key(b"commit");
-                json.object_start();
-                json.key(b"message");
-                json.string(&commit.message);
-                json.object_end();
-                json.object_end();
-            }
-            json.array_end();
+            commit_rows(json, commits);
             json.key(b"files");
             json.array_start();
             json.array_end();
             json.object_end();
         }
+        Answer::History(commits) => commit_rows(json, commits),
         Answer::Tree { entries, truncated } => {
             json.object_start();
             json.key(b"truncated");
@@ -239,6 +223,7 @@ pub(super) fn write(json: &mut Encoder, answer: &Answer) {
         | Answer::Reviews(_)
         | Answer::ReviewComments(_)
         | Answer::Branch(_)
+        | Answer::Ref(_)
         | Answer::BranchRefs(_)
         | Answer::Branches(_)
         | Answer::Protection(_)
@@ -265,4 +250,34 @@ fn mode(mut value: u32) -> Box<[u8]> {
         start = start.saturating_sub(1);
     }
     skein_lib::bytes::copy_of(digits.get(start..).expect("octal range"))
+}
+
+fn commit_rows(json: &mut Encoder, commits: &[crate::forgejo::document::CommitMessage]) {
+    json.array_start();
+    for commit in commits {
+        json.object_start();
+        json.key(b"sha");
+        json.string(&id::write(&commit.id));
+        json.key(b"parents");
+        json.array_start();
+        for parent in &commit.parents {
+            json.object_start();
+            json.key(b"sha");
+            json.string(&id::write(parent));
+            json.object_end();
+        }
+        json.array_end();
+        json.key(b"commit");
+        json.object_start();
+        json.key(b"message");
+        json.string(&commit.message);
+        json.key(b"committer");
+        json.object_start();
+        json.key(b"date");
+        json.string(&crate::time::write(skein_lib::Wall::from_nanos(commit.time.saturating_mul(1_000_000_000))));
+        json.object_end();
+        json.object_end();
+        json.object_end();
+    }
+    json.array_end();
 }

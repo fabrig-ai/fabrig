@@ -445,6 +445,7 @@ impl World {
 
     fn git(&mut self, op: Op) -> Done {
         match op {
+            Op::Documents { .. } => unreachable!("not a documents fixture"),
             Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy fixture"),
             Op::Reds { .. }
             | Op::Reset { .. }
@@ -587,8 +588,12 @@ impl World {
                 grants: Box::new([]),
             },
         };
-        let items =
-            wire::Workspace { hook_timeout_max_seconds: 3600, rerun: None, repositories: Box::new([repository]) };
+        let items = wire::Workspace {
+            documents: None,
+            hook_timeout_max_seconds: 3600,
+            rerun: None,
+            repositories: Box::new([repository]),
+        };
         self.send(Event::Assign { assignment, items: Ok(items) })
     }
 

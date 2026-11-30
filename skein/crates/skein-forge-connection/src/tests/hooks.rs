@@ -329,3 +329,23 @@ fn past_streams(io: &mut Queue<skein_io::Request>) -> Option<skein_io::Request> 
     }
     None
 }
+
+#[test]
+fn verified_forgejo_full_ref_push_is_reported_once_without_a_hint() {
+    const DOCUMENTS: &[u8] = br#"{"repository":{"id":2},"ref":"refs/temper/temper/1/d2","after":"0100000000000000000000000000000000000000","pusher":{"id":3}}"#;
+    const BRANCH: &[u8] = br#"{"repository":{"id":2},"ref":"refs/heads/work","after":"0100000000000000000000000000000000000000","pusher":{"id":3}}"#;
+    const TAG: &[u8] = br#"{"repository":{"id":2},"ref":"refs/tags/v1","after":"0100000000000000000000000000000000000000","pusher":{"id":3}}"#;
+    for (body, hints, ignored) in [(DOCUMENTS, 0, 1), (BRANCH, 1, 0), (TAG, 0, 0)] {
+        let mut hook = fixtures::hook();
+        hook.write(&fixtures::signed_head(body, Some(b"push")));
+        hook.write(body);
+        assert_eq!(hook.status(), Some(204));
+        assert_eq!(hook.hints(), hints);
+        assert_eq!(hook.ignored_pushes(), &[(fixtures::FORGE, 2)][..ignored]);
+    }
+    let mut invalid = fixtures::hook();
+    invalid.write(&fixtures::hook_head(DOCUMENTS, Some(b"push"), &fixtures::hook_signature(BRANCH)));
+    invalid.write(DOCUMENTS);
+    assert_eq!(invalid.status(), Some(403));
+    assert_eq!(invalid.ignored_pushes(), []);
+}

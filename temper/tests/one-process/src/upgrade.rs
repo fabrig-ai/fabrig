@@ -403,7 +403,7 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
             row.layouts.as_slice()
         } else {
             assert!(
-                matches!((family.as_ref(), number), ("jig-store-settings", 7) | ("temper-store", 54)),
+                matches!((family.as_ref(), number), ("jig-store-settings", 7) | ("temper-store", 54 | 56..=58)),
                 "only a new type has no order: {family} {number}"
             );
             &[]
@@ -452,6 +452,10 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "copy"),
     (Owner::Application, "temper-store", "change_cold"),
     (Owner::Application, "temper-store", "writes"),
+    (Owner::Application, "temper-store", "kept_documents"),
+    (Owner::Application, "temper-store", "documents"),
+    (Owner::Application, "temper-store", "pending_documents_change"),
+    (Owner::Application, "temper-store", "pending_offer_documents"),
 ];
 
 /// Check the named layout changes, retiring earlier layouts only for unused types.
