@@ -38,13 +38,10 @@ fn observability_class(event: &observability::Event) -> Class {
     use observability::{Event as O, SystemEvent as S};
     match event {
         O::System(event) => match event {
-            S::Fact { .. } => Class::Mixed,
             S::HealthChanged { .. } | S::Alert { own: false, .. } => Class::New,
-            S::FactSettle { .. }
-            | S::Alert { own: true, .. }
-            | S::ReadDone { .. }
-            | S::Applied { .. }
-            | S::Found { .. } => Class::Admitted,
+            S::Fact { .. } | S::Alert { own: true, .. } | S::ReadDone { .. } | S::Applied { .. } | S::Found { .. } => {
+                Class::Admitted
+            }
         },
         O::Subscribe { .. } | O::Describe { .. } => Class::New,
         O::DocumentPrepare { .. }
@@ -81,16 +78,10 @@ fn infrastructure_class(event: &infrastructure::Event) -> Class {
     use infrastructure::{Event as I, SystemEvent as S};
     match event {
         I::System(event) => match event {
-            S::Service { other_hand: true, .. } | S::Environment { other_hand: true, fact: None, .. } => Class::Mixed,
             S::Drift { .. } | S::ServiceDrift { .. } | S::EnvironmentDrift { .. } => Class::New,
-            S::Service { other_hand: false, .. }
-            | S::Environment { other_hand: false, .. }
-            | S::Environment { other_hand: true, fact: Some(_), .. }
-            | S::ServiceSettle { .. }
-            | S::EnvironmentSettle { .. }
-            | S::Pool { .. }
-            | S::Applied { .. }
-            | S::Looked { .. } => Class::Admitted,
+            S::Service { .. } | S::Environment { .. } | S::Pool { .. } | S::Applied { .. } | S::Looked { .. } => {
+                Class::Admitted
+            }
         },
         I::ApplicationPrepare { .. } | I::Describe { .. } => Class::New,
         I::ProcedureAdmission { .. }
@@ -133,76 +124,11 @@ fn infrastructure_class(event: &infrastructure::Event) -> Class {
 /// Take admitted work at any backlog; return only new work at the watermark.
 #[expect(clippy::result_large_err, reason = "the admission boundary returns the owned event")]
 pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<(), Event> {
-    match class(&event) {
-        Class::Admitted => {
-            step(domain, env, event);
-            Ok(())
-        }
-        Class::New => {
-            if !admits(domain, &env.limits) {
-                return Err(event);
-            }
-            step(domain, env, event);
-            Ok(())
-        }
-        Class::Mixed => {
-            if admits(domain, &env.limits) {
-                step(domain, env, event);
-                return Ok(());
-            }
-            let (admitted, rest) = split(domain, env, event);
-            step(domain, env, admitted);
-            match rest {
-                Some(rest) => Err(rest),
-                None => Ok(()),
-            }
-        }
+    if class(&event) != Class::Admitted && !admits(domain, &env.limits) {
+        return Err(event);
     }
-}
-fn split(domain: &Domain, env: &Env<Limits>, event: Event) -> (Event, Option<Event>) {
-    match event {
-        Event::Observability(observability::Event::System(system)) => {
-            let (settle, rest) =
-                observability::split(&domain.observability, &env.with(env.limits.observability), system)
-                    .expect("only a mixed system fact is split");
-            let rest = match rest {
-                Some(rest) => Some(Event::Observability(observability::Event::System(rest))),
-                None => None,
-            };
-            (Event::Observability(observability::Event::System(settle)), rest)
-        }
-        Event::Infrastructure(infrastructure::Event::System(system)) => {
-            let (settle, rest) =
-                infrastructure::split(&domain.infrastructure, &env.with(env.limits.infrastructure), system)
-                    .expect("only a mixed system fact is split");
-            let rest = match rest {
-                Some(rest) => Some(Event::Infrastructure(infrastructure::Event::System(rest))),
-                None => None,
-            };
-            (Event::Infrastructure(infrastructure::Event::System(settle)), rest)
-        }
-        #[cfg(test)]
-        Event::CoreForTest(_) => unreachable!("a test event is not mixed"),
-        Event::WatchApplication { .. }
-        | Event::ReadApplication { .. }
-        | Event::Application { .. }
-        | Event::Party(..)
-        | Event::Engine(..)
-        | Event::Observability(..)
-        | Event::Infrastructure(..)
-        | Event::Host { .. }
-        | Event::StagedCall { .. }
-        | Event::Store(..)
-        | Event::Released(..)
-        | Event::Restart { .. }
-        | Event::Timer(..)
-        | Event::ObservabilityTimer
-        | Event::InfrastructureTimer
-        | Event::ConnectorRead { .. }
-        | Event::Hosting(_)
-        | Event::CallAnswered { .. }
-        | Event::Effect { .. } => unreachable!("only a mixed fact is split"),
-    }
+    step(domain, env, event);
+    Ok(())
 }
 
 /// What the root holds of admitted work, in entries (skein's programming-model.md, 7.1).

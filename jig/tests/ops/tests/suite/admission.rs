@@ -1,4 +1,4 @@
-//! Admitted continuations and mixed facts at the root's watermark (domain/root.md, 3).
+//! Admitted continuations and separate news at the root's watermark (domain/root.md, 3).
 use jig_domain_contract::{self as contract, Up, topics};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Assemble;
@@ -22,7 +22,7 @@ const ONCE: usize = 1;
 const ONE_REFUSAL: u64 = 1;
 // One activation u64, one completion u32 and one position u32.
 const CALL_NAME_BYTES: usize = 16;
-// A held head, the mixed remainder and its following completion.
+// A held head, the next new event and its following completion.
 const HELD_INPUTS: usize = 3;
 const CHAT: u64 = 1;
 
@@ -97,6 +97,24 @@ fn absence() -> root::Event {
     }))
 }
 
+fn health_news() -> root::Event {
+    root::Event::Observability(obs::Event::System(obs::SystemEvent::HealthChanged {
+        service: jig_ops_world::service(),
+    }))
+}
+
+fn service_news() -> root::Event {
+    root::Event::Infrastructure(infra::Event::System(infra::SystemEvent::ServiceDrift {
+        service: jig_ops_world::infra_service(),
+    }))
+}
+
+fn environment_news() -> root::Event {
+    root::Event::Infrastructure(infra::Event::System(infra::SystemEvent::EnvironmentDrift {
+        environment: jig_ops_world::infra_environment(),
+    }))
+}
+
 fn drifts(driver: &Driver) -> usize {
     driver
         .transactions
@@ -109,6 +127,7 @@ fn drifts(driver: &Driver) -> usize {
 fn scale_driver() -> Driver {
     let mut driver = Driver::started(SEED);
     driver.send(service_fact(1));
+    driver.send(service_news());
     driver.send(root::Event::Infrastructure(infra::Event::Names {
         task: ADMITTED_TASK,
         project: 1,
@@ -236,12 +255,13 @@ fn a_health_fact_settles_under_load_and_its_news_waits() {
         keep_at: 1,
     }));
     driver.send(health_fact(2));
+    driver.send(health_news());
     driver.settle();
     driver.fill_to_watermark();
-    let rest = root::try_step(&mut driver.domain, &driver.env, health_fact(1)).expect_err("health news waits");
+    root::try_step(&mut driver.domain, &driver.env, health_fact(1)).expect("settlement is taken at the watermark");
+    let rest = root::try_step(&mut driver.domain, &driver.env, health_news()).expect_err("news waits");
     assert!(
-        !matches!(rest, root::Event::Observability(obs::Event::System(obs::SystemEvent::Fact { .. }))),
-        "the admitted fact must never be replayed"
+        matches!(&rest, root::Event::Observability(obs::Event::System(obs::SystemEvent::HealthChanged { service })) if *service == jig_ops_world::service())
     );
     driver.collect();
     assert!(health_messages(&driver).is_empty(), "settlement sends no health news");
@@ -249,17 +269,17 @@ fn a_health_fact_settles_under_load_and_its_news_waits() {
     assert!(health_messages(&driver).is_empty());
     driver.send(rest);
     driver.settle();
-    assert_eq!(health_messages(&driver).len(), ONCE, "the health rest sends one durable news message");
+    assert_eq!(health_messages(&driver).len(), ONCE, "one durable health message");
 }
 
 #[test]
 fn a_service_fact_settles_under_load_and_its_drift_waits() {
     let mut driver = scale_driver();
     driver.fill_to_watermark();
-    let rest = root::try_step(&mut driver.domain, &driver.env, service_fact(2)).expect_err("service drift waits");
+    root::try_step(&mut driver.domain, &driver.env, service_fact(2)).expect("settlement is taken at the watermark");
+    let rest = root::try_step(&mut driver.domain, &driver.env, service_news()).expect_err("news waits");
     assert!(
-        !matches!(rest, root::Event::Infrastructure(infra::Event::System(infra::SystemEvent::Service { .. }))),
-        "the admitted service fact must never be replayed"
+        matches!(&rest, root::Event::Infrastructure(infra::Event::System(infra::SystemEvent::ServiceDrift { service })) if *service == jig_ops_world::infra_service())
     );
     driver.collect();
     assert_eq!(drifts(&driver), 0, "drift has not run");
@@ -298,10 +318,10 @@ fn an_environment_absence_settles_under_load_and_its_drift_waits() {
     })));
     driver.settle();
     driver.fill_to_watermark();
-    let rest = root::try_step(&mut driver.domain, &driver.env, absence()).expect_err("deletion drift waits");
+    root::try_step(&mut driver.domain, &driver.env, absence()).expect("settlement is taken at the watermark");
+    let rest = root::try_step(&mut driver.domain, &driver.env, environment_news()).expect_err("news waits");
     assert!(
-        !matches!(rest, root::Event::Infrastructure(infra::Event::System(infra::SystemEvent::Environment { .. }))),
-        "the admitted absence must never be replayed"
+        matches!(&rest, root::Event::Infrastructure(infra::Event::System(infra::SystemEvent::EnvironmentDrift { environment })) if *environment == jig_ops_world::infra_environment())
     );
     driver.settle();
     driver.send(rest);
@@ -331,21 +351,21 @@ fn completions_pass_a_held_new_event_in_order() {
 }
 
 #[test]
-fn a_mixed_event_that_passes_leaves_its_rest_and_ends_the_pass() {
+fn the_settlement_passes_the_held_head_but_its_news_ends_the_pass() {
     let mut driver = scale_driver();
     driver.send(read(SECOND));
     driver.fill_to_watermark();
-    for event in [new_work(), service_fact(2), read_done(SECOND, b"second")] {
+    for event in [new_work(), service_fact(2), service_news(), read_done(SECOND, b"second")] {
         driver.enqueue(event);
     }
     driver.drive_inputs_once();
-    assert_eq!(driver.events.len(), HELD_INPUTS, "the held head, mixed rest and completion retain their places");
+    assert_eq!(driver.events.len(), HELD_INPUTS, "the held head, drift and completion retain their places");
     assert!(matches!(driver.events.front(), Some(root::Event::Observability(obs::Event::Subscribe { .. }))));
     assert!(matches!(
         driver.events.get(1),
-        Some(root::Event::Infrastructure(infra::Event::System(infra::SystemEvent::ServiceDrift { from: 1, .. })))
+        Some(root::Event::Infrastructure(infra::Event::System(infra::SystemEvent::ServiceDrift { .. })))
     ));
-    assert!(replies(&driver).is_empty(), "the pass ends at the mixed remainder");
+    assert!(replies(&driver).is_empty(), "the pass ends at the next new event");
     assert_eq!(ready_readers(&driver), ONCE);
     assert_eq!(drifts(&driver), 0);
     driver.settle();
@@ -358,12 +378,12 @@ fn a_mixed_event_that_passes_leaves_its_rest_and_ends_the_pass() {
 fn a_service_returning_to_its_baseline_cancels_deferred_drift() {
     let mut driver = scale_driver();
     driver.fill_to_watermark();
-    let rest = root::try_step(&mut driver.domain, &driver.env, service_fact(2)).expect_err("new drift waits");
+    driver.send(service_fact(2));
+    driver.send_retaining(service_news());
     driver.send(service_fact(1));
+    driver.enqueue(service_news());
     driver.settle();
-    driver.send(rest);
-    driver.settle();
-    assert_eq!(drifts(&driver), 0, "the rest compares with the fact kept when it runs");
+    assert_eq!(drifts(&driver), 0, "news compares the first baseline with the latest fact");
     assert_eq!(ready_readers(&driver), ONCE);
 }
 
@@ -516,15 +536,19 @@ fn every_worker_call_entrance_classes_read_only_calls_as_new() {
 }
 
 #[test]
-fn mixed_facts_without_new_work_leave_no_rest_under_pressure() {
+fn news_without_a_baseline_waits_under_pressure_and_then_does_nothing() {
     let mut driver = Driver::started(SEED);
     driver.fill_to_watermark();
-    let returned = driver.returned;
-    // No prior facts or creation binding exists, so none of these facts has news.
-    for input in [health_fact(2), service_fact(1), absence()] {
-        driver.send(input);
+    for (settlement, news) in
+        [(health_fact(2), health_news()), (service_fact(1), service_news()), (absence(), environment_news())]
+    {
+        root::try_step(&mut driver.domain, &driver.env, settlement).expect("settlement is taken at the watermark");
+        assert_eq!(root::class(&news), root::Class::New);
+        let returned = driver.returned;
+        driver.send_retaining(news);
+        assert_eq!(driver.returned, returned + ONE_REFUSAL, "even a hint with nothing to judge waits");
     }
-    assert_eq!(driver.returned, returned);
+    let writes = driver.transactions.len();
     driver.settle();
-    assert_eq!(drifts(&driver), 0);
+    assert_eq!(driver.transactions.len(), writes, "admitted news without a baseline makes no writes");
 }

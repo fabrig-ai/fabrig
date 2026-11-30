@@ -113,16 +113,21 @@ fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
     let mut held = None;
     while let Some(call) = pending.pop_front() {
         let reply = world.system(call);
-        if matches!(&reply, obs::SystemEvent::Fact { service: name, .. } if *name == service(HELD_SERVICE)) {
+        if matches!(reply.first(), Some(obs::SystemEvent::Fact { service: name, .. }) if *name == service(HELD_SERVICE))
+        {
             held = Some(reply);
         } else {
-            enqueue(world.event(obs::Event::System(reply)), &mut pending);
+            for event in reply {
+                enqueue(world.event(obs::Event::System(event)), &mut pending);
+            }
         }
         assert!(restarts(&world).is_empty(), "a held fact prevents read-afresh completion");
         assert!(!world.seen.contains(&obs::Request::Closed { task: EFFECT_OWNER }));
     }
     let fact = held.expect("the first live service's fact is held");
-    world.event(obs::Event::System(fact.clone()));
+    for event in &fact {
+        world.event(obs::Event::System(event.clone()));
+    }
     assert_eq!(restarts(&world), [obs::RestartStage::ReadAfresh]);
     assert!(core.ready(), "the engine is open before the fresh reads' report");
     core.catch_up_done(2, jig_domain_core::effects::connector::RestartStage::ReadAfresh);
@@ -136,12 +141,16 @@ fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
         }
     }
     // A duplicate fact advances a real step while the outbox lookup remains held.
-    world.event(obs::Event::System(fact));
+    for event in fact {
+        world.event(obs::Event::System(event));
+    }
     assert_eq!(restarts(&world), [obs::RestartStage::ReadAfresh]);
     assert!(!world.seen.contains(&obs::Request::Closed { task: EFFECT_OWNER }));
     let answer = looked.expect("the sent silence is looked up on restart");
-    world.event(obs::Event::System(answer.clone()));
-    world.event(obs::Event::System(answer));
+    for event in answer {
+        world.event(obs::Event::System(event.clone()));
+        world.event(obs::Event::System(event));
+    }
     assert_results(&world);
     assert!(core.ready(), "the engine is open before the settle's report");
     core.catch_up_done(2, jig_domain_core::effects::connector::RestartStage::Settled);

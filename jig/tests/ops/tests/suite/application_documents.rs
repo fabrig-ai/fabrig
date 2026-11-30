@@ -240,6 +240,7 @@ fn infrastructure_parts_retain_scope_prices_and_attributed_drift_without_making_
         fact: None,
         other_hand: true,
     }));
+    world.event(infra::Event::System(infra::SystemEvent::EnvironmentDrift { environment: environment.clone() }));
     let attributed = world.event(infra::Event::System(infra::SystemEvent::Drift { account: account.clone() }));
     assert!(
         !attributed.iter().any(|request| matches!(request, infra::Request::Drift { .. })),
@@ -323,9 +324,9 @@ fn incident_parts_keep_raised_scope_and_cut_timeline_across_a_cold_start() {
     };
     for observed in 1..=20 {
         world.now = observed;
-        world.event(obs::Event::System(obs::SystemEvent::Fact {
-            service: service.clone(),
-            fact: obs::Fact {
+        world.observe(
+            service.clone(),
+            obs::Fact {
                 observed,
                 healthy_replicas: 1,
                 errors: 20,
@@ -333,7 +334,7 @@ fn incident_parts_keep_raised_scope_and_cut_timeline_across_a_cold_start() {
                 load_percent: 80,
                 load: Box::new([]),
             },
-        }));
+        );
     }
     let obs::ClientDocument::Incident { incident, .. } =
         observability_read(&mut world, scope, subject.clone()).expect("current incident")

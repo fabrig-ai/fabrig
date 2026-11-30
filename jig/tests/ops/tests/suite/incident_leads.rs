@@ -45,6 +45,12 @@ fn full_retained_leads_alert_accounts_and_maximum_templates_keep_their_associati
                 }),
                 &mut out,
             );
+            step(
+                &mut domain,
+                &env,
+                obs::Event::System(obs::SystemEvent::HealthChanged { service: service.clone() }),
+                &mut out,
+            );
         }
         for offset in 0..limits.alerts_per_batch {
             let alert = u64::from(watch * limits.alerts_per_batch + offset) + 1;

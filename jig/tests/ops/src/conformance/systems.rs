@@ -74,14 +74,14 @@ fn obs_production_key(key: obs::Key) -> production::Key {
 }
 
 impl Systems {
-    pub fn infrastructure(&mut self, call: infra::SystemRequest) -> infra::SystemEvent {
+    pub fn infrastructure(&mut self, call: infra::SystemRequest) -> Vec<infra::SystemEvent> {
         match call {
             infra::SystemRequest::Service { service } => {
                 let fact = self.production.read_service(&service_name(&service)).expect("world service exists");
                 let other_hand = fact.revision > 1 && fact.last_change.is_none();
-                infra::SystemEvent::Service {
+                crate::production_events::service(
                     service,
-                    fact: infra::ServiceFact {
+                    infra::ServiceFact {
                         version: fact.version.into_bytes().into_boxed_slice(),
                         replicas: fact.replicas,
                         healthy: fact.errors == 0 && fact.healthy_replicas == fact.replicas,
@@ -89,7 +89,7 @@ impl Systems {
                         observed: fact.observed,
                     },
                     other_hand,
-                }
+                )
             }
             infra::SystemRequest::Environment { environment } => {
                 let name = environment_name(&environment);
@@ -101,7 +101,7 @@ impl Systems {
                     until: row.until,
                     price: row.price,
                 });
-                infra::SystemEvent::Environment { environment, fact, other_hand }
+                crate::production_events::environment(environment, fact, other_hand)
             }
             infra::SystemRequest::MoveEnd { environment, created_by, revision, until } => {
                 let name = environment_name(&environment);
@@ -111,7 +111,7 @@ impl Systems {
             infra::SystemRequest::Pool { pool } => {
                 let name = std::str::from_utf8(&pool.0).expect("world pool is UTF-8");
                 let (quota, used) = self.production.read_pool(name).expect("world pool exists");
-                infra::SystemEvent::Pool { pool, quota, used }
+                vec![infra::SystemEvent::Pool { pool, quota, used }]
             }
             infra::SystemRequest::Apply { key, attempt, effect } => {
                 let result = self.apply(key, effect);
@@ -123,10 +123,10 @@ impl Systems {
                     production::ResultValue::Error => infra::ApplyResult::Error,
                     production::ResultValue::Uncertain => infra::ApplyResult::Uncertain,
                 };
-                infra::SystemEvent::Applied { key, attempt, result }
+                vec![infra::SystemEvent::Applied { key, attempt, result }]
             }
             infra::SystemRequest::Look { key, effect } => {
-                infra::SystemEvent::Looked { key, result: self.look(key, effect) }
+                vec![infra::SystemEvent::Looked { key, result: self.look(key, effect) }]
             }
         }
     }
@@ -206,7 +206,7 @@ impl Systems {
         }
     }
 
-    pub fn observability(&mut self, call: obs::SystemRequest) -> obs::SystemEvent {
+    pub fn observability(&mut self, call: obs::SystemRequest) -> Vec<obs::SystemEvent> {
         match call {
             obs::SystemRequest::Facts { service } => {
                 let name = production_name(&service);
@@ -217,9 +217,9 @@ impl Systems {
                     .iter()
                     .map(|sample| obs::LoadPoint { at: sample.at, percent: sample.load_percent })
                     .collect();
-                obs::SystemEvent::Fact {
+                crate::production_events::health(
                     service,
-                    fact: obs::Fact {
+                    obs::Fact {
                         observed: current.observed,
                         healthy_replicas: current.healthy_replicas,
                         errors: current.errors,
@@ -227,7 +227,7 @@ impl Systems {
                         load_percent: current.load_percent,
                         load,
                     },
-                }
+                )
             }
             obs::SystemRequest::Read { token, read } => {
                 let bytes = match read {
@@ -249,7 +249,7 @@ impl Systems {
                         format!("{rows:?}").into_bytes().into_iter().take(max_bytes as usize).collect()
                     }
                 };
-                obs::SystemEvent::ReadDone { token, bytes }
+                vec![obs::SystemEvent::ReadDone { token, bytes }]
             }
             obs::SystemRequest::Silence { key, attempt, effect } => {
                 let rule = std::str::from_utf8(&effect.rule).expect("world rule is UTF-8");
@@ -262,10 +262,10 @@ impl Systems {
                     | production::ResultValue::Full
                     | production::ResultValue::Error => obs::Outcome::Failed,
                 };
-                obs::SystemEvent::Applied { key, attempt, outcome }
+                vec![obs::SystemEvent::Applied { key, attempt, outcome }]
             }
             obs::SystemRequest::FindSilence { key, rule: _ } => {
-                obs::SystemEvent::Found { key, found: self.production.find_silence(obs_production_key(key)) }
+                vec![obs::SystemEvent::Found { key, found: self.production.find_silence(obs_production_key(key)) }]
             }
         }
     }

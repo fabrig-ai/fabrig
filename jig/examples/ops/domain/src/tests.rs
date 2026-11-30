@@ -739,6 +739,13 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             },
         })),
     );
+    step(
+        &mut domain,
+        &env,
+        Event::Observability(observability::Event::System(observability::SystemEvent::HealthChanged {
+            service: service.clone(),
+        })),
+    );
     assert!(take(&mut domain, &env).is_empty());
     step(
         &mut domain,

@@ -43,7 +43,7 @@ pub use boundary::{
     Read, Record, RecordKey, Request, Requirement, Resource, RestartStage, Service, SystemEvent, SystemRequest, Topic,
     TriageTemplate, Verdict, Watch, Window,
 };
-pub use domain::{Domain, fire_system, next_deadline, split, step_system};
+pub use domain::{Domain, fire_system, next_deadline, step_system};
 pub use limits::{Limits, Vocabulary, valid};
 pub use port::{Requirements, alert_words, fire, health_words, step, triage_batch};
 pub use triage::{Parameter, ResultField, ResultKind, Spec, WatchInput, WatchSpec, watch_messages, watch_spec};
