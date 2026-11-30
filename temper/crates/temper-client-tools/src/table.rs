@@ -199,6 +199,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::documents::SHOW,
     &crate::documents::VERSIONS,
     &crate::documents::CHANGE,
+    &rows::FINDING_ESCALATE,
 ];
 
 /// Local copy command (temper/docs/design/client/ctl/ways.md, 3).

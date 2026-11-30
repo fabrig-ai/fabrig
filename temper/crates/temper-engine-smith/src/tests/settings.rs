@@ -838,6 +838,7 @@ fn settings_proposals_carry_typed_project_questions() {
                     subject: temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Implementation),
                     words: Box::default(),
                     class: temper_protocol_reaches::Class::Decide,
+                    act: None,
                 }]),
                 sets: Box::default(),
             }),

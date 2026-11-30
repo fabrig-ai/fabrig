@@ -628,7 +628,9 @@ pub(super) fn read(
                     temper_engine_domain_views::milestones::read(domain.engine.core(), &domain.forge, project, task),
                 ),
                 crate::ForgeRead::Finding { project, number } => {
-                    crate::ForgeReadAnswer::Finding(match super::findings::read(domain, project, number) {
+                    let party = read_party(domain, env, sign_in).expect("admitted finding read");
+                    let by = temper_engine_domain_forge::Filer::Party(party);
+                    crate::ForgeReadAnswer::Finding(match super::findings::read_by(domain, env, project, number, by) {
                         Some(answer) => Some(Box::new(answer)),
                         None => None,
                     })

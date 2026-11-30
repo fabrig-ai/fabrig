@@ -1030,6 +1030,41 @@ fn project_ways_is_read_and_printed_whole() {
     assert_eq!(temper_protocol_reaches::classes_from(&record).items[0].words.as_ref(), b"");
 }
 #[test]
+fn project_classes_file_reads_and_prints_optional_repair_act() {
+    let value = br#"{"items":[{"kind":"findings","words":"","class":"ask"},{"kind":"findings","words":"a repair goal for a routine red after landing","class":"decide","act":"repair"}],"sets":[]}"#;
+    let items = file::decode(&kind_file(PROJECT_CLASSES, value), &Limits::standard()).expect("repair act");
+    let c::SettingEdit::Set(set) = &items.get(0).expect("kind 8").edit else { panic!("whole value") };
+    let c::SettingValue::Application(bytes) = &set.value else { panic!("classes bytes") };
+    let bounds = JsonLimits { depth: 32, length: 4096 };
+    let mut measure = Encoder::measure(&bounds);
+    assert!(crate::kinds::render(8, bytes, &mut measure));
+    let mut out = Encoder::write(measure.measured().expect("classes fit"), &bounds);
+    assert!(crate::kinds::render(8, bytes, &mut out));
+    assert_eq!(out.finish().as_ref(), value);
+}
+
+#[test]
+fn project_classes_file_refuses_bad_acts_by_member() {
+    for (value, problem) in [
+        (
+            br#"{"items":[{"kind":"findings","class":"ask","act":"unknown"}],"sets":[]}"#.as_slice(),
+            b"items.act: repair required".as_slice(),
+        ),
+        (
+            br#"{"items":[{"kind":"wording","class":"ask","act":"repair"}],"sets":[]}"#,
+            b"items.act: repair requires a findings item",
+        ),
+        (
+            br#"{"items":[{"kind":"findings","class":"ask","act":"repair"},{"kind":"findings","words":"routine","class":"decide","act":"repair"}],"sets":[]}"#,
+            b"items.act: only one item per act",
+        ),
+    ] {
+        let why = file::decode(&kind_file(PROJECT_CLASSES, value), &Limits::standard()).expect_err("bad act");
+        assert!(skein_lib::bytes::find(&why, problem).is_some(), "{why:?}");
+    }
+}
+
+#[test]
 fn project_settings_require_the_project_and_refuse_a_number() {
     for (kind, number) in
         [(b"project-ways".as_slice(), 7), (b"project-questions", 6), (b"project-classes", 8), (b"project-words", 10)]
@@ -1081,6 +1116,7 @@ fn project_values_refuse_missing_unknown_and_wrong_members() {
                 subject: temper_protocol_reaches::Subject::Kind(kind),
                 words: Box::default(),
                 class,
+                act: None,
             }]),
             sets: Box::default(),
         };

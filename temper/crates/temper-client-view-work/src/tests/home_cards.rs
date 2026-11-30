@@ -175,6 +175,7 @@ fn decided_rows_cut_task_and_milestone_titles_not_the_question() {
     let long = "abcd ".repeat(20).trim_end().to_owned();
     let cut = format!("{}…", vec!["abcd"; 16].join(" "));
     let row = d::pages::decided::DecisionLine {
+        goal: None,
         project: f::PROJECT,
         number: 1,
         task: 9,
@@ -821,7 +822,12 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
     use d::pages::{self, stop_asking::Act as Stop};
     use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
     let classes = Classes {
-        items: Box::new([Item { subject: Subject::Kind(Kind::Findings), words: Box::default(), class: Class::Ask }]),
+        items: Box::new([Item {
+            subject: Subject::Kind(Kind::Findings),
+            words: Box::default(),
+            class: Class::Ask,
+            act: None,
+        }]),
         sets: Box::default(),
     };
     let (mut root, _, watch) = f::needs::fixture_classes_role(
@@ -972,7 +978,12 @@ fn compact_lines_share_a_reason_but_leave_the_featured_card_and_different_line_t
     use d::pages::{self, findings::Need as N, stop_asking::Act as Stop};
     use temper_protocol_reaches::{Class, Classes, Item, Kind, Reach, Reason, Subject};
     let classes = Classes {
-        items: Box::new([Item { subject: Subject::Kind(Kind::Findings), words: Box::default(), class: Class::Ask }]),
+        items: Box::new([Item {
+            subject: Subject::Kind(Kind::Findings),
+            words: Box::default(),
+            class: Class::Ask,
+            act: None,
+        }]),
         sets: Box::default(),
     };
     let (mut root, _, watch) = f::needs::fixture_classes_role(
@@ -1062,6 +1073,7 @@ fn plural_reason_words_cover_the_domains_reasons() {
             subject: temper_protocol_reaches::Subject::Kind(Kind::Tests),
             words: b"small repairs".as_slice().into(),
             class: Class::Ask,
+            act: None,
         }]),
         sets: Box::new([temper_protocol_reaches::PathSet {
             number: 1,

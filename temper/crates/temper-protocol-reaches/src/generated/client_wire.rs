@@ -129,22 +129,50 @@ pub fn reach_to_domain(record: temper_client_protocol_wire::v1::Reach) -> crate:
 }
 
 #[must_use]
+pub fn class_act_to_record(value: &crate::Act) -> temper_client_protocol_wire::v1::ClassAct {
+    match value {
+        crate::Act::Repair => temper_client_protocol_wire::v1::ClassAct::Repair,
+    }
+}
+
+#[must_use]
+pub fn class_act_to_domain(record: temper_client_protocol_wire::v1::ClassAct) -> crate::Act {
+    match record {
+        temper_client_protocol_wire::v1::ClassAct::Repair => crate::Act::Repair,
+    }
+}
+
+#[must_use]
 pub fn class_item_to_record(value: &crate::Item) -> temper_client_protocol_wire::v1::ClassItem {
-    let crate::Item { subject: field_000000, words: field_000001, class: field_000002 } = value;
+    let crate::Item { subject: field_000000, words: field_000001, class: field_000002, act: field_000003 } = value;
     temper_client_protocol_wire::v1::ClassItem {
         subject: class_subject_to_record(field_000000),
         words: field_000001.clone(),
-        class: reach_class_to_record(field_000002)
+        class: reach_class_to_record(field_000002),
+        act: match field_000003 {
+            Some(item) => {
+                let converted = class_act_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 #[must_use]
 pub fn class_item_to_domain(record: temper_client_protocol_wire::v1::ClassItem) -> crate::Item {
-    let temper_client_protocol_wire::v1::ClassItem { subject: field_000000, words: field_000001, class: field_000002 } = record;
+    let temper_client_protocol_wire::v1::ClassItem { subject: field_000000, words: field_000001, class: field_000002, act: field_000003 } = record;
     crate::Item {
         subject: class_subject_to_domain(field_000000),
         words: field_000001,
-        class: reach_class_to_domain(field_000002)
+        class: reach_class_to_domain(field_000002),
+        act: match field_000003 {
+            Some(item) => {
+                let converted = class_act_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

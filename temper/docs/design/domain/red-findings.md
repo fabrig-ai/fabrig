@@ -155,6 +155,45 @@ What waits is section 12.
   `and J more landings.`; the ids are kept whole, then `and K more
   tests`; the logs' ends share what is left, each cut from its start.
   The record keeps every id.
+- **Read by its holder:** a red finding filed under `wait: landed`, as
+  `finding show` and the `finding` tool's `show` give it to its holder
+  (`areas.md`, section 4: the holding task, or a party of the holder),
+  gains after its body a blank line and four lines, its outlook,
+  computed by the root for the caller as it is read and stored nowhere,
+  so a change of the classes, the repairs or the period shows at the
+  next read:
+
+  ```
+  Repair: agents decide, then tell you (routine repairs)
+  Attempts: 1 of 2; the last, goal G, still failed 3 of its tests
+  Repair goals live: 1 of 2 (goal H)
+  Funds: the triager's period leaves L, a repair takes B
+  ```
+
+  - `Repair:` what `repair` of this finding alone, by this caller,
+    would meet now, by the act's own checks in their order
+    (`red-repairs.md`, 4.2): `off: WORDS`, WORDS 4.2's first refusal's,
+    where the project's repairs are off, and then no other line; `ask
+    first, past its R attempts` or `ask first, after goal G was
+    cancelled`; `in escalation E`, while one is open; `answered in
+    escalation E`, where an answered one holds it (`escalations.md`,
+    section 5); else, for a task, the class, judged for its person as
+    the act judges it, in Decided for you's words, `agents decide, then
+    tell you` where decided, `asks you, unless you're away` where `Ask`
+    asks, `asks you, even when away` otherwise, then the item that gave
+    it, `(routine repairs)`, `(work on findings)` or `(Asks: always)`;
+    for a party, `you decide`.
+  - `Attempts: A of R`, A its repair's attempts and R `repair_attempts`,
+    then `; goal G is live`, `; the last, goal G, still failed K of its
+    tests` or `; the last, goal G, was cancelled`, where it has a goal.
+  - `Repair goals live: L of C`, the cap's count, then the live goals,
+    `(goal G, goal H)`, where any.
+  - `Funds: the triager's period leaves L, a repair takes B`, as 4.2's
+    funds refusal figures them, or `Funds: no triager stands in project
+    P`.
+  - Within 1,024 bytes; empty for any other reader, and for a finding of
+    another kind. `finding list` gains nothing, since its rows may have
+    several holders.
 
 ## 5. Many
 
@@ -306,7 +345,12 @@ What waits is section 12.
     and `cleared: Option<FindingClearing>`, `FindingClearing { tier:
     Box<[u8]>, run: u64, at: Wall }`, made by `Finding::row`;
     `FindingAnswer` gains `blame: Option<FindingBlame>` and gives up its
-    `goal` and `reason` to its row; `MilestoneTotals` gains `reds: u32`.
+    `goal` and `reason` to its row; `MilestoneTotals` gains `reds: u32`;
+  - for section 4's read by its holder: `FindingAnswer` gains `outlook:
+    Box<[u8]>`, its lines, empty for any other reader, and the client
+    wire's `FindingDetail` `outlook`, text of at most 1,024 bytes, an
+    added field, empty by default, in the client's next layout,
+    unbridged (`../protocol/wires.md`, section 9).
 
 ## 10. Shown on its goals and milestones
 
@@ -410,7 +454,13 @@ the root's world (`temper-engine-domain-world`):
   findings, each once, a dropped one included and a cleared one not,
   in the read, a live part and an ended one alike, while a complete
   milestone stays complete; the status agent's milestone line ends
-  `; R reds owed`.
+  `; R reds owed`;
+- read by its holder (section 4): the holding triager's `show` ends in
+  the outlook's four lines, its `Repair:` line each of `off`, `ask
+  first`, `in escalation E`, `answered in escalation E` and the three
+  classes' words, with its attempts, the live goals and the funds; a
+  party holder's says `you decide`; another reader's, and a finding of
+  another kind, has none.
 
 Fuzzy: random runs, enumerated and many, landings, triage acts,
 filings refused for room and restarts keep every failing id in at most
@@ -425,7 +475,7 @@ The client's side of section 10 is tested where its documents say:
 the pages' in the client's domain and view crates
 (`../client/pages/goal.md`, section 2; `../client/pages/milestone.md`,
 section 2), `temper ctl`'s in its tools' step harness
-(`../client/ctl/findings.md`, section 5).
+(`../client/ctl/findings.md`, section 6).
 
 ## 12. Later
 
