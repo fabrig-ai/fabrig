@@ -648,7 +648,7 @@ impl Observer {
         self.cold_receipts(now, store, true)
     }
 
-    // Legacy worlds still supply their own receipts beyond the core projection.
+    // Worlds that play their own ports supply receipts beyond the core projection.
     fn cold_receipts(&mut self, now: u64, store: &Store<'_>, all: bool) -> Result<(), String> {
         self.projection.invalidate();
         self.requests.retain(|_, (_, _, seen)| seen.is_none());
