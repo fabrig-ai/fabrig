@@ -112,7 +112,10 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
         | forge::Key::ProjectFacts { .. }
         | forge::Key::DotTemperRevision { .. }
         | forge::Key::RepositoryRevision { .. }
-        | forge::Key::GoalPlan { .. }
+        | forge::Key::KeptDocuments { .. }
+        | forge::Key::Documents { .. }
+        | forge::Key::PendingDocumentsChange { .. }
+        | forge::Key::PendingOfferDocuments { .. }
         | forge::Key::Looked { .. }
         | forge::Key::Device { .. }
         | forge::Key::LandedDraft { .. }

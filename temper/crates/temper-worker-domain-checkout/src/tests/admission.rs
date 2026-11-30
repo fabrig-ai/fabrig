@@ -71,7 +71,7 @@ fn delivery_and_both_saves_wait_and_use_the_fresh_tip_as_their_lease() {
             };
             assert_eq!(op, leased);
             let end = h.one(Event::Done { owner: hold, done: Done::Succeeded });
-            let outcome = Outcome::Pushed { landings: Box::new([Landing::Landed { commit: head }]) };
+            let outcome = Outcome::Pushed { documents: None, landings: Box::new([Landing::Landed { commit: head }]) };
             let expected = if which == 2 {
                 Request::Saved { client: CLIENT, outcome }
             } else {
@@ -135,7 +135,10 @@ fn aborting_a_waiting_push_withdraws_the_question_without_io() {
         rows.as_slice(),
         &[
             Request::WithdrawAdmission { client: CLIENT },
-            Request::Pushed { client: CLIENT, outcome: Outcome::Pushed { landings: Box::new([Landing::Aborted]) } },
+            Request::Pushed {
+                client: CLIENT,
+                outcome: Outcome::Pushed { documents: None, landings: Box::new([Landing::Aborted]) }
+            },
         ]
     );
     h.none(Event::PushAdmission { hold, answer: Ok(()) });

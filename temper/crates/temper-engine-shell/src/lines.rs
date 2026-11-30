@@ -912,6 +912,9 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
             format!("{binary} serve: forge {number}: no sign-in through {binary}: {why}\n")
         }
         temper_engine_service::Note::ForgeOrigin { number, origin } => origin_line(binary, number, &origin),
+        temper_engine_service::Note::ForgeIgnoredPush { number, repository } => {
+            format!("{binary} serve: forge {number}: repository {repository}: ignored push outside heads and tags\n")
+        }
         temper_engine_service::Note::ForgeUnkept { number, installation } => {
             format!("{binary} serve: forge {number}: installation {installation}: not kept\n")
         }

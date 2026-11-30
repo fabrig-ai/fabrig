@@ -10,6 +10,7 @@ mod buffer;
 mod bytes;
 mod containers;
 mod crypto_rng;
+mod diff;
 mod digest;
 mod env;
 mod fixed;

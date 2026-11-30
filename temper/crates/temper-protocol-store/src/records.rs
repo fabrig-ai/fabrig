@@ -81,7 +81,16 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::Follow(row) => w::Value::Follow(Box::new(follows::encode(row))),
         d::Stored::Closer(row) => w::Value::Closer(closer::encode(row)),
         d::Stored::PersonBrief(row) => w::Value::PersonBrief(status::encode_person_brief(row)),
-        d::Stored::GoalPlan(row) => w::Value::GoalPlan(goal_plan::encode(row)),
+        d::Stored::Documents(row) => {
+            w::Value::Documents(crate::generated::store::documents_to_record(row).expect(FITS))
+        }
+        d::Stored::PendingOfferDocuments(row) => {
+            w::Value::PendingOfferDocuments(crate::generated::store::pending_offer_documents_to_record(row))
+        }
+        d::Stored::PendingDocumentsChange(row) => w::Value::PendingDocumentsChange(
+            crate::generated::store::pending_documents_change_to_record(row).expect(FITS),
+        ),
+        d::Stored::KeptDocuments(row) => w::Value::KeptDocuments(goal_plan::encode(row)),
         d::Stored::DotTemperRevision(row) => {
             w::Value::DotTemperRevision(crate::generated::store::dot_temper_revision_to_record(row).expect(FITS))
         }
@@ -161,6 +170,7 @@ fn revision_files_fit(files: &skein_lib::List<w::DotTemperFile>) -> Result<(), U
 }
 
 /// Decode one supported row with the checked startup bounds.
+#[expect(clippy::too_many_lines, reason = "an exhaustive dispatch translates each stored family")]
 pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
     let row = match w::Row::decode(bounds.limits(), &mut Reader::new(bytes)) {
         Ok(row) => row,
@@ -185,7 +195,17 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         w::Value::Follow(row) => d::Stored::Follow(follows::decode(*row, bounds)?),
         w::Value::Closer(row) => d::Stored::Closer(closer::decode(row)),
         w::Value::PersonBrief(row) => d::Stored::PersonBrief(status::decode_person_brief(row)),
-        w::Value::GoalPlan(row) => d::Stored::GoalPlan(goal_plan::decode(row)?),
+        w::Value::Documents(row) => d::Stored::Documents(crate::generated::store::documents_to_domain(row)),
+        w::Value::PendingOfferDocuments(row) => {
+            let row = crate::generated::store::pending_offer_documents_to_domain(row, &Context::bounded(bounds))
+                .or(Err(Undecodable::Malformed))?;
+            let d::What::Branch(_) = row.name.what else { return Err(Undecodable::Malformed) };
+            d::Stored::PendingOfferDocuments(row)
+        }
+        w::Value::PendingDocumentsChange(row) => {
+            d::Stored::PendingDocumentsChange(crate::generated::store::pending_documents_change_to_domain(row))
+        }
+        w::Value::KeptDocuments(row) => d::Stored::KeptDocuments(goal_plan::decode(row)?),
         w::Value::DotTemperRevision(row) => {
             revision_files_fit(&row.files)?;
             d::Stored::DotTemperRevision(crate::generated::store::dot_temper_revision_to_domain(row))

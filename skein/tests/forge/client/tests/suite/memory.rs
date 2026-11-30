@@ -157,6 +157,7 @@ impl Measured {
             },
             Asked::Commits => api::Answer::Commits {
                 commits: Box::new([api::CommitMessage {
+                    time: 0,
                     id: [3; 32],
                     parents: Box::new([[1; 32], [2; 32]]),
                     message: bytes(self.env.limits.answer_bytes - MERGE_MESSAGE_OVERHEAD, b'm'),
@@ -186,9 +187,9 @@ fn asked(op: &api::Op) -> Asked {
             api::Read::Item { number, .. } => Asked::Item(*number),
             api::Read::Pull { number, .. } => Asked::Pull(*number),
             api::Read::Reviews { .. } => Asked::Reviews,
-            api::Read::Branch { .. } => Asked::Branch,
+            api::Read::Branch { .. } | api::Read::Ref { .. } => Asked::Branch,
             api::Read::Artifact { .. } => Asked::Artifact,
-            api::Read::Commits { .. } => Asked::Commits,
+            api::Read::Commits { .. } | api::Read::History { .. } => Asked::Commits,
             api::Read::Compare { before, after } => Asked::Compare(*before, *after),
             api::Read::Locate { .. }
             | api::Read::PullFor { .. }
@@ -403,4 +404,4 @@ fn artifacts_and_full_commit_messages_fit_the_memory_bound() {
 
 // failed.txt is ten bytes. A native commit slot and its two 32-byte parents precede the message.
 const FAILED_PATH_BYTES: u32 = 10;
-const MERGE_MESSAGE_OVERHEAD: u32 = 64 + 2 * 32;
+const MERGE_MESSAGE_OVERHEAD: u32 = 72 + 2 * 32;

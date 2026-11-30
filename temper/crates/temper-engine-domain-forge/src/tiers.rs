@@ -148,7 +148,8 @@ pub(crate) fn watched(d: &Domain) -> List<Name> {
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     crate::follows::watches(d, &mut names);

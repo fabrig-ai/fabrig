@@ -317,6 +317,7 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     assert_eq!(
         row.offer,
         Some(CopyOffer {
+            documents: None,
             number: 1,
             commit: AFTER,
             base: TIP,
@@ -334,6 +335,80 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
         })
     );
     assert_eq!((row.copy_head, row.offer_head, row.next_offer), (TIP, AFTER, 2));
+}
+
+#[test]
+fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
+    const DOCS: Commit = [56; 32];
+    for confirmed in [true, false] {
+        let mut before = ready_copy(None);
+        claim_copy(&mut before, ATTEMPT, None);
+        let offer = name(OFFER);
+        outputs(
+            &mut before,
+            Event::Restore {
+                record: Stored::Documents(Documents {
+                    work: HOLDER,
+                    reference: b"refs/temper/temper/7/d8".as_slice().into(),
+                    repository: REPO,
+                    head: Some(DOCS),
+                    saved: None,
+                }),
+            },
+        );
+        let mut out = Queue::uncapped();
+        before
+            .admit_worker_push(
+                &env(),
+                &offer,
+                Some(TIP),
+                AFTER,
+                Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
+                CopyPush { offer: Some(facts()), rewind: false, exit: None },
+                &mut out,
+            )
+            .unwrap();
+        let order = before.nearest_write(&offer).unwrap().order;
+        let key = Key::PendingOfferDocuments { name: offer.clone(), order };
+        let pending = PendingOfferDocuments { name: offer.clone(), order, commit: DOCS };
+        let mut admitted = false;
+        for ask in &out {
+            if let Request::Save { record: Stored::PendingOfferDocuments(row), .. } = ask {
+                assert_eq!(*row, pending);
+                assert!(!admitted, "only one pending row per offer write");
+                admitted = true;
+            }
+        }
+        assert!(admitted, "the decision records the offer's documents commit");
+        assert!(before.copy(HOLDER).unwrap().offer.is_none());
+
+        let mut after = fixtures::connected_domain();
+        outputs(&mut after, Event::Restore { record: Stored::Repository(adopted()) });
+        restore_goal(&mut after, &env(), HOLDER, offer.clone());
+        outputs(&mut after, Event::Restore { record: Stored::Copy(Box::new(record())) });
+        for ask in out.into_boxed() {
+            if let Request::Save { record: record @ (Stored::Writes(_) | Stored::PendingOfferDocuments(_)), .. } = ask {
+                outputs(&mut after, Event::Restore { record });
+            }
+        }
+        restore_done(&mut after);
+        fixtures::settle_home_reads(&mut after, &env(), TIP);
+        assert!(after.copy(HOLDER).unwrap().offer.is_none());
+        // Only the offer's own admission snapshot can provide DOCS after restart.
+        let mut out = Queue::uncapped();
+        after.finished(HOLDER, ATTEMPT, false, &mut out);
+        let (call, op) = fixtures::next_call(&mut after);
+        assert_eq!(op, Op::Read(Read::Branch { branch: OFFER.into() }));
+        let settled = fixtures::answer(&mut after, call, Ok(Answer::Commit(if confirmed { AFTER } else { TIP })));
+        assert!(settled.contains(&Request::Erase { key }));
+        let copy = after.copy(HOLDER).unwrap();
+        if confirmed {
+            let kept = copy.offer.as_ref().expect("confirmed offer");
+            assert_eq!((kept.commit, kept.documents), (AFTER, Some(DOCS)));
+        } else {
+            assert!(copy.offer.is_none());
+        }
+    }
 }
 
 fn refused_push(branch: &[u8], push: CopyPush, why: &[u8]) {
@@ -521,6 +596,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
         let mut d = ready_copy(None);
         let row = d.copies.get_mut(&HOLDER).unwrap();
         row.offer = Some(CopyOffer {
+            documents: None,
             number: 1,
             commit: TIP,
             base: TIP,

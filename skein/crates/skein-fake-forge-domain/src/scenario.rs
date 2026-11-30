@@ -106,11 +106,17 @@ pub fn repository(domain: &mut Domain, config: &Config, setup: Setup) -> u64 {
         }
     }
     let tree = git::tree(limits, tree).expect("a first tree within the limits");
-    let first = git::store(
-        domain,
-        Object { parent: None, merge_parent: None, tree, message: Box::new([]), author: None, committer: None },
-    )
-    .expect("room for a first commit");
+    let first = domain
+        .store(Object {
+            time: domain.wall.as_secs(),
+            parent: None,
+            merge_parent: None,
+            tree,
+            message: Box::new([]),
+            author: None,
+            committer: None,
+        })
+        .expect("room for a first commit");
     let mut repository = Repository::new(limits, copy_of(&name), default, first, checks, protection, hooked);
     repository.id = id;
     repository.workflows = workflows;
@@ -257,17 +263,15 @@ pub fn commit(
         return Ok(None);
     }
     fits(message, message_limit(&config.limits)?)?;
-    let commit = git::store(
-        domain,
-        Object {
-            parent: Some(parent),
-            merge_parent: None,
-            tree,
-            message: copy_of(message),
-            author: None,
-            committer: None,
-        },
-    )?;
+    let commit = domain.store(Object {
+        time: domain.wall.as_secs(),
+        parent: Some(parent),
+        merge_parent: None,
+        tree,
+        message: copy_of(message),
+        author: None,
+        committer: None,
+    })?;
     Ok(Some(commit))
 }
 
@@ -287,17 +291,15 @@ pub fn merge_commit(
     }
     let tree = git::tree(&config.limits, files)?;
     fits(message, message_limit(&config.limits)?)?;
-    git::store(
-        domain,
-        Object {
-            parent: Some(parent),
-            merge_parent: Some(merge_parent),
-            tree,
-            message: copy_of(message),
-            author: None,
-            committer: None,
-        },
-    )
+    domain.store(Object {
+        time: domain.wall.as_secs(),
+        parent: Some(parent),
+        merge_parent: Some(merge_parent),
+        tree,
+        message: copy_of(message),
+        author: None,
+        committer: None,
+    })
 }
 
 fn message_limit(limits: &crate::limits::Limits) -> Result<u32, Error> {
@@ -328,10 +330,15 @@ pub fn advance(
         return Err(Error::TooLarge);
     }
     tree.insert(copy_of(path), copy_of(content)).expect("checked for room above");
-    let commit = git::store(
-        domain,
-        Object { parent: Some(tip), merge_parent: None, tree, message: Box::new([]), author: None, committer: None },
-    )?;
+    let commit = domain.store(Object {
+        time: domain.wall.as_secs(),
+        parent: Some(tip),
+        merge_parent: None,
+        tree,
+        message: Box::new([]),
+        author: None,
+        committer: None,
+    })?;
     let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
     repository.has.insert(commit).expect("a repository has room for every commit");
     repository.branches.insert(copy_of(branch), commit).expect("the branch is there");
@@ -411,10 +418,15 @@ pub fn retarget_pull(
 /// Refuses a tree or object store past the fixture's limits.
 pub fn root_commit(domain: &mut Domain, config: &Config, files: Box<[File]>) -> Result<u64, Error> {
     let tree = git::tree(&config.limits, files)?;
-    git::store(
-        domain,
-        Object { parent: None, merge_parent: None, tree, message: Box::new([]), author: None, committer: None },
-    )
+    domain.store(Object {
+        time: domain.wall.as_secs(),
+        parent: None,
+        merge_parent: None,
+        tree,
+        message: Box::new([]),
+        author: None,
+        committer: None,
+    })
 }
 
 /// Git's commit-tree stores even an unchanged tree, without moving a branch.
@@ -431,17 +443,15 @@ pub fn commit_tree(
     }
     let tree = git::tree(&config.limits, files)?;
     fits(message, message_limit(&config.limits)?)?;
-    git::store(
-        domain,
-        Object {
-            parent: Some(parent),
-            merge_parent: merging,
-            tree,
-            message: copy_of(message),
-            author: None,
-            committer: None,
-        },
-    )
+    domain.store(Object {
+        time: domain.wall.as_secs(),
+        parent: Some(parent),
+        merge_parent: merging,
+        tree,
+        message: copy_of(message),
+        author: None,
+        committer: None,
+    })
 }
 
 /// Sets where the context's failed jobs fail in the repository.

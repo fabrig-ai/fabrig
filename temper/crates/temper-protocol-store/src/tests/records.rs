@@ -14,6 +14,7 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     let due = forge::CopyDue::Repair { change: 42, head: [5; 32] };
     copy.next_offer = 2;
     copy.offer = Some(forge::CopyOffer {
+        documents: Some([6; 32]),
         number: 1,
         commit: copy.offer_head,
         base: copy.base,
@@ -5019,27 +5020,27 @@ fn temper_revision_row_is_keyed_by_project_and_bounded() {
 )]
 fn goal_plan_row_is_keyed_by_goal_and_bounded() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    let mut plan = forge::GoalPlan {
-        goal: u64::MAX,
+    let mut plan = forge::KeptDocuments {
+        work: u64::MAX,
         repository: fixtures::REPO,
         commit: [1; 32],
-        state: forge::GoalPlanState::Reading,
+        state: forge::KeptState::Reading,
     };
-    let row = forge::Stored::GoalPlan(plan.clone());
+    let row = forge::Stored::KeptDocuments(plan.clone());
     let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
     assert_eq!(key[0], 55);
-    assert_eq!(crate::keys::decode(&key, &fixtures::LIMITS), Some(forge::Key::GoalPlan { goal: u64::MAX }));
+    assert_eq!(crate::keys::decode(&key, &fixtures::LIMITS), Some(forge::Key::KeptDocuments { work: u64::MAX }));
     assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
 
     let files = (0..32)
         .map(|index| {
             let mut name = vec![b'a'; 128];
             name[0] = b'A' + index;
-            forge::GoalPlanFile { name: name.into(), bytes: vec![b'x'; if index < 4 { 65_536 } else { 0 }].into() }
+            forge::DocumentFile { name: name.into(), bytes: vec![b'x'; if index < 4 { 65_536 } else { 0 }].into() }
         })
         .collect();
-    plan.state = forge::GoalPlanState::Kept { files, left: u64::MAX };
-    let row = forge::Stored::GoalPlan(plan);
+    plan.state = forge::KeptState::Kept { files, left: u64::MAX };
+    let row = forge::Stored::KeptDocuments(plan);
     assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
 
     // The framing is valid so the decoder has to enforce each inner bound.
@@ -5059,11 +5060,11 @@ fn goal_plan_row_is_keyed_by_goal_and_bounded() {
             files.resize(files.len() + usize::try_from(body).unwrap(), b'x');
         }
         let row = w::Row {
-            value: w::Value::GoalPlan(w::GoalPlan {
-                goal: u64::MAX,
+            value: w::Value::KeptDocuments(w::KeptDocuments {
+                work: u64::MAX,
                 repository: w::Repository { forge: fixtures::REPO.forge, repository: fixtures::REPO.repository },
                 commit: [1; 32],
-                state: w::GoalPlanState::Kept(w::KeptGoalPlan { files: files.into(), left: 0 }),
+                state: w::KeptState::Kept(w::KeptFiles { files: files.into(), left: 0 }),
             }),
         };
         let bytes = row.encode(&w::CEILINGS).unwrap();

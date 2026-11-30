@@ -15,7 +15,9 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
     let mut marked = false;
     for _ in 0..32_u32 {
         let done = match &op {
-            Op::Tracked { .. } | Op::PushLeased { .. } => panic!("not a checkout-owned operation"),
+            Op::Documents { .. } | Op::Tracked { .. } | Op::PushLeased { .. } => {
+                panic!("not a checkout-owned operation")
+            }
             Op::Reds { at, action: Reds::Prepare { wait_ms, rerun_processes } } => {
                 assert!(pinned);
                 assert_eq!(at.repository.as_ref(), b"a");
@@ -64,6 +66,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Request::DependencyLanded { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
+            | Request::TellDocuments { .. }
             | Request::ResultsEnd { .. }
             | Request::Held { .. }
             | Request::Prepared { .. }

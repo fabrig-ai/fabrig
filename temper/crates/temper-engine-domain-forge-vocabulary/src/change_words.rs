@@ -196,9 +196,66 @@ pub fn news_words(news: &forge::News, limit: u32) -> Box<[u8]> {
             append(&mut out, b" changed");
         }
         forge::News::Copy { words, .. } => append(&mut out, words),
+        forge::News::Documents { before, after, change } => {
+            append_documents_news(&mut out, before, after, change);
+        }
         forge::News::Red(red) => return forge::red_news_words(red, limit),
     }
     out.into_boxed()
+}
+
+fn append_documents_news(
+    out: &mut List<u8>,
+    before: &skein_forge::api::Commit,
+    after: &skein_forge::api::Commit,
+    change: &forge::DocumentsChange,
+) {
+    append(out, b"The goal's documents moved to ");
+    append(out, commit_text(after).get(..12).expect("commit digits"));
+    append(out, b" from ");
+    append(out, commit_text(before).get(..12).expect("commit digits"));
+    append(out, b": ");
+    for (index, file) in change.files.iter().enumerate() {
+        if index > 0 {
+            append(out, b", ");
+        }
+        append(out, &file.name);
+        append(
+            out,
+            match file.edit {
+                forge::DocumentEdit::Added => b" added",
+                forge::DocumentEdit::Changed => b" changed",
+                forge::DocumentEdit::Removed => b" removed",
+            },
+        );
+    }
+    append(out, b". Your documents directory holds the commit its run started at; the change follows.\n\n");
+    append_documents_patch(out, &change.patch, change.cut);
+}
+
+fn append_documents_patch(out: &mut List<u8>, patch: &[u8], cut: u64) {
+    let room = skein_lib::usize_of(out.room());
+    if cut == 0 && patch.len() <= room {
+        append(out, patch);
+        return;
+    }
+    // Include bytes cut at the worker and, under a smaller inbox limit, here.
+    let mut kept = patch.len().min(room);
+    loop {
+        let count = skein_lib::Decimal::of(cut.saturating_add(skein_lib::len_u64(patch.len().saturating_sub(kept))));
+        let prefix = patch.get(..kept).expect("kept patch bytes");
+        let line: &[u8] = if prefix.is_empty() || prefix.ends_with(b"\n") { b"[" } else { b"\n[" };
+        let suffix = b" bytes cut]";
+        let marker = line.len().saturating_add(count.as_bytes().len()).saturating_add(suffix.len());
+        if kept.saturating_add(marker) <= room || kept == 0 {
+            append(out, prefix);
+            append(out, line);
+            append(out, count.as_bytes());
+            append(out, suffix);
+            return;
+        }
+        kept = kept.min(room.saturating_sub(marker)).min(kept.saturating_sub(1));
+    }
 }
 
 fn review_failure(row: &forge::ChangeRow, number: u64, head: skein_forge::api::Commit) -> Option<&[u8]> {

@@ -36,6 +36,7 @@ pub fn section(section: &engine::BriefSection) -> run::Section {
         }
         engine::BriefKind::Forge(engine::ForgeBriefKind::Home) => b"Home",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Exits) => b"Exits",
+        engine::BriefKind::Forge(engine::ForgeBriefKind::Documents) => b"Documents",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Ci) => b"CI",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Reviews) => b"Reviews",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Pull) => b"Pull request",

@@ -143,6 +143,7 @@ impl Store {
             | Delivery::Ref { .. }
             | Delivery::Ci { .. }
             | Delivery::Installation { .. }
+            | Delivery::IgnoredPush { .. }
             | Delivery::Other => {}
         }
         let encode_bounds = github::limits::Limits {
@@ -379,7 +380,7 @@ fn metadata(payload: &Delivery) -> (Option<u64>, Option<&[u8]>) {
                 Change::Renamed { .. } => b"renamed",
             }),
         ),
-        Delivery::Other => (None, None),
+        Delivery::IgnoredPush { .. } | Delivery::Other => (None, None),
     }
 }
 fn cursor(id: u64) -> Box<[u8]> {

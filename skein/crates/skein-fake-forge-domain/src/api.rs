@@ -66,6 +66,10 @@ pub enum Read {
         before: u64,
         after: u64,
     },
+    /// A commit and all its ancestors, newest first. The HTTP face pages these rows.
+    History {
+        head: u64,
+    },
     /// The scenario's id for the named repository.
     Locate,
     /// The page `page` (from one) of `limit` items (the most a page holds,
@@ -203,6 +207,10 @@ pub enum Read {
     /// Where `branch` is. Answered by [`Answer::Commit`].
     Branch {
         branch: Box<[u8]>,
+    },
+    /// The tip of one exact full ref name, including `refs/heads/`.
+    Ref {
+        name: Box<[u8]>,
     },
     /// The files of `commit`, which the repository has. Answered by
     /// [`Answer::Tree`].
@@ -445,12 +453,16 @@ pub enum Git {
     /// Uploads a store commit and creates the branch only if absent.
     /// Answered by `PushNew`, carrying the existing head when not created.
     PushNew { branch: Box<[u8]>, commit: u64 },
+    /// Uploads to a full ref outside heads and tags. `None` leases its absence.
+    /// A changed lease returns `Stale` without transferring objects.
+    PushRef { reference: Box<[u8]>, commit: u64, expected: Option<u64> },
 }
 
 /// What a fetch asks for.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Want {
     Branch(Box<[u8]>),
+    Ref(Box<[u8]>),
     Commit(u64),
     Default,
 }
@@ -1124,6 +1136,7 @@ pub struct Artifact {
 /// A range's full commit metadata.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CommitMessage {
+    pub time: u64,
     pub id: u64,
     pub parents: Box<[u64]>,
     pub message: Box<[u8]>,

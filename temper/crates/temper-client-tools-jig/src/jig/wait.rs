@@ -42,7 +42,7 @@ struct TaskDocument {
     delivery: c::Delivery,
     result: Option<Box<c::Result>>,
     specification: Option<runner::specification::Specification>,
-    details: Option<Readout>,
+    details: Option<Family>,
     digest: Option<Digest>,
     met: bool,
     why: Box<[u8]>,
@@ -346,7 +346,7 @@ fn complete(
         if let Some((_, record)) = details_delivery(&wait, client)
             && !record.bytes.is_empty()
         {
-            document.details = Some(Readout::Family { family: record.family, record: Some(record.bytes.clone()) });
+            document.details = Some(record.clone());
         }
         close(&wait, runner.me(), out);
         task_output(runner, client, env, wait, document, out);

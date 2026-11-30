@@ -7,8 +7,8 @@ Draft, 2026-11-27, from a session with the user that day. temper is being made "
 - **Nothing fails without fabrig's way, but the stock brings it along** (section 2). A project with no `docs/design/` can start a goal from words. The stock goal is then told to write "documents that outlast the goal", status entries and a contracts document into a repository that never asked for them, and the web's goal start commits a chat's draft at `docs/design/draft/`. A few words of fabrig's are fixed in code: `focused` and `fuzzy`, `main` and `temper`.
 - **Design as contract, on a spectrum of four rungs** (section 3): the request alone; a plan of the goal's own; a record that stays; a design the code follows. Each rung keeps more and costs more. temper works on all four, and its stock goal stands on the second, so every goal gets the plan's benefits and no project gets files it didn't ask for.
 - **The project's guide says its convention; temper's words say the method** (section 4). Where design lives and how it is kept is the project's, for every agent and person, so it belongs in `AGENTS.md`, where fabrig already says "the design is the contract". What a goal does with it is temper's, in a new stock charter file, `design`, that defers to the guide. The stock's words lose DESIGN.md's model. The rung is no setting.
-- **fabrig is the first consumer, on the fourth rung** (section 8). temper knows nothing of its form. Its convention is its guide's, `AGENTS.md` and `DESIGN.md`, and its method its own charters' words: its overlay today, its `.temper/` once the ways work lands. What it needs is what any project on rung 4 would write. For fabrig the draft is a refactor: once it is complete, fabrig's development runs unchanged, its goals reading the same rules from their new places, and only its contracts document moving, into `.goal/`.
-- **A goal's own plan lives in `.goal/` on its branch** (section 5): its changes read it in their checkouts, code takes it out before the branch lands, and the landing's pull request keeps it. It replaces the contracts document and the last change that deletes it.
+- **fabrig is the first consumer, on the fourth rung** (section 8). temper knows nothing of its form. Its convention is its guide's, `AGENTS.md` and `DESIGN.md`, and its method its own charters' words: its overlay today, its `.temper/` once the ways work lands. What it needs is what any project on rung 4 would write. For fabrig the draft is a refactor: once it is complete, fabrig's development runs unchanged, its goals reading the same rules from their new places, and only its contracts document moving, into the goal's documents.
+- **A goal's own plan is its documents** (section 5): kept in a ref of the goal's own, on no branch, so none of it lands; its changes read it, and the goal's record keeps it. It replaces the contracts document and the last change that deletes it.
 - **Goals start from words, a draft or an issue** (section 6). The draft is optional on the web, and a chat's draft is committed only where the project keeps drafts. A milestone's design sits at the project's rung, and a person, or later a planner agent, cuts it into goals.
 - **Plugging in is a ladder** (section 7). It starts with a forge, a repository and a model, and nothing written: Pair and Hand it over run as they are. Each rung after that pays on its own: a guide, a check at delivery, CI, ways of the project's own, a higher design rung. Ask temper reads the repository and proposes the setup as one change a person reads, "Set up temper here", in place of "Add .temper/ with your ways".
 
@@ -24,7 +24,7 @@ From a survey of main at `0d918ae9bc`, its five strongest claims checked against
 | `temper/crates/temper-client-domain-pages/src/pages/terminal.rs`, the goal command; `temper/crates/temper-client-view-words/src/words.rs`, the draft's hint, path and settings line | the same root path, in the terminal's start and the pages' words | goes with it (6.1) |
 | `temper/crates/temper-client-domain-pages/src/pages/start_goal.rs`, `send` | Start goal sends nothing without a draft, and has no field for a request's words | a request or a draft (6.1) |
 | `temper/crates/temper-client-domain-pages/src/pages/goal.rs`, `draft_of` | the page reads a goal's last `Draft: ` line, where the closer and late-red filing read its first | one reading (6.1) |
-| `temper/crates/temper-worker-domain-checkout/src/hold/design.rs` | a goal's own delivery takes Markdown alone, anywhere in the tree | kept, `.goal/` included (5) |
+| `temper/crates/temper-worker-domain-checkout/src/hold/design.rs` | a goal's own delivery takes Markdown alone, anywhere in the tree | kept (5) |
 | `temper/crates/temper-engine-domain-forge-vocabulary/src/change_words.rs`, `report_lines` | a failed test is `fuzzy` where it matches the gate's prefix, and `focused` otherwise, a prefix set or not | the gate's own labels, or none (6.3) |
 | `temper/crates/temper-engine-service-stock/src/stock/ways.rs` | Draft first's rules name the branches `main` and `temper` | goes as Draft first becomes Milestone ([ways-recipes.md](ways-recipes.md), section 4) |
 | `temper/crates/temper-client-domain-pages/src/pages/goal.rs`, `holds_branch` | a goal's branch ends `temper/ROOT/gROOT`, which also misses a goal under a milestone | the engine's own fact (6.3) |
@@ -66,11 +66,11 @@ Each benefit costs writing and keeping. A project buys only as much as it values
 | Rung | The contract is | What lands | Who it suits |
 |---|---|---|---|
 | 1. The request | the words the work starts from: a person's request, an issue, a chat; the specs carry what changes share | code alone | a fix, a small change, Pair, Hand it over |
-| 2. The goal's plan | a design the goal writes for itself, in `.goal/` (section 5) | code alone; the plan stays on the goal's record | the stock goal, in any project |
+| 2. The goal's plan | a design the goal writes for itself, its documents (section 5) | code alone; the plan stays on the goal's record | the stock goal, in any project |
 | 3. A record that stays | the goal's design, landed with its code where and as the project keeps records: a decision record, a proposal, a page under `docs/` | code and the record | a project that keeps decision records or proposals |
 | 4. A design the code follows | a maintained design that goals read and revise, its gaps tracked, as the project's design rules say | code and the design's revisions | fabrig, with `DESIGN.md`'s drafts, design documents and status files |
 
-- **What each keeps:** rung 1, nothing but code; rung 2, the goal's plan, for the goal's life; rungs 3 and 4, a lasting design where the project keeps it, and in `.goal/` only the shapes the goal's changes share (5.3). Each step up writes more and keeps it longer.
+- **What each keeps:** rung 1, nothing but code; rung 2, the goal's plan, for the goal's life; rungs 3 and 4, a lasting design where the project keeps it, and in the goal's documents only the shapes its changes share (5.3). Each step up writes more and keeps it longer.
 - **No form is temper's:** rung 3 is whatever records the project keeps, rung 4 whatever its design rules say. temper names the rungs to explain them, in pages and in Ask temper's words. Nothing stores them.
 
 ### 3.3 Per project and per piece of work
@@ -95,19 +95,19 @@ Each benefit costs writing and keeping. A project buys only as much as it values
 
 ### 4.2 The stock's `design` file
 
-A sixth file in the stock's set ([stock-charters.md](stock-charters.md), section 2). Charter 5's instructions become `common`, `goal`, `design`, then its parts, so its designer and its coordinator read it on every wake. Charter 2 gets none of it. In an overlay, `design.md` is optional, its text after the stock's, so an overlay without one applies as it does today. The stock-set test's lint that refuses a repository path in the stock's text learns temper's own path, `.goal/`. Its words, as a first sketch:
+A sixth file in the stock's set ([stock-charters.md](stock-charters.md), section 2). Charter 5's instructions become `common`, `goal`, `design`, then its parts, so its designer and its coordinator read it on every wake. Charter 2 gets none of it. In an overlay, `design.md` is optional, its text after the stock's, so an overlay without one applies as it does today. The file names the goal's plan by the path the goal's brief gives, and the stock-set test's lint that refuses a repository path in the stock's text refuses `.goal/` too, admitting the plan's contracts file alone. Its words, as a first sketch:
 
 ```
 # How this project keeps design
 
 - **The project's convention first:** where the repository's guide says where design lives and how it is kept (decision records, a design tree, a page per feature), keep the goal's design that way, in its place and form, with its rules for drafts and status.
-- **Where it says nothing,** the design is the goal's own: write it under `.goal/` on g, and deliver it before the specs that cite it; your changes' checkouts read it there. Code leaves `.goal/` out of what lands and keeps it on the goal's record. Where your brief says the goal holds no `.goal/`, keep the plan in your specs and your report note. Write nothing else the request doesn't ask for.
-- **Shapes your changes share,** the types, fields and signatures no lasting document needs, go in `.goal/contracts.md` whatever the convention: binding while the goal runs, gone when it lands.
+- **Where it says nothing,** the design is the goal's own plan: write it at the path your brief names for the goal's plan, and deliver it before the specs that cite it; your changes' checkouts read it there. Code leaves the plan out of what lands and keeps it on the goal's record. Where your brief names no plan of the goal's own, keep the plan in your specs and your report note. Write nothing else the request doesn't ask for.
+- **Shapes your changes share,** the types, fields and signatures no lasting document needs, go in the plan's `contracts.md` whatever the convention, or in the specs that share them where the goal holds no plan: binding while the goal runs, gone when it lands.
 - **A request the convention lets go without design** (a fix, a small change, where it allows one) needs none: its words and your specs are the contract.
 - **Where what is built differs** from a design the project keeps, record it as its convention says; otherwise in your report note.
 ```
 
-- **The other stock files lose DESIGN.md's model:** "documents that outlast the goal" becomes "the design, kept as `design` says"; the contracts document becomes `.goal/contracts.md`, and its deleting change goes; **Not yet**, `[in flight: change N]`, **Design departs** and "the status the project keeps" leave the stock; "world or file" becomes "the project's test layout"; "test kits'" goes.
+- **The other stock files lose DESIGN.md's model:** "documents that outlast the goal" becomes "the design, kept as `design` says"; the contracts document becomes the contracts file in the goal's documents, and its deleting change goes; **Not yet**, `[in flight: change N]`, **Design departs** and "the status the project keeps" leave the stock; "world or file" becomes "the project's test layout"; "test kits'" goes.
 - **Composed in place by a way** (`ways-recipes.md`, section 2) like any file: a project with its own ways edits its `design` file, or a way names another, as Hotfix's might. It is a file of the goal's charter, not a charter of its own, so it needs no `settings` charter (`ways-charters.md`, section 2).
 
 ### 4.3 What fabrig keeps, and where
@@ -123,32 +123,30 @@ A sixth file in the stock's set ([stock-charters.md](stock-charters.md), section
 | `coordinator`, on the reasons the stock's parts name today, `first` among them | a corrected shared shape delivered before the answer; on a result, missing detail sent to the lasting design, the contracts or an amended spec, as fits; the correction in the note, with its **Not yet** or departure entry where design and delivery part |
 
 The stock's words drop the same in that landing, so that nothing is said twice.
-- **What goes in `.goal/` for fabrig:** only the goal's contracts document, the shapes its changes share that no lasting document needs. Today it sits beside the area's design as a document named `contracts`, with a status file of its own, and the goal's last change deletes both ([design-economy.md](design-economy.md), 4.3). Until 2026-11-09 it lived under a tree's `docs/plan/GOAL/notes/` instead, now retired. In `.goal/contracts.md` it has no status file, and code leaves it out of what lands. The words that delete it, and that amend the deleting change's `after`, go, and [design-economy.md](design-economy.md), 4.3 follows (10, question 4).
+- **What goes in the goal's documents for fabrig:** only the goal's contracts document, the shapes its changes share that no lasting document needs. Under the charters before A3's it sits beside the area's design as a document named `contracts`, with a status file of its own, and the goal's last change deletes both ([design-economy.md](design-economy.md), 4.3). Until 2026-11-09 it lived under a tree's `docs/plan/GOAL/notes/` instead, now retired. As a file in the goal's documents ([../domain/documents/README.md](../domain/documents/README.md), 3), it has no status file, and nothing of it lands. The words that delete it, and that amend the deleting change's `after`, go, and [design-economy.md](design-economy.md), 4.3 follows (10, question 4).
 - **What stays where it is:** the lasting design in each tree's `docs/design/`, the drafts with their status and execution files, as `DESIGN.md` says; the specs, which are the changes' words in temper's store and never files; and the goal's decisions, in its report note.
 
 ## 5. A goal's own plan
 
-### 5.1 `.goal/`
+### 5.1 Its documents
 
-- **A directory at the root of a goal's branch,** g, and nowhere else. A change into the base, a Pair offer or any other direct landing has no `.goal/`: one there is ordinary content.
-- **The goal's only where the base has none:** at the goal's start, code records whether its base holds `.goal/`. Where it does, the path is the project's, the goal holds no `.goal/`, and its brief says so (4.2). A base that gains `.goal/` while the goal runs holds its landing, naming the path, and keeps the base's entry.
-- **Written by the goal's own delivery,** which takes Markdown as it does today (`temper/crates/temper-worker-domain-checkout/src/hold/design.rs`), there as regular files within bounds, never links. The designer and the coordinator deliver it before they cut or amend a spec that cites it.
-- **Read where design is read:** each change starts from g's tip or its dependencies' checked work, so its checkout holds `.goal/`, and a spec cites it by path and heading as it cites any design. A lasting document never cites it.
-- **Never in what lands, left on g:** the closer's prepared landing head ([../domain/landing-prepare.md](../domain/landing-prepare.md)) leaves out what the goal added under `.goal/`, so the tree that lands holds `.goal/` exactly as the base does. g keeps it through catch-ups, a refused close and repairs. Each preparation leaves it out again, at its own head, and a check binds to that head: nothing under `.goal/` lands. A head or base that moves is prepared and checked again. A goal whose only diff was its plan lands nothing, and says so.
-- **One check with `.temper/`'s:** the check of the tree that lands is the one [ways-temper-dir.md](ways-temper-dir.md), section 6 asks for `.temper/`. Whichever lands first builds it at today's queue and turn, and the other adds to it.
-- **Kept on the goal's record:** at the landing, code keeps `.goal/`'s files on the goal's record, from the head that lands, within bounds per file and in all, as long as the goal's record is kept. The landing pull request names the goal and lists the files, never their text, so a project's transient shapes don't become the forge's.
-- **Shown while it runs and after:** the goal's page reads `.goal/` at g's tip while it runs, and from its record after. How it draws it is the next pass's.
+- **The goal's documents** ([one-door.md](one-door.md), 3.3): a goal's plan is its documents, in a git ref of the goal's own under `refs/temper/`, on no branch, in no history and in no pull request. They are no file of the repository: a `.goal/` in any tree is ordinary content.
+- **Written by its design writers,** in a directory of their workspace that their brief names (4.2), outside every repository there, as regular Markdown files within bounds, never links, and saved by the host as they deliver and as each run ends. The designer and the coordinator deliver before they cut or amend a spec that cites them.
+- **Read where design is read:** each run on the goal's changes holds them read-only, at the path its brief names, at the goal's commit of them as the run starts, and hears of a correction as news. A spec cites them by path and heading as it cites any design. A lasting document never cites them.
+- **Never in what lands:** on no branch, they reach no landing, so no landing leaves them out and no check guards them.
+- **Kept on the goal's record:** the ref stays once the goal ends, and its last version is kept on the goal's record, within bounds per file and in all, as long as the record is kept.
+- **Shown while it runs and after:** the goal's page shows them with their versions and the change between two, from temper's reads of the ref. How it draws them is the next pass's.
 
 ### 5.2 Why code, not words
 
-- Today the designer is told to cut "a last change before you park, after every other, that deletes" the contracts document. That costs an implementer's run per goal, and it fails when the model forgets. Taking the plan out is a mechanism, so code does it ("LLM for judgement, code for mechanisms").
-- The path is fixed, temper's own, the same in every project, so neither a setting nor the words need to say it.
+- The designer was told to cut "a last change before you park, after every other, that deletes" the contracts document. That costs an implementer's run per goal, and it fails when the model forgets. Keeping the plan out of what lands is a mechanism, so code does it ("LLM for judgement, code for mechanisms"): the plan is on no branch.
+- The path is the brief's, the same in every project, so neither a setting nor the charter's words need to say it.
 
 ### 5.3 At every rung
 
-- **Rung 1:** the goal writes nothing to `.goal/`, and its page shows no plan.
-- **Rung 2:** the whole design is in `.goal/`.
-- **Rungs 3 and 4:** the design that stays goes where the project keeps it, delivered to g like any design and landing with the goal. `.goal/contracts.md` holds only the shapes the goal's changes share.
+- **Rung 1:** the goal writes no documents, and its page shows no plan.
+- **Rung 2:** the whole design is in its documents.
+- **Rungs 3 and 4:** the design that stays goes where the project keeps it, delivered to g like any design and landing with the goal. The contracts file in the goal's documents ([../domain/documents/README.md](../domain/documents/README.md), 3) holds only the shapes the goal's changes share.
 
 ## 6. Goals and milestones in any project
 
@@ -206,19 +204,19 @@ Each step is a change to the repository, and none needs the next.
 - **The first consumer, on rung 4:** fabrig uses temper as any project on that rung would, with nothing in temper's code or stock words that knows its form. Each of its tweaks lives in its own repository: its convention in `AGENTS.md` and `DESIGN.md`, its method in its overlay's words until it picks its ways, then in its `.temper/charters/` (4.3).
 - **The test of the split:** whatever fabrig still needs from temper that its guide and its charters can't say is a coupling left in temper, to be named and removed.
 - **dev.fabrig.ai runs as before:** its lean charter is rebuilt from charter 5 by a script kept outside this repository ([ways.md](ways.md), section 10), so the stock's `design` file and fabrig's added words reach it together, in the release that carries both, by the by-hand step that release names under `## Dev` ([ways.execution.md](ways.execution.md), section 2). Whichever charter dev's lean template then runs, the step reads it back and measures its room on every kind of wake, on staging before dev.
-- **Unchanged, as fabrig sees it:** at the draft's completion fabrig's goals run as they do today, on the same rules, read from its guide and its own words rather than the stock's. The one move is its contracts document, into `.goal/contracts.md`, with its status file and the change that deletes it gone (4.3; 10, question 4).
+- **Unchanged, as fabrig sees it:** at the draft's completion fabrig's goals run as they do today, on the same rules, read from its guide and its own words rather than the stock's. The one move is its contracts document, into the goal's documents as their contracts file, with its status file and the change that deletes it gone (4.3; 10, question 4).
 
 ## 9. Upgrades
 
 - **Words, not wires:** the stock's files change in a release, and work started before it keeps the charter revision it started with ([ways-charters.md](ways-charters.md), section 3).
-- **`.goal/`** is new on a goal's branch. A goal already running keeps its contracts document and its deleting change, as its words said.
+- **The goal's documents** are new. A goal already running keeps its contracts document and its deleting change, as its words said, and a goal of the build before keeps its plan in `.goal/` on its branch until it closes ([../domain/documents/README.md](../domain/documents/README.md), 10).
 - **Provenance:** a goal started before the change, with its `Draft: ` line among its words, reads as before.
 - **Labels:** a receipt kept before the gate's labels reads as `fuzzy` and `focused` (6.3).
 - **The chat's snapshot words** change in the client. An older engine reads them as any words.
 
 ## 10. Open questions
 
-**Settled by the user, 2026-11-28,** on the picks below: 1, 2, 3, 4 and 6 ("I think we're ready to go"), and 5 as the review changed it ("ok").
+**Settled by the user, 2026-11-28,** on the picks below: 1, 2, 3, 4 and 6 ("I think we're ready to go"), and 5 as the review changed it ("ok"). One door's documents have since taken `.goal/`'s place (5.1; [one-door.md](one-door.md), 3.3, approved by the user 2026-11-29), keeping 3's pick, a place of temper's that code keeps out of what lands, and 4's, fabrig's contracts in the plan like any project's.
 
 1. **Where the convention is said:** the guide, `AGENTS.md`, read through the stock's `design` file (the pick, 4.1); a `design` charter file alone, in `.temper/charters/`, which only a project with its own ways can write; or a value in `ways.toml` naming the rung, which the engine would read.
 2. **The stock goal's rung where the guide says nothing:** rung 2, the goal's plan (the pick, 3.3); rung 1, no design at all; or rung 3, a record at a path temper picks.

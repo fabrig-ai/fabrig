@@ -325,7 +325,7 @@ fn restart_reads_each_tip_once_after_the_stored_stamp() {
         observed: 83,
         refused: None,
     };
-    w.restart_rows(vec![
+    w.restart_repository_rows(vec![
         Stored::Repository(adopted_row(REPO, true)),
         Stored::Repository(adopted_row(SECOND, false)),
         Stored::RepositoryRevision(before.clone()),

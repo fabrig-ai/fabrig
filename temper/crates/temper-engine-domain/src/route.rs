@@ -8,6 +8,7 @@ pub(crate) mod calendar;
 pub(crate) mod checkpoints;
 mod copy_read;
 mod diagnostics;
+pub(crate) mod documents_read;
 pub(crate) mod forge_route;
 pub(crate) mod held;
 pub(crate) mod host_route;
@@ -550,7 +551,7 @@ fn engine_output(
             jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Left { task, attempt, part }),
         ) => {
             if connector.0 == domain.config.forge_connector
-                && let Some(answer) = crate::link::left(domain, task, attempt, part)
+                && let Some(answer) = crate::link::left(domain, env, task, attempt, part)
             {
                 assert!(job_answer.replace(answer).is_none(), "one job answer in its decision");
             }
@@ -654,6 +655,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::ForgeSettings(mut output) => forge_route::outputs(domain, env, decision, &mut output),
             Work::ProjectGoal(goal) => forge_route::project_goal(domain, env, &goal, decision),
             Work::GoalSubscribe(subscriber) => forge_route::goal_subscribed(domain, env, subscriber),
+            Work::DocumentsAnswered(event) => domain.work.push(Work::Forge(*event)),
             Work::AgreedGoal(read) => goal::ready(domain, env, *read),
             Work::CloserReportReady { task } => forge_route::resume_closer_step(domain, env, decision, task),
             Work::TaskFactsLoaded { read, row } => crate::archive::task_facts_ready(domain, env, decision, read, row),

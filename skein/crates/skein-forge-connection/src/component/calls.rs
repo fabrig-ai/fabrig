@@ -328,7 +328,7 @@ pub(super) fn page_size(op: &api::Op, kind: crate::settings::Kind, cap: u32, l: 
             api::Read::Branches { .. } => Listing::Branches,
             api::Read::Collaborators { .. } => Listing::Collaborators,
             api::Read::PullFiles { .. } => return limits::page_size(Listing::PullFiles, cap, l, s),
-            api::Read::Compare { .. } | api::Read::Commits { .. } => Listing::Compare,
+            api::Read::Compare { .. } | api::Read::Commits { .. } | api::Read::History { .. } => Listing::Compare,
             api::Read::Runs { .. } => Listing::Runs,
             api::Read::Tree { .. } => Listing::Tree,
             api::Read::Item { .. } => {
@@ -338,6 +338,7 @@ pub(super) fn page_size(op: &api::Op, kind: crate::settings::Kind, cap: u32, l: 
                 };
             }
             api::Read::Locate { .. }
+            | api::Read::Ref { .. }
             | api::Read::Branch { .. }
             | api::Read::Protection { .. }
             | api::Read::Permission { .. }

@@ -1,6 +1,6 @@
 # lib-bytes: status
 
-2026-11-23. Where the tree's code lags or departs from [lib-bytes.md](lib-bytes.md).
+2026-11-30. Where the tree's code lags or departs from [lib-bytes.md](lib-bytes.md).
 
 - **Not yet:** 1: `bytes::utf8_replaced`.
 - **Not yet:** 1.3: `lib::sha1`.

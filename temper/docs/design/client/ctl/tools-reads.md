@@ -152,6 +152,10 @@ watch's subject, its digest (4). It needs no key.
   read family (`../forge/served.md`), the deployment's part is a tool,
   `forge list`, and a change's panel another, `change show` (`areas.md`, area
   6); the others join the table as tools of their own (`README.md`, section 11).
+- **A work's documents are temper's own,** though their ref is on the
+  forge: `documents show`, `documents versions` and `documents change`
+  read them, and `task show` says them on a goal or a chat
+  (`../../domain/documents/README.md`, 8).
 
 ## 2. Open questions
 

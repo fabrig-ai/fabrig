@@ -174,7 +174,7 @@ pub(crate) fn owns(name: &crate::Name, repository: Repository) -> bool {
 }
 pub(crate) fn topic(topic: &Topic, repository: Repository) -> bool {
     match topic {
-        Topic::Findings { .. } | Topic::Copy { .. } => false,
+        Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => false,
         Topic::Ci { repository: owner, .. }
         | Topic::Landings { repository: owner, .. }
         | Topic::Pull { repository: owner, .. }
@@ -207,6 +207,7 @@ pub(crate) fn repository(d: &mut Domain, env: &Env<Limits>, repository: Reposito
     crate::drafts::erase_repository(d, repository, &mut writes);
     crate::goal_plan::erase_repository(d, repository, &mut writes);
     crate::repository_revision::erase(d, repository, &mut writes);
+    super::writes::documents::erase_repository(d, repository, &mut writes);
     erasures(&mut writes, &mut groups, out);
     applications(d, repository, &mut groups);
     d.repositories.remove(&repository);

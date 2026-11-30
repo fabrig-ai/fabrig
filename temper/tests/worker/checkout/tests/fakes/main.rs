@@ -5,6 +5,7 @@ static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Co
 
 mod copies;
 mod delivery;
+mod documents;
 mod facts;
 mod faults;
 mod git;
@@ -18,6 +19,7 @@ mod simulation;
 mod stores;
 
 mod fuzzy {
+    mod documents;
     mod faults;
     mod merges;
     mod simulation;

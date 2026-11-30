@@ -179,6 +179,7 @@ fn answer_for(op: Op, base: api::Commit, run: Option<&api::Run>) -> Result<Answe
         Op::Read(Read::Commits { before, after, .. }) => Ok(Answer::Commits {
             commits: if (before == fixtures::BASE || before == [9; 32]) && after == fixtures::HEAD {
                 Box::new([api::CommitMessage {
+                    time: 0,
                     id: fixtures::HEAD,
                     parents: Box::new([fixtures::BASE, fixtures::HEAD]),
                     message: Box::new([]),

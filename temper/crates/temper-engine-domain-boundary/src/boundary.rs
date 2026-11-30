@@ -82,6 +82,7 @@ pub enum ForgeBriefKind {
     Pull,
     Home,
     Exits,
+    Documents,
 }
 
 /// Bytes handed to the worker, or why a section was unavailable.
@@ -91,7 +92,9 @@ pub enum BriefBody {
     Missing(brief::GatherMissing),
 }
 
-pub use temper_engine_domain_forge::workspace::{ForgeRepository, ForgeStart, ForgeWorkspace};
+pub use temper_engine_domain_forge::workspace::{
+    DocumentEdit, DocumentsChange, DocumentsItem, EditedDocument, ForgeRepository, ForgeStart, ForgeWorkspace,
+};
 
 pub use temper_engine_domain_store::{DocumentAction, FindingToolAnswer, FollowToolAnswer, RedToolAnswer};
 pub use temper_engine_domain_translate::{
@@ -119,7 +122,10 @@ pub enum SetupEnd {
 #[derive(Hash, Debug)]
 #[cfg_attr(
     target_pointer_width = "64",
-    expect(clippy::large_enum_variant, reason = "worker ingress carries its complete bounded value before routing")
+    expect(
+        clippy::large_enum_variant,
+        reason = "worker inputs carry decoded calls inline; released workspaces need not pad the union"
+    )
 )]
 pub enum Event {
     /// Take the checked at-once raises supplied by the service's environment.
@@ -233,6 +239,8 @@ pub enum Link {
 pub struct Parts {
     /// Outcomes for a copy's own record, rather than jig's saved-start resources.
     pub copy: Option<Box<forge::CopyWork>>,
+    /// The documents save outcome, separate from the set of repository tags.
+    pub documents: Option<Box<forge::CopyLanding>>,
     /// Full set of repository tags with saved work after this terminal, when the worker made
     /// a save; absent preserves the previous set.
     pub saved: Option<Box<[u64]>>,
@@ -261,7 +269,7 @@ impl Parts {
     /// A record that carries no application part.
     #[must_use]
     pub fn none() -> Parts {
-        Parts { copy: None, saved: None, pushed: Box::new([]), preparation: None }
+        Parts { copy: None, documents: None, saved: None, pushed: Box::new([]), preparation: None }
     }
 }
 
@@ -524,6 +532,10 @@ pub enum ForgeRead {
     Copy {
         task: u64,
     },
+    Documents {
+        task: u64,
+        query: DocumentsRead,
+    },
     /// The service supplies rows after the root authorizes the read and counts held bytes.
     Limits {
         after: Option<Box<[u8]>>,
@@ -566,10 +578,18 @@ pub enum ForgeRead {
         key: u64,
     },
 }
+pub use temper_engine_domain_views::documents::{
+    DocumentsCommit, DocumentsRead, DocumentsSummary, DocumentsVersion, DocumentsVersionsPage, LinkedDocument,
+    TaskDetails,
+};
+
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeReadAnswer {
     Copy(Option<Box<forge::CopyView>>),
+    TaskDetails(Box<TaskDetails>),
+    DocumentsShow(Result<Box<DocumentsVersion>, Box<[u8]>>),
+    DocumentsVersions(Result<Box<DocumentsVersionsPage>, Box<[u8]>>),
     Limits {
         after: Option<Box<[u8]>>,
         held: u64,

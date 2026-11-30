@@ -10,7 +10,14 @@ use skein_forge::github::document as d;
 use skein_lib::bytes::concat;
 use skein_lib::{List, usize_of};
 
-pub(super) fn commits(answer: a::Answer, target: &[u8], page: u32, size: u32, limits: &Limits) -> Response {
+pub(super) fn commits(
+    answer: a::Answer,
+    target: &[u8],
+    page: u32,
+    size: u32,
+    history: bool,
+    limits: &Limits,
+) -> Response {
     let a::Answer::Commits { commits } = answer else {
         return answers::failed();
     };
@@ -27,13 +34,15 @@ pub(super) fn commits(answer: a::Answer, target: &[u8], page: u32, size: u32, li
             }
             rows.push(skein_forge::api::CommitMessage {
                 id: commit(row.id),
+                time: row.time,
                 parents: parents.into_boxed(),
                 message: row.message,
             })
             .expect("page capacity");
         }
     }
-    page.link_next(answers::response(200, &Body::Commits(total, rows.as_slice()), limits), target, limits)
+    let body = if history { Body::History(rows.as_slice()) } else { Body::Commits(total, rows.as_slice()) };
+    page.link_next(answers::response(200, &body, limits), target, limits)
 }
 
 pub(super) fn document(row: a::Pull) -> Option<d::Pull> {

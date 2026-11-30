@@ -360,7 +360,7 @@ fn topic_is(topic: &forge::Topic, repository: Repository) -> bool {
         | forge::Topic::Ci { repository: r, .. }
         | forge::Topic::Pull { repository: r, .. }
         | forge::Topic::Participation { repository: r, .. } => *r == repository,
-        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } => false,
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => false,
     }
 }
 
@@ -386,6 +386,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         forge::Key::Hold(name)
         | forge::Key::BranchHead(name)
         | forge::Key::PullState(name)
+        | forge::Key::PendingOfferDocuments { name, .. }
         | forge::Key::Writes(name) => name_is(name, repository),
         forge::Key::Subscription { topic, .. } => topic_is(topic, repository),
         forge::Key::Client(key) => client_key_is(key, repository),
@@ -416,7 +417,9 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::PersonBrief { .. }
         | forge::Key::ProjectFacts { .. }
         | forge::Key::DotTemperRevision { .. }
-        | forge::Key::GoalPlan { .. }
+        | forge::Key::KeptDocuments { .. }
+        | forge::Key::Documents { .. }
+        | forge::Key::PendingDocumentsChange { .. }
         | forge::Key::Looked { .. }
         | forge::Key::Away { .. }
         | forge::Key::Decided { .. }
@@ -479,10 +482,12 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         forge::Stored::Names { resources, .. } => resources.iter().any(|name| name_is(name, repository)),
         forge::Stored::Subscription(row) => topic_is(&row.topic, repository),
         forge::Stored::BranchHead(row) => name_is(&row.name, repository),
+        forge::Stored::PendingOfferDocuments(row) => name_is(&row.name, repository),
         forge::Stored::Writes(row) => name_is(&row.name, repository),
         forge::Stored::PullState(row) => name_is(&row.name, repository),
         forge::Stored::Ci(row) => row.repository == repository,
         forge::Stored::Entry { entry, .. } => entry.repository == repository,
+        forge::Stored::Documents(row) => row.repository == repository,
         forge::Stored::Copy(row) => forge::untag(row.repository) == Some((repository.forge, repository.repository)),
         forge::Stored::Client(row) => match row {
             client::Stored::Live(row) => row.watch.resource.repository == repository,
@@ -562,7 +567,8 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::PersonBrief(_)
         | forge::Stored::ProjectFacts(_)
         | forge::Stored::DotTemperRevision(_)
-        | forge::Stored::GoalPlan(_)
+        | forge::Stored::KeptDocuments(_)
+        | forge::Stored::PendingDocumentsChange(_)
         | forge::Stored::Looked(_)
         | forge::Stored::Away(_)
         | forge::Stored::Decided(_)

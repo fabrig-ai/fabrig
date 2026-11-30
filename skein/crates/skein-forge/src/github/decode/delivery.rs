@@ -195,7 +195,11 @@ impl Decoder {
             }
             Event::Push => {
                 let Some(branch) = self.reference.strip_prefix(b"refs/heads/") else {
-                    return Ok(Delivery::Other);
+                    return Ok(if self.reference.starts_with(b"refs/tags/") {
+                        Delivery::Other
+                    } else {
+                        Delivery::IgnoredPush { repository }
+                    });
                 };
                 Delivery::Push {
                     repository,

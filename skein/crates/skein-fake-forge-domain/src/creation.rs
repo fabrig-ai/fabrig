@@ -50,10 +50,15 @@ pub fn create_repository(
     }
     let mut tree = Map::with_capacity(limits.files);
     tree.insert(copy_of(b"README.md"), readme).expect("room for readme");
-    let first = git::store(
-        domain,
-        Object { parent: None, merge_parent: None, tree, message: Box::new([]), author: None, committer: None },
-    )?;
+    let first = domain.store(Object {
+        time: domain.wall.as_secs(),
+        parent: None,
+        merge_parent: None,
+        tree,
+        message: Box::new([]),
+        author: None,
+        committer: None,
+    })?;
     let checks = config.made_checks.clone();
     let mut stored = Repository::new(limits, copy_of(name), copy_of(b"main"), first, checks, None, false);
     stored.workflows.clone_from(&config.made_workflows);
@@ -127,17 +132,15 @@ pub fn create_file(
     }
     let mut tree = git::copy_tree(limits, &object.tree);
     tree.insert(copy_of(path), copy_of(content)).expect("file room checked");
-    let commit = git::store(
-        domain,
-        Object {
-            parent: Some(tip),
-            merge_parent: None,
-            tree,
-            message: copy_of(message),
-            committer: Some(author.clone()),
-            author: Some(author),
-        },
-    )?;
+    let commit = domain.store(Object {
+        time: domain.wall.as_secs(),
+        parent: Some(tip),
+        merge_parent: None,
+        tree,
+        message: copy_of(message),
+        committer: Some(author.clone()),
+        author: Some(author),
+    })?;
     let stored = domain.repositories.get_mut(id).expect("named repository");
     stored.has.insert(commit).expect("room for every commit");
     stored.branches.insert(copy_of(branch), commit).expect("existing branch");

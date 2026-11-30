@@ -2881,7 +2881,14 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::RepositoryRevision(row) => {
             top::Key::RepositoryRevision { forge: row.repository.forge, repository: row.repository.repository }
         }
-        top::Stored::GoalPlan(row) => top::Key::GoalPlan { goal: row.goal },
+        top::Stored::KeptDocuments(row) => top::Key::KeptDocuments { work: row.work },
+        top::Stored::Documents(row) => top::Key::Documents { work: row.work },
+        top::Stored::PendingDocumentsChange(row) => {
+            top::Key::PendingDocumentsChange { work: row.work, order: row.order }
+        }
+        top::Stored::PendingOfferDocuments(row) => {
+            top::Key::PendingOfferDocuments { name: row.name.clone(), order: row.order }
+        }
         top::Stored::Device(row) => top::Key::Device { party: row.party, number: row.number },
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         top::Stored::Away(row) => top::Key::Away { party: row.party, project: row.project },

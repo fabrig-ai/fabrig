@@ -159,7 +159,7 @@ impl Heap for api::Read {
             Self::File { path, .. } => path.heap(),
             Self::Pages { after } => after.heap(),
             Self::Runs { workflow, .. } => workflow.heap(),
-            Self::Artifact { name, .. } | Self::Page { name } => name.heap(),
+            Self::Ref { name } | Self::Artifact { name, .. } | Self::Page { name } => name.heap(),
             Self::Locate
             | Self::Item { .. }
             | Self::Comment { .. }
@@ -171,6 +171,7 @@ impl Heap for api::Read {
             | Self::Artifacts { .. }
             | Self::ArtifactById { .. }
             | Self::Commits { .. }
+            | Self::History { .. }
             | Self::Checks { .. }
             | Self::Job { .. }
             | Self::Log { .. }
@@ -233,6 +234,7 @@ impl Heap for api::Git {
             | Self::PushWithLease { branch, .. }
             | Self::PushNew { branch, .. }
             | Self::Create { branch, .. } => branch.heap(),
+            Self::Fetch { want: api::Want::Ref(reference) } | Self::PushRef { reference, .. } => reference.heap(),
         }
     }
 }

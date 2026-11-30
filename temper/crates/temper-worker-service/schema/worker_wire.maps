@@ -16,6 +16,7 @@ record Writable
 record Prefixes { branches slice }
 enum Access = w::Access
 record Repository by hand
+record DocumentsItem = w::DocumentsItem
 record Items by hand
 record JobSpec by hand
 record Landed = w::Landed to record
@@ -49,8 +50,13 @@ record CheckResults = w::CheckResults to record {
 record Head
 enum FinishHook = w::FinishHook to record
 record OfferFacts = w::OfferFacts to record { title via own::offer_title, body via own::offer_body }
+enum DocumentEdit = w::DocumentEdit to record
+record EditedDocument = w::EditedDocument to record
+record DocumentsChange = w::DocumentsChange to record { files slice }
 record Admit
-enum Ask = w::Ask to record { results tuple }
+enum DocumentsLanding by hand
+record DocumentsEnd stands for landing
+enum Ask = w::Ask to record { results tuple, documents tuple }
 record Red = w::Red { head via own::head }
 record Reds { reds slice }
 record Unadmitted
