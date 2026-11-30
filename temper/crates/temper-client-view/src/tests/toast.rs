@@ -173,7 +173,9 @@ fn toast_is_last_on_home_and_chats_in_both_shells_and_undo_is_only_held() {
                 if let Some(undo) = undo {
                     assert_eq!(
                         crate::act(&mut view, undo, Act::Press),
-                        Some(d::Action::Pages(pages::Act::Needs(needs::Act::Undo { object: OBJECT })))
+                        Some(d::Action::Pages(pages::Act::Needs(needs::Act::Undo {
+                            subject: needs::Subject::Object(OBJECT)
+                        })))
                     );
                 }
                 let mut print = skein_ui_text::Print::new(&view.limits().tree).unwrap();

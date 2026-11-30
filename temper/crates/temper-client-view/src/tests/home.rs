@@ -1219,9 +1219,14 @@ fn a_compact_question_keeps_its_choice_and_undo_in_place() {
     assert!(skein_lib::bytes::find(print.text.as_slice(), &line).is_some());
     needs_act(&mut root, choice);
     let mut answered = f::browser_page_view(&root);
-    assert_action(&mut answered, Role::Button, b"Undo", d::pages::Act::Needs(N::Undo { object: PARSED }));
+    assert_action(
+        &mut answered,
+        Role::Button,
+        b"Undo",
+        d::pages::Act::Needs(N::Undo { subject: d::pages::needs::Subject::Object(PARSED) }),
+    );
     assert!(!main_nodes(answered.tree()).iter().any(|node| node.styles.as_slice().contains(&crate::look::HOME_LINE)));
-    needs_act(&mut root, N::Undo { object: PARSED });
+    needs_act(&mut root, N::Undo { subject: d::pages::needs::Subject::Object(PARSED) });
     let mut restored = f::browser_page_view(&root);
     assert_action(
         &mut restored,
@@ -2250,10 +2255,15 @@ fn home_answered_lines_precede_card_count_falls_and_undo_restores_it() {
         assert_eq!(parts[0].styles.as_slice(), &[crate::look::HOME_HEAD]);
         assert_eq!(parts[1].styles.as_slice(), &[crate::look::ANSWERED]);
         assert_eq!(parts[2].styles.as_slice(), &[crate::look::NEED_CARD]);
-        assert_action(&mut view, Role::Button, b"Undo", d::pages::Act::Needs(N::Undo { object: PARSED }));
+        assert_action(
+            &mut view,
+            Role::Button,
+            b"Undo",
+            d::pages::Act::Needs(N::Undo { subject: d::pages::needs::Subject::Object(PARSED) }),
+        );
     }
     contains(&printed(&f::page_view(&root)), "Add a README: MIT");
-    needs_act(&mut root, N::Undo { object: PARSED });
+    needs_act(&mut root, N::Undo { subject: d::pages::needs::Subject::Object(PARSED) });
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         main_find(view.tree(), Role::Heading { level: 1 }, b"Two things need you.");
         assert!(!main_nodes(view.tree()).iter().any(|n| n.styles.as_slice().contains(&crate::look::ANSWERED)));

@@ -319,9 +319,9 @@
     a line.
     - *Answered lines,* under the head: what was answered in the last 2
       minutes (`needs-you.md`, 1, *What the client keeps*): the mock's `.answered`,
-      a tick by style, "TITLE:" a link to its task, the label, and at
-      the right "Undo" while its answer is held. They show while the
-      region does.
+      a tick by style, "TITLE:" a link to its task (plain text for a
+      finding), the label, and at the right "Undo" while its answer is
+      held. They show while the region does.
     - *The first need,* the first open card in Needs you's order (`needs-you.md`, 1, *What the
       client keeps*: a card about findings by its highest severity, high
       first, any other card with high's, then the oldest first), drawn
@@ -380,11 +380,13 @@
         answers in place with its held send and its Undo as the card's
         choice does; "Release" for a held or a funds card, through the
         confirmation Needs you gives it (`../root.md`, 1.6); "Review on
-        FORGE ↗" for an approval, its link as the card's. A card with no
-        single act, or whose act needs words or a menu's choice, has
-        "Answer", quiet, a link that opens *Needs you* at that card
+        FORGE ↗" for an approval, its link as the card's; "Backlog" for
+        a finding the person holds, quiet, held with its Undo as the
+        card's (`home-findings.md`, 1, *A finding's own card*). A card
+        with no single act, or whose act needs words or a menu's choice,
+        has "Answer", quiet, a link that opens *Needs you* at that card
         (`needs-you.md`, 1, *At*): a question with no recommended choice
-        or in words, a proposal, a person task, a finding the person holds;
+        or in words, a proposal, a person task;
       - *opening in place:* its text is a disclosure, by keyboard too;
         opened, the line shows beneath it the rest of its acts as the first
         need's *its acts* gives them, "Tell it something else" among them,
