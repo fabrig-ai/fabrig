@@ -2,30 +2,16 @@
 
 2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-- **Not yet:**
-  2.1: `finish`, `seal`, `advance` and `reclaim`; `ops`'s root and the
-  test root ending their decisions, making the owed decision and
-  reclaiming by them. [in flight: change 26201]
-  2.1: temper's root on the same functions, its header reaching the
-  journal as `seal`'s write. [in flight: change 26203]
-  2.1: the owed decision as the engine's `Timer::Advance` through `due`
-  and `fire`, `advance` gone. [in flight: change 26264]
-  2.3: `ops`'s root and the test root reading nothing of the core: a
-  connector's read admitted, a stale attempt dropped and a charter's
-  room judged without it. [in flight: change 26258]
-  2.3, 2.6: the core world and its kits giving the engine its ports'
-  inputs alone, the start from the store's open. [in flight: change 26211]
-  2.3, 2.6: jig's other kits and worlds, and `ops`'s root's tests, the
-  same. [in flight: change 26212]
-  2.3, 2.6: temper's tests the same. [in flight: change 26213]
-  2.2, 2.3: the core's routes making the engine's outputs themselves,
-  host work translated at its place once the outputs are final; the
-  core's own `Request`, `Ask`, `Held` and `Now` gone, its own event,
-  step, fire and entrances private, and `Engine::core_mut` gone.
-  [in flight: change 26217]
-  2.1, 2.2: `In` and `Out` named `Event` and `Request`, the core's
-  crate root re-exporting the engine's functions and enums.
-  [in flight: change 26219]
+- **Not yet:** 2.3: temper's forge routes reading nothing of the core. [in flight: change 27208]
+- **Not yet:** 2.3: temper's forge route file and its root's forge parts reading nothing of the core. [in flight: change 27209]
+- **Not yet:** 2.3: temper's host route, tools and worker link reading nothing of the core. [in flight: change 27210]
+- **Not yet:** 2.3: temper's tools, work recipes and application requests reading nothing of the core. [in flight: change 27214]
+- **Not yet:** 2.3: temper's pages reading nothing of the core. [in flight: change 27218]
+- **Not yet:** 2.3: temper's settings judgement reading nothing of the core. [in flight: change 27219]
+- **Not yet:** 2.3: temper's service and shell reading nothing of the core. [in flight: change 27220]
+- **Not yet:** 2.3: no temper code calling `Engine::core`. [in flight: change 27221]
+- **Not yet:** 2.3: `Engine::core` gone. [in flight: change 27222]
+- **Not yet:** 2.3: temper's Home status census, a leaver's standing roles, the copy sweep's idle holders and trials' rows still read the core through `Engine::core` (`peers.md`, 9).
 - **Design departs:** 2.1: the engine has `finish`, `seal` and
   `reclaim` beside the draft's five functions
   (`temper/docs/design/draft/jig-domain-api.md`, 4.1 and 4.5). Why: a
@@ -46,11 +32,6 @@
   moving them onto the ports and seeded stored records is a later pass
   (3), outside the milestone. No production crate enables the gate.
   Decided by goal 19175's requester, 2026-11-30.
-- **Design departs:** 2.3: temper's forge and pages still read jig's
-  state through `Engine::core`, shared and read-only, where the draft's
-  4.5 removes the access. Why: those reads go when the children become
-  private (the execution file's J18). Decided by goal 19175's
-  requester, 2026-11-30.
 - **Departs:**
   1.2: the optional-answer facts departure remains `jig/docs/design/client/domain/contract/answers.status.md`, 1.
   1: the root interface has no text for public `Core::effect_owner` and
