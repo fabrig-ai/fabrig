@@ -282,6 +282,15 @@ connector says what they apply to, by its kinds in its declaration
   hold, and refuses one whose reports have not all come within
   `tasks.hold_wait`, without asking again (tasks/holds.md, 2).
 
+The core tells the connector each hold taken and released on one of
+its resources, and each writer slot taken and freed, naming the task
+and the resource, in the decision that makes it, so the connector knows
+its resources' holders without reading the core (`engine/peers.md`,
+5.2). A holdings ask carries what the judgement reads of the batch
+member and its tree (its parent's lineage and the resource's holder).
+Whether a writer slot is ready is the core's to judge when the
+connector asks for it.
+
 Shared resources take no hold: writing into them is ordered by the
 connector's own mechanics, such as a landing queue. A held resource may
 be ordered by such a queue too: a goal's own branch, held by its goal,

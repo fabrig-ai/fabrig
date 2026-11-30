@@ -106,8 +106,21 @@ successive reads as its person, and puts their answers together for the host
 renderer. The root keeps the call's flight and routes each read and answer
 (`routing.md`, 1); it re-exports the answer types for its host boundary.
 
+- **It reads nothing of jig's state** (jig's `domain/engine/peers.md`, 5.2).
+  The forge keeps, under each task's number, what jig tells it of its
+  procedure tasks, each with the task's context, and of the holds on its
+  resources (jig's `domain/connectors-procedures.md`, 1.8, and
+  `domain/connectors.md`, 3.3), in memory, made again at its restoration;
+  what the root hands the forge or decides for it comes from those, from
+  the ask it is handling and from the forge's own records. What is jig's
+  to judge (a tool's, a note's or a read's authority, a run's proof, a
+  call's replay, an LLM choice, delegation room) the root leaves to the
+  engine and renders its refusal. A page shows jig's state from a party's
+  read and the facts a parts' ask carries.
+
 `temper-engine-domain-views` is the root's read-side implementation, not
-another step machine. It reads the core and forge without changing them,
+another step machine. It reads the parts' asks, the parties' answers and
+the forge's records without changing them,
 combining their facts into row parts and attention (`../client/forge/parts.md`, 4),
 Changes provenance (`../client/forge/records.md`, 9), and milestone totals
 and status words (`milestones.md`, 7 and 9). The root owns its caches and
@@ -559,6 +572,8 @@ Startup also checks the seed policy after enforced landing requirements are join
   it and joining a landing rule's approvals to the core's identities
   and roles (`routing.md`, 6);
 - give the core a type of the forge's, or the forge one of the core's;
+- read jig's state but from the ports' values, or name a core child's
+  crate (jig's `domain/engine/README.md`, 3);
 - route by content beyond the variant and the approval eligibility
   check of `routing.md`, section 6;
 - price a forge effect, or grant the forge's API token, App key or

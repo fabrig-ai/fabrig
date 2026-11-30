@@ -7,6 +7,7 @@
 - **What a party says** arrives as `Event::Party(..)`, decoded by the clients' component from a client's request, as the core's events were: a sign-in for an identity the application verified, with its expiry on the wall where the application caps it; who holds a sign-in; a sign-out; a party's act with its key and what it carries (`../operations.md`, 1); a read (`../operations.md`, 4); a watch of a subject or of a run's text; an unwatch; a delivery or a stream's piece taken; and a public read (`../people/public-reading.md`, 10).
 - **What the engine says to a party** leaves as `Peer::Party(..)`, held or now as the core marks it (`decisions.md`, 1.2): a party's reply, a read's answer, a watched subject's document, a watch ended or refused, a sign-in refused, a run's text (now), an ended task's result for its person requester, a need arrived, a carried value unused, a source signed out, a public read's answer, and an application's subject delivered, its watch ended and an application request's outcome, which the root puts together with the part its connector keeps (`../root.md`, 7).
 - **An application's own requests, subjects and reads** cross as a party's acts, reads and watches naming their connector (`../operations.md`, 1; `../connectors-facts.md`, 1.5). A root that prepares an application's subject or value before the core sees it, as `ops`'s and the test root's do, gives the party's act, read or watch once it has, as it gives the core's event today.
+- **An application's pages read through this port** (`temper/docs/design/draft/jig-domain-api.md`, 5.3 and 7.2): what it shows a party of jig's state it reads for that party, by a `Read` (`../operations.md`, 4) whose reader is the application acting for the party its ask names, answered under that party's visibility and returned to the application, held as the party's own answer is; it joins the answer with its own records; a part it makes for one of jig's documents it makes from the facts the parts' ask carries (5.2). No page is made from jig's state otherwise.
 - **Admission** (`vocabulary.md`, 2.1): a sign-in, a check of who holds it (`party::In::Whose`), a sign-out, an act, a read and a subject or run watch are new work. A public read is public, admitted under the public watermark (`../root.md`, 3). An unwatch or a notice that a delivery or stream piece was taken finishes admitted work.
 
 ## 2. The accounts' port
@@ -71,6 +72,43 @@ each by the connectors' port (`vocabulary.md`, 2.5). No root takes one of the co
   numbers granted ahead would be a second mechanism, and a seed can't be granted ahead of the
   checks that make it.
 
+### 5.2 What the engine tells a connector
+
+A connector, and a root that translates one, reads nothing of jig's state: the engine has no
+read function (`temper/docs/design/draft/jig-domain-api.md`, 4.1 and 4.5). What it decides with
+comes in the port's values, and it keeps what it needs of them in its own records, keyed by
+jig's task numbers (the draft's 6.7).
+
+- **An ask carries what its handling reads,** as the decision that asks finds it: of the task it
+  names, that task's context; of a call, its caller's delegation (project, authority, numbers,
+  tasks left) and its record's state; of a part of a document, a read or a task line, the
+  rows' and the party's facts the part shows; of a settings judgement, the revision's values
+  it judges against. So does what the engine asks a root to put together or render (section 4).
+  A fact a handler needs is added to the value that reaches it, never fetched.
+- **A task's context is its facts.** The contract's `RunContext`, a task as an activation
+  finds it, is the one value any ask carries for a task: beside a run's facts, the task's
+  lineage (its root, its depth, its nearest tracked goal with that goal's words and ending), its
+  phase and hold with their revisions and walls, why it is due, its offered inbox's position,
+  its questions, and its delegates' executors, contracts and phases.
+- **A connector's own work is told to it as it changes** (the draft's 6.3): its procedure
+  tasks' lifecycle, each with the task's context, and each step's outcome
+  (`../connectors-procedures.md`, 1.8); the holds taken and released on its resources, by
+  task (`../connectors.md`, 3.3); and at its restoration, the context of each of its live
+  procedure tasks. So what it keeps of its own tasks is current, and the engine fences a
+  decision made from a stale copy by what it names, as it fences one today: a step no longer
+  offered, a hold's or a spec's revision moved, a task gone, each refused with why.
+- **What jig judges, the engine judges.** No root or connector checks ahead what is jig's to
+  decide (authority over a tool, a note, a connector's read or write; a run's proof, a call's
+  replay and room; an LLM choice; delegation room and spend; a writer slot): it acts or asks,
+  and the answer or refusal, with authority's findings (`../operations.md`, 5), carries what its
+  words need.
+- **Of the tasks it neither runs nor holds a resource for,** a connector knows what its own
+  tasks' contexts name (their delegates, dependencies and lineage) and what a projection's feed
+  carries (`../connectors.md`, 8). Whether it may follow others is open (section 9).
+- **Why no read.** A read would be a second edge beside the ports, every caller of it deciding
+  with jig's state outside jig's decisions; facts carried by the ask are taken in the decision
+  that asks, so what a connector decides from them is what jig decided with.
+
 ## 6. The engine's own continuations
 
 - **One opaque continuation,** `Peer::Resume(Resume)`, held, which the root feeds back as `Event::Resume` once the journal releases it, always taken (`vocabulary.md`, 2.6). It carries what the core asks back after a commit: the start's continuations, a host's (`vocabulary.md`, 2.7), and a public read's wait, which the engine rechecks against the commits since (`../people/public-reading.md`, 10). No root reads one, steps the fleet with one, or keeps a callback of its own.
@@ -94,4 +132,6 @@ each by the connectors' port (`vocabulary.md`, 2.5). No root takes one of the co
 
 ## 9. Later
 
-- **Children's values at the edge:** a party's reply, the accounts' events and requests and a deployment act's outcome are the people and accounts children's own values, crossing whole until the children are private (`temper/docs/design/draft/jig-domain-api.md`, 10).
+- **Following other tasks** (5.2): temper's Home status census, its moving of a leaver's standing roles, its copy sweep's idle holders and its trials' rows follow tasks its forge neither runs nor holds a resource for. Whether each becomes jig's own rule or a read, or a connector may follow the tasks it names, is open (2026-11-30), and until it is settled those reads stay (`peers.status.md`).
+
+- **Children's values at the edge:** a party's reply, the accounts' events and requests and a deployment act's outcome are the people and accounts children's own values, crossing whole by the vocabulary's modules for those children (`README.md`, 3) until a later pass moves them into the contract or the ports' own values.
