@@ -490,6 +490,7 @@ fn comparison(files: &[&[u8]], changed: u64) -> Answer {
         names.push(Box::from(*file)).expect("room for the fixture names");
     }
     Answer::Compare {
+        base: None,
         before: fixtures::BASE,
         after: fixtures::HEAD,
         files: names.into_boxed(),

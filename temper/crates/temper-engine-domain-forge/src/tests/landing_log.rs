@@ -112,6 +112,7 @@ fn a_pull_seen_merged_is_logged() {
         head: Box::from(b"temper/51".as_slice()),
         commit: HEAD,
         base_commit: Some(FIRST),
+        merge_base: None,
         base: Box::from(b"main".as_slice()),
         state: skein_forge::api::State::Closed,
         merged: Some(FIRST),

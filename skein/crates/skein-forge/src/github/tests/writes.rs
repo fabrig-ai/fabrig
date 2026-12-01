@@ -1221,7 +1221,8 @@ fn update_contains(tables: &mut Tables, current: api::Commit, behind: u64, chunk
         assert_eq!(compare.heard(Heard::Row(row.clone()), bounds(), WORD, tables), Ok(None));
     }
     let next = finish(&mut compare, Body::Document(document.unwrap()), tables).unwrap();
-    let Some(Step::Done(Ok(api::Answer::Compare { before: observed, after, ahead, behind, files, changed }))) = next
+    let Some(Step::Done(Ok(api::Answer::Compare { before: observed, after, ahead, behind, files, changed, .. }))) =
+        next
     else {
         panic!("comparison")
     };

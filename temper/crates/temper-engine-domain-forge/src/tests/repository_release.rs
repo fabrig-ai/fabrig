@@ -595,6 +595,7 @@ fn late_branch_pull_and_client_rows_do_not_recreate_a_released_repository() {
                 state: api::State::Open,
                 commit: [8; 32],
                 base_commit: Some([7; 32]),
+                merge_base: None,
                 merged: None,
                 mergeable: true,
                 ci: api::Ci::Passed,

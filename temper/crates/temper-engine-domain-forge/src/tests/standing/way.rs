@@ -143,6 +143,7 @@ fn compare_step(d: &mut Domain, paths: Option<&[&[u8]]>) {
             files.push((*path).into()).unwrap();
         }
         Ok(Answer::Compare {
+            base: None,
             before: fixtures::BASE,
             after: HEAD,
             ahead: 1,

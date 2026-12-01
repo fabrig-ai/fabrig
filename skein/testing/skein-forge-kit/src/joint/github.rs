@@ -243,6 +243,7 @@ fn route(call: &http::Call) -> Option<Route> {
         R::Compare { .. } => Route::Compare,
         R::Commits { .. } => Route::Commits,
         R::History { .. } => Route::History,
+        R::Tree { .. } => Route::Tree,
         R::Raw { .. } => Route::Raw,
         R::RulesForBranch { .. } | R::ClassicProtection { .. } => Route::Protection,
         R::Ruleset { .. } => Route::Protections,

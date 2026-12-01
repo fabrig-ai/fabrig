@@ -556,6 +556,7 @@ fn restored_follows_wait_for_their_source_read_and_queue_only_the_fresh_tip() {
             Op::Read(Read::Compare { before, after }) => {
                 assert_eq!(after, FRESH);
                 Answer::Compare {
+                    base: None,
                     before,
                     after,
                     files: Box::new([b"src/lib.rs".as_slice().into()]),

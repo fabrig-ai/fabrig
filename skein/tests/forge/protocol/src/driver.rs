@@ -38,6 +38,8 @@ impl Driver {
         dispatch!(self, w, {
             w.fake_env.limits.limits.workflows = u32::try_from(workflows.len()).expect("workflows");
             w.fake_env.limits.limits.workflow_runs = 4;
+            let files = u32::try_from(tree.len()).expect("fixture file count");
+            w.fake_env.limits.limits.files = w.fake_env.limits.limits.files.max(files);
             let mut domain = fake::Domain::new(&w.fake_env.limits, seed);
             fake::repository(
                 &mut domain,

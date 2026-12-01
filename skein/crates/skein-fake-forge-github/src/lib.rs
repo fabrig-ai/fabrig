@@ -27,6 +27,7 @@ mod reads;
 mod routes;
 pub mod server;
 pub mod service;
+mod trees;
 pub use server::{Event, Server, close, closed, down, resume, resume_with_domain, start, up, up_with_domain};
 pub use service::{Config, Limits, Problem, Service, valid};
 mod texts;

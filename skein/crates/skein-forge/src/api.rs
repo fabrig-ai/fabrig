@@ -340,6 +340,8 @@ pub enum Answer {
         behind: u64,
         files: Box<[Box<[u8]>]>,
         changed: u64,
+        /// The merge base named by the comparison, where the forge reports it.
+        base: Option<Commit>,
     },
     /// Return checks.
     Checks(Box<[Status]>),
@@ -644,6 +646,8 @@ pub struct Pull {
     pub base: Box<[u8]>,
     pub commit: Commit,
     pub base_commit: Option<Commit>,
+    /// The merge base named by the pull request, where the forge reports it.
+    pub merge_base: Option<Commit>,
     pub merged: Option<Commit>,
     pub mergeable: bool,
     pub ci: Ci,

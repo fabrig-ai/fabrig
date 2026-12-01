@@ -65,6 +65,8 @@ pub enum Kind {
     /// A comparison envelope with streamed commits and filenames.
     Compare,
     CommitRows,
+    /// A nonrecursive tree envelope with streamed entries.
+    Tree,
     EntryRows,
     FileRows,
     Error,
@@ -119,6 +121,7 @@ pub enum Row {
     Commit(api::Commit),
     /// One oldest-first range entry, including its parents and message.
     CommitMessage(api::CommitMessage),
+    TreeEntry(api::TreeEntry),
     File(File),
 }
 /// GitHub's message and bounded error messages.
@@ -151,6 +154,9 @@ pub enum Document {
     User(User),
     Permission(api::Permission),
     Compare(Compare),
+    Tree {
+        truncated: bool,
+    },
     Repository(Repository),
     Branch(Branch),
     Issue(Issue),

@@ -188,6 +188,7 @@ fn github_pull_reads_three_requests() {
             base: pull.base,
             commit: pull.head_commit,
             base_commit: Some(pull.base_commit),
+            merge_base: None,
             merged: None,
             mergeable: true,
             ci: api::Ci::Passed,

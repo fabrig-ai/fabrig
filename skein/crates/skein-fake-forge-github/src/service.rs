@@ -103,7 +103,7 @@ pub struct Limits {
     pub deliveries: crate::delivery::Limits,
     /// HTTP framing and per-connection input/output bounds.
     pub http: skein_http::server::Limits,
-    /// The dialect's document and target bounds; inner caps repository rows.
+    /// The dialect’s document and target bounds; inner caps repository rows and tree entries.
     pub github: github::limits::Limits,
     /// Installation, token and per-installation reach capacities.
     pub installations: installations::Limits,
@@ -227,6 +227,7 @@ pub(crate) enum PendingKind {
     CommentEdit(crate::comment_edit::Edit),
     Read(reads::Pending),
     Enqueue(crate::enqueue::Pending),
+    Tree(crate::trees::Pending),
     Conditional { read: reads::Pending, admission: Box<crate::rates::Admission>, validator: Box<[u8]> },
     Write(writes::Pending),
     Blob,
@@ -627,6 +628,7 @@ impl Service {
             PendingKind::CommentEdit(pending) => crate::comment_edit::finish(self, pending, result, reply_to),
             PendingKind::Mutation(pending) => Outcome::Reply(crate::mutations::finish(self, pending, result, domain)),
             PendingKind::Enqueue(pending) => crate::enqueue::finish(self, pending, result, reply_to, domain),
+            PendingKind::Tree(pending) => crate::trees::finish(pending, result, reply_to, &self.limits),
             PendingKind::Read(pending) => Outcome::Reply(reads::finish(pending, result, self, domain)),
             PendingKind::Conditional { read, admission, validator } => {
                 let mut response = reads::finish(read, result, self, domain);

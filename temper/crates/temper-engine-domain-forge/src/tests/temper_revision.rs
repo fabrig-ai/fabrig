@@ -252,6 +252,7 @@ impl World {
         } else if let raw::Answer::Comparison { base, head, ahead, behind, files, .. } = answer {
             let changed = u64::try_from(files.len()).unwrap();
             Ok(Answer::Compare {
+                base: None,
                 before: fake::commit_bytes(base),
                 after: fake::commit_bytes(head),
                 ahead,

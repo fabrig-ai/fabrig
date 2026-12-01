@@ -107,6 +107,9 @@ fn repo_route(owner: Box<[u8]>, name: Box<[u8]>, tail: &[u8], query: &Query) -> 
             None => Some(Request::Job { owner, name, id: bytes::decimal(tail)? }),
         };
     }
+    if let Some(object) = tail.strip_prefix(b"git/trees/") {
+        return Some(Request::Tree { owner, name, object: id::commit(object)? });
+    }
     if let Some(reference) = tail.strip_prefix(b"git/ref/") {
         let reference = bytes::concat(&[b"refs/", &request::unescape(reference)?]);
         return Some(Request::Ref { owner, name, reference });
@@ -513,7 +516,7 @@ mod reviews;
 pub use reviews::{remarks, reviews};
 
 mod files;
-pub use files::{commits, compare, file_rows, history};
+pub use files::{commits, compare, file_rows, history, tree};
 
 /// Writes a directory contents response in forge order.
 pub fn entries(entries: &[crate::api::Entry], out: &mut Writer) -> Result<(), Overflow> {

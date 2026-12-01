@@ -817,6 +817,7 @@ fn step_reads_its_own_diff_after_reviews_and_requires_complete_endpoints() {
             Err(Error::Missing)
         } else {
             Ok(Answer::Compare {
+                base: None,
                 before,
                 after,
                 ahead: 1,

@@ -101,6 +101,8 @@ const LIMITS: Limits = Limits {
     follow_message_bytes: 512,
     follow_skips: 8,
     follow_reason_bytes: 256,
+    tree_reads: 2_048,
+    tree_bytes: 8_388_608,
     roles: 4,
     setting_proposals: 4,
     setting_history: 4,

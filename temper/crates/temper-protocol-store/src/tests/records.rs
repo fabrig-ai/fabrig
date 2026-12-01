@@ -465,6 +465,23 @@ fn each_remaining_answer_round_trips_unchanged() {
     }
 }
 #[test]
+fn merge_bases_do_not_change_stored_answers() {
+    use skein_forge::api::{Answer, Pull};
+    const MERGE_BASE: skein_forge::api::Commit = [12; 32];
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture limits fit");
+    for (answer, without) in [
+        (Answer::Pull(Pull { merge_base: Some(MERGE_BASE), ..fixtures::pull() }), Answer::Pull(fixtures::pull())),
+        (fixtures::compare(Some(MERGE_BASE)), fixtures::compare(None)),
+    ] {
+        let row = fixtures::named_call(forge::CallPayload::Read(Box::new(Ok(answer))));
+        let expected = fixtures::named_call(forge::CallPayload::Read(Box::new(Ok(without))));
+        let encoded = records::encode(&row);
+        assert_eq!(encoded, records::encode(&expected));
+        assert_eq!(records::decode(&encoded, &bounds), Ok(expected));
+    }
+}
+
+#[test]
 fn listing_answers_preserve_cut_and_refuse_records_without_it() {
     use skein_forge::api::Answer;
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture limits fit");
@@ -523,6 +540,7 @@ fn fixed_answer_lists_past_their_counts_fail_to_decode() {
         (
             "compared paths",
             Answer::Compare {
+                base: None,
                 before: [1; 32],
                 after: [2; 32],
                 files: paths.into_boxed(),

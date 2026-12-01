@@ -348,6 +348,7 @@ fn a_late_merge_never_rewinds_a_design_push_and_an_unordered_one_is_compared_onc
                 &mut d,
                 call,
                 Ok(Answer::Compare {
+                    base: None,
                     before: C,
                     after: made,
                     ahead: 1,

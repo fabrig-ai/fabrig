@@ -181,6 +181,7 @@ fn refusal(body: &Body) -> Option<&document::Refusal> {
             | Document::HookConfig(_)
             | Document::Conversion(_)
             | Document::User(_)
+            | Document::Tree { .. }
             | Document::Compare(_)
             | Document::Permission(_)
             | Document::Id(_)
@@ -213,6 +214,7 @@ fn keep_installation(
     let row = match row {
         Row::Installation(row) => row,
         Row::Log(_)
+        | Row::TreeEntry(_)
         | Row::CommitMessage(_)
         | Row::Commit(_)
         | Row::Entry { .. }
