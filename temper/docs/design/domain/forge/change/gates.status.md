@@ -82,10 +82,3 @@
 
 - **Not yet:** 2: the pull request's size kept with the approval evidence at its head [in flight: change 534].
 
-- **Not yet:** 2, *What a change touches* and *At that exact head*:
-  `Touched` is read from the comparison's paths, a comparison that isn't
-  whole touching every set, and a turn's member from the comparison of
-  main's tip and its candidate [in flight: change 28433].
-- **Not yet:** 2, *Sign-offs kept at landing* and *Temper's own check
-  of `.temper/`*: no sign-off in temper is counted or kept [in flight:
-  change 28460].

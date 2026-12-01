@@ -24,4 +24,3 @@
 - **Not yet:** 1: `Read::Pull`'s `size`, from `changed_files`, `additions` and `deletions` [in flight: change 532].
 
 
-- **Not yet:** 1: `Read::Pull`'s `merge_base` [in flight: change 28389].

@@ -4,30 +4,6 @@
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
-- **Not yet:** 4, and 5's *What it covers*: the categories and the
-  sign-off's coverage come from the comparison's paths, a comparison
-  that isn't whole being unknown, and a removal of `ci.toml` the
-  comparison gives at no path is told from the tips [in flight: change
-  28433].
-- **Not yet:** 5, *`ci.toml` always waits for an owner*, and 6: the
-  judgement refuses `ci.toml` where no owner has an account on the
-  repository's forge or on the playground's, and the root gives the
-  forge a live list of such forges [in flight: change 28456].
-- **Not yet:** 5, *In force wherever it is on*, and 6, *On every forge*:
-  the sign-off holds only on forges where an owner has an account the
-  root knows, judged at the start that takes kind 4, not on the
-  playground's [in flight: change 28479].
-- **Not yet:** 5.1, and 5.2's *No person owns the project*: no ask; a
-  covered change waits for an approval on the forge alone [in flight:
-  change 28459].
-- **Not yet:** 5.2 and 5.3: no check of who takes or answers an ask, no
-  sign-off in temper counted or kept, and no repair on an owner's words
-  [in flight: change 28460].
-- **Not yet:** 6: the change's row keeps no `owner_ask`, `owner_signed`
-  or `owner_words`, and its `Repair` has no `owner` [in flight: change
-  28455].
-- **Not yet:** 7, *The ask*: no story of the ask across the root, the
-  forge and jig [in flight: change 28461].
 
 - **Design departs:** 2: a home without method is not watched for moves; a
   first `.temper/ways.toml` added from outside temper is read at the next

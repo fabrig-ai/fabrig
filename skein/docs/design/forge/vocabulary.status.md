@@ -37,4 +37,3 @@
 - **Not yet:** 1.6: `Pull`'s `size` and `Size`, the forge's own counts at the pull request's head [in flight: change 532].
 
 
-- **Not yet:** 1.3, 1.6: `Compare`'s `base` and `Pull`'s `merge_base` [in flight: change 28389].

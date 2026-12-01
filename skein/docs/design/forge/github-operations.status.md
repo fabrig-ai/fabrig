@@ -19,5 +19,3 @@
 - **Not yet:** 1.1: `Read::Pull`'s `size`, from `changed_files`, `additions` and `deletions` [in flight: change 532].
 
 
-- **Not yet:** 1.5: the GitHub route of `Tree`, paged by the dialect over GitHub's whole answer, which the dialect answers `Refused`, and the fake GitHub's [in flight: change 28387].
-- **Not yet:** 1.1: `Compare`'s `base` from `merge_base_commit.sha` [in flight: change 28389].
