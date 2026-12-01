@@ -5,8 +5,11 @@
 )]
 use super::*;
 use alloc::vec::Vec;
+use jig_domain_core::{Core, documents::Text};
+use jig_domain_people as people;
+use temper_engine_domain_forge::settings;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, Queue, ReplyTo, Time, Token};
+use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 use temper_engine_domain_limits::{Limits, core_limits};
 use temper_engine_step_kit::{
     assignment::{funded_task, held_assignment},
@@ -269,18 +272,13 @@ fn approvals_fit_one_delivery_and_count_the_rows_past_it() {
         }
         assert!(document.owned_bytes() <= usize::try_from(bytes).unwrap());
     }
-    assert!(
-        document(
-            &domain.core,
-            &domain.forge,
-            &env.limits.forge,
-            env.wall,
-            1,
-            env.limits.journal.result_bytes.max(env.limits.journal.transcript_bytes)
-        )
-        .rows
-        .is_empty()
-    );
+    let mut rows = List::uncapped();
+    for wait in domain.forge.approval_waits(env.wall, &env.limits.forge) {
+        if let Some(row) = row_for(&domain, &wait, 1) {
+            rows.push(row).unwrap();
+        }
+    }
+    assert!(cut(rows.into_boxed(), 32).rows.is_empty());
 }
 
 pub(crate) fn members_fixture(members: &[(u64, Role, bool, &str, &str)]) -> Fixture {
@@ -369,12 +367,41 @@ fn approval_people_are_bounded_named_by_login_and_cut_on_a_character_boundary() 
     assert_eq!(row.can_sign.iter().map(|p| p.person).collect::<Vec<_>>(), [12, 1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(row.can_sign_more, 4);
     let domain = members_fixture(&[(1, Role::Member, true, "", "login")]);
-    assert_eq!(person(&domain.core.people, 1).name.as_ref(), b"login");
-    assert!(person(&domain.core.people, 99).name.is_empty());
+    assert_eq!(person(&fixture_members(&domain, 1), 1).name.as_ref(), b"login");
+    assert!(person(&fixture_members(&domain, 1), 99).name.is_empty());
+}
+
+fn fixture_members(domain: &Fixture, project: u32) -> Vec<Member> {
+    let mut members = Vec::new();
+    if let Some(holdings) = domain.core.people.project_members(project) {
+        for holding in holdings {
+            let identity = domain.core.people.identity(holding.person).unwrap();
+            members.push(Member {
+                party: holding.person,
+                role: holding.role,
+                kind: domain.core.people.kind(holding.person).unwrap(),
+                login: Text { bytes: identity.login.clone(), cut: false },
+                name: Text { bytes: identity.name.clone(), cut: false },
+            });
+        }
+    }
+    members
 }
 
 pub(crate) fn row_for(domain: &Fixture, wait: &forge::ApprovalWait, watcher: u64) -> Option<ApprovalRow> {
-    row(&domain.core, &domain.forge, wait, watcher)
+    let members = fixture_members(domain, wait.project);
+    let mut humans = skein_lib::Set::with_capacity(u32::try_from(members.len()).unwrap());
+    for member in &members {
+        let identity = domain.core.people.identity(member.party).unwrap();
+        if let Some((forge, user)) = forge::key_user(&identity.key)
+            && forge == wait.forge && !domain.forge.is_writer(forge, user)
+        {
+            humans.insert(member.party).unwrap();
+        }
+    }
+    let mut row = row(&domain.forge, wait, watcher, &members, &humans)?;
+    row.goal = domain.core.tasks.task_context(wait.task).and_then(|context| context.goal.map(|goal| goal.task));
+    Some(row)
 }
 
 #[test]

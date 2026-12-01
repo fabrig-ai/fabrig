@@ -378,7 +378,7 @@ fn default_sign_off_waits_on_every_forge() {
         assert!(!row.change.owns_turn);
         assert_eq!(world.merges, 0);
         let owner =
-            world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("signed-in owner");
+            jig_domain_core::test_access::core(world.root.test_engine()).people.sign_in_person(world.signed_in.expect("owner session")).expect("signed-in owner");
         world.approve_temper_dir(task);
         settle(&mut world);
         assert_landed(&world, task);

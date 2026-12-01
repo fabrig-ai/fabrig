@@ -7410,6 +7410,8 @@ dependencies = [
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",
+ "jig-domain-people",
+ "jig-domain-tasks",
  "jig-test-profile",
  "skein-codec",
  "skein-forge",

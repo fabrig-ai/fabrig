@@ -23,6 +23,8 @@ temper-engine-domain-store.workspace = true
 temper-engine-domain-translate.workspace = true
 
 [dev-dependencies]
+jig-domain-people.workspace = true
+jig-domain-tasks.workspace = true
 jig-client.workspace = true
 jig-test-profile.workspace = true
 skein-codec.workspace = true

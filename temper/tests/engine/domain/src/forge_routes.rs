@@ -5141,7 +5141,7 @@ impl World {
             .unwrap_or_else(|| panic!("no owner ask for T{change}: {:?}", self.store.change(change)));
         let Some(row) = self.store.change(change) else { panic!("change T{change}") };
         assert_eq!(row.change.last_head, Some(ask.head));
-        let project = self.root.core().tasks.task(change).expect("live change task").project;
+        let project = jig_domain_core::test_access::core(self.root.test_engine()).tasks.task(change).expect("live change task").project;
         self.owner_ask_act(
             project,
             ask.task,

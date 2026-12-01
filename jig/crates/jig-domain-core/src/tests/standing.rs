@@ -154,7 +154,7 @@ fn question(core: &mut Core, limits: &Limits) {
             project: PROJECT,
             task: STANDING,
             person: BOB,
-            word: tasks::Word {
+            word: tasks::Word { each: false,
                 number: QUESTION,
                 from: tasks::Party::Task(QUESTION_TASK),
                 kind: tasks::MessageKind::Question,
