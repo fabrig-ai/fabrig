@@ -1,6 +1,6 @@
 # work: status
 
-2026-11-30. Where the tree's code lags or departs from [work.md](work.md).
+2026-12-01. Where the tree's code lags or departs from [work.md](work.md).
 
 
 
@@ -8,6 +8,10 @@
 - **Not yet:** 1, *Work*: a landing is marked the main one by the forge's
   default branch rather than the repository's landing branch [in flight:
   change 8087].
+
+- **Not yet:** 1, *Goals*: a goal started from a chat's Draft view is,
+  once landed, listed as needing you and under way, and under neither
+  Ended nor Under way [in flight: change 29322].
 
 
 - **Not yet:** 1, *Its budget*: no constant or focused test holds a cold
