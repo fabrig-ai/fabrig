@@ -1,6 +1,13 @@
 # theme: status
 
-2026-11-27. Where the tree's code lags or departs from [theme.md](theme.md).
+2026-12-01. Where the tree's code lags or departs from [theme.md](theme.md).
+
+- **Not yet:** *Its tokens*: no `tui-run-off`; `tui-name` is not drawn
+  on an ended run's counts, nor `tui-faint` on the "└" before a run's
+  call under way [in flight: change 29263].
+- **Not yet:** *Its tokens*: no shown call, so `tui-name` on its tool,
+  `tui-faint` on its result's "└" and `tui-run-failed` on a failed
+  one's result are not drawn [in flight: change 29265].
 
 - **Not yet:** *Its regions* and *Its tokens*: no `tui-header`, and no
   `tui-mark-cyan`, `tui-mark-blue` or `tui-mark-violet` [in flight:

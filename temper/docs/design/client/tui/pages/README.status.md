@@ -1,6 +1,11 @@
 # pages: status
 
-2026-11-30. Where the tree's code lags or departs from [README.md](README.md).
+2026-12-01. Where the tree's code lags or departs from [README.md](README.md).
+
+- **Not yet:** 1, *The box*, *The quiet line* and *A narrow terminal*,
+  and 2, *`/help`'s note*: no Ctrl-t, no "every call shown" and
+  "Ctrl-t hides them" on the quiet line, and no Ctrl-t line in the note
+  [in flight: change 29264].
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
