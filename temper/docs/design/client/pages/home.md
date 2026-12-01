@@ -460,7 +460,9 @@
     Chats' place while the project has a goal or a milestone
     (`Domain::has_goals`, `milestone.md`, 1), a region named "Where things
     stand": every piece of work in flight, a line each, what needs
-    attention first, then what ended since the person last looked, as the
+    attention first, then by when the work started, newest first, so that
+    a line moves only when it gains or loses its "!" or new work starts;
+    then what ended since the person last looked, as the
     mockup `../web/home-at-a-glance/home.html` draws it. The same pieces of
     work are a line here and a card on Work: its lines are Work's In flight
     cards (`work.md`, 1, *All*), placed and ordered by Work's one function

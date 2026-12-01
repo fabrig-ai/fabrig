@@ -188,7 +188,7 @@
     in any order, with nothing changed in the store, draw the same text
     (`README.md`'s opening).
     - "In flight · N", "what needs attention first, then newest
-      activity": a card for each live
+      started": a card for each live
       milestone drawn (`milestone.md`, 1) and for each live goal in none;
       for each change on its way to landing that no listed goal or chat holds,
       and each change of no goal and no chat held or repairing, by the
@@ -257,10 +257,14 @@
       their fact in its order, held, failed, repairing, waits on you, reds,
       within a fact the oldest first where the fact has a time (a hold's
       `since`, a failed goal's `at`, the oldest need's), then as the rest;
-      then the rest by newest activity: a goal's or a chat's
-      `last_activity`, a milestone's the newest of its own and its goals',
-      a change's `ready_since`, a change no queue holds its `attending`
-      row's `since`. Home's Where things stand draws the same
+      then the rest by when the work started, newest first: by the card's
+      own task, a milestone's, a goal's, a change's or a chat's, the higher
+      number first, since the deployment numbers its tasks in the order it
+      makes them (jig's `domain/engine/README.md`, 3). No activity moves a
+      card, so a card moves only where what needs attention in it changes
+      or new work starts, and the list keeps still while it is watched
+      (`../../draft/home-at-a-glance.md`, 6; draft-11, 2026-12-01, for Work
+      as for Home). Home's Where things stand draws the same
       order (`home.md`, 1, *Where things stand*); Drafts' the newest first, a
       draft being written by its chat's `last_activity`, a landed draft by its
       `at`; a tie the lower task number first, drafts being written before
