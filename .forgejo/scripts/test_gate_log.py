@@ -1,6 +1,8 @@
 """Exercise the job-visible log, artifact contents and exit status together."""
 import os
 from pathlib import Path
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -90,13 +92,13 @@ warning: build failed, waiting for other jobs to finish...
 
 
 class GateLogTest(unittest.TestCase):
-    def replay(self, raw, code, junit=None):
+    def replay(self, raw, code, junit=None, *, failed_ids=b"gate.default\n"):
         with tempfile.TemporaryDirectory() as temp:
             work = Path(temp)
             if junit is not None:
                 (work / "junit.xml").write_bytes(junit)
-            failed_ids = work / "failed-tests.txt"
-            failed_ids.write_bytes(b"gate.default\n")
+            failed_tests = work / "failed-tests.txt"
+            failed_tests.write_bytes(failed_ids)
             child = "import sys; sys.stderr.buffer.write(sys.stdin.buffer.read()); sys.exit(int(sys.argv[1]))"
             result = subprocess.run(
                 [sys.executable, "-I", REPORTER, sys.executable, "-c", child, str(code)],
@@ -105,7 +107,7 @@ class GateLogTest(unittest.TestCase):
             )
             self.assertEqual(result.returncode, code, result.stderr)
             self.assertEqual((work / "gate-diagnostics.log").read_bytes(), raw)
-            self.assertEqual(failed_ids.read_bytes(), b"gate.default\n")
+            self.assertEqual(failed_tests.read_bytes(), failed_ids)
             if junit is not None:
                 self.assertEqual((work / "junit.xml").read_bytes(), junit)
             return result.stdout.decode(), (work / "gate-result.txt").read_text()
@@ -177,8 +179,10 @@ right: 7</failure></testcase></testsuite></testsuites>"""
         text = december_clippy_text()
         self.assertEqual(len(text), 4000)
         _, footer = self.replay(b"gate: clippy: RED, exit 101, 6 s\n", 101,
-                                compile_report(("clippy", text)))
-        self.assertEqual(footer.splitlines()[2:-1], [
+                                compile_report(("clippy", text)), failed_ids=b"gate.clippy\n")
+        self.assertEqual(footer.splitlines()[:-1], [
+            "Failed IDs:",
+            "gate.clippy",
             "FAIL  gate.clippy — exit 101",
             "      error[E0433] temper/crates/temper-engine-service-vocabulary/src/tests/tools.rs:313: "
             "cannot find module or crate `jig_domain_tasks` in this scope",
@@ -197,22 +201,91 @@ right: 7</failure></testcase></testsuite></testsuites>"""
         ])
         self.assertLess(len(footer.encode("utf-8")), 5000)
 
-    def test_repeated_diagnostics_count_before_deduplication(self):
-        text = ("error[E0308]: first\n --> src/lib.rs:3:2\n"
+    def test_closing_list_sets_order_codes_and_messages(self):
+        text = ("warning: unused\n --> d/x.rs:2:3\n"
+                "error[E0433]: no  such   module\n --> src/lib.rs:3:4\n"
                 "error: could not compile `library` (lib) due to 1 previous error\n"
-                "error[E0308]: repeat at another column\n --> src/lib.rs:3:4\n"
-                "error[E0609]: another code\n --> src/lib.rs:3:4\n"
-                "warning[E0308]: another level\n --> src/lib.rs:3:4\n"
+                "each diagnostic once, without its source:\n"
+                "error[E0433]: no such module\n --> src/lib.rs:3:4\n"
+                "warning[dead_code]: unused\n --> d/x.rs:2:3\n"
+                "diagnostics: 1 error, 1 warning\n")
+        _, footer = self.replay(b"", 101, compile_report(("build", text)))
+        self.assertEqual(footer.splitlines()[3:-1], [
+            "      error[E0433] src/lib.rs:3: no such module",
+            "      warning[dead_code] d/x.rs:2: unused",
+            "      did not compile: library (lib)",
+        ])
+
+    def test_closing_list_and_rendering_complete_each_other(self):
+        text = ("error[E0308]: bad type\n --> src/lib.rs:3:4\n"
+                "error[E0308]: bad type\n --> src/lib.rs:3:4\n"
+                "error[E0308]: another message\n --> src/lib.rs:3:5\n"
+                "each diagnostic once, without its source:\n"
+                "error[E0308]: bad type\n --> src/lib.rs:3:5\n"
+                "… 2 more\n"
+                "diagnostics: 3 errors, 0 warnings\n")
+        _, footer = self.replay(b"", 101, compile_report(("build", text)))
+        self.assertEqual(footer.splitlines()[3:-1], [
+            "      error[E0308] src/lib.rs:3: bad type",
+            "      error[E0308] src/lib.rs:3: bad type",
+            "      error[E0308] src/lib.rs:3: another message",
+        ])
+
+    def test_closing_list_matches_a_cut_message_with_or_without_ellipsis(self):
+        full = "x" * 160 + " more detail"
+        for cut in (full[:160], full[:159] + "…"):
+            with self.subTest(cut=cut):
+                text = (f"error[E0308]: {full}\n --> src/lib.rs:3:4\n"
+                        "each diagnostic once, without its source:\n"
+                        f"warning[lint_name]: {cut}\n --> src/lib.rs:3:4\n"
+                        "diagnostics: 0 errors, 1 warning\n")
+                _, footer = self.replay(b"", 101, compile_report(("build", text)))
+                self.assertEqual(footer.splitlines()[3:-1], [
+                    "      warning[lint_name] src/lib.rs:3: " + full[:119] + "…",
+                ])
+
+    def test_closing_list_example_reports_the_gap(self):
+        text = ("each diagnostic once, without its source:\n"
+                "error[E0433]: cannot find module or crate `jig_domain_tasks` in this scope\n"
+                "   --> temper/crates/temper-engine-service-vocabulary/src/tests/tools.rs:313:86\n"
+                "warning[dead_code]: unused\n"
+                "   --> d/x.rs:2:3\n"
+                "… 3 more\n"
+                "diagnostics: 4 errors, 1 warnings\n")
+        _, footer = self.replay(b"gate: clippy: RED, exit 101, 6 s\n", 101,
+                                compile_report(("clippy", text)), failed_ids=b"gate.clippy\n")
+        self.assertEqual(footer.splitlines()[:-1], [
+            "Failed IDs:",
+            "gate.clippy",
+            "FAIL  gate.clippy — exit 101",
+            "      error[E0433] temper/crates/temper-engine-service-vocabulary/src/tests/tools.rs:313: "
+            "cannot find module or crate `jig_domain_tasks` in this scope",
+            "      warning[dead_code] d/x.rs:2: unused",
+            "      3 not listed: the gate counted 4 errors, 1 warnings",
+            "      all of them: cargo clippy --keep-going --workspace --all-targets -- -D warnings",
+        ])
+
+    def test_only_exact_diagnostic_keys_are_deduplicated(self):
+        text = ("error[E0433]: unresolved\n --> tools.rs:313:2\n"
+                "error: could not compile `library` (lib) due to 1 previous error\n"
+                "error[E0433]: unresolved\n --> tools.rs:313:2\n"
+                "error[E0433]: unresolved\n --> tools.rs:313:4\n"
+                "error[E0433]: another message\n --> tools.rs:313:4\n"
+                "error[E0609]: another message\n --> tools.rs:313:4\n"
+                "warning[E0433]: another message\n --> tools.rs:313:4\n"
                 "error: could not compile `library` (lib test) due to 2 previous errors\n"
                 "error: could not compile `library` (lib) due to 1 previous error\n"
                 "error: could not compile `other` due to 1 previous error\n"
-                "diagnostics: 3 errors, 1 warning\n")
+                "diagnostics: 5 errors, 1 warning\n")
         _, footer = self.replay(b"", 101, compile_report(("build", text)))
         self.assertEqual(footer.splitlines()[3:-1], [
-            "      error[E0308] src/lib.rs:3: first",
-            "      error[E0609] src/lib.rs:3: another code",
-            "      warning[E0308] src/lib.rs:3: another level",
+            "      error[E0433] tools.rs:313: unresolved",
+            "      error[E0433] tools.rs:313: unresolved",
+            "      error[E0433] tools.rs:313: another message",
+            "      error[E0609] tools.rs:313: another message",
+            "      warning[E0433] tools.rs:313: another message",
             "      did not compile: library (lib), library (lib test), other",
+            "      1 not listed: the gate counted 5 errors, 1 warnings",
         ])
 
     def test_only_the_first_location_within_three_lines_belongs_to_a_header(self):
@@ -222,6 +295,30 @@ right: 7</failure></testcase></testsuite></testsuites>"""
                 "   --> two words.rs:5:6\n   --> ignored.rs:7:8\n")
         _, footer = self.replay(b"", 101, compile_report(("build", text.replace("\n", "\r\n"))))
         self.assertEqual(footer.splitlines()[3:-1], ["      warning two words.rs:5: third line"])
+
+    def test_closing_list_gap_includes_reporters_line_limit(self):
+        text = ("each diagnostic once, without its source:\n" + located_errors(45) +
+                "… 5 more\ndiagnostics: 50 errors, 0 warnings\n")
+        _, footer = self.replay(b"", 101, compile_report(("build", text)))
+        self.assertEqual(footer.splitlines()[3:-1], [
+            *[f"      error[E0308] src/lib.rs:{number}: cannot compile" for number in range(1, 41)],
+            "      10 not listed: the gate counted 50 errors, 0 warnings",
+        ])
+
+    def test_counted_gap_includes_reporters_byte_limit(self):
+        path = "src/" + "component/" * 10 + "lib.rs"
+        text = located_errors(15, path, "界" * 120) + "diagnostics: 17 errors, 0 warnings\n"
+        _, footer = self.replay(b"", 101, compile_report(("build", text)))
+        lines = footer.splitlines()
+        diagnostics = [line for line in lines if line.startswith("      error[E0308]")]
+        kept = len(diagnostics)
+        self.assertGreater(kept, 0)
+        self.assertLess(kept, 15)
+        self.assertLess(len(footer.encode("utf-8")), 5000)
+        self.assertEqual(lines[3:-1], [
+            *diagnostics,
+            f"      {17 - kept} not listed: the gate counted 17 errors, 0 warnings",
+        ])
 
     def test_diagnostic_line_limit_is_shared_across_cases(self):
         _, footer = self.replay(b"", 101, compile_report(
@@ -262,11 +359,10 @@ right: 7</failure></testcase></testsuite></testsuites>"""
     def test_incomplete_count_only_reports_missing_diagnostics(self):
         for count_line, expected in (
                 ("diagnostics: 9 errors, 1 warning", [
-                    "      6 not listed: the report keeps only the end of a case's text; "
-                    "the gate counted 9 errors, 1 warnings"]),
-                ("diagnostics: 1 error, 2 warnings", [
-                    "      2 not listed: the report keeps only the end of a case's text; "
-                    "the gate counted 1 errors, 2 warnings"]),
+                    "      6 not listed: the gate counted 9 errors, 1 warnings"]),
+                ("diagnostics: 1 error, 4 warnings", [
+                    "      1 not listed: the gate counted 1 errors, 4 warnings"]),
+                ("diagnostics: 1 error, 2 warnings", []),
                 ("diagnostics: 4 errors, 0 warnings", []),
                 ("", [])):
             with self.subTest(count_line=count_line):
@@ -276,11 +372,21 @@ right: 7</failure></testcase></testsuite></testsuites>"""
 
     def test_wasm_clippy_names_the_package_list_command(self):
         _, footer = self.replay(b"", 101, compile_report(("clippy-wasm32", located_errors(1)), tag="error"))
-        self.assertEqual(footer.splitlines()[2:-1], [
+        lines = footer.splitlines()[2:-1]
+        if shutil.which("sed"):
+            command = lines[-1].split("$(", 1)[1].removesuffix(") -- -D warnings")
+            args = shlex.split(command)
+            with tempfile.TemporaryDirectory() as temp:
+                packages = Path(temp) / "wasm32.txt"
+                packages.write_text("# whole comment\n\n  indented\nother # inline\n", encoding="utf-8")
+                result = subprocess.run(["sed", *args[1:-1], packages], capture_output=True, text=True, check=True)
+            self.assertEqual(result.stdout, "-p indented\n-p other\n")
+        self.assertEqual(lines, [
             "ERROR  gate.clippy-wasm32 — exit 101",
             "      error[E0308] src/lib.rs:1: cannot compile",
             "      all of them: cargo clippy --keep-going --target wasm32-unknown-unknown "
-            "$(sed -n 's/^[a-z]/-p &/p' .config/gate/wasm32.txt) -- -D warnings",
+            r"$(sed -e 's/#.*//' -e 's/^[[:space:]]*\([^[:space:]][^[:space:]]*\).*/-p \1/p'"
+            " -n .config/gate/wasm32.txt) -- -D warnings",
         ])
 
     def test_no_diagnostics_keep_the_excerpt(self):
@@ -294,6 +400,18 @@ right: 7</failure></testcase></testsuite></testsuites>"""
         for malformed in ("error[E0609 broken", "warning[broken", "warning: bad\n --> bad.rs:6:?"):
             with self.subTest(malformed=malformed):
                 text = located_errors(2) + malformed + "\n"
+                _, footer = self.replay(b"", 17, compile_report(("clippy", text), message="exit 17"))
+                self.assertEqual(footer.splitlines()[2:-1], [
+                    "FAIL  gate.clippy — exit 17",
+                    "      error[E0308]: cannot compile --> src/lib.rs:1:2 "
+                    "error[E0308]: cannot compile --> src/lib.rs:2:2",
+                ])
+
+    def test_malformed_closing_list_keeps_the_excerpt_and_exit(self):
+        for malformed in ("error[E0609]: no location", "error[E0609 broken\n --> src/lib.rs:3:2"):
+            with self.subTest(malformed=malformed):
+                text = (located_errors(2) + "each diagnostic once, without its source:\n"
+                        + malformed + "\ndiagnostics: 3 errors, 0 warnings\n")
                 _, footer = self.replay(b"", 17, compile_report(("clippy", text), message="exit 17"))
                 self.assertEqual(footer.splitlines()[2:-1], [
                     "FAIL  gate.clippy — exit 17",
