@@ -162,7 +162,7 @@ impl FindingHolding {
                     self.raised = false;
                 }
                 HoldingState::Deferred { .. } if self.heard.is_none() => {
-                    self.heard = Some(FindingHeard { attempt, at })
+                    self.heard = Some(FindingHeard { attempt, at });
                 }
                 HoldingState::Heard { .. } | HoldingState::Deferred { .. } | HoldingState::Settled => return false,
             },
