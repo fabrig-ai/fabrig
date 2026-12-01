@@ -747,7 +747,7 @@ fn claim_rechecks_kept_optional_writes_before_taking_slots() {
     let write = workspace_write(&checked, WORKSPACE_WRITE);
     let out = offer_optional(&mut engine, &env, &write, &slot);
     let (request, attempt) = claim_choice(&out, &[true]);
-    resources::role(&mut engine.core, &env.limits, 1, checked, connector::ResourceRole::Context);
+    crate::effects::resources::role(&mut engine.core, &env.limits, 1, checked, connector::ResourceRole::Context);
     let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
     drop(finish_decision(&mut engine.core, &env));
     assert_eq!(parts_asks(&out).as_slice(), [(SERVING, &parts::Ask::Drop { task: TASK, part: FIRST_WORKSPACE })]);

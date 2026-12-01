@@ -3191,7 +3191,7 @@ fn a_watch_whose_task_has_an_oversized_whole_value_is_refused_unknown() {
     assert_eq!(out.len(), 1);
     assert_watch_refusal(&out[0], WatchRefusal::Unknown);
     assert_eq!(core.flights.watch_flights(), 0);
-    assert!(core.view_names.is_empty());
+    assert!(core.watches.subjects().is_empty());
     assert_eq!(core.views.watchers(), 0);
 }
 
@@ -3297,7 +3297,7 @@ fn one_task_change_marks_trees_queries_and_named_chips_once() {
         };
         assert!(watchers.insert(*watcher).unwrap());
         let binding = core.flights.named_watch(*watcher).unwrap();
-        let subject = &core.view_names.get(binding.subject).unwrap().subject;
+        let subject = core.watches.subject(binding.subject).unwrap();
         assert_eq!(document.as_ref(), &make(&core, &limits, 1, subject, &window(), Wall::EPOCH).unwrap());
     }
     assert!(finish_watch_outputs(&mut core, &limits).is_empty());
@@ -3427,7 +3427,7 @@ fn watches_share_subject_tokens_and_expired_signins_end_only_their_own_watch() {
     assert_eq!((watcher, why), (Token::new(30), views::End::SignedOut));
     assert_eq!(core.flights.watch_flight_id(watcher), None);
     assert!(core.flights.watch_flight_id(Token::new(31)).is_some());
-    assert_eq!(core.view_names.len(), 1);
+    assert_eq!(core.watches.subjects().len(), 1);
     drop(step(
         &mut core,
         &env,
@@ -4797,7 +4797,7 @@ fn projection_readiness_shares_generation_restore_and_pending_connector_rules() 
     finish_watch_outputs(&mut core, &limits);
     assert!(!core.finish_owed());
     let commit = core.counters.deployment().commits;
-    let state = core.projections.get_mut(&1).unwrap();
+    let state = core.effects.projection_mut(1).unwrap();
     state.milestones = Box::new([ProjectionMilestone {
         identity: MilestoneId::Lifecycle { task: 1, position: 1 },
         phase: Some(tasks::Phase::Waiting),
@@ -4834,9 +4834,9 @@ fn projection_readiness_shares_generation_restore_and_pending_connector_rules() 
     assert!(core.tasks.task(1).unwrap().tracked.is_none());
     assert!(core.finish_owed());
     finish_watch_outputs(&mut core, &limits);
-    assert_eq!(core.projections.get(&1).unwrap().pending.as_ref(), &[1]);
+    assert_eq!(core.effects.projections().get(&1).unwrap().pending.as_ref(), &[1]);
     assert!(!core.finish_owed(), "an untracked goal waits on its closing connectors first");
-    core.projections.get_mut(&1).unwrap().changed = true;
+    core.effects.projection_mut(1).unwrap().changed = true;
     assert!(!core.finish_owed(), "pending connectors take precedence over changed");
 }
 

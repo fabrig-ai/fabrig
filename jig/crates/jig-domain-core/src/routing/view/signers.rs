@@ -9,31 +9,22 @@ pub(crate) fn replace(core: &mut Core, connector: u16, project: u32, persons: Bo
     if !core.open_project(project) || !core.config.connectors().contains(&connector) {
         return;
     }
-    let key = (connector, project);
     let limit = usize_of(holdings);
     let persons = if persons.len() > limit {
         Box::from(persons.get(..limit).expect("bounded prefix of the notice"))
     } else {
         persons
     };
-    if persons.is_empty() {
-        if core.document_signers.remove(&key).is_none() {
-            return;
-        }
-    } else {
-        if core.document_signers.get(&key) == Some(&persons) {
-            return;
-        }
-        let _previous = core.document_signers.insert(key, persons).expect("one set per known connector and project");
+    if core.watches.replace_signers(connector, project, persons) {
+        touch(core, Change::Set { connector, project });
     }
-    touch(core, Change::Set { connector, project });
 }
 
 pub(super) fn document(core: &Core, connector: u16, rosters: &[Roster]) -> Box<[Signer]> {
     let mut signers = List::uncapped();
     for roster in rosters {
         let project = roster.scope;
-        let Some(persons) = core.document_signers.get(&(connector, project)) else { continue };
+        let Some(persons) = core.watches.signers().get(&(connector, project)) else { continue };
         for &person in persons {
             if let Some(identity) = core.people.identity(person) {
                 signers
@@ -46,7 +37,7 @@ pub(super) fn document(core: &Core, connector: u16, rosters: &[Roster]) -> Box<[
 }
 
 pub(super) fn identity_changed(core: &mut Core, person: u64) {
-    if !core.document_signers.is_empty() {
+    if !core.watches.signers().is_empty() {
         touch(core, Change::Identity { person });
     }
 }
@@ -65,7 +56,7 @@ enum Change {
 }
 
 fn touch(core: &mut Core, change: Change) {
-    if core.view_names.is_empty() {
+    if core.watches.subjects().is_empty() {
         return;
     }
     for (id, _) in core.flights.iter() {
@@ -80,7 +71,7 @@ fn touch(core: &mut Core, change: Change) {
         };
         if touched {
             // Own-scope watchers can share a subject but have different rosters.
-            let _new = core.changed_watches.insert(watcher).expect("bounded watch marks");
+            core.watches.mark_watch(watcher);
         }
     }
 }
@@ -94,7 +85,7 @@ fn covers(core: &Core, scope: ApplicationScope, party: u64, project: u32) -> boo
 }
 
 fn counted(core: &Core, connector: u16, scope: ApplicationScope, party: u64, person: u64) -> bool {
-    for (&(_, project), persons) in core.document_signers.range((connector, 0)..=(connector, u32::MAX)) {
+    for (&(_, project), persons) in core.watches.signers().range((connector, 0)..=(connector, u32::MAX)) {
         if covers(core, scope, party, project) && persons.contains(&person) {
             return true;
         }

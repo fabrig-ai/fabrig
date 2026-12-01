@@ -178,7 +178,7 @@ pub(crate) fn close(
     }
     let ancestor_number = core.tasks.root(task).unwrap_or(task);
     for &connector in core.config.effect_recipients() {
-        core.closing_connectors.insert((task, connector), ()).expect("bounded closing connectors");
+        core.effects.begin_close(task, connector);
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Effects(contract::effects::Ask::Close {

@@ -208,7 +208,7 @@ fn notices_refresh_only_the_named_connectors_covering_watches() {
         world.acknowledge(connector, watcher, initial.watcher);
     }
     assert!(world.notice(DECLARER, UNKNOWN_PROJECT, &[member]).is_empty());
-    assert!(!world.engine.core.document_signers.contains_key(&(DECLARER.0, UNKNOWN_PROJECT)));
+    assert!(!world.engine.core.watches.signers().contains_key(&(DECLARER.0, UNKNOWN_PROJECT)));
 
     let counted = signer(PROJECT, member, &identity.login, &identity.name);
     let second = signer(PROJECT, owner, b"owner", b"Owner");

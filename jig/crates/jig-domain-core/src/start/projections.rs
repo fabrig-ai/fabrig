@@ -98,15 +98,18 @@ pub(crate) fn start_restore(core: &mut Core, limits: &Limits, mut row: Projectio
     };
     let key = row.key();
     let Some(goal) = fit_row(core, limits, &row) else { return false };
-    let assemblies =
-        core.lifecycle.script_mut().projections.get_or_insert(Map::with_capacity(core.projections.capacity()));
+    let assemblies = core
+        .lifecycle
+        .script_mut()
+        .projections
+        .get_or_insert(Map::with_capacity(core.effects.projections().capacity()));
     if !assemblies.contains_key(&goal) {
         let held = assemblies.len();
         if !core.start_room(
             LiveSet::Projections,
             Key::Core(CoreKey::Projection(key)),
             held,
-            core.projections.capacity(),
+            core.effects.projections().capacity(),
         ) {
             return false;
         }
@@ -177,12 +180,12 @@ pub(crate) fn start_restore(core: &mut Core, limits: &Limits, mut row: Projectio
 
 impl Core {
     pub(crate) fn start_projections_repair(&mut self, out: &mut skein_lib::Queue<Output>) {
-        let mut goals = List::with_capacity(self.projections.len());
-        for (goal, _) in &self.projections {
+        let mut goals = List::with_capacity(self.effects.projections().len());
+        for (goal, _) in self.effects.projections() {
             goals.push(*goal).expect("bounded projection repair");
         }
         for goal in &goals {
-            let state = self.projections.get(goal).expect("assembled projection");
+            let state = self.effects.projections().get(goal).expect("assembled projection");
             let mut plan = List::with_capacity(u32::try_from(state.plan.len()).expect("bounded plan"));
             let mut repaired = false;
             for row in &state.plan {
@@ -199,7 +202,7 @@ impl Core {
                     continue;
                 }
                 repaired = true;
-                match self.projections.get(&row.number) {
+                match self.effects.projections().get(&row.number) {
                     Some(own) => {
                         let mut row = row.clone();
                         row.phase.clone_from(&own.goal.phase);
@@ -219,7 +222,7 @@ impl Core {
                 }
             }
             if repaired {
-                let state = self.projections.get_mut(goal).expect("assembled projection");
+                let state = self.effects.projection_mut(*goal).expect("assembled projection");
                 state.plan = plan.into_boxed();
                 state.changed = true;
                 out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(header(
@@ -345,7 +348,7 @@ impl Core {
                     &projection,
                 )))))));
             }
-            self.projections.insert(goal, Box::new(projection)).expect("bounded assembled projections");
+            self.effects.keep_projection(goal, projection);
         }
     }
 }

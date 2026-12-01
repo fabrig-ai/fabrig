@@ -418,7 +418,7 @@ fn a_refresh_marks_the_accounts_documents_only_when_facts_change() {
                 CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
             ));
             drop(finish_watch_outputs(&mut core, &env.limits));
-            assert!(core.changed_views.is_empty());
+            assert!(core.watches.subject_marks().is_empty());
             env.wall = Wall::from_nanos(2);
             let out = step(
                 &mut core,
@@ -429,7 +429,7 @@ fn a_refresh_marks_the_accounts_documents_only_when_facts_change() {
                 })),
             );
             let subject = core.flights.named_watch(WATCHER).expect("accounts watch").subject;
-            assert_eq!(core.changed_views.contains(&subject), changes, "{holder:?}");
+            assert_eq!(core.watches.subject_marks().contains(&subject), changes, "{holder:?}");
             let mut saved = None;
             for request in &out {
                 if let Output::Port(Request::Write(Write::Save(Record::Accounts(accounts::Stored::Facts {

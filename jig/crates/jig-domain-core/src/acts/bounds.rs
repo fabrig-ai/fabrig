@@ -80,7 +80,7 @@ fn creating_executors(
     let role = core.authority.role(project, held.number()).expect("creating role");
     let mut charters = List::with_capacity(limits.documents.lines);
     let mut procedures = List::with_capacity(limits.documents.lines);
-    if core.projections.len() < limits.tasks.tasks {
+    if core.effects.projections().len() < limits.tasks.tasks {
         let creator = Creator { project, person: party, role: held };
         let mut sample = None;
         for number in core.current.offered_charters() {

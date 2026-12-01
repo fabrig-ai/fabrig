@@ -1167,8 +1167,7 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
         },
         &mut out,
     );
-    let subject =
-        core.view_names.insert(WatchedSubject { subject: Subject::Task { task: TASK }, watchers: 1 }).unwrap();
+    let subject = core.watches.bind_subject(Subject::Task { task: TASK }).unwrap();
     core.flights.fly(flight::Flight::Watch {
         watcher: Token::new(99),
         binding: WatchBinding {
@@ -1191,7 +1190,7 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
             report: fleet::Report::Count { kind: CountKind::TextArrived, elapsed: Duration::ZERO, count: 1 },
         }),
     );
-    assert!(core.changed_views.is_empty());
+    assert!(core.watches.subject_marks().is_empty());
 }
 
 const OWNER: u64 = 1;

@@ -1202,11 +1202,7 @@ fn a_wall_due_effect_answer_is_held_under_both_admissions() {
         let reply = to.into_token();
         let part = crate::CallPart::Effect { connector: CONNECTOR.0, entry: ENTRY, deadline, outcome: None };
         engine.core.calls.seed_decision(key, part.clone());
-        engine
-            .core
-            .effect_replies
-            .insert(ENTRY, crate::effects::Waiting::fixture(ReplyTo::new(reply), key, deadline))
-            .unwrap();
+        engine.core.effects.wait_for_reply(ENTRY, ReplyTo::new(reply), key, deadline);
         tests::settle_fleet(&mut engine.core.fleet, &env.with(env.limits.fleet));
         let mut staging = Queue::uncapped();
         engine::finish(&mut engine, &env, &mut staging);

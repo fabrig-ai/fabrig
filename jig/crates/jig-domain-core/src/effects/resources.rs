@@ -164,16 +164,16 @@ fn role_problem(core: &Core, creator: tasks::Party, batch: &[tasks::New]) -> Opt
                 tasks::Holding::Write { resource, .. } => resource,
                 tasks::Holding::Slot { pool, .. } => pool,
             };
-            let role = core.resource_roles.get(&Key { project: member.project, name: name.clone() });
+            let role = core.effects.resource_roles().get(&Key { project: member.project, name: name.clone() });
             if role == Some(&connector::ResourceRole::Unavailable) {
                 return Some(tasks::Problem::new(Some(member.number), tasks::Refusal::ResourceUnavailable));
             }
-            if role.is_none() && core.resource_roles_full {
+            if role.is_none() && core.effects.resource_roles_full() {
                 let capacity = tasks::Capacity::batch(
                     creator,
                     batch,
                     Some(member.number),
-                    tasks::CapacityCause::ResourceReports { limit: core.resource_roles.capacity() },
+                    tasks::CapacityCause::ResourceReports { limit: core.effects.resource_roles().capacity() },
                 );
                 return Some(tasks::Problem::capacity(
                     Some(member.number),
@@ -283,14 +283,7 @@ pub(crate) fn role(core: &mut Core, limits: &Limits, project: u32, name: tasks::
     if !tasks::valid_name(&limits.tasks, &name) {
         return;
     }
-    let key = Key { project, name };
-    if role == connector::ResourceRole::Owned && !core.resource_roles_full {
-        core.resource_roles.remove(&key);
-        return;
-    }
-    if core.resource_roles.insert(key, role).is_err() {
-        core.resource_roles_full = true;
-    }
+    core.effects.report_resource_role(Key { project, name }, role);
 }
 
 fn access(
@@ -301,7 +294,7 @@ fn access(
     described: authority::EffectAccess,
 ) -> authority::EffectAccess {
     let key = Key { project, name: tasks::Name { connector, path: name.segments.clone() } };
-    match core.resource_roles.get(&key) {
+    match core.effects.resource_roles().get(&key) {
         Some(connector::ResourceRole::Participant) => match described {
             authority::EffectAccess::Owned | authority::EffectAccess::Participant => {
                 authority::EffectAccess::Participant
@@ -315,7 +308,7 @@ fn access(
             | authority::EffectAccess::Context => authority::EffectAccess::Context,
         },
         Some(connector::ResourceRole::Unavailable) => authority::EffectAccess::Unavailable,
-        None if core.resource_roles_full => authority::EffectAccess::Unavailable,
+        None if core.effects.resource_roles_full() => authority::EffectAccess::Unavailable,
         Some(connector::ResourceRole::Owned) | None => described,
     }
 }
@@ -395,6 +388,6 @@ impl Core {
             tasks::Event::ResourceAccess { project, name, access: task_access(role) },
             &mut out,
         );
-        out.is_empty() && !self.resource_roles_full
+        out.is_empty() && !self.effects.resource_roles_full()
     }
 }

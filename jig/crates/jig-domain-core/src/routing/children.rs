@@ -363,7 +363,7 @@ pub(crate) fn tag_fleet(
                 Output::Host(HostWork::Assign { channel, run, attempt })
             }
             fleet::Request::Inbound { channel, run, attempt, message } => {
-                let (deliver, brings_news) = match core.relaying.remove(&run.raw()) {
+                let (deliver, brings_news) = match core.effects.take_relay(run.raw()) {
                     Some(relay) => {
                         assert!(message.number == relay.message, "relay name identifies word");
                         let deliver = match core.runs.proof(run.raw()) {
@@ -413,7 +413,7 @@ pub(crate) fn tag_fleet(
                 Output::Host(HostWork::Send { channel, down: LinkDown::Asked { run, attempt, number, answer } })
             }
             fleet::Request::Undelivered { run, .. } => {
-                let _pending = core.relaying.remove(&run.raw());
+                let _pending = core.effects.take_relay(run.raw());
                 continue;
             }
             fleet::Request::Unauthorized { run, attempt, account, generation } => {
@@ -822,7 +822,7 @@ pub(crate) fn route_account(
     }
     if !facts_changed && let Some(account) = core.accounts.window_rates_changed() {
         let holder = core.accounts.account(account).expect("a rate belongs to a held account").holder();
-        core.touch_account_rate(holder);
+        core.watches.touch_account_rate(holder);
     }
     tag_account(core, env, work, out)
 }

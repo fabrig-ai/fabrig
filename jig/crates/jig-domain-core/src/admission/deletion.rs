@@ -84,7 +84,7 @@ pub(crate) fn begin(
 fn hide(core: &mut Core, project: u32) {
     core.projects.hide(project);
     for &connector in core.config.connectors() {
-        drop(core.document_signers.remove(&(connector, project)));
+        core.watches.remove_signers(connector, project);
     }
 }
 

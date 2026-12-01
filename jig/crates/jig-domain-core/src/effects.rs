@@ -34,6 +34,164 @@ use jig_domain_contract as contract;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Id, List, Map, Queue, ReplyTo, Token, Wall};
 
+/// Pending connector effects and resources (jig/docs/design/domain/engine/state.md, 2).
+#[derive(Hash, Debug)]
+pub(crate) struct Effects {
+    adoptions: Map<resources::Key, resources::Adoption>,
+    resource_roles: Map<resources::Key, connector::ResourceRole>,
+    resource_roles_full: bool,
+    /// Live reply rights waiting for a committed effect or its answer deadline.
+    effect_replies: Map<u64, Waiting>,
+    /// Connectors whose outboxes must finish before a task closes.
+    closing_connectors: Map<(u64, u16), ()>,
+    projections: Map<u64, Box<crate::Projection>>,
+    charter_holders: charter_holders::Holders,
+    /// At most one committed word per run awaiting host delivery.
+    relaying: Map<u64, crate::PendingRelay>,
+}
+
+impl Effects {
+    pub(crate) fn new(limits: &Limits) -> Self {
+        Self {
+            adoptions: Map::uncapped(),
+            resource_roles: Map::with_capacity(limits.tasks.resource_reports),
+            resource_roles_full: false,
+            effect_replies: Map::with_capacity(limits.call_records),
+            closing_connectors: Map::with_capacity(
+                limits.tasks.tasks.checked_mul(limits.connectors).expect("bounded closing connectors"),
+            ),
+            projections: Map::with_capacity(limits.tasks.tasks),
+            charter_holders: charter_holders::Holders::new(),
+            relaying: Map::with_capacity(limits.tasks.tasks),
+        }
+    }
+
+    pub(crate) fn adoptions(&self) -> &Map<resources::Key, resources::Adoption> {
+        &self.adoptions
+    }
+
+    fn adopt(&mut self, project: u32, name: tasks::Name, role: connector::AdoptionRole, home: bool) {
+        self.adoptions
+            .insert(resources::Key { project, name }, resources::Adoption { role, home })
+            .expect("adoptions are bounded at the connector entrance");
+    }
+
+    pub(crate) fn resource_roles(&self) -> &Map<resources::Key, connector::ResourceRole> {
+        &self.resource_roles
+    }
+
+    pub(crate) fn resource_roles_full(&self) -> bool {
+        self.resource_roles_full
+    }
+
+    /// At capacity, unknown names fail closed. Keep cached narrowings.
+    pub(crate) fn report_resource_role(&mut self, key: resources::Key, role: connector::ResourceRole) {
+        if role == connector::ResourceRole::Owned && !self.resource_roles_full {
+            let _previous = self.resource_roles.remove(&key);
+            return;
+        }
+        if self.resource_roles.insert(key, role).is_err() {
+            self.resource_roles_full = true;
+        }
+    }
+
+    pub(crate) const fn closing_connectors(&self) -> &Map<(u64, u16), ()> {
+        &self.closing_connectors
+    }
+
+    pub(crate) fn begin_close(&mut self, task: u64, connector: u16) {
+        self.closing_connectors.insert((task, connector), ()).expect("bounded closing connectors");
+    }
+
+    fn connector_closed(&mut self, task: u64, connector: u16) -> bool {
+        self.closing_connectors.remove(&(task, connector)).is_some()
+    }
+
+    fn awaiting_close(&self, task: u64) -> bool {
+        self.closing_connectors.range((task, 0)..=(task, u16::MAX)).next().is_some()
+    }
+
+    pub(crate) fn projections(&self) -> &Map<u64, Box<crate::Projection>> {
+        &self.projections
+    }
+
+    pub(crate) fn projection_mut(&mut self, goal: u64) -> Option<&mut crate::Projection> {
+        Some(self.projections.get_mut(&goal)?.as_mut())
+    }
+
+    pub(crate) fn keep_projection(&mut self, goal: u64, projection: crate::Projection) {
+        self.projections.insert(goal, Box::new(projection)).expect("admitted projection room");
+    }
+
+    pub(crate) fn take_projection(&mut self, goal: u64) -> Option<Box<crate::Projection>> {
+        self.projections.remove(&goal)
+    }
+
+    pub(crate) fn charter_holders(&self) -> &charter_holders::Holders {
+        &self.charter_holders
+    }
+
+    pub(crate) fn charter_holders_mut(&mut self) -> &mut charter_holders::Holders {
+        &mut self.charter_holders
+    }
+
+    pub(crate) fn relay_pending(&self, task: u64) -> bool {
+        self.relaying.contains_key(&task)
+    }
+
+    pub(crate) fn remember_relay(&mut self, task: u64, relay: crate::PendingRelay) {
+        assert!(self.relaying.insert(task, relay).expect("relay per live task").is_none(), "one relay per run");
+    }
+
+    pub(crate) fn take_relay(&mut self, task: u64) -> Option<crate::PendingRelay> {
+        self.relaying.remove(&task)
+    }
+
+    pub(crate) fn relays_idle(&self) -> bool {
+        self.relaying.is_empty()
+    }
+
+    pub(crate) fn wait_for_reply(&mut self, entry: u64, to: ReplyTo, key: CallKey, deadline: Wall) {
+        assert!(
+            self.effect_replies.insert(entry, Waiting { to, key, deadline }).is_ok(),
+            "one effect reply per admitted call"
+        );
+    }
+
+    fn take_reply(&mut self, entry: u64) -> Option<Waiting> {
+        self.effect_replies.remove(&entry)
+    }
+
+    pub(crate) fn discard_reply(&mut self, entry: u64) {
+        let _waiting = self.take_reply(entry);
+    }
+
+    fn reply_key(&self, entry: u64) -> Option<CallKey> {
+        Some(self.effect_replies.get(&entry)?.key)
+    }
+
+    fn next_deadline(&self) -> Option<Wall> {
+        let mut earliest = None;
+        for (_, waiting) in &self.effect_replies {
+            earliest = Some(match earliest {
+                Some(previous) if previous < waiting.deadline => previous,
+                Some(_) | None => waiting.deadline,
+            });
+        }
+        earliest
+    }
+
+    fn due_replies(&self, wall: Wall, bound: u32) -> List<u64> {
+        let mut due = List::with_capacity(bound);
+        for (&entry, waiting) in &self.effect_replies {
+            if waiting.deadline <= wall {
+                due.push(entry).expect("bounded replies");
+            }
+        }
+        due
+    }
+}
+
 enum Making {
     Projection { goal: u64, entry: Option<u64> },
     Call { to: ReplyTo, key: CallKey, deadline: Wall },
@@ -99,17 +257,10 @@ impl Flight {
 }
 
 #[derive(Hash, Debug)]
-pub(crate) struct Waiting {
+struct Waiting {
     to: ReplyTo,
     key: CallKey,
     deadline: Wall,
-}
-
-#[cfg(test)]
-impl Waiting {
-    pub(crate) fn fixture(to: ReplyTo, key: CallKey, deadline: Wall) -> Self {
-        Self { to, key, deadline }
-    }
 }
 
 fn save(core: &Core, out: &mut Queue<Output>, key: CallKey, part: CallPart) {
@@ -149,7 +300,7 @@ fn effect_project(
 }
 
 fn task_project(core: &Core, task: u64) -> Option<u32> {
-    project_of(&core.tasks, &core.projections, task)
+    project_of(&core.tasks, core.effects.projections(), task)
 }
 
 fn project_of(tasks: &tasks::Domain, projections: &Map<u64, Box<crate::Projection>>, task: u64) -> Option<u32> {
@@ -246,10 +397,7 @@ pub(crate) fn start(
                 }) if env.wall < *due => {
                     let entry = *entry;
                     let due = *due;
-                    assert!(
-                        core.effect_replies.insert(entry, Waiting { to, key, deadline: due }).is_ok(),
-                        "effect reply room retained"
-                    );
+                    core.effects.wait_for_reply(entry, to, key, due);
                     drop_staged(core, &mut out, number, owner, key.task);
                     return out;
                 }
@@ -531,9 +679,7 @@ pub(crate) fn adopted(
     home: bool,
 ) {
     if core.config.connectors().contains(&name.connector) && tasks::valid_name(&limits.tasks, &name) {
-        core.adoptions
-            .insert(resources::Key { project, name }, resources::Adoption { role, home })
-            .expect("adoptions are bounded at the connector entrance");
+        core.effects.adopt(project, name, role, home);
         core.touch_project_objects(project);
     }
 }
@@ -546,7 +692,7 @@ fn describe_busy(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out
             out,
             flight.connector,
             owner,
-            effect_roster(core, effect_project(&core.tasks, &core.projections, &flight.origin)),
+            effect_roster(core, effect_project(&core.tasks, core.effects.projections(), &flight.origin)),
             connector::EffectRefusal::Capacity,
         );
         if !origin_current(core, flight.connector, &flight.origin) {
@@ -579,7 +725,7 @@ fn describe_refused(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
             out,
             flight.connector,
             owner,
-            effect_roster(core, effect_project(&core.tasks, &core.projections, &flight.origin)),
+            effect_roster(core, effect_project(&core.tasks, core.effects.projections(), &flight.origin)),
             connector::EffectRefusal::Description,
         );
         if !origin_current(core, flight.connector, &flight.origin) {
@@ -604,13 +750,9 @@ fn describe_refused(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
 }
 
 fn closed(core: &mut Core, limits: &Limits, work: &mut Queue<Work>, task: u64, connector: u16) {
-    if core.closing_connectors.remove(&(task, connector)).is_some() {
+    if core.effects.connector_closed(task, connector) {
         core.touch_task_number(limits, task);
-        let mut remaining = false;
-        for ((number, _), ()) in &core.closing_connectors {
-            remaining |= *number == task;
-        }
-        if !remaining {
+        if !core.effects.awaiting_close(task) {
             work.push(Work::Tasks(tasks::Event::EffectsSettled { task }));
         }
     }
@@ -643,7 +785,7 @@ fn described(
         | EffectOrigin::Procedure { .. }
         | EffectOrigin::Accept { .. } => false,
     };
-    let project = effect_project(&core.tasks, &core.projections, &judging.request.origin).unwrap_or(0);
+    let project = effect_project(&core.tasks, core.effects.projections(), &judging.request.origin).unwrap_or(0);
     if !proposed
         && let Some(judges) = authority::needed_judges(&core.authority, project, &judging.description.effect)
         && judges.len() <= env.limits.authority.facts
@@ -694,7 +836,7 @@ fn complete(
     judging: Judging,
 ) {
     let Judging { request: flight, description, given, .. } = judging;
-    let project = effect_project(&core.tasks, &core.projections, &flight.origin);
+    let project = effect_project(&core.tasks, core.effects.projections(), &flight.origin);
     if !origin_current(core, flight.connector, &flight.origin) {
         discard_origin(core, &flight.origin);
         drop_with(out, flight.connector, owner, effect_roster(core, project), connector::EffectRefusal::Obsolete);
@@ -970,8 +1112,8 @@ fn origin_current(core: &Core, connector: u16, origin: &EffectOrigin) -> bool {
         EffectOrigin::Projection { goal, entry } => {
             core.config.connectors().contains(&connector)
                 && match core.tasks.task(*goal) {
-                    Some(row) => row.tracked.is_some() || core.projections.contains_key(goal),
-                    None => core.projections.contains_key(goal),
+                    Some(row) => row.tracked.is_some() || core.effects.projections().contains_key(goal),
+                    None => core.effects.projections().contains_key(goal),
                 }
                 && match entry {
                     Some(number) => *number != 0 && *number <= core.counters.deployment().connector_rows,
@@ -1066,10 +1208,7 @@ fn complete_accept(
             let decided = core.decide_pending_call(key, part.clone());
             assert!(decided, "named call {key:?} keeps its current claim while accepting the effect");
             save(core, out, key, part);
-            assert!(
-                core.effect_replies.insert(entry, Waiting { to, key, deadline }).is_ok(),
-                "one effect reply per admitted call"
-            );
+            core.effects.wait_for_reply(entry, to, key, deadline);
             return EffectPurpose::Call { attempt: key.attempt, completion: key.completion, position: key.position };
         }
         Making::Accept { to, key, proposal, by } => (to, key, proposal, by),
@@ -1198,7 +1337,7 @@ fn check(
     match origin {
         Making::Projection { goal, .. } => match core.tasks.task(*goal) {
             Some(row) => core.connector_goal_effect_admit(row.project, description, env.wall, given, findings),
-            None => match core.projections.get(goal) {
+            None => match core.effects.projections().get(goal) {
                 Some(state) => {
                     core.connector_goal_effect_admit(state.goal.project, description, env.wall, given, findings)
                 }
@@ -1561,7 +1700,7 @@ fn settled(
             | connector::OutboxOutcome::Failed
             | connector::OutboxOutcome::Withdrawn
             | connector::OutboxOutcome::NotMade => {
-                if let Some(reply) = core.effect_replies.remove(&entry)
+                if let Some(reply) = core.effects.take_reply(entry)
                     && claim_current(core, reply.key)
                 {
                     out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
@@ -1598,27 +1737,11 @@ fn settle_writers(
     }
 }
 
-pub(crate) fn next_deadline(core: &Core) -> Option<Wall> {
-    let mut earliest = None;
-    for (_, waiting) in &core.effect_replies {
-        earliest = Some(match earliest {
-            Some(previous) if previous < waiting.deadline => previous,
-            Some(_) | None => waiting.deadline,
-        });
-    }
-    earliest
-}
-
 pub(crate) fn deadline(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    let mut due = List::with_capacity(env.limits.call_records);
-    for (&entry, waiting) in &core.effect_replies {
-        if waiting.deadline <= env.wall {
-            due.push(entry).expect("bounded replies");
-        }
-    }
+    let due = core.effects.due_replies(env.wall, env.limits.call_records);
     for &entry in &due {
-        let waiting = core.effect_replies.remove(&entry).expect("due effect reply");
+        let waiting = core.effects.take_reply(entry).expect("due effect reply");
         if claim_current(core, waiting.key)
             && let Some(part) = core.calls.decision(waiting.key)
         {
@@ -1656,7 +1779,7 @@ impl Core {
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_effect_reply(&self, entry: u64) -> Option<CallKey> {
-        Some(self.effect_replies.get(&entry)?.key)
+        self.effects.reply_key(entry)
     }
 
     /// Earliest absolute wall time among retained effect reply rights
@@ -1664,7 +1787,7 @@ impl Core {
     /// answer timer consumes them; this query changes nothing.
     #[must_use]
     pub fn effect_deadline(&self) -> Option<Wall> {
-        next_deadline(self)
+        self.effects.next_deadline()
     }
 }
 

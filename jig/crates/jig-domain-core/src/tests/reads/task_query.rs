@@ -135,7 +135,7 @@ fn a_task_in_another_project_does_not_mark_the_query() {
     let second = core.tasks.task(SECOND).unwrap().clone();
     restore(&mut core, &limits, Box::new([first, second, unrelated]));
     core.touch_task_number(&limits, THIRD);
-    assert!(core.changed_views.is_empty());
+    assert!(core.watches.subject_marks().is_empty());
 }
 
 #[test]
@@ -184,7 +184,7 @@ fn a_delegates_question_marks_a_query_listing_its_parent() {
     );
     core.touch_task_number(&limits, CHILD);
     let binding = core.flights.named_watch(Token::new(WATCHER)).unwrap();
-    assert!(core.changed_views.contains(&binding.subject));
+    assert!(core.watches.subject_marks().contains(&binding.subject));
 }
 
 fn generated_event(core: &Core, draw: u64, iteration: u64) -> CoreEvent {
@@ -285,7 +285,7 @@ fn generated_commits_mark_each_query_whose_lines_change() {
             if before[offset] != after {
                 let watcher = Token::new(WATCHER + u64::try_from(offset).unwrap());
                 let binding = core.flights.named_watch(watcher).unwrap();
-                assert!(core.changed_views.contains(&binding.subject), "commit {iteration}, query {query:?}");
+                assert!(core.watches.subject_marks().contains(&binding.subject), "commit {iteration}, query {query:?}");
             }
         }
         finish_watch_outputs(&mut core, &limits);

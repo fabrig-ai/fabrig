@@ -109,7 +109,7 @@ fn each_tracked_subtree_feeds_its_own_projection() {
     let (core, limits) = nested();
     for (goal, expected) in [(ROOT, &[ROOT, CHILD, GRANDCHILD][..]), (CHILD, &[CHILD, GRANDCHILD][..])] {
         let mut numbers = List::with_capacity(limits.tasks.tree_tasks);
-        for row in &core.projections.get(&goal).unwrap().plan {
+        for row in &core.effects.projections().get(&goal).unwrap().plan {
             numbers.push(row.number).unwrap();
         }
         assert_eq!(numbers.as_slice(), expected, "projection {goal}");

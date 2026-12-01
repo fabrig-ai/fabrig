@@ -105,6 +105,6 @@ impl Core {
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub const fn inspection_closing_connectors(&self) -> &Map<(u64, u16), ()> {
-        &self.closing_connectors
+        self.effects.closing_connectors()
     }
 }

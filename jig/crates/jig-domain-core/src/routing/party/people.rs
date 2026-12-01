@@ -750,8 +750,7 @@ pub(crate) fn tag_people_part(
 impl Core {
     pub(crate) fn tell_sole_owner(&mut self, starting: bool, out: &mut Queue<Output>) {
         let person = self.people.sole_owner();
-        if starting || (self.start_opened() && person != self.told_sole_owner) {
-            self.told_sole_owner = person;
+        if (starting || self.start_opened()) && self.watches.remember_sole_owner(person, starting) {
             out.push(Output::Port(Request::Now(Peer::Application(application::Out::SoleOwner { person }))));
         }
     }

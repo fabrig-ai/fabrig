@@ -295,7 +295,7 @@ fn a_made_sign_in_settles_with_its_sources_first_answer() {
     ));
     drop(finish_watch_outputs(&mut core, &env.limits));
     let subject = core.flights.named_watch(WATCHER).expect("accounts watch").subject;
-    assert!(core.changed_views.is_empty());
+    assert!(core.watches.subject_marks().is_empty());
 
     let awaiting = document(&core, &env, ALICE);
     assert!(awaiting.signing.is_empty());
@@ -304,7 +304,7 @@ fn a_made_sign_in_settles_with_its_sources_first_answer() {
     assert_eq!(awaiting.accounts.get(0).expect("made account").sources.as_slice(), core::slice::from_ref(&asking));
 
     grant(&mut core, &env, source);
-    assert!(core.changed_views.contains(&subject));
+    assert!(core.watches.subject_marks().contains(&subject));
     let settled = document(&core, &env, ALICE);
     assert!(settled.settled);
     assert_eq!(
@@ -809,7 +809,7 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
         CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
     ));
     drop(finish_watch_outputs(&mut core, &env.limits));
-    assert!(core.changed_views.is_empty());
+    assert!(core.watches.subject_marks().is_empty());
     env.wall = Wall::from_nanos(1);
     let email = b"you@example.com".as_slice();
     let out = step(
@@ -845,7 +845,7 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
     }
     assert_eq!(saved, Some(core::slice::from_ref(&expected)));
     let subject = core.flights.named_watch(WATCHER).expect("accounts watch").subject;
-    assert!(core.changed_views.contains(&subject));
+    assert!(core.watches.subject_marks().contains(&subject));
     assert_eq!(document(&core, &env, ALICE).accounts.get(0).expect("holder account").number, OWN);
     for (state, email) in [(LoginState::NotSignedIn, None), (LoginState::Usable, None)] {
         drop(step(

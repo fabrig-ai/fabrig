@@ -109,7 +109,7 @@ fn open(core: &mut Core, limits: &Limits, sign_in: u64, watcher: u64, subject: W
 
 fn named(core: &Core, watcher: u64) -> &Subject {
     let binding = core.flights.named_watch(Token::new(watcher)).expect("admitted watch");
-    &core.view_names.get(binding.subject).expect("bound subject").subject
+    core.watches.subject(binding.subject).expect("bound subject")
 }
 
 fn frame_party(out: &[Output]) -> u64 {
@@ -238,7 +238,7 @@ fn two_parties_frames_stay_two_subjects() {
     let second_out = open(&mut core, &limits, second, 31, Watched::Frame);
     assert_eq!(named(&core, 30), &Subject::Frame { party: 1 });
     assert_eq!(named(&core, 31), &Subject::Frame { party: 2 });
-    assert_eq!(core.view_names.len(), 2);
+    assert_eq!(core.watches.subjects().len(), 2);
     assert_eq!(frame_party(&first_out), 1);
     assert_eq!(frame_party(&second_out), 2);
 }
@@ -270,7 +270,7 @@ fn an_own_accounts_subject_names_the_sign_ins_party() {
     drop(open(&mut core, &limits, second, 31, Watched::Accounts));
     assert_eq!(named(&core, 30), &Subject::Accounts { party: 1 });
     assert_eq!(named(&core, 31), &Subject::Accounts { party: 2 });
-    assert_eq!(core.view_names.len(), 2);
+    assert_eq!(core.watches.subjects().len(), 2);
 }
 
 fn watching_accounts() -> (Core, Limits) {
@@ -286,7 +286,7 @@ fn watching_accounts() -> (Core, Limits) {
 }
 
 fn accounts_marked(core: &Core) -> bool {
-    core.changed_views.contains(&core.flights.named_watch(Token::new(30)).unwrap().subject)
+    core.watches.subject_marks().contains(&core.flights.named_watch(Token::new(30)).unwrap().subject)
 }
 
 fn hello() -> fleet::Event {

@@ -45,7 +45,7 @@ pub(crate) fn saved(core: &mut Core, row: &tasks::TaskRecord, restoring: bool) {
             false
         }
     };
-    let holders = &mut core.charter_holders;
+    let holders = core.effects.charter_holders_mut();
     if holders.candidates.contains_key(&candidate) == live {
         return;
     }
@@ -61,9 +61,9 @@ pub(crate) fn saved(core: &mut Core, row: &tasks::TaskRecord, restoring: bool) {
 }
 
 pub(crate) fn changed(core: &mut Core, out: &mut Queue<Output>) {
-    let before = core::mem::replace(&mut core.charter_holders.before, Map::uncapped());
+    let before = core::mem::replace(&mut core.effects.charter_holders_mut().before, Map::uncapped());
     for (&key, &previous) in &before {
-        let task = core.charter_holders.first(key);
+        let task = core.effects.charter_holders().first(key);
         if task != previous {
             for &connector in core.config.effect_recipients() {
                 tell(out, Connector(connector), key, task);
@@ -77,7 +77,7 @@ pub(crate) fn restore(core: &Core, connector: Connector, out: &mut Queue<Output>
         return;
     }
     let mut previous = None;
-    for (&(key, task), ()) in &core.charter_holders.candidates {
+    for (&(key, task), ()) in &core.effects.charter_holders().candidates {
         if previous != Some(key) {
             tell(out, connector, key, Some(task));
             previous = Some(key);

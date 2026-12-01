@@ -285,7 +285,7 @@ impl Core {
         self.people.reclaim();
         self.fleet.reclaim();
         self.views.reclaim();
-        self.view_names.reclaim();
+        self.watches.reclaim();
         self.loads.reclaim();
         crate::reads::parts::retry::reclaimed(self);
     }
@@ -316,11 +316,10 @@ impl Core {
     pub fn finish_owed(&self) -> bool {
         self.counters.dirty()
             || (self.lifecycle.draining() && self.flights.watch_flights() == 0)
-            || !self.changed_views.is_empty()
-            || !self.changed_watches.is_empty()
-            || self.application_watches.owed(self.stopping())
+            || self.watches.marks_owed()
+            || self.watches.application().owed(self.stopping())
             || projections::owed(self)
-            || self.charter_holders.owed()
+            || self.effects.charter_holders().owed()
             || routing::view::marks::retention_owed(self)
             || routing::view::marks::endings_owed(self)
     }
@@ -336,7 +335,7 @@ impl Core {
             && self.calls.pending_empty()
             && self.preparation.quiescent()
             && self.flights.idle()
-            && self.relaying.is_empty()
+            && self.effects.relays_idle()
             && self.lifecycle.adoptions_idle()
             && self.brief.is_idle()
             && !self.fleet.is_ready()

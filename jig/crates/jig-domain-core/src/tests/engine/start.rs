@@ -810,10 +810,13 @@ fn only_the_current_connector_finishes_restore_and_roles_decide_nothing() {
     };
     let key = ResourceKey { project: 1, name: name.clone() };
     world.step(Event::Connector(SECOND, report()));
-    assert!(test_access::core(&world.engine).resource_roles.get(&key).is_none());
+    assert!(test_access::core(&world.engine).effects.resource_roles().get(&key).is_none());
     world.step(Event::Connector(FIRST, report()));
     assert!(world.out.is_empty(), "restored roles do not decide the reported hold");
-    assert_eq!(test_access::core(&world.engine).resource_roles.get(&key), Some(&resources::ResourceRole::Context));
+    assert_eq!(
+        test_access::core(&world.engine).effects.resource_roles().get(&key),
+        Some(&resources::ResourceRole::Context)
+    );
     world.step(restored(FIRST));
     world.restore(SECOND);
     world.step(restored(FIRST));

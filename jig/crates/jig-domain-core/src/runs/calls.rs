@@ -556,7 +556,7 @@ impl Core {
         let retired = self.calls.calls_to_retire(task, attempt, turn, room);
         for &key in &retired {
             if let Some(entry) = self.calls.retire_call(key) {
-                self.effect_replies.remove(&entry);
+                self.effects.discard_reply(entry);
             }
         }
         retired

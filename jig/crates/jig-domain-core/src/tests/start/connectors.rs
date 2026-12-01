@@ -15,7 +15,11 @@ use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 
 fn fresh() -> (Core, Env<crate::Limits>) {
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits() };
+    with_limits(&limits())
+}
+
+fn with_limits(limits: &crate::Limits) -> (Core, Env<crate::Limits>) {
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
     let mut configured = config(41);
     configured.connectors = Box::new([1, 2]);
     configured.grants = Box::new([]);
@@ -60,7 +64,7 @@ fn roles_follow_each_connector_and_keep_the_name_bound_during_start() {
             assert!(!core.restore_resource_role(&env, 1, invalid, connector::ResourceRole::Context));
             assert!(core.restore_resource_role(&env, 1, name(connector), connector::ResourceRole::Context));
             assert_eq!(
-                core.resource_roles.get(&resources::Key { project: 1, name: name(connector) }),
+                core.effects.resource_roles().get(&resources::Key { project: 1, name: name(connector) }),
                 Some(&connector::ResourceRole::Context)
             );
             if connector == 1 {
@@ -109,7 +113,7 @@ fn resource_reports_load_access_slots_and_holds_before_link_without_asking() {
                 Some(tasks::HoldKind::Pooled { taken: tasks::Taken::Waits })
             );
             assert_eq!(
-                core.resource_roles.get(&resources::Key { project: 1, name: name(connector) }),
+                core.effects.resource_roles().get(&resources::Key { project: 1, name: name(connector) }),
                 Some(&connector::ResourceRole::Context)
             );
             {
@@ -189,16 +193,18 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
 
 #[test]
 fn a_full_roles_cache_fails_closed_without_refusing_the_start() {
-    let (mut core, env) = fresh();
+    const RESOURCE_REPORTS: u32 = 1; // One retained name; reporting a second saturates the cache.
+    let mut limits = limits();
+    limits.tasks.resource_reports = RESOURCE_REPORTS;
+    let (mut core, env) = with_limits(&limits);
     to_connectors(&mut core, &env);
-    core.resource_roles = skein_lib::Map::with_capacity(1);
     assert!(core.restore_resource_role(&env, 1, name(1), connector::ResourceRole::Context));
     assert!(!core.restore_resource_role(&env, 2, name(1), connector::ResourceRole::Context));
-    assert!(core.resource_roles_full);
+    assert!(core.effects.resource_roles_full());
     assert_eq!(core.start_failure(), None);
     assert!(!core.restore_resource_role(&env, 1, name(1), connector::ResourceRole::Owned));
     assert_eq!(
-        core.resource_roles.get(&resources::Key { project: 1, name: name(1) }),
+        core.effects.resource_roles().get(&resources::Key { project: 1, name: name(1) }),
         Some(&connector::ResourceRole::Owned)
     );
     assert_eq!(core.start_failure(), None);

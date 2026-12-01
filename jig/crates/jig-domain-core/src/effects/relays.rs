@@ -10,22 +10,16 @@ pub(crate) fn room(core: &Core, task: u64, most: u32) -> bool {
 }
 
 pub(crate) fn next(core: &mut Core, task: u64, most: u32) -> Option<HostWork> {
-    if core.stopping() || core.relaying.contains_key(&task) || !room(core, task, most) {
+    if core.stopping() || core.effects.relay_pending(task) || !room(core, task, most) {
         return None;
     }
     let proof = core.runs.proof(task)?;
     let attempt = proof.attempt;
     let previous = proof.offered;
     let word = core.tasks.next_waiting(task, previous)?;
-    assert!(
-        core.relaying
-            .insert(
-                task,
-                PendingRelay { previous, message: word.number, brings_news: !jig_domain_tasks::own_timer(task, &word) }
-            )
-            .expect("relay per live task")
-            .is_none(),
-        "one relay per run"
+    core.effects.remember_relay(
+        task,
+        PendingRelay { previous, message: word.number, brings_news: !jig_domain_tasks::own_timer(task, &word) },
     );
     Some(HostWork::Relay { task, attempt, word })
 }

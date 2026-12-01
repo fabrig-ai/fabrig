@@ -67,7 +67,7 @@ pub(crate) fn save(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, ou
         };
         let Some(ancestor) = core.tasks.task(parent) else { break };
         requester = ancestor.requester;
-        if core.projections.contains_key(&parent) {
+        if core.effects.projections().contains_key(&parent) {
             save_in(core, limits, row, parent, out);
         }
     }
@@ -75,24 +75,22 @@ pub(crate) fn save(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, ou
 
 fn save_in(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord, number: u64, out: &mut Queue<Output>) {
     assert!(phase_within(&row.phase, limits), "task phase fits its projection");
-    let fresh = number == row.number && row.tracked.is_some() && !core.projections.contains_key(&number);
+    let fresh = number == row.number && row.tracked.is_some() && !core.effects.projections().contains_key(&number);
     if fresh {
-        core.projections
-            .insert(
-                number,
-                Box::new(Projection {
-                    goal: goal(row),
-                    plan: Box::new([]),
-                    milestones: Box::new([]),
-                    pending: Box::new([]),
-                    changed: true,
-                    fed_at: None,
-                    ended_context: None,
-                }),
-            )
-            .expect("tracked projection room admitted");
+        core.effects.keep_projection(
+            number,
+            Projection {
+                goal: goal(row),
+                plan: Box::new([]),
+                milestones: Box::new([]),
+                pending: Box::new([]),
+                changed: true,
+                fed_at: None,
+                ended_context: None,
+            },
+        );
     }
-    let Some(state) = core.projections.get_mut(&number) else { return };
+    let Some(state) = core.effects.projection_mut(number) else { return };
     let before = header(state);
     if row.number == number {
         if row.ended_at.is_some() && !core.config.projection_recipients().is_empty() {
@@ -167,7 +165,7 @@ pub(crate) fn history(
         }
         None => {
             let mut root = None;
-            for (number, projection) in &core.projections {
+            for (number, projection) in core.effects.projections() {
                 for row in &projection.plan {
                     if row.number == task {
                         root = Some(*number);
@@ -178,15 +176,15 @@ pub(crate) fn history(
             root
         }
     };
-    if !core.projections.contains_key(&root)
+    if !core.effects.projections().contains_key(&root)
         && let Some(goal) = core.tasks.task(root)
         && goal.tracked.is_some()
     {
         let goal = goal.clone();
         save(core, limits, &goal, out);
     }
-    let mut goals = List::with_capacity(core.projections.len());
-    for (number, state) in &core.projections {
+    let mut goals = List::with_capacity(core.effects.projections().len());
+    for (number, state) in core.effects.projections() {
         for row in &state.plan {
             if row.number == task {
                 goals.push(*number).expect("bounded enclosing projections");
@@ -200,7 +198,7 @@ pub(crate) fn history(
 }
 
 fn history_in(core: &mut Core, root: u64, milestone: ProjectionMilestone, out: &mut Queue<Output>) {
-    let Some(state) = core.projections.get_mut(&root) else { return };
+    let Some(state) = core.effects.projection_mut(root) else { return };
     let saved = milestone.clone();
     let count = u32::try_from(state.milestones.len()).expect("milestone count fits u32");
     let mut milestones = List::with_capacity(count.checked_add(1).expect("one more milestone"));
@@ -246,7 +244,7 @@ fn awaits_projection(core: &Core, state: &Projection) -> bool {
 }
 
 pub(crate) fn owed(core: &Core) -> bool {
-    for (number, state) in &core.projections {
+    for (number, state) in core.effects.projections() {
         if eligible(core, *number, state) {
             return true;
         }
@@ -268,12 +266,12 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
     }
     let mut out = Queue::uncapped();
     let commit = core.counters.deployment().commits;
-    let mut goals = List::with_capacity(core.projections.len());
-    for (number, _) in &core.projections {
+    let mut goals = List::with_capacity(core.effects.projections().len());
+    for (number, _) in core.effects.projections() {
         goals.push(*number).expect("bounded tracked goals");
     }
     for number in &goals {
-        let state = core.projections.get(number).expect("retained projection");
+        let state = core.effects.projections().get(number).expect("retained projection");
         if !eligible(core, *number, state) {
             continue;
         }
@@ -286,7 +284,7 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
             Some(task) => task.tracked.is_none(),
             None => false,
         };
-        let state = core.projections.get_mut(number).expect("retained feed state");
+        let state = core.effects.projection_mut(*number).expect("retained feed state");
         let feed = if state.fed_at == Some(commit) {
             None
         } else {
@@ -378,7 +376,7 @@ fn project(
 }
 
 pub(crate) fn settled(core: &mut Core, goal: u64, connector: u16, out: &mut Queue<Output>) {
-    let Some(state) = core.projections.get_mut(&goal) else { return };
+    let Some(state) = core.effects.projection_mut(goal) else { return };
     if !core.config.projection_recipients().contains(&connector) || !state.pending.contains(&connector) {
         return;
     }
@@ -397,7 +395,7 @@ pub(crate) fn settled(core: &mut Core, goal: u64, connector: u16, out: &mut Queu
 }
 
 fn forget(core: &mut Core, goal: u64, out: &mut Queue<Output>) {
-    let state = core.projections.remove(&goal).expect("closing feed state retained");
+    let state = core.effects.take_projection(goal).expect("closing feed state retained");
     for row in &state.plan {
         out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(
             ProjectionKey::TaskWords { goal, task: row.number },

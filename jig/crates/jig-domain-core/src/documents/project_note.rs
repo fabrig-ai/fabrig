@@ -142,7 +142,7 @@ pub(super) fn project(
     let holdings = core.people.project_members(number).ok_or(Missing::Unknown)?;
     let mut resources = List::with_capacity(limits.documents.lines);
     let mut cut = false;
-    for (key, adoption) in &core.adoptions {
+    for (key, adoption) in core.effects.adoptions() {
         if key.project == number {
             if resources.room() == 0 {
                 cut = true;

@@ -798,7 +798,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             crate::reads::application_watch::open(core, task, party, account)
         }
         CoreEvent::Party(PartyIn::UnwatchTaskForApplication { task }) => {
-            core.application_watches.close(task);
+            core.watches.application_mut().close(task);
             Queue::uncapped()
         }
         CoreEvent::Party(PartyIn::Watch { watcher, sign_in, subject, window }) => {

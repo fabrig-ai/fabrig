@@ -119,7 +119,7 @@ impl Core {
     /// The deployment row this decision writes, if any (domain/engine/decisions.md, 1.4).
     #[must_use]
     pub(crate) fn decision_header(&mut self, wrote: bool) -> Option<Record> {
-        let marked = core::mem::replace(&mut self.ended_groups.changed, false);
+        let marked = self.watches.take_ended_change();
         if wrote || marked || self.counters.dirty() { Some(self.counters.commit_record()) } else { None }
     }
 }

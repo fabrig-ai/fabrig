@@ -290,7 +290,7 @@ pub(crate) fn inbox(
     mut document: documents::Inbox,
 ) -> Queue<Output> {
     let binding = core.flights.watch_binding(watcher).expect("making inbox watch");
-    let subject = &core.view_names.get(binding.subject).expect("bound inbox subject").subject;
+    let subject = core.watches.subject(binding.subject).expect("bound inbox subject");
     let documents::Subject::Inbox { project, parts, .. } = subject else { unreachable!("inbox subject") };
     let filter = super::Filter { project: *project, goal: None };
     let mut live = List::with_capacity(document.needs.len());
@@ -340,7 +340,7 @@ fn watch_page(
     mut page: Box<TaskPage>,
     making: Making,
 ) -> Queue<Output> {
-    let _marked = core.changed_watches.remove(&watcher);
+    core.watches.unmark_watch(watcher);
     let binding = core.flights.watch_binding_mut(watcher).expect("making watch");
     binding.parts = retry::Wait::None;
     let (party, sign_in) = (binding.party, binding.sign_in);

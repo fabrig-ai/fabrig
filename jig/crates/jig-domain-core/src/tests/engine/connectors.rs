@@ -256,7 +256,7 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     let funder = open_period(core, &env, PROJECT);
     let goal = crate::tests::new_row(core, TASK, funder, Some(1));
     fixtures::make_batch(core, &env.limits, tasks::Party::Person(1), Box::new([goal]));
-    assert!(core.projections.contains_key(&TASK));
+    assert!(core.effects.projections().contains_key(&TASK));
     drop(crate::finish_decision(core, &env));
     let mut out = Queue::uncapped();
     let request = OWNER;

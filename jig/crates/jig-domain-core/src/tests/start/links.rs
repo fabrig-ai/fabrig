@@ -701,7 +701,7 @@ fn projections_link_live_plan_tasks_and_keep_ended_tasks_as_history() {
             assert_eq!(core.restore_core(CoreRecord::Projection(row), &env.limits), Restored::Live);
         }
         linked(link(&mut core, &env));
-        assert_eq!(core.projections.get(&1).expect("linked projection").plan.is_empty(), live);
+        assert_eq!(core.effects.projections().get(&1).expect("linked projection").plan.is_empty(), live);
     }
 }
 

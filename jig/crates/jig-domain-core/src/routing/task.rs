@@ -49,13 +49,11 @@ fn tag_outputs(
         tag_tasks(core, env, next, &mut pending, &mut out, turn);
     }
     let holders = core.tasks.live_agent_tasks();
-    if holders != core.settings_holders {
-        core.settings_holders = holders;
+    if core.watches.settings_holders_changed(holders) {
         core.touch_settings();
     }
     let capacity_mark = core.tasks.capacity_mark();
-    if capacity_mark != core.task_capacity_mark || capacity_mark == u64::MAX {
-        core.task_capacity_mark = capacity_mark;
+    if core.watches.task_capacity_changed(capacity_mark) {
         core.touch_deployment();
     }
     assert!(pending.is_empty(), "task_routes_drained");
@@ -382,7 +380,7 @@ fn route_batch(
         && let Some(tasks::Tracking::Tracked { .. }) = amendment.tracked
         && let Some(row) = core.tasks.task(*task)
         && row.tracked.is_none()
-        && core.projections.len() >= env.limits.tasks.tasks
+        && core.effects.projections().len() >= env.limits.tasks.tasks
     {
         let problem = tasks::Problem::new(Some(*task), tasks::Refusal::Goals);
         let reply_to = super::flight::take_reply(reply_to);

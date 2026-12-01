@@ -295,7 +295,7 @@ impl Core {
     }
 
     fn link_projection_tasks(&self) -> Result<(), Failure> {
-        for (goal, projection) in &self.projections {
+        for (goal, projection) in self.effects.projections() {
             for row in &projection.plan {
                 match row.phase {
                     tasks::Phase::Ended(_)
@@ -317,7 +317,7 @@ impl Core {
     }
 
     fn link_resource_projects(&self) {
-        for (key, _) in &self.resource_roles {
+        for (key, _) in self.effects.resource_roles() {
             assert!(
                 key.project == people::DEPLOYMENT
                     || self.authority.policy(key.project).is_some()
