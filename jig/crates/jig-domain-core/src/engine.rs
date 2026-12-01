@@ -54,24 +54,6 @@ fn take_party(core: &mut Core, env: &Env<Limits>, input: party::In, out: &mut Qu
     }
 }
 
-fn take_party(core: &mut Core, env: &Env<Limits>, input: party::In, out: &mut Queue<Request>) {
-    let Some(input) = charter_admitted(core, &env.limits, input, out) else { return };
-    let judged = match &core.charter_room {
-        Some(room) => room.settings(&core.current, input),
-        None => Ok(input),
-    };
-    match judged {
-        Ok(input) => core_event(core, env, CoreEvent::Party(input), out),
-        Err((to, at, setting, failure)) => {
-            let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
-            out.push(Request::Held(Peer::Party(party::Out::Reply {
-                to,
-                reply: jig_domain_people::Reply::Refused(why),
-            })));
-        }
-    }
-}
-
 fn charter_admitted(core: &Core, limits: &Limits, input: party::In, out: &mut Queue<Request>) -> Option<party::In> {
     let party::In::Act { act, carrying, .. } = &input else { return Some(input) };
     let contract::ops::Actor::Party { .. } = &act.by else { return Some(input) };

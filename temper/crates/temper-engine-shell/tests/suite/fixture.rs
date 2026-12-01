@@ -26,9 +26,8 @@ pub(super) fn upgrade_fixture(directories: &Directories) {
     let served = temper_service_shell::Served {
         iterate_stage: |service: &mut service::Service, stage, now, wall| {
             service::iterate_stage(service, stage, now, wall);
-            if stage == service::Stage::Engine
-                && service.engine_component().domain().ready()
-                && !service.engine_component().stopping()
+            // Both shutdown calls are made here, and the second records the abort.
+            if stage == service::Stage::Engine && service.end().is_none() && service.engine_component().domain().ready()
             {
                 service.shutdown();
                 service.shutdown();
