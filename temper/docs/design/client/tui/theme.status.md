@@ -10,5 +10,3 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
-- **Not yet:** *Its tokens*: no `tui-result`; a shown call's result
-  draws its "└" as text in `tui-faint` [in flight: change 29796].
