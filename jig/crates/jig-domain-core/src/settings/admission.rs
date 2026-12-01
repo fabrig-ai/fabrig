@@ -12,7 +12,7 @@ impl Core {
         for (index, item) in items.iter().enumerate() {
             let at = u32::try_from(index).expect("bounded settings items");
             if let Setting::Charter(number) = item.setting {
-                if let Edit::Set(_) = &item.edit
+                if let Edit::Set(_) | Edit::Reset = &item.edit
                     && let Some(base) = self.current.made_charter(number, false, items)
                     && let Some(charter) = charters::resolved(&base, &models, limits)
                     && let Err(failure) = room.check(&charter)
@@ -50,19 +50,11 @@ impl Core {
         None
     }
 
-    /// Judge the supplied defaults and the effective charters before the
+    /// Judge effective charters over the supplied defaults before the
     /// restore temporarily switches to the stored defaults for held runs.
     pub(super) fn restored_charter_room(&self, limits: &Limits) -> Result<(), Refusal> {
         let Some(room) = &self.charter_admission else { return Ok(()) };
         let models = catalogue::entries(&self.current);
-        for (&setting, default) in &self.current.defaults {
-            if let Setting::Charter(_) = setting
-                && let Some(base) = default.value.as_charter()
-                && let Some(charter) = charters::resolved(base, &models, limits)
-            {
-                room.check(&charter)?;
-            }
-        }
         for number in self.current.offered_charters() {
             if let Some(base) = self.current.made_charter(number, false, &[])
                 && let Some(charter) = charters::resolved(&base, &models, limits)
