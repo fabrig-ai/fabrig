@@ -43,6 +43,8 @@ temper-sign-in-callback = { max-threads = 1 }
 [profile.default]
 # The temper block keeps the drivers' helpers focused and excludes their offline
 # process proofs (temper/docs/design/testing/process-tier.md).
+# Four worlds are left out of the focused suite for now, to cut its wall (the user, 12-01):
+# temper's engine-domain, one-process and client worlds, and jig's core world.
 default-filter = """
 (
   (package(/^skein-/) | package(=forgejo-conformance) | package(=github-conformance))
@@ -56,6 +58,7 @@ default-filter = """
   & not (kind(test) & test(/^fuzzy::/))
   & not binary(=live)
   & not binary(/^browser_/)
+  & not binary_id(=jig-core-world::suite)
 ) | (
   package(/^temper(-|$)/)
   & not test(/^tests::sign_in::fuzzy_/) & not ((kind(test) | package(=temper-engine-domain) | package(=temper-worker-domain) | package(=temper-worker-domain-tooling) | package(=temper-config-shell) | package(=temper-settings-form)) & test(/^fuzzy::/))
@@ -64,6 +67,7 @@ default-filter = """
   & not (binary(=proof_live) & test(/^rung_b0s_/))
   & not (binary(=live_github_managed) & test(=managed_ready_client))
   & not binary(/^browser_/)
+  & not (binary_id(=temper-engine-domain-world::suite) | binary_id(=temper-one-process-world::suite) | binary_id(=temper-client-world::suite))
 ) | (
   package(/^hearth(-|$)/) & not (kind(test) & test(/^fuzzy::/))
   & not binary(/^(conformance|recorded)_/)
