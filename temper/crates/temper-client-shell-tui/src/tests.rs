@@ -339,9 +339,10 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     };
     let (mut host, start) = facts.start();
     let mut recorder = Recorder::new(&facts);
-    let mut report = |host: &mut Host, now, report| {
-        host.clocks(now, Wall::EPOCH);
-        recorder.turn(now, Wall::EPOCH);
+    let mut report = |host: &mut Host, now: Time, report| {
+        let wall = Wall::from_nanos(now.as_nanos());
+        host.clocks(now, wall);
+        recorder.turn(now, wall);
         let mut asked = Vec::new();
         let mut pending = std::collections::VecDeque::from([report]);
         while let Some(report) = pending.pop_front() {
@@ -356,9 +357,10 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     };
     report(&mut host, Time::ZERO, start);
     let hello = hello_for_me(&host, launchpad_me(true));
+    let live = Time::from_nanos(1);
     let mut duties = report(
         &mut host,
-        Time::from_nanos(1),
+        live,
         Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }),
     );
     let now = Time::from_nanos(host.env.limits.client.domain.backoff.first.as_nanos());
@@ -369,6 +371,9 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     let chats = watch(&duties, &w::Subject::Tasks(subject));
     let tasks = tasks_with_parts(&home_tasks(false), 0);
     report(&mut host, now, delivery_report(chats, &w::DeliveryValue::Tasks(tasks)));
+    // The recorder's fake supplies the chat rows, not the other launchpad reads.
+    let now = now.max(live.saturating_add(START_WAIT));
+    report(&mut host, now, Report::Due);
     report(&mut host, now, Report::Key(Key::Up));
     report(&mut host, now, Report::Key(Key::Enter));
     assert_eq!(host.root.pages().address(), &Address::Chat { task: NEWEST });
@@ -1549,6 +1554,20 @@ fn signed_host_at(projects: bool, background: Option<Rgb>, boxed: bool, wall: Wa
 
 const START_WAIT: Duration = Duration::from_secs(3);
 
+fn started_launchpad() -> Host {
+    let (mut host, _, _) = signed_host(true);
+    finish_launchpad_wait(&mut host);
+    host
+}
+
+// The row fixtures go Live at the epoch and only deliver the reads they exercise.
+fn finish_launchpad_wait(host: &mut Host) {
+    let now = host.env.now.max(Time::ZERO.saturating_add(START_WAIT));
+    host.clocks(now, Wall::from_nanos(START_WAIT.as_nanos()));
+    let duties = host.report(Report::Due);
+    admit(host, duties);
+}
+
 #[test]
 fn the_live_hosts_due_draws_the_launchpad_sections() {
     const LIVE: Wall = Wall::from_nanos(Duration::from_secs(60).as_nanos());
@@ -1695,6 +1714,7 @@ fn goal_host() -> Host {
             break;
         }
     }
+    finish_launchpad_wait(&mut host);
     host
 }
 
@@ -2575,9 +2595,11 @@ fn no_project_keys(words: &str) {
 #[test]
 fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     use temper_client_tui::Notice;
-    let (mut host, _, _) = signed_host(true);
+    let mut host = started_launchpad();
+    let started = host.env.now;
+    let lifetime = Duration::from_secs(6);
     let first = Notice::Unknown { words: b"/qiut".as_slice().into() };
-    let end = Time::ZERO.saturating_add(Duration::from_secs(6));
+    let end = started.saturating_add(lifetime);
     typed(&mut host, b"/qiut");
     empty(&give(&mut host, Event::Send));
     assert_eq!(host.state().notice(), Some(&first));
@@ -2598,19 +2620,20 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     typed(&mut host, b"/new");
     give(&mut host, Event::Send);
     assert_eq!(host.state().notice(), Some(&first), "/new leaves the notice");
-    host.clocks(Time::ZERO.saturating_add(Duration::from_secs(3)), Wall::EPOCH);
+    let replaced = started.saturating_add(Duration::from_secs(3));
+    host.clocks(replaced, Wall::from_nanos(replaced.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), Some(&first), "a due before the end leaves it");
     typed(&mut host, b"/other");
     give(&mut host, Event::Send);
     let second = Notice::Unknown { words: b"/other".as_slice().into() };
-    let later = Time::ZERO.saturating_add(Duration::from_secs(9));
+    let later = replaced.saturating_add(lifetime);
     assert_eq!(host.state().notice(), Some(&second));
     assert_eq!(host.deadline(), skein_lib::earliest(root::next_deadline(&host.root), Some(later)));
-    host.clocks(end, Wall::EPOCH);
+    host.clocks(end, Wall::from_nanos(end.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), Some(&second), "the replaced end cannot lower it");
-    host.clocks(later, Wall::EPOCH);
+    host.clocks(later, Wall::from_nanos(later.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), None);
     assert_eq!(host.deadline(), root::next_deadline(&host.root));
@@ -2619,15 +2642,16 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     let (mut quiet, _, _) = signed_host(false);
     typed(&mut quiet, b"/zz");
     give(&mut quiet, Event::Send);
-    assert_eq!(quiet.deadline(), Some(end));
+    assert_eq!(quiet.deadline(), Some(Time::ZERO.saturating_add(lifetime)));
     for (words, seconds) in [(b"/zy".as_slice(), 6), (b"/zz".as_slice(), 7)] {
-        let (mut host, _, _) = signed_host(true);
+        let mut host = started_launchpad();
+        let end = host.env.now.saturating_add(Duration::from_secs(seconds));
         typed(&mut host, words);
         give(&mut host, Event::Send);
         assert_eq!(host.state().notice(), Some(&Notice::Unknown { words: words.into() }));
         assert_eq!((host.words()).len(), 0);
         assert_eq!((host.root.pages().notes()).len(), 0);
-        host.clocks(Time::ZERO.saturating_add(Duration::from_secs(seconds)), Wall::EPOCH);
+        host.clocks(end, Wall::from_nanos(end.as_nanos()));
         host.report(Report::Due);
         assert_eq!(host.state().notice(), None, "at and past the end");
     }
@@ -3198,6 +3222,7 @@ fn shared_question(host: &Host) -> jig_client::contract::ObjectKey {
         .object
 }
 
+#[expect(clippy::too_many_lines, reason = "the fixture follows a question from its watch through its answer")]
 fn waiting_at(chat: bool) -> Host {
     let (mut host, _, mut watches) = signed_host(true);
     // The fixture supplies the terminal look so event rows isolate event translation.
@@ -3299,6 +3324,9 @@ fn waiting_at(chat: bool) -> Host {
     offered.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("offer fits");
     question.acts = pieces(&[writer.finish()]);
     read_reply(&mut host, query, &w::ReadValue::Question(question));
+    if !chat {
+        finish_launchpad_wait(&mut host);
+    }
     host
 }
 
