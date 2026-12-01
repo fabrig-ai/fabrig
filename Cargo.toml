@@ -999,6 +999,16 @@ debug-assertions = false
 [profile.dev.package.sha2]
 opt-level = 3
 
+# The repository step uses these crates for its syn parses and name matchers.
+[profile.dev.package.syn]
+opt-level = 3
+
+[profile.dev.package.proc-macro2]
+opt-level = 3
+
+[profile.dev.package.memchr]
+opt-level = 3
+
 [profile.dev.package.aho-corasick]
 opt-level = 3
 
