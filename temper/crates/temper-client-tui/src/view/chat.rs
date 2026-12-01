@@ -29,6 +29,24 @@ pub(crate) struct Chat {
     pub wall: Wall,
 }
 impl Chat {
+    /// Whether the entries hold a folded run, even while the draft covers the conversation.
+    pub(super) fn has_run(&self) -> bool {
+        for entry in &self.entries {
+            match entry {
+                Entry::Run(_) => return true,
+                Entry::Said(_)
+                | Entry::Delegate { .. }
+                | Entry::Agent { .. }
+                | Entry::Viewed(_)
+                | Entry::Call(_)
+                | Entry::Dots
+                | Entry::Delegation { .. }
+                | Entry::Proposal(_) => {}
+            }
+        }
+        false
+    }
+
     fn draft(&self) -> Option<&pane::Pane> {
         let pane = self.pane.as_ref()?;
         if pane.mode == Mode::Draft { Some(pane) } else { None }

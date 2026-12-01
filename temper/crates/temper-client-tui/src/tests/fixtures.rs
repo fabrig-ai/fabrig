@@ -2,6 +2,81 @@ use jig_client::contract as c;
 use skein_lib::{Duration, Env, List, Queue, RequestLimits, Secret, Time, Token, Wall, Writer};
 use temper_client_domain::{Domain, Event, Limits, Request, forge};
 use temper_client_protocol_wire::v1::Record;
+
+pub(super) mod conversation;
+
+pub(super) fn ended_rows(calls: &[c::Block]) -> Box<[c::DecodedActivityLine]> {
+    use conversation::{ATTEMPT, line, turn};
+    let mut turn = turn(calls);
+    turn.source.position = 2;
+    turn.source.at = Wall::from_nanos(Duration::from_secs(8).as_nanos());
+    Box::new([
+        line(1, c::Activity::RunBegan { attempt: ATTEMPT, why: c::RunWhy::Made, resumed: false, fresh: None }),
+        turn,
+    ])
+}
+pub(super) fn delegation_call() -> c::Block {
+    use conversation::{DELEGATE, call};
+    let mut delegated = call(1, b"delegate", br#"{"title":"Check the records"}"#, false);
+    if let c::Block::Call(call) = &mut delegated {
+        call.objects = List::from_boxed(Box::new([c::ObjectKey::Task(DELEGATE)]));
+    }
+    delegated
+}
+
+pub(super) fn note_call(tool: &[u8], outcome: &[u8], failed: bool) -> c::Block {
+    use conversation::{call, text};
+    let mut block = call(1, tool, b"{}", failed);
+    if let c::Block::Call(call) = &mut block {
+        call.outcome = Some(text(outcome));
+    }
+    block
+}
+
+const ROLE_CHOICES: &[u8] = "That's a rule for every port. Add it to my rules?\n\n1. Yes, add it — it applies from my next run\n2. Just for this port\n3. Tell it something else".as_bytes();
+pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
+    use conversation::{ATTEMPT, Input, line, root, task, text, turn, words};
+    let mut role = task();
+    role.chip.title = c::DocumentText::complete(text(b"Porter"));
+    role.budget.numbers.spent = 49;
+    role.budget.numbers.budget = 60;
+    role.talk =
+        if case == "closed" { None } else { Some(c::Talk { party: 73, opened: Wall::EPOCH, last: Wall::EPOCH }) };
+    if case == "proposal" {
+        role.proposals = List::from_boxed(Box::new([c::ProposalKey { proposer: c::Proposer::Party(11), number: 13 }]));
+    }
+    let mut rows = List::uncapped();
+    rows.push(words(c::Requester::Person(73), b"Earlier activity is private to an earlier talk")).unwrap();
+    if case != "unknown cost" {
+        rows.push(line(2, c::Activity::TalkOpened { party: 73 })).unwrap();
+    }
+    let mut said =
+        words(c::Requester::Person(73), b"Fine. From now on, port likely() and unlikely() as plain conditions.");
+    said.source.position = 3;
+    rows.push(said).unwrap();
+    // The reply ends the run within the open talk.
+    let mut reply_blocks = List::uncapped();
+    for block in calls {
+        reply_blocks.push(block.clone()).unwrap();
+    }
+    reply_blocks.push(c::Block::Text(text(ROLE_CHOICES))).unwrap();
+    let mut reply = turn(reply_blocks.as_slice());
+    reply.source.position = 4;
+    rows.push(reply).unwrap();
+    for (position, spent) in [(5, 30), (6, 12)] {
+        rows.push(line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked })).unwrap();
+    }
+    root(&Input {
+        proposal: case == "proposal",
+        talk: true,
+        now: case != "no Now",
+        weekly: case != "period",
+        task: Some(Box::new(role)),
+        rows: rows.into_boxed(),
+        ..Input::empty()
+    })
+}
+
 pub const ADDRESS: &crate::Origin =
     &crate::Origin::Http(core::net::SocketAddr::V4(core::net::SocketAddrV4::new(core::net::Ipv4Addr::LOCALHOST, 8367)));
 pub fn name_origin() -> crate::Origin {
