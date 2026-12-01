@@ -111,6 +111,10 @@ all. Then temper's:
    - `red-repairs.md`: the triager's sorts of a red finding, its blame
      moved, and repair goals, judged by the project's classes in their
      act, capped and judged at their end.
+   - `finding-holdings.md`: each finding a task holds as jig's holding:
+     started by its assignment, heard, owed, deferred or settled, and
+     signalled again by the 30-minute backstop until heard, or raised to
+     the project's owners.
 9. **areas.md:** a project's areas in words and their owners, the
    triager, and how a finding reaches its owner.
    - `escalations.md`: a holder's question to a person over its

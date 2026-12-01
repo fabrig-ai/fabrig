@@ -7,6 +7,7 @@
 - **Not yet:** 1: a template's `ended_by` `standing` and a model's `cache_life_ms` (`../domain/tasks/standing.md`, section 7).
 - **Not yet:** 1: parts under a resuming charter (`../domain/tasks/standing.md`, 5.4).
 - **Not yet:** 1: a profile's `brief_core_budgets.now` (`../domain/tasks/standing.md`, section 6).
+- **Not yet:** 1: a profile's `brief_core_budgets.holdings` (`../domain/engine/briefs.md`, 1.5) [in flight: change 29364].
 
 `configuration-engine.md`, section 1, and `configuration-templates.md`, section 1 and `limits.md` have no known gap in ordered charter parts and
 their instruction files, path-specific refusals, the

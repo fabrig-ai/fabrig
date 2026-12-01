@@ -7,7 +7,9 @@ branch or a named branch is a finding (`findings.md`) blamed on the
 landing, and so the goal, that caused it, and kept until a run passes
 its tests. A tier following goal branches is unchanged
 (`after-landing.md`, 5.4), and under `wait: cleared` a red reaches its
-goals or is a red of no goal's, as `after-landing.md`, section 7 says.
+goals as news, as `after-landing.md`, section 7 says, and is a finding
+too, routed to its live goal or the triager's (section 2, *Under `wait:
+cleared`*; `../draft/hint-backstop.md`, 10 and 14).
 What waits is section 12.
 
 ## 1. In one page
@@ -71,6 +73,32 @@ What waits is section 12.
   it, unblamed.
 - **It replaces the red of no goal's** (`after-landing.md`, section 7)
   for such a project's landing tiers: no finding is filed per landing.
+- **Under `wait: cleared`** (the user, 2026-12-01: one owner and one
+  record for every red), each landing a judged run newly reddens in its
+  tier, as `after-landing.md`, section 7 finds them, one red a landing
+  and a landing already red in that tier filing nothing more, is a
+  finding too, in the step that keeps the verdict, after its news to its
+  live goals:
+  - *its words* those of the red of no goal's (`after-landing.md`, 7):
+    titled `Red after landing on BRANCH: tier NAME`, its body the news's
+    words; filed once a landing and tier, as before;
+  - *its signature* the repository, the tier as its source, the
+    landing's failing ids, or none with `many` where its failures are
+    many, and its first line as above; *its blame* that landing, owned
+    or suspected as the verdict blames it (section 3);
+  - *`routed`* to the lowest-numbered goal its news reached, which holds
+    it (`finding-holdings.md`, 3), the news only its wake: judged at that
+    goal's end (`red-repairs.md`, 5), it goes back `new` to its holder by
+    the rule where its tests still fail. With no goal told, it is `new`
+    with no area but a follow's owner's, as the red of no goal's was;
+  - past the project's findings' bound, not filed, never holding the
+    tier, as before.
+
+  Their tier's judged runs clear them (section 6), give a many one its
+  ids (section 5), keeping its title, and judge those waiting at a
+  goal's end (`red-repairs.md`, 5.2), in that step before its filings,
+  as under `landed`; the held ids and the filings waiting on the tier's
+  record (section 7) stay `landed`'s.
 - **Kind `red`, severity `high`,** and no area but a follow's owner's
   (`forge/follows.md`, section 6): where a blamed landing brought a
   follow change, its lowest-numbered kept member's follow names it, as

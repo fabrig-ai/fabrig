@@ -329,9 +329,11 @@ is at its size's mark:
 ### 5.1 What is judged
 
 - **Any goal a red is routed to,** by `repair`, by `route` (the
-  culprit's live goal included) or by a goal started on a person's
-  answer: at its end, each uncleared red finding filed under `landed`
-  that is `routed` to it is judged. A finding routed by `route` gains a
+  culprit's live goal included), by a goal started on a person's
+  answer, or as its red is filed under `wait: cleared`
+  (`red-findings.md`, 2): at its end, each uncleared red finding with a
+  blame, filed under `landed` or so, that is `routed` to it is judged. A
+  finding routed by `route` or by its filing gains a
   repair record then, its attempts 0, so a routed goal counts in no
   cap.
 - **The root hears every task's end** (jig's `Ask::Release`, with its
