@@ -7,7 +7,7 @@ use forge::routing::{
 use jig_domain_contract::parts;
 use jig_domain_core_vocabulary::{authority, tasks};
 use skein_lib::{Env, List};
-use temper_engine_domain_boundary::{DocumentsItem, ForgeRepository, ForgeStart, ForgeWorkspace};
+use temper_engine_domain_boundary::{ForgeRepository, ForgeStart, ForgeWorkspace};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_limits::Limits;
@@ -84,14 +84,6 @@ pub fn run_workspace(
             own_holds: Box::new([]),
         }));
     }
-    let modify = if let Some(policy) = context.workspace_policy {
-        if workspace_disabled(policy) {
-            return None;
-        }
-        policy.modify
-    } else {
-        false
-    };
     let root = context.root;
     let may_write = context.write_verdict == authority::Answer::Allow;
     let parent = match context.requester {
@@ -108,6 +100,14 @@ pub fn run_workspace(
             Some(_) | None => None,
         },
         None => None,
+    };
+    let modify = if let Some(policy) = context.workspace_policy {
+        if workspace_disabled(policy) {
+            return documents_only_workspace(forge, env, context, inherited);
+        }
+        policy.modify
+    } else {
+        false
     };
     let head_before = match inherited {
         Some((_, forge_change::Delegate::Head { before })) => Some(before),
@@ -298,10 +298,7 @@ pub fn run_workspace(
     let documents =
         documents::workspace(forge, env, context, root, inherited, designs.as_slice(), repositories.as_slice());
     if let Some(item) = &documents {
-        for bytes in [&item.name, &item.owner, &item.repository, &item.reference] {
-            workspace_bytes = workspace_bytes.checked_add(skein_lib::len_u64(bytes.len()))?;
-        }
-        workspace_bytes = workspace_bytes.checked_add(u64::try_from(size_of::<DocumentsItem>()).ok()?)?;
+        workspace_bytes = workspace_bytes.checked_add(documents::item_bytes(item)?)?;
         if workspace_bytes > u64::from(env.limits.journal.run_bytes) {
             return None;
         }
@@ -329,6 +326,31 @@ pub fn run_workspace(
         pushes: pushes.into_boxed(),
         dropped_design: false,
     })
+}
+
+// Taking documents never grants a repository checkout to a charter without one.
+fn documents_only_workspace(
+    forge: &forge::Domain,
+    env: &Env<Limits>,
+    context: &parts::Preparation,
+    inherited: Option<(&forge::ChangeRow, forge_change::Delegate)>,
+) -> Option<WorkspacePlan> {
+    let mut run = crate::status::workspace(forge, context.project, context.task);
+    let offered = match inherited {
+        Some((row, _)) => row.handed_documents.is_some(),
+        None => documents::owns_plain_documents(forge, context.task),
+    };
+    if offered && let Some(item) = documents::workspace(forge, env, context, context.root, inherited, &[], &[]) {
+        run.size = u32::try_from(documents::item_bytes(&item)?).ok()?;
+        if run.size > env.limits.journal.run_bytes {
+            return None;
+        }
+        run.workspace.documents = Some(Box::new(item));
+        if let Some((row, _)) = inherited {
+            run.workstream = row.task;
+        }
+    }
+    Some(WorkspacePlan::required(run))
 }
 
 #[must_use]

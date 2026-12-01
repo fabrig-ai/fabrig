@@ -3879,12 +3879,6 @@ pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
             context.project,
         )?));
     }
-    if context.executor != (tasks::Executor::Job { kind: forge::FINISH_KIND })
-        && let Some(policy) = context.workspace_policy
-        && temper_engine_domain_procedures::workspace::workspace_disabled(policy)
-    {
-        return Some(WorkspacePlan::required(status_route::workspace(domain, context.project, context.task)));
-    }
     temper_engine_domain_procedures::workspace::run_workspace(
         &domain.forge,
         domain.config.forge_connector,

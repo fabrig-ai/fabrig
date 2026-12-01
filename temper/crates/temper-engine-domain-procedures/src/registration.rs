@@ -57,6 +57,7 @@ pub fn start(
 ) -> Option<Started> {
     let Inputs { forge, settings, models, connector, close_kind } = input;
     let task = context.task;
+    let handed_documents = forge::routing::handed_documents(&context.spec.parameters).ok()?;
     if prepared_parameter_conflict(&context.spec.parameters)
         || close_refusal(forge, connector, close_kind, context).is_some()
     {
@@ -153,7 +154,7 @@ pub fn start(
                 catch_up = Some(commit);
             }
             tasks::Parameter::Number { name: 20, value } if holder.is_none() => holder = Some(*value),
-            tasks::Parameter::Bytes { name: 6 | 10 | 20, .. } => {}
+            tasks::Parameter::Bytes { name: 6 | 10 | 20 | forge::routing::HANDED_DOCUMENTS, .. } => {}
             tasks::Parameter::Number { .. } | tasks::Parameter::Bytes { .. } | tasks::Parameter::Resource { .. } => {
                 return None;
             }
@@ -417,7 +418,7 @@ pub fn start(
                 questions: forge_change::Questions { route, ..forge_change::Questions::default() },
                 effect_account: None,
                 producer_failure: None,
-                handed_documents: forge::routing::handed_documents(&context.spec.parameters).ok()?,
+                handed_documents,
                 temper_dir_fault: None,
                 runner_ci: None,
                 close_at: None,

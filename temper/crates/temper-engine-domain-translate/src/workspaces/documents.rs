@@ -155,13 +155,18 @@ pub fn full_name(provider: Repository, reference: &[u8], bound: u32) -> Option<f
     Some(forge::Name { forge: provider.forge, repository: provider.repository, what: branch_what(reference, bound)? })
 }
 
-/// A reattached attempt has no volatile assignment claim. Its copy turn,
-/// goal writer slot or own documents record corroborates the writable item.
+/// A reattached attempt has no volatile assignment claim. Its project comes from
+/// the restored proof; the forge keeps its copy turn, goal writer or documents row.
 #[must_use]
-pub fn reattached(forge: &forge::Domain, context: &tasks::RunContext, bound: u32, attempt: u64) -> Option<forge::Name> {
-    let task = context.task;
-    let home = forge.home(context.project)?;
-    let root = context.root;
+pub fn reattached(forge: &forge::Domain, project: u32, task: u64, bound: u32, attempt: u64) -> Option<forge::Name> {
+    let home = forge.home(project)?;
+    if let Some(saved) = forge.documents(task)
+        && saved.repository == home.provider
+        && owns_plain_documents(forge, task)
+    {
+        return full_name(home.provider, &saved.reference, bound);
+    }
+    let root = forge.holding_context(task)?.root;
     if let Some(copy) = forge.copy(task)
         && copy.repository == forge::tag(home.provider.forge, home.provider.repository)
         && copy.turn?.attempt == attempt
@@ -169,9 +174,6 @@ pub fn reattached(forge: &forge::Domain, context: &tasks::RunContext, bound: u32
         return full_name(home.provider, &reference(home, root, task, bound)?, bound);
     }
     let own = reference(home, root, task, bound)?;
-    if owns_plain_documents(forge, task) && record(forge, home.provider, task, &own).is_some() {
-        return full_name(home.provider, &own, bound);
-    }
     let goal = full_name(home.provider, &tree_branch(home, root, b'g', task, None, bound)?, bound)?;
     let hold = forge.hold(&goal)?;
     if hold.task != task || hold.dot_goal == forge::DotGoal::Goal {

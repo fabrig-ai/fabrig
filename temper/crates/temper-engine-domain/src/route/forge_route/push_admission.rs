@@ -229,7 +229,8 @@ pub(crate) fn documents_destination(domain: &Domain, task: u64, attempt: u64) ->
         Some(_) => None,
         None => documents::reattached(
             &domain.forge,
-            domain.engine.task_context(task)?.as_ref(),
+            domain.claimed_run(task, attempt)?.project,
+            task,
             domain.limits.forge.name_bytes,
             attempt,
         ),

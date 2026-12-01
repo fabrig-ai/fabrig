@@ -6166,16 +6166,28 @@ fn step_read(
                         return;
                     }
 
-                    branch_changed(
-                        d,
-                        env,
-                        skein_forge_client::Resource {
-                            repository,
-                            what: skein_forge_client::What::Branch(base.clone()),
-                        },
-                        commit,
-                        out,
-                    );
+                    let resource = skein_forge_client::Resource {
+                        repository,
+                        what: skein_forge_client::What::Branch(base.clone()),
+                    };
+                    let watch_lags =
+                        if let Some(cached) = d.client.cached(&resource) { cached.tip != Some(commit) } else { false };
+                    branch_changed(d, env, resource, commit, out);
+                    if watch_lags {
+                        // A fresh decision read does not update the live watch's cache.
+                        child(
+                            d,
+                            env,
+                            skein_forge_client::Event::Hint {
+                                hint: skein_forge::api::Hint {
+                                    repository,
+                                    change: skein_forge::api::Change::Branch(base.clone()),
+                                    key: None,
+                                },
+                            },
+                            out,
+                        );
+                    }
                 }
                 Ok(_) | Err(_) => {
                     unreachable!("fresh read answer checked");
