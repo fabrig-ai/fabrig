@@ -711,3 +711,288 @@ slow-timeout = { period = "2000ms" }
 [[profile.real-hearth.overrides]]
 platform = 'cfg(target_os = "macos")'
 slow-timeout = { period = "12s" }
+
+# After landing, what the gate ran and runs no more (the user, 12-01; tools/tiers/layers.md, 9.4): fuzzy-TREE, the
+# fuzzy suite as the gate ran it, and worlds-TREE, the worlds the focused profile leaves out. Each is a pair as
+# real-TREE is (9.2), with its own report and the macOS overrides that double its Linux slow periods.
+
+[profile.fuzzy-skein]
+junit = { path = "junit.xml" }
+default-filter = """
+(
+  (package(/^skein-/) | package(=forgejo-conformance) | package(=github-conformance))
+    & ((kind(test) | package(=skein-deflate)) & test(/^fuzzy::/))
+) & (
+  binary_id(=skein-browser-world::suite) |
+  binary_id(=skein-channel-world::suite) |
+  binary_id(=skein-codec-tests::suite) |
+  binary_id(=skein-conformance-sim::suite) |
+  binary_id(=skein-deflate) |
+  binary_id(=skein-echo-world::simulated) |
+  binary_id(=skein-fake-checkout-tests::suite) |
+  binary_id(=skein-fake-peers-tests::simulated) |
+  binary_id(=skein-forge-client-world::suite) |
+  binary_id(=skein-forge-dialect-tests::suite) |
+  binary_id(=skein-forge-machine-world::suite) |
+  binary_id(=skein-forge-protocol-world::suite) |
+  binary_id(=skein-forge-setup-world::suite) |
+  binary_id(=skein-http-world::suite) |
+  binary_id(=skein-io-world::suite) |
+  binary_id(=skein-json-world::suite) |
+  binary_id(=skein-kv-tests::simulated) |
+  binary_id(=skein-lib-tests::suite) |
+  binary_id(=skein-llm-connection-world::suite) |
+  binary_id(=skein-llm-world::suite) |
+  binary_id(=skein-oauth-accounts-world::simulated) |
+  binary_id(=skein-oauth-issuer-world::suite) |
+  binary_id(=skein-oauth-world::suite) |
+  binary_id(=skein-protocol-world::suite) |
+  binary_id(=skein-sim-tests::suite) |
+  binary_id(=skein-tls-world::suite) |
+  binary_id(=skein-toml-tests::suite) |
+  binary_id(=skein-ui-tests::suite) |
+  binary_id(=skein-world-tests::simulated)
+)
+"""
+global-timeout = "645s"
+slow-timeout = { period = "40s" }
+
+[[profile.fuzzy-skein.overrides]]
+platform = 'cfg(target_os = "macos")'
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "20s" }
+
+[[profile.fuzzy-skein.overrides]]
+platform = 'cfg(target_os = "macos")'
+slow-timeout = { period = "80s" }
+
+[[profile.fuzzy-skein.overrides]]
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "10s" }
+
+[profile.fuzzy-smith]
+junit = { path = "junit.xml" }
+default-filter = """
+(
+  package(/^smith(-|$)/)
+    & (kind(test) & test(/^fuzzy::/)) & not binary(=live)
+) & (
+  binary_id(=smith-agent-process-world::suite) |
+  binary_id(=smith-agent-service::suite) |
+  binary_id(=smith-agent-shell::suite) |
+  binary_id(=smith-agent-world::suite) |
+  binary_id(=smith-bench::step) |
+  binary_id(=smith-channel-world::suite) |
+  binary_id(=smith-codecs-world::suite) |
+  binary_id(=smith-host-world::suite) |
+  binary_id(=smith-hosts-world::suite) |
+  binary_id(=smith-local-process-world::suite) |
+  binary_id(=smith-local-world::suite) |
+  binary_id(=smith-machine-world::simulated) |
+  binary_id(=smith-protocol-llm-world::suite) |
+  binary_id(=smith-run-world::suite) |
+  binary_id(=smith-session-world::suite) |
+  binary_id(=smith-tools-world::suite)
+)
+"""
+global-timeout = "645s"
+slow-timeout = { period = "40s" }
+
+[[profile.fuzzy-smith.overrides]]
+platform = 'cfg(target_os = "macos")'
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "20s" }
+
+[[profile.fuzzy-smith.overrides]]
+platform = 'cfg(target_os = "macos")'
+slow-timeout = { period = "80s" }
+
+[[profile.fuzzy-smith.overrides]]
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "10s" }
+
+[profile.fuzzy-jig]
+junit = { path = "junit.xml" }
+default-filter = """
+(
+  package(/^jig(-|$)/)
+    & (kind(test) & test(/^fuzzy::/)) & not binary(=live)
+    & not binary(/^browser_/)
+) & (
+  binary_id(=jig-accounts-world::suite) |
+  binary_id(=jig-brief-world::suite) |
+  binary_id(=jig-channel-world::suite) |
+  binary_id(=jig-client-protocol-http::frames) |
+  binary_id(=jig-client-protocol-world::suite) |
+  binary_id(=jig-client-views-world::suite) |
+  binary_id(=jig-client-wire-world::suite) |
+  binary_id(=jig-client-world::joint) |
+  binary_id(=jig-client-world::suite) |
+  binary_id(=jig-conformance-world::suite) |
+  binary_id(=jig-core-world::disk) |
+  binary_id(=jig-core-world::suite) |
+  binary_id(=jig-engine-clients-world::protocol) |
+  binary_id(=jig-engine-workers-world::suite) |
+  binary_id(=jig-fleet-world::suite) |
+  binary_id(=jig-host-world::suite) |
+  binary_id(=jig-notes-world::suite) |
+  binary_id(=jig-one-process-world::suite) |
+  binary_id(=jig-ops-world::suite) |
+  binary_id(=jig-people-world::suite) |
+  binary_id(=jig-protocol-accounts-world::suite) |
+  binary_id(=jig-protocol-worker-wire::layouts) |
+  binary_id(=jig-store-codecs-world::suite) |
+  binary_id(=jig-store-world::frame_limits) |
+  binary_id(=jig-store-world::suite) |
+  binary_id(=jig-tasks-world::suite) |
+  binary_id(=jig-test-connector-world::suite) |
+  binary_id(=jig-worker-link-world::suite) |
+  binary_id(=jig-worker-wire-world::suite)
+)
+"""
+global-timeout = "645s"
+slow-timeout = { period = "40s" }
+
+[[profile.fuzzy-jig.overrides]]
+platform = 'cfg(target_os = "macos")'
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "20s" }
+
+[[profile.fuzzy-jig.overrides]]
+platform = 'cfg(target_os = "macos")'
+slow-timeout = { period = "80s" }
+
+[[profile.fuzzy-jig.overrides]]
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "10s" }
+
+[profile.fuzzy-temper]
+junit = { path = "junit.xml" }
+default-filter = """
+(
+  package(/^temper(-|$)/)
+    & (((kind(test) | package(=temper-engine-domain) | package(=temper-worker-domain) | package(=temper-worker-domain-tooling) | package(=temper-config-shell) | package(=temper-settings-form)) & test(/^fuzzy::/))
+       | ((package(=temper-engine-domain-forge) | package(=temper-engine-domain-forge-change) | package(=temper-engine-domain-forge-landing) | package(=temper-engine-domain-forge-tiers)) & kind(lib) & test(/^fuzzy::/))
+       | (package(=temper-engine-service-component) & test(/^tests::sign_in::fuzzy_/)))
+    & not binary(/^(process|live|live_github)$/)
+) & (
+  binary_id(=temper-charter-set::assembly) |
+  binary_id(=temper-charter-set::charter) |
+  binary_id(=temper-client-shell-terminal::suite) |
+  binary_id(=temper-client-shell-tui::suite) |
+  binary_id(=temper-client-world::suite) |
+  binary_id(=temper-codecs-world::suite) |
+  binary_id(=temper-config-shell) |
+  binary_id(=temper-conformance-world::suite) |
+  binary_id(=temper-engine-domain) |
+  binary_id(=temper-engine-domain-forge) |
+  binary_id(=temper-engine-domain-forge-change) |
+  binary_id(=temper-engine-domain-forge-closer::step) |
+  binary_id(=temper-engine-domain-forge-landing) |
+  binary_id(=temper-engine-domain-forge-tiers) |
+  binary_id(=temper-engine-domain-ways::resolution) |
+  binary_id(=temper-engine-domain-ways::suite) |
+  binary_id(=temper-engine-domain-world::suite) |
+  binary_id(=temper-engine-forge-world::suite) |
+  binary_id(=temper-engine-protocol-forge-world::suite) |
+  binary_id(=temper-engine-service-component) |
+  binary_id(=temper-one-process-world::suite) |
+  binary_id(=temper-protocol-reaches::suite) |
+  binary_id(=temper-protocol-temper-dir::ci) |
+  binary_id(=temper-protocol-temper-dir::judgement) |
+  binary_id(=temper-protocol-ways::goals) |
+  binary_id(=temper-protocol-ways::way_records) |
+  binary_id(=temper-protocol-ways::ways) |
+  binary_id(=temper-qa-tool::step) |
+  binary_id(=temper-settings-form) |
+  binary_id(=temper-system-world::suite) |
+  binary_id(=temper-worker-checkout-world::fakes) |
+  binary_id(=temper-worker-domain) |
+  binary_id(=temper-worker-domain-tooling) |
+  binary_id(=temper-worker-domain-world::suite) |
+  binary_id(=temper-worker-protocol-git-world::suite)
+)
+"""
+global-timeout = "645s"
+slow-timeout = { period = "40s" }
+
+[[profile.fuzzy-temper.overrides]]
+platform = 'cfg(target_os = "macos")'
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "20s" }
+
+[[profile.fuzzy-temper.overrides]]
+platform = 'cfg(target_os = "macos")'
+slow-timeout = { period = "80s" }
+
+[[profile.fuzzy-temper.overrides]]
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "10s" }
+
+[profile.fuzzy-hearth]
+junit = { path = "junit.xml" }
+default-filter = """
+(
+  package(/^hearth(-|$)/) & (kind(test) & test(/^fuzzy::/))
+) & (
+  binary_id(=hearth-accounts-world::suite) |
+  binary_id(=hearth-builder-world::simulated) |
+  binary_id(=hearth-config-world::suite) |
+  binary_id(=hearth-git-world::suite) |
+  binary_id(=hearth-mmdebstrap-world::suite) |
+  binary_id(=hearth-render-world::suite) |
+  binary_id(=hearth-template-world::suite) |
+  binary_id(=hearth-tree-world::suite)
+)
+"""
+global-timeout = "645s"
+slow-timeout = { period = "40s" }
+
+[[profile.fuzzy-hearth.overrides]]
+platform = 'cfg(target_os = "macos")'
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "20s" }
+
+[[profile.fuzzy-hearth.overrides]]
+platform = 'cfg(target_os = "macos")'
+slow-timeout = { period = "80s" }
+
+[[profile.fuzzy-hearth.overrides]]
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "10s" }
+
+[profile.worlds-jig]
+junit = { path = "junit.xml" }
+default-filter = """
+(
+  binary_id(=jig-core-world::suite)
+) & not test(/^fuzzy::/)
+"""
+
+[[profile.worlds-jig.overrides]]
+platform = 'cfg(target_os = "macos")'
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "2000ms" }
+
+[[profile.worlds-jig.overrides]]
+platform = 'cfg(target_os = "macos")'
+slow-timeout = { period = "12s" }
+
+[profile.worlds-temper]
+junit = { path = "junit.xml" }
+default-filter = """
+(
+  binary_id(=temper-client-world::suite) |
+  binary_id(=temper-engine-domain-world::suite) |
+  binary_id(=temper-one-process-world::suite)
+) & not test(/^fuzzy::/)
+"""
+
+[[profile.worlds-temper.overrides]]
+platform = 'cfg(target_os = "macos")'
+filter = "package(/^jig(-|$)/) | package(/^hearth(-|$)/)"
+slow-timeout = { period = "2000ms" }
+
+[[profile.worlds-temper.overrides]]
+platform = 'cfg(target_os = "macos")'
+slow-timeout = { period = "12s" }
