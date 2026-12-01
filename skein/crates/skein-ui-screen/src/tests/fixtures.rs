@@ -609,6 +609,58 @@ pub fn disclosures() -> Tree {
     finish(b)
 }
 
+pub fn goals_table() -> Tree {
+    let mut b = Builder::new(&LIMITS);
+    b.open(Role::Page);
+    b.open(Role::List);
+    b.open(Role::Item);
+    leaf(&mut b, Role::Text, b"Goals");
+    b.open(Role::Table);
+    b.open(Role::Row);
+    for head in [b"Goal".as_slice(), b"Title", b"State"] {
+        leaf(&mut b, Role::ColumnHeader, head);
+    }
+    b.close();
+    for (number, title, state) in [
+        (b"19176", b"jig's core children become private to the engine".as_slice(), b"Running"),
+        (b"19177", b"The core's continuations become one typed reply".as_slice(), b"Waiting"),
+    ] {
+        b.open(Role::Row);
+        leaf(&mut b, Role::Cell, number);
+        leaf(&mut b, Role::Cell, title);
+        leaf(&mut b, Role::Cell, state);
+        b.close();
+    }
+    b.close();
+    b.close();
+    b.close();
+    b.close();
+    finish(b)
+}
+
+/// The two widest columns tie after giving one. The head and the last row are ragged.
+pub fn ragged_table() -> Tree {
+    let mut b = Builder::new(&LIMITS);
+    b.open(Role::Page);
+    b.open(Role::Table);
+    b.open(Role::Row);
+    leaf(&mut b, Role::ColumnHeader, b"First");
+    leaf(&mut b, Role::ColumnHeader, b"Second");
+    b.close();
+    b.open(Role::Row);
+    b.style(BLUE);
+    leaf(&mut b, Role::RowHeader, "界12345678".as_bytes());
+    leaf(&mut b, Role::Cell, b"123456789");
+    leaf(&mut b, Role::Cell, b"end");
+    b.close();
+    b.open(Role::Row);
+    leaf(&mut b, Role::Cell, b"fewer");
+    b.close();
+    b.close();
+    b.close();
+    finish(b)
+}
+
 pub fn table_edges() -> Tree {
     let mut b = Builder::new(&LIMITS);
     b.open(Role::Page);
@@ -623,9 +675,13 @@ pub fn table_edges() -> Tree {
     b.close();
     b.close();
     b.open(Role::Row);
-    leaf(&mut b, Role::Cell, b"");
+    b.description(b"data row");
+    b.open(Role::Cell);
+    b.description(b"empty data cell");
+    b.close();
     leaf(&mut b, Role::Cell, b"");
     b.close();
+    leaf(&mut b, Role::Paragraph, b"between");
     b.open(Role::Row);
     b.position(2);
     b.state(State::Selected);

@@ -185,6 +185,50 @@ fn golden_frames_lay_bands_text_fields_scroll_and_roles() {
 }
 
 #[test]
+#[expect(clippy::disallowed_macros, reason = "the hand-written grids pin text and paint at each room")]
+#[expect(clippy::disallowed_types, reason = "lossy strings make the golden's failed byte comparison readable")]
+fn tables_share_ruled_columns() {
+    let goals = fixtures::goals_table();
+    let ragged = fixtures::ragged_table();
+    let theme = fixtures::theme();
+    for (tree, columns, rows, expected) in [
+        (&goals, 102, 6, include_bytes!("golden/table-wide.txt").as_slice()),
+        (&goals, 60, 8, include_bytes!("golden/table-narrowed.txt").as_slice()),
+        (&goals, 32, 13, include_bytes!("golden/table-wrapped.txt").as_slice()),
+        (&goals, 12, 9, include_bytes!("golden/table-cut.txt").as_slice()),
+        (&ragged, 22, 7, include_bytes!("golden/table-ragged.txt").as_slice()),
+    ] {
+        let size = Size { rows, columns };
+        let mut frame = Frame::new(size);
+        render(tree, &theme, size, &mut Focus::default(), &mut frame);
+        let printed = frame.print();
+        assert_eq!(String::from_utf8_lossy(&printed), String::from_utf8_lossy(expected), "{columns} columns");
+    }
+
+    // A viewport can start and end inside one logical table row.
+    let size = Size { columns: 32, rows: 3 };
+    let mut frame = Frame::new(size);
+    let mut focus = Focus { scroll: 5, ..Focus::default() };
+    render(&goals, &theme, size, &mut focus, &mut frame);
+    assert_eq!(
+        frame.text().as_ref(),
+        "        │ become       │\n        │ private to   │\n        │ the engine   │\n".as_bytes()
+    );
+
+    // At room two the cut table still lays a wide glyph and its continuation.
+    let size = Size { columns: 2, rows: 5 };
+    let mut frame = Frame::new(size);
+    render(&ragged, &theme, size, &mut Focus::default(), &mut frame);
+    assert_eq!(
+        frame.row(4).expect("first data line"),
+        [Cell { glyph: '界', paint: fixtures::BLUE_PAINT }, Cell { glyph: '\0', paint: fixtures::BLUE_PAINT },]
+    );
+    let cut = Size { columns: 1, rows: 5 };
+    render(&ragged, &theme, cut, &mut Focus::default(), &mut frame);
+    assert_eq!(frame.row(4).expect("clipped data line"), [Cell::BLANK]);
+}
+
+#[test]
 #[expect(clippy::too_many_lines, reason = "focus, paint and caret rows share one test process")]
 fn rendering_honours_focus_paints_scroll_and_frame_bounds() {
     let mut b = Builder::new(&LIMITS);
@@ -543,14 +587,18 @@ fn rendering_honours_focus_paints_scroll_and_frame_bounds() {
         (
             "empty headers and data, outside headers",
             fixtures::table_edges(),
-            Size { columns: 40, rows: 8 },
-            "table\nheader row\nempty header\n |\ndata (selected) (2 of 9)\ncontinued\nSorted (descending)\noutside row\n",
+            Size { columns: 40, rows: 12 },
+            concat!(
+                "table\nheader row\nempty header\n                              │\n",
+                "  data row\n  empty data cell\n──────────────────────────────┼─\nbetween\n",
+                "data                          │\ncontinued (selected) (2 of 9) │\nSorted (descending)\noutside row\n",
+            ),
         ),
         (
-            "row wraps at its room",
+            "row wraps within its columns",
             fixtures::wrapped_row(),
-            Size { columns: 20, rows: 2 },
-            "alpha beta gamma\ndelta | epsilon\n",
+            Size { columns: 20, rows: 3 },
+            "alpha beta │ epsilon\ngamma      │\ndelta      │\n",
         ),
         (
             "code cuts, quote marks repeat, progress and unnamed fallback",
