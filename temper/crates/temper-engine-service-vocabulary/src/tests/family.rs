@@ -3416,6 +3416,7 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         }),
         may_change: true,
         files: Box::default(),
+        offered: Box::default(),
     }
 }
 
@@ -3950,6 +3951,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
     for _ in 0..w::CEILINGS.path_rules_rows {
         rows.push(row.clone()).unwrap();
     }
+    let offered = worst_offered_ways(&path);
     let document = ways::WaysDocument {
         rules: ways::PathRules { rows: rows.into_boxed(), note: repeated(b'n', w::CEILINGS.path_rules_note) },
         project,
@@ -3962,10 +3964,12 @@ fn the_worst_small_ways_document_fits_its_decision() {
         }),
         may_change: true,
         files: worst_ways_files(),
+        offered,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(panel.files.len(), w::CEILINGS.ways_panel_files);
+    assert_eq!(panel.offered.len(), w::CEILINGS.ways_panel_offered);
     assert_eq!(panel.rules.rows.len(), w::CEILINGS.path_rules_rows);
     assert_eq!(panel.rules.note.len(), usize::try_from(w::CEILINGS.path_rules_note).unwrap());
     assert_eq!(wire::decode_ways_panel(&bytes, &w::CEILINGS), Some(panel));
@@ -3979,6 +3983,39 @@ fn the_worst_small_ways_document_fits_its_decision() {
         "WaysPanel: {} encoded bytes; decision allowance: {delivery_bytes}",
         bytes.len()
     );
+}
+
+fn worst_offered_ways(own: &ways::Path) -> Box<[ways::WayRow]> {
+    use forge::CopyExitTake::{Branch, Diff, Documents, Words};
+
+    let mut stops = List::with_capacity(w::CEILINGS.branch_path_stops);
+    for _ in 0..w::CEILINGS.branch_path_stops {
+        stops.push(own.stops.first().unwrap().clone()).unwrap();
+    }
+    let path = ways::Path {
+        stops: stops.into_boxed(),
+        gathered: Some(ways::Gathered { first: 2, end: 24, recipe: repeated(b'r', w::CEILINGS.gathered_recipe) }),
+        ..own.clone()
+    };
+    // A watch draws only good rows; exercise the row's full wire bounds here.
+    let mut faults = List::with_capacity(w::CEILINGS.way_row_faults);
+    for _ in 0..w::CEILINGS.way_row_faults {
+        faults.push(repeated(b'f', w::CEILINGS.way_row_faults_item)).unwrap();
+    }
+    let row = ways::WayRow {
+        name: repeated(b'n', w::CEILINGS.way_row_name),
+        headline: repeated(b'h', w::CEILINGS.way_row_headline),
+        line: Some(repeated(b'l', w::CEILINGS.way_row_line_some)),
+        exit: Some(forge::CopyExitKind::Delegate),
+        takes: Box::new([Diff, Branch, Words, Documents]),
+        path: Some(path),
+        faults: faults.into_boxed(),
+    };
+    let mut rows = List::with_capacity(w::CEILINGS.ways_panel_offered);
+    for _ in 0..w::CEILINGS.ways_panel_offered {
+        rows.push(row.clone()).unwrap();
+    }
+    rows.into_boxed()
 }
 
 fn worst_ways_files() -> Box<[ways::RepositoryFile]> {

@@ -1781,8 +1781,75 @@ pub fn path_rules_to_record(value: &temper_engine_domain::ways::PathRules) -> Re
     })
 }
 
+#[must_use]
+pub fn exit_kind_to_record(value: &temper_engine_domain_forge::CopyExitKind) -> temper_client_protocol_wire::v1::ExitKind {
+    match value {
+        temper_engine_domain_forge::CopyExitKind::Landing => temper_client_protocol_wire::v1::ExitKind::Landing,
+        temper_engine_domain_forge::CopyExitKind::Delegate => temper_client_protocol_wire::v1::ExitKind::Delegate,
+    }
+}
+
+#[must_use]
+pub fn exit_take_to_record(value: &temper_engine_domain_forge::CopyExitTake) -> temper_client_protocol_wire::v1::ExitTake {
+    match value {
+        temper_engine_domain_forge::CopyExitTake::Diff => temper_client_protocol_wire::v1::ExitTake::Diff,
+        temper_engine_domain_forge::CopyExitTake::Branch => temper_client_protocol_wire::v1::ExitTake::Branch,
+        temper_engine_domain_forge::CopyExitTake::Words => temper_client_protocol_wire::v1::ExitTake::Words,
+        temper_engine_domain_forge::CopyExitTake::Documents => temper_client_protocol_wire::v1::ExitTake::Documents,
+    }
+}
+
+pub fn way_row_to_record(value: &temper_engine_domain::ways::WayRow) -> Result<temper_client_protocol_wire::v1::WayRow, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain::ways::WayRow { name: field_000000, headline: field_000001, line: field_000002, exit: field_000003, takes: field_000004, path: field_000005, faults: field_000006 } = value;
+    Ok(temper_client_protocol_wire::v1::WayRow {
+        name: field_000000.clone(),
+        headline: field_000001.clone(),
+        line: match field_000002 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        exit: match field_000003 {
+            Some(item) => {
+                let converted = exit_kind_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        takes: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAY_ROW_TAKES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = exit_take_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        path: match field_000005 {
+            Some(item) => {
+                let converted = branch_path_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        faults: {
+            let source = field_000006;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAY_ROW_FAULTS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006, files: field_000007 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006, files: field_000007, offered: field_000008 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         ways: {
@@ -1818,6 +1885,16 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
                 let converted = repository_file_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        offered: {
+            let source = field_000008;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_OFFERED.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = way_row_to_record(item)?;
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
@@ -2418,24 +2495,6 @@ pub fn copy_saved_to_record(value: &temper_engine_domain_forge::CopySaveView) ->
     temper_client_protocol_wire::v1::CopySaved {
         at: skein_codec::convert::wall_to_record(field_000000),
         outcome: copy_save_outcome_to_record(field_000001)
-    }
-}
-
-#[must_use]
-pub fn exit_kind_to_record(value: &temper_engine_domain_forge::CopyExitKind) -> temper_client_protocol_wire::v1::ExitKind {
-    match value {
-        temper_engine_domain_forge::CopyExitKind::Landing => temper_client_protocol_wire::v1::ExitKind::Landing,
-        temper_engine_domain_forge::CopyExitKind::Delegate => temper_client_protocol_wire::v1::ExitKind::Delegate,
-    }
-}
-
-#[must_use]
-pub fn exit_take_to_record(value: &temper_engine_domain_forge::CopyExitTake) -> temper_client_protocol_wire::v1::ExitTake {
-    match value {
-        temper_engine_domain_forge::CopyExitTake::Diff => temper_client_protocol_wire::v1::ExitTake::Diff,
-        temper_engine_domain_forge::CopyExitTake::Branch => temper_client_protocol_wire::v1::ExitTake::Branch,
-        temper_engine_domain_forge::CopyExitTake::Words => temper_client_protocol_wire::v1::ExitTake::Words,
-        temper_engine_domain_forge::CopyExitTake::Documents => temper_client_protocol_wire::v1::ExitTake::Documents,
     }
 }
 

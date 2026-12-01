@@ -15,15 +15,16 @@ pub const BOUNDS: Bounds = Bounds {
 };
 
 // Replace the smallest panel's empty PathRules (two zero counts), keeping
-// its suffix: may_change (one byte) and the empty files list (one count).
+// its suffix: may_change and the two empty files and offered lists.
 pub fn ways_with_unchecked_rules(panel: &v1::WaysPanel, rows: u32, row: &v1::PathRule, note: &[u8]) -> Box<[u8]> {
     assert!(panel.rules.rows.is_empty());
     assert_eq!(panel.rules.note.len(), 0);
     assert!(panel.files.is_empty());
     let bytes = crate::ways_panel(panel);
-    let start = bytes.len().checked_sub(13).expect("rules, permission and files");
+    assert!(panel.offered.is_empty());
+    let start = bytes.len().checked_sub(17).expect("rules, permission and lists");
     let (prefix, tail) = bytes.split_at_checked(start).expect("rules start inside the panel");
-    let suffix = tail.get(8..).expect("permission and files after the empty rules");
+    let suffix = tail.get(8..).expect("permission and lists after the empty rules");
     let fields = [&row.paths, &row.review, &row.sign_off, &row.lands];
     let mut row_bytes = 0_usize;
     for field in fields {
@@ -52,7 +53,7 @@ pub fn ways_with_unchecked_rules(panel: &v1::WaysPanel, rows: u32, row: &v1::Pat
     }
     writer.put(&u32::try_from(note.len()).unwrap().to_be_bytes()).expect("note length");
     writer.put(note).expect("note bytes");
-    writer.put(suffix).expect("permission and files");
+    writer.put(suffix).expect("permission and lists");
     writer.finish()
 }
 

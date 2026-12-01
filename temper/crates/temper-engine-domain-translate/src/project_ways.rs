@@ -3,14 +3,17 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;
-use jig_domain_core_vocabulary::people::TemplateExecutor;
+use jig_domain_core_vocabulary::{ProjectCharter, people::TemplateExecutor};
 use skein_lib::{Decimal, List, Map, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
-use temper_engine_domain_ways as ways;
+use temper_engine_domain_ways::{self as ways, work::offers};
+use temper_protocol_temper_dir::{FloorReviewer, Way, WaysToml};
 
 mod agents;
 mod charter;
 mod rule;
+#[cfg(test)]
+mod tests;
 pub use agents::{agent, chat_charter, select};
 pub use charter::charter_card;
 pub use rule::rule_card;
@@ -339,7 +342,63 @@ fn role_name(number: u32) -> Box<[u8]> {
     }
 }
 
-/// Draw the project's path and the paths it could take with each stock way.
+/// Draw one offered way over the reader's branch and landing rules.
+#[must_use]
+#[expect(clippy::manual_map, reason = "step code projects optional paths and exits without closures")]
+pub fn way_row(
+    way: &Way,
+    defaults: &WaysToml,
+    reviewer: Option<&FloorReviewer>,
+    charters: &[ProjectCharter],
+    inputs: &ways::Inputs,
+) -> ways::WayRow {
+    let path = if let Some(start) = ways::candidate_start(way, defaults, reviewer, charters) {
+        let with_start = ways::Inputs { start: ways::Start::Way(Box::new(start)), ..inputs.clone() };
+        Some(ways::derive(&with_start))
+    } else {
+        None
+    };
+    let exit =
+        if let Some(kind) = temper_protocol_ways::exit_kind(way) { Some(offers::exit_kind_view(kind)) } else { None };
+    ways::WayRow {
+        name: way.name.clone(),
+        headline: way.headline.clone(),
+        line: way.line.clone(),
+        exit,
+        takes: offers::exit_takes_view(&way.takes),
+        path,
+        faults: Box::default(),
+    }
+}
+
+fn offered(forge: &forge::Domain, project: u32, inputs: &ways::Inputs) -> Box<[ways::WayRow]> {
+    let Ok(catalog) = offers::catalog(forge.home(project), forge.temper_revision(project)) else {
+        return Box::default();
+    };
+    let Ok(offered) = offers::read_offered(&catalog) else { return Box::default() };
+    let stock;
+    let (defaults, charters) = match &catalog {
+        offers::Catalog::Stock => {
+            stock = temper_protocol_ways::stock_ways_toml();
+            (&stock, Box::default())
+        }
+        offers::Catalog::Own { ways, row, .. } => {
+            let mut files = List::with_capacity(u32::try_from(row.files.len()).expect("bounded revision files"));
+            for file in &row.files {
+                files.push((file.path.as_ref(), file.bytes.as_ref())).expect("one entry per file");
+            }
+            (ways.as_ref(), forge::project_charters(files.as_slice()))
+        }
+    };
+    let reviewer = forge.deployment_charters().reviewer.as_ref();
+    let mut rows = List::with_capacity(u32::try_from(offered.len()).expect("bounded catalogue"));
+    for way in &offered {
+        rows.push(way_row(way, defaults, reviewer, &charters, inputs)).expect("one row per offered way");
+    }
+    rows.into_boxed()
+}
+
+/// Draw the project's path, its offered ways and the paths it could take with each stock preset.
 #[must_use]
 pub fn document(
     facts: &ProjectFacts,
@@ -387,6 +446,7 @@ pub fn document(
         rules: ways::rules_by_path(&own_inputs),
         may_change: facts.role == jig_domain_core_vocabulary::people::Role::Owner,
         files: repository_files(forge, project),
+        offered: offered(forge, project, &own_inputs),
     }
 }
 

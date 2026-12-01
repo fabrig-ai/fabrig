@@ -230,7 +230,10 @@ record WayRole by hand
 record StockWay = ways::WayEntry { items slice, roles slice }
 record PathRule = ways::PathRule
 record PathRules = ways::PathRules { rows slice }
-record WaysPanel = ways::WaysDocument { ways slice, files slice }
+enum ExitKind = f::CopyExitKind
+enum ExitTake = f::CopyExitTake
+record WayRow = ways::WayRow { takes slice, faults slice }
+record WaysPanel = ways::WaysDocument { ways slice, files slice, offered slice }
 record WayView
 record ProposalView
 record CharterView
@@ -313,8 +316,6 @@ enum Read by hand
 enum CopyState = f::CopyState
 enum CopySaveOutcome = f::CopySaveOutcome
 record CopySaved = f::CopySaveView { at via s::wall }
-enum ExitKind = f::CopyExitKind
-enum ExitTake = f::CopyExitTake
 record ChatExit = f::CopyExitView { takes slice }
 record OfferGoal = f::OfferGoal { after slice }
 record StandingOffer = f::CopyOfferView { goals slice }

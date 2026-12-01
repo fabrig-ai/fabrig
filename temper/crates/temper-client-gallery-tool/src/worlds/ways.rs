@@ -151,6 +151,7 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
         },
         may_change: name != Some("ask-ways-member"),
         files: files(name),
+        offered: List::with_capacity(0),
     };
     for up in [
         jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },

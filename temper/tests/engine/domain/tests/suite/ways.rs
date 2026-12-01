@@ -268,6 +268,25 @@ fn a_ways_watch_delivers_the_stock_items_and_readers_permission_after_commit() {
 }
 
 #[test]
+fn a_project_without_ways_toml_watches_the_stock_catalogue() {
+    let mut driver = driver();
+    let session = driver.session();
+    watch(&mut driver, session);
+    driver.settle();
+    let documents = documents(&driver);
+    let [panel] = documents.as_slice() else { panic!("one initial ways document") };
+    assert_eq!(panel.ways.len(), STOCK_WAYS);
+    let offered: Vec<_> = panel.offered.iter().map(|row| row.name.as_ref()).collect();
+    assert_eq!(offered, [b"land".as_slice(), b"hand-it-over", b"milestone"]);
+    for row in &panel.offered {
+        let path = row.path.as_ref().expect("every stock way lands");
+        assert_eq!(path.branch, panel.own.branch);
+        assert!(!path.stops.is_empty());
+        assert!(row.faults.is_empty());
+    }
+}
+
+#[test]
 fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
     let mut driver = driver();
     let next_owner = member(&mut driver);
@@ -303,7 +322,11 @@ fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
         key: [30; 16],
         digest: [30; 32],
         carried: None,
-        request: engine::Application::Forge(forge::Ask::Adopt(fixtures::adoption(FORGE))),
+        // Observe adoption apart from the home's separate revision mark.
+        request: engine::Application::Forge(forge::Ask::Adopt(forge::Adoption {
+            home: false,
+            ..fixtures::adoption(FORGE)
+        })),
     }));
     driver.settle();
     let got = documents(&driver);

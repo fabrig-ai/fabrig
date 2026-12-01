@@ -594,9 +594,10 @@ Watching: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Way: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WayNotExit: ceilings encoded=2349 decoded=3104; at_most(3) encoded=37 decoded=60
 WayRole: ceilings encoded=497 decoded=480; at_most(3) encoded=20 decoded=3
+WayRow: ceilings encoded=65582 decoded=72348; at_most(3) encoded=386 decoded=906
 WayView: ceilings encoded=48803 decoded=55392; at_most(3) encoded=344 decoded=843
 Ways: ceilings encoded=294716 decoded=305280; at_most(3) encoded=205 decoded=525
-WaysPanel: ceilings encoded=42225147 decoded=42261496; at_most(3) encoded=2079 decoded=5319
+WaysPanel: ceilings encoded=46422399 decoded=46905080; at_most(3) encoded=3241 decoded=8661
 WaysRead: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WaysState: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3
 WaysSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
@@ -612,4 +613,4 @@ WorkFreshness: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WorkLlm: ceilings encoded=4175 decoded=4160; at_most(3) encoded=24 decoded=9
 WorkMoved: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 WorkRefused: ceilings encoded=4612 decoded=4608; at_most(3) encoded=7 decoded=3
-family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=2999 decoded=5319
+family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=3241 decoded=8661

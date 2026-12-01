@@ -8,6 +8,7 @@ use temper_protocol_temper_dir::{Home, Reading, Touch, Verdict};
 
 mod path_bound;
 pub(crate) use path_bound::judge as judge_tree;
+pub use path_bound::project_charters;
 
 use super::{PendingStep, StepStage, finish_step, gather_read, prepared_head, step_evidence};
 use crate::{

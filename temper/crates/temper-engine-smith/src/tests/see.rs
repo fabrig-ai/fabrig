@@ -546,6 +546,7 @@ fn ways_text_names_the_current_path_and_the_readers_permission() {
             words: None,
             may_change,
             files: Box::default(),
+            offered: Box::default(),
         };
         let own = if own.is_empty() { String::new() } else { format!("\n{own}{PATH}\n") };
         let expected = format!(
@@ -592,6 +593,7 @@ fn ways_text_prints_path_rules_and_empty_cells_as_none() {
         words: None,
         may_change: true,
         files: Box::default(),
+        offered: Box::default(),
         rules: PathRules {
             rows: Box::new([
                 PathRule {

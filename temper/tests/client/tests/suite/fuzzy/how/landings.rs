@@ -138,6 +138,7 @@ impl Drawing {
                         rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
                         may_change: false,
                         files: List::with_capacity(0),
+                        offered: List::with_capacity(0),
                     })
                 }),
             ),

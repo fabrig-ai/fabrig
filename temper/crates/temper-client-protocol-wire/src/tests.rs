@@ -1337,6 +1337,62 @@ fn ways_panel_round_trips() {
 }
 
 #[test]
+fn ways_panel_round_trips_offered_paths_and_defaults_missing_rows() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    let limits = fixtures::limits();
+    let mut panel =
+        crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).expect("an empty ways panel");
+    panel.offered = List::from_boxed(Box::new([
+        v1::WayRow {
+            name: b"hand-it-over".as_slice().into(),
+            headline: b"Hand it over".as_slice().into(),
+            line: Some(b"Describe a change".as_slice().into()),
+            exit: Some(v1::ExitKind::Delegate),
+            takes: List::from_boxed(Box::new([v1::ExitTake::Words, v1::ExitTake::Documents])),
+            path: Some(panel.own.clone()),
+            faults: List::with_capacity(0),
+        },
+        v1::WayRow {
+            name: b"direct".as_slice().into(),
+            headline: b"Start directly".as_slice().into(),
+            line: None,
+            exit: None,
+            takes: List::with_capacity(0),
+            path: None,
+            faults: List::with_capacity(0),
+        },
+    ]));
+    let bytes = crate::ways_panel(&panel);
+    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
+
+    let source = crate::CLIENT_SCHEMA;
+    let (prefix, field) = source.split_once(" offered: list 64 WayRow").unwrap();
+    let (_, suffix) = field.split_once(" }").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
+    let old = schema::parse(&previous).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"WaysPanel", None).unwrap();
+    let new_root = new.root(b"WaysPanel", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    let room = u32::try_from(bytes.len()).unwrap();
+    let mut earlier = Buffer::with_capacity(room);
+    let mut current = Buffer::with_capacity(room);
+    assert!(work.fit(&write_old));
+    write_old.convert(&bytes, &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    panel.offered = List::with_capacity(0);
+    assert_eq!(crate::decode_ways_panel(current.as_slice(), &limits), Some(panel));
+}
+
+#[test]
 fn ways_path_rules_accept_every_bound_and_refuse_one_past() {
     let limits = fixtures::limits();
     let base =

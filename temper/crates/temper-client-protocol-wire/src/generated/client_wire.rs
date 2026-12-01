@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x36, 0xd0, 0x1b, 0x07, 0x1f, 0x7c, 0x40, 0xbd, 0x04, 0x13, 0xe6, 0x80, 0xac, 0x5f, 0xcc, 0x13, 0x56, 0x21, 0xe7,
-    0xf9, 0xbd, 0x9b, 0x5a, 0x5b, 0xb9, 0xfc, 0x1d, 0xd9, 0x74, 0xd7, 0x53, 0x8a,
+    0xbd, 0x37, 0xab, 0x24, 0xe2, 0xff, 0xe3, 0xdf, 0x3a, 0xb2, 0x56, 0xe8, 0x3f, 0xec, 0x30, 0x04, 0xf9, 0x37, 0xf4,
+    0xcf, 0xc1, 0xc3, 0x08, 0x1f, 0x4f, 0x6c, 0x67, 0x64, 0xf0, 0xce, 0xb6, 0x99,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -215,8 +215,15 @@ pub struct Limits {
     pub path_rule_lands: u32,
     pub path_rules_rows: u32,
     pub path_rules_note: u32,
+    pub way_row_name: u32,
+    pub way_row_headline: u32,
+    pub way_row_line_some: u32,
+    pub way_row_takes: u32,
+    pub way_row_faults: u32,
+    pub way_row_faults_item: u32,
     pub ways_panel_ways: u32,
     pub ways_panel_files: u32,
+    pub ways_panel_offered: u32,
     pub view_read_address: u32,
     pub way_view_name: u32,
     pub way_view_line: u32,
@@ -655,8 +662,15 @@ pub const CEILINGS: Limits = Limits {
     path_rule_lands: 64,
     path_rules_rows: 9,
     path_rules_note: 160,
+    way_row_name: 32,
+    way_row_headline: 120,
+    way_row_line_some: 480,
+    way_row_takes: 4,
+    way_row_faults: 16,
+    way_row_faults_item: 1_024,
     ways_panel_ways: 4,
     ways_panel_files: 16,
+    ways_panel_offered: 64,
     view_read_address: 512,
     way_view_name: 64,
     way_view_line: 256,
@@ -1095,8 +1109,15 @@ pub const LIMIT_NAMES: &[&str] = &[
     "path_rule_lands",
     "path_rules_rows",
     "path_rules_note",
+    "way_row_name",
+    "way_row_headline",
+    "way_row_line_some",
+    "way_row_takes",
+    "way_row_faults",
+    "way_row_faults_item",
     "ways_panel_ways",
     "ways_panel_files",
+    "ways_panel_offered",
     "view_read_address",
     "way_view_name",
     "way_view_line",
@@ -1539,8 +1560,15 @@ impl Limits {
             self.path_rule_lands,
             self.path_rules_rows,
             self.path_rules_note,
+            self.way_row_name,
+            self.way_row_headline,
+            self.way_row_line_some,
+            self.way_row_takes,
+            self.way_row_faults,
+            self.way_row_faults_item,
             self.ways_panel_ways,
             self.ways_panel_files,
+            self.ways_panel_offered,
             self.view_read_address,
             self.way_view_name,
             self.way_view_line,
@@ -1984,8 +2012,15 @@ impl Limits {
             path_rule_lands: self.path_rule_lands.min(most),
             path_rules_rows: self.path_rules_rows.min(most),
             path_rules_note: self.path_rules_note.min(most),
+            way_row_name: self.way_row_name.min(most),
+            way_row_headline: self.way_row_headline.min(most),
+            way_row_line_some: self.way_row_line_some.min(most),
+            way_row_takes: self.way_row_takes.min(most),
+            way_row_faults: self.way_row_faults.min(most),
+            way_row_faults_item: self.way_row_faults_item.min(most),
             ways_panel_ways: self.ways_panel_ways.min(most),
             ways_panel_files: self.ways_panel_files.min(most),
+            ways_panel_offered: self.ways_panel_offered.min(most),
             view_read_address: self.view_read_address.min(most),
             way_view_name: self.way_view_name.min(most),
             way_view_line: self.way_view_line.min(most),
@@ -2426,8 +2461,15 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PATH_RULE_LANDS,
     paths::PATH_RULES_ROWS,
     paths::PATH_RULES_NOTE,
+    paths::WAY_ROW_NAME,
+    paths::WAY_ROW_HEADLINE,
+    paths::WAY_ROW_LINE,
+    paths::WAY_ROW_TAKES,
+    paths::WAY_ROW_FAULTS,
+    paths::WAY_ROW_FAULTS,
     paths::WAYS_PANEL_WAYS,
     paths::WAYS_PANEL_FILES,
+    paths::WAYS_PANEL_OFFERED,
     paths::VIEW_READ_ADDRESS,
     paths::WAY_VIEW_NAME,
     paths::WAY_VIEW_LINE,
@@ -3509,6 +3551,16 @@ pub mod paths {
     pub const PATH_RULES_ROWS: Path = Path::new("PathRules.rows");
     pub const PATH_RULES_NOTE: Path = Path::new("PathRules.note");
     pub const PATH_RULES_TAIL: Path = Path::new("PathRules (tail)");
+    pub const EXIT_KIND_TAG: Path = Path::new("ExitKind (tag)");
+    pub const EXIT_TAKE_TAG: Path = Path::new("ExitTake (tag)");
+    pub const WAY_ROW_NAME: Path = Path::new("WayRow.name");
+    pub const WAY_ROW_HEADLINE: Path = Path::new("WayRow.headline");
+    pub const WAY_ROW_LINE: Path = Path::new("WayRow.line");
+    pub const WAY_ROW_EXIT: Path = Path::new("WayRow.exit");
+    pub const WAY_ROW_TAKES: Path = Path::new("WayRow.takes");
+    pub const WAY_ROW_PATH: Path = Path::new("WayRow.path");
+    pub const WAY_ROW_FAULTS: Path = Path::new("WayRow.faults");
+    pub const WAY_ROW_TAIL: Path = Path::new("WayRow (tail)");
     pub const WAYS_PANEL_PROJECT: Path = Path::new("WaysPanel.project");
     pub const WAYS_PANEL_WAYS: Path = Path::new("WaysPanel.ways");
     pub const WAYS_PANEL_CURRENT: Path = Path::new("WaysPanel.current");
@@ -3517,6 +3569,7 @@ pub mod paths {
     pub const WAYS_PANEL_RULES: Path = Path::new("WaysPanel.rules");
     pub const WAYS_PANEL_MAY_CHANGE: Path = Path::new("WaysPanel.may_change");
     pub const WAYS_PANEL_FILES: Path = Path::new("WaysPanel.files");
+    pub const WAYS_PANEL_OFFERED: Path = Path::new("WaysPanel.offered");
     pub const WAYS_PANEL_VERSION: Path = Path::new("WaysPanel (version)");
     pub const WAYS_PANEL_TAIL: Path = Path::new("WaysPanel (tail)");
     pub const VIEW_READ_PROJECT: Path = Path::new("ViewRead.project");
@@ -3800,8 +3853,6 @@ pub mod paths {
     pub const COPY_SAVED_AT: Path = Path::new("CopySaved.at");
     pub const COPY_SAVED_OUTCOME: Path = Path::new("CopySaved.outcome");
     pub const COPY_SAVED_TAIL: Path = Path::new("CopySaved (tail)");
-    pub const EXIT_KIND_TAG: Path = Path::new("ExitKind (tag)");
-    pub const EXIT_TAKE_TAG: Path = Path::new("ExitTake (tag)");
     pub const CHAT_EXIT_NAME: Path = Path::new("ChatExit.name");
     pub const CHAT_EXIT_KIND: Path = Path::new("ChatExit.kind");
     pub const CHAT_EXIT_HEADLINE: Path = Path::new("ChatExit.headline");
@@ -20843,6 +20894,207 @@ impl Record for PathRules {
     }
 }
 
+// Type: ExitKind.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ExitKind {
+    Landing,
+    Delegate,
+}
+
+// Record: ExitKind.
+impl ExitKind {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ExitKind {
+    type Limits = Limits;
+    const TAIL: Path = paths::EXIT_KIND_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ExitKind")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ExitKind")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Landing => field::put(out, &[0], paths::EXIT_KIND_TAG),
+            Self::Delegate => field::put(out, &[1], paths::EXIT_KIND_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::EXIT_KIND_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Landing),
+            1 => Ok(Self::Delegate),
+            2..=u8::MAX => Err(Problem { path: paths::EXIT_KIND_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: ExitTake.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ExitTake {
+    Diff,
+    Branch,
+    Words,
+    Documents,
+}
+
+// Record: ExitTake.
+impl ExitTake {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ExitTake {
+    type Limits = Limits;
+    const TAIL: Path = paths::EXIT_TAKE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ExitTake")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ExitTake")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Diff => field::put(out, &[0], paths::EXIT_TAKE_TAG),
+            Self::Branch => field::put(out, &[1], paths::EXIT_TAKE_TAG),
+            Self::Words => field::put(out, &[2], paths::EXIT_TAKE_TAG),
+            Self::Documents => field::put(out, &[3], paths::EXIT_TAKE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::EXIT_TAKE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Diff),
+            1 => Ok(Self::Branch),
+            2 => Ok(Self::Words),
+            3 => Ok(Self::Documents),
+            4..=u8::MAX => Err(Problem { path: paths::EXIT_TAKE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: WayRow.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WayRow {
+    pub name: Box<[u8]>,
+    pub headline: Box<[u8]>,
+    pub line: Option<Box<[u8]>>,
+    pub exit: Option<ExitKind>,
+    pub takes: List<ExitTake>,
+    pub path: Option<BranchPath>,
+    pub faults: List<Box<[u8]>>,
+}
+
+// Record: WayRow.
+impl WayRow {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_row_name) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_row_headline) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_row_line_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Named("ExitKind"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("ExitTake"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, way_row_takes), item: 6, size: size_of::<ExitTake>() },
+        skein_codec::bounds::Node::Named("BranchPath"),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_row_faults_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, way_row_faults), item: 10, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9, 11] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 50;
+}
+
+impl Record for WayRow {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAY_ROW_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WayRow")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WayRow")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.way_row_name.min(CEILINGS.way_row_name) }, &self.name, limits, out, paths::WAY_ROW_NAME)?;
+        field::write(field::Text { limit: limits.way_row_headline.min(CEILINGS.way_row_headline) }, &self.headline, limits, out, paths::WAY_ROW_HEADLINE)?;
+        field::write(field::Optional { item: field::Text { limit: limits.way_row_line_some.min(CEILINGS.way_row_line_some) } }, &self.line, limits, out, paths::WAY_ROW_LINE)?;
+        field::write(field::Optional { item: field::Nested }, &self.exit, limits, out, paths::WAY_ROW_EXIT)?;
+        field::write(field::Sequence { limit: limits.way_row_takes.min(CEILINGS.way_row_takes), minimum: 1, item: field::Nested }, &self.takes, limits, out, paths::WAY_ROW_TAKES)?;
+        field::write(field::Optional { item: field::Nested }, &self.path, limits, out, paths::WAY_ROW_PATH)?;
+        field::write(field::Sequence { limit: limits.way_row_faults.min(CEILINGS.way_row_faults), minimum: 4, item: field::Text { limit: limits.way_row_faults_item.min(CEILINGS.way_row_faults_item) } }, &self.faults, limits, out, paths::WAY_ROW_FAULTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Text { limit: limits.way_row_name.min(CEILINGS.way_row_name) }, limits, reader, paths::WAY_ROW_NAME)?,
+            headline: field::read(field::Text { limit: limits.way_row_headline.min(CEILINGS.way_row_headline) }, limits, reader, paths::WAY_ROW_HEADLINE)?,
+            line: field::read(field::Optional { item: field::Text { limit: limits.way_row_line_some.min(CEILINGS.way_row_line_some) } }, limits, reader, paths::WAY_ROW_LINE)?,
+            exit: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAY_ROW_EXIT)?,
+            takes: field::read(field::Sequence { limit: limits.way_row_takes.min(CEILINGS.way_row_takes), minimum: 1, item: field::Nested }, limits, reader, paths::WAY_ROW_TAKES)?,
+            path: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAY_ROW_PATH)?,
+            faults: field::read(field::Sequence { limit: limits.way_row_faults.min(CEILINGS.way_row_faults), minimum: 4, item: field::Text { limit: limits.way_row_faults_item.min(CEILINGS.way_row_faults_item) } }, limits, reader, paths::WAY_ROW_FAULTS)?,
+        })
+    }
+}
+
 // Type: WaysPanel.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WaysPanel {
@@ -20854,6 +21106,7 @@ pub struct WaysPanel {
     pub rules: PathRules,
     pub may_change: bool,
     pub files: List<RepositoryFile>,
+    pub offered: List<WayRow>,
 }
 
 // Record: WaysPanel.
@@ -20871,11 +21124,13 @@ impl WaysPanel {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("RepositoryFile"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_panel_files), item: 10, size: size_of::<RepositoryFile>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 5, 7, 8, 9, 11] },
+        skein_codec::bounds::Node::Named("WayRow"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_panel_offered), item: 12, size: size_of::<WayRow>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 5, 7, 8, 9, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 63;
+    pub const ENCODED_AT_ZERO: u64 = 67;
 }
 
 impl Record for WaysPanel {
@@ -20909,6 +21164,7 @@ impl Record for WaysPanel {
         field::write(field::Nested, &self.rules, limits, out, paths::WAYS_PANEL_RULES)?;
         field::write(field::Boolean, &self.may_change, limits, out, paths::WAYS_PANEL_MAY_CHANGE)?;
         field::write(field::Sequence { limit: limits.ways_panel_files.min(CEILINGS.ways_panel_files), minimum: 13, item: field::Nested }, &self.files, limits, out, paths::WAYS_PANEL_FILES)?;
+        field::write(field::Sequence { limit: limits.ways_panel_offered.min(CEILINGS.ways_panel_offered), minimum: 19, item: field::Nested }, &self.offered, limits, out, paths::WAYS_PANEL_OFFERED)?;
         Ok(())
     }
 
@@ -20923,6 +21179,7 @@ impl Record for WaysPanel {
             rules: field::read(field::Nested, limits, reader, paths::WAYS_PANEL_RULES)?,
             may_change: field::read(field::Boolean, limits, reader, paths::WAYS_PANEL_MAY_CHANGE)?,
             files: field::read(field::Sequence { limit: limits.ways_panel_files.min(CEILINGS.ways_panel_files), minimum: 13, item: field::Nested }, limits, reader, paths::WAYS_PANEL_FILES)?,
+            offered: field::read(field::Sequence { limit: limits.ways_panel_offered.min(CEILINGS.ways_panel_offered), minimum: 19, item: field::Nested }, limits, reader, paths::WAYS_PANEL_OFFERED)?,
         })
     }
 }
@@ -27272,128 +27529,6 @@ impl Record for CopySaved {
             at: field::read(field::U64, limits, reader, paths::COPY_SAVED_AT)?,
             outcome: field::read(field::Nested, limits, reader, paths::COPY_SAVED_OUTCOME)?,
         })
-    }
-}
-
-// Type: ExitKind.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum ExitKind {
-    Landing,
-    Delegate,
-}
-
-// Record: ExitKind.
-impl ExitKind {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
-}
-
-impl Record for ExitKind {
-    type Limits = Limits;
-    const TAIL: Path = paths::EXIT_KIND_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ExitKind")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ExitKind")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Landing => field::put(out, &[0], paths::EXIT_KIND_TAG),
-            Self::Delegate => field::put(out, &[1], paths::EXIT_KIND_TAG),
-        }
-    }
-
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::EXIT_KIND_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Landing),
-            1 => Ok(Self::Delegate),
-            2..=u8::MAX => Err(Problem { path: paths::EXIT_KIND_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
-// Type: ExitTake.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum ExitTake {
-    Diff,
-    Branch,
-    Words,
-    Documents,
-}
-
-// Record: ExitTake.
-impl ExitTake {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
-}
-
-impl Record for ExitTake {
-    type Limits = Limits;
-    const TAIL: Path = paths::EXIT_TAKE_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ExitTake")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ExitTake")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Diff => field::put(out, &[0], paths::EXIT_TAKE_TAG),
-            Self::Branch => field::put(out, &[1], paths::EXIT_TAKE_TAG),
-            Self::Words => field::put(out, &[2], paths::EXIT_TAKE_TAG),
-            Self::Documents => field::put(out, &[3], paths::EXIT_TAKE_TAG),
-        }
-    }
-
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::EXIT_TAKE_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Diff),
-            1 => Ok(Self::Branch),
-            2 => Ok(Self::Words),
-            3 => Ok(Self::Documents),
-            4..=u8::MAX => Err(Problem { path: paths::EXIT_TAKE_TAG, reason: skein_codec::Reason::Tag }),
-        }
     }
 }
 
@@ -43157,6 +43292,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Way", nodes: Way::SHAPE },
     skein_codec::bounds::Declaration { name: "WayNotExit", nodes: WayNotExit::SHAPE },
     skein_codec::bounds::Declaration { name: "WayRole", nodes: WayRole::SHAPE },
+    skein_codec::bounds::Declaration { name: "WayRow", nodes: WayRow::SHAPE },
     skein_codec::bounds::Declaration { name: "WayView", nodes: WayView::SHAPE },
     skein_codec::bounds::Declaration { name: "Ways", nodes: Ways::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysPanel", nodes: WaysPanel::SHAPE },
@@ -43376,8 +43512,15 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.path_rule_lands,
     CEILINGS.path_rules_rows,
     CEILINGS.path_rules_note,
+    CEILINGS.way_row_name,
+    CEILINGS.way_row_headline,
+    CEILINGS.way_row_line_some,
+    CEILINGS.way_row_takes,
+    CEILINGS.way_row_faults,
+    CEILINGS.way_row_faults_item,
     CEILINGS.ways_panel_ways,
     CEILINGS.ways_panel_files,
+    CEILINGS.ways_panel_offered,
     CEILINGS.view_read_address,
     CEILINGS.way_view_name,
     CEILINGS.way_view_line,

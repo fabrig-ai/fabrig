@@ -452,6 +452,7 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
         words: None,
         may_change: true,
         files: if with_files { settings_files() } else { List::with_capacity(0) },
+        offered: List::with_capacity(0),
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
     })
 }

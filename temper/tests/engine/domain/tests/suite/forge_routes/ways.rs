@@ -11,7 +11,10 @@ use super::light_rules::change_row;
 use super::reviews::{next_assignment, producer_for};
 use super::*;
 use engine::Tool;
-use jig_domain_core::test_access;
+use jig_domain_core::{
+    documents::{Watched, Window},
+    test_access,
+};
 use skein_forge::api::{Read, Write as ForgeWrite};
 use skein_lib::List;
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -28,6 +31,8 @@ const MAIN: &[u8] = b"main";
 const REPO: &[u8] = b"org/repo";
 const HAND: &[u8] = b"hand-it-over";
 const MILESTONE: &[u8] = b"milestone";
+const WAYS_PATH: &[u8] = b".temper/ways.toml";
+const WATCH: Token = Token::new(900);
 const HAND_PATH: &[u8] = b".temper/ways/hand-it-over.toml";
 const SECOND_OPINION_PATH: &[u8] = b".temper/ways/second-opinion.toml";
 const SECOND_OPINION_DEFAULTS: &[u8] = br#"offer = ["second-opinion"]
@@ -101,6 +106,135 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
     goal_landing::finish_goal(&mut world, &legacy);
     milestone(&mut world);
     world.close();
+}
+
+#[test]
+fn a_home_landing_redraws_the_watched_offer_in_order() {
+    const CHAT: &[u8] =
+        b"[chat]\nexecutor = { agent = 'goal' }\ncontract = 'report'\nholds = ['copy']\nconversation = true\n";
+    let mut world = world();
+    let goal = legacy_goal(&mut world);
+    let build = charter(b"implementer", BUILD_WORDS);
+    let review = charter(b"reviewer", REVIEW_WORDS);
+    let plan = charter(b"goal", GOAL_WORDS);
+    let first = land_method(
+        &mut world,
+        &goal,
+        101,
+        WAYS_PATH,
+        &[
+            (WAYS_PATH, &[b"offer = ['milestone', 'hand-it-over']\n".as_slice(), CHAT].concat()),
+            (HAND_PATH, stock_way(HAND)),
+            (b".temper/ways/milestone.toml", stock_way(MILESTONE)),
+            (b".temper/charters/implementer.md", &build),
+            (b".temper/charters/reviewer.md", &review),
+            (b".temper/charters/goal.md", &plan),
+        ],
+    );
+    goal_landing::finish_goal(&mut world, &goal);
+    world.oracle_settle();
+    let initial = watch_ways(&mut world);
+    let [milestone, hand] = initial.offered.as_ref() else { panic!("two ways, not a row for chat") };
+    assert_eq!((milestone.name.as_ref(), hand.name.as_ref()), (MILESTONE, HAND));
+    let path = milestone.path.as_ref().expect("milestone has a path");
+    let end = path
+        .stops
+        .iter()
+        .position(|stop| stop.actor == engine::ways::Actor::Bar && stop.words.as_ref() == MAIN)
+        .expect("the final bar in the goal's path");
+    assert!(
+        path.stops[..end]
+            .iter()
+            .any(|stop| stop.step == engine::ways::Step::Branch && stop.words.as_ref() == b"goal branch")
+    );
+    let gathered = path.gathered.as_ref().expect("milestone repeats its goal's path");
+    assert_eq!(
+        (gathered.first, gathered.end, gathered.recipe.as_ref()),
+        (1, u32::try_from(end).unwrap(), b"goal".as_slice())
+    );
+    assert_eq!(path.stops[1].step, engine::ways::Step::Plan);
+    assert!(hand.path.is_some());
+
+    // A landing made directly on the forge is seen by the home's method poll.
+    // There is no CI file and thus no repository-file poll to mark this watch.
+    let tip = fake::advance(
+        &mut world.fake,
+        &world.fake_env,
+        REPO,
+        MAIN,
+        WAYS_PATH,
+        &[b"offer = ['hand-it-over']\n".as_slice(), CHAT].concat(),
+        OWNER,
+    )
+    .expect("land a change to the offer");
+    let tip = translate::commit(tip);
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
+        hint: skein_forge::api::Hint {
+            repository: forge_world::REPO,
+            change: skein_forge::api::Change::Branch(MAIN.into()),
+            key: None,
+        },
+    })));
+    world.tick();
+    world.jump(world.env.limits.forge.client.hinted);
+    until(&mut world, "the next home revision saved", |world| {
+        world
+            .root
+            .project_temper_revision(PROJECT)
+            .filter(|row| row.number > first.number && row.commit == Some(tip))
+            .map(|_| ())
+    });
+    let updated = until(&mut world, "the ways watch redrawn after the home save", |world| {
+        assert_eq!(world.watch_ends.as_deref(), Some([].as_slice()), "watch ended");
+        let (watcher, document) = world.ways_documents.last()?;
+        assert_eq!(*watcher, WATCH);
+        (document.offered.len() == 1).then(|| document.clone())
+    });
+    let [row] = updated.offered.as_ref() else { panic!("only Hand it over remains") };
+    assert_eq!(row.name.as_ref(), HAND);
+    assert!(row.path.is_some());
+    world.close();
+}
+
+#[test]
+fn an_unread_home_has_no_offered_ways() {
+    let mut world = configured_world();
+    let max_bytes = temper_protocol_ways::judgement::FILE_BYTES.min(world.env.limits.forge.client.answer_bytes);
+    world.scripted_forge_reads.push((
+        Read::File { head: translate::commit(1), path: b".temper".as_slice().into(), max_bytes },
+        Err(skein_forge::api::Error::Forbidden),
+    ));
+    world.adopt();
+    until(&mut world, "an unread home", |world| {
+        world.root.project_temper_revision(PROJECT).filter(|row| row.number == 0 && row.refused.is_some()).map(|_| ())
+    });
+    let document = watch_ways(&mut world);
+    assert!(document.offered.is_empty());
+    assert_eq!(document.ways.len(), 3);
+    assert_eq!(document.own.repository.as_deref(), Some(REPO));
+    assert!(document.may_change);
+    world.close();
+}
+
+fn watch_ways(world: &mut World) -> engine::ways::WaysDocument {
+    super::tiers::sign_in(world);
+    world.watch_ends = Some(Vec::new());
+    world.send(engine::Event::Party(engine::PartyInput::Watch {
+        watcher: WATCH,
+        sign_in: world.signed_in.expect("owner signed in"),
+        subject: Watched::Application {
+            scope: people::ApplicationScope::Project(PROJECT),
+            connector: 1,
+            subject: Token::new(engine::ways::subject(PROJECT)),
+        },
+        window: Window { rows: 1, after: None },
+    }));
+    until(world, "the ways watch", |world| {
+        assert_eq!(world.watch_ends.as_deref(), Some([].as_slice()), "watch ended");
+        let (watcher, document) = world.ways_documents.first()?;
+        assert_eq!(*watcher, WATCH);
+        Some(document.clone())
+    })
 }
 
 #[test]
@@ -227,7 +361,7 @@ fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
     world.close();
 }
 
-fn world() -> World {
+fn configured_world() -> World {
     let mut world = World::configured_stock_limits_with(
         &goal_branch::stock_defaults(),
         &stock::box_model(),
@@ -255,6 +389,11 @@ fn world() -> World {
     world.fake_env.limits.limits.files = 16;
     world.fake_env.limits.limits.content_bytes = 2048;
     fake::grant(&mut world.fake, REPO, OWNER, raw::Permission::Write);
+    world
+}
+
+fn world() -> World {
+    let mut world = configured_world();
     world.adopt();
     world.forge_reads = Some(Vec::new());
     world.work_answers = Some(Vec::new());

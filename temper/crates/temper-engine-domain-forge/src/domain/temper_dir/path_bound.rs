@@ -112,8 +112,10 @@ fn has_nested(way: &temper_protocol_temper_dir::Way) -> bool {
     false
 }
 
+/// Read the project charters in a method tree for judgement or path derivation.
+#[must_use]
 #[expect(clippy::disallowed_methods, reason = "the shared project charter parser takes UTF-8 text")]
-fn project_charters(files: &[(&[u8], &[u8])]) -> Box<[ProjectCharter]> {
+pub fn project_charters(files: &[(&[u8], &[u8])]) -> Box<[ProjectCharter]> {
     let mut charters = List::uncapped();
     for &(path, body) in files {
         let Some(name) = path.strip_prefix(b".temper/charters/") else { continue };

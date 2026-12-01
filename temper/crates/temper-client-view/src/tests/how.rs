@@ -218,6 +218,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             own: path(false),
             may_change: case.may_change,
             files: List::with_capacity(0),
+            offered: List::with_capacity(0),
         };
         up(
             &mut root,
@@ -908,6 +909,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                 words: None,
                 may_change: false,
                 files: List::with_capacity(0),
+                offered: List::with_capacity(0),
                 rules: w::PathRules { rows: List::from_boxed(rows.clone().into_boxed_slice()), note: note.into() },
             };
             up(
@@ -1172,6 +1174,7 @@ fn deliver_landing_panel(root: &mut d::Domain, watch: Token, files: List<w::Repo
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
         may_change: false,
         files,
+        offered: List::with_capacity(0),
     };
     up(
         root,

@@ -1,7 +1,7 @@
 //! The stock way and defaults texts (temper/docs/design/protocol/way-file.md, 6 and 8).
 use crate::way_recipe::chat;
 use crate::way_toml::File;
-use crate::{Defaults, Recipe, StockWay, read_ways_toml};
+use crate::{Defaults, Recipe, StockWay, WaysToml, read_ways_toml};
 use alloc::boxed::Box;
 
 #[expect(clippy::disallowed_macros, reason = "stock and the gallery share the built-in way text")]
@@ -26,10 +26,16 @@ pub fn stock_ways() -> &'static [StockWay] {
     WAYS
 }
 
+/// Read the TOML that supplies stock defaults; `stock_ways` gives the offered files.
+#[must_use]
+pub fn stock_ways_toml() -> WaysToml {
+    read_ways_toml(DEFAULTS).expect("the built-in defaults read")
+}
+
 /// The stock defaults and their gate recipes, separate from a project's written values.
 #[must_use]
 pub fn stock_defaults() -> (Defaults, Box<[Recipe]>) {
-    let parsed = read_ways_toml(DEFAULTS).expect("the built-in defaults read");
+    let parsed = stock_ways_toml();
     (parsed.defaults, parsed.tasks)
 }
 

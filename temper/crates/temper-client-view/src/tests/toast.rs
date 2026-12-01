@@ -533,5 +533,6 @@ fn ways_panel(kept: bool) -> temper_client_protocol_wire::v1::WaysPanel {
         own: path,
         may_change: true,
         files: List::with_capacity(0),
+        offered: List::with_capacity(0),
     }
 }

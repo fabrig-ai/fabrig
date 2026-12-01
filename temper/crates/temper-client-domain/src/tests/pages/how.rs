@@ -224,6 +224,7 @@ fn deliver_ways(root: &mut Domain, watch: Token, current: Option<u32>, rows: Lis
         own: path,
         may_change: false,
         files: List::with_capacity(0),
+        offered: List::with_capacity(0),
     };
     up(
         root,
