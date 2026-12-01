@@ -9,18 +9,21 @@
 //! entry through the root's `[workspace.dependencies]`, a renamed one by its
 //! package. A line it does not read is a failure, never a skip.
 
-use std::fs;
+use std::path::Path;
 
-use fabrig_boundary::direction::{Member, PACKAGE_DIRECTORIES, TREES, breaches, package_breaches, read, tree};
+use fabrig_boundary::direction::{
+    Member, PACKAGE_DIRECTORIES, TREES, breaches, package_breaches, read, step_dependency_breaches, tree,
+};
+
+use crate::support::snapshot;
 
 fn workspace() -> Vec<Member> {
-    let root = skein_scratch::paths::workspace();
-    let source = fs::read_to_string(root.join("Cargo.toml")).expect("the root manifest is readable");
+    let tree = snapshot();
+    let source = tree.text(Path::new("Cargo.toml")).expect("the root manifest is readable");
     let manifest = |directory: &str| {
-        fs::read_to_string(root.join(directory).join("Cargo.toml"))
-            .map_err(|why| format!("{directory}/Cargo.toml: {why}"))
+        tree.text(&Path::new(directory).join("Cargo.toml")).map_err(|why| format!("{directory}/Cargo.toml: {why}"))
     };
-    match read(&source, manifest) {
+    match read(source, manifest) {
         Ok(members) => members,
         Err(why) => panic!("the workspace's manifests: {why}"),
     }
@@ -65,4 +68,11 @@ fn restricted_packages_are_named_only_under_their_directory() {
     }
     let breaches = package_breaches(&members);
     assert!(breaches.is_empty(), "dependencies outside their permitted directories:\n{}", breaches.join("\n"));
+}
+
+#[test]
+fn the_step_links_no_product_crate() {
+    let metadata = snapshot().metadata().unwrap_or_else(|why| panic!("{why}"));
+    let breaches = step_dependency_breaches(metadata).expect("workspace metadata reads");
+    assert!(breaches.is_empty(), "{}", breaches.join("\n"));
 }

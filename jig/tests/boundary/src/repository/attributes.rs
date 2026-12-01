@@ -1,44 +1,53 @@
 //! Lint exceptions use expectations.
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use super::Inventory;
+use crate::{Files, files::text};
+use std::{io, path::Path};
 
-fn source_files(root: &Path, files: &mut Vec<PathBuf>) {
-    for entry in fs::read_dir(root).expect("source directory is readable") {
-        let entry = entry.expect("directory entry is readable");
-        let path = entry.path();
-        if entry.file_type().expect("entry has a file type").is_dir() {
-            if entry.file_name() != "target" && entry.file_name() != "generated" {
-                source_files(&path, files);
-            }
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            files.push(path);
-        }
-    }
+const PATTERNS: [&str; 2] = [concat!("#", "![allow"), concat!("#", "[allow")];
+
+pub(crate) fn source_files<'a>(files: &Files<'a>) -> Vec<&'a Path> {
+    let kit = Path::new("jig");
+    let mut paths: Vec<_> = files
+        .under(kit)
+        .filter(|path| {
+            let relative = path.strip_prefix(kit).expect("source is under kit root");
+            relative.extension().is_some_and(|ext| ext == "rs")
+                && relative.parent().expect("file has a parent").iter().all(|dir| dir != "target" && dir != "generated")
+        })
+        .collect();
+    paths.sort_unstable();
+    paths
 }
 
 pub(crate) fn breaches(path: &Path, source: &str) -> Vec<String> {
-    let patterns = [["#", "![allow"].concat(), ["#", "[allow"].concat()];
     source
         .lines()
         .enumerate()
-        .filter(|(_, line)| patterns.iter().any(|pattern| line.contains(pattern)))
+        .filter(|(_, line)| PATTERNS.iter().any(|pattern| line.contains(pattern)))
         .map(|(line, _)| format!("{}:{}: lint exception must use expect", path.display(), line + 1))
         .collect()
 }
 
-pub fn kit_lint_exceptions_use_expect(root: &Path) {
-    let kit = root.join("jig");
-    let mut files = Vec::new();
-    source_files(&kit, &mut files);
-    files.sort();
-    let failures: Vec<_> = files
-        .iter()
+pub(crate) fn byte_breaches(path: &Path, bytes: &[u8]) -> Result<Vec<String>, &'static io::Error> {
+    if PATTERNS.iter().any(|pattern| bytes.windows(pattern.len()).any(|window| window == pattern.as_bytes())) {
+        Ok(breaches(path, text(bytes)?))
+    } else {
+        // A file without an attribute must still be readable as UTF-8.
+        if !bytes.is_ascii() {
+            text(bytes)?;
+        }
+        Ok(Vec::new())
+    }
+}
+
+pub fn kit_lint_exceptions_use_expect(input: &Inventory<'_>) {
+    let failures: Vec<_> = source_files(&input.files)
+        .into_iter()
         .flat_map(|path| {
-            let source = fs::read_to_string(path).expect("source is readable");
-            breaches(path.strip_prefix(&kit).expect("source is under kit root"), &source)
+            let bytes = input.files.bytes(path).expect("source is readable");
+            byte_breaches(path.strip_prefix("jig").expect("source is under kit root"), bytes)
+                .expect("source is readable")
         })
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));

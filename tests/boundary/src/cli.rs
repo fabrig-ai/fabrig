@@ -2,10 +2,12 @@
 //! and the gate on jig's core access (tools/repository-step/design.md, 3).
 
 use std::collections::{BTreeMap, BTreeSet};
-
 use std::path::{Component, Path, PathBuf};
 
+use memchr::memmem::Finder;
 use serde_json::Value;
+
+use crate::{rust_paths, snapshot::Snapshot};
 
 /// What a check excepts, and the round or milestone that removes it
 /// (skein/docs/foundation/cli.md, 9).
@@ -131,9 +133,9 @@ pub fn layout_findings(binaries: &[Binary]) -> Vec<String> {
 ///
 /// # Errors
 /// `read` could not supply a binary's source.
-pub fn main_findings<F>(binaries: &[Binary], read: F) -> Result<Vec<String>, String>
+pub fn main_findings<'a, F>(binaries: &[Binary], read: F) -> Result<Vec<String>, String>
 where
-    F: Fn(&Binary) -> Result<String, String>,
+    F: Fn(&Binary) -> Result<&'a str, String>,
 {
     let mut findings = Vec::new();
     for binary in binaries {
@@ -146,11 +148,31 @@ where
     Ok(findings)
 }
 
+// Spell the word in pieces so the checker does not itself name the module.
+const ACCESS: &str = concat!("test_", "access");
+
+/// Where the snapshot's listed Rust sources name jig's core access outside test paths.
+/// Only files whose bytes contain the name are scanned as text.
+///
+/// # Errors
+/// Names a Rust source that cannot be read or a file with the name that is not UTF-8.
+pub fn snapshot_test_access_findings(snapshot: &Snapshot) -> Result<Vec<String>, String> {
+    let mut findings = Vec::new();
+    let finder = Finder::new(ACCESS.as_bytes());
+    for path in rust_paths(snapshot) {
+        let file = Path::new(path);
+        let bytes = snapshot.bytes(file).map_err(|why| format!("{path}: {why}"))?;
+        if finder.find(bytes).is_some() {
+            let source = snapshot.text(file).map_err(|why| format!("{path}: {why}"))?;
+            findings.extend(test_access_findings(path, source));
+        }
+    }
+    Ok(findings)
+}
+
 /// Where a tracked Rust source names jig's core access outside a test path.
 #[must_use]
 pub fn test_access_findings(path: &str, source: &str) -> Vec<String> {
-    // Spell the word in pieces so the checker does not itself name the module.
-    const ACCESS: &str = concat!("test_", "access");
     const CORE_SRC: &str = "jig/crates/jig-domain-core/src";
     let (directory, file) = path.rsplit_once('/').unwrap_or(("", path));
     if (directory == CORE_SRC && (file == "lib.rs" || file.strip_suffix(".rs") == Some(ACCESS)))

@@ -1,6 +1,7 @@
 //! The workspace graph fixture for kit independence (jig/docs/design/domain/testing-fakes.md, 1).
 
-use std::{fs, path::Path};
+use crate::Files;
+use std::path::Path;
 use toml::{Table, Value};
 
 #[derive(Debug)]
@@ -10,9 +11,9 @@ pub(crate) struct Package {
     pub dev_dependencies: Vec<String>,
 }
 
-pub(crate) fn read_manifest(path: &Path) -> Table {
-    let source = fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-    source.parse().unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
+pub(crate) fn read_manifest(files: &Files<'_>, path: &Path) -> Table {
+    let source = files.text(path).unwrap_or_else(|error| panic!("read {}: {error}", files.root().join(path).display()));
+    source.parse().unwrap_or_else(|error| panic!("parse {}: {error}", files.root().join(path).display()))
 }
 
 fn dependency_name<'a>(key: &'a str, value: &'a Value, inherited: &'a Table) -> &'a str {
@@ -41,18 +42,15 @@ fn package(manifest: &Table, inherited: &Table) -> Package {
 }
 
 /// Read the jig members explicitly listed in the workspace manifest.
-pub(crate) fn jig_packages(kit: &Path) -> Vec<Package> {
-    let root = kit.parent().expect("kit is a tree of the workspace");
-    let workspace = read_manifest(&root.join("Cargo.toml"));
+pub(crate) fn jig_packages(files: &Files<'_>, workspace: &Table) -> Vec<Package> {
     let workspace = workspace["workspace"].as_table().expect("workspace table");
     let inherited = workspace["dependencies"].as_table().expect("workspace dependencies");
-    let kit = kit.strip_prefix(root).expect("kit is under the workspace");
     workspace["members"]
         .as_array()
         .expect("workspace members")
         .iter()
         .map(|member| Path::new(member.as_str().expect("workspace member path")))
-        .filter(|member| member.starts_with(kit))
-        .map(|member| package(&read_manifest(&root.join(member).join("Cargo.toml")), inherited))
+        .filter(|member| member.starts_with("jig"))
+        .map(|member| package(&read_manifest(files, &member.join("Cargo.toml")), inherited))
         .collect()
 }

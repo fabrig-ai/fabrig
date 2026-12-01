@@ -5,29 +5,35 @@
 //! Cargo's root settings unify the workspace, including crates below ours.
 //! There are no exceptions. Unreadable metadata, tree output, packages or config fail.
 
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
 
 use fabrig_boundary::features::{CONTEXTS, Metadata, Occurrence, findings, metadata, occurrences, settings_findings};
 
+use crate::support::snapshot;
+
 #[test]
 fn workspace_settings_unify_every_member() {
-    let path = skein_scratch::paths::workspace().join(".cargo/config.toml");
-    let text = std::fs::read_to_string(&path).expect("read workspace .cargo/config.toml");
-    let failures = settings_findings(&text);
+    let text = snapshot().text(Path::new(".cargo/config.toml")).expect("read workspace .cargo/config.toml");
+    let failures = settings_findings(text);
     assert!(failures.is_empty(), "Feature settings findings:\n{}", failures.join("\n"));
 }
 
-fn cargo(args: &[&str]) -> Result<String, String> {
-    let output = Command::new("cargo")
+fn cargo<const N: usize>(args: [&str; N]) -> impl FnOnce() -> Result<String, String> + '_ {
+    let child = Command::new("cargo")
         .args(args)
         .current_dir(skein_scratch::paths::workspace())
         .stdin(Stdio::null())
-        .output()
-        .map_err(|why| format!("cargo {args:?}: {why}"))?;
-    if !output.status.success() {
-        return Err(format!("cargo {args:?}: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr)));
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn();
+    move || {
+        let output = child.and_then(Child::wait_with_output).map_err(|why| format!("cargo {args:?}: {why}"))?;
+        if !output.status.success() {
+            return Err(format!("cargo {args:?}: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr)));
+        }
+        String::from_utf8(output.stdout).map_err(|why| format!("cargo {args:?}: output is not UTF-8: {why}"))
     }
-    String::from_utf8(output.stdout).map_err(|why| format!("cargo {args:?}: output is not UTF-8: {why}"))
 }
 
 struct Reading {
@@ -37,19 +43,12 @@ struct Reading {
 }
 
 fn readings() -> Result<Vec<Reading>, String> {
-    CONTEXTS
+    let children: Vec<_> = CONTEXTS
         .iter()
-        .map(|context| {
-            let metadata = metadata(&cargo(&[
-                "metadata",
-                "--format-version",
-                "1",
-                "--offline",
-                "--locked",
-                "--filter-platform",
-                context,
-            ])?)?;
-            let tree = cargo(&[
+        .map(|&context| {
+            let metadata =
+                cargo(["metadata", "--format-version", "1", "--offline", "--locked", "--filter-platform", context]);
+            let tree = cargo([
                 "tree",
                 "--workspace",
                 "--offline",
@@ -62,8 +61,18 @@ fn readings() -> Result<Vec<Reading>, String> {
                 "none",
                 "--format",
                 "{p}|{f}",
-            ])?;
-            let occurrences = occurrences(&tree, &metadata)?;
+            ]);
+            (context, metadata, tree)
+        })
+        .collect();
+
+    // Drain every child before reporting the first failure in context order.
+    let outputs: Vec<_> = children.into_iter().map(|(context, metadata, tree)| (context, metadata(), tree())).collect();
+    outputs
+        .into_iter()
+        .map(|(context, output, tree)| {
+            let metadata = metadata(&output?)?;
+            let occurrences = occurrences(&tree?, &metadata)?;
             Ok(Reading { context, metadata, occurrences })
         })
         .collect()

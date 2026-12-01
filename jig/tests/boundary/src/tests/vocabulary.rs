@@ -1,9 +1,9 @@
+use crate::files::Walked;
 use crate::manifest::parse_manifest;
 use crate::names::{Scan, scan};
+use crate::tree::Inventory;
 use crate::tree::graph::{all_crates, breaches};
-use crate::tree::vocabulary::{
-    PARTS, forbidden_words, vocabulary_breaches, vocabulary_files, vocabulary_part, workspace_vocabulary,
-};
+use crate::tree::vocabulary::{PARTS, forbidden_words, vocabulary_breaches, vocabulary_part, workspace_vocabulary};
 use skein_scratch::Scratch;
 use std::{
     fs,
@@ -87,7 +87,7 @@ fn one_source_walk_checks_all_patterns_in_quotes_comments_and_name_boundaries() 
 
 fn vocabulary_fixture(word: &str) -> Scratch {
     let fixture = Scratch::new("jig-vocabulary");
-    let family = fixture.path().join("crates/sample");
+    let family = fixture.path().join("jig/crates/sample");
     for directory in ["schema", "src/generated"] {
         fs::create_dir_all(family.join(directory)).expect("fixture directory is created");
     }
@@ -101,19 +101,50 @@ fn vocabulary_fixture(word: &str) -> Scratch {
 fn vocabulary_fixture_reports_schema_and_source_past_a_byte_split() {
     let word = ["for", "ge"].concat();
     let fixture = vocabulary_fixture(&word);
-    let files = vocabulary_files(fixture.path());
+    let walked = Walked::new(fixture.path());
+    let input = Inventory::new(walked.files());
+    let files: Vec<_> = input.source_parts().iter().flatten().collect();
     assert_eq!(files.len(), 2, "generated sources are replaced by their schema");
-    let total = files.iter().map(|(_, bytes)| bytes).sum::<u64>();
-    assert!(total / u64::try_from(PARTS).expect("part count fits") < 256, "the word follows a byte split");
-    let words = forbidden_words();
-    let failures: Vec<_> = (0..PARTS).flat_map(|part| vocabulary_part(fixture.path(), &files, part, &words)).collect();
+    let total = files.iter().map(|source| source.bytes.len()).sum::<usize>();
+    assert!(total / PARTS < 256, "the word follows a byte split");
+    let failures: Vec<_> = (0..PARTS).flat_map(|part| vocabulary_part(&input, part)).collect();
     assert_eq!(
         failures,
         [
-            format!("{}:1: {word}", fixture.path().join("crates/sample/schema/example.schema").display()),
-            format!("{}:1: {word}", fixture.path().join("crates/sample/src/lib.rs").display()),
+            format!("{}:1: {word}", fixture.path().join("jig/crates/sample/schema/example.schema").display()),
+            format!("{}:1: {word}", fixture.path().join("jig/crates/sample/src/lib.rs").display()),
         ]
     );
+}
+
+#[test]
+fn vocabulary_inventory_matches_the_per_part_byte_split() {
+    let fixture = Scratch::new("jig-vocabulary-parts");
+    fs::create_dir(fixture.path().join("jig")).expect("fixture directory is created");
+    let sources = [("a.rs", 0), ("b.rs", 2), ("c.rs", 30), ("d.rs", 94), ("e.rs", 19), ("f.rs", 0)];
+    let mut files = Vec::new();
+    for (name, chars) in sources {
+        let path = Path::new("jig").join(name);
+        let source = "é".repeat(chars);
+        fs::write(fixture.path().join(&path), &source).expect("fixture source is written");
+        files.push((path, source.len()));
+    }
+    let walked = Walked::new(fixture.path());
+    let input = Inventory::new(walked.files());
+    let total: usize = files.iter().map(|(_, bytes)| bytes).sum();
+    for (part, entries) in input.source_parts().iter().enumerate() {
+        let mut before = 0;
+        let expected: Vec<_> = files
+            .iter()
+            .filter_map(|(path, bytes)| {
+                let start = before;
+                before += bytes;
+                ((start * PARTS / total).min(PARTS - 1) == part).then_some((path.as_path(), *bytes))
+            })
+            .collect();
+        let listed: Vec<_> = entries.iter().map(|source| (source.path, source.bytes.len())).collect();
+        assert_eq!(listed, expected, "part {part}");
+    }
 }
 
 #[test]

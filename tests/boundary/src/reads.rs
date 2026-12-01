@@ -2,7 +2,6 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs,
     path::{Component, Path, PathBuf},
 };
 
@@ -11,7 +10,7 @@ use toml::{
     de::{DeTable, DeValue},
 };
 
-use crate::{Package, Token, located_tokens, string};
+use crate::{Package, Token, located_tokens, snapshot::Snapshot, string};
 
 pub const COUNTS_FILE: &str = "tests/boundary/reads-outside.txt";
 const EXEMPT: &str = "fabrig-boundary";
@@ -21,19 +20,14 @@ struct Scan {
     reads: BTreeMap<String, Vec<String>>,
 }
 
-/// Scan member manifests and tracked Rust files, then compare to the counts text.
-/// `root` and the member directories are absolute; tracked paths are relative to `root`.
+/// Scan member manifests and listed Rust files, then compare to the counts text.
+/// The snapshot root and the member directories are absolute.
 ///
 /// # Errors
 /// Returns a diagnostic naming an unreadable source or an unreadable or invalid manifest.
-pub fn findings(
-    root: &Path,
-    members: &[Package],
-    tracked: &BTreeSet<&str>,
-    recorded: &str,
-) -> Result<Vec<String>, String> {
-    let scan = scan(root, members, tracked)?;
-    let (counts, failures) = read_counts(members, tracked, recorded);
+pub fn findings(snapshot: &Snapshot, members: &[Package], recorded: &str) -> Result<Vec<String>, String> {
+    let scan = scan(snapshot, members)?;
+    let (counts, failures) = read_counts(members, snapshot, recorded);
     Ok(scan.compare(&counts, failures))
 }
 
@@ -63,7 +57,7 @@ impl Scan {
 
 fn read_counts<'a>(
     members: &[Package],
-    tracked: &BTreeSet<&str>,
+    snapshot: &Snapshot,
     text: &'a str,
 ) -> (BTreeMap<&'a str, (usize, usize)>, Vec<String>) {
     let mut counts = BTreeMap::new();
@@ -83,7 +77,10 @@ fn read_counts<'a>(
             failures.push(problem("keys must be strictly sorted"));
         }
         previous = Some(key);
-        if key == EXEMPT || (!members.iter().any(|member| member.name == key) && !tracked.contains(key)) {
+        if key == EXEMPT
+            || (!members.iter().any(|member| member.name == key)
+                && snapshot.paths().binary_search_by(|path| path.as_str().cmp(key)).is_err())
+        {
             failures.push(problem("not a package or tracked file that can be counted"));
         } else {
             counts.entry(key).or_insert((count, line));
@@ -101,33 +98,34 @@ fn count_line(text: &str) -> Option<(&str, usize)> {
     (count > 0).then_some((key, count))
 }
 
-fn scan(root: &Path, members: &[Package], tracked: &BTreeSet<&str>) -> Result<Scan, String> {
+fn scan(snapshot: &Snapshot, members: &[Package]) -> Result<Scan, String> {
+    let root = snapshot.root();
     let workspace = root.join("Cargo.toml");
-    let source = read(&workspace)?;
-    let workspace = manifest(&workspace, &source)?;
+    let source = read(snapshot, &workspace)?;
+    let workspace = manifest(&workspace, source)?;
     let inherited = child(workspace.get_ref(), "workspace").and_then(|workspace| child(workspace, "package"));
     let mut scan = Scan::default();
     for member in members.iter().filter(|member| member.name != EXEMPT) {
         let file = member.directory.join("Cargo.toml");
-        let source = read(&file)?;
-        let manifest = manifest(&file, &source)?;
+        let source = read(snapshot, &file)?;
+        let manifest = manifest(&file, source)?;
         let sites = manifest_paths(manifest.get_ref(), root, &member.directory, inherited);
-        scan.add(root, &file, &source, Some(member), sites);
+        scan.add(root, &file, source, Some(member), sites);
     }
     let by_directory: BTreeMap<_, _> = members.iter().map(|member| (member.directory.as_path(), member)).collect();
-    for relative in tracked.iter().filter(|path| Path::new(path).extension().is_some_and(|ext| ext == "rs")) {
+    for relative in snapshot.paths().iter().filter(|path| Path::new(path).extension().is_some_and(|ext| ext == "rs")) {
         let file = root.join(relative);
         let directory = file.parent().expect("Rust file has a directory");
         let owner = directory.ancestors().find_map(|dir| by_directory.get(dir).copied());
         if owner.is_some_and(|member| member.name == EXEMPT) {
             continue;
         }
-        let source = read(&file)?;
+        let source = read(snapshot, &file)?;
         // A loose file has no manifest of its own. Use its directory to name
         // manifest-relative sites; ownership is still the file itself.
         let base = owner.map_or(directory, |member| member.directory.as_path());
-        let sites = rust_paths(&source, base, directory);
-        scan.add(root, &file, &source, owner, sites);
+        let sites = rust_paths(source, base, directory);
+        scan.add(root, &file, source, owner, sites);
     }
     Ok(scan)
 }
@@ -160,8 +158,8 @@ impl Scan {
     }
 }
 
-fn read(file: &Path) -> Result<String, String> {
-    fs::read_to_string(file).map_err(|why| format!("{}: {why}", file.display()))
+fn read<'a>(snapshot: &'a Snapshot, file: &Path) -> Result<&'a str, String> {
+    snapshot.text(file).map_err(|why| format!("{}: {why}", file.display()))
 }
 
 fn normalize(path: &Path) -> PathBuf {
@@ -249,9 +247,16 @@ fn manifest_paths(
 type Tokens<'a> = [(usize, Token<'a>)];
 
 fn rust_paths(source: &str, base: &Path, directory: &Path) -> Vec<(usize, PathBuf)> {
-    if !source.contains("include") && !source.contains("env") {
-        return Vec::new();
+    // Match the source identifiers, not the contents of the decoded env! argument.
+    if source.contains("include") || (source.contains("env") && (source.contains("concat") || source.contains("Path")))
+    {
+        scan_rust_paths(source, base, directory)
+    } else {
+        Vec::new()
     }
+}
+
+fn scan_rust_paths(source: &str, base: &Path, directory: &Path) -> Vec<(usize, PathBuf)> {
     let tokens = located_tokens(source);
     let mut paths = Vec::new();
     let mut at = 0;
@@ -419,4 +424,32 @@ fn path_chain(tokens: &Tokens<'_>, base: &Path) -> Option<PathBuf> {
         rest = tail;
     }
     built.then_some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{rust_paths, scan_rust_paths};
+    use std::path::Path;
+
+    #[test]
+    fn outside_read_prefilter_agrees_with_the_full_tokenizer() {
+        let base = Path::new("a");
+        let directory = Path::new("a/src");
+        for source in [
+            "fn example() {}",
+            r#"env!("CARGO_MANIFEST_DIR");"#,
+            r#"concat!("hello", "world"); Path::new("../b");"#,
+            r#"// include_str!("../../b/x.txt");"#,
+            r##"r#"concat!(env!("CARGO_MANIFEST_DIR"), "/../b")"#"##,
+            r#""include_str!(\"../../b/x.txt\")""#,
+            r##"include_str!(r#"../../b/x.txt"#);"##,
+            r#"include_bytes!("../../b/\x78.txt");"#,
+            r#"include!("../../b/x.rs");"#,
+            r#"concat!(env!("CARGO_MANIFEST_\x44IR"), "/../b");"#,
+            r#"Path::new(env!("CARGO_MANIFEST_\x44IR")).join("../b");"#,
+            r#"PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("../b");"#,
+        ] {
+            assert_eq!(rust_paths(source, base, directory), scan_rust_paths(source, base, directory), "{source:?}");
+        }
+    }
 }

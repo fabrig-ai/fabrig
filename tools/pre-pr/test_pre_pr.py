@@ -164,9 +164,63 @@ class Packages(unittest.TestCase):
             (('--test', 'repository'),): ['fabrig-boundary'],
         })
 
+    def declare_readers(self, text):
+        path = self.root / '.config/gate/read-by-tests.txt'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
     def test_unowned_code_adds_no_step_or_package(self):
         self.add_repository_step()
         self.assertEqual(self.close_plan('tools/x.py', '.config/x.toml'), {})
+        self.declare_readers('docs/readerless.md\n')
+        self.assertEqual(self.close_plan('docs/readerless.md'), {})
+
+    def test_unowned_path_selects_only_its_declared_target_and_the_step(self):
+        self.add_repository_step()
+        self.add_package('pkg', 'skein/pkg', tests=('pins', 'other'))
+        self.add_package('consumer', 'skein/consumer', ('pkg',))
+        for reader, flags in [('pkg::pins', ('--test', 'pins')), ('pkg', ('--lib',))]:
+            with self.subTest(reader=reader):
+                self.declare_readers(f'  owned.md\t{reader}  # a reader outside its package\n')
+                self.assertEqual(self.close_plan('owned.md'), {
+                    (flags,): ['pkg'],
+                    (('--test', 'repository'),): ['fabrig-boundary'],
+                })
+
+    def test_owned_path_combines_owners_dependents_and_all_matching_readers(self):
+        self.add_repository_step()
+        self.add_package('other', 'skein/other')
+        path = 'skein/leaf/docs/input.md'
+        self.declare_readers(f'{path} top::suite middle::suite\nskein/leaf/docs/* other top::suite\n')
+        self.assertEqual(self.close_plan(path), {
+            (('--lib',), ('--test', 'live'), ('--test', 'suite')): ['leaf', 'middle'],
+            (('--test', 'suite'),): ['top'],
+            (('--lib',),): ['other'],
+            (('--test', 'repository'),): ['fabrig-boundary'],
+        })
+
+    def test_path_readers_skip_later_tier_targets(self):
+        self.add_repository_step()
+        tiers = self.root / 'tools/tiers'
+        tiers.mkdir(parents=True)
+        (tiers / 'layers.toml').write_text('[skein]\n"leaf::live" = "real-loop"\n"top::live" = "end-to-end"\n')
+        self.declare_readers('owned.md leaf::live top::live\n')
+        self.assertEqual(self.close_plan('owned.md'), {(('--test', 'repository'),): ['fabrig-boundary']})
+
+    def test_matching_unknown_path_readers_are_refused_with_their_line(self):
+        self.packages['top']['targets'][0]['test'] = False
+        self.packages['top']['targets'][1]['test'] = False
+        for reader in ('missing', 'leaf::missing', 'top', 'top::suite'):
+            with self.subTest(reader=reader):
+                self.declare_readers(f'# declarations\n\nother.md leaf::suite\n  owned.md leaf {reader} # stale\n')
+                self.assertEqual(self.close_plan('other.md'), {(('--test', 'suite'),): ['leaf']})
+                for paths in [('owned.md',), ('owned.md', '.cargo/config.toml')]:
+                    with self.assertRaises(PRE.CheckFindings) as caught:
+                        self.close_plan(*paths)
+                    errors = caught.exception.errors
+                    self.assertEqual(PRE.outcome(PRE.failure_groups(errors)), 'refused')
+                    self.assertEqual(errors[0]['log'],
+                                     f'pre-pr: .config/gate/read-by-tests.txt:4: {reader} names no test binary\n')
 
     def test_workspace_wide_input_selects_every_package(self):
         self.add_repository_step()
@@ -2076,11 +2130,14 @@ class Gate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name in ('tools/example/rules.py', 'tools/example/test_rules.py', 'tools/example/test_more.py',
-                         'tools/lonely/tool.py'):
+                         'tools/lonely/tool.py', 'tools/read/x.py', 'tools/read/test_x.py'):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).touch()
             (root / 'tools/pre-pr').mkdir(parents=True)
-            (root / 'tools/pre-pr/pre_pr.py').write_text('def test_input_globs(root):\n    return ["tools/read/*"]\n')
+            (root / 'tools/pre-pr/pre_pr.py').write_bytes((HERE / 'pre_pr.py').read_bytes())
+            declarations = root / '.config/gate/read-by-tests.txt'
+            declarations.parent.mkdir(parents=True)
+            declarations.write_text('tools/read/* pkg::t\n')
             for paths, status, commands in [
                     (b'tools/example/rules.py\0', 0, [['python3', '-I', '-B', 'tools/example/test_more.py'],
                                                      ['python3', '-I', '-B', 'tools/example/test_rules.py']]),
@@ -2091,6 +2148,26 @@ class Gate(unittest.TestCase):
                     with mock.patch.object(subprocess, 'check_output', return_value=paths), redirect_stdout(io.StringIO()):
                         self.assertEqual(GATE.checks(root, 'base', 'head', root, execute), status)
                     self.assertEqual([call.args[0] for call in execute.call_args_list], commands)
+
+    def test_declared_docs_classify_with_or_without_readers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'tools/pre-pr').mkdir(parents=True)
+            (root / 'tools/pre-pr/pre_pr.py').write_bytes((HERE / 'pre_pr.py').read_bytes())
+            declarations = root / '.config/gate/read-by-tests.txt'
+            declarations.parent.mkdir(parents=True)
+            data = {'packages': [], 'workspace_members': []}
+            paths = ['docs/x.md']
+            for entry in ('docs/x.md', 'docs/x.md pkg::t'):
+                with self.subTest(entry=entry):
+                    declarations.write_text(entry + '\n')
+                    self.assertEqual(PRE.code_inputs(paths, data, root), paths)
+                    execute = mock.Mock()
+                    answer = subprocess.CompletedProcess([], 0, json.dumps(data).encode(), b'')
+                    with mock.patch.object(subprocess, 'check_output', return_value=b'docs/x.md\0'), \
+                         mock.patch.object(subprocess, 'run', return_value=answer):
+                        self.assertEqual(GATE.checks(root, 'base', 'head', root, execute), 1)
+                    execute.assert_not_called()
 
     def test_delivery_hooks_are_code_inputs(self):
         with tempfile.TemporaryDirectory() as tmp:

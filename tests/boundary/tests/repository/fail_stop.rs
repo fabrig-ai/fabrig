@@ -9,29 +9,24 @@
 //! A source with no `fn main()` breaches it. A source it cannot read and metadata it
 //! does not read are failures, never skips.
 
-use std::fs;
-use std::process::Command;
+use std::path::Path;
 
 use fabrig_boundary::fail_stop::{binaries, breaches};
 
+use crate::support::snapshot;
+
 #[test]
 fn every_binary_installs_the_hook_first() {
-    let root = skein_scratch::paths::workspace();
-    let output = Command::new("cargo")
-        .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
-        .current_dir(&root)
-        .output()
-        .expect("cargo metadata starts");
-    assert!(output.status.success(), "cargo metadata: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr));
-    let metadata = String::from_utf8(output.stdout).expect("cargo metadata is UTF-8");
-    let binaries = binaries(&metadata).expect("the workspace's metadata reads");
+    let tree = snapshot();
+    let metadata = tree.metadata().unwrap_or_else(|why| panic!("{why}"));
+    let binaries = binaries(metadata).expect("the workspace's metadata reads");
     for tree in ["skein", "smith", "jig", "temper", "hearth"] {
         assert!(
             binaries.iter().any(|binary| binary.path.starts_with(&format!("{tree}/"))),
             "the check reads {tree}'s binaries"
         );
     }
-    let read = |path: &str| fs::read_to_string(root.join(path)).map_err(|why| format!("{path}: {why}"));
+    let read = |path: &str| tree.text(Path::new(path)).map_err(|why| format!("{path}: {why}"));
     let breaches = breaches(&binaries, |binary| {
         let source = read(&binary.path)?;
         if source.trim() == "#[rustfmt::skip]\nfn main() -> std::process::ExitCode { skein_process_fixture::main() }" {

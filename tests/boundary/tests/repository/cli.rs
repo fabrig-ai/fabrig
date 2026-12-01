@@ -10,14 +10,14 @@
 //! milestone. Exceptions only shrink: an unmatched exception fails too.
 //! Metadata, sources and manifest lines the check cannot read fail it.
 
-use std::fs;
-
-use std::process::Command;
+use std::path::Path;
 
 use fabrig_boundary::cli::{
     Binary, Exception, binaries, judged, layout_findings, main_findings, manifest_findings, members,
-    test_access_findings,
+    snapshot_test_access_findings,
 };
+
+use crate::support::snapshot;
 
 const LAYOUT_EXCEPTIONS: &[Exception] = &[
     Exception { what: "forgejo-conformance forgejo-conformance", until: "skein's round" },
@@ -64,14 +64,8 @@ const MAIN_EXCEPTIONS: &[Exception] = &[
 const FEATURE_EXCEPTIONS: &[Exception] = &[];
 
 fn workspace_binaries() -> Vec<Binary> {
-    let output = Command::new("cargo")
-        .args(["metadata", "--no-deps", "--format-version", "1", "--locked"])
-        .current_dir(skein_scratch::paths::workspace())
-        .output()
-        .expect("cargo metadata starts");
-    assert!(output.status.success(), "cargo metadata: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr));
-    let metadata = String::from_utf8(output.stdout).expect("cargo metadata is UTF-8");
-    binaries(&metadata).expect("the workspace's metadata reads")
+    let metadata = snapshot().metadata().unwrap_or_else(|why| panic!("{why}"));
+    binaries(metadata).expect("the workspace's metadata reads")
 }
 
 #[test]
@@ -84,11 +78,10 @@ fn every_binary_is_a_package_of_its_own() {
 
 #[test]
 fn every_main_is_plumbing() {
-    let root = skein_scratch::paths::workspace();
-    let findings = main_findings(&workspace_binaries(), |binary| {
-        fs::read_to_string(root.join(&binary.path)).map_err(|why| why.to_string())
-    })
-    .expect("every binary's source is readable");
+    let tree = snapshot();
+    let findings =
+        main_findings(&workspace_binaries(), |binary| tree.text(Path::new(&binary.path)).map_err(ToString::to_string))
+            .expect("every binary's source is readable");
     if let Some(failure) = judged("main.rs size", &findings, MAIN_EXCEPTIONS) {
         panic!("{failure}");
     }
@@ -96,37 +89,19 @@ fn every_main_is_plumbing() {
 
 #[test]
 fn no_production_source_names_test_access() {
-    let root = skein_scratch::paths::workspace();
-    // Select candidates from tracked sources before reading their text for word boundaries and line numbers.
-    let output = Command::new("git")
-        .args(["grep", "-l", "-z", "-F", "test_access", "--", "*.rs"])
-        .current_dir(&root)
-        .output()
-        .expect("search tracked Rust sources");
-    assert!(
-        output.status.success() || output.status.code() == Some(1),
-        "git grep: {}: {}",
-        output.status,
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let paths = String::from_utf8(output.stdout).expect("tracked paths are UTF-8");
-    let mut findings = Vec::new();
-    for path in paths.split_terminator('\0') {
-        let source = fs::read_to_string(root.join(path)).unwrap_or_else(|why| panic!("{path}: {why}"));
-        findings.extend(test_access_findings(path, &source));
-    }
+    let findings = snapshot_test_access_findings(snapshot()).unwrap_or_else(|why| panic!("{why}"));
     assert!(findings.is_empty(), "{}", findings.join("\n"));
 }
 
 #[test]
 fn no_workspace_crate_has_features() {
-    let root = skein_scratch::paths::workspace();
-    let source = fs::read_to_string(root.join("Cargo.toml")).expect("the root manifest is readable");
-    let mut findings = manifest_findings("Cargo.toml", &source, true).expect("the root's dependencies read");
-    for member in members(&source).expect("the root's members read") {
+    let tree = snapshot();
+    let source = tree.text(Path::new("Cargo.toml")).expect("the root manifest is readable");
+    let mut findings = manifest_findings("Cargo.toml", source, true).expect("the root's dependencies read");
+    for member in members(source).expect("the root's members read") {
         let manifest = format!("{member}/Cargo.toml");
-        let source = fs::read_to_string(root.join(&manifest)).unwrap_or_else(|why| panic!("{manifest}: {why}"));
-        findings.extend(manifest_findings(&manifest, &source, false).unwrap_or_else(|why| panic!("{why}")));
+        let source = tree.text(Path::new(&manifest)).unwrap_or_else(|why| panic!("{manifest}: {why}"));
+        findings.extend(manifest_findings(&manifest, source, false).unwrap_or_else(|why| panic!("{why}")));
     }
     findings.sort();
     if let Some(failure) = judged("no features", &findings, FEATURE_EXCEPTIONS) {

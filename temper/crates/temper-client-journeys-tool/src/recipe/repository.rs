@@ -221,7 +221,7 @@ pub fn ctl_hello_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(ro
         &args(&["--bin", "/build", "--bundle", "/bundle", "--scratch", "/scratch"]),
     )
     .expect("options");
-    run_box_ctl(options, lines, "recipe-ctl-hello");
+    run_box_ctl(options, lines);
 }
 
 /// The box's copy chat offers its work before the person accepts it (temper/docs/design/testing/qa/setups.md, 2, 6).
@@ -274,7 +274,7 @@ pub fn chat_landed_reads_hashes_and_walks_its_steps_and_checks_in_a_ctl_session(
     .expect("options");
     assert!(options.strict);
     assert_eq!(options.scripts, [] as [std::path::PathBuf; 0]);
-    run_box_ctl(options, lines, "recipe-chat-landed");
+    run_box_ctl(options, lines);
 }
 
 fn documented_recipe(design: &str) -> String {
@@ -283,16 +283,12 @@ fn documented_recipe(design: &str) -> String {
     block.split_inclusive('\n').map(|line| line.strip_prefix("  ").expect("indented block")).collect()
 }
 
-fn run_box_ctl(mut options: drive::Options, lines: Vec<WalkLine>, name: &str) {
+fn run_box_ctl(options: drive::Options, lines: Vec<WalkLine>) {
     use drive::{Action, Event, Input, Machine, Output, Plan, Process};
     use skein_lib::Time;
 
-    let scratch = skein_scratch::Scratch::new(name);
-    let scratch = scratch.path();
-    std::fs::create_dir(scratch.join("session")).expect("session");
+    let scratch = options.scratch.clone();
     let log = b"box: effective data /box/data\nbox: fake forgejo http://127.0.0.1:4321\nbox: Forgejo elsewhere admin token file /box/admin.token\nbox: model key /box/model.key\n";
-    std::fs::write(scratch.join("session/box.log"), log).expect("opening lines");
-    options.scratch = scratch.into();
     assert!(options.ctl);
     let plan = Plan::new(options, std::path::PathBuf::new(), OsStr::new("/bin"), drive::testing::SESSION_PID);
     let (mut machine, _) = Machine::start(plan, Time::ZERO);
@@ -309,7 +305,7 @@ fn run_box_ctl(mut options: drive::Options, lines: Vec<WalkLine>, name: &str) {
         let mut actions = machine.step(Event::Line(line.line.clone()), Time::ZERO);
         if let [Action::ReadBoxLog { path }] = actions.as_slice() {
             assert_eq!(path, &scratch.join("session/box.log"));
-            actions = machine.step(Event::BoxLog(Ok(std::fs::read(path).expect("box log").into())), Time::ZERO);
+            actions = machine.step(Event::BoxLog(Ok(log.as_slice().into())), Time::ZERO);
         }
         let [Action::Start { process: Process::Ctl, program }] = actions.as_slice() else {
             panic!("{} must start ctl, not refuse a surface: {actions:?}", line.source)
@@ -380,16 +376,13 @@ pub fn committed_qa_recipes_never_set_up_the_owned_forge(root: &Path) {
 }
 
 /// Widget starts with the twin's B0 tree on the fake Forgejo (temper/docs/design/testing/qa/setups.md, 4.3, 5).
-pub fn widget_commits_the_b0_tree_before_waiting_on_checks(root: &Path) {
+pub fn widget_commits_the_b0_tree_before_waiting_on_checks(root: &Path, forge_fixture: &[u8]) {
     use crate::line::Forge;
     use serde_json::Value;
 
     let chain = Chain::read(&root.join(SETUPS), "widget").expect("widget chain");
     let recipe = chain.recipes.last().expect("widget");
-    let fixture: Value = serde_json::from_slice(
-        &std::fs::read(root.join("temper/testing/temper-recordings/b0/forge.json")).expect("B0 forge fixture"),
-    )
-    .expect("B0 forge JSON");
+    let fixture: Value = serde_json::from_slice(forge_fixture).expect("B0 forge JSON");
     let tree = fixture["repositories"]
         .as_array()
         .expect("repositories")
@@ -423,7 +416,7 @@ pub fn widget_commits_the_b0_tree_before_waiting_on_checks(root: &Path) {
 }
 
 /// B1's gate is the one its twin met, not today's acceptance text (temper/docs/design/testing/qa/setups.md, 4.4–5).
-pub fn b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks(root: &Path) {
+pub fn b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks(root: &Path, forge_fixture: &[u8]) {
     use crate::line::Forge;
     use serde_json::Value;
 
@@ -438,10 +431,7 @@ pub fn b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks(root: &Pa
     };
     assert_eq!(repository.as_ref(), b"playground/widget");
     assert_eq!(message.as_ref(), b"CI: each pull request adds changes/<its number>.md");
-    let fixture: Value = serde_json::from_slice(
-        &std::fs::read(root.join("temper/testing/temper-recordings/b1/forge.json")).expect("B1 forge fixture"),
-    )
-    .expect("B1 forge JSON");
+    let fixture: Value = serde_json::from_slice(forge_fixture).expect("B1 forge JSON");
     let tree = fixture["repositories"]
         .as_array()
         .expect("repositories")

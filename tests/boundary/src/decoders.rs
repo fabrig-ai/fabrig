@@ -1,9 +1,8 @@
 //! Hearth's decoder sweep inventory and its rules (tools/repository-step/design.md, 3).
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeSet, io, path::Path};
+
+use crate::snapshot::Snapshot;
 
 /// A decoder, the sweep that exercises it, and the session that added it.
 pub struct Row {
@@ -69,32 +68,36 @@ pub const ROWS: &[Row] = &[
 pub const DOMAIN_REFERENCES: &[(&str, &str)] =
     &[("builder", "memory.rs"), ("builder", "protocol.rs"), ("builder", "simulation.rs")];
 
-fn fuzzy_directory(hearth: &Path, world: &str) -> PathBuf {
+fn fuzzy_directory(world: &str) -> String {
     let binary = if world == "builder" { "simulated" } else { "suite" };
-    hearth.join("tests").join(world).join("tests").join(binary).join("fuzzy")
+    format!("hearth/tests/{world}/tests/{binary}/fuzzy")
 }
 
-fn source(hearth: &Path, row: &Row) -> Result<String, String> {
-    let path = fuzzy_directory(hearth, row.world).join(row.file);
-    fs::read_to_string(&path).map_err(|error| format!("{}: {}: {error}", row.decoder, path.display()))
+fn source<'a>(snapshot: &'a Snapshot, row: &Row) -> Result<&'a str, String> {
+    let path = Path::new(&fuzzy_directory(row.world)).join(row.file);
+    snapshot.text(&path).map_err(|error| format!("{}: {}: {error}", row.decoder, snapshot.root().join(path).display()))
 }
 
-fn names(directory: &Path) -> Result<Vec<String>, String> {
-    let read_error = |error| format!("read {}: {error}", directory.display());
-    let mut names = Vec::new();
-    for entry in fs::read_dir(directory).map_err(read_error)? {
-        let name = entry.map_err(read_error)?.file_name();
-        names.push(name.into_string().map_err(|name| format!("{}: non-UTF-8 entry {name:?}", directory.display()))?);
-    }
-    names.sort();
-    Ok(names)
+fn read_error(snapshot: &Snapshot, directory: &str, error: &io::Error) -> String {
+    format!("read {}: {error}", snapshot.root().join(directory).display())
+}
+
+fn names<'a>(snapshot: &'a Snapshot, directory: &str) -> Result<BTreeSet<&'a str>, String> {
+    snapshot.check_directory(Path::new(directory)).map_err(|error| read_error(snapshot, directory, error))?;
+    // The first component can be an inferred directory or a listed file.
+    Ok(snapshot
+        .under(directory)
+        .iter()
+        .map(|path| &path[directory.len() + 1..])
+        .map(|tail| tail.split_once('/').map_or(tail, |(first, _)| first))
+        .collect())
 }
 
 /// # Errors
 /// A row's source is unreadable, has no test, or has no session in the inventory.
-pub fn every_decoder_has_a_seeded_sweep_that_exists(hearth: &Path, rows: &[Row]) -> Result<(), String> {
+pub fn every_decoder_has_a_seeded_sweep_that_exists(snapshot: &Snapshot, rows: &[Row]) -> Result<(), String> {
     for row in rows {
-        if !source(hearth, row)?.contains("#[test]") || row.session.is_empty() {
+        if !source(snapshot, row)?.contains("#[test]") || row.session.is_empty() {
             return Err(format!("{}: {} has no seeded sweep", row.decoder, row.file));
         }
     }
@@ -104,24 +107,31 @@ pub fn every_decoder_has_a_seeded_sweep_that_exists(hearth: &Path, rows: &[Row])
 /// # Errors
 /// The world's sweep directories cannot be read, there are no sweeps, or a file is unlisted outside render.
 pub fn every_fuzzy_file_is_a_row_or_a_domain_reference(
-    hearth: &Path,
+    snapshot: &Snapshot,
     rows: &[Row],
     domain_references: &[(&str, &str)],
 ) -> Result<(), String> {
     let mut found = false;
-    for world in names(&hearth.join("tests"))? {
-        let directory = fuzzy_directory(hearth, &world);
-        if !directory.is_dir() {
+    for world in names(snapshot, "hearth/tests")? {
+        let directory = fuzzy_directory(world);
+        let files = snapshot.under(&directory);
+        if files.is_empty() {
             continue;
         }
-        for file in names(&directory)? {
-            if Path::new(&file).extension().is_none_or(|extension| extension != "rs") {
+        match snapshot.check_directory(Path::new(&directory)) {
+            Ok(()) => (),
+            Err(error) if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => continue,
+            Err(error) => return Err(read_error(snapshot, &directory, error)),
+        }
+        for path in files {
+            let file = &path[directory.len() + 1..];
+            if file.contains('/') || Path::new(file).extension().is_none_or(|extension| extension != "rs") {
                 continue;
             }
             found = true;
             if world != "render"
-                && !rows.iter().any(|row| (row.world, row.file) == (world.as_str(), file.as_str()))
-                && !domain_references.contains(&(world.as_str(), file.as_str()))
+                && !rows.iter().any(|row| (row.world, row.file) == (world, file))
+                && !domain_references.contains(&(world, file))
             {
                 return Err(format!("{world}/{file} is absent from the inventory"));
             }
@@ -135,9 +145,9 @@ pub fn every_fuzzy_file_is_a_row_or_a_domain_reference(
 
 /// # Errors
 /// The crates directory cannot be read, has no machine crates, or has one with no decoder world.
-pub fn every_machine_crate_has_a_world_with_a_sweep(hearth: &Path, rows: &[Row]) -> Result<(), String> {
+pub fn every_machine_crate_has_a_world_with_a_sweep(snapshot: &Snapshot, rows: &[Row]) -> Result<(), String> {
     // The records crate only writes records; it decodes no input (hearth 10).
-    let crates = names(&hearth.join("crates"))?;
+    let crates = names(snapshot, "hearth/crates")?;
     let mut machines = crates.iter().filter_map(|name| name.strip_prefix("hearth-protocol-")).peekable();
     if machines.peek().is_none() {
         return Err("the workspace contains machine crates".to_owned());
@@ -152,10 +162,10 @@ pub fn every_machine_crate_has_a_world_with_a_sweep(hearth: &Path, rows: &[Row])
 
 /// # Errors
 /// A row with a corpus has unreadable source or does not name that corpus in its source.
-pub fn every_sweep_names_the_corpus_its_row_says(hearth: &Path, rows: &[Row]) -> Result<(), String> {
+pub fn every_sweep_names_the_corpus_its_row_says(snapshot: &Snapshot, rows: &[Row]) -> Result<(), String> {
     for row in rows {
         if let Some(corpus) = row.corpus
-            && !source(hearth, row)?.contains(corpus)
+            && !source(snapshot, row)?.contains(corpus)
         {
             return Err(format!("{}: {} does not name {corpus}", row.decoder, row.file));
         }

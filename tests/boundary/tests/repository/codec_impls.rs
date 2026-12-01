@@ -1,23 +1,35 @@
 //! The repository step's `codec_impls` checks (tools/repository-step/design.md, 2).
 
-use std::{fs, process::Command};
+use std::path::Path;
 
-use fabrig_boundary::codec_impls::findings;
+use fabrig_boundary::{codec_impls::findings, snapshot::Snapshot};
+
+use crate::support;
+
+#[expect(clippy::case_sensitive_file_extension_comparisons, reason = "match Git's case-sensitive *.rs pathspec")]
+fn source_findings(snapshot: &Snapshot) -> Result<Vec<String>, String> {
+    let mut failures = Vec::new();
+    for path in snapshot.paths().iter().filter(|path| path.ends_with(".rs")) {
+        let source = snapshot.text(Path::new(path)).map_err(|why| format!("{path}: {why}"))?;
+        failures.extend(findings(path, source));
+    }
+    Ok(failures)
+}
 
 #[test]
 fn codec_traits_are_implemented_only_by_the_codec_crate_and_generated_code() {
-    let root = skein_scratch::paths::workspace();
-    let output = Command::new("git")
-        .args(["ls-files", "-z", "--", "*.rs"])
-        .current_dir(&root)
-        .output()
-        .expect("list tracked Rust files");
-    assert!(output.status.success(), "git ls-files: {}", String::from_utf8_lossy(&output.stderr));
-    let mut failures = Vec::new();
-    for raw in output.stdout.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
-        let path = std::str::from_utf8(raw).expect("UTF-8 tracked path");
-        let source = fs::read_to_string(root.join(path)).unwrap_or_else(|why| panic!("{path}: {why}"));
-        failures.extend(findings(path, &source));
-    }
+    let failures = source_findings(support::snapshot()).unwrap_or_else(|why| panic!("{why}"));
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn codec_scan_rejects_non_utf8_with_or_without_gate_bytes() {
+    // A name ending in `.rs` need not have an extension according to Path.
+    let path = ".rs";
+    for bytes in [b"\xff".as_slice(), b"impl Record\xff"] {
+        let scratch = skein_scratch::Scratch::new("codec-impl-utf8");
+        std::fs::write(scratch.path().join(path), bytes).expect("write non-UTF-8 Rust fixture");
+        let snapshot = Snapshot::walked(scratch.path()).expect("list scratch Rust files");
+        assert_eq!(source_findings(&snapshot), Err(format!("{path}: stream did not contain valid UTF-8")));
+    }
 }

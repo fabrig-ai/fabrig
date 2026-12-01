@@ -1,4 +1,7 @@
 //! Output paths and shared assets (temper/docs/design/client/journey-walks.md, 5.1).
+
+pub mod committed;
+
 use crate::{print, tui_print, walk::Client};
 use std::{
     collections::BTreeSet,

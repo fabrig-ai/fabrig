@@ -71,7 +71,8 @@ serving fabrig runs the same checked close, whichever path its project's
 `close_job` names. Close builds and tests there, warm with the
 worker's build cache, rather than in a copy. It selects the focused targets
 and helpers of the changed packages and their direct dependents using the
-current package map, with the repository step, fabrig-boundary's test
+current package map, and the test binaries `.config/gate/read-by-tests.txt`
+names as path readers of a changed path (section 3), with the repository step, fabrig-boundary's test
 program `repository` alone (`tools/repository-step/design.md`, 5), whenever
 a code input belongs to a package, and every package
 when an input every package builds with changed (`Cargo.lock`, the root
@@ -362,7 +363,13 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   from data read by code. A package README or a drawing under `docs/`
   selects docs alone unless declared as an input. The fixture list
   classifies inputs here; it does not add package mappings to the
-  selection below.
+  selection below. A line of `read-by-tests.txt` is a glob, then,
+  after whitespace, none or more test binaries that read its files by
+  path, each by its binary id: `PACKAGE` for a library's own tests,
+  `PACKAGE::TARGET` for an integration test target
+  (`temper/docs/design/protocol/setup/owned.md temper-fetch::owned_pins`).
+  The glob alone classifies, as before; the binaries are path readers
+  (below).
 - **Select the sets before running checks:** code inputs select checks
   1–4, docs inputs select check 5 and check 4 over the repository step
   alone (below), and both select both sets. With neither, no check runs,
@@ -420,11 +427,27 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
 - **Direct dependents (D):** the members outside C one of whose
   `dependencies` entries, of any kind and any target, has a `path` and
   names a member of C by its package name.
-- **No path readers:** a package reads only its own files and what the
+- **Path readers (R):** a package reads its own files and what the
   packages it depends on export
-  (`temper/docs/design/draft/archive/own-files.md`, 2), so C and D hold every
-  package a change can break, and no list adds a package that reads
-  another's files by path: a read across packages that remains is the
+  (`temper/docs/design/draft/archive/own-files.md`, 2), so C and D hold the
+  packages a change can break through their code. A test that compares
+  a file no dependency brings it (a design table, a committed journey,
+  a script outside every package, another package's source with no
+  export) is a path reader of it: the line of `read-by-tests.txt`
+  whose glob matches the file names its binary
+  (`tools/repository-step/design.md`, 3, *What left it*). R is, for
+  each changed code input, the binaries the lines its path matches
+  name: `--lib` of `PACKAGE`, `--test TARGET` of `PACKAGE::TARGET`,
+  in its package's selection beside C's and D's targets, a package
+  already selected whole staying whole, and a real-loop or end-to-end
+  line skipped as any is. A changed path R selects counts as belonging
+  to a package for the repository step (A, below). A named binary that
+  is no test binary of the workspace is refused, naming the line:
+  `pre-pr: .config/gate/read-by-tests.txt:LINE: BINARY names no test
+  binary`; the repository step's
+  `layers::every_path_reader_is_a_test_binary` refuses one at every
+  gate, in the same words, whether or not a change matches its line.
+  A read across packages that no line declares is the
   repository step's guard's to count (`tools/repository-step/design.md`, 4).
 - **The repository step (A):** fabrig-boundary's test program
   `repository` alone, where fabrig-boundary is a member; where it is
@@ -436,8 +459,8 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   whose prose it reads only through the outward scan. It adds no
   dependents, and fabrig-boundary's other test programs, its rules'
   fixture tests, are selected as any package's are, in C or D.
-- **The lints' set** is C; **the tests' set** is C ∪ D, with A's program
-  beside them. Each is ordered by package name and passed as one `-p`
+- **The lints' set** is C; **the tests' set** is C ∪ D, with R's binaries
+  and A's program beside them. Each is ordered by package name and passed as one `-p`
   per package. A docs-only delivery's C and D are empty: its tests' set
   is A, and a prose-only one's is empty.
 - **No package selected for code:** the lints' set and C ∪ D empty,
@@ -1331,9 +1354,9 @@ The target for the entire suite is ten seconds.
 ## 10. Later
 
 - **Inputs read by tests** (`.config/gate/read-by-tests.txt`) outside
-  workspace packages still map to no package:
-  they select the code set, but no lint or test package. The landing's CI
-  runs their readers.
+  workspace packages whose lines name no path reader still map to no
+  package: they select the code set, but no lint or test package. The
+  landing's CI runs their readers.
 - **What no package owns** (the root manifest and lock, a tree's
   `clippy.toml`, `.config/nextest.toml`) selects the code set but no lint
   or test package; the landing's CI checks its consumers.

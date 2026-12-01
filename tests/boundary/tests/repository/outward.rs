@@ -1,7 +1,7 @@
 //! fabrig names nothing of whoever runs its development: no repository,
 //! tool, machine or session of that lab (AGENTS.md, 1). The rule is absolute:
 //! any name in a file the check reads fails it. The check reads git's tracked
-//! files from the workspace root with `git ls-files`, so `target/`, `.git/`
+//! files through the workspace snapshot, so `target/`, `.git/`
 //! and other untracked build output are never listed. A symlink's text is its
 //! target's path, as git stores it.
 //!
@@ -14,11 +14,18 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::fs;
+use std::ops::Range;
 use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
 
-use fabrig_boundary::outward::{LIST, Name, Right, binary, left_out, parse, verdict};
+use aho_corasick::{AhoCorasick, Match, PatternID};
+use fabrig_boundary::{
+    outward::{LIST, Name, Right, binary, left_out, parse, verdict},
+    snapshot::{Snapshot, Stored},
+};
+
+use super::support;
 
 const LIST_TEXT: &str = include_str!("../../../../tools/outward/names.txt");
 
@@ -27,20 +34,78 @@ fn entries() -> &'static [Name] {
     ENTRIES.get_or_init(|| parse(LIST_TEXT).unwrap_or_else(|why| panic!("{why}")))
 }
 
-/// Indices in list order, shared by the prefilter and the matching (tools/outward/design.md, 3).
-fn starting(byte: u8) -> &'static [usize] {
-    static STARTING: OnceLock<[Vec<usize>; 256]> = OnceLock::new();
-    let table = STARTING.get_or_init(|| {
-        let mut table = std::array::from_fn(|_| Vec::new());
-        for (index, entry) in entries().iter().enumerate() {
-            table[usize::from(entry.text[0])].push(index);
-            if entry.text[0].is_ascii_lowercase() {
-                table[usize::from(entry.text[0].to_ascii_uppercase())].push(index);
+fn matcher() -> &'static Matcher<'static> {
+    static MATCHER: OnceLock<Matcher<'static>> = OnceLock::new();
+    MATCHER.get_or_init(|| Matcher::new(entries()))
+}
+
+/// One automaton over the names, with marks checked before choosing a match.
+struct Matcher<'a> {
+    entries: &'a [Name],
+    candidates: AhoCorasick,
+}
+
+impl<'a> Matcher<'a> {
+    fn new(entries: &'a [Name]) -> Self {
+        let candidates = AhoCorasick::builder()
+            .ascii_case_insensitive(true)
+            .build(entries.iter().map(|entry| &entry.text))
+            .expect("the outward matcher builds");
+        Self { entries, candidates }
+    }
+
+    fn ranges(&self, text: &[u8]) -> Vec<Range<usize>> {
+        let mut result = Vec::new();
+        let mut pending = BTreeMap::new();
+        let mut consumed = 0;
+        for hit in self.candidates.find_overlapping_iter(text) {
+            // Hits arrive in end order. A later one cannot start before this frontier.
+            let frontier = hit.end().saturating_sub(self.candidates.max_pattern_len());
+            take_before(&mut pending, frontier, &mut consumed, &mut result);
+            let start = hit.start();
+            if start >= consumed
+                && let Some(end) = self.marked_end(text, hit)
+            {
+                let best = pending.entry(start).or_insert((hit.pattern(), end));
+                if hit.pattern() < best.0 {
+                    *best = (hit.pattern(), end);
+                }
             }
         }
-        table
-    });
-    &table[usize::from(byte)]
+        take_before(&mut pending, text.len(), &mut consumed, &mut result);
+        result
+    }
+
+    fn marked_end(&self, text: &[u8], hit: Match) -> Option<usize> {
+        let entry = &self.entries[hit.pattern().as_usize()];
+        if entry.left && hit.start() > 0 && word(text[hit.start() - 1]) {
+            return None;
+        }
+        let end = hit.end();
+        match entry.right {
+            Right::Any => Some(end),
+            Right::Word => (!text.get(end).copied().is_some_and(word)).then_some(end),
+            Right::Digits => {
+                let digits = text[end..].iter().take_while(|byte| byte.is_ascii_digit()).count();
+                (digits > 0).then_some(end + digits)
+            }
+        }
+    }
+}
+
+fn take_before(
+    pending: &mut BTreeMap<usize, (PatternID, usize)>,
+    frontier: usize,
+    consumed: &mut usize,
+    result: &mut Vec<Range<usize>>,
+) {
+    while pending.first_key_value().is_some_and(|(&start, _)| start < frontier) {
+        let (start, (_, end)) = pending.pop_first().expect("a pending hit");
+        if start >= *consumed {
+            result.push(start..end);
+            *consumed = end;
+        }
+    }
 }
 
 fn word(byte: u8) -> bool {
@@ -49,79 +114,20 @@ fn word(byte: u8) -> bool {
 
 /// The lab's names on `line`, left to right, never overlapping, each as the line spells it.
 fn names(line: &[u8]) -> Vec<&[u8]> {
-    let mut result = Vec::new();
-    let mut start = 0;
-    while start < line.len() {
-        let left = start == 0 || !word(line[start - 1]);
-        let rest = &line[start..];
-        let length = starting(line[start]).iter().find_map(|&index| {
-            let entry = &entries()[index];
-            let name = &entry.text;
-            if (entry.left && !left) || !rest.get(..name.len()).is_some_and(|text| text.eq_ignore_ascii_case(name)) {
-                return None;
-            }
-            let end = start + name.len();
-            match entry.right {
-                Right::Any => Some(name.len()),
-                Right::Word => (end == line.len() || !word(line[end])).then_some(name.len()),
-                Right::Digits => {
-                    let digits = line[end..].iter().take_while(|byte| byte.is_ascii_digit()).count();
-                    (digits > 0).then_some(name.len() + digits)
-                }
-            }
-        });
-        if let Some(length) = length {
-            result.push(&line[start..start + length]);
-            start += length;
-        } else {
-            start += 1;
-        }
-    }
-    result
-}
-
-/// A whole name, case folded, whatever its marks ask (tools/outward/design.md, 3).
-fn may_hold_name(text: &[u8]) -> bool {
-    static GATES: OnceLock<([bool; 256], Box<[bool]>)> = OnceLock::new();
-    let (single, pairs) = GATES.get_or_init(|| {
-        let mut single = [false; 256];
-        let mut pairs = vec![false; 65_536].into_boxed_slice();
-        for entry in entries() {
-            let first = usize::from(entry.text[0]);
-            if let Some(&second) = entry.text.get(1) {
-                pairs[(first << 8) | usize::from(second)] = true;
-            } else {
-                single[first] = true;
-            }
-        }
-        (single, pairs)
-    });
-    text.iter().enumerate().any(|(start, &byte)| {
-        let first = usize::from(byte.to_ascii_lowercase());
-        if single[first] {
-            return true;
-        }
-        let Some(&second) = text.get(start + 1) else { return false };
-        if !pairs[(first << 8) | usize::from(second.to_ascii_lowercase())] {
-            return false;
-        }
-        starting(byte).iter().any(|&index| {
-            let name = &entries()[index].text;
-            text[start..].get(..name.len()).is_some_and(|part| part.eq_ignore_ascii_case(name))
-        })
-    })
+    matcher().ranges(line).into_iter().map(|range| &line[range]).collect()
 }
 
 /// Every name in a file's `text`: its line, from 1, and its text.
 fn found(text: &[u8]) -> Vec<(usize, String)> {
-    if !may_hold_name(text) {
-        return Vec::new();
-    }
-    text.split(|byte| *byte == b'\n')
-        .enumerate()
-        .filter(|(_, line)| may_hold_name(line))
-        .flat_map(|(line, text)| {
-            names(text).into_iter().map(move |name| (line + 1, String::from_utf8_lossy(name).into_owned()))
+    let mut previous = 0;
+    let mut line = 1;
+    matcher()
+        .ranges(text)
+        .into_iter()
+        .map(|range| {
+            line += text[previous..range.start].split(|&byte| byte == b'\n').count() - 1;
+            previous = range.end;
+            (line, String::from_utf8_lossy(&text[range]).into_owned())
         })
         .collect()
 }
@@ -133,40 +139,23 @@ struct Scan {
     found: BTreeMap<String, Vec<(usize, String)>>,
 }
 
-/// `git -C root ls-files -z`, then each listed path not left out: a symlink's text is its
-/// target path as git stores it; anything else that is not a file is an error.
-/// A binary file is skipped.
-fn scan(root: &Path) -> Result<Scan, String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["ls-files", "-z"])
-        .output()
-        .map_err(|why| format!("git ls-files: {why}"))?;
-    if !output.status.success() {
-        return Err(format!("git ls-files: {}: {}", output.status, String::from_utf8_lossy(&output.stderr)));
-    }
+/// Read each listed path not left out. A symlink contributes its link text, and a binary file is skipped.
+fn scan(snapshot: &Snapshot) -> Result<Scan, String> {
     let mut scan = Scan { read: Vec::new(), bytes: 0, found: BTreeMap::new() };
-    for raw in output.stdout.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
-        let path = std::str::from_utf8(raw).map_err(|why| format!("git ls-files: path {raw:?} is not UTF-8: {why}"))?;
+    for path in snapshot.paths() {
         if left_out(path) {
             continue;
         }
-        let absolute = root.join(path);
-        let metadata = fs::symlink_metadata(&absolute).map_err(|why| format!("{path}: {why}"))?;
-        let bytes = if metadata.is_symlink() {
-            fs::read_link(&absolute).map_err(|why| format!("{path}: {why}"))?.into_os_string().into_encoded_bytes()
-        } else if metadata.is_file() {
-            fs::read(&absolute).map_err(|why| format!("{path}: {why}"))?
-        } else {
-            return Err(format!("{path}: neither a file nor a symlink"));
+        let bytes = match snapshot.stored(Path::new(path)).map_err(|why| format!("{path}: {why}"))? {
+            Stored::File(bytes) | Stored::Symlink(bytes) => bytes,
+            Stored::Other => return Err(format!("{path}: neither a file nor a symlink")),
         };
-        if binary(&bytes) {
+        if binary(bytes) {
             continue;
         }
         scan.read.push(path.to_owned());
         scan.bytes += bytes.len();
-        let names = found(&bytes);
+        let names = found(bytes);
         if !names.is_empty() {
             scan.found.insert(path.to_owned(), names);
         }
@@ -203,7 +192,7 @@ fn the_text_check_and_rust_give_one_verdict() {
     let command = skein_scratch::paths::workspace().join("tools/outward/outward.py");
     let check =
         || Command::new("python3").args(["-I", "-B"]).arg(&command).current_dir(root).output().expect("the text check");
-    let rust = scan(root).expect("scanning the scratch repository");
+    let rust = scan(&Snapshot::tracked(root).expect("the scratch paths")).expect("scanning the scratch repository");
     let failure = verdict(&rust.found).expect_err("the names must fail");
     let python = check();
     assert_eq!(python.status.code(), Some(1), "{}", String::from_utf8_lossy(&python.stderr));
@@ -213,7 +202,8 @@ fn the_text_check_and_rust_give_one_verdict() {
     fs::write(root.join("names.md"), "Product prose\n").expect("taking the names out");
     fs::remove_file(root.join("link")).expect("taking out the symlink's name");
     std::os::unix::fs::symlink("product/elsewhere", root.join("link")).expect("a product target");
-    assert_eq!(verdict(&scan(root).expect("scanning clean text").found), Ok(()));
+    let clean = scan(&Snapshot::tracked(root).expect("the scratch paths")).expect("scanning clean text");
+    assert_eq!(verdict(&clean.found), Ok(()));
     let python = check();
     assert_eq!(python.status.code(), Some(0), "{}", String::from_utf8_lossy(&python.stderr));
     assert_eq!(python.stdout.as_slice(), b"");
@@ -222,8 +212,7 @@ fn the_text_check_and_rust_give_one_verdict() {
 
 #[test]
 fn no_file_names_the_lab() {
-    let root = skein_scratch::paths::workspace();
-    let scan = scan(&root).unwrap_or_else(|why| panic!("the workspace's files: {why}"));
+    let scan = scan(support::snapshot()).unwrap_or_else(|why| panic!("the workspace's files: {why}"));
     for prefix in ["skein/", "smith/", "jig/", "temper/", "hearth/", "tools/", "tests/"] {
         assert!(scan.read.iter().any(|path| path.starts_with(prefix)), "the check reads {prefix}");
     }
@@ -272,6 +261,46 @@ fn names_on_a_line_never_overlap() {
     {
         assert_eq!(names(line.as_bytes()), [expected.as_bytes()], "{line}");
     }
+}
+
+#[test]
+fn priority_is_leftmost_then_first_eligible_entry() {
+    let entries = parse(concat!(
+        "w w ab\n- - abc\n- - xy\n- - xyz\n- - long\n- - lo\n- - pqrs\n- - q\n",
+        "- - 23tail\n- - tail\nw w dupe\n- d dupe\n- d job",
+    ))
+    .expect("a list with overlapping names");
+    let matcher = Matcher::new(&entries);
+    for (line, expected) in [
+        ("xabc ab", vec![(1, 4), (5, 7)]),
+        ("abc", vec![(0, 3)]),
+        ("xyz", vec![(0, 2)]),
+        ("long", vec![(0, 4)]),
+        ("pqrs", vec![(0, 4)]),
+        ("job123tail", vec![(0, 6), (6, 10)]),
+        ("jobtail", vec![(3, 7)]),
+        ("xdupe91", vec![(1, 7)]),
+    ] {
+        let ranges = matcher.ranges(line.as_bytes());
+        assert_eq!(ranges.into_iter().map(|range| (range.start, range.end)).collect::<Vec<_>>(), expected, "{line}");
+    }
+}
+
+#[test]
+fn names_in_raw_strings_and_comments_are_found() {
+    let source = b"let s = r#\"fab\"#;\n/* HEL8 */\n// FaB\n";
+    assert_eq!(found(source), [(1, "fab".to_owned()), (2, "HEL8".to_owned()), (3, "FaB".to_owned())]);
+}
+
+#[test]
+fn invalid_utf8_is_scanned_as_bytes() {
+    let scratch = skein_scratch::Scratch::new("outward-invalid-utf8");
+    fs::write(scratch.path().join("source"), b"\xfffab\xfe").expect("writing a non-UTF-8 file");
+    let snapshot = Snapshot::walked(scratch.path()).expect("the scratch paths");
+    let scan = scan(&snapshot).expect("scanning a non-UTF-8 file");
+    assert_eq!(scan.read, ["source"]);
+    assert_eq!(scan.bytes, 5);
+    assert_eq!(scan.found, BTreeMap::from([("source".to_owned(), vec![(1, "fab".to_owned())])]));
 }
 
 #[test]
@@ -363,7 +392,7 @@ fn the_prefilter_agrees_with_a_naive_search() {
             .iter()
             .any(|entry| text.windows(entry.text.len()).any(|part| part.eq_ignore_ascii_case(&entry.text)));
         outcomes[usize::from(expected)] = true;
-        assert_eq!(may_hold_name(&text), expected, "{:?}", String::from_utf8_lossy(&text));
+        assert_eq!(matcher().candidates.is_match(&text), expected, "{:?}", String::from_utf8_lossy(&text));
     }
     assert_eq!(outcomes, [true, true], "the reference holds and refuses texts");
 }
@@ -374,8 +403,24 @@ fn a_symlinks_target_is_read_as_its_text() {
     git(scratch.path(), &["init", "-q"]);
     std::os::unix::fs::symlink("/home/free/elsewhere", scratch.path().join("link")).expect("creating the symlink");
     git(scratch.path(), &["add", "link"]);
-    let scan = scan(scratch.path()).expect("reading the symlink's text");
+    let snapshot = Snapshot::tracked(scratch.path()).expect("the scratch paths");
+    let scan = scan(&snapshot).expect("reading the symlink's text");
     assert_eq!(scan.found, BTreeMap::from([("link".to_owned(), vec![(1, "/home/free/".to_owned())])]));
+}
+
+#[test]
+fn a_tracked_symlink_is_read_after_retargeting() {
+    let scratch = skein_scratch::Scratch::new("outward-retargeted-symlink");
+    let root = scratch.path();
+    git(root, &["init", "-q"]);
+    let link = root.join("link");
+    std::os::unix::fs::symlink("fab", &link).expect("the staged target");
+    git(root, &["add", "link"]);
+    fs::remove_file(&link).expect("removing the staged link");
+    std::os::unix::fs::symlink("hel8", &link).expect("the new target");
+    let snapshot = Snapshot::tracked(root).expect("the scratch paths");
+    let scan = scan(&snapshot).expect("reading the new link text");
+    assert_eq!(scan.found, BTreeMap::from([("link".to_owned(), vec![(1, "hel8".to_owned())])]));
 }
 
 fn git(root: &Path, args: &[&str]) {

@@ -1,6 +1,9 @@
 //! The client crate prefix from jig/docs/design/crate-names.md, section 1.
 
-use crate::manifest::{CrateManifest, manifests};
+use crate::{
+    Files,
+    manifest::{CrateManifest, manifests},
+};
 use std::{collections::BTreeSet, path::Path};
 
 const KINDS: [&str; 9] = ["domain", "protocol", "engine", "test", "fake", "scripted", "conformance", "shell", "view"];
@@ -10,8 +13,8 @@ const UI_KIT: [&str; 5] =
 
 /// Client-side crates outside the project's client prefix, except `allowed`; sorted.
 #[must_use]
-pub fn breaches(root: &Path, project: &str, allowed: &[&str]) -> Vec<String> {
-    of(&manifests(root), project, allowed)
+pub fn breaches(files: &Files<'_>, directory: &Path, project: &str, allowed: &[&str]) -> Vec<String> {
+    of(&manifests(files, directory), project, allowed)
 }
 
 pub(crate) fn of(crates: &[CrateManifest], project: &str, allowed: &[&str]) -> Vec<String> {
