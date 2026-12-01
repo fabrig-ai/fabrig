@@ -759,7 +759,7 @@ fn read_states() {
         ),
     ] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Link { link });
+        tui.step(Told::Link { link, at: skein_lib::Wall::EPOCH });
         tui.step(Told::Local { local });
         let mut view = f::view();
         let size = skein_ui_screen::Size { columns: 80, rows: 24 };
@@ -767,7 +767,7 @@ fn read_states() {
         let mut frame = skein_ui_screen::Frame::new(size);
         f::build(&mut view, &tui, &initial);
         skein_ui_screen::render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut focus, &mut frame);
-        tui.step(Told::Link { link: jig_client::Link::SignedOut });
+        tui.step(Told::Link { link: jig_client::Link::SignedOut, at: skein_lib::Wall::EPOCH });
         tui.step(Told::Local { local: next });
         f::build(&mut view, &tui, &f::signed_out());
         skein_ui_screen::render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut focus, &mut frame);

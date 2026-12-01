@@ -438,7 +438,8 @@ pub fn landing(root: &Domain) -> bool {
 }
 
 /// Rebuild when the root's shown count or the TUI's revision changes, or the tick is reached.
-pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Queue<Patch>) {
+/// Returns whether this frame ends the launchpad's start wait (`Told::LaunchpadWaitEnded`).
+pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Queue<Patch>) -> bool {
     let root_shown = temper_client_domain::shown(root);
     let revision = tui.revision();
     let ticked = match view.tick() {
@@ -446,12 +447,12 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         None => false,
     };
     if view.built == Some((root_shown, revision)) && !ticked {
-        return;
+        return false;
     }
     view.page = page_focus(root, tui.address());
     view.focus = view.page.clone();
     let refused = refused(root, tui);
-    if refused || sign_in_drawn(root, tui) {
+    let start_ended = if refused || sign_in_drawn(root, tui) {
         view.back = None;
         view.reply = Box::default();
         view.row_event = None;
@@ -485,6 +486,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         };
         b.close();
         view.render.finish(b, view.shown, out);
+        false
     } else {
         let body = if tui.place().is_some() {
             Body::Place(foot::read_notes(root, tui, &view.words))
@@ -526,10 +528,13 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::Adopt { .. } => Body::Launchpad(launchpad::read(root, tui, &view.words, wall)),
             }
         };
+        let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
         let data = Signed { body, foot: foot::read(root, tui, &view.words, wall) };
         signed(view, &data, out);
-    }
+        start_ended
+    };
     view.built = Some((root_shown, revision));
+    start_ended
 }
 /// The signed-in tree from data alone (client/tui/pages/README.md).
 pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {

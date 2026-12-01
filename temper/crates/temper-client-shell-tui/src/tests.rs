@@ -581,7 +581,7 @@ fn approval_is_asked_once_per_opening() {
         host.frame();
         assert!(host.report(Report::Key(Key::Enter)).asked.is_empty(), "no second ask while asking");
         reply(&mut host, exchange, approval_bytes(b"WDJBMJHT", b""));
-        host.tell(temper_client_tui::Told::Link { link: jig_client::Link::Live });
+        host.tell(temper_client_tui::Told::Link { link: jig_client::Link::Live, at: host.env.wall });
         // A fresh screen replaces an ask the root still holds from the earlier opening.
         let duties =
             host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::SignedOut }));
@@ -1515,6 +1515,10 @@ fn signed_host(projects: bool) -> (Host, u64, Duties) {
 }
 
 fn signed_host_look(projects: bool, background: Option<Rgb>, boxed: bool) -> (Host, u64, Duties) {
+    signed_host_at(projects, background, boxed, Wall::EPOCH)
+}
+
+fn signed_host_at(projects: bool, background: Option<Rgb>, boxed: bool, wall: Wall) -> (Host, u64, Duties) {
     // These fixtures exercise the TUI, not the native shell's capacity checks.
     let native = temper_client_shell_terminal::limits::native();
     let view = temper_client_tui::limits(&native.client, &skein_ui::Limits::EMPTY, limits::PASTE).unwrap();
@@ -1534,12 +1538,31 @@ fn signed_host_look(projects: bool, background: Option<Rgb>, boxed: bool) -> (Ho
     let words = temper_client_tui::words::Words::english(shared, &native.client).unwrap();
     let mut host = Host::with_checked_words(&Settings { limits }, words, 7, Time::ZERO, Wall::EPOCH);
     start_look(&mut host, Some(Secret::new(Box::new([7; 40]))), background, boxed);
+    host.clocks(Time::ZERO, wall);
     let hello = hello_for_me(&host, launchpad_me(projects));
     let duties =
         host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }));
     let duties = admit(&mut host, duties);
     let me = watch(&duties, &w::Subject::Me);
     (host, me, duties)
+}
+
+const START_WAIT: Duration = Duration::from_secs(3);
+
+#[test]
+fn the_live_hosts_due_draws_the_launchpad_sections() {
+    const LIVE: Wall = Wall::from_nanos(Duration::from_secs(60).as_nanos());
+    const END: Wall = Wall::from_nanos(LIVE.as_nanos() + START_WAIT.as_nanos());
+    let (mut host, _, _) = signed_host_at(true, None, false, LIVE);
+    let reading = text(&mut host);
+    assert!(reading.contains("Reading Project…"), "{reading}");
+    assert!(!reading.lines().any(|line| line.trim() == "Start"), "{reading}");
+    assert_eq!(host.view.tick(), Some(END));
+    host.clocks(Time::ZERO.saturating_add(START_WAIT), END);
+    host.report(Report::Due);
+    let drawn = text(&mut host);
+    assert!(!drawn.contains("Reading Project…"), "{drawn}");
+    assert!(drawn.lines().any(|line| line.trim() == "Start"), "{drawn}");
 }
 
 const NEWEST: u64 = 9;
@@ -3755,6 +3778,9 @@ fn home_with_brief(tasks: &w::Tasks, brief: bool) -> Host {
     if brief {
         deliver_brief(&mut host, &mut duties);
     }
+    // These fixtures exercise Home's rows and brief after the incomplete start reads.
+    host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));
+    host.draw();
     host.frame();
     host
 }

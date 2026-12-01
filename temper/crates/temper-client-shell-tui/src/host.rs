@@ -418,7 +418,7 @@ impl Host {
         if credential.is_some() && state != Link::SignedOut {
             self.need = None;
         }
-        self.tell(Told::Link { link: state });
+        self.tell(Told::Link { link: state, at: self.env.wall });
         if credential != self.credential
             && (credential.is_some() || state == Link::SignedOut)
             && !self.need.as_ref().is_some_and(|need| need.held && state == Link::SignedOut)
@@ -482,13 +482,15 @@ impl Host {
     }
 
     fn build_view(&mut self) {
-        tui::build(
+        if tui::build(
             &mut self.view,
             self.state.as_ref().expect("started TUI"),
             &self.root,
             self.env.wall,
             &mut self.patches,
-        );
+        ) {
+            self.tell(Told::LaunchpadWaitEnded);
+        }
         self.patches.clear();
     }
 

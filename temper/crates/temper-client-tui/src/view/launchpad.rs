@@ -1,4 +1,4 @@
-//! Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 3–7).
+//! Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 2–7).
 use super::{Binds, foot, front, text};
 use crate::{
     Own, Row, Tui, look,
@@ -13,7 +13,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, Run, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    pages::{all_home, chats, home, team},
+    pages::{all_home, chats, home, launchpad::answered, team},
 };
 use temper_client_view_parts::shared::{self, NeedMark};
 use temper_client_view_words::words::{TimeForm, Word as Shared};
@@ -34,6 +34,7 @@ pub(crate) struct Launchpad {
     pub version: Box<[u8]>,
     pub playground: bool,
     pub lines: List<Line>,
+    pub start: Start,
     pub left_off: List<LeftOff>,
     pub picked: Option<(Row, bool)>,
     pub needs: Box<[NeedRow]>,
@@ -42,6 +43,12 @@ pub(crate) struct Launchpad {
     pub notes: foot::Notes,
     pub tick: Option<Wall>,
     pub wall: Wall,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Start {
+    Ordinary,
+    Reading,
+    Ended,
 }
 #[derive(Debug)]
 pub(crate) struct LeftOff {
@@ -77,6 +84,9 @@ const START: [Own; 5] = [Own::Draft, Own::Change, Own::Talk, Own::Ask, Own::Web]
 
 impl Launchpad {
     pub(crate) fn rows(&self) -> List<Row> {
+        if self.start == Start::Reading {
+            return List::with_capacity(0);
+        }
         let mut rows = List::with_capacity(17); // 3 left off, 5 needs, 4 roles, 5 Start.
         for left in &self.left_off {
             rows.push(left.row()).expect("left-off rows counted");
@@ -408,6 +418,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         playground: front::playground(root, number),
         // The headline, four opened brief pairs, the byline and the sign-in alert.
         lines: List::with_capacity(11),
+        start: Start::Ordinary,
         left_off: List::with_capacity(3),
         picked: tui.picked(),
         needs: Box::default(),
@@ -421,10 +432,24 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         push(&mut part.lines, Role::Paragraph, &words.view().say(Shared::OutOfDateMain, &[]), None);
     } else if let Some(me) = me {
         if let Some(number) = number {
-            if part.project.is_some() {
-                home(&mut part, root, number, me, words, wall, tui);
-                if part.playground {
-                    push(&mut part.lines, Role::Paragraph, &words.say(Word::PlaygroundBanner, &[]), None);
+            if let Some(project) = &part.project {
+                if let Some(until) = tui.launchpad_deadline()
+                    && root.pages().address() == &(Address::Home { project: number })
+                {
+                    if wall < until && !answered(root, number) {
+                        part.start = Start::Reading;
+                        part.tick = Some(until);
+                        let reading = words.say(Word::ReadingProject, &[Hole::Name(project.clone())]);
+                        push(&mut part.lines, Role::Paragraph, &reading, Some(look::HINT));
+                    } else {
+                        part.start = Start::Ended;
+                    }
+                }
+                if part.start != Start::Reading {
+                    home(&mut part, root, number, me, words, wall, tui);
+                    if part.playground {
+                        push(&mut part.lines, Role::Paragraph, &words.say(Word::PlaygroundBanner, &[]), None);
+                    }
                 }
             }
         } else {
@@ -674,7 +699,9 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
         b.close();
     }
     draw_team(b, part, words);
-    if let Some(project) = &part.project {
+    if part.start != Start::Reading
+        && let Some(project) = &part.project
+    {
         b.open(Role::Region);
         text(b, Role::Paragraph, &words.say(Word::StartHead, &[]), Some(look::HEAD));
         b.open(Role::List);

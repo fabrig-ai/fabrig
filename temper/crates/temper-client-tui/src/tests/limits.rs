@@ -254,8 +254,8 @@ fn the_trees_fit_their_limits() {
     ] {
         // Only loopback offers the link field, including a full paste and its refusal.
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Link { link: jig_client::Link::Live });
-        tui.step(Told::Link { link: jig_client::Link::SignedOut });
+        tui.step(Told::Link { link: jig_client::Link::Live, at: skein_lib::Wall::EPOCH });
+        tui.step(Told::Link { link: jig_client::Link::SignedOut, at: skein_lib::Wall::EPOCH });
         if browser {
             tui.step(Told::Browse);
             tui.step(Told::Opened { opened: false });

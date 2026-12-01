@@ -6,8 +6,8 @@ use crate::{
     Local, Scheme, Told, Tui, look,
     view::{self, foot, launchpad},
 };
-use jig_client::{Up, contract as c};
-use skein_lib::{List, Queue, Wall};
+use jig_client::{Down, Readable, Up, Watchable, contract as c};
+use skein_lib::{Duration, List, Queue, Wall};
 use skein_ui::Role;
 use temper_client_domain::pages::findings::Counted;
 use temper_client_domain::{self as d, Address, Domain, Event, Request};
@@ -30,6 +30,11 @@ const SIX_NEEDS: u32 = 6;
 // Two hours after the landing, at 09:42; a brief is written at 07:42.
 const MINUTE: u64 = 60_000_000_000;
 const NOW: Wall = Wall::from_nanos(582 * MINUTE);
+const START_BOUND: Duration = Duration::from_secs(3);
+const JUST_BEFORE_BOUND: Duration = Duration::from_millis(2900);
+const EARLIER: Wall = Wall::from_nanos(NOW.as_nanos() - START_BOUND.as_nanos());
+const READING: &str = "Reading Hello…";
+const ASKING_TITLE: &[u8] = b"Export the CSV";
 const NEED_DUE: Wall = Wall::from_nanos(582 * MINUTE + 1);
 const BRIEF_AT: u64 = 462 * MINUTE;
 const SENTENCE: &str = "3 changes landed overnight.";
@@ -174,7 +179,6 @@ fn home_projects(
     home_team(brief, chats, goals, &needs, playground, address, lede, across, None)
 }
 #[expect(clippy::too_many_arguments, reason = "the fixture supplies independent public reads for two projects")]
-#[expect(clippy::too_many_lines, reason = "the fixture supplies Home's independent public reads and brief")]
 fn home_team(
     brief: Option<bool>,
     chats: &[c::TaskLine],
@@ -185,6 +189,125 @@ fn home_team(
     lede: &[u8],
     across: bool,
     team: Option<team::Fixture<'_>>,
+) -> Domain {
+    read_home(brief, chats, goals, needs, playground, address, lede, across, team, None)
+}
+
+// A start fixture sees each delivery separately and can hold the project's findings.
+struct Loading {
+    staged: Option<Staged>,
+    hold_findings: bool,
+    findings: Option<Up>,
+}
+struct Staged {
+    view: crate::View,
+    tui: Tui,
+    last: LoadRead,
+}
+impl Loading {
+    fn frame_after(&mut self, root: &Domain, kind: LoadRead) {
+        if let Some(staged) = &mut self.staged {
+            frame_at(&mut staged.view, &mut staged.tui, root, NOW);
+            if kind != LoadRead::Findings {
+                only_reading(&staged.view, root, &staged.tui, NOW, kind);
+            }
+            staged.last = kind;
+        }
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+enum LoadRead {
+    Other,
+    Ways,
+    Chats,
+    Goals,
+    Inbox,
+    Approvals,
+    Status,
+    Asking,
+    Roles,
+    Project,
+    Now,
+    Findings,
+}
+fn load_read(down: &Down) -> LoadRead {
+    let limits = f::limits().forge;
+    match down {
+        Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } => {
+            if query.label == Some(3) {
+                LoadRead::Roles
+            } else if query.tracked == Some(true) {
+                LoadRead::Goals
+            } else {
+                LoadRead::Chats
+            }
+        }
+        Down::Open { subject: Watchable::Jig(c::Subject::Inbox { .. }), .. }
+        | Down::Read {
+            what: Readable::Jig(c::Read::Question { .. } | c::Read::Escalation { .. } | c::Read::Inbox { .. }),
+            ..
+        } => LoadRead::Inbox,
+        Down::Open { subject, .. } if Some(subject) == d::forge::approvals::watch(&limits).as_ref() => {
+            LoadRead::Approvals
+        }
+        Down::Open { subject, .. } if Some(subject) == d::forge::findings::watch(PROJECT, &limits).as_ref() => {
+            LoadRead::Findings
+        }
+        Down::Open { subject, .. }
+            if Some(subject) == d::forge::status::watch(PROJECT, &limits).as_ref()
+                || Some(subject) == d::forge::status::watch(OTHER_PROJECT, &limits).as_ref() =>
+        {
+            LoadRead::Status
+        }
+        Down::Read { what: Readable::Jig(c::Read::Project { .. }), .. } => LoadRead::Project,
+        Down::Read { what: Readable::Jig(c::Read::Notes { .. }), .. } => LoadRead::Now,
+        Down::Read { what: Readable::Jig(c::Read::Task { .. }), .. } => LoadRead::Asking,
+        Down::Read { what: Readable::Family { record, .. }, .. } if f::ways_read(&record.bytes) => LoadRead::Ways,
+        Down::Save { .. }
+        | Down::Erase { .. }
+        | Down::Send { .. }
+        | Down::Open { .. }
+        | Down::Continue { .. }
+        | Down::Close { .. }
+        | Down::Read { .. } => LoadRead::Other,
+    }
+}
+fn next_read(out: &mut Queue<Request>, staged: bool) -> Option<Request> {
+    if staged {
+        let mut next = 0;
+        let mut first = LoadRead::Findings;
+        for (index, request) in out.iter().enumerate() {
+            let kind = if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
+                load_read(down)
+            } else {
+                LoadRead::Other
+            };
+            if kind < first {
+                next = index;
+                first = kind;
+            }
+        }
+        for _ in 0..next {
+            let front = out.pop().unwrap();
+            out.push(front);
+        }
+    }
+    out.pop()
+}
+
+#[expect(clippy::too_many_arguments, reason = "the fixture supplies independent public reads for two projects")]
+#[expect(clippy::too_many_lines, reason = "the fixture supplies Home's independent public reads and brief")]
+fn read_home(
+    brief: Option<bool>,
+    chats: &[c::TaskLine],
+    goals: &[c::TaskLine],
+    needs: &List<c::InboxEntry>,
+    playground: Option<(Option<u32>, w::PlaygroundState)>,
+    address: Address,
+    lede: &[u8],
+    across: bool,
+    team: Option<team::Fixture<'_>>,
+    mut loading: Option<&mut Loading>,
 ) -> Domain {
     let chat = address == (Address::Chat { task: CHAT });
     let mut playground = playground;
@@ -221,29 +344,27 @@ fn home_team(
     while let Some(request) = me_output.pop() {
         out.push(request);
     }
-    while let Some(request) = out.pop() {
+    if let Some(loading) = &mut loading {
+        loading.frame_after(&root, LoadRead::Other);
+    }
+    while let Some(request) = next_read(&mut out, loading.is_some()) {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
+        let kind = if loading.is_some() { load_read(&down) } else { LoadRead::Other };
         let up = match down {
-            jig_client::Down::Open {
-                watch,
-                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
-                ..
-            } if query.label == Some(3) => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
+                if query.label == Some(3) =>
+            {
                 let Some(team) = &team else { continue };
                 let Some(roles) = team.roles else { continue };
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(team::roles(roles)))) }
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Project { .. }) }
-                if team.is_some() =>
-            {
-                Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Project(Box::new(
-                        team::project(),
-                    )))),
-                }
-            }
-            jig_client::Down::Open { watch, subject, .. }
+            Down::Read { read, what: Readable::Jig(c::Read::Project { .. }) } if team.is_some() => Up::ReadDone {
+                read,
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Project(
+                    Box::new(team::project()),
+                ))),
+            },
+            Down::Open { watch, subject, .. }
                 if team.is_some()
                     && Some(&subject) == d::forge::findings::watch(PROJECT, &f::limits().forge).as_ref() =>
             {
@@ -253,21 +374,11 @@ fn home_team(
                     digest: [0; 32],
                 }
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Notes { scope, .. }) }
-                if team.is_some() =>
-            {
-                Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(team::now(
-                        scope,
-                    ))))),
-                }
-            }
-            jig_client::Down::Open {
-                watch,
-                subject: jig_client::Watchable::Jig(c::Subject::Tasks { query, .. }),
-                ..
-            } => {
+            Down::Read { read, what: Readable::Jig(c::Read::Notes { scope, .. }) } if team.is_some() => Up::ReadDone {
+                read,
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(team::now(scope))))),
+            },
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } => {
                 let mut rows = List::with_capacity(u32::try_from(chats.len().max(goals.len())).unwrap());
                 for row in if query.tracked == Some(true) { goals } else { chats } {
                     if query.project.is_none() || query.project == Some(row.project) {
@@ -283,9 +394,7 @@ fn home_team(
                     }))),
                 }
             }
-            jig_client::Down::Open {
-                watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task }), ..
-            } => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task }), .. } => {
                 let mut document = task_document();
                 document.chip.task = task;
                 document.project = PROJECT;
@@ -296,7 +405,7 @@ fn home_team(
                     c::WaitsOn::Party { whom: c::Whom::Person(PARTY), task, kind: c::WaitedFor::Question, entries: 1 };
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(document))) }
             }
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
                 if brief.is_none() && !chat {
                     continue;
                 }
@@ -314,7 +423,7 @@ fn home_team(
                 }
                 Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(document))) }
             }
-            jig_client::Down::Open { watch, subject, .. }
+            Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::status::watch(PROJECT, &f::limits().forge).as_ref()
                     || (across
                         && Some(&subject) == d::forge::status::watch(OTHER_PROJECT, &f::limits().forge).as_ref()) =>
@@ -346,14 +455,19 @@ fn home_team(
                 assert!(d::forge::status::document(&record, f::limits().forge).is_some(), "status decodes");
                 Up::FamilyDelivered { watch, record, digest: [0; 32] }
             }
-            // Approval rows are delivered separately when a case needs them.
-            jig_client::Down::Open { subject, .. }
-                if Some(&subject) == d::forge::approvals::watch(&f::limits().forge).as_ref() =>
+            // The start's all-read fixtures receive an empty, whole approvals answer.
+            Down::Open { watch, subject, .. }
+                if loading.is_some() && Some(&subject) == d::forge::approvals::watch(&f::limits().forge).as_ref() =>
             {
+                let approvals = w::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
+                Up::FamilyDelivered { watch, record: family(wire::approvals(&approvals)), digest: [0; 32] }
+            }
+            // Other fixtures deliver approval rows separately when a case needs them.
+            Down::Open { subject, .. } if Some(&subject) == d::forge::approvals::watch(&f::limits().forge).as_ref() => {
                 continue;
             }
-            jig_client::Down::Open { watch, .. } => Up::WatchEnded { watch, end: c::WatchEnd::Unknown },
-            jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } }
+            Down::Open { watch, .. } => Up::WatchEnded { watch, end: c::WatchEnd::Unknown },
+            Down::Read { read, what: Readable::Family { record, .. } }
                 if wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read == w::Read::Playground =>
             {
                 let Some((project, state)) = playground.take() else { continue };
@@ -373,15 +487,22 @@ fn home_team(
                     },
                 }
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Family { record, .. } }
-                if f::ways_read(&record.bytes) =>
-            {
+            Down::Read { read, what: Readable::Family { record, .. } } if f::ways_read(&record.bytes) => Up::ReadDone {
+                read,
+                result: jig_client::Readout::Family { family: wire::FORGE, record: Some(f::draft_setting(true)) },
+            },
+            Down::Read { read, what: Readable::Jig(c::Read::Task { task }) } if loading.is_some() => {
+                let mut document = task_document();
+                document.chip.task = task;
+                document.chip.title = c::DocumentText::complete(
+                    c::Text::new(ASKING_TITLE.into(), f::limits().client.domain.text).unwrap(),
+                );
                 Up::ReadDone {
                     read,
-                    result: jig_client::Readout::Family { family: wire::FORGE, record: Some(f::draft_setting(true)) },
+                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(document)))),
                 }
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } => Up::ReadDone {
+            Down::Read { read, what: Readable::Jig(c::Read::Tasks { .. }) } => Up::ReadDone {
                 read,
                 result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
                     ended_mark: 0,
@@ -390,7 +511,7 @@ fn home_team(
                     ended: c::EndedGroup::None,
                 })))),
             },
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { group, .. }) } => {
+            Down::Read { read, what: Readable::Jig(c::Read::Inbox { group, .. }) } => {
                 if brief.is_none() {
                     continue;
                 }
@@ -417,7 +538,7 @@ fn home_team(
                     )))),
                 }
             }
-            jig_client::Down::Send { attempt, request, .. }
+            Down::Send { attempt, request, .. }
                 if Some(&request) == d::forge::status::ask(PROJECT, &f::limits().forge).as_ref()
                     || (across
                         && Some(&request) == d::forge::status::ask(OTHER_PROJECT, &f::limits().forge).as_ref()) =>
@@ -431,7 +552,7 @@ fn home_team(
                     })))),
                 }
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, message }) } => {
+            Down::Read { read, what: Readable::Jig(c::Read::Question { task, message }) } => {
                 let mut chip = task_document().chip;
                 chip.task = task;
                 chip.title = c::DocumentText::complete(
@@ -459,7 +580,7 @@ fn home_team(
                     )))),
                 }
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Escalation { task }) } => {
+            Down::Read { read, what: Readable::Jig(c::Read::Escalation { task }) } => {
                 let mut document = task_document();
                 document.chip.task = task;
                 document.chip.title = c::DocumentText::complete(
@@ -473,14 +594,24 @@ fn home_team(
                     )))),
                 }
             }
-            jig_client::Down::Save { .. }
-            | jig_client::Down::Erase { .. }
-            | jig_client::Down::Send { .. }
-            | jig_client::Down::Continue { .. }
-            | jig_client::Down::Close { .. }
-            | jig_client::Down::Read { .. } => continue,
+            Down::Save { .. }
+            | Down::Erase { .. }
+            | Down::Send { .. }
+            | Down::Continue { .. }
+            | Down::Close { .. }
+            | Down::Read { .. } => continue,
         };
+        if let Some(loading) = &mut loading
+            && loading.hold_findings
+            && kind == LoadRead::Findings
+        {
+            assert!(loading.findings.replace(up).is_none(), "one findings document is held back");
+            continue;
+        }
         append(&mut out, f::client(&mut root, jig_client::Event::Up { up }));
+        if let Some(loading) = &mut loading {
+            loading.frame_after(&root, kind);
+        }
     }
     root
 }
@@ -526,6 +657,127 @@ fn build_with_words(root: &Domain, tui: &Tui, words: crate::words::Words) -> cra
     crate::build(&mut view, tui, root, NOW, &mut Queue::uncapped());
     view
 }
+fn live_at(at: Wall) -> Tui {
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Link { link: jig_client::Link::Live, at });
+    tui
+}
+fn frame_at(view: &mut crate::View, tui: &mut Tui, root: &Domain, at: Wall) {
+    if crate::build(view, tui, root, at, &mut Queue::uncapped()) {
+        tui.step(Told::LaunchpadWaitEnded);
+    }
+}
+fn later(at: Wall, span: Duration) -> Wall {
+    Wall::from_nanos(at.as_nanos().checked_add(span.as_nanos()).unwrap())
+}
+fn start_home(loading: &mut Loading) -> Domain {
+    let chat = line(CHAT, b"Away mode", BRIEF_AT, false);
+    let goal = goal(OLDER_CHAT, BRIEF_AT, PARTY, false);
+    let mut needs = entries();
+    needs.swap_remove(1).unwrap(); // One listed question has an asking-task read.
+    read_home(
+        Some(true),
+        &[chat],
+        &[goal],
+        &needs,
+        None,
+        Address::Home { project: PROJECT },
+        LEDE.as_bytes(),
+        true,
+        Some(team::Fixture { roles: Some(&[b"Prover"]), areas: true, you: false }),
+        Some(loading),
+    )
+}
+fn all_start_reads() -> Domain {
+    start_home(&mut Loading { staged: None, hold_findings: false, findings: None })
+}
+
+#[expect(clippy::disallowed_methods, reason = "the frame print is validated UTF-8 for its row assertions")]
+fn only_reading(view: &crate::View, root: &Domain, tui: &Tui, at: Wall, kind: LoadRead) {
+    use skein_ui_screen::{Focus, Frame, Size, render};
+    let tree = view.tree();
+    assert_eq!(body(tree).as_slice(), &[Box::from(READING.as_bytes())], "after {kind:?}");
+    let reading = f::find(tree, Role::Paragraph, READING.as_bytes());
+    assert_eq!(reading.styles.as_slice(), &[look::HINT]);
+    assert!(launchpad::read(root, tui, view.words(), at).rows().is_empty());
+    assert!(crate::arrow(view, crate::Arrow::Up).is_none());
+    let size = Size { columns: 80, rows: 24 };
+    let mut frame = Frame::new(size);
+    render(tree, &crate::theme(Scheme::Dark, None), size, &mut Focus::default(), &mut frame);
+    let printed = frame.print();
+    let mut lines = core::str::from_utf8(&printed).unwrap().lines();
+    assert_eq!(lines.next().unwrap().trim(), "");
+    assert_eq!(lines.next().unwrap().trim_end(), "  ▄█▀▀   temper");
+    assert_eq!(lines.next().unwrap().trim_end(), " ▄█▄█▄█  127.0.0.1:8367");
+    assert_eq!(lines.next().unwrap().trim(), "");
+    assert_eq!(lines.next().unwrap().trim(), READING);
+}
+
+#[test]
+fn the_start_draws_all_sections_after_its_last_answer() {
+    let mut loading = Loading {
+        staged: Some(Staged { view: f::view(), tui: live_at(NOW), last: LoadRead::Other }),
+        hold_findings: false,
+        findings: None,
+    };
+    start_home(&mut loading);
+    let staged = loading.staged.unwrap();
+    assert_eq!(staged.last, LoadRead::Findings);
+    for head in [b"Where you left off".as_slice(), b"Needs you", b"Team on Hello", b"Start"] {
+        f::find(staged.view.tree(), Role::Paragraph, head);
+    }
+    f::find(staged.view.tree(), Role::Paragraph, JOINED_BRIEFS.as_bytes());
+    let together = body(staged.view.tree());
+    let mut at_once = f::view();
+    frame_at(&mut at_once, &mut live_at(NOW), &all_start_reads(), NOW);
+    assert_eq!(together, body(at_once.tree()));
+}
+
+#[test]
+fn the_start_draws_at_its_bound_then_takes_late_reads() {
+    let mut loading = Loading { staged: None, hold_findings: true, findings: None };
+    let mut root = start_home(&mut loading);
+    let mut tui = live_at(NOW);
+    let mut view = f::view();
+    let almost = later(NOW, JUST_BEFORE_BOUND);
+    let bound = later(NOW, START_BOUND);
+    frame_at(&mut view, &mut tui, &root, almost);
+    only_reading(&view, &root, &tui, almost, LoadRead::Findings);
+    assert_eq!(view.tick(), Some(bound));
+    frame_at(&mut view, &mut tui, &root, bound);
+    f::find(view.tree(), Role::Paragraph, b"Start");
+    let partial = body(view.tree());
+    assert!(skein_lib::bytes::find(need_row_words(&partial, b"Prover"), b"tests").is_none());
+    f::client(&mut root, jig_client::Event::Up { up: loading.findings.take().expect("findings read") });
+    frame_at(&mut view, &mut tui, &root, bound);
+    let complete = body(view.tree());
+    assert!(skein_lib::bytes::find(need_row_words(&complete, b"Prover"), b"tests").is_some());
+}
+
+#[test]
+fn returning_to_home_never_restarts_the_wait() {
+    for end in [NOW, later(NOW, START_BOUND)] {
+        let mut root = if end == NOW {
+            all_start_reads()
+        } else {
+            start_home(&mut Loading { staged: None, hold_findings: true, findings: None })
+        };
+        let mut tui = live_at(NOW);
+        let mut view = f::view();
+        frame_at(&mut view, &mut tui, &root, end);
+        for address in [Address::Accounts, Address::Home { project: PROJECT }] {
+            f::event(&mut root, Event::Went { place: d::Place::Address(address) });
+            tui.step(Told::Went);
+            frame_at(&mut view, &mut tui, &root, end);
+        }
+        // A returned Home lacks LeftOff's answers. Even a wall adjustment cannot restart the wait.
+        assert!(!d::pages::launchpad::answered(&root, PROJECT));
+        frame_at(&mut view, &mut tui, &root, NOW);
+        assert_eq!(tui.launchpad_deadline(), None);
+        f::find(view.tree(), Role::Paragraph, b"Start");
+    }
+}
+
 fn body(tree: &skein_ui::Tree) -> List<Box<[u8]>> {
     let mut result = List::with_capacity(tree.len());
     for region in tree.nodes() {
@@ -587,24 +839,32 @@ fn the_launchpad_says_each_state() {
     let mut session_line = line(CHAT, b"Away mode", 1, false);
     session_line.chip.executor = c::ChipExecutor::Agent { charter: 12 };
     let session = home(None, &[session_line]);
-    let (start, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
+    let (mut start, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
+    f::event(&mut start, Event::Launchpad);
+    f::event(&mut start, Event::Went { place: d::Place::Address(Address::Home { project: PROJECT }) });
     let (none, _) = f::live(Some(f::me(&[])));
     let (before, _) = f::live(None);
     let (starting, _) = f::starting();
     let (mut offline, watch) = f::live(Some(f::me(&[b"Hello"])));
+    f::event(&mut offline, Event::Launchpad);
+    f::event(&mut offline, Event::Went { place: d::Place::Address(Address::Home { project: PROJECT }) });
     f::client(&mut offline, jig_client::Event::Up { up: Up::WatchEnded { watch, end: c::WatchEnd::Dropped } });
     let (mut stale, _) = f::live(Some(f::me(&[b"Hello"])));
     f::client(&mut stale, jig_client::Event::Up { up: Up::Served { served: false } });
     let signed_out = f::signed_out();
-    let mut unkept = Tui::new(f::ADDRESS);
+    let until = Some(later(NOW, START_BOUND));
+    let waiting = live_at(NOW);
+    let mut unkept = live_at(NOW);
     unkept.step(Told::Kept { written: false });
+    unkept.step(Told::NotOpened { address: Some(b"http://127.0.0.1:8367/home".as_slice().into()) });
     let mut signing = Tui::new(f::ADDRESS);
     signing.step(Told::Local { local: Local::Signing });
-    let ordinary = Tui::new(f::ADDRESS);
+    let ordinary = live_at(EARLIER);
     let needs = home_cards(Some(false), &[], true);
     let (mut second, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
+    f::event(&mut second, Event::Launchpad);
     f::event(&mut second, Event::Went { place: d::Place::Address(Address::Home { project: OTHER_PROJECT }) });
-    let mut noted = Tui::new(f::ADDRESS);
+    let mut noted = live_at(EARLIER);
     noted.step(Told::Notice { notice: Some(crate::Notice::Unknown { words: b"/unknown".as_slice().into() }) });
     let playground = home_read(
         Some(true),
@@ -670,7 +930,7 @@ fn the_launchpad_says_each_state() {
             ][..],
             Some(Wall::from_nanos(583 * MINUTE)),
         ),
-        ("Home project takes precedence", &second, &ordinary, &[][..], None),
+        ("Home project takes precedence", &second, &waiting, &["Reading Demo…"][..], until),
         (
             "notes follow sections",
             &left,
@@ -696,7 +956,7 @@ fn the_launchpad_says_each_state() {
             &["The last piece of work landed 2 hours ago. Nothing needs you."][..],
             Some(Wall::from_nanos(583 * MINUTE)),
         ),
-        ("unanswered", &unanswered, &ordinary, &[][..], None),
+        ("unanswered", &unanswered, &waiting, &[READING][..], until),
         (
             "left off skips ended and sorts activity",
             &left,
@@ -716,15 +976,15 @@ fn the_launchpad_says_each_state() {
             Some(Wall::from_nanos(1440 * MINUTE)),
         ),
         ("no live chat", &ended, &ordinary, &[][..], None),
-        ("start address", &start, &ordinary, &[][..], None),
+        ("start address", &start, &waiting, &[READING][..], until),
         ("offline cached project", &offline, &ordinary, &[][..], None),
-        ("before me", &before, &ordinary, &["Connecting to 127.0.0.1:8367"][..], None),
+        ("before me", &before, &waiting, &["Connecting to 127.0.0.1:8367"][..], None),
         ("starting", &starting, &ordinary, &["Connecting to 127.0.0.1:8367"][..], None),
         ("signing", &signed_out, &signing, &["Connecting to 127.0.0.1:8367"][..], None),
         (
             "out of date",
             &stale,
-            &ordinary,
+            &waiting,
             &[
                 "temper",
                 "127.0.0.1:8367 runs another build of temper.",
@@ -736,13 +996,17 @@ fn the_launchpad_says_each_state() {
             "not kept",
             &start,
             &unkept,
-            &["This sign-in could not be kept: the next temper asks for a link again."][..],
-            None,
+            &[
+                READING,
+                "This sign-in could not be kept: the next temper asks for a link again.",
+                "Open http://127.0.0.1:8367/home in your browser.",
+            ][..],
+            until,
         ),
         (
             "no project",
             &none,
-            &ordinary,
+            &waiting,
             &["No project yet", "Setting temper up makes your first project: open http://127.0.0.1:8367 in a browser."]
                 [..],
             None,
@@ -762,7 +1026,7 @@ fn the_launchpad_says_each_state() {
         for line in lines {
             expected.push(line.as_bytes()).unwrap();
         }
-        if !crate::refused(root, tui) {
+        if !crate::refused(root, tui) && tick != until {
             start_lines(&mut expected, part.project.as_deref(), part.drafts);
         }
         if tui.notice().is_some() {
@@ -1123,7 +1387,8 @@ fn the_launchpads_are_their_goldens() {
     let (none, _) = f::live(Some(f::me(&[])));
     let mut views = List::with_capacity(FRAMES);
     for (name, _, size, empty, _) in rows {
-        let mut tui = Tui::new(f::ADDRESS);
+        // These review frames pin the sections even without a complete set of start answers.
+        let mut tui = live_at(EARLIER);
         if name == "launchpad-brief-80x24-dark" {
             tui.step(Told::Brief);
         }
