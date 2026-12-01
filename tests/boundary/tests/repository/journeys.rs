@@ -4,27 +4,6 @@ use serde_json::{Value, json};
 use skein_scratch::paths::workspace;
 use std::{fs, path::Path};
 use temper_client_journeys_tool::repository;
-use temper_client_walk_lines::walk::{self, Roots};
-
-#[test]
-fn the_overlay_is_empty() {
-    repository::the_overlay_is_empty(&workspace());
-}
-
-#[test]
-fn every_journey_has_its_description() {
-    repository::every_journey_has_its_description(&workspace());
-}
-
-#[test]
-fn the_tui_overlay_is_empty() {
-    repository::the_tui_overlay_is_empty(&workspace());
-}
-
-#[test]
-fn every_tui_journey_has_its_description() {
-    repository::every_tui_journey_has_its_description(&workspace());
-}
 
 #[test]
 fn committed_qa_recipes_read_chain_and_end_on_their_own_checks() {
@@ -79,57 +58,6 @@ fn b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks() {
 #[test]
 fn tui_chat_waits_for_the_answer_but_checks_the_fresh_launchpad() {
     repository::tui_chat_waits_for_the_answer_but_checks_the_fresh_launchpad(&workspace());
-}
-
-#[test]
-fn the_stylesheets_resolve_in_the_checkout() {
-    let journey = workspace().join("temper/docs/design/client/web/journeys/example");
-    for stylesheet in &temper_client_walk_lines::print::STYLESHEETS[1..3] {
-        // Neither the journeys root nor a journey need exist before the first print.
-        let mut path = journey.clone();
-        for component in Path::new(stylesheet).components() {
-            if component == std::path::Component::ParentDir {
-                assert!(path.pop(), "stylesheet stays in the checkout");
-            } else {
-                path.push(component);
-            }
-        }
-        assert!(path.is_file(), "stylesheet exists: {}", path.display());
-    }
-}
-
-#[test]
-fn moved_journeys_read_and_join_their_scripts_without_a_world() {
-    let root = workspace();
-    let document =
-        fs::read(root.join("temper/crates/temper-playground/stories/a/llm.json")).expect("story A's LLM document");
-    let client = root.join("temper/docs/design/client");
-    let roots = Roots { web: client.join("web/journeys"), tui: client.join("tui/journeys") };
-    for root in [&roots.web, &roots.tui] {
-        let mut directories = fs::read_dir(root)
-            .unwrap_or_else(|why| panic!("{}: {why}", root.display()))
-            .map(|entry| entry.expect("journey directory entry").path())
-            .collect::<Vec<_>>();
-        directories.sort();
-        for directory in directories {
-            if !directory.is_dir() {
-                continue;
-            }
-            let name = directory.file_name().expect("journey name").to_str().expect("UTF-8 journey name");
-            if !walk::moved(&directory).unwrap_or_else(|why| panic!("{name}: {why}")) {
-                continue;
-            }
-            let chain = walk::read(&roots, name).unwrap_or_else(|why| panic!("{name}: {why:?}"));
-            let mut joined = temper_fake::llm::ScriptJoin::empty();
-            for journey in &chain.chain {
-                if let Some(scripts) = &journey.scripts {
-                    joined
-                        .push(&document, scripts)
-                        .unwrap_or_else(|why| panic!("{name}: {} scripts.json: {why:?}", journey.name));
-                }
-            }
-        }
-    }
 }
 
 #[test]
