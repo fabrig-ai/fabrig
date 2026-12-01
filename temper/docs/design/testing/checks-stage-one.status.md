@@ -1,6 +1,8 @@
 # checks-stage-one: status
 
-2026-11-23. Where the tree's code lags or departs from [checks-stage-one.md](checks-stage-one.md).
+2026-12-01. Where the tree's code lags or departs from [checks-stage-one.md](checks-stage-one.md).
+
+- **Not yet:** 1.1 and 1.2: the golden's `box.pre-pr`, `box.merge-job` and `coding.pre-pr` name `.temper/pre-pr`, `.temper/merge` and the project's `merge_job` (`temper-stage-one-tool/golden/reference.json`) [in flight: change 28946].
 
 - **Departs:** 1.1: stage one's golden holds a row that neither the
   reference's table (`../draft/reference-code-production.md`, section

@@ -1,6 +1,8 @@
 # landing-settings: status
 
-2026-11-30. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
+2026-12-01. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
+
+- **Not yet:** 1.1, *Gone*: kind 4 still holds `merge_job`, `close_job` and `check_timeout_ms` as fields, stored, sent and judged [in flight: change 28950].
 
 
 - **Not yet:** 1.1: kind 4 has no `wait` [in flight: change 8587].

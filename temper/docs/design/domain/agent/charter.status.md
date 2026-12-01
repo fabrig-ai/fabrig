@@ -1,10 +1,11 @@
 # charter: status
 
-2026-11-30. Where the tree's code lags or departs from [charter.md](charter.md).
+2026-12-01. Where the tree's code lags or departs from [charter.md](charter.md).
+
+- **Not yet:** 4: the conventions name `.temper/pre-pr` beside `.temper/hooks` [in flight: change 28938].
+- **Not yet:** 4, *How long a check may take*: a run delegated for a change has its charter's checks' bound set from its project's `check_timeout_ms` (`temper-engine-smith/src/start.rs`) [in flight: change 28940].
 
 
-- **Not yet:** 4, *How long a check may take*: no run's charter names a
-  checks' bound (`temper-engine-smith/src/start.rs`, `charter_with_history`).
 - **Not yet:** 4, *What a delivery checks*: a repair's and a resolution's
   checkout has no pin of the head their delivery replaces.
 - **Not yet:** 4, *Words a person reads first*: the stock's charters 1,

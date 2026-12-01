@@ -2,6 +2,8 @@
 
 2026-12-01. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
+- **Not yet:** 1, *A settings file's format*: ctl reads format 1 alone and takes kind 4's `merge_job`, `close_job` and `check_timeout_ms` [in flight: change 28947].
+
 - **Departs:** 1, the `task cancel` row: on a chat holding a copy, a
   same-key retry is replayed only from the kept request. A fresh rebuild
   after the close cannot reconstruct the move list, so it is refused
