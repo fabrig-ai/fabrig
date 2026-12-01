@@ -20,8 +20,8 @@ pub fn class(event: &Event) -> Class {
                 Class::Taken
             }
         }
-        Event::Observability(event) => observability_class(event),
-        Event::Infrastructure(event) => infrastructure_class(event),
+        Event::Observability(event) => observability::class(event),
+        Event::Infrastructure(event) => infrastructure::class(event),
         Event::Host { input, .. } => input.class(),
         Event::Hosting(input) => input.class(),
         Event::WatchApplication { .. }
@@ -36,92 +36,6 @@ pub fn class(event: &Event) -> Class {
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
         | Event::CallAnswered { .. } => Class::Taken,
-    }
-}
-
-fn observability_class(event: &observability::Event) -> Class {
-    use observability::{Event as O, SystemEvent as S};
-    match event {
-        O::System(event) => match event {
-            S::HealthChanged { .. } | S::Alert { own: false, .. } => Class::New,
-            S::Fact { .. } | S::Alert { own: true, .. } | S::ReadDone { .. } | S::Applied { .. } | S::Found { .. } => {
-                Class::Taken
-            }
-        },
-        O::Subscribe { .. } | O::Describe { .. } => Class::New,
-        O::DocumentPrepare { .. }
-        | O::DocumentForget { .. }
-        | O::Document { .. }
-        | O::ReadDocument { .. }
-        | O::Close { .. }
-        | O::Release { .. }
-        | O::Judge { .. }
-        | O::Read { .. }
-        | O::LinkWatch { .. }
-        | O::Unsubscribe { .. }
-        | O::StartWatch { .. }
-        | O::StopWatch { .. }
-        | O::WakeWatch { .. }
-        | O::WatchStep { .. }
-        | O::ProcedureDelegateOutcome { .. }
-        | O::Keep { .. }
-        | O::Drop { .. }
-        | O::Make { .. }
-        | O::MakeEntry { .. }
-        | O::Restore { .. }
-        | O::RestoreDone
-        | O::ReadAfresh
-        | O::Restart
-        | O::Ask(_)
-        | O::Released(_)
-        | O::StageEffect { .. }
-        | O::WakeReleased { .. } => Class::Taken,
-    }
-}
-
-fn infrastructure_class(event: &infrastructure::Event) -> Class {
-    use infrastructure::{Event as I, SystemEvent as S};
-    match event {
-        I::System(event) => match event {
-            S::Drift { .. } | S::ServiceDrift { .. } | S::EnvironmentDrift { .. } => Class::New,
-            S::Service { .. } | S::Environment { .. } | S::Pool { .. } | S::Applied { .. } | S::Looked { .. } => {
-                Class::Taken
-            }
-        },
-        I::ApplicationPrepare { .. } | I::Describe { .. } => Class::New,
-        I::ProcedureAdmission { .. }
-        | I::ResourceChanged { .. }
-        | I::ObservedServiceChanged { .. }
-        | I::Closed { .. }
-        | I::SendCloses
-        | I::ProcedureDelegateOutcome { .. }
-        | I::DocumentPrepare { .. }
-        | I::DocumentForget { .. }
-        | I::Document { .. }
-        | I::ReadDocument { .. }
-        | I::ApplicationDrop { .. }
-        | I::Application { .. }
-        | I::Close { .. }
-        | I::Release { .. }
-        | I::Names { .. }
-        | I::Unnamed { .. }
-        | I::StartProcedure { .. }
-        | I::Procedure { .. }
-        | I::DescribeProposal { .. }
-        | I::KeepProposal { .. }
-        | I::DropProposal { .. }
-        | I::Keep { .. }
-        | I::Drop { .. }
-        | I::Make { .. }
-        | I::MakeEntry { .. }
-        | I::ResolveEntry { .. }
-        | I::Restore { .. }
-        | I::RestoreDone
-        | I::ReadAfresh
-        | I::Restart
-        | I::Ask(_)
-        | I::Released(_)
-        | I::StageEffect { .. } => Class::Taken,
     }
 }
 

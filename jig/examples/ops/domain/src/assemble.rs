@@ -72,5 +72,5 @@ pub(crate) fn connector_read(
 ) {
     let token = domain.token();
     domain.read_calls.insert(token, ReadCall { to, tool }).expect("uncapped read calls");
-    work.push(Work::Observability(jig_ops_domain_observability::Event::Read { token, read }));
+    work.push(Work::Observability(jig_ops_domain_observability::Event::StagedRead { token, read }));
 }

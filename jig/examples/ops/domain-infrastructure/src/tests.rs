@@ -41,6 +41,98 @@ fn event(domain: &mut Domain, seconds: u64, input: Event) -> Queue<Request> {
 }
 
 #[test]
+fn infrastructure_classes_entrances_by_the_work_they_owe() {
+    use jig_domain_contract::{Ask, Class, Released, lifecycle};
+
+    let cases = [
+        (Event::System(SystemEvent::ServiceDrift { service: service() }), Class::New),
+        (Event::System(SystemEvent::EnvironmentDrift { environment: environment() }), Class::New),
+        (Event::System(SystemEvent::Applied { key: key(), attempt: 1, result: ApplyResult::Made }), Class::Taken),
+        (
+            Event::Describe { token: Token::new(1), effect: Effect::Restart { service: service(), operation: 9 } },
+            Class::New,
+        ),
+        (Event::Ask(Ask::Lifecycle(lifecycle::Ask::CatchUp)), Class::Taken),
+        (Event::Released(Released::Make { entry: 1 }), Class::Taken),
+    ];
+    for (event, expected) in cases {
+        assert_eq!(class(&event), expected, "{event:?}");
+    }
+}
+
+#[test]
+fn infrastructure_declares_its_hold_and_effect_kinds_for_each_backend() {
+    use effects::{EffectForm, EffectKind, Recovery};
+    use jig_domain_contract::{Connector, Declaration, effects, resources};
+    use resources::{ResourceKind, Rule, Taken};
+
+    let vocabulary = Vocabulary {
+        service_hold: 11,
+        environment_hold: 12,
+        pool_slot_hold: 13,
+        restart_effect: 21,
+        scale_effect: 22,
+        rollback_effect: 23,
+        create_environment_effect: 24,
+        tear_down_effect: 25,
+        ..Vocabulary::reference()
+    };
+    for (backend, restart) in
+        [(Backend::OperationIds, Recovery::Keyed), (Backend::NoOperationIds, Recovery::Unrecoverable)]
+    {
+        assert_eq!(
+            declaration(Connector(6), backend, &vocabulary),
+            Declaration {
+                connector: Connector(6),
+                resources: Box::new([
+                    ResourceKind { kind: 11, hold: Rule::Exclusive { taken: Taken::Waits } },
+                    ResourceKind { kind: 12, hold: Rule::Exclusive { taken: Taken::Waits } },
+                    ResourceKind { kind: 13, hold: Rule::Pooled { taken: Taken::Waits } },
+                ]),
+                effects: Box::new([
+                    EffectKind {
+                        kind: 21,
+                        form: EffectForm::Transition,
+                        recovery: restart,
+                        waits_for_dependencies: true
+                    },
+                    EffectKind {
+                        kind: 22,
+                        form: EffectForm::Set,
+                        recovery: Recovery::Conditional,
+                        waits_for_dependencies: true
+                    },
+                    EffectKind {
+                        kind: 23,
+                        form: EffectForm::Transition,
+                        recovery: Recovery::Conditional,
+                        waits_for_dependencies: true
+                    },
+                    EffectKind {
+                        kind: 24,
+                        form: EffectForm::Creation,
+                        recovery: Recovery::Keyed,
+                        waits_for_dependencies: true
+                    },
+                    EffectKind {
+                        kind: 25,
+                        form: EffectForm::Transition,
+                        recovery: Recovery::Conditional,
+                        waits_for_dependencies: true
+                    },
+                ]),
+                projects_goals: false,
+                plans: false,
+                settings_revisions: false,
+                judges_entrances: false,
+                held_keys: 0,
+            },
+            "{backend:?}",
+        );
+    }
+}
+
+#[test]
 fn effect_descriptions_name_instance_resources_price_and_state() {
     let mut domain = Domain::new(Backend::OperationIds, &limits());
     let effect = Effect::CreateEnvironment { environment: environment(), until: 100, price: 50 };
@@ -1105,19 +1197,23 @@ fn the_port_describes_its_prepared_effect_and_makes_only_the_released_entry() {
             roster: None,
         })),
     );
-    let Some(Out::Save { record: Record::Outbox(entry) }) = kept.pop() else { panic!("Keep saves the outbox entry") };
+    let Some(Out::Write(Write::Save { record: Record::Outbox(entry) })) = kept.pop() else {
+        panic!("Keep saves the outbox entry")
+    };
     assert_eq!(entry.project, Some(9));
     assert_eq!(entry.effect, effect);
     for item in &kept {
-        if let Out::System(_) = item {
+        if let Out::Held(Held::System(_)) = item {
             panic!("Keep cannot send an effect to the system");
         }
     }
     assert!(port_event(&mut domain, Event::Released(jig::Released::Make { entry: 4 })).is_empty());
     let mut made = port_event(&mut domain, Event::Released(jig::Released::Make { entry: 3 }));
-    let Some(Out::Save { record: Record::Outbox(entry) }) = made.pop() else { panic!("Make saves the attempt") };
+    let Some(Out::Write(Write::Save { record: Record::Outbox(entry) })) = made.pop() else {
+        panic!("Make saves the attempt")
+    };
     assert_eq!((entry.number, entry.phase), (3, Phase::Sent));
-    let Some(Out::System(SystemRequest::Apply { key, effect: sent, .. })) = made.pop() else {
+    let Some(Out::Held(Held::System(SystemRequest::Apply { key, effect: sent, .. }))) = made.pop() else {
         panic!("Make sends the typed effect")
     };
     assert_eq!(key.task, 7);
@@ -1172,7 +1268,7 @@ fn the_port_settles_only_the_close_named_by_the_durable_answer() {
             .is_empty()
     );
     let mut settled = port_event(&mut domain, Event::Released(jig::Released::Answered { key, outcome }));
-    let Some(Out::Erase { key: RecordKey::Closing(removed) }) = settled.pop() else {
+    let Some(Out::Write(Write::Erase { key: RecordKey::Closing(removed) })) = settled.pop() else {
         panic!("the named retained close must be erased");
     };
     assert_eq!(removed, key);

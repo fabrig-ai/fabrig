@@ -1,80 +1,24 @@
 //! Application vocabulary in small total functions. Copy the core/host pairs;
-//! replace resource paths, effect kinds and tool declarations (domain/root.md, 6).
+//! replace tool declarations (domain/root.md, 6).
 use alloc::boxed::Box;
-use jig_domain_contract::{
-    Connector as ContractConnector, Declaration,
-    effects::{self, EffectKind},
-    resources::{ResourceKind, Rule, Taken},
-};
+use jig_domain_contract::{Connector as ContractConnector, Declaration};
 use jig_ops_domain_connectors::{Connector, number};
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
-use skein_lib::List;
 
+/// Collect the configured connectors' own declarations for the engine.
 pub(crate) fn declarations(backend: infrastructure::Backend, limits: &crate::Limits) -> [Declaration; 2] {
-    let infrastructure = &limits.infrastructure.vocabulary;
     [
-        Declaration {
-            connector: ContractConnector(number(Connector::Observability)),
-            resources: Box::new([]),
-            effects: Box::new([EffectKind {
-                kind: limits.observability.vocabulary.silence_effect,
-                form: effects::EffectForm::Set,
-                recovery: effects::Recovery::Keyed,
-                waits_for_dependencies: false,
-            }]),
-            projects_goals: false,
-            plans: false,
-            settings_revisions: false,
-            judges_entrances: false,
-            held_keys: 0,
-        },
-        Declaration {
-            connector: ContractConnector(number(Connector::Infrastructure)),
-            resources: hold_kinds(infrastructure),
-            effects: effect_kinds(infrastructure, backend),
-            projects_goals: false,
-            plans: false,
-            settings_revisions: false,
-            judges_entrances: false,
-            held_keys: 0,
-        },
+        observability::declaration(
+            ContractConnector(number(Connector::Observability)),
+            &limits.observability.vocabulary,
+        ),
+        infrastructure::declaration(
+            ContractConnector(number(Connector::Infrastructure)),
+            backend,
+            &limits.infrastructure.vocabulary,
+        ),
     ]
-}
-
-fn effect_kinds(vocabulary: &infrastructure::Vocabulary, backend: infrastructure::Backend) -> Box<[EffectKind]> {
-    let values = infrastructure::effect_kinds(vocabulary, backend);
-    let mut kinds = List::with_capacity(u32::try_from(values.len()).expect("effect kinds"));
-    for value in values {
-        let form = match value.form {
-            infrastructure::Form::Creation => effects::EffectForm::Creation,
-            infrastructure::Form::Transition => effects::EffectForm::Transition,
-            infrastructure::Form::Set => effects::EffectForm::Set,
-        };
-        let recovery = match value.recovery {
-            infrastructure::Recovery::Keyed => effects::Recovery::Keyed,
-            infrastructure::Recovery::Conditional => effects::Recovery::Conditional,
-            infrastructure::Recovery::Unrecoverable => effects::Recovery::Unrecoverable,
-        };
-        kinds
-            .push(EffectKind { kind: value.kind, form, recovery, waits_for_dependencies: value.waits_for_dependencies })
-            .expect("one kind per value");
-    }
-    kinds.into_boxed()
-}
-
-fn hold_kinds(vocabulary: &infrastructure::Vocabulary) -> Box<[ResourceKind]> {
-    let values = infrastructure::hold_kinds(vocabulary);
-    let mut kinds = List::with_capacity(u32::try_from(values.len()).expect("hold kinds"));
-    for value in values {
-        let hold = match value.hold {
-            infrastructure::Hold::None => Rule::Shared,
-            infrastructure::Hold::ExclusiveWait => Rule::Exclusive { taken: Taken::Waits },
-            infrastructure::Hold::PooledWait => Rule::Pooled { taken: Taken::Waits },
-        };
-        kinds.push(ResourceKind { kind: value.kind, hold }).expect("one kind per value");
-    }
-    kinds.into_boxed()
 }
 
 /// Decode configured envelopes before giving the typed templates to their owner.

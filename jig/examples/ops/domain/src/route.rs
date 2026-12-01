@@ -13,7 +13,7 @@ use jig_domain_core::engine::{
 use jig_ops_domain_connectors::Connector;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
-use skein_lib::{Decision, Env, Queue, ReplyTo, Token};
+use skein_lib::{Decision, Env, Queue, Token};
 
 pub(crate) fn work(
     domain: &mut Domain,
@@ -456,21 +456,29 @@ fn infrastructure_out(
     use infrastructure::Out as I;
     let number = jig_ops_domain_connectors::number(Connector::Infrastructure);
     match request {
-        I::LoadRestore => held(decision, Output::ConnectorLoad(crate::Range::Infrastructure)),
         I::Up(jig::Up::Effects(jig::effects::Up::Owner { request })) => {
             let out = request_effect_owner(domain, env, number, request);
             engine_out(domain, env, decision, out, work);
         }
         I::Up(up) => work.push(Work::Engine(core::Event::Connector(jig::Connector(number), up))),
-        I::Save { record } => write(domain, decision, Write::Save(Record::Infrastructure(record))),
-        I::Erase { key } => write(domain, decision, Write::Erase(Key::Infrastructure(key))),
-        I::System(request) => held(decision, Output::Infrastructure(request)),
-        I::AfterCommit(event) => child(decision, Released::Infrastructure(*event)),
-        I::Continue(event) => work.push(Work::Infrastructure(*event)),
-        I::Changed { resource } => work.push(Work::Infrastructure(infrastructure::Event::ResourceChanged { resource })),
-        I::ClientRead { reply, answer } => {
-            held(decision, Output::ApplicationRead { reply, answer: crate::client_documents::infrastructure(answer) });
-        }
+        I::Write(request) => match request {
+            infrastructure::Write::Save { record } => {
+                write(domain, decision, Write::Save(Record::Infrastructure(record)))
+            }
+            infrastructure::Write::Erase { key } => write(domain, decision, Write::Erase(Key::Infrastructure(key))),
+        },
+        I::Held(request) => match request {
+            infrastructure::Held::LoadRestore => held(decision, Output::ConnectorLoad(crate::Range::Infrastructure)),
+            infrastructure::Held::System(request) => held(decision, Output::Infrastructure(request)),
+            infrastructure::Held::AfterCommit(event) => child(decision, Released::Infrastructure(*event)),
+            infrastructure::Held::ClientRead { reply, answer } => {
+                held(
+                    decision,
+                    Output::ApplicationRead { reply, answer: crate::client_documents::infrastructure(answer) },
+                );
+            }
+        },
+        I::Now(request) => match request {},
     }
 }
 
@@ -483,48 +491,38 @@ fn observability_out(
     use observability::Out as O;
     let number = jig_ops_domain_connectors::number(Connector::Observability);
     match request {
-        O::LoadRestore => held(decision, Output::ConnectorLoad(crate::Range::Observability)),
         O::Up(up) => work.push(Work::Engine(core::Event::Connector(jig::Connector(number), up))),
-        O::Save { record } => write(domain, decision, Write::Save(Record::Observability(record))),
-        O::Erase { key } => write(domain, decision, Write::Erase(Key::Observability(key))),
-        O::AfterCommit(event) => child(decision, Released::Observability(*event)),
-        O::Continue(event) => work.push(Work::Observability(*event)),
-        O::ClientRead { reply, answer } => {
-            held(decision, Output::ApplicationRead { reply, answer: crate::client_documents::observability(answer) });
-        }
-        O::System(request @ observability::SystemRequest::Read { .. }) => now(domain, Output::Observability(request)),
-        O::System(
-            request @ (observability::SystemRequest::Facts { .. }
-            | observability::SystemRequest::Silence { .. }
-            | observability::SystemRequest::FindSilence { .. }),
-        ) => held(decision, Output::Observability(request)),
-        O::Answer { token, bytes } => {
-            if let Some(call) = domain.read_calls.remove(&token) {
-                crate::assemble::read_answer(call, false, bytes, work);
-            } else {
-                now(domain, Output::Read { owner: token, bytes });
+        O::Write(request) => match request {
+            observability::Write::Save { record } => {
+                write(domain, decision, Write::Save(Record::Observability(record)))
             }
-        }
-        O::ReadRefused { token } => {
-            if let Some(call) = domain.read_calls.remove(&token) {
-                crate::assemble::read_answer(call, true, Box::from(&b"unavailable"[..]), work);
+            observability::Write::Erase { key } => write(domain, decision, Write::Erase(Key::Observability(key))),
+        },
+        O::Held(request) => match request {
+            observability::Held::LoadRestore => held(decision, Output::ConnectorLoad(crate::Range::Observability)),
+            observability::Held::System(request) => held(decision, Output::Observability(request)),
+            observability::Held::AfterCommit(event) => child(decision, Released::Observability(*event)),
+            observability::Held::ClientRead { reply, answer } => {
+                held(
+                    decision,
+                    Output::ApplicationRead { reply, answer: crate::client_documents::observability(answer) },
+                );
             }
-        }
-        O::WatchInterest { task, subscription, topic } => {
-            work.push(Work::Engine(core::Event::Connector(
-                jig::Connector(number),
-                jig::Up::Topics(jig::topics::Up::Subscribe {
-                    reply: ReplyTo::new(Token::new(subscription)),
-                    task,
-                    subscription: jig::topics::Subscription {
-                        number: subscription,
-                        kind: jig::ops::SubscriptionKind::Topic { connector: number, topic },
-                    },
-                }),
-            )));
-        }
-        O::AssociationRefused { task, step, reason } => {
-            held(decision, Output::IncidentAssociationRefused { task, step, reason });
+            observability::Held::AssociationRefused { task, step, reason } => {
+                held(decision, Output::IncidentAssociationRefused { task, step, reason });
+            }
+        },
+        O::Now(request) => match request {
+            observability::Now::System(request) => now(domain, Output::Observability(request)),
+            observability::Now::ReadAnswer { token, bytes } => now(domain, Output::Read { owner: token, bytes }),
+        },
+        O::StagedReadAnswer { token, bytes } => {
+            if let Some(call) = domain.read_calls.remove(&token) {
+                match bytes {
+                    Some(bytes) => crate::assemble::read_answer(call, false, bytes, work),
+                    None => crate::assemble::read_answer(call, true, Box::from(&b"unavailable"[..]), work),
+                }
+            }
         }
         O::Changed { service } => work.push(Work::Infrastructure(infrastructure::Event::ObservedServiceChanged {
             environment: service.environment,
