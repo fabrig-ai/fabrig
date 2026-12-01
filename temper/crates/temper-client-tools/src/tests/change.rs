@@ -8,6 +8,8 @@ use jig_client::{self as client, contract as c};
 use skein_lib::{Duration, List};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
+const CHANGE_TASK: u64 = 2;
+
 pub(super) fn panel(step: w::Step) -> w::ChangePanel {
     let used = w::Used { used: 0, limit: 3 };
     w::ChangePanel {
@@ -15,7 +17,7 @@ pub(super) fn panel(step: w::Step) -> w::ChangePanel {
         source: None,
         way: w::Way::Queue,
         in_landing: None,
-        task: 2,
+        task: CHANGE_TASK,
         forge: 3,
         owner: b"qa".as_slice().into(),
         name: b"pilot-20261026".as_slice().into(),
@@ -44,6 +46,15 @@ pub(super) fn panel(step: w::Step) -> w::ChangePanel {
             open: List::with_capacity(0),
         },
     }
+}
+fn print_panel(panel: &w::ChangePanel, json: bool) -> jig::Printed {
+    change::print(Some(panel), json, None, b"", &f::limits_root(), &change::Holds::new())
+}
+fn read_panel(root: &mut f::Harness, panel: w::ChangePanel, json: bool) -> jig::Printed {
+    let argv = ["change", "show", "2", "--project", "1", "--json"];
+    let call = root.submit(if json { &argv } else { &argv[..5] });
+    deliver(root, panel);
+    root.answer(call).expect("change show answered")
 }
 fn landed() -> w::Step {
     w::Step::Landed(w::Landed { merge: [34; 32] })
@@ -79,7 +90,7 @@ fn deliver_panel(root: &mut f::Harness, panel: w::ChangePanel) {
     });
 }
 fn task(ended: bool, change_result: bool) -> c::Task {
-    let mut task = f::goal(2, c::WaitsOn::Nothing);
+    let mut task = f::goal(CHANGE_TASK, c::WaitsOn::Nothing);
     task.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
     task.result_contract = c::TaskContractDocument::Change { connector: wire::FORGE, kind: 1, words: f::LONG_WORDS };
     if ended {
@@ -254,18 +265,14 @@ fn change_calls_round_trip_and_reject_other_conditions() {
 #[test]
 fn checking_text_and_json_name_pull_head_gates_bounds_and_same_digest() {
     let mut root = f::signed_in(f::PARTY);
-    let call = root.submit(&["change", "show", "2", "--project", "1"]);
-    deliver(&mut root, panel(w::Step::Checking));
-    let text = root.answer(call).unwrap();
+    let text = read_panel(&mut root, panel(w::Step::Checking), false);
     assert_eq!(text.status, 0);
     contains(&text.stdout, b"change 2 \xc2\xb7 qa/pilot-20261026 on forge 3 \xc2\xb7 temper/2-readme into main\n");
     contains(&text.stdout, b"pull request #1 \xc2\xb7 http://127.0.0.1:3000/qa/pilot-20261026/pulls/1\nstep: checking\nhead 1111111111111111111111111111111111111111 \xc2\xb7 CI pending\ngates: none\n");
     contains(&text.stdout, b"repairs 0 of 3 \xc2\xb7 resolutions 0 of 3 \xc2\xb7 updates 0 of 5\n");
     contains(&text.stdout, b"next: temper ctl DIR change show 2 --until landed\n");
     assert!(skein_lib::bytes::find(&text.stdout, b"signed:").is_none());
-    let call = root.submit(&["change", "show", "2", "--project", "1", "--json"]);
-    deliver(&mut root, panel(w::Step::Checking));
-    let json = root.answer(call).unwrap();
+    let json = read_panel(&mut root, panel(w::Step::Checking), true);
     let expected = br#"{"task":2,"forge":3,"owner":"qa","name":"pilot-20261026","branch":"temper/2-readme","landing":"main","head":"1111111111111111111111111111111111111111","source":null,"pull":{"number":1,"address":"http://127.0.0.1:3000/qa/pilot-20261026/pulls/1"},"step":"checking","merge":null,"queue":null,"repair":null,"hold":null,"runs":null,"ci_required":true,"ci":"pending","gates":[],"approvals":[],"unmapped_reviews":[],"signed":[],"repairs":{"used":0,"limit":3},"resolutions":{"used":0,"limit":3},"updates":{"used":0,"limit":5},"questions":{"route":"none","taken":0,"limit":4,"open":[]}"#;
     assert!(json.stdout.starts_with(expected));
     let mut document = skein_lib::Writer::new(expected.len() + 1);
@@ -279,20 +286,20 @@ fn checking_text_and_json_name_pull_head_gates_bounds_and_same_digest() {
 #[test]
 fn landed_and_held_repair_panels_keep_whole_facts() {
     for json in [false, true] {
-        let limits = f::limits_root();
-        let answer = change::print(Some(&panel(landed())), json, None, b"", &limits, &change::Holds::new());
+        let answer = print_panel(&panel(landed()), json);
         assert_eq!(answer.status, 0);
         contains(&answer.stdout, b"2222222222222222222222222222222222222222");
         assert!(skein_lib::bytes::find(&answer.stdout, b"next:").is_none());
         let mut parts = panel(w::Step::Repairing(w::Repairing { reason: w::Reason::Ci }));
         parts.hold = Some(w::Hold::Stalled);
         parts.runs = Some(7);
-        parts.gates = List::with_capacity(1);
-        parts
-            .gates
-            .push(w::Gate { number: 1, kind: w::GateKind::Review, blocks: true, verdict: w::Verdict::Pending })
-            .unwrap();
-        let answer = change::print(Some(&parts), json, None, b"", &limits, &change::Holds::new());
+        parts.gates = List::from_boxed(Box::new([w::Gate {
+            number: 1,
+            kind: w::GateKind::Review,
+            blocks: true,
+            verdict: w::Verdict::Pending,
+        }]));
+        let answer = print_panel(&parts, json);
         if json {
             contains(&answer.stdout, br#""repair":"ci","hold":"stalled","runs":7"#);
             contains(&answer.stdout, br#""gates":[{"number":1,"kind":"review","blocks":true,"verdict":"pending"}]"#);
@@ -499,9 +506,7 @@ fn a_cancelled_task_with_no_panel_exits_two() {
 #[test]
 fn changed_with_since_waits_for_a_panel_change_after_the_baseline() {
     let mut root = f::signed_in(f::PARTY);
-    let read = root.submit(&["change", "show", "2", "--project", "1", "--json"]);
-    deliver(&mut root, panel(w::Step::Gating));
-    let digest = f::last_digest(&root.answer(read).unwrap().stdout);
+    let digest = f::last_digest(&read_panel(&mut root, panel(w::Step::Gating), true).stdout);
     root.pending_reads.push(root.next + 1);
     let call = root.wait_since(&["change", "show", "2", "--project", "1"], &["--until", "changed"], &digest);
     for step in [w::Step::Checking, w::Step::Gating] {
@@ -528,20 +533,14 @@ fn a_change_held_before_registration_names_the_hold_instead_of_a_missing_panel()
 #[test]
 fn a_panels_held_reviewer_says_held_with_its_reason() {
     for waiting in [false, true] {
-        let mut root = f::signed_in(f::PARTY);
         let argv = if waiting {
             &["change", "show", "2", "--project", "1", "--until", "landed", "--timeout", "1s"][..]
         } else {
             &["change", "show", "2", "--project", "1"][..]
         };
-        let call = root.submit(argv);
-        let mut parts = panel(w::Step::Gating);
-        parts.runs = Some(8);
-        root.serving = Some(call);
-        deliver(&mut root, parts);
-        root.serving = None;
+        let (mut root, call) = reviewing_call(argv);
         assert!(root.answer(call).is_none(), "read the reviewer's state before naming it");
-        root.serve(call, f::task_result(f::held_task(f::goal(8, c::WaitsOn::Nothing), c::HoldCategory::Budget)));
+        root.serve(call, f::task_result(f::held_task(f::goal(REVIEWER, c::WaitsOn::Nothing), c::HoldCategory::Budget)));
         let answer = root.answer(call).unwrap();
         assert_eq!(answer.status, if waiting { 3 } else { 0 });
         contains(&answer.stdout, b"held: task 8 (Insufficient activation budget)");
@@ -551,17 +550,12 @@ fn a_panels_held_reviewer_says_held_with_its_reason() {
 
 #[test]
 fn a_landing_wait_observes_a_reviewer_held_after_its_first_read() {
-    let mut root = f::signed_in(f::PARTY);
-    let call = root.submit(&["change", "show", "2", "--project", "1", "--until", "landed", "--timeout", "1s"]);
-    let mut parts = panel(w::Step::Gating);
-    parts.runs = Some(8);
-    root.serving = Some(call);
-    deliver(&mut root, parts);
-    root.serving = None;
-    root.serve(call, f::task_result(f::goal(8, c::WaitsOn::Nothing)));
+    let (mut root, call) =
+        reviewing_call(&["change", "show", "2", "--project", "1", "--until", "landed", "--timeout", "1s"]);
+    root.serve(call, f::task_result(f::goal(REVIEWER, c::WaitsOn::Nothing)));
     root.deliver_subject(
-        &client::Watchable::Jig(c::Subject::Task { task: 8 }),
-        c::Delivery::Task(Box::new(f::held_task(f::goal(8, c::WaitsOn::Nothing), c::HoldCategory::Budget))),
+        &client::Watchable::Jig(c::Subject::Task { task: REVIEWER }),
+        c::Delivery::Task(Box::new(f::held_task(f::goal(REVIEWER, c::WaitsOn::Nothing), c::HoldCategory::Budget))),
     );
     let answer = root.answer(call).expect("a held reviewer ends the landing wait without a timeout");
     assert_eq!(answer.status, 3);
@@ -571,15 +565,10 @@ fn a_landing_wait_observes_a_reviewer_held_after_its_first_read() {
 
 #[test]
 fn a_refused_reviewer_watch_ends_the_landing_wait() {
-    let mut root = f::signed_in(f::PARTY);
-    let call = root.submit(&["change", "show", "2", "--project", "1", "--until", "landed", "--timeout", "1s"]);
-    let mut parts = panel(w::Step::Gating);
-    parts.runs = Some(8);
-    root.serving = Some(call);
-    deliver(&mut root, parts);
-    root.serving = None;
-    root.serve(call, f::task_result(f::goal(8, c::WaitsOn::Nothing)));
-    root.end(call, &client::Watchable::Jig(c::Subject::Task { task: 8 }), c::WatchEnd::NotAllowed);
+    let (mut root, call) =
+        reviewing_call(&["change", "show", "2", "--project", "1", "--until", "landed", "--timeout", "1s"]);
+    root.serve(call, f::task_result(f::goal(REVIEWER, c::WaitsOn::Nothing)));
+    root.end(call, &client::Watchable::Jig(c::Subject::Task { task: REVIEWER }), c::WatchEnd::NotAllowed);
     let answer = root.answer(call).unwrap();
     assert_eq!(answer.status, 2);
     contains(&answer.stderr, b"not_allowed");
@@ -590,9 +579,8 @@ fn an_authority_hold_prints_its_precise_cause_in_text_and_json() {
     let reason = b"its 6 tasks are made; released without more tasks; cancel: task cancel 2 REASON; or ask afresh; bare release holds again";
     let mut value = panel(w::Step::Gating);
     value.hold = Some(w::Hold::Authority(w::AuthorityHold { reason: reason.as_slice().into() }));
-    let panel = value;
     for json in [false, true] {
-        let printed = change::print(Some(&panel), json, None, b"", &f::limits_root(), &change::Holds::new());
+        let printed = print_panel(&value, json);
         assert_eq!(printed.status, 0);
         contains(&printed.stdout, reason);
     }
@@ -672,12 +660,8 @@ fn a_change_task_hold_is_shown_beside_its_held_reviewer() {
         let mut root = f::signed_in(f::PARTY);
         let call = root.submit_prepared(f::call(&["change", "show", "2"]), json, None);
         root.serve(call, f::task_result(f::held_task(task(false, false), c::HoldCategory::Deadline)));
-        let mut parts = panel(w::Step::Gating);
-        parts.runs = Some(8);
-        root.serving = Some(call);
-        deliver(&mut root, parts);
-        root.serving = None;
-        root.serve(call, f::task_result(f::held_task(f::goal(8, c::WaitsOn::Nothing), c::HoldCategory::Budget)));
+        reviewing(&mut root, call);
+        root.serve(call, f::task_result(f::held_task(f::goal(REVIEWER, c::WaitsOn::Nothing), c::HoldCategory::Budget)));
         let answer = root.answer(call).unwrap();
         contains(&answer.stdout, b"Deadline passed");
         contains(&answer.stdout, b"task release 2 --hold 9");
@@ -717,7 +701,7 @@ fn queued() -> w::ChangePanel {
 
 fn sign_off(things: List<c::Thing>) -> c::Wait {
     c::Wait {
-        task: 2,
+        task: CHANGE_TASK,
         kind: c::WaitKind::SignOff,
         object: c::WaitObject::Procedure { step: wire::waits::CHANGE_QUEUED, things },
         since: SIGN_OFF_SINCE,
@@ -742,12 +726,15 @@ fn task_waiting_on(wait: c::Wait) -> c::Task {
     task
 }
 
-fn show_queued(json: bool, doc: c::Task) -> jig::Printed {
+fn show_with_task(json: bool, doc: c::Task, panel: w::ChangePanel) -> jig::Printed {
     let mut root = f::signed_in(f::PARTY);
     let call = root.submit_prepared(f::call(&["change", "show", "2", "--project", "1"]), json, None);
     root.serve(call, f::task_result(doc));
-    deliver_panel(&mut root, queued());
-    let answer = root.answer(call).expect("change show answered");
+    deliver_panel(&mut root, panel);
+    root.answer(call).expect("change show answered")
+}
+fn show_queued(json: bool, doc: c::Task) -> jig::Printed {
+    let answer = show_with_task(json, doc, queued());
     assert_eq!(answer.status, 0);
     answer
 }
@@ -821,49 +808,38 @@ fn a_sign_off_wait_appearing_and_clearing_changes_the_digest_without_a_panel_upd
 
 #[test]
 fn a_panel_ending_during_a_delegate_read_still_reads_the_change_task() {
-    let mut root = f::signed_in(f::PARTY);
-    let call = root.submit(&["change", "show", "2", "--project", "1", "--until", "landed"]);
-    let mut parts = panel(w::Step::Gating);
-    parts.runs = Some(8);
-    root.serving = Some(call);
-    deliver(&mut root, parts);
-    root.serving = None;
+    let (mut root, call) = reviewing_call(&["change", "show", "2", "--project", "1", "--until", "landed"]);
     end_panel(&mut root, call, c::WatchEnd::SubjectEnded);
     // The delegate's old terminal may arrive before the change's final task read.
-    root.serve(call, f::task_result(f::goal(8, c::WaitsOn::Nothing)));
+    root.serve(call, f::task_result(f::goal(REVIEWER, c::WaitsOn::Nothing)));
     serve(&mut root, call, true, true);
     deliver(&mut root, panel(landed()));
     assert_eq!(root.answer(call).unwrap().status, 0);
 }
 
+fn turn_panel(step: w::Step, landing: Option<u64>) -> w::ChangePanel {
+    w::ChangePanel { way: w::Way::Turn, in_landing: landing, ..panel(step) }
+}
 #[test]
 fn ready_and_preparing_text_names_the_way_and_landing() {
     let member = w::InLanding { landing: Some(61) };
     for (name, step) in
         [("change_ready", w::Step::Ready(member.clone())), ("change_preparing", w::Step::Preparing(member))]
     {
-        let mut parts = panel(step);
-        parts.way = w::Way::Turn;
-        parts.in_landing = Some(61);
-        let panel = parts;
-        let answer = change::print(Some(&panel), false, None, b"", &f::limits_root(), &change::Holds::new());
+        let answer = print_panel(&turn_panel(step, Some(61)), false);
         assert_eq!(answer.status, 0);
         f::check_golden(name, &answer.stdout);
     }
 }
 #[test]
 fn a_queue_change_prints_no_way_line() {
-    let answer =
-        change::print(Some(&panel(w::Step::Checking)), false, None, b"", &f::limits_root(), &change::Holds::new());
+    let answer = print_panel(&panel(w::Step::Checking), false);
     assert_eq!(answer.status, 0);
     assert!(skein_lib::bytes::find(&answer.stdout, b"way:").is_none());
 }
 #[test]
 fn a_turn_change_waiting_for_room_prints_its_way_alone() {
-    let mut parts = panel(w::Step::Ready(w::InLanding { landing: None }));
-    parts.way = w::Way::Turn;
-    let panel = parts;
-    let answer = change::print(Some(&panel), false, None, b"", &f::limits_root(), &change::Holds::new());
+    let answer = print_panel(&turn_panel(w::Step::Ready(w::InLanding { landing: None }), None), false);
     contains(&answer.stdout, b"step: ready\nway: turn\nhead ");
 }
 #[test]
@@ -872,10 +848,7 @@ fn ready_and_preparing_wait_for_landed() {
     let mut root = f::signed_in(f::PARTY);
     let call = root.submit(&["change", "show", "2", "--project", "1", "--until", "landed"]);
     for step in [w::Step::Ready(member.clone()), w::Step::Preparing(member)] {
-        let mut parts = panel(step);
-        parts.way = w::Way::Turn;
-        parts.in_landing = Some(61);
-        deliver(&mut root, parts);
+        deliver(&mut root, turn_panel(step, Some(61)));
         assert!(root.answer(call).is_none());
     }
     deliver(&mut root, panel(landed()));
@@ -996,13 +969,12 @@ fn reviewer_read_refusals_keep_their_ordinary_status_and_line() {
 }
 
 fn after_step(which: u8) -> w::Step {
-    let mut tiers = List::with_capacity(1);
     let line: &[u8] = match which {
         0 => b"fast run 2 running",
         1 => b"fast run 2 \xc2\xb7 owns 1 test: no-break",
         _ => b"fast run 3",
     };
-    tiers.push(Box::from(line)).unwrap();
+    let tiers = List::from_boxed(Box::new([Box::from(line)]));
     match which {
         0 => w::Step::Verifying(w::Verifying { merge: [34; 32], tiers }),
         1 => w::Step::Red(w::Red { merge: [34; 32], tiers }),
@@ -1018,12 +990,12 @@ fn after_landing_text_and_json_keep_tier_lines_merge_and_following_call() {
         (3, b"step: landed, uncleared\n".as_slice()),
     ] {
         let value = panel(after_step(which));
-        let text = change::print(Some(&value), false, None, b"", &f::limits_root(), &change::Holds::new());
+        let text = print_panel(&value, false);
         assert_eq!(text.status, 0);
         contains(&text.stdout, line);
         contains(&text.stdout, b"2222222222222222222222222222222222222222");
         assert_eq!(skein_lib::bytes::find(&text.stdout, b"--until cleared").is_some(), which < 2);
-        let json = change::print(Some(&value), true, None, b"", &f::limits_root(), &change::Holds::new());
+        let json = print_panel(&value, true);
         contains(&json.stdout, br#""tiers":["fast run "#);
         if which == 1 {
             contains(&json.stdout, b"owns 1 test: no-break");
@@ -1069,10 +1041,10 @@ fn question_parts() -> w::ChangePanel {
 #[test]
 fn change_show_prints_its_questions() {
     let value = question_parts();
-    let text = change::print(Some(&value), false, None, b"", &f::limits_root(), &change::Holds::new());
+    let text = print_panel(&value, false);
     assert_eq!(text.status, 0);
     f::check_golden("change_questions", &text.stdout);
-    let json = change::print(Some(&value), true, None, b"", &f::limits_root(), &change::Holds::new());
+    let json = print_panel(&value, true);
     contains(&json.stdout, br#""questions":{"route":"up","taken":2,"limit":4,"open":[{"asker":7,"number":1,"line":"Which branch?","stands":"asked"},{"asker":8,"number":2,"line":"Which check?","stands":"taken"},{"asker":9,"number":3,"line":"Which dependency?","stands":"held","held":{"blocker":{"task":15},"since":"1970-01-01T00:00:02Z"}},{"asker":10,"number":4,"line":"Which repair?","stands":"held","held":{"blocker":"room","since":"1970-01-01T00:00:03Z"}},{"asker":11,"number":5,"line":"Which resolution?","stands":"held"}]}"#);
 }
 fn blocker(dependency: Option<u64>, since: u64) -> w::QuestionBlocker {
@@ -1098,16 +1070,15 @@ fn change_show_names_asked_and_held_questions() {
         (w::Stands::Held, None, b"answered, held \xc2\xb7 Which branch?\n", br#""stands":"held"}"#),
     ] {
         let mut parts = question_parts();
-        let mut questions = parts.questions;
-        let mut open = List::with_capacity(1);
-        open.push(w::Question { asker: 7, number: 1, line: Box::from(b"Which branch?".as_slice()), stands, blocked })
-            .unwrap();
-        questions.open = open;
-        parts.questions = questions;
-        let value = parts;
-        let answer = change::print(Some(&value), false, None, b"", &f::limits_root(), &change::Holds::new());
-        contains(&answer.stdout, text);
-        let answer = change::print(Some(&value), true, None, b"", &f::limits_root(), &change::Holds::new());
+        parts.questions.open = List::from_boxed(Box::new([w::Question {
+            asker: 7,
+            number: 1,
+            line: Box::from(b"Which branch?".as_slice()),
+            stands,
+            blocked,
+        }]));
+        contains(&print_panel(&parts, false).stdout, text);
+        let answer = print_panel(&parts, true);
         contains(&answer.stdout, json);
         assert!(skein_lib::bytes::find(&answer.stdout, br#""foreman":"#).is_none());
     }
@@ -1166,21 +1137,14 @@ fn change_show_watch_reads_deferrals_after_its_first_document() {
 }
 
 fn show_questions(json: bool, task: c::Task) -> jig::Printed {
-    let mut root = f::signed_in(f::PARTY);
-    let call = root.submit_prepared(f::call(&["change", "show", "2", "--project", "1"]), json, None);
-    root.serve(call, f::task_result(task));
-    deliver_panel(&mut root, question_parts());
-    root.answer(call).expect("change show answered")
+    show_with_task(json, task, question_parts())
 }
 
 fn task_with_question() -> c::Task {
-    let mut task = task(false, false);
-    let mut wait = f::question_to_task(task.chip.task);
+    let mut wait = f::question_to_task(CHANGE_TASK);
     wait.deferral = Some(f::budget_deferral(c::DeferUntil::Answer { question: f::BUDGET_QUESTION }));
+    let mut task = task_waiting_on(wait);
     task.waits_on = c::WaitsOn::Question { number: f::OWN_QUESTION };
-    task.wait = Some(wait.clone());
-    task.waits = List::from_boxed(Box::new([wait]));
-    task.wait_count = task.waits.len();
     task
 }
 
@@ -1192,12 +1156,11 @@ fn ordinary_and_json_red_reads_keep_long_ids_and_many() {
     long.put(&[b'x'; 256]).unwrap();
     let long = long.finish();
     for line in [long.as_ref(), b"slow run 3 \xc2\xb7 suspected of many tests"] {
-        let mut tiers = List::with_capacity(1);
-        tiers.push(Box::from(line)).unwrap();
+        let tiers = List::from_boxed(Box::new([Box::from(line)]));
         let step = w::Step::Red(w::Red { merge: [34; 32], tiers });
         let value = panel(step);
         for json in [false, true] {
-            let printed = change::print(Some(&value), json, None, b"", &f::limits_root(), &change::Holds::new());
+            let printed = print_panel(&value, json);
             assert_eq!(printed.status, 0);
             contains(&printed.stdout, line);
             contains(&printed.stdout, b"2222222222222222222222222222222222222222");
@@ -1229,27 +1192,20 @@ fn resource_holds_keep_full_names_and_recovery_in_both_ctl_forms() {
 }
 
 pub(super) fn approval_parts() -> w::ChangePanel {
-    let mut parts = panel(w::Step::Queued(w::Queued { place: 1, ahead: List::with_capacity(0) }));
-    parts.approvals = List::with_capacity(1);
-    parts
-        .approvals
-        .push(w::Approval {
-            scope: 1,
-            number: 2,
-            role: 0,
-            freshness: w::RuleFreshness::Clean,
-            required: 1,
-            read: w::ReviewRead::Complete,
-            counted: List::with_capacity(0),
-            remaining: Some(1),
-            refused: false,
-        })
-        .unwrap();
-    parts.unmapped_reviews = List::with_capacity(1);
-    parts
-        .unmapped_reviews
-        .push(w::UnmappedReview { account: 99, head: [17; 32], verdict: w::Verdict::Approved })
-        .unwrap();
+    let mut parts = queued();
+    parts.approvals = List::from_boxed(Box::new([w::Approval {
+        scope: 1,
+        number: 2,
+        role: 0,
+        freshness: w::RuleFreshness::Clean,
+        required: 1,
+        read: w::ReviewRead::Complete,
+        counted: List::with_capacity(0),
+        remaining: Some(1),
+        refused: false,
+    }]));
+    parts.unmapped_reviews =
+        List::from_boxed(Box::new([w::UnmappedReview { account: 99, head: [17; 32], verdict: w::Verdict::Approved }]));
     parts
 }
 
@@ -1257,14 +1213,8 @@ pub(super) fn approval_parts() -> w::ChangePanel {
 fn approval_wait_text_and_json_send_the_person_to_the_pull_request() {
     for (json, satisfied) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut root = f::signed_in(f::PARTY);
-        let call = if json {
-            root.submit(&["change", "show", "2", "--project", "1", "--json"])
-        } else {
-            root.submit(&["change", "show", "2", "--project", "1"])
-        };
         let parts = if satisfied { satisfied_approval_parts() } else { approval_parts() };
-        deliver(&mut root, parts);
-        let answer = root.answer(call).expect("panel response");
+        let answer = read_panel(&mut root, parts, json);
         assert_eq!(answer.status, 0);
         if satisfied {
             if json {
@@ -1298,15 +1248,11 @@ fn approval_wait_text_and_json_send_the_person_to_the_pull_request() {
 fn a_sign_off_follows_the_review_lines_and_changes_the_digest() {
     let mut root = f::signed_in(f::PARTY);
     let mut parts = approval_parts();
-    let call = root.submit(&["change", "show", "2", "--project", "1", "--json"]);
-    deliver(&mut root, parts.clone());
-    let before = f::last_digest(&root.answer(call).unwrap().stdout);
+    let before = f::last_digest(&read_panel(&mut root, parts.clone(), true).stdout);
 
-    parts.signed = List::with_capacity(1);
-    parts.signed.push(w::ChangesSigned { party: 7, head: [0xab; 32], at: 5_123_456_789, name: None }).unwrap();
-    let call = root.submit(&["change", "show", "2", "--project", "1"]);
-    deliver(&mut root, parts.clone());
-    let text = root.answer(call).unwrap();
+    parts.signed =
+        List::from_boxed(Box::new([w::ChangesSigned { party: 7, head: [0xab; 32], at: 5_123_456_789, name: None }]));
+    let text = read_panel(&mut root, parts.clone(), false);
     assert_eq!(text.status, 0);
     let approval = skein_lib::bytes::find(&text.stdout, b"approval:").unwrap();
     let unmapped = skein_lib::bytes::find(&text.stdout, b"uncounted review:").unwrap();
@@ -1314,9 +1260,7 @@ fn a_sign_off_follows_the_review_lines_and_changes_the_digest() {
     assert!(approval < unmapped && unmapped < signed);
     contains(&text.stdout, b"signed: person 7 at head abababababababababababababababababababababababababababababababab \xc2\xb7 1970-01-01T00:00:05Z\n");
 
-    let call = root.submit(&["change", "show", "2", "--project", "1", "--json"]);
-    deliver(&mut root, parts);
-    let json = root.answer(call).unwrap();
+    let json = read_panel(&mut root, parts, true);
     assert_eq!(json.status, 0);
     contains(&json.stdout, br#""signed":[{"person":7,"head":"abababababababababababababababababababababababababababababababab","at":"1970-01-01T00:00:05Z"}]"#);
     let after = f::last_digest(&json.stdout);
@@ -1326,11 +1270,9 @@ fn a_sign_off_follows_the_review_lines_and_changes_the_digest() {
 
 fn satisfied_approval_parts() -> w::ChangePanel {
     let mut parts = approval_parts();
-    let mut approval = parts.approvals.get(0).unwrap().clone();
+    let approval = parts.approvals.get_mut(0).unwrap();
     approval.remaining = Some(0);
-    approval.counted = List::with_capacity(1);
-    approval.counted.push(w::CountedReview { person: 7, head: [34; 32] }).unwrap();
-    *parts.approvals.get_mut(0).unwrap() = approval;
+    approval.counted = List::from_boxed(Box::new([w::CountedReview { person: 7, head: [34; 32] }]));
     parts
 }
 
@@ -1338,11 +1280,9 @@ fn satisfied_approval_parts() -> w::ChangePanel {
 fn no_ci_rule_prints_not_required_and_preserves_the_observation_in_json() {
     let mut parts = panel(landed());
     parts.ci_required = false;
-    let panel = parts;
-    let limits = f::limits_root();
-    let text = change::print(Some(&panel), false, None, b"", &limits, &change::Holds::new());
+    let text = print_panel(&parts, false);
     contains(&text.stdout, b"CI not required");
-    let json = change::print(Some(&panel), true, None, b"", &limits, &change::Holds::new());
+    let json = print_panel(&parts, true);
     contains(&json.stdout, br#""ci_required":false,"ci":"pending""#);
 }
 
@@ -1370,11 +1310,8 @@ fn opened_panels_print_the_source_and_the_head_taking_kept() {
             ] {
                 let mut parts = panel(step.clone());
                 parts.source = Some(w::PanelSource { branch: b"docs/x".as_slice().into(), at, kept });
-                let panel = parts;
                 let mut root = f::signed_in(f::PARTY);
-                let call = root.submit(&["change", "show", "2", "--project", "1"]);
-                deliver(&mut root, panel.clone());
-                let printed = root.answer(call).unwrap();
+                let printed = read_panel(&mut root, parts.clone(), false);
                 if step == w::Step::Taking {
                     let line = if kept.is_some() {
                         format!("step: taking docs/x {kept_hex}\n")
@@ -1392,9 +1329,7 @@ fn opened_panels_print_the_source_and_the_head_taking_kept() {
                 let head = skein_lib::bytes::find(&printed.stdout, b"head 1111").unwrap();
                 let source = skein_lib::bytes::find(&printed.stdout, b"source:").unwrap();
                 assert!(source > head);
-                let call = root.submit(&["change", "show", "2", "--project", "1", "--json"]);
-                deliver(&mut root, panel);
-                let printed = root.answer(call).unwrap();
+                let printed = read_panel(&mut root, parts, true);
                 let at = if at.is_some() { format!("\"{named}\"") } else { "null".to_owned() };
                 let kept = if kept.is_some() { format!("\"{kept_hex}\"") } else { "null".to_owned() };
                 contains(

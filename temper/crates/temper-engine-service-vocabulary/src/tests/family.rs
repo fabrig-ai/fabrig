@@ -3861,7 +3861,8 @@ fn the_worst_small_changes_document_fits_its_decision() {
         attending_more: 0,
     });
     let bytes = document.owned_bytes();
-    assert_eq!(bytes, 171_392, "the stock's worst changes document's measured floor");
+    // The shared Document enum charges inline space for the Change variant's signed slice too.
+    assert_eq!(bytes, 171_408, "the stock's worst changes document's measured floor");
     assert!(
         bytes <= usize::try_from(limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)).unwrap(),
         "changes document owns {bytes} bytes; allowance {}",
