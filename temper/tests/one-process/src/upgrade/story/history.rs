@@ -1,4 +1,5 @@
 //! Byte-for-byte history, with registry, job and startup differences named.
+//! Live task puts use the current layout (`jig/docs/design/protocol/store/layouts.md`, 4).
 use super::{Maps, Wall};
 use jig_domain_authority::Executor;
 use jig_domain_core::{Key, WaitKind};
@@ -55,6 +56,10 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
                 allowed.push("wait floors set at the upgrade's first start");
             }
             assert_eq!(found, expected, "all other header fields, including any previously kept floors, preserved");
+        } else if let Some(Key::Tasks(tasks::Key::Live(task))) = named
+            && live_layout(before, after, &registry, key, task)
+        {
+            allowed.push("startup wrote the unchanged hot part of a task with widened delegation at its new layout");
         } else {
             let own = jig_protocol_store::keys::decode_own(key);
             if own == Some(jig_protocol_store::keys::Own::Wires) {
@@ -101,6 +106,52 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     assert!(release.is_empty(), "every expected release row changed");
     assert_eq!(registry_seen, registry, "only the named current layouts, their texts and jobs' done rows change");
     eprintln!("upgrade history allowed: {allowed:?}");
+}
+
+/// Bringing delegation writes both parts. The cold change is checked separately;
+/// the hot put only re-encodes its fields, including `Word.each = false` for old words.
+fn live_layout(
+    before: &Maps,
+    after: &Maps,
+    registry: &std::collections::BTreeSet<Vec<u8>>,
+    key: &[u8],
+    task: u64,
+) -> bool {
+    let cold = keys::encode(&Key::Tasks(tasks::Key::LiveCold(task)), 64).expect("cold task key");
+    let (Some(old_cold), Some(new_cold)) = (before.store.get(cold.as_ref()), after.store.get(cold.as_ref())) else {
+        return false;
+    };
+    if old_cold == new_cold {
+        return false;
+    }
+    let (Some(old), Some(new)) = (before.store.get(key), after.store.get(key)) else { return false };
+    let family = crate::upgrade::CURRENT_SETS
+        .sets
+        .iter()
+        .flat_map(|set| set.families)
+        .find(|f| f.name == "jig-store-tasks")
+        .expect("task family");
+    let ty = family
+        .types
+        .iter()
+        .find(|ty| ty.keys.iter().any(|range| range.from <= key && key < range.to))
+        .expect("live task value type");
+    let layout = |id| {
+        keys::encode_own(&keys::Own::Layout { family: family.name.into(), number: ty.number, id }, 1024)
+            .expect("task layout key")
+    };
+    let (Some(old_id), Some(new_id)) = (Reader::new(old).u16(), Reader::new(new).u16()) else { return false };
+    let new_layout = layout(new_id);
+    if !before.store.contains_key(layout(old_id).as_ref())
+        || before.store.contains_key(new_layout.as_ref())
+        || !registry.contains(new_layout.as_ref())
+    {
+        return false;
+    }
+    let mut expected = crate::referee::durable::serving_row(&before.store, key).expect("source live task converts");
+    expected[..2].copy_from_slice(&new_id.to_be_bytes());
+    assert!(new.as_slice() == expected.as_ref(), "live task {task} retains every field after layout conversion");
+    true
 }
 
 /// Release the new stock instructions, holding the source's charter for live tasks.
@@ -261,12 +312,12 @@ impl RestartDelegation {
         if !self.brought_cold_row(old, new) {
             return false;
         }
-        // Authority lives entirely in the cold part. The hot part must still
-        // compare byte for byte, and its project and phase qualify this task.
+        // Authority lives entirely in the cold part. The hot part's fields
+        // are checked separately; its source project and phase qualify this task.
         let hot = keys::encode(&Key::Tasks(tasks::Key::Live(task)), 64).expect("live task key");
-        let Some(bytes) = before.store.get(hot.as_ref()) else { return false };
+        let bytes = crate::referee::durable::serving_row(&before.store, &hot).expect("source live task converts");
         let Ok(wire::Row { value: wire::Value::LiveHot(hot), .. }) =
-            wire::Row::decode(&self.limits, &mut Reader::new(bytes))
+            wire::Row::decode(&self.limits, &mut Reader::new(&bytes))
         else {
             return false;
         };
@@ -276,8 +327,8 @@ impl RestartDelegation {
     }
 
     fn brought_cold_row(&self, before: &[u8], after: &[u8]) -> bool {
-        // Both builds in this story keep the current tasks layout. Compare
-        // wire rows to retain even the stored model-name table.
+        // Both builds keep the same cold layout. Compare wire rows to retain
+        // even the stored model-name table.
         let (Ok(mut old), Ok(new)) = (
             wire::Row::decode(&self.limits, &mut Reader::new(before)),
             wire::Row::decode(&self.limits, &mut Reader::new(after)),
