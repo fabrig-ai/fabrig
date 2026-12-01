@@ -75,6 +75,61 @@ fn finding_due_instants_are_independent() {
 }
 
 #[test]
+fn a_blocked_finding_retries_at_its_due_after_backlog_frees_a_holding() {
+    let mut limits = limits();
+    limits.tasks.inbox_messages = 4;
+    limits.tasks.run_inbox = 1;
+    let (mut driver, run) = driver_with_limits(&limits);
+    disconnect(&mut driver, &run);
+    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
+    for number in 1..=4 {
+        file_at(&mut driver, None, number);
+        holdings::delivered(&driver, number, run.task, 1);
+    }
+    let waiting = 5;
+    file_at(&mut driver, None, waiting);
+    let blocked = holding(&driver, waiting).clone();
+    assert_eq!(
+        (blocked.holder, blocked.generation, &blocked.state),
+        (Some(run.task), 1, &forge::HoldingState::Blocked)
+    );
+    let first = due(&driver, waiting);
+
+    at(&mut driver, first);
+    let second = plus(first, PACE);
+    assert_eq!(holding(&driver, waiting), &forge::FindingHolding { due: Some(second), ..blocked.clone() });
+    assert_eq!(driver.task(run.task).unwrap().connector_holdings.len(), 4);
+
+    driver.delivered.clear();
+    driver.sign_in();
+    driver.settle();
+    assert_eq!(
+        application(
+            &mut driver,
+            Application::TriageFinding(forge::TriageFinding { project: 1, number: 1, act: forge::Triage::Backlog })
+        ),
+        ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged)
+    );
+    holdings::settled(&driver, 1, 1);
+    let live = &driver.task(run.task).unwrap().connector_holdings;
+    assert_eq!(live.len(), 3);
+    assert!(live.iter().all(|held| held.subject.as_ref() != b"finding 1/1"));
+
+    at(&mut driver, Wall::from_nanos(second.as_nanos() - 1));
+    assert_eq!(holding(&driver, waiting).state, forge::HoldingState::Blocked);
+    at(&mut driver, second);
+    assert_eq!(
+        holding(&driver, waiting),
+        &forge::FindingHolding { state: forge::HoldingState::Delivered, due: Some(plus(second, PACE)), ..blocked }
+    );
+    let kept = &driver.task(run.task).unwrap().connector_holdings;
+    assert_eq!(kept.len(), 4);
+    assert!(
+        kept.iter().any(|held| held.subject.as_ref() == b"finding 1/5" && held.generation == 1 && held.entry.is_some())
+    );
+}
+
+#[test]
 fn a_restart_signals_an_overdue_finding_at_once() {
     let (mut driver, run) = driver();
     disconnect(&mut driver, &run);
