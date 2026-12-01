@@ -472,7 +472,7 @@ impl Walk {
             Record::Core(jig_domain_core::Record::Tasks(
                 jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task)
             )) if task.flags.conversation && task.spec.words.starts_with(CHAT_TITLE.as_bytes())
-                && contains(&task.spec.words, CHAT_REQUEST.as_bytes()) && !task.replies.is_empty())
+                && contains(&task.spec.words, CHAT_REQUEST.as_bytes()) && !task.replies().is_empty())
         });
         if !chat {
             return Err(String::from("no committed conversation request and reply in fixture"));

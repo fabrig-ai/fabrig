@@ -432,7 +432,7 @@ pub fn reading_reply(front: &mut Joint, task: u64, words: &[u8]) {
 /// A live prefix for the current run's next turn, without committing it.
 pub fn reading_piece(front: &mut Joint, task: u64, bytes: &[u8]) {
     let run = front.engine.task(task).expect("running chat");
-    let (attempt, turn) = (run.attempt, run.turn + 1);
+    let (attempt, turn) = (run.attempt, run.turn() + 1);
     front.engine.send(temper_engine_domain_world::protocol::up(
         QUESTION_WORKER,
         jig_domain_host::LinkUp::Piece {
@@ -954,7 +954,7 @@ pub fn cancel_replied_chat(front: &mut Joint, task: u64) {
         QUESTION_WORKER,
         task,
         run.attempt,
-        run.run_spent,
+        run.run_spent(),
         tasks::End::Finished { result: tasks::TaskResult::Report { words: REASON.into() }, cancel_delegates: false },
         engine::Parts::none(),
     );
@@ -1053,9 +1053,9 @@ fn delegate_turn(front: &mut Joint, task: u64, read: Option<u64>, words: &[u8]) 
     let driver = &mut front.engine;
     let run = driver.task(task).expect("running delegate");
     let attempt = run.attempt;
-    let number = run.turn + 1;
+    let number = run.turn() + 1;
     // The initial turn spends three; later turns keep that cumulative total.
-    let spent = run.run_spent.max(DELEGATE_SPEND);
+    let spent = run.run_spent().max(DELEGATE_SPEND);
     let mut turn =
         temper_worker_domain_world::protocol::session_turn(number, spent, words.len(), number == FIRST_REPLY_TURN);
     turn.messages[0].content = Box::new([llm::Block::Text { text: words.into(), replay: None }]);
@@ -1088,7 +1088,7 @@ fn report_task(front: &mut Joint, task: u64, words: &[u8]) {
     let driver = &mut front.engine;
     let run = driver.task(task).expect("reporting run");
     let attempt = run.attempt;
-    let spent = run.run_spent;
+    let spent = run.run_spent();
     driver.answer(
         QUESTION_WORKER,
         task,
@@ -1705,10 +1705,12 @@ pub fn large_turn(front: &mut Joint, task: u64) -> (u64, u32) {
     );
     // The first committed turn also adds its retained reply hint to the owner.
     let owner = row.owner.as_mut().expect("turn owner");
-    assert!(owner.replies.is_empty(), "the fixture commits its first reply");
-    owner.replies = Box::new([tasks::ReplyHint {
-        number: owner.last_reply.checked_add(1).expect("reply ordinal"),
-        activity: owner.activity.checked_add(1).expect("reply activity"),
+    let activity = owner.activity.checked_add(1).expect("reply activity");
+    let agent = owner.agent_mut().expect("agent turn owner");
+    assert!(agent.replies.is_empty(), "the fixture commits its first reply");
+    agent.replies = Box::new([tasks::ReplyHint {
+        number: agent.last_reply.checked_add(1).expect("reply ordinal"),
+        activity,
         attempt: front.engine.last_assignment().attempt,
         turn: FIRST_REPLY_TURN,
         at: NOW,

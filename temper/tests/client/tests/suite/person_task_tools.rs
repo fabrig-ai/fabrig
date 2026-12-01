@@ -483,15 +483,15 @@ pub(super) fn scripted_talk_reply(front: &mut Joint, task: u64, words: &[u8]) {
     let run = front.assignments.last().expect("talk assigned to the scripted model").clone();
     assert_eq!(run.task, task);
     role_turn_in(front, &run, words);
-    let spent = front.engine.task(task).expect("standing role").run_spent;
+    let spent = front.engine.task(task).expect("standing role").run_spent();
     front.engine.answer(WORKER, task, run.attempt, spent, tasks::End::Parked, engine::Parts::none());
     front.engine.settle();
 }
 fn role_turn_in(front: &mut Joint, run: &engine::Assignment, words: &[u8]) {
     use temper_engine_domain_world::protocol;
     let task = front.engine.task(run.task).expect("role run");
-    let number = task.turn + 1;
-    let spent = task.run_spent.max(3);
+    let number = task.turn() + 1;
+    let spent = task.run_spent().max(3);
     // A live run also reads words delivered after its assignment, such as after the rules move.
     let read = Some(task.last_message);
     let mut turn = temper_worker_domain_world::protocol::session_turn(number, spent, words.len(), number == 1);
@@ -506,7 +506,7 @@ fn role_turn_in(front: &mut Joint, run: &engine::Assignment, words: &[u8]) {
     front.engine.settle();
 }
 fn role_park(ctl: &mut Ctl, run: &engine::Assignment) {
-    let spent = ctl.front.engine.task(run.task).expect("standing role").run_spent;
+    let spent = ctl.front.engine.task(run.task).expect("standing role").run_spent();
     ctl.front.engine.answer(WORKER, run.task, run.attempt, spent, tasks::End::Parked, engine::Parts::none());
     ctl.front.engine.settle();
 }
@@ -945,11 +945,11 @@ fn a_person_talks_on_the_roles_page_reads_its_run_reply_and_leaves() {
     );
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    assert_eq!(world.front().engine.task(task).unwrap().talk.as_ref().unwrap().party, fixtures::PARTY);
+    assert_eq!(world.front().engine.task(task).unwrap().talk().unwrap().party, fixtures::PARTY);
     let run = world.front().assignments.last().expect("talk wakes a run").clone();
     assert!(run.messages.iter().any(|message| message.words.as_ref() == WORDS));
     role_turn_in(world.front(), &run, b"Add it to my rules?");
-    let spent = world.front().engine.task(task).unwrap().run_spent;
+    let spent = world.front().engine.task(task).unwrap().run_spent();
     world.front().engine.answer(WORKER, task, run.attempt, spent, tasks::End::Parked, engine::Parts::none());
     world.front().engine.settle();
     world.person(
@@ -968,7 +968,7 @@ fn a_person_talks_on_the_roles_page_reads_its_run_reply_and_leaves() {
     );
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    assert!(world.front().engine.task(task).unwrap().talk.is_none());
+    assert!(world.front().engine.task(task).unwrap().talk().is_none());
     let thread = &world.root(reader).person().pages().task().unwrap().thread;
     assert!(thread.lines().iter().any(|line| matches!(line,
         jig_client::thread::Line::Turn { turn, .. } if turn.messages.iter().any(|message|

@@ -290,7 +290,7 @@ impl Referee {
                 claims: task.attempt,
                 tries: task.tries(),
                 phase: task.phase.clone(),
-                last_reply: task.last_reply,
+                last_reply: task.last_reply(),
                 reply,
                 mode: service.wire.mode.clone(),
                 idle_elapsed: false,

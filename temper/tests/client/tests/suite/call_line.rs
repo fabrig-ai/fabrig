@@ -45,8 +45,8 @@ fn commit(world: &mut CallsWorld, task: u64, rows: &[Row<'_>], text: Option<&[u8
     let driver = &mut world.front().engine;
     let run = driver.task(task).expect("running task");
     let attempt = run.attempt;
-    let number = run.turn.checked_add(1).expect("story turn");
-    let spent = run.run_spent;
+    let number = run.turn().checked_add(1).expect("story turn");
+    let spent = run.run_spent();
     let mut calls = Vec::new();
     let mut results = Vec::new();
     for (index, (tool, input, outcome)) in rows.iter().enumerate() {

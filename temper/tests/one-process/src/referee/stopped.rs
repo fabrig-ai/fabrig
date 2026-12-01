@@ -54,7 +54,7 @@ pub(super) fn ready(scenario: Story, store: &Store, other: &[Proc]) -> Result<bo
             let Some(number) = producer(store) else { return Ok(false) };
             let row = task(store, number)?;
             if row.run().expect("hosted fixture").saved.is_empty()
-                || row.turn == 0
+                || row.turn() == 0
                 || !matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. }))
             {
                 return Ok(false);
