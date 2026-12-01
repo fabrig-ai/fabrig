@@ -654,6 +654,7 @@ fn decided_is_the_asking_partys_own() {
                 project: PROJECT,
                 rows: Box::new([forge::DecisionView {
                     goal: None,
+                    goal_title: None,
                     number,
                     task: CHANGE,
                     at: OWN_LATEST,

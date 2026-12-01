@@ -311,6 +311,16 @@ fn land(world: &mut World) -> (u64, Commit) {
     (change, tier_runs::merge(world, change))
 }
 fn judged(world: &mut World, commit: Commit, area: Option<&[u8]>, holder: Holder) {
+    judged_with_wait(world, commit, area, holder, temper_engine_domain_forge_change::Wait::Cleared);
+}
+
+fn judged_with_wait(
+    world: &mut World,
+    commit: Commit,
+    area: Option<&[u8]>,
+    holder: Holder,
+    wait: temper_engine_domain_forge_change::Wait,
+) {
     let runs = world.assigned.len();
     until(world, "target landing reddens", |world| fuzz(world).record.sequence == 2);
     let rows = findings(world);
@@ -321,14 +331,15 @@ fn judged(world: &mut World, commit: Commit, area: Option<&[u8]>, holder: Holder
     assert_eq!(finding.severity, forge_top::Severity::High);
     assert_eq!(crate::findings::finding_holder(&world.root, PROJECT, finding.area.as_deref()), holder);
     let body = String::from_utf8_lossy(&finding.body);
-    if let Some(blame) = &finding.blame {
+    let blame = finding.blame.as_ref().expect("blamed follow red");
+    assert_eq!(blame.strength, forge_top::BlameStrength::Owned);
+    assert_eq!(blame.landings[0].commit, commit);
+    if wait == temper_engine_domain_forge_change::Wait::Landed {
         let short = &forge_top::commit_text(&commit)[..12];
         assert_eq!(
             finding.title.as_ref(),
             format!("1 test fails in fuzz since {} landed", String::from_utf8_lossy(short)).as_bytes()
         );
-        assert_eq!(blame.strength, forge_top::BlameStrength::Owned);
-        assert_eq!(blame.landings[0].commit, commit);
         assert!(
             body.starts_with(&format!("fuzz run 2 on main: landing {}.", String::from_utf8_lossy(short))),
             "{body}"
@@ -355,7 +366,13 @@ fn a_follow_ended_at_landing_files_its_later_red_in_its_owners_area_from_the_log
     let (change, commit) = land(&mut world);
     until(&mut world, "follow ended at landing", |world| matches!(task(world, change).phase, tasks::Phase::Ended(_)));
     assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Verification { repository: TARGET, commit })));
-    judged(&mut world, commit, Some(b"port"), Holder::Task(role.task));
+    judged_with_wait(
+        &mut world,
+        commit,
+        Some(b"port"),
+        Holder::Task(role.task),
+        temper_engine_domain_forge_change::Wait::Landed,
+    );
     assert!(findings(&world)[0].blame.is_some(), "landed files the blamed verdict");
     assert_eq!(news(&world, role.task).len(), 1);
     assert_eq!(news(&world, triager).len(), 0);

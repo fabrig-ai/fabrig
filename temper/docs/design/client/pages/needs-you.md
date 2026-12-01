@@ -38,7 +38,7 @@
   inbox has answered, the column is empty, so that "Nothing needs you."
   never flashes, and what it said stands through each refresh after that.
   - *The column,* as the mock's `.col.narrow.flow`: 600 wide, centred,
-    gap 32; 720 wide on a wide page's list.
+    gap 32; the one column's width on a wide page's list (`../web/look.md`, 7).
   - *Its intro,* `temper-needs-intro`, while a card is open: the kicker
     "Needs you · all projects" unfiltered, "Needs you · PROJECT" filtered
     by a project; the level-1 heading, Home's needs sentence over the open
@@ -72,7 +72,11 @@
       the unfiltered address; TITLE, a link to the task, · kind · age, as
       Home's, " · later" with it; the kind "a question", "a proposal",
       "held", "a person task", "an approval", or "funds" for a held task
-      whose reason is `HoldReason::Budget`. The goal or the role a need
+      whose reason is `HoldReason::Budget`. Its work's names, TITLE and the
+      milestone's and the goal's below, are in the page's sans, 500, 14 px,
+      in ink, with no underline, so that what the need comes from reads
+      first; the chip, the separators, its kind and its age stay muted mono
+      (the walk of Home of 2026-12-01), on Home's cards as here. The goal or the role a need
       comes from and who asked it join the line as their reads come
       (`../../draft/surfaces.md`, 4). *Its milestone* (`../../draft/milestones.md`,
       5.3): where the card's task is under a milestone, the milestone and
@@ -335,9 +339,18 @@
       line. No Stop asking: no reach brought it. It is drawn on this
       page's finding card over its acts, and on Home's (`home.md`, 1,
       **Findings, drawn**, *A finding's own card*).
+    - *A finding raised to the project's owners*
+      (`../../domain/finding-holdings.md`, 8): a task's finding whose row's
+      delivery is `held` and `raised` (`../forge/records.md`, 7), on the
+      card of a party holding role 0, read before the person's own
+      reasons: "Reached you because task T, which holds it, hasn’t heard
+      it in six hours: it was offered and never taken." where its state
+      is `delivered`, "…: it couldn’t be handed to it." where `blocked`.
+      No Stop asking. It leaves with the raise.
     - *The domain's reason,* `pages::needs::Why`, gains `Finding {
       project: u32, holds: needs::Holds }`, `Holds` one of `Area { name:
-      Box<[u8]> }`, `Triager` and `Owner`, and is compared whole
+      Box<[u8]> }`, `Triager`, `Owner` and `Raised { task: u64, blocked:
+      bool }`, and is compared whole
       (`PartialEq`), Home's *One why* reading two cards' lines as the same
       where their `Why`s are equal (`home.md`, 1). A finding's is
       `pages::findings::why(root: &dyn Root, need: findings::Need<'_>) ->
@@ -365,7 +378,10 @@
       you.", and a finding's "These reached you as AREA’s owner.", "These
       reached you as PROJECT’s triager: findings that no area owns come to
       you." and "These reached you as PROJECT’s owner: findings that no
-      area owns come to you." One function of the view's shared words,
+      area owns come to you.", and a raised one's "These reached you
+      because task T, which holds them, hasn’t heard them in six hours:
+      they were offered and never taken." and "…: they couldn’t be handed
+      to it." One function of the view's shared words,
       beside the singular's (`temper_client_view::shared::why`), gives
       either form.
     - *Its card waits:* a card of a question, on this page and on Home,

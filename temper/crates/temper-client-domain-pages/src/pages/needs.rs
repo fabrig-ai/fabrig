@@ -110,6 +110,7 @@ pub enum Holds {
     Area { name: Box<[u8]> },
     Triager,
     Owner,
+    Raised { task: u64, blocked: bool },
 }
 fn asking(card: &Card) -> Option<(Option<u64>, Option<Wall>)> {
     if let Some(ReadValue::Question(question)) = &card.page {

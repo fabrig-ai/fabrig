@@ -1,5 +1,6 @@
 use jig_domain_tasks::{
-    self as tasks, Active, Amendment, Class, End, Event, Hold, Key, Operation, Party, Phase, Refusal, Release, Stored,
+    self as tasks, Active, Amendment, Cancel, Class, Closing, End, Ending, Event, Hold, Key, Operation, Party, Phase,
+    Refusal, Release, Stage, Status, Stored, TaskResult, Was,
 };
 use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, response, task};
 use skein_lib::List;
@@ -32,7 +33,10 @@ fn pair() -> World {
 }
 
 fn keep(world: &mut World, release: bool) -> Reply {
-    let amendment = amendment(world, release);
+    amend(world, amendment(world, release))
+}
+
+fn amend(world: &mut World, amendment: Amendment) -> Reply {
     let message = world.record(KEPT).last_message + 1;
     response(world, |reply_to| Event::Amend {
         reads_project: false,
@@ -71,12 +75,16 @@ fn a_held_kept_agent_releases_idle_without_a_claim() {
     world.send(Event::HoldTask { task: KEPT, why: Hold::Budget });
     keep(&mut world, false);
     world.activations.clear();
-    response(&mut world, |reply_to| Event::Release {
+    release(&mut world);
+    unclaimable(&mut world);
+}
+
+fn release(world: &mut World) -> Reply {
+    response(world, |reply_to| Event::Release {
         reply_to,
         by: PERSON_PARTY,
         operation: Release { task: KEPT, revision: None, again: None, message: None },
-    });
-    unclaimable(&mut world);
+    })
 }
 
 #[test]
@@ -120,6 +128,96 @@ fn a_compound_amendment_then_release_keeps_the_agent_idle() {
         Reply::Done
     );
     unclaimable(&mut world);
+}
+
+fn kept_running() -> World {
+    let mut world = pair();
+    world.claim_fresh(KEPT);
+    keep(&mut world, false);
+    world
+}
+
+fn finish_failed(world: &mut World, task: u64) {
+    world.terminal(
+        task,
+        End::Finished { result: TaskResult::Failure { reason: Box::from(&b"failed"[..]) }, cancel_delegates: false },
+    );
+}
+
+fn cancel(world: &mut World, task: u64) {
+    response(world, |reply_to| Event::Cancel {
+        reply_to,
+        by: PERSON_PARTY,
+        operation: Cancel { task, reason: Box::new([]), grace: None, message: None },
+    });
+}
+
+fn end_dependency(world: &mut World, how: Status) {
+    match how {
+        Status::Cancelled => cancel(world, DEPENDENCY),
+        Status::Failed => {
+            world.claim_fresh(DEPENDENCY);
+            finish_failed(world, DEPENDENCY);
+        }
+        Status::Done => panic!("the dependency ends unsuccessfully"),
+    }
+    world.settle(DEPENDENCY);
+}
+
+fn result() -> TaskResult {
+    TaskResult::Report { words: Box::from(&b"finished"[..]) }
+}
+
+fn held_finish(how: Status) -> World {
+    let mut world = kept_running();
+    end_dependency(&mut world, how);
+    // The dependency hold stops the still-live run, but its successful terminal can arrive first.
+    world.terminal(KEPT, End::Finished { result: result(), cancel_delegates: false });
+    world
+}
+
+#[test]
+fn releasing_a_saved_success_reholds_it_at_a_fresh_revision() {
+    for how in [Status::Cancelled, Status::Failed] {
+        let mut world = held_finish(how);
+        let revision = world.record(KEPT).revisions.hold;
+        assert_eq!(release(&mut world), Reply::Done);
+        let row = world.record(KEPT);
+        assert_eq!(
+            row.phase,
+            Phase::Held {
+                was: Was::Closing(Closing { stage: Stage::Delegates, ending: Ending::Done(result()) }),
+                why: Hold::Dependency(DEPENDENCY),
+                source: None,
+            }
+        );
+        assert_eq!(row.revisions.hold, revision + 1);
+        assert!(!world.closing.contains(&KEPT));
+        assert!(!world.results.contains_key(&KEPT));
+    }
+}
+
+#[test]
+fn dropping_the_cancelled_dependency_lets_release_settle_the_saved_success() {
+    let mut world = held_finish(Status::Cancelled);
+    let mut remove = amendment(&world, false);
+    remove.dependencies = Some(Box::new([]));
+    assert_eq!(amend(&mut world, remove), Reply::Done);
+    assert_eq!(release(&mut world), Reply::Done);
+    world.settle(KEPT);
+    assert_eq!(world.results.get(&KEPT), Some(&Ending::Done(result())));
+}
+
+#[test]
+fn releasing_a_saved_cancellation_settles_despite_the_failed_dependency() {
+    let mut world = kept_running();
+    cancel(&mut world, KEPT);
+    world.send(Event::HoldTask { task: KEPT, why: Hold::Budget });
+    world.terminal(KEPT, End::Parked);
+    end_dependency(&mut world, Status::Failed);
+    assert_eq!(release(&mut world), Reply::Done);
+    world.settle(KEPT);
+    assert!(matches!(world.results.get(&KEPT), Some(Ending::Cancelled { .. })));
 }
 
 #[test]

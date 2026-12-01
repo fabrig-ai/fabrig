@@ -84,12 +84,20 @@ fn an_areas_save_tells_the_new_task_once_in_the_next_decision() {
     let notice = driver.transactions[before..].iter().position(|writes| writes.iter().any(|write|
         matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) if row.number == run.task && row.inbox.iter().any(|word| word.words.starts_with(b"Findings on project 1"))))).expect("news commit");
     assert_eq!(notice, save + 1, "news in the following decision");
+    let held = holdings::delivered(&driver, 1, run.task, 1);
+    assert!(driver.transactions[before + notice].iter().any(|write| matches!(write,
+        Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) if row.connector_holdings.contains(held)
+    )), "ownership, holding and news are installed together");
+    for number in [2, 3, 4] {
+        holdings::settled(&driver, number, 0);
+    }
     let writes = &driver.transactions[before + notice];
     assert!(writes.iter().any(|write| matches!(write, Write::Save(Record::Forge { row }) if matches!(row.as_ref(), forge::Stored::Subscription(row) if row.task == run.task && row.number == subscription))), "subscription commits with news");
     let notice = ownership_news(&driver, run.task)[0].clone();
     settings(&mut driver, Some(area(s::AreaOwner::Task(run.task))), None);
     settings(&mut driver, Some(area(s::AreaOwner::Charter(1))), None);
     assert_eq!(ownership_news(&driver, run.task), [&notice], "same holder, even through a different owner");
+    holdings::delivered(&driver, 1, run.task, 1);
 }
 
 #[test]
@@ -120,6 +128,9 @@ fn a_triager_save_tells_its_live_charter_role_but_not_a_person() {
     assert_eq!(finding_subscription(&driver, run.task), Some(subscription));
     settings(&mut driver, Some(area(s::AreaOwner::Party(1))), Some(s::AreaOwner::Party(1)));
     assert_eq!(ownership_news(&driver, run.task), [&first, &second], "people hear through Needs you, not news");
+    holdings::settled(&driver, 1, 1);
+    holdings::settled(&driver, 3, 1);
+    assert!(driver.task(run.task).expect("standing task").connector_holdings.is_empty());
     assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).expect("finding").row.holder, forge::Holder::Party(1));
 }
 

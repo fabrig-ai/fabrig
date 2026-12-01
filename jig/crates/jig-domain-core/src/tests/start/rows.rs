@@ -363,7 +363,7 @@ fn proof_capacity_failures_keep_the_outer_key() {
             }
             Bound::Terminal => {
                 let limit = limits.tasks.result_bytes * 2;
-                row.terminal = Some(crate::TerminalRecord {
+                row.terminal = Some(Box::new(crate::TerminalRecord {
                     task: 2,
                     attempt: 1,
                     cumulative: 0,
@@ -371,7 +371,7 @@ fn proof_capacity_failures_keep_the_outer_key() {
                         result: tasks::TaskResult::Report { words: vec![b'x'; size(limit + 1)].into_boxed_slice() },
                         cancel_delegates: false,
                     },
-                });
+                }));
                 limit
             }
             Bound::Rows => {
@@ -489,7 +489,7 @@ fn a_proof_at_all_payload_bounds_is_retained() {
     p.credentials = vec![1; size(core.accounts.credential_limit())].into_boxed_slice();
     p.accounts =
         vec![authority::AccountBinding { provider: 1, account: 1, source: 1 }; size(tasks::MODELS)].into_boxed_slice();
-    p.terminal = Some(crate::TerminalRecord {
+    p.terminal = Some(Box::new(crate::TerminalRecord {
         task: 2,
         attempt: 1,
         cumulative: 0,
@@ -499,7 +499,7 @@ fn a_proof_at_all_payload_bounds_is_retained() {
             },
             cancel_delegates: false,
         },
-    });
+    }));
     assert_eq!(core.restore_core(CoreRecord::RunProof(p.clone()), &limits), Restored::Live);
     assert_eq!(core.runs.proof(2), Some(&p));
     assert_eq!(core.start_failure(), None);

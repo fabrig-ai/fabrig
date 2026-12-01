@@ -483,7 +483,7 @@ impl World {
             title: b"Code".as_slice().into(),
             body: Box::default(),
             identity: 1,
-            snapshot: Some(git::Snapshot { remote: remote.into(), account: None }),
+            snapshot: Some(git::Snapshot { remote: remote.into(), account: None, pushed: None }),
         }) else {
             panic!("peer committed")
         };

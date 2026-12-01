@@ -1002,7 +1002,7 @@ fn a_push_commits_the_tree_on_its_start_and_pushes_it_to_the_push_branch() {
     let Op::Commit { at, parent, title, body, identity, merging: None, always: false, snapshot } = commit_op else {
         panic!("a commit: {commit_op:?}")
     };
-    assert_eq!(snapshot, Some(crate::git::Snapshot { remote: remote(b"a"), account: None }));
+    assert_eq!(snapshot, Some(crate::git::Snapshot { remote: remote(b"a"), account: None, pushed: Some(commit(1)) }));
     assert_eq!((&*at.repository, parent), (&b"a"[..], commit(1)), "the writable one, on its start");
     assert_eq!((&*title, &*body, identity), (&b"Fix it"[..], &b"Because."[..], 0));
     let push = h.next(hold, Done::Committed { commit: commit(11) });
@@ -1053,8 +1053,8 @@ fn a_push_builds_on_what_the_last_one_landed() {
     h.one(Event::Done { owner: hold, done: Done::Succeeded });
     // The next commits on the one that landed.
     let commit_op = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
-    let Op::Commit { parent, .. } = commit_op else { panic!("a commit: {commit_op:?}") };
-    assert_eq!(parent, commit(11));
+    let Op::Commit { parent, snapshot: Some(snapshot), .. } = commit_op else { panic!("a commit: {commit_op:?}") };
+    assert_eq!((parent, snapshot.pushed), (commit(11), Some(commit(11))));
     // With nothing new, nothing is pushed: the landing stands, as a delivery
     // followed by a finish needs.
     let end = h.one(Event::Done { owner: hold, done: Done::Unchanged });
@@ -2622,7 +2622,8 @@ fn each_git_op_carries_its_repositorys_account() {
             panic!("prepared after checkout")
         };
         let op = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
-        let Op::Commit { .. } = op else { panic!("commit precedes push") };
+        let Op::Commit { snapshot, .. } = op else { panic!("commit precedes push") };
+        assert_eq!(snapshot, Some(crate::git::Snapshot { remote: remote(b"a"), account, pushed: Some(commit(1)) }));
         assert_account(h.next(hold, Done::Committed { commit: commit(2) }), account, Kind::Push);
         assert_account(h.next(hold, failed(Fault::TimedOut)), account, Kind::Fetch);
         h.one(Event::Done { owner: hold, done: Done::Fetched { commit: commit(2) } });
@@ -3195,7 +3196,10 @@ fn unchecked_work_pushes_to_its_own_branch_and_the_next_commit_is_fresh() {
         let hold = h.ready(1, one(b"w"));
         let op = io(h.one(Event::PushUnchecked { hold }), hold);
         let Op::Commit { title, body, always, snapshot, .. } = op else { panic!("save commits: {op:?}") };
-        assert_eq!(snapshot, Some(crate::git::Snapshot { remote: remote(b"a"), account: None }));
+        assert_eq!(
+            snapshot,
+            Some(crate::git::Snapshot { remote: remote(b"a"), account: None, pushed: Some(commit(1)) })
+        );
         assert_eq!(title.as_ref(), b"Unchecked: work in progress, saved before a question");
         assert!(body.is_empty());
         assert!(!always);

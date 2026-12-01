@@ -903,6 +903,7 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
             Some(forge::FindingCleared { run: rng.next_u64(), at: skein_lib::Wall::from_nanos(rng.next_u64()) })
         },
         escalation: None,
+        holding: None,
     };
     if finding.state == forge::FindingState::New && finding.cleared.is_none() && rng.below(2) == 0 {
         finding.escalation = Some(rng.next_u64().max(1));

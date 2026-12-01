@@ -42,6 +42,10 @@ pub(crate) fn facts(core: &Core, read: Read) -> Facts {
             }
             Facts::DeploymentAccount(held)
         }
+        Read::TaskContext { task } => {
+            let context = if core.start_opened() { core.tasks.task_context(task) } else { None };
+            Facts::TaskContext(context)
+        }
     }
 }
 

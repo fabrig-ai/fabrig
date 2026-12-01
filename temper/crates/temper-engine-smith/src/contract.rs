@@ -27,6 +27,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v16.txt"),
     include_str!("../contract/host-tools-v17.txt"),
     include_str!("../contract/host-tools-v18.txt"),
+    include_str!("../contract/host-tools-v19.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     Adapter { version: 10, tool: b"note", map: identity },
@@ -45,6 +46,9 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 14, tool: b"finding", map: identity },
     Adapter { version: 15, tool: b"finding", map: identity },
     Adapter { version: 16, tool: b"finding", map: identity },
+    // v19 adds the deferral act; existing finding calls need no rewrite.
+    Adapter { version: 17, tool: b"finding", map: identity },
+    Adapter { version: 18, tool: b"finding", map: identity },
     Adapter { version: 6, tool: b"read_forge", map: identity },
     Adapter { version: 6, tool: b"read_issues", map: identity },
     Adapter { version: 6, tool: b"read_ci", map: identity },

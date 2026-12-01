@@ -43,7 +43,7 @@ fn news(world: &mut World, number: u64) {
             number,
             from: Party::Task(COORDINATOR),
             kind: MessageKind::News { subscription: TOPIC, class: NewsClass::Wakes },
-            words: Box::new([]),
+            words: Box::new([u8::try_from(number).expect("distinct news words")]),
             at: world.env.wall,
             hits: 1,
             eligible: false,

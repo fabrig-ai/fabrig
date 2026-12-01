@@ -1842,8 +1842,9 @@ pub fn account_binding_to_domain(record: crate::core_v6::AccountBinding) -> jig_
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn run_proof_to_record(value: &jig_domain_core_vocabulary::RunProof, context: &crate::codec::View) -> Result<crate::core_v6::RunProof, crate::core_v6::Problem> {
-    let jig_domain_core_vocabulary::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017 } = value;
+    let jig_domain_core_vocabulary::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018 } = value;
     Ok(crate::core_v6::RunProof {
         task: *field_000000,
         attempt: *field_000001,
@@ -1937,13 +1938,23 @@ pub fn run_proof_to_record(value: &jig_domain_core_vocabulary::RunProof, context
             }
             None => None,
         },
-        kept_part: *field_000017
+        kept_part: *field_000017,
+        holding_offers: {
+            let source = field_000018;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::core_v6::paths::RUN_PROOF_HOLDING_OFFERS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = crate::core_v6::Number { value: *item };
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
     })
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &crate::codec::View) -> Result<jig_domain_core_vocabulary::RunProof, crate::core_v6::Problem> {
-    let crate::core_v6::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017 } = record;
+    let crate::core_v6::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018 } = record;
     Ok(jig_domain_core_vocabulary::RunProof {
         task: field_000000,
         attempt: field_000001,
@@ -2031,7 +2042,7 @@ pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &crate::co
         },
         terminal: match field_000015 {
             Some(item) => {
-                let converted = terminal_record_to_domain(item, context)?;
+                let converted = Box::new(terminal_record_to_domain(item, context)?);
                 Some(converted)
             }
             None => None,
@@ -2043,7 +2054,20 @@ pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &crate::co
             }
             None => None,
         },
-        kept_part: field_000017
+        kept_part: field_000017,
+        holding_offers: {
+            let source = field_000018;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = {
+                    let crate::core_v6::Number { value: held } = item;
+                    held
+                };
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
     })
 }
 

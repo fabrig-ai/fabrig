@@ -2554,6 +2554,100 @@ fn where_things_stand_replaces_chats_and_links_attention_first() {
     }
 }
 
+#[test]
+#[expect(clippy::disallowed_methods, reason = "inspect each waiting link and its following terminal line")]
+fn where_things_stand_puts_the_wait_beneath_the_goal() {
+    use crate::look;
+
+    const FORK: u64 = 20;
+    const TITLE: &[u8] = b"Fork core crash sweeps at their held prefixes and their journeys";
+    const REPAIR: &str = "Repairing: CI failed at its updated head.";
+    let waits = [
+        (
+            21,
+            "Check replay",
+            &[FORK][..],
+            false,
+            false,
+            "Waits on Fork core crash sweeps at their held prefixes and their journeys",
+        ),
+        (22, "Check memory", &[][..], true, false, "Waits for its resources"),
+        (23, "Check the release", &[20, 21, 22][..], false, false, "Waits on 3 tasks"),
+        (24, "Repair the harness", &[99][..], false, true, REPAIR),
+    ];
+    let mut goals = chat_fixture(0, 0, false, false);
+    goals.live.rows = List::with_capacity(5);
+    let mut fork = goal_line(FORK, TITLE);
+    fork.delegates_total = 2;
+    fork.delegates_done = 1;
+    goals.live.rows.push(fork).unwrap();
+    for (task, title, dependencies, holds, attention, _) in waits {
+        let mut row = goal_line(task, title.as_bytes());
+        row.delegates_total = 0;
+        row.delegates_done = 0;
+        row.chip.phase = c::Phase::Waiting;
+        row.chip.details.phase =
+            c::ChipPhase::Waiting { dependencies: List::from_boxed(dependencies.into()), more: false, holds };
+        if attention {
+            row.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_attention(
+                None,
+                None,
+                false,
+                Some(repair()),
+            )]));
+        }
+        goals.live.rows.push(row).unwrap();
+    }
+    let panel = queued_panel(List::from_boxed(Box::new([w::ChangesQueued {
+        task: 71,
+        title: b"Queue cleanup".as_slice().into(),
+        ready_since: AFTERNOON,
+        goal: None,
+        chat: None,
+        milestone: None,
+        checks_since: None,
+    }])));
+    let root = stand_home(goals, panel, Some(status_parts()));
+    for browser in [true, false] {
+        let mut view = stand_view(&root, browser);
+        let terminal = if browser { Box::default() } else { printed(&view) };
+        for (task, title, _, _, attention, detail) in waits {
+            let mark = if attention { b"! " } else { "· ".as_bytes() };
+            let name = skein_lib::bytes::concat(&[mark, title.as_bytes(), " · waiting".as_bytes()]);
+            stand_link(&mut view, &name, Address::Task { task });
+            if browser {
+                let link = main_find(view.tree(), Role::Link, &name);
+                let nodes = children(subtree(view.tree(), link));
+                let state = nodes.iter().find(|node| node.styles.as_slice().contains(&look::HOME_STAND_STATE)).unwrap();
+                assert!(state.styles.as_slice().contains(&look::GOALS_STATE_WAITS));
+                assert_eq!(f::nodes_text(subtree(view.tree(), state.id)).as_ref(), b"waiting");
+                let beneath = nodes.last().unwrap();
+                let (style, absent) = if attention {
+                    (look::HOME_STAND_REASON, look::HOME_STAND_WAIT)
+                } else {
+                    (look::HOME_STAND_WAIT, look::HOME_STAND_REASON)
+                };
+                assert!(beneath.styles.as_slice().contains(&style));
+                assert_eq!(f::nodes_text(subtree(view.tree(), beneath.id)).as_ref(), detail.as_bytes());
+                assert!(!nodes.iter().any(|node| node.styles.as_slice().contains(&absent)));
+            } else {
+                let mut lines = core::str::from_utf8(&terminal).unwrap().lines();
+                let line = lines.find(|line| line.as_bytes().ends_with(&name)).expect("the link ends in waiting");
+                assert!(line.trim_start().starts_with('['), "one numbered link");
+                assert_eq!(lines.next().map(str::trim), Some(detail));
+            }
+        }
+        let stand = main_find(view.tree(), Role::Region, STAND);
+        absent(&f::nodes_text(subtree(view.tree(), stand)), "Waits on task 99");
+        stand_link(
+            &mut view,
+            "▸ Fork core crash sweeps at their held prefixes and their journeys · 1 / 2 · running".as_bytes(),
+            Address::Task { task: FORK },
+        );
+        stand_link(&mut view, "▸ Queue cleanup · checking".as_bytes(), Address::Task { task: 71 });
+    }
+}
+
 fn queued_panel(changes: List<w::ChangesQueued>) -> w::ChangesPanel {
     w::ChangesPanel {
         queues: List::from_boxed(Box::new([w::ChangesQueue {
@@ -2616,10 +2710,10 @@ fn home_marks_a_lone_held_change_then_clears_it() {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "set and count a window of 20 linked pieces")]
 fn where_things_stand_caps_the_lines_and_links_to_work() {
-    // Home's kit holds eight live goals; twelve queued changes bring it to twenty cards.
+    // Eight goals older than the chat keep the chat and the eleven lone changes in the first sixteen.
     let mut goals = chat_fixture(0, 0, false, false);
     goals.live.rows = List::with_capacity(8);
-    for task in 100..108 {
+    for task in 50..58 {
         goals.live.rows.push(goal_line(task, b"A goal")).unwrap();
     }
     let mut changes = List::with_capacity(12);
@@ -3157,7 +3251,9 @@ fn where_things_stand_terminal_numbers_each_milestone_once() {
         assert!(lines.any(|line| line.ends_with("✓ Look requests of 2026-11-29 · complete 15:03")));
         absent(&text, "Agent-only headline");
         stand_link(&mut view, name.as_bytes(), Address::Task { task: M });
-        let browser = stand_view(&page.root, true);
+        let mut browser = stand_view(&page.root, true);
+        let name = name.replace(" · ■■■■▒□□□", "");
+        stand_link(&mut browser, name.as_bytes(), Address::Task { task: M });
         let badge = styled(browser.tree(), crate::look::HOME_STAND_LANDED);
         assert_eq!(f::nodes_text(subtree(browser.tree(), badge.id)).as_ref(), suffix.as_bytes());
         assert!(f::find(browser.tree(), Role::Figure, b"4 done of 23").is_some());
@@ -4053,6 +4149,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
                             reason: None,
                             cleared: None,
                             no_longer_run: None,
+                            delivery: None,
                         })
                         .unwrap();
                     }
@@ -4224,6 +4321,46 @@ fn decided_row_names_its_tasks_milestone() {
         let view = status_view(&root, browser);
         let row = styled(view.tree(), crate::look::HOME_DECIDED_LINE);
         contains(&f::nodes_text(subtree(view.tree(), row.id)), "In serve · Store shape");
+    }
+}
+
+#[test]
+fn home_decided_names_the_goal_between_what_it_took_and_its_work() {
+    const GOAL_TITLE: &[u8] = b"Repair 1 test failing in after";
+    for (has_title, expected) in
+        [(true, "A repair goal: Repair 1 test failing in after · Triager"), (false, "A repair goal · Triager")]
+    {
+        let mut away = away_fixture(1);
+        let row = away.rows.get_mut(0).unwrap();
+        row.goal = Some(700);
+        row.goal_title = if has_title { Some(GOAL_TITLE.into()) } else { None };
+        row.took = b"A repair goal".as_slice().into();
+        row.facts.as_mut().unwrap().title = b"Triager".as_slice().into();
+        let root = default_away(away);
+        for browser in [false, true] {
+            let view = status_view(&root, browser);
+            let tree = view.tree();
+            let line = styled(tree, crate::look::HOME_DECIDED_LINE);
+            let nodes = subtree(tree, line.id);
+            contains(&f::nodes_text(nodes), expected);
+            for (style, words) in
+                [(crate::look::DECISION_TOOK, "A repair goal"), (crate::look::HOME_DECIDED_WORK, " · Triager")]
+            {
+                let node = styled(tree, style);
+                assert_eq!(f::nodes_text(subtree(tree, node.id)).as_ref(), words.as_bytes());
+            }
+            let mut shown = false;
+            for node in nodes {
+                if node.styles.as_slice().contains(&crate::look::HOME_DECIDED_GOAL_TITLE) {
+                    assert_eq!(f::nodes_text(subtree(tree, node.id)).as_ref(), b": Repair 1 test failing in after");
+                    shown = true;
+                }
+            }
+            assert_eq!(shown, has_title);
+            if !browser {
+                contains(&printed(&view), expected);
+            }
+        }
     }
 }
 

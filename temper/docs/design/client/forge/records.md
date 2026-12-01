@@ -155,6 +155,17 @@
   asker: u64, question: u64, head: option bytes 64 }`, and `Asked` then
   with `suggestion`, an option `= none` of `Suggestion { options: list 6
   bytes 120, took: u8, why: bytes 400 }`.
+  *The goal it started* (`../pages/home-decisions.md`, 1, *On Home*):
+  `Decision` then ends with `goal_title`, an option `= none` of bytes 256,
+  the chip title of the goal the row's `goal` names
+  (`../../domain/red-repairs.md`, 4.5), cut at a character's boundary. The
+  engine's root joins it as it joins `facts`, from the core's live tasks,
+  else the ended rows loaded, the subject marked when the goal's load
+  arrives and where the goal has its words amended; it is none where `goal`
+  is, and where the engine has not made it. Nothing is stored for it, and
+  the client reads no task for it. The field changes the client wire's
+  layout alone, its version frozen, so a page of the older layout reloads
+  (`../../protocol/wires.md`, 9).
 - **A chat attended, `Attend { chat: u64, leave: bool = false }`:** a
   request of the forge family, answered `Attended` or refused unknown
   (`../../domain/copies/following.md`, 6); the chat's copy record ends
@@ -182,7 +193,8 @@
   document, since holders read the core (`../../domain/areas.md`,
   section 4). Its document, `Findings`: `project`; `rows`, at most 128,
   newest first, each `FindingRow { number, kind, severity, area, state,
-  title, holder, at, why, hander, goal, reason, cleared, no_longer_run }`, `holder` a
+  title, holder, at, why, hander, goal, reason, cleared, no_longer_run,
+  delivery }`, `holder` a
   `Holder`, `at` when it was
   filed, `why` the last hand-off's, option, and `hander` who made that
   hand-off, a task or a party as `filer` is, option, present with `why`
@@ -194,7 +206,16 @@
   option, bytes of 64, `none` when absent: an uncleared finding's tier,
   its signature's source, where that tier is no longer among its
   repository's tiers in force (`../../domain/after-landing-runs.md`,
-  section 1), derived as the document is made; `areas`, at most 16, the
+  section 1), derived as the document is made; `delivery`, option, an
+  added member, `none` by default and where no task holds the finding,
+  a `FindingDelivery`: `unknown`, a finding an earlier build filed, open
+  and a task's, or `held`, a `FindingHeld { task, generation, since,
+  state, raised }`, `state` one of `delivered`, `blocked`, `heard {
+  attempt, at }`, `deferred { until, words }` and `settled`, `raised` a
+  bool (`../../domain/finding-holdings.md`, 4 and 9). With `mine`, a
+  party holding role 0 of the project also gets each finding whose
+  delivery is `held` and `raised`, as its card (`../pages/needs-you.md`,
+  1, *Why it reached you*); `areas`, at most 16, the
   project's areas in their order (`../../domain/areas.md`, section 2),
   each `AreaRow { name, words, owner, holder }`, `owner` an option of
   `AreaOwner` (`../../protocol/configuration/settings-kinds.md`, 1),

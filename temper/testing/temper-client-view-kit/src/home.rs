@@ -820,6 +820,7 @@ pub fn away_fixture(count: u32) -> AwayFixture {
     for number in 1..=count {
         rows.push(w::Decision {
             goal: None,
+            goal_title: None,
             number,
             task: 99,
             at: STATUS_NOW - 55 * STATUS_MINUTE,

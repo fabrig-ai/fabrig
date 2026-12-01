@@ -302,11 +302,11 @@ impl Domain {
         }
         AwaysView { rows: rows.into_boxed() }
     }
-    /// Whether the project's decided subject contains a taken decision, optionally for this task.
+    /// Whether the project's decided subject contains a taken decision, optionally by or starting this task.
     #[must_use]
     pub fn has_decided_for(&self, project: u32, task: Option<u64>) -> bool {
         for (_, row) in self.decisions.range((project, 0)..=(project, u32::MAX)) {
-            if row.took.is_some() && (task.is_none() || task == Some(row.task)) {
+            if row.took.is_some() && (task.is_none() || task == Some(row.task) || task == row.goal) {
                 return true;
             }
         }
@@ -375,6 +375,7 @@ impl Domain {
                         facts: None,
                         answered: row.answered.clone(),
                         goal: row.goal,
+                        goal_title: None,
                     })
                     .expect("document room checked");
                 }

@@ -210,7 +210,7 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
             blame: Some(FindingBlame { strength: BlameStrength::Unblamed, landings: Box::new([]), moved: None }),
         };
         assert_eq!(
-            file_verdict(&mut domain, &env, &mut decision, task, filing),
+            file_verdict(&mut domain, &env, &mut decision, task, filing, None),
             forge::FileFindingAnswer::Filed { number: 1 }
         );
         let mut expected = domain.forge.finding(1, 1).unwrap().clone();
@@ -603,6 +603,13 @@ fn two_findings_filed_in_one_decision_wait_separately_for_their_holder() {
 
     let holder = test_access::core(&domain.engine).tasks.task(task).unwrap();
     let subscription = domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).unwrap().number;
+    let [red, flake] = holder.connector_holdings.as_ref() else { panic!("one holding per finding") };
+    assert_eq!(
+        (red.subject.as_ref(), red.line.as_ref()),
+        (b"finding 1/1".as_slice(), b"red, high, no area: Red".as_slice())
+    );
+    assert_eq!(flake.subject.as_ref(), b"finding 1/2");
+    assert!(red.entry.is_some() && flake.entry.is_some() && red.entry != flake.entry);
     let kind = tasks::MessageKind::News { subscription, class: tasks::NewsClass::Wakes };
     let mut news = holder.inbox.iter().filter(|word| word.kind == kind);
     assert_eq!(
@@ -891,4 +898,200 @@ fn a_triager_with_no_person_and_no_culprit_cannot_make_a_question() {
     );
     assert_eq!(domain.forge.finding(1, number), Some(&before));
     assert_eq!(domain.work.len(), work);
+}
+
+#[test]
+fn a_full_jig_holding_table_blocks_the_next_finding_and_both_move_at_the_holders_end() {
+    let (mut domain, mut env, task) = triager();
+    let fallback = crate::tests::make_task(
+        &mut domain,
+        &env,
+        None,
+        tasks::Executor::Agent { charter: 1 },
+        tasks::Party::Deployment { project: 1 },
+    );
+    set_area(&mut domain, &env, AreaOwner::Task(task));
+    set_triager(&mut domain, &env, AreaOwner::Task(fallback));
+    env.limits.tasks.inbox_messages = 1;
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    for number in [1, 2] {
+        let call = forge::FileFinding {
+            project: 1,
+            kind: forge::FindingKind::Red,
+            severity: forge::Severity::High,
+            area: Some(b"tests".as_slice().into()),
+            title: b"Red".as_slice().into(),
+            body: Box::default(),
+        };
+        assert_eq!(
+            file_finding(&mut domain, &env, &mut decision, Filer::Party(1), call),
+            forge::FileFindingAnswer::Filed { number }
+        );
+    }
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let first = domain.forge.finding(1, 1).unwrap().holding.as_ref().unwrap();
+    let second = domain.forge.finding(1, 2).unwrap().holding.as_ref().unwrap();
+    assert_eq!((first.holder, &first.state), (Some(task), &forge::HoldingState::Delivered));
+    assert_eq!(second, &forge::FindingHolding { state: forge::HoldingState::Blocked, ..first.clone() });
+    let holder = test_access::core(&domain.engine).tasks.task(task).unwrap();
+    let [held] = holder.connector_holdings.as_ref() else { panic!("one admitted holding") };
+    assert_eq!(held.subject.as_ref(), b"finding 1/1");
+    assert!(held.entry.is_some());
+
+    env.limits.tasks.inbox_messages = 2;
+    let output = crate::tests::drive_task(
+        &mut domain,
+        &env,
+        tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(700)),
+            by: tasks::Party::Deployment { project: 1 },
+            operation: tasks::Cancel { task, reason: b"holder ends".as_slice().into(), grace: None, message: None },
+        },
+    );
+    super::super::route_engine_requests(&mut domain, &env, &mut decision, output);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    assert!(test_access::core(&domain.engine).tasks.task(task).is_none());
+    assert_eq!(test_access::core(&domain.engine).tasks.task(fallback).unwrap().connector_holdings.len(), 2);
+    for number in [1, 2] {
+        let kept = domain.forge.finding(1, number).unwrap().holding.as_ref().unwrap();
+        assert_eq!((kept.holder, kept.generation, &kept.state), (Some(fallback), 2, &forge::HoldingState::Delivered));
+    }
+}
+
+#[test]
+fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
+    let (mut domain, env, task) = triager();
+    set_area(&mut domain, &env, AreaOwner::Task(task));
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let first = test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings[0].entry;
+    let hand = forge::HandFinding {
+        project: 1,
+        number: 1,
+        area: b"tests".as_slice().into(),
+        why: b"check this".as_slice().into(),
+    };
+    assert_eq!(
+        hand_finding(&mut domain, &env, &mut decision, Filer::Task(task), hand),
+        forge::HandFindingAnswer::Handed
+    );
+    let topic_ups: Box<[_]> = domain
+        .work
+        .iter()
+        .filter_map(|work| if let Work::Connector(_, Up::Topics(up)) = work { Some(up) } else { None })
+        .collect();
+    let [
+        topics::Up::Settle { task: old, generation: 1, subject: a },
+        topics::Up::Hold { task: new, generation: 2, subject: b, line },
+        topics::Up::News { .. },
+    ] = topic_ups.as_ref()
+    else {
+        panic!("retire before starting the new generation and sending news: {topic_ups:?}")
+    };
+    assert_eq!((*old, *new), (task, task));
+    assert_eq!(a.as_ref(), b"finding 1/1");
+    assert_eq!(a, b);
+    assert_eq!(line.as_ref(), b"red, high, area tests: Red");
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let holder = test_access::core(&domain.engine).tasks.task(task).unwrap();
+    let [held] = holder.connector_holdings.as_ref() else { panic!("only the new generation") };
+    assert_ne!(held.entry, first);
+    assert_eq!(held.generation, 2);
+    let received = topics::HoldingNews::Heard { attempt: 1, at: env.wall };
+    let connector = domain.config.forge_connector;
+    for (holder, generation, news) in
+        [(task, 1, received), (task, 1, topics::HoldingNews::Ended), (task + 1, 2, received)]
+    {
+        super::super::asks::ask(
+            &mut domain,
+            &env,
+            &mut decision,
+            connector,
+            jig_domain_contract::Ask::Topics(topics::Ask::Holding {
+                holder,
+                subject: b"finding 1/1".as_slice().into(),
+                generation,
+                news,
+            }),
+        );
+        assert_eq!(domain.forge.finding(1, 1).unwrap().holding.as_ref().unwrap().state, forge::HoldingState::Delivered);
+    }
+    assert_eq!(
+        triage_finding(
+            &mut domain,
+            &env,
+            &mut decision,
+            Filer::Task(task),
+            forge::TriageFinding { project: 1, number: 1, act: forge::Triage::Backlog }
+        ),
+        forge::TriageFindingAnswer::Triaged
+    );
+    super::super::route_into(&mut domain, &env, &mut decision);
+    super::super::asks::ask(
+        &mut domain,
+        &env,
+        &mut decision,
+        connector,
+        jig_domain_contract::Ask::Topics(topics::Ask::Holding {
+            holder: task,
+            subject: b"finding 1/1".as_slice().into(),
+            generation: 2,
+            news: received,
+        }),
+    );
+    let kept = domain.forge.finding(1, 1).unwrap().holding.as_ref().unwrap();
+    assert_eq!((kept.holder, kept.generation, &kept.state, kept.due), (None, 2, &forge::HoldingState::Settled, None));
+    assert!(test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings.is_empty());
+}
+
+#[test]
+fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
+    const PACE: u64 = 30 * 60 * 1_000_000_000;
+    let (mut domain, mut env, task) = triager();
+    env.limits.tasks.inbox_messages = 1;
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    for number in [1, 2] {
+        assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number });
+    }
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let holding = |domain: &Domain| domain.forge.finding(1, 2).unwrap().holding.clone().unwrap();
+    let blocked = holding(&domain);
+    assert_eq!((blocked.holder, blocked.generation, &blocked.state), (Some(task), 1, &forge::HoldingState::Blocked));
+
+    env.wall = blocked.due.unwrap();
+    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    let offers: Box<[_]> = domain
+        .work
+        .iter()
+        .filter_map(|work| {
+            if let Work::Connector(_, Up::Topics(topics::Up::Hold { task, subject, generation, .. })) = work {
+                Some((*task, subject.as_ref(), *generation))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(offers.as_ref(), [(task, b"finding 1/2".as_slice(), 1)]);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let again = holding(&domain);
+    assert_eq!(again.due, Some(skein_lib::Wall::from_nanos(env.wall.as_nanos() + PACE)));
+    assert_eq!((&again.state, again.generation, again.since), (&forge::HoldingState::Blocked, 1, blocked.since));
+
+    env.limits.tasks.inbox_messages = 2;
+    env.wall = again.due.unwrap();
+    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    super::super::route_into(&mut domain, &env, &mut decision);
+    let delivered = holding(&domain);
+    assert_eq!(delivered.due, Some(skein_lib::Wall::from_nanos(env.wall.as_nanos() + PACE)));
+    assert_eq!(
+        (&delivered.state, delivered.generation, delivered.since),
+        (&forge::HoldingState::Delivered, 1, blocked.since)
+    );
+    let live = test_access::core(&domain.engine).tasks.task(task).unwrap();
+    assert!(
+        live.connector_holdings
+            .iter()
+            .any(|kept| kept.subject.as_ref() == b"finding 1/2" && kept.generation == 1 && kept.entry.is_some())
+    );
 }

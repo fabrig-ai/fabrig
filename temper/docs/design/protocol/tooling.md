@@ -273,7 +273,23 @@ baseline recounted, a generated file made again), with no model.
   journey's recording, page or file printed beside them with the base's
   copy, the landing branch's, or with none where the base holds none,
   deletions and renames among them, since only the journeys' writer
-  writes those paths (`../client/journey-writer.md`, 5). A generator that is unavailable, fails or
+  writes those paths (`../client/journey-writer.md`, 5). Last, and
+  only where every file still unmerged is under the directory the
+  one-process world's settled image is written to,
+  `temper/tests/one-process/golden/settled-current/`, and none is a
+  rename into or out of it, it rebuilds that directory whole with the
+  image's own test, `upgrade::the_settled_image_matches_the_story`,
+  run through the profile that runs its world with its write
+  variable, and stages the directory as the test left it, its
+  additions, changes and removals, a file one side deleted or renamed
+  within it among them: the image is the test's output at the merged
+  tree. A run that fails, runs other than exactly that one test,
+  outlasts the rule's timer or leaves a conflict marker puts the
+  directory back as the merge left it, every process it started
+  stopped first, and leaves its files unmerged (fabrig's
+  `tools/merge/README.md`; `../draft/settle-while-stacking.md`, 3).
+  The kept images beside it, `settled/` and `dev/`, are left to the
+  resolution. A generator that is unavailable, fails or
   does not produce a fresh file free of conflict markers leaves the
   file unmerged. The reference's B0 and B1 recordings require captured data
   outside the checkout; without that input they stay unmerged. Any
@@ -348,7 +364,9 @@ this with git commands that write neither the index nor the tree
 (`ls-files`, `log`, `diff-tree`), so each file it leaves stays as the
 merge left it. The contents its rename detection reads are in the
 checkout, brought by the merge that left the conflict
-(`git-operations.md`, 1.6), so it reaches no forge. It settles no file one side deleted or renamed: whether
+(`git-operations.md`, 1.6), so it reaches no forge. Outside the paths
+the journeys' writer alone writes and the settled image's directory,
+whose files their writers make again whole, it settles no file one side deleted or renamed: whether
 the change still needs it is the resolution's judgement
 (`../domain/forge/change/repairs.md`).
 

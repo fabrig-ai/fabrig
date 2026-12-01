@@ -30,7 +30,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             continue;
         }
         if release.remove(key) {
-            allowed.push("the stock status and copy-chat release");
+            allowed.push("the stock status, triager and copy-chat release");
             continue;
         }
         if registry.contains(key) {
@@ -168,7 +168,7 @@ fn live_layout(
     true
 }
 
-/// Release the stock status agent and copy chat, holding both source charters for live tasks.
+/// Release the named stock charters, holding their source revisions for live tasks.
 fn stock_release(
     before: &Maps,
     after: &Maps,
@@ -181,10 +181,11 @@ fn stock_release(
     use skein_codec::Record;
     use skein_lib::Reader;
     const STATUS: u32 = 9;
+    const TRIAGER: u32 = 14;
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
     let default_key = |number| key(settings::Key::Default(settings::Setting::Charter(number)));
-    if [STATUS, CHAT]
+    if [STATUS, TRIAGER, CHAT]
         .iter()
         .map(|&number| default_key(number))
         .all(|key| before.store.get(&key) == after.store.get(&key))
@@ -215,12 +216,12 @@ fn stock_release(
     let settings::Record::Revision { revision: recorded, .. } = decode(settings::Key::Held(newest), &bytes) else {
         panic!("release revision")
     };
-    let [status, chat] = recorded.items.as_ref() else {
-        panic!("the stock status and copy chat are the only release items")
+    let [status, triager, chat] = recorded.items.as_ref() else {
+        panic!("the stock status, triager and copy chat are the only release items")
     };
     assert!(recorded.applications.is_empty(), "no application overrides change");
     let mut changed = std::collections::BTreeSet::from([held]);
-    for (number, item) in [(STATUS, status), (CHAT, chat)] {
+    for (number, item) in [(STATUS, status), (TRIAGER, triager), (CHAT, chat)] {
         let setting = settings::Setting::Charter(number);
         assert_eq!(item.setting, setting);
         assert_eq!(item.replaced, settings::Replaced::Default);
@@ -231,8 +232,7 @@ fn stock_release(
         let prior = expected.revision;
         let wire::Value::Charter(charter) = &mut expected.value else { panic!("charter default") };
         assert_eq!(charter.number, number);
-        assert_ne!(charter.policy.instructions, stock.policy.instructions);
-        charter.policy.instructions.clone_from(&stock.policy.instructions);
+        release_words(charter, stock, number == TRIAGER);
         if number == STATUS {
             // The status agent reads its project's live work itself (temper/docs/design/domain/forge/attention.md, 3).
             assert_eq!(charter.policy.tools, 0);
@@ -268,6 +268,9 @@ fn stock_release(
         if number == STATUS {
             old.policy.tools = stock.policy.tools;
         }
+        if number == TRIAGER {
+            old.parts[0].instructions.clone_from(&stock.parts[0].instructions);
+        }
         assert!(
             item.edit == settings::Edit::Set(settings::Value::Charter(old)),
             "release records the stock charter {number}"
@@ -275,6 +278,24 @@ fn stock_release(
         changed.extend([default, kept]);
     }
     changed
+}
+
+fn release_words(
+    charter: &mut jig_protocol_store::settings_v3::Charter,
+    stock: &jig_domain_core::Charter,
+    triager: bool,
+) {
+    assert_ne!(charter.policy.instructions, stock.policy.instructions);
+    charter.policy.instructions.clone_from(&stock.policy.instructions);
+    if !triager {
+        return;
+    }
+    // The triager reads its brief's holding lines on the first wake; other parts stay unchanged.
+    let first = stock.parts.iter().find(|part| part.on == tasks::Reasons::FIRST).expect("first wake in stock");
+    let part = charter.parts.get_mut(0).expect("first wake in source");
+    assert_eq!(part.on, first.on.0);
+    assert_ne!(part.instructions, first.instructions);
+    part.instructions.clone_from(&first.instructions);
 }
 
 fn source_models(

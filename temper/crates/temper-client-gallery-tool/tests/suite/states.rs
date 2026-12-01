@@ -690,9 +690,9 @@ static HOLDS: [Holds; samples::N] = [
             Part::Cards {
                 section: "In flight · 4",
                 from: &[
-                    "goalmembership-handoff · Draft first · 31 of 50 spent",
-                    "goalfuzz-corpus · Draft first · 6 of 15 spent",
                     "changeWitness rejoin test · queued 3rd",
+                    "goalfuzz-corpus · Draft first · 6 of 15 spent",
+                    "goalmembership-handoff · Draft first · 31 of 50 spent",
                     "chatwith you · “the comment on vsr_step_many is stale”",
                 ],
             },
@@ -740,10 +740,10 @@ static HOLDS: [Holds; samples::N] = [
             Part::Cards {
                 section: "In flight · 4",
                 from: &[
-                    "chatwith you · “Monthly totals by category”",
-                    "chatwith you · “Budget alerts”",
-                    "chatwith you · “Dark mode for the dashboard”",
                     "chatwith you · “Export a year as CSV”",
+                    "chatwith you · “Dark mode for the dashboard”",
+                    "chatwith you · “Budget alerts”",
+                    "chatwith you · “Monthly totals by category”",
                 ],
             },
             Part::Named { role: Role::Link, name: "New change" },
@@ -867,9 +867,9 @@ static HOLDS: [Holds; samples::N] = [
             Part::Cards {
                 section: "In flight · 4",
                 from: &[
-                    "goalmembership-handoff · Draft first · 31 of 50 spent",
-                    "goalfuzz-corpus · Draft first · 6 of 15 spent",
                     "changeWitness rejoin test · queued 3rd",
+                    "goalfuzz-corpus · Draft first · 6 of 15 spent",
+                    "goalmembership-handoff · Draft first · 31 of 50 spent",
                     "chatwith you · “the comment on vsr_step_many is stale”",
                 ],
             },
@@ -2928,11 +2928,11 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Heading { level: 2 }, name: "Where things stand · 5 in flight" },
             Part::Standing {
                 rows: &[
-                    "! CSV import · 1 / 3 · needs funds",
                     "! JSON output for tally report · 0 / 2 · needs you",
-                    "▸ Make tally sum stream its input · 1 / 2 · running",
-                    "▸ CSV export · planning",
+                    "! CSV import · 1 / 3 · needs funds",
                     "▸ Profile tally sum on a 2 GB file · 0 / 1 · paused by you",
+                    "▸ CSV export · planning",
+                    "▸ Make tally sum stream its input · 1 / 2 · running",
                 ],
             },
             Part::Absent { role: Role::Region, name: "Chats" },

@@ -100,6 +100,7 @@ pub(crate) fn fence(world: &mut World, procedure: bool, ordinary: &[u64]) {
                 read,
                 offered: read,
                 outstanding: ordinary.into(),
+                holding_offers: Box::new([]),
                 cumulative: 0,
             }),
             Reply::Turn(tasks::Accepted::New)

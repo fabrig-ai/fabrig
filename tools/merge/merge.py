@@ -3,9 +3,13 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 
 BASELINES = {f'{tree}/scripts/old-forms.txt'
@@ -17,6 +21,14 @@ RECORDINGS = {
         ['cargo', 'nextest', 'run', '-p', 'temper-playground-world', '--test', 'suite',
          '-E', 'test(=walk::story_a_walks_from_the_welcome_to_the_csv_change_landed)']),
 }
+IMAGE = 'temper/tests/one-process/golden/settled-current'
+IMAGE_TEST = 'upgrade::the_settled_image_matches_the_story'
+IMAGE_COMMAND = ['cargo', 'nextest', 'run', '--locked', '--profile', 'worlds-temper',
+                 '-p', 'temper-one-process-world', '--test', 'suite', '-E', f'test(={IMAGE_TEST})']
+HOOK_CONFIG = '.temper/hooks/config.toml'
+RESTORE_SECONDS = 60
+SESSION_STOP_SECONDS = 5
+GENERATOR_ENV = {'SKEIN_CODEGEN_WRITE': '1', 'TEMPER_INTERNAL_BUNDLE': 'none'}
 CODECS = 'tools/merge/codecs.txt'
 CODEC_GENERATORS = ('skein/testing/skein-codegen/', 'skein/crates/skein-codec/')
 MARKER = re.compile(rb'^(?:<{7}|={7}|>{7}|\|{7})(?:[ \r\n]|$)', re.MULTILINE)
@@ -153,7 +165,7 @@ def regenerate(repository, path, stages, conflicts):
         # but success without a write still cannot settle the conflict.
         target.write_bytes(b'')
         subprocess.run(command, cwd=repository, check=True, stdin=subprocess.DEVNULL,
-                       env={**os.environ, 'SKEIN_CODEGEN_WRITE': '1', 'TEMPER_INTERNAL_BUNDLE': 'none'})
+                       env={**os.environ, **GENERATOR_ENV})
         if target.is_symlink() or not target.is_file():
             raise ValueError('generator did not produce a regular file')
         generated = target.read_bytes()
@@ -210,7 +222,7 @@ def regenerate_codec(repository, path, schemas, stages, conflicts):
         with tempfile.TemporaryDirectory(prefix='.merge-codec-', dir=target.parent) as temporary:
             subprocess.run(['cargo', 'run', '-p', 'skein-codegen', '--bin', 'skein-codegen', '--',
                             *schemas, temporary], cwd=repository, check=True, stdin=subprocess.DEVNULL,
-                           env={**os.environ, 'SKEIN_CODEGEN_WRITE': '1', 'TEMPER_INTERNAL_BUNDLE': 'none'})
+                           env={**os.environ, **GENERATOR_ENV})
             output = Path(temporary) / target.name
             if output.is_symlink() or not output.is_file():
                 raise ValueError('generator did not produce a regular file')
@@ -283,6 +295,199 @@ def left_record(repository, path, stages, head, base):
     return record
 
 
+def merge_timeout(repository):
+    # The worker validates the file first (temper/docs/design/protocol/hooks.md,
+    # 2.3). The standalone hook uses the old ten minutes on unreadable input.
+    try:
+        fd = os.open(repository / HOOK_CONFIG, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as config:
+            if not stat.S_ISREG(os.fstat(config.fileno()).st_mode):
+                raise ValueError('not a regular file')
+            data = config.read(4097)
+        if len(data) > 4096:
+            raise ValueError('more than 4096 bytes')
+        times = {}
+        moment = None
+        format_seen = False
+        for number, line in enumerate(data.decode('utf-8').replace('\r\n', '\n').split('\n'), 1):
+            body = line.partition('#')[0].strip(' \t')
+            if not body:
+                continue
+            header = re.fullmatch(r'\[[ \t]*(deliver|finish|pre-merge|merge|close)[ \t]*\]', body)
+            if header and header[1] not in times:
+                moment = header[1]
+                times[moment] = None
+                continue
+            assignment = re.fullmatch(r'(format|timeout_seconds)[ \t]*=[ \t]*([0-9]+)', body)
+            if assignment:
+                key, digits = assignment.groups()
+                value = int(digits)
+                if key == 'format' and moment is None and not format_seen and value == 1:
+                    format_seen = True
+                    continue
+                if (key == 'timeout_seconds' and moment is not None and times[moment] is None
+                        and 0 < value <= 4294967295):
+                    times[moment] = value
+                    continue
+            raise ValueError(f'unreadable line {number}')
+        seconds = times.get('merge')
+        if seconds is not None:
+            return seconds
+        reason = 'no [merge] timeout_seconds'
+    except (OSError, ValueError) as error:
+        reason = str(error)
+    print(f'{IMAGE}: {HOOK_CONFIG}: {reason}; using 600 s', file=sys.stderr)
+    return 600
+
+
+def session_processes(session):
+    # Field 2 is parenthesized and can contain spaces and closing parentheses.
+    for entry in Path('/proc').iterdir():
+        if not entry.name.isdecimal():
+            continue
+        try:
+            fields = (entry / 'stat').read_bytes().rpartition(b')')[2].split()
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        if len(fields) < 4:
+            raise ValueError(f'cannot read {entry}/stat')
+        if int(fields[3]) == session and fields[0] not in (b'Z', b'X'):
+            yield int(entry.name)
+
+
+def stop_image_session(execution):
+    # nextest puts its tests in separate process groups within cargo's session.
+    deadline = time.monotonic() + SESSION_STOP_SECONDS
+    empty = False
+    while True:
+        execution.poll()
+        members = list(session_processes(execution.pid))
+        if not members and empty and execution.returncode is not None:
+            return
+        empty = not members
+        for pid in members:
+            try:
+                if os.getsid(pid) == execution.pid:
+                    os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        if time.monotonic() >= deadline:
+            raise ValueError('could not stop the image generator session')
+        time.sleep(0.01)
+
+
+def run_image(repository, log, deadline):
+    if deadline <= time.monotonic():
+        print(f'{IMAGE}: no time left for the image generator', file=sys.stderr)
+        return False
+    try:
+        execution = subprocess.Popen(IMAGE_COMMAND, cwd=repository, start_new_session=True,
+                                     stdin=subprocess.DEVNULL, stdout=sys.stderr, stderr=log,
+                                     env={**os.environ, **GENERATOR_ENV, 'TEMPER_TEST_UPGRADE_IMAGE': '1'})
+    except OSError as error:
+        print(f'{IMAGE}: {error}', file=sys.stderr)
+        return False
+    try:
+        code = execution.wait(timeout=max(0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        code = None
+    finally:
+        stop_image_session(execution)
+    summary = None
+    try:
+        log.seek(0)
+        for line in log:
+            sys.stderr.buffer.write(line)
+            if re.match(rb'^[ \t]*Summary\b', line):
+                summary = line
+        sys.stderr.buffer.flush()
+    except OSError as error:
+        print(f'{IMAGE}: reading generator output: {error}', file=sys.stderr)
+        return False
+    if code is None:
+        print(f'{IMAGE}: image generator timed out', file=sys.stderr)
+    elif code != 0:
+        print(f'{IMAGE}: image generator exited {code}', file=sys.stderr)
+    elif summary is not None and re.match(rb'^[ \t]*Summary[ \t]+\[[^\]\n]+\][ \t]+1 test run\b', summary):
+        return True
+    else:
+        print(f'{IMAGE}: image generator did not report exactly one test run', file=sys.stderr)
+    return False
+
+
+def check_image(directory):
+    for path in directory.iterdir():
+        mode = path.lstat().st_mode
+        if stat.S_ISDIR(mode):
+            check_image(path)
+        elif stat.S_ISREG(mode):
+            data = path.read_bytes()
+            if b'\0' not in data and MARKER.search(data):
+                raise ValueError(f'conflict marker in {path.name}')
+        else:
+            raise ValueError(f'not a regular image file: {path.name}')
+
+
+def regenerate_image(repository, started):
+    try:
+        if os.getpid() not in list(session_processes(os.getsid(0))):
+            raise ValueError('own process is not visible')
+    except (OSError, ValueError, AttributeError) as error:
+        print(f'{IMAGE}: cannot list session processes: {error}', file=sys.stderr)
+        return False
+    deadline = started + merge_timeout(repository) - RESTORE_SECONDS
+    if deadline <= time.monotonic():
+        print(f'{IMAGE}: no time left for the image generator', file=sys.stderr)
+        return False
+
+    directory = repository / IMAGE
+    if directory.resolve() != directory:
+        print(f'{IMAGE}: image directory is not at its own path', file=sys.stderr)
+        return False
+    with tempfile.TemporaryDirectory(prefix='.merge-image-', dir=os.environ['TEMPER_JOB']) as temporary:
+        backup = Path(temporary) / 'image'
+        if directory.exists():
+            shutil.copytree(directory, backup, symlinks=True)
+        with tempfile.TemporaryFile(dir=temporary) as log:
+            passed = run_image(repository, log, deadline)
+        if passed:
+            try:
+                if directory.resolve() != directory:
+                    raise ValueError('generator did not produce an image directory')
+                check_image(directory)
+                git(repository, '--literal-pathspecs', 'add', '-A', '--', IMAGE)
+                return True
+            except (OSError, ValueError, GitError) as error:
+                print(f'{IMAGE}: {error}', file=sys.stderr)
+        # Do not recreate markers with git: it would lose the merge's labels
+        # and the copy left by a modify/delete conflict.
+        if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+            directory.unlink()
+        elif directory.is_dir():
+            shutil.rmtree(directory)
+        if backup.exists():
+            shutil.move(backup, directory)
+        return False
+
+
+def in_image(path):
+    return path.startswith(IMAGE + '/')
+
+
+def image_conflicts(repository, conflicts, request):
+    if not conflicts or not all(in_image(path) for path in conflicts):
+        return []
+    for path, stages in conflicts.items():
+        record = left_record(repository, path, stages, request['head'], request['base'])
+        if record['kind'] == 'unknown':
+            return []
+        if record['kind'] == 'renamed':
+            endpoints = [record[key] for key in ('from', 'to') if key in record]
+            if not endpoints or not all(map(in_image, endpoints)):
+                return []
+    return list(conflicts)
+
+
 def result_bytes(settled, left):
     def encode(result):
         return (json.dumps(result, ensure_ascii=True, separators=(',', ':')) + '\n').encode('utf-8')
@@ -316,6 +521,7 @@ def result_bytes(settled, left):
 
 
 def main():
+    started = time.monotonic()
     if len(sys.argv) != 3 or sys.argv[1] != 'merge':
         raise ValueError('usage: .temper/hooks/merge merge <request.json>')
     request = json.loads(Path(sys.argv[2]).read_bytes())
@@ -326,7 +532,7 @@ def main():
         if not isinstance(commit, str) or re.fullmatch(r'(?:[0-9a-f]{40}|[0-9a-f]{64})', commit) is None:
             raise ValueError(f'invalid {member} commit')
     repository = Path(__file__).resolve().parents[2]
-    settled = []
+    settled = set()
     conflicts = unmerged(repository)
     codecs = codec_list(repository, conflicts)
     for path, stages in sorted(conflicts.items()):
@@ -334,21 +540,25 @@ def main():
             if (path not in BASELINES and path not in RECORDINGS and path not in codecs
                     and JOURNEY_WRITTEN.fullmatch(path)
                     and settle_journey(repository, path, request['base'])):
-                settled.append(path)
+                settled.add(path)
             elif path in BASELINES and settle(repository, path, stages):
-                settled.append(path)
+                settled.add(path)
             elif path in RECORDINGS and regenerate(repository, path, stages, conflicts):
-                settled.append(path)
+                settled.add(path)
             elif (path in codecs
                   and left_record(repository, path, stages, request['head'], request['base'])['kind']
                   in ('modified', 'added')
                   and regenerate_codec(repository, path, codecs[path], stages, conflicts)):
-                settled.append(path)
+                settled.add(path)
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             print(f'{path}: {error}', file=sys.stderr)
+    image = image_conflicts(repository, unmerged(repository), request)
+    if image and regenerate_image(repository, started):
+        settled.update(image)
     left = [left_record(repository, path, stages, request['head'], request['base'])
             for path, stages in unmerged(repository).items()]
-    (Path(os.environ['TEMPER_JOB']) / 'result.json').write_bytes(result_bytes(settled, left))
+    ordered = [path for path in conflicts if path in settled]
+    (Path(os.environ['TEMPER_JOB']) / 'result.json').write_bytes(result_bytes(ordered, left))
     return 3 if left else 0
 
 

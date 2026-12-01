@@ -3727,12 +3727,12 @@ pub enum Request {
         number: u64,
         tip: skein_forge::api::Commit,
     },
-    /// File a red of no goal's in the decision keeping its verdict.
+    /// File a landing's red under `wait: cleared`, after its news (domain/red-findings.md, 2).
     FileRedFinding {
         task: u64,
-        /// The landing's first kept follow, numbered within the finding's project.
-        follow: Option<u32>,
-        finding: crate::FileFinding,
+        /// The lowest-numbered goal told, subject to the root's route admission.
+        goal: Option<u64>,
+        filing: crate::findings::VerdictFiling,
     },
     /// File a landing tier's verdict in the decision keeping it (domain/red-findings.md, 9).
     FileVerdict {
@@ -3741,6 +3741,17 @@ pub enum Request {
     },
     /// Return a judged finding through the root's holder and news path.
     ReturnFinding(crate::Finding),
+    /// A finding ceased to hold this generation in the forge's decision.
+    SettleFindingHolding {
+        project: u32,
+        number: u32,
+        task: u64,
+        generation: u64,
+    },
+    /// One page of findings due for the backstop, earliest first.
+    FindingBackstop {
+        findings: Box<[(u32, u32)]>,
+    },
     /// A live repair passed its wall deadline; ask jig to fail it once per start.
     FailRepair {
         project: u32,

@@ -30,7 +30,9 @@
   holding it no more; whether it is tracked, within goals per project
   (`README.md`, section 6), and its priority; an agent task's LLM choice, within the
   amender's authority as a batch's is (`README.md`, section 4). An amendment is
-  refused once a task is closing. Its label and its flags are never
+  refused once a task is closing, but for one held from a closing that
+  ends it done, which may drop its dependencies ended failed or
+  cancelled (section 2). Its label and its flags are never
   amended (`README.md`, section 3).
 - **Host specification parameters.** A host `amend` that supplies spec
   words but omits parameters keeps the live task's parameters. An
@@ -91,7 +93,12 @@
 - **Adding and removing dependencies.** An amendment names a task's
   whole list of dependencies, with its spec's revision: what it names
   anew is added, what it leaves out is removed, at any phase before
-  closing.
+  closing. A task held from a closing that ends it done, whose saved
+  result waits on its dependencies (`lifecycle-holds.md`, 1, "A release
+  lifts what it releases"), takes one amendment more: one that only
+  removes dependencies ended failed or cancelled, keeping the rest in
+  their order and changing nothing else, so that a release settles the
+  saved result.
   - *What may be added:* a task the amender could name in a batch
     (`README.md`, section 4), or, for a task, any task below it. An added dependency
     moves no authority and funds nothing.

@@ -32,6 +32,7 @@ fn commit_turn(w: &mut World, attempt: u64, read: Option<u64>) {
     let reply_to = w.to();
     let call = reply_to.into_token();
     w.send(Event::Turn {
+        holding_offers: Box::new([]),
         reply_to: skein_lib::ReplyTo::new(call),
         task: 1,
         attempt,

@@ -1275,7 +1275,18 @@ fn step_with_facts(
         Event::RecordWords { reply_to, task, messages } => {
             crate::words::record(domain, env, reply_to, task, &messages, out);
         }
-        Event::Turn { reply_to, task, attempt, turn, read, refused, offered, outstanding, cumulative } => {
+        Event::Turn {
+            reply_to,
+            task,
+            attempt,
+            turn,
+            read,
+            refused,
+            offered,
+            outstanding,
+            holding_offers,
+            cumulative,
+        } => {
             crate::admission::turn(
                 domain,
                 env,
@@ -1288,6 +1299,7 @@ fn step_with_facts(
                     refusals: refused,
                     offered,
                     outstanding,
+                    holding_offers,
                     cumulative,
                 },
                 out,

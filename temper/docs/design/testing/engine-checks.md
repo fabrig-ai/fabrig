@@ -568,10 +568,18 @@ wants of that symptom.
   `a_stored_charter_is_checked_at_start`, by the bounded waits' start
   check (`../domain/agent/room.md`, 4.1), whose words it pins; P124's
   bound, `a_change_waiting_for_room_has_a_bound`, by a room wait's bound
-  (`../domain/forge/waits.md`, 7); and P88's,
+  (`../domain/forge/waits.md`, 7); P88's,
   `a_refused_release_is_accounted` in `temper-engine-forge-world`, by a
   round cleanup's hold (`../domain/landing-prepare.md`, 1.1), whose
-  account it pins: the deletion, the branch and the forge's refusal.
+  account it pins: the deletion, the branch and the forge's refusal; and
+  the capability refresh's, `a_failed_capability_refresh_reads_again` in
+  `temper-engine-domain-world`'s `open/capability_refresh.rs`, by a
+  refresh that waits for room (`../domain/forge/keeping-up.md`, 3, *A
+  refresh waits for room*), whose kinds it pins read again once a
+  refused close's call and a fresh read's have ended. So
+  `temper_faults::forge::CLOSE_REFUSED` takes no exclusion (5.2), and
+  falls in a campaign's cases wherever its draw plans it
+  (`composed-catalogue.md`, 2).
 
 ### 5.2 Their exclusions
 
@@ -597,7 +605,6 @@ own change.
 | `a_prepare_is_admitted_when_branch_holds_are_released` | `temper_faults::bounds::BRANCH_HOLDS` | `the holds and pending prepares, including the new change or train, exceed capacity` |
 | `a_starved_gate_is_the_runners` | `temper_blame::STARVED` | `a landing's gate` |
 | `a_resolution_keeping_a_deleted_path_is_refused` | `stale` / `a path deleted on the base` | `a resolution under way` |
-| `a_failed_capability_refresh_reads_again` | `temper_faults::forge::CLOSE_REFUSED` | `the refused close occupies a slot in a full forge client call table` |
 | `a_goal_cancelled_while_its_branch_is_being_made_ends_cancelled` | `temper_faults::people::CANCELS_A_GOAL` | `a goal branch making in flight` |
 
 - **The sweeps that draw these combinations** are the workloads'

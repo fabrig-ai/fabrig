@@ -342,9 +342,10 @@ fn call_mode(tool: &Tool) -> (bool, bool) {
         },
         Tool::Finding(call) => match call {
             crate::FindingCall::List { .. } | crate::FindingCall::Show { .. } => (false, true),
-            crate::FindingCall::File { .. } | crate::FindingCall::Hand { .. } | crate::FindingCall::Triage { .. } => {
-                (false, false)
-            }
+            crate::FindingCall::File { .. }
+            | crate::FindingCall::Hand { .. }
+            | crate::FindingCall::Triage { .. }
+            | crate::FindingCall::Defer { .. } => (false, false),
         },
         Tool::ReadTask { .. } | Tool::See { .. } | Tool::Settings { .. } => (false, true),
         Tool::Goal { agree, .. } => (*agree, false),

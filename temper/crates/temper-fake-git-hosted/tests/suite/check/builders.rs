@@ -345,7 +345,7 @@ impl Examples {
             title: Box::new([]),
             body: Box::new([]),
             identity: 1,
-            snapshot: snapshot.then(|| Snapshot { remote: REMOTE.into(), account: None }),
+            snapshot: snapshot.then(|| Snapshot { remote: REMOTE.into(), account: None, pushed: None }),
         }
     }
 

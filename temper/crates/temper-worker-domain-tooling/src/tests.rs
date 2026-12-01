@@ -100,7 +100,7 @@ impl Harness {
             Event::Run {
                 owner: OWNER,
                 kind: JobKind(4),
-                spec: Spec { command: copy_of(b"fabrig/.temper/close"), refusal, result, outdated, ..spec() },
+                spec: Spec { command: copy_of(b"fabrig/.temper/hooks/close"), refusal, result, outdated, ..spec() },
                 deadline: DEADLINE,
                 directory: copy_of(b"/job"),
             },
@@ -168,21 +168,26 @@ fn a_job_runs_its_command_in_its_directory_and_finishes_with_its_result_file() {
 /// temper/docs/design/protocol/tooling.md, 4.1: a merge command is under its repository's own name.
 #[test]
 fn a_merge_command_runs_under_its_repository_in_the_jobs_directory() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_kinds(limits(), Box::new([kind(3, true)]));
     assert_eq!(
         h.one(Event::Run {
             owner: OWNER,
-            kind: JobKind(2),
-            spec: Spec { command: copy_of(b"fabrig/.temper/merge"), ..spec() },
+            kind: JobKind(3),
+            spec: Spec {
+                command: copy_of(b"fabrig/.temper/hooks/merge"),
+                hooks: Hooks::for_kind(JobKind(3), 3600),
+                ..spec()
+            },
             deadline: DEADLINE,
             directory: copy_of(b"/job"),
         }),
         Request::Write { owner: OWNER, path: copy_of(b"/job/request.json"), bytes: copy_of(b"{request}") }
     );
-    let Request::Spawn { program, args, dir, .. } = h.one(Event::Written { owner: OWNER, written: true }) else {
+    let Request::Spawn { program, args, dir, hooks, .. } = h.one(Event::Written { owner: OWNER, written: true }) else {
         panic!("expected a spawn")
     };
-    assert_eq!(program.as_ref(), b"/job/fabrig/.temper/merge");
+    assert_eq!(program.as_ref(), b"/job/fabrig/.temper/hooks/merge");
+    assert!(hooks.find);
     assert_eq!(args[0].as_ref(), program.as_ref());
     assert_eq!(dir.as_ref(), b"/job");
     assert_eq!(h.one(Event::Stop { owner: OWNER }), Request::Kill { owner: OWNER });

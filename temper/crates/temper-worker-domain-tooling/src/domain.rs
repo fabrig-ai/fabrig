@@ -6,7 +6,8 @@ use skein_lib::bytes::copy_of;
 use skein_lib::{Duration, Env, List, Map, Queue, Token, Writer};
 
 use crate::{
-    End, Event, Exit, FINISH_HOOK, FINISH_KIND, Hooks, Invalid, Kind, Limits, Request, Spec, hook_path, valid,
+    End, Event, Exit, FINISH_HOOK, FINISH_KIND, Hooks, Invalid, Kind, Limits, Request, Spec, boundary::discovered_hook,
+    hook_path, valid,
 };
 
 /// The capability's entries and jobs in flight, keyed by the parent's owner.
@@ -185,10 +186,14 @@ fn start(domain: &mut Domain, env: &Env<Limits>, run: Run, out: &mut Queue<Reque
         Some(b"request bound".as_slice())
     } else if run.deadline > kind.bound.deadline {
         Some(b"deadline bound".as_slice())
+    } else if let Some(expected) = discovered_hook(run.kind)
+        && (!command_valid(&run.spec.command)
+            || !within(&run.spec.command, limits.path_bytes)
+            || !found_command(expected, &run.spec.command))
+    {
+        Some(b"hook path".as_slice())
     } else if !own && (!command_valid(&run.spec.command) || !within(&run.spec.command, limits.path_bytes)) {
         Some(b"command path".as_slice())
-    } else if run.spec.hooks.find && !found_command(run.kind, &run.spec.command) {
-        Some(b"hook path".as_slice())
     } else if run.directory.is_empty() || run.directory.contains(&0) || !within(&run.directory, limits.path_bytes) {
         Some(b"directory path".as_slice())
     } else {
@@ -215,7 +220,7 @@ fn start(domain: &mut Domain, env: &Env<Limits>, run: Run, out: &mut Queue<Reque
         return;
     };
     if run.kind == FINISH_KIND {
-        if run.spec.command.as_ref() != FINISH_HOOK || run.spec.hooks.find {
+        if run.spec.command.as_ref() != FINISH_HOOK {
             refuse(run.owner, b"finish hook path", out);
             return;
         }
@@ -513,9 +518,9 @@ fn path(directory: &[u8], middle: &[u8], end: &[u8], most: u32) -> Option<Box<[u
     Some(writer.finish())
 }
 
-fn found_command(kind: JobKind, command: &[u8]) -> bool {
+fn found_command(expected: &[u8], command: &[u8]) -> bool {
     let Some((_, path)) = hook_path(command) else { return false };
-    (kind == JobKind(3) && path == b".temper/hooks/merge") || (kind == JobKind(4) && path == b".temper/hooks/close")
+    path == expected
 }
 
 fn command_valid(command: &[u8]) -> bool {

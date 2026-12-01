@@ -78,6 +78,7 @@ fn turn(
         refused: refused.into(),
         offered: offers.last().map(|word| word.number),
         outstanding: offers.iter().map(|word| word.number).collect(),
+        holding_offers: Box::new([]),
         cumulative,
     });
     out.iter()
@@ -253,6 +254,7 @@ fn holes_and_consumed_words_cannot_advance_or_charge() {
         refused: Box::new([]),
         offered: Some(NEXT_ENTRY),
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         cumulative: TURN_SPEND + 1,
     });
     assert!(out.iter().any(|request| match request {
@@ -322,6 +324,7 @@ fn wrong_attempt_and_oversized_offer_evidence_cannot_advance_or_charge() {
             refused: Box::new([]),
             offered: offers.last().copied(),
             outstanding: offers.into(),
+            holding_offers: Box::new([]),
             cumulative: TURN_SPEND,
         });
         assert!(out.iter().any(|request| match request {

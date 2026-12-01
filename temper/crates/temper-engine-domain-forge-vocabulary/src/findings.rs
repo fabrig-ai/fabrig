@@ -8,9 +8,10 @@ mod escalation;
 pub use escalation::valid_escalation;
 mod repair_words;
 mod words;
+pub use jig_domain_contract::ops::DeferUntil;
 pub use repair_words::repair_words;
 pub use temper_client_protocol_wire::goals::id as goal_id;
-pub use words::{cut_words, news_words, ownership_words};
+pub use words::{cut_words, holding_line, holding_subject, news_words, ownership_words};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Holder {
@@ -75,7 +76,79 @@ pub struct Finding {
     pub cleared: Option<FindingCleared>,
     pub repair: Option<FindingRepair>,
     pub escalation: Option<u64>,
+    /// Absent on findings filed by an earlier build.
+    pub holding: Option<FindingHolding>,
 }
+
+/// A finding's holding (temper/docs/design/domain/finding-holdings.md, 2 to 4 and 10).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FindingHolding {
+    /// From 1, one more at each start; 0 only with `holder: None`.
+    pub generation: u64,
+    pub holder: Option<u64>,
+    pub since: Wall,
+    pub state: HoldingState,
+    /// The backstop's next signal.
+    pub due: Option<Wall>,
+    /// Raised to the project's owners after six hours unheard.
+    pub raised: bool,
+    /// The generation's one receipt, while the holding is deferred.
+    pub heard: Option<FindingHeard>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct FindingHeard {
+    pub attempt: u32,
+    pub at: Wall,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum HoldingState {
+    Delivered,
+    Blocked,
+    Heard { attempt: u32, at: Wall },
+    Deferred { until: DeferUntil, words: Box<[u8]> },
+    Settled,
+}
+
+impl FindingHolding {
+    #[must_use]
+    pub const fn unassigned(since: Wall) -> Self {
+        Self { generation: 0, holder: None, since, state: HoldingState::Settled, due: None, raised: false, heard: None }
+    }
+
+    /// Retire the holder, retaining the generation and start instant.
+    pub fn settle(&mut self) -> Option<(u64, u64)> {
+        let task = self.holder.take()?;
+        self.state = HoldingState::Settled;
+        self.due = None;
+        self.raised = false;
+        self.heard = None;
+        Some((task, self.generation))
+    }
+
+    #[must_use]
+    pub fn fits(&self) -> bool {
+        if self.holder.is_none() {
+            return self.state == HoldingState::Settled && self.due.is_none() && !self.raised && self.heard.is_none();
+        }
+        if self.holder == Some(0) || self.generation == 0 {
+            return false;
+        }
+        match &self.state {
+            HoldingState::Delivered | HoldingState::Blocked => {
+                self.heard.is_none() && (self.due.is_none() || !self.raised)
+            }
+            HoldingState::Heard { .. } | HoldingState::Settled => {
+                self.due.is_none() && !self.raised && self.heard.is_none()
+            }
+            HoldingState::Deferred { words, .. } => {
+                self.due.is_none() && !self.raised && crate::settings::words_fit(words, 200)
+            }
+        }
+    }
+}
+
 impl Finding {
     #[must_use]
     pub fn uncleared_red(&self) -> bool {
@@ -90,7 +163,7 @@ impl Finding {
         self.cleared.is_some()
     }
 }
-/// Blame kept by a red finding filed under `wait: landed` (domain/red-findings.md, 3).
+/// Blame kept by a landing tier's red finding (temper/docs/design/domain/red-findings.md, 2–3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingBlame {
     pub strength: BlameStrength,
@@ -320,6 +393,7 @@ pub enum FindingDone {
     Repaired(u64),
     Blamed,
     Escalated(u64),
+    Deferred { until: DeferUntil, words: Box<[u8]> },
 }
 #[must_use]
 pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {
@@ -328,6 +402,9 @@ pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {
         None => 0,
     };
     let mut bytes = 0_u64;
+    if let Ok(FindingDone::Deferred { words, .. }) = &reply.result {
+        bytes = skein_lib::len_u64(words.len());
+    }
     if let Err(why) = &reply.result {
         match why {
             FindingRefusal::NoArea(names) => {
@@ -468,6 +545,20 @@ pub struct FindingRow {
     pub reason: Option<Box<[u8]>>,
     pub cleared: Option<FindingClearing>,
     pub no_longer_run: Option<Box<[u8]>>,
+    pub delivery: Option<Delivery>,
+}
+/// A finding's delivery (temper/docs/design/domain/finding-holdings.md, 4 and 9).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Delivery {
+    /// An earlier build's finding, open and held by a task.
+    Unknown,
+    Held {
+        task: u64,
+        generation: u64,
+        since: Wall,
+        state: HoldingState,
+        raised: bool,
+    },
 }
 /// Clearing shown beside a finding (domain/red-findings.md, 6 and 10).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -548,6 +639,30 @@ impl Finding {
                 None => None,
             },
             no_longer_run: None,
+            delivery: self.delivery(holder),
+        }
+    }
+
+    fn delivery(&self, holder: Holder) -> Option<Delivery> {
+        if let Some(holding) = &self.holding {
+            return Some(Delivery::Held {
+                task: holding.holder?,
+                generation: holding.generation,
+                since: holding.since,
+                state: holding.state.clone(),
+                raised: holding.raised,
+            });
+        }
+        if self.cleared.is_some() {
+            return None;
+        }
+        match self.state {
+            FindingState::Routed => Some(Delivery::Unknown),
+            FindingState::New => match holder {
+                Holder::Task(_) => Some(Delivery::Unknown),
+                Holder::Party(_) | Holder::Role(_) => None,
+            },
+            FindingState::Backlog | FindingState::Dropped => None,
         }
     }
 }

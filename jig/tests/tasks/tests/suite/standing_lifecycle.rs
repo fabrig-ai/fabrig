@@ -52,6 +52,7 @@ pub(super) fn read(world: &mut World) {
     let outstanding = row.inbox.iter().map(|word| word.number).collect();
     let reply_to = world.to();
     world.send(Event::Turn {
+        holding_offers: Box::new([]),
         reply_to,
         task: 1,
         attempt,

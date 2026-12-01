@@ -115,12 +115,7 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
     for _ in 0..rng.between(0, ROWS) {
         facts
             .milestones
-            .push(Milestone {
-                task: rng.between(100, 102),
-                live: rng.chance(500),
-                activity: activity(rng, now),
-                ended_at: None,
-            })
+            .push(Milestone { task: rng.between(100, 102), live: rng.chance(500), ended_at: None })
             .expect("uncapped milestones");
     }
     for _ in 0..rng.between(0, ROWS) {
@@ -129,7 +124,6 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
             .push(Goal {
                 task: rng.between(1, TASKS),
                 live: rng.chance(500),
-                activity: activity(rng, now),
                 milestone: rng.chance(700).then(|| rng.between(100, 103)),
                 ended_at: None,
             })
@@ -143,7 +137,7 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
     }
     for _ in 0..rng.between(0, CHANGE_ROWS) {
         let at = if rng.chance(500) {
-            Where::Queued { place: u32::try_from(rng.between(1, 3)).expect("queue place"), since: activity(rng, now) }
+            Where::Queued { place: u32::try_from(rng.between(1, 3)).expect("queue place") }
         } else {
             Where::Landed { at: activity(rng, now), default_branch: true }
         };
@@ -210,7 +204,7 @@ fn work_facts(rng: &mut Rng, now: Wall) -> work::Facts {
     facts
 }
 type DraftKey = (u16, Vec<u8>, Vec<u8>, Vec<u8>);
-type Activity = (Reverse<Wall>, u8, u64, DraftKey);
+type DraftOrder = (Reverse<Wall>, u8, u64, DraftKey);
 fn draft_key(row: &LandedDraft) -> DraftKey {
     (row.forge, row.owner.to_vec(), row.name.to_vec(), row.path.to_vec())
 }
@@ -274,33 +268,20 @@ impl Oracle {
         queued.into_iter().map(|(_, task)| task).chain(landed.into_iter().map(|(_, task)| task)).collect()
     }
 
-    fn activity(&self, item: Item) -> Activity {
-        let (at, task) = match item {
-            Item::Milestone(task) => {
-                let at = self
-                    .goals
-                    .values()
-                    .filter(|goal| goal.milestone == Some(task))
-                    .map(|goal| goal.activity)
-                    .chain([self.milestones[&task].activity])
-                    .max()
-                    .expect("own activity");
-                (at, task)
+    fn draft_order(&self, item: Item) -> DraftOrder {
+        match item {
+            Item::Draft(task) => {
+                let at = self.chats.get(&task).expect("listed chat").activity;
+                (Reverse(at), 0, task, (0, Vec::new(), Vec::new(), Vec::new()))
             }
-            Item::Goal(task) => (self.goals.get(&task).expect("listed goal").activity, task),
-            Item::Chat(task) | Item::Draft(task) => (self.chats.get(&task).expect("listed chat").activity, task),
             Item::Landed(index) => {
                 let row = &self.landed.values().find(|(i, _)| *i == index).expect("listed landed draft").1;
-                return (Reverse(row.at), 1, 0, draft_key(row));
+                (Reverse(row.at), 1, 0, draft_key(row))
             }
-            Item::Change(task) => {
-                let Where::Queued { since, .. } = self.changes.get(&task).expect("listed change").at else {
-                    panic!("a standalone card must be queued")
-                };
-                (since, task)
+            Item::Milestone(_) | Item::Goal(_) | Item::Chat(_) | Item::Change(_) => {
+                unreachable!("only drafts have a draft order")
             }
-        };
-        (Reverse(at), 0, task, (0, Vec::new(), Vec::new(), Vec::new()))
+        }
     }
 
     #[expect(clippy::too_many_lines, reason = "one oracle checks all placements, ordering, provenance and counts")]
@@ -356,13 +337,14 @@ impl Oracle {
             "seed {seed}: In flight places each live item exactly once on its owner"
         );
         assert_eq!(cards(&placed.drafts), drafts, "seed {seed}: each draft has one empty Draft card");
-        for (name, section) in [("In flight", &placed.in_flight), ("Drafts", &placed.drafts)] {
-            let order: Vec<_> = section.iter().map(|card| self.activity(card.item)).collect();
-            assert!(
-                order.windows(2).all(|pair| pair[0] <= pair[1]),
-                "seed {seed}: {name} newest first, ties by task then landed identity: {order:?}"
-            );
-        }
+        // The generator supplies no attention; the card's task alone says when it started.
+        let starts: Vec<_> = placed.in_flight.iter().map(|card| item_key(card.item).1).collect();
+        assert!(starts.windows(2).all(|pair| pair[0] >= pair[1]), "seed {seed}: In flight newest started: {starts:?}");
+        let order: Vec<_> = placed.drafts.iter().map(|card| self.draft_order(card.item)).collect();
+        assert!(
+            order.windows(2).all(|pair| pair[0] <= pair[1]),
+            "seed {seed}: Drafts newest activity first, ties by task then landed identity: {order:?}"
+        );
         let mut by_item = BTreeMap::new();
         for row in self.changes.values() {
             if let Where::Landed { at, .. } = row.at
