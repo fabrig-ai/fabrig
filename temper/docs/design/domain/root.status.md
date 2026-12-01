@@ -1,6 +1,6 @@
 # root: status
 
-2026-11-29. Where temper's code lags or departs from [root.md](root.md).
+2026-12-01. Where temper's code lags or departs from [root.md](root.md).
 
 
 
@@ -59,7 +59,8 @@ LINKED`, as for every link jig's start cannot make
 ## Gaps and departures
 
 - **Not yet:** 4.1: when transcript and turn bytes reach `transcript_memory` in `temper-limits`, a due task stays due until bytes drain, with no room wait record or bound of its own.
-- **Not yet:** 7: a joined read past the store adapter's `root.loads.loads` translation room gets no terminal; the deployment stops as unavailable instead of answering the reader busy.
+- **Not yet:** 7: the reads' room is `root.loads.loads` alone, not the engine's read lane and the root's archive reads together, so an erasure walk beside clients' reads overflows it; and a read the store answers corrupt keeps its translation and never reaches its reader [in flight: change 28533].
+- **Not yet:** 7: a read past the reads' room gets no terminal; the deployment stops as unavailable instead of answering the reader busy [in flight: change 28538].
 - **Not yet:** 9: the settings-answer bound must include temper's declared
   application kinds, because `temper-engine-domain/src/limits.rs`, `valid`,
   passes an empty kinds slice to the core's `reads::answer_bound`, while

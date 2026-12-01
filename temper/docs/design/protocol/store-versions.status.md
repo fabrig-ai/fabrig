@@ -1,7 +1,8 @@
 # store-versions: status
 
-2026-11-27. Where the tree's code lags or departs from [store-versions.md](store-versions.md).
+2026-12-01. Where the tree's code lags or departs from [store-versions.md](store-versions.md).
 
+- **Not yet:** 1: `RouteStop`'s `Erase` and `Key`, and their words [in flight: change 28538].
 - **Not yet:** 1: `ShownTest`: a tier row's many names are `FailingTest`s,
   widened to 4,096 bytes in the test-id jobs' wide text, and up to
   1,024 of them, so the wide text refuses to parse [in flight: change
