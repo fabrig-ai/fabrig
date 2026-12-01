@@ -85,7 +85,7 @@ pub(crate) fn step_tasks_with_charters(
 }
 
 pub(crate) fn step_people(core: &mut Core, env: &Env<Limits>, event: people::Event, out: &mut Queue<people::Request>) {
-    super::view::marks::touch_people_event(core, &env.limits, &event);
+    super::view::marks::touch_people_event(core, &event);
     people::step(&mut core.people, &env.with(env.limits.people), event, out);
 }
 

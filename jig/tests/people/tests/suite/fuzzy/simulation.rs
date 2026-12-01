@@ -87,12 +87,16 @@ fn selected_projections_and_stored_diagnostics_replay_by_seed() -> Result<(), Ca
             let entry = pending.swap_remove(index);
             assert!(selected.start_project(
                 &limits,
-                P::Waiting { source: p::NeedSource::Task(entry.task), entries: Box::new([entry]) }
+                P::Waiting { source: p::NeedSource::Task(entry.task), entries: Box::new([entry]), first_questions: 0 }
             ));
             p::step(
                 &mut ordinary,
                 &env,
-                p::Event::Waiting { source: p::NeedSource::Task(entry.task), entries: Box::new([entry]) },
+                p::Event::Waiting {
+                    first_questions: 0,
+                    source: p::NeedSource::Task(entry.task),
+                    entries: Box::new([entry]),
+                },
                 &mut ordinary_out,
             );
         }

@@ -2506,13 +2506,18 @@ fn documents_inbox_keeps_two_projects_groups_order_and_exact_cursor() {
     people::step(
         &mut core.people,
         &env,
-        people::Event::Waiting { source: people::NeedSource::Task(1), entries: Box::new([needs[0], needs[1]]) },
+        people::Event::Waiting {
+            first_questions: 0,
+            source: people::NeedSource::Task(1),
+            entries: Box::new([needs[0], needs[1]]),
+        },
         &mut out,
     );
     people::step(
         &mut core.people,
         &env,
         people::Event::Waiting {
+            first_questions: 0,
             source: people::NeedSource::Task(5),
             entries: Box::new([
                 needs[2],
@@ -3317,6 +3322,7 @@ fn ten_changed_decisions_coalesce_behind_one_inflight_delivery() {
             &mut core,
             &limits,
             CoreEvent::People(people::Event::Waiting {
+                first_questions: 0,
                 source: people::NeedSource::Task(1),
                 entries: Box::new([people::Entry {
                     task: 1,

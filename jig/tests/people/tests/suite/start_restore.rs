@@ -207,6 +207,7 @@ fn selected_census_projects_needs_results_and_chats_without_opening() {
             assert!(domain.start_project(
                 &limits,
                 P::Waiting {
+                    first_questions: 0,
                     source: p::NeedSource::Task(task),
                     entries: Box::new([p::Entry { task, project: PROJECT, whom, kind, at: Wall::EPOCH }])
                 }

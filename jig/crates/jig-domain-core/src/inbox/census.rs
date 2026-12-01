@@ -18,7 +18,7 @@ impl Core {
     fn project_live_inbox(&mut self, limits: &Limits) {
         for task in self.tasks.view_tasks() {
             let row = self.tasks.task(task.number).expect("live view names its owner");
-            let entries = self.waiting_entries(limits, row);
+            let (entries, first_questions) = self.waiting_projection(limits, row);
             if let Some(party) = self.conversation_requester(row) {
                 let input = people::RestoreProjection::ChatState {
                     party,
@@ -33,7 +33,11 @@ impl Core {
             }
             self.project(
                 limits,
-                people::RestoreProjection::Waiting { source: people::NeedSource::Task(task.number), entries },
+                people::RestoreProjection::Waiting {
+                    source: people::NeedSource::Task(task.number),
+                    entries,
+                    first_questions,
+                },
             );
         }
         let mut proposals = List::with_capacity(self.tasks.person_proposals().len());
@@ -45,6 +49,7 @@ impl Core {
             let input = people::RestoreProjection::Waiting {
                 source: people::NeedSource::Proposal { party: proposal.proposer, number: proposal.number },
                 entries: self.person_proposal_entries(proposal),
+                first_questions: 0,
             };
             self.project(limits, input);
         }
@@ -202,10 +207,14 @@ impl Core {
         self.question_activity.insert((line.task, line.position), line.clone()).expect("question fit checked");
 
         let owner = self.tasks.task(line.task).expect("named question owner");
-        let entries = self.waiting_entries(limits, owner);
+        let (entries, first_questions) = self.waiting_projection(limits, owner);
         self.project(
             limits,
-            people::RestoreProjection::Waiting { source: people::NeedSource::Task(line.task), entries },
+            people::RestoreProjection::Waiting {
+                source: people::NeedSource::Task(line.task),
+                entries,
+                first_questions,
+            },
         );
         self.start_failure().is_none()
     }

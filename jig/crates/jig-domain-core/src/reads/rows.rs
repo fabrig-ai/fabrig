@@ -1364,14 +1364,7 @@ fn inbox_row(
             // One waiting reference per row is selected by its related activity.
             let entries = core.waiting_entries(limits, owner);
             for entry in &entries {
-                let addressed = match entry.whom {
-                    jig_domain_people::Whom::Person(person) => person == party,
-                    jig_domain_people::Whom::Role { project, role } => match core.people.role(party, project) {
-                        Some(held) => held.number() == role,
-                        None => false,
-                    },
-                };
-                if !addressed {
+                if !core.people.shows_need(party, *entry) {
                     continue;
                 }
                 let object = match entry.kind {

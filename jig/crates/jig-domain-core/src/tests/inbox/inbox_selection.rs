@@ -79,7 +79,11 @@ fn waiting(core: &mut Core, limits: &Limits, task: u64, kinds: &[people::EntryKi
     people::step(
         &mut core.people,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
-        people::Event::Waiting { source: people::NeedSource::Task(task), entries: entries.into_boxed() },
+        people::Event::Waiting {
+            first_questions: 0,
+            source: people::NeedSource::Task(task),
+            entries: entries.into_boxed(),
+        },
         &mut out,
     );
 }

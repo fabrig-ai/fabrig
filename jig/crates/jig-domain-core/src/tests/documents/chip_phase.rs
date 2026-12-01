@@ -178,6 +178,7 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
         &mut core.people,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
         people::Event::Waiting {
+            first_questions: 0,
             source: people::NeedSource::Task(2),
             entries: Box::new([people::Entry {
                 task: 2,

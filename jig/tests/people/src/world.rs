@@ -428,7 +428,7 @@ impl World {
                 answer: None,
             });
         }
-        self.send(Event::Waiting { source: people::NeedSource::Task(task), entries });
+        self.send(Event::Waiting { first_questions: 0, source: people::NeedSource::Task(task), entries });
     }
 
     fn person_state(&self, task: u64) -> Option<PersonClaim> {

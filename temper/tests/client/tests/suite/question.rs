@@ -225,6 +225,42 @@ fn question_card_links_to_chat_whose_wait_is_for_you() {
 }
 
 #[test]
+fn a_passed_up_plan_counts_once_on_home_and_work() {
+    const PLAN: &[u8] = b"Plan: add CSV export to widget. May I proceed?";
+    const PARTY_WAIT: Duration = Duration::from_secs(4);
+    const WHY: &[u8] = b"Waits on you: one question.";
+    let mut world = f::world(f::SEED);
+    let chat = f::agreed_question_with_wait(world.front(), PLAN, PARTY_WAIT);
+    let question = Question::read(&mut world, chat);
+    let until = world.front().engine.env.now.saturating_add(PARTY_WAIT);
+    let outcome = world.run(Until::Time(until));
+    assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    let asker = world.front().engine.task(question.asker).expect("goal waiting for the plan's go-ahead");
+    let offer =
+        asker.questions.iter().find(|credit| credit.number == question.number).and_then(|credit| credit.offer.as_ref());
+    assert!(matches!(offer.map(|offer| offer.holder), Some(jig_domain_tasks::EscalationHolder::Role { .. })));
+
+    let home = f::project();
+    let Address::Home { project } = home else { panic!("the project's Home") };
+    let client = world.client(f::PARTY, home);
+    follow(
+        &mut world,
+        client,
+        vec![
+            see(Find::text(b"One thing needs you.")),
+            see(Find::text("Needs you · 1".as_bytes())),
+            see(Find::text(PLAN)),
+            see(Find::exactly_named(Role::Link, b"Needs you 1")),
+            see(Find::text(b"Where things stand")),
+            see(Find::text(WHY)),
+            Step::Go { address: Address::Work { project, filter: temper_client_domain::WorkFilter::All } },
+            see(Find::text(b"In flight")),
+            see(Find::text(WHY)),
+        ],
+    );
+}
+
+#[test]
 fn delegate_question_keeps_its_lines_and_its_speaker() {
     let (mut world, client, task, _question) = setup();
     follow(
