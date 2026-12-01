@@ -3352,8 +3352,13 @@ fn ways_path() -> (ways::Path, w::BranchPath) {
     let repository = Some(Box::from(b"acme/shop".as_slice()));
     let branch: Box<[u8]> = Box::from(b"main".as_slice());
     (
-        ways::Path { repository: repository.clone(), branch: branch.clone(), stops: stops.into_boxed() },
-        w::BranchPath { repository, branch, stops: wire_stops },
+        ways::Path {
+            repository: repository.clone(),
+            branch: branch.clone(),
+            stops: stops.into_boxed(),
+            gathered: None,
+        },
+        w::BranchPath { repository, branch, stops: wire_stops, gathered: None },
     )
 }
 
@@ -3881,6 +3886,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         worst_view <= u64::from(delivery_bytes),
         "ViewAnswer: {worst_view} encoded bytes; decision allowance: {delivery_bytes}"
     );
+    // The panel's stock and own paths aren't nested and have no gathering band.
     let card = worst_ways_card();
     let mut stops = List::uncapped();
     for _ in 0..ways::STOPS {
@@ -3902,6 +3908,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         repository: Some(skein_lib::bytes::concat(&[&owner, b"/", &name])),
         branch: repeated(b'b', limits.forge.name_bytes),
         stops: stops.into_boxed(),
+        gathered: None,
     };
     let project = 7;
     let kind7 = forge::settings::ProjectWays { drafts: true, goals: true, changes: true, way: u32::MAX };

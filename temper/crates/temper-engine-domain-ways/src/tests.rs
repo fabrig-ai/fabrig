@@ -344,7 +344,7 @@ fn same_compares_drawn_stops_and_ignores_cards() {
 }
 
 fn path(stops: &[Stop]) -> Path {
-    Path { repository: None, branch: b"main".as_slice().into(), stops: stops.into() }
+    Path { gathered: None, repository: None, branch: b"main".as_slice().into(), stops: stops.into() }
 }
 
 #[test]

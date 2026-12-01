@@ -418,6 +418,7 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
     })
     .collect();
     let path = w::BranchPath {
+        gathered: None,
         repository: Some(b"playground/widget".as_slice().into()),
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(stops),

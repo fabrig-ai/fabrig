@@ -21,6 +21,7 @@ use temper_protocol_temper_dir::{
 pub struct WayStart {
     pub(super) held: Box<[Branch]>,
     pub(super) base: Box<[Landing]>,
+    pub(super) gathered: Option<RecipeName>,
 }
 
 impl WayStart {
@@ -259,8 +260,9 @@ fn named<'a>(route: &'a [RouteRecipe<'_>], name: &[u8]) -> Option<&'a RouteRecip
 
 fn from_route(route: &[RouteRecipe<'_>], start: &[u8]) -> Option<WayStart> {
     let start = named(route, start)?;
-    let start = if start.gathering && start.kind.is_none() {
-        let goal = named(route, start.children.first()?)?;
+    let gathered = if start.gathering { Some(RecipeName::from(*start.children.first()?)) } else { None };
+    let start = if let (Some(recipe), None) = (&gathered, start.kind) {
+        let goal = named(route, recipe)?;
         if goal.kind != Some(BranchKind::Goal) {
             return None;
         }
@@ -301,7 +303,7 @@ fn from_route(route: &[RouteRecipe<'_>], start: &[u8]) -> Option<WayStart> {
     if base.is_empty() {
         return None;
     }
-    Some(WayStart { held, base: base.into_boxed() })
+    Some(WayStart { held, base: base.into_boxed(), gathered })
 }
 
 fn gathering(recipe: &Recipe) -> bool {

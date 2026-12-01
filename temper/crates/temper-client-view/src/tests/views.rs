@@ -50,6 +50,7 @@ fn path(repository: bool) -> w::BranchPath {
         (w::Actor::Bar, w::PathStep::Branch, b"main"),
     ];
     w::BranchPath {
+        gathered: None,
         repository: repository.then(|| b"acme/shop".as_slice().into()),
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(

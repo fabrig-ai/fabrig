@@ -1665,8 +1665,18 @@ pub fn stop_to_record(value: &temper_engine_domain::ways::Stop) -> Result<temper
     })
 }
 
+#[must_use]
+pub fn gathered_to_record(value: &temper_engine_domain::ways::Gathered) -> temper_client_protocol_wire::v1::Gathered {
+    let temper_engine_domain::ways::Gathered { first: field_000000, end: field_000001, recipe: field_000002 } = value;
+    temper_client_protocol_wire::v1::Gathered {
+        first: *field_000000,
+        end: *field_000001,
+        recipe: field_000002.clone()
+    }
+}
+
 pub fn branch_path_to_record(value: &temper_engine_domain::ways::Path) -> Result<temper_client_protocol_wire::v1::BranchPath, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::Path { repository: field_000000, branch: field_000001, stops: field_000002 } = value;
+    let temper_engine_domain::ways::Path { repository: field_000000, branch: field_000001, stops: field_000002, gathered: field_000003 } = value;
     Ok(temper_client_protocol_wire::v1::BranchPath {
         repository: match field_000000 {
             Some(item) => {
@@ -1685,6 +1695,13 @@ pub fn branch_path_to_record(value: &temper_engine_domain::ways::Path) -> Result
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        gathered: match field_000003 {
+            Some(item) => {
+                let converted = gathered_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }

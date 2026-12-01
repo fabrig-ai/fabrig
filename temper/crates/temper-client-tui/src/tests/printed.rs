@@ -26,6 +26,7 @@ pub(super) fn card() -> w::Card {
 }
 pub(super) fn path(stops: &[(w::Actor, w::PathStep, &[u8])]) -> w::BranchPath {
     w::BranchPath {
+        gathered: None,
         repository: None,
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(

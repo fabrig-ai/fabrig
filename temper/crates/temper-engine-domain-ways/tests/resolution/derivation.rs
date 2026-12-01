@@ -6,8 +6,8 @@ use temper_engine_domain_forge_vocabulary::{
     settings::{Held, LandingRule, RuleApproval, RuleGate},
 };
 use temper_engine_domain_ways::{
-    ASKED, Actor, FACTS, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Opens, Path, PathRules, Repository, Role, STOPS,
-    Start, Step, Stop, VALUE, WHO, WORDS, derive, stop_count, way_start,
+    ASKED, Actor, FACTS, Gathered, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Opens, Path, PathRules, Repository, Role,
+    STOPS, Start, Step, Stop, VALUE, WHO, WORDS, candidate_start, derive, stop_count, way_start,
 };
 
 #[path = "../../src/tests/invariants.rs"]
@@ -257,6 +257,54 @@ contract = "change"
         let way = read_way(b"report", text.as_bytes()).expect("nonlanding way reads");
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("nonlanding way resolves");
         assert_eq!(way_start(&work.recipes, &work.start, None, None), None);
+    }
+}
+
+fn offered_path(way: &Way, mut inputs: Inputs, bound: usize) -> Path {
+    let ways = read_ways_toml(format!("offer = ['{}']", str::from_utf8(&way.name).unwrap()).as_bytes()).unwrap();
+    let start = candidate_start(way, &ways, None, &[]).expect("the offered way lands");
+    inputs.start = Start::Way(Box::new(start));
+    let path = derive(&inputs);
+    invariants::bounds_at(&path, bound);
+    path
+}
+
+#[test]
+fn a_branchless_gathering_repeats_from_plan_to_the_final_bar() {
+    let room = Room::new();
+    let way = stock(b"milestone");
+    let path = offered_path(&way, floor(), STOPS);
+    let end = path.stops.len() - 1;
+    assert_eq!(path.stops[0].step, Step::Draft);
+    assert_eq!(path.stops[1].step, Step::Plan);
+    assert_eq!((path.stops[end].step.clone(), path.stops[end].words.as_ref()), (Step::Branch, b"main".as_slice()));
+    assert_eq!(path.gathered, Some(Gathered { first: 1, end: u32::try_from(end).unwrap(), recipe: name(b"goal") }));
+
+    let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("stock Milestone resolves");
+    assert_eq!(drawn(&work, floor()).gathered, path.gathered);
+}
+
+#[test]
+fn a_milestone_branch_repeats_through_the_goals_landing_into_it() {
+    let entry = temper_protocol_ways::gallery().iter().find(|entry| entry.name == b"one-landing-milestone").unwrap();
+    let way = read_way(entry.name, entry.files[0].text).expect("the gallery's way reads");
+    let path = offered_path(&way, floor(), NESTED_STOPS);
+    let end = path.stops.iter().position(|stop| stop.step == Step::CatchUp && !stop.needed).unwrap();
+    assert_eq!(path.stops[1].step, Step::Plan);
+    assert!(path.stops[1..end].iter().any(|stop| stop.step == Step::Branch && stop.words.as_ref() == b"goal branch"));
+    assert_eq!(
+        (path.stops[end - 1].step.clone(), path.stops[end - 1].over.as_ref()),
+        (Step::Merge, b"into milestone".as_slice())
+    );
+    assert_eq!(path.stops[end + 1].words.as_ref(), b"milestone branch");
+    assert_eq!(path.gathered, Some(Gathered { first: 1, end: u32::try_from(end).unwrap(), recipe: name(b"goal") }));
+}
+
+#[test]
+fn starts_that_are_not_gatherings_have_no_repeated_stops() {
+    assert_eq!(offered_path(&stock(b"hand-it-over"), floor(), STOPS).gathered, None);
+    for start in [Start::Chat, Start::Goal { charter: GOAL, design: false, close_out: false }] {
+        assert_eq!(derive(&Inputs { start, ..floor() }).gathered, None);
     }
 }
 

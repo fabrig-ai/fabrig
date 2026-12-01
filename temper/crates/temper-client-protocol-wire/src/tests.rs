@@ -90,6 +90,45 @@ fn checks_one_past_their_count_are_refused() {
 }
 
 #[test]
+fn a_gathered_branch_path_round_trips_32_stops_and_refuses_33() {
+    const STOPS: u32 = 32;
+    let limits = v1::CEILINGS;
+    let stop = v1::Stop {
+        actor: v1::Actor::Code,
+        step: v1::PathStep::Check,
+        words: Box::from(b"check".as_slice()),
+        needed: false,
+        over: Box::default(),
+        opens: v1::Opens::Nothing,
+        card: v1::Card { who: Box::default(), name: Box::default(), facts: List::with_capacity(0) },
+    };
+    let mut stops = List::with_capacity(STOPS + 1);
+    for _ in 0..STOPS {
+        stops.push(stop.clone()).expect("room for 32 stops");
+    }
+    let mut path = v1::BranchPath {
+        repository: None,
+        branch: Box::from(b"main".as_slice()),
+        stops,
+        gathered: Some(v1::Gathered { first: 1, end: STOPS - 1, recipe: Box::from(b"goal".as_slice()) }),
+    };
+    let bytes = path.encode(&limits).expect("32 stops fit");
+    assert_eq!(v1::BranchPath::decode(&limits, &mut Reader::new(&bytes)), Ok(path.clone()));
+
+    path.stops.push(stop).expect("room for the refused stop");
+    let bound = v1::paths::BRANCH_PATH_STOPS.problem(skein_codec::Reason::Bound);
+    assert_eq!(path.encode(&limits), Err(bound));
+
+    // A peer can send an overlong list count even though the encoder refuses it.
+    let mut writer = skein_lib::Writer::new(13);
+    writer.put(&[0]).expect("no repository");
+    writer.put(&4_u32.to_be_bytes()).expect("branch length");
+    writer.put(b"main").expect("branch");
+    writer.put(&(STOPS + 1).to_be_bytes()).expect("overlong count");
+    assert_eq!(v1::BranchPath::decode(&limits, &mut Reader::new(&writer.finish())), Err(bound));
+}
+
+#[test]
 fn each_outcome_round_trips_unchanged() {
     let limits = fixtures::limits();
     for (row, outcome) in fixtures::outcome_rows().into_iter().enumerate() {

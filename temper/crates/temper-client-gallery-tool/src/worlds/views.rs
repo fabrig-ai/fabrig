@@ -109,5 +109,10 @@ fn path(review: bool) -> w::BranchPath {
             })
             .expect("ten stops");
     }
-    w::BranchPath { repository: Some(b"robin/tally".as_slice().into()), branch: b"main".as_slice().into(), stops }
+    w::BranchPath {
+        gathered: None,
+        repository: Some(b"robin/tally".as_slice().into()),
+        branch: b"main".as_slice().into(),
+        stops,
+    }
 }

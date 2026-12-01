@@ -3,8 +3,7 @@ use crate::words::Word;
 use crate::{Refusal, Told, Tui, View, look};
 use skein_ui::{Role, Tree, phrases::Hole};
 
-// temper/crates/temper-client-protocol-wire/schema/client-wire-v1.schema, BranchPath: list 24 Stop.
-const WIRE_STOPS: u32 = 24;
+const WIRE_STOPS: u32 = temper_client_protocol_wire::v1::CEILINGS.branch_path_stops;
 
 pub(super) fn fits(tree: &Tree, limits: &skein_ui::Limits) {
     assert_eq!(skein_ui::outline::check(tree), None);

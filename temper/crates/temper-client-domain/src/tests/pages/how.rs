@@ -262,7 +262,7 @@ fn path() -> w::BranchPath {
             })
             .unwrap();
     }
-    w::BranchPath { repository: None, branch: b"main".as_slice().into(), stops }
+    w::BranchPath { gathered: None, repository: None, branch: b"main".as_slice().into(), stops }
 }
 
 #[test]
@@ -824,6 +824,7 @@ fn follows_boxes_follow_only_the_read_documents() {
     let pat = super::team::member(4, c::PartyKind::Person, b"Pat", c::HeldRole::Member);
     let login = super::team::member(4, c::PartyKind::Person, b"", c::HeldRole::Member);
     let main = w::BranchPath {
+        gathered: None,
         repository: None,
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(Box::new([

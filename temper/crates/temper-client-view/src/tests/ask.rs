@@ -377,7 +377,12 @@ fn path(index: usize) -> w::BranchPath {
             }
         })
         .collect();
-    w::BranchPath { repository: None, branch: b"main".as_slice().into(), stops: List::from_boxed(stops) }
+    w::BranchPath {
+        gathered: None,
+        repository: None,
+        branch: b"main".as_slice().into(),
+        stops: List::from_boxed(stops),
+    }
 }
 fn way_item(tree: &Tree, index: usize) -> &Node {
     styled(tree, look::WAY_MENU)

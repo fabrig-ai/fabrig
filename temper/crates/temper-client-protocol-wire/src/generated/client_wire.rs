@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x56, 0x8c, 0x6f, 0x6e, 0xc9, 0x10, 0x18, 0xc9, 0x98, 0xf6, 0xaf, 0xc6, 0x30, 0x49, 0xa1, 0xd4, 0x31, 0xf1, 0xbb,
-    0x33, 0x34, 0xd6, 0x37, 0x67, 0xdc, 0xba, 0xb9, 0xa6, 0x8c, 0x6a, 0x68, 0xf6,
+    0x39, 0x34, 0xa6, 0x87, 0x2d, 0x6d, 0x4e, 0x7d, 0xe0, 0xcc, 0x65, 0xea, 0xc5, 0x5c, 0x32, 0x49, 0x43, 0xc8, 0xd0,
+    0xf5, 0xe0, 0x74, 0xe5, 0xfc, 0x58, 0x4a, 0xc5, 0x0c, 0x23, 0xd0, 0x63, 0xee,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -195,6 +195,7 @@ pub struct Limits {
     pub card_facts: u32,
     pub stop_words: u32,
     pub stop_over: u32,
+    pub gathered_recipe: u32,
     pub branch_path_repository_some: u32,
     pub branch_path_branch: u32,
     pub branch_path_stops: u32,
@@ -633,9 +634,10 @@ pub const CEILINGS: Limits = Limits {
     card_facts: 4,
     stop_words: 64,
     stop_over: 16,
+    gathered_recipe: 32,
     branch_path_repository_some: 2_048,
     branch_path_branch: 1_024,
-    branch_path_stops: 24,
+    branch_path_stops: 32,
     charter_words_line: 120,
     project_words_headline: 120,
     project_words_lede: 480,
@@ -1071,6 +1073,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "card_facts",
     "stop_words",
     "stop_over",
+    "gathered_recipe",
     "branch_path_repository_some",
     "branch_path_branch",
     "branch_path_stops",
@@ -1513,6 +1516,7 @@ impl Limits {
             self.card_facts,
             self.stop_words,
             self.stop_over,
+            self.gathered_recipe,
             self.branch_path_repository_some,
             self.branch_path_branch,
             self.branch_path_stops,
@@ -1956,6 +1960,7 @@ impl Limits {
             card_facts: self.card_facts.min(most),
             stop_words: self.stop_words.min(most),
             stop_over: self.stop_over.min(most),
+            gathered_recipe: self.gathered_recipe.min(most),
             branch_path_repository_some: self.branch_path_repository_some.min(most),
             branch_path_branch: self.branch_path_branch.min(most),
             branch_path_stops: self.branch_path_stops.min(most),
@@ -2396,6 +2401,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CARD_FACTS,
     paths::STOP_WORDS,
     paths::STOP_OVER,
+    paths::GATHERED_RECIPE,
     paths::BRANCH_PATH_REPOSITORY,
     paths::BRANCH_PATH_BRANCH,
     paths::BRANCH_PATH_STOPS,
@@ -3459,9 +3465,14 @@ pub mod paths {
     pub const STOP_OPENS: Path = Path::new("Stop.opens");
     pub const STOP_CARD: Path = Path::new("Stop.card");
     pub const STOP_TAIL: Path = Path::new("Stop (tail)");
+    pub const GATHERED_FIRST: Path = Path::new("Gathered.first");
+    pub const GATHERED_END: Path = Path::new("Gathered.end");
+    pub const GATHERED_RECIPE: Path = Path::new("Gathered.recipe");
+    pub const GATHERED_TAIL: Path = Path::new("Gathered (tail)");
     pub const BRANCH_PATH_REPOSITORY: Path = Path::new("BranchPath.repository");
     pub const BRANCH_PATH_BRANCH: Path = Path::new("BranchPath.branch");
     pub const BRANCH_PATH_STOPS: Path = Path::new("BranchPath.stops");
+    pub const BRANCH_PATH_GATHERED: Path = Path::new("BranchPath.gathered");
     pub const BRANCH_PATH_TAIL: Path = Path::new("BranchPath (tail)");
     pub const CHARTER_WORDS_LINE: Path = Path::new("CharterWords.line");
     pub const CHARTER_WORDS_TAIL: Path = Path::new("CharterWords (tail)");
@@ -20288,12 +20299,71 @@ impl Record for Stop {
     }
 }
 
+// Type: Gathered.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Gathered {
+    pub first: u32,
+    pub end: u32,
+    pub recipe: Box<[u8]>,
+}
+
+// Record: Gathered.
+impl Gathered {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, gathered_recipe) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for Gathered {
+    type Limits = Limits;
+    const TAIL: Path = paths::GATHERED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Gathered")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Gathered")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.first, limits, out, paths::GATHERED_FIRST)?;
+        field::write(field::U32, &self.end, limits, out, paths::GATHERED_END)?;
+        field::write(field::Text { limit: limits.gathered_recipe.min(CEILINGS.gathered_recipe) }, &self.recipe, limits, out, paths::GATHERED_RECIPE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            first: field::read(field::U32, limits, reader, paths::GATHERED_FIRST)?,
+            end: field::read(field::U32, limits, reader, paths::GATHERED_END)?,
+            recipe: field::read(field::Text { limit: limits.gathered_recipe.min(CEILINGS.gathered_recipe) }, limits, reader, paths::GATHERED_RECIPE)?,
+        })
+    }
+}
+
 // Type: BranchPath.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct BranchPath {
     pub repository: Option<Box<[u8]>>,
     pub branch: Box<[u8]>,
     pub stops: List<Stop>,
+    pub gathered: Option<Gathered>,
 }
 
 // Record: BranchPath.
@@ -20304,11 +20374,13 @@ impl BranchPath {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, branch_path_branch) },
         skein_codec::bounds::Node::Named("Stop"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, branch_path_stops), item: 3, size: size_of::<Stop>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4] },
+        skein_codec::bounds::Node::Named("Gathered"),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 13;
+    pub const ENCODED_AT_ZERO: u64 = 26;
 }
 
 impl Record for BranchPath {
@@ -20336,6 +20408,7 @@ impl Record for BranchPath {
         field::write(field::Optional { item: field::Bytes { limit: limits.branch_path_repository_some.min(CEILINGS.branch_path_repository_some) } }, &self.repository, limits, out, paths::BRANCH_PATH_REPOSITORY)?;
         field::write(field::Bytes { limit: limits.branch_path_branch.min(CEILINGS.branch_path_branch) }, &self.branch, limits, out, paths::BRANCH_PATH_BRANCH)?;
         field::write(field::Sequence { limit: limits.branch_path_stops.min(CEILINGS.branch_path_stops), minimum: 24, item: field::Nested }, &self.stops, limits, out, paths::BRANCH_PATH_STOPS)?;
+        field::write(field::Optional { item: field::Nested }, &self.gathered, limits, out, paths::BRANCH_PATH_GATHERED)?;
         Ok(())
     }
 
@@ -20344,6 +20417,7 @@ impl Record for BranchPath {
             repository: field::read(field::Optional { item: field::Bytes { limit: limits.branch_path_repository_some.min(CEILINGS.branch_path_repository_some) } }, limits, reader, paths::BRANCH_PATH_REPOSITORY)?,
             branch: field::read(field::Bytes { limit: limits.branch_path_branch.min(CEILINGS.branch_path_branch) }, limits, reader, paths::BRANCH_PATH_BRANCH)?,
             stops: field::read(field::Sequence { limit: limits.branch_path_stops.min(CEILINGS.branch_path_stops), minimum: 24, item: field::Nested }, limits, reader, paths::BRANCH_PATH_STOPS)?,
+            gathered: field::read(field::Optional { item: field::Nested }, limits, reader, paths::BRANCH_PATH_GATHERED)?,
         })
     }
 }
@@ -20542,7 +20616,7 @@ impl StockWay {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 34;
+    pub const ENCODED_AT_ZERO: u64 = 47;
 }
 
 impl Record for StockWay {
@@ -20789,7 +20863,7 @@ impl WaysPanel {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 50;
+    pub const ENCODED_AT_ZERO: u64 = 63;
 }
 
 impl Record for WaysPanel {
@@ -20816,7 +20890,7 @@ impl Record for WaysPanel {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::WAYS_PANEL_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::WAYS_PANEL_PROJECT)?;
-        field::write(field::Sequence { limit: limits.ways_panel_ways.min(CEILINGS.ways_panel_ways), minimum: 30, item: field::Nested }, &self.ways, limits, out, paths::WAYS_PANEL_WAYS)?;
+        field::write(field::Sequence { limit: limits.ways_panel_ways.min(CEILINGS.ways_panel_ways), minimum: 31, item: field::Nested }, &self.ways, limits, out, paths::WAYS_PANEL_WAYS)?;
         field::write(field::Optional { item: field::U32 }, &self.current, limits, out, paths::WAYS_PANEL_CURRENT)?;
         field::write(field::Nested, &self.own, limits, out, paths::WAYS_PANEL_OWN)?;
         field::write(field::Optional { item: field::Nested }, &self.words, limits, out, paths::WAYS_PANEL_WORDS)?;
@@ -20830,7 +20904,7 @@ impl Record for WaysPanel {
         field::version(reader, VERSION, paths::WAYS_PANEL_VERSION)?;
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::WAYS_PANEL_PROJECT)?,
-            ways: field::read(field::Sequence { limit: limits.ways_panel_ways.min(CEILINGS.ways_panel_ways), minimum: 30, item: field::Nested }, limits, reader, paths::WAYS_PANEL_WAYS)?,
+            ways: field::read(field::Sequence { limit: limits.ways_panel_ways.min(CEILINGS.ways_panel_ways), minimum: 31, item: field::Nested }, limits, reader, paths::WAYS_PANEL_WAYS)?,
             current: field::read(field::Optional { item: field::U32 }, limits, reader, paths::WAYS_PANEL_CURRENT)?,
             own: field::read(field::Nested, limits, reader, paths::WAYS_PANEL_OWN)?,
             words: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAYS_PANEL_WORDS)?,
@@ -20915,7 +20989,7 @@ impl WayView {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 22;
+    pub const ENCODED_AT_ZERO: u64 = 35;
 }
 
 impl Record for WayView {
@@ -20973,7 +21047,7 @@ impl ProposalView {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 26;
+    pub const ENCODED_AT_ZERO: u64 = 52;
 }
 
 impl Record for ProposalView {
@@ -21250,7 +21324,7 @@ impl View {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 27;
+    pub const ENCODED_AT_ZERO: u64 = 53;
 }
 
 impl Record for View {
@@ -21315,7 +21389,7 @@ impl ViewAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 29;
+    pub const ENCODED_AT_ZERO: u64 = 55;
 }
 
 impl Record for ViewAnswer {
@@ -42702,6 +42776,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "GateKind", nodes: GateKind::SHAPE },
     skein_codec::bounds::Declaration { name: "GateProof", nodes: GateProof::SHAPE },
     skein_codec::bounds::Declaration { name: "GateReason", nodes: GateReason::SHAPE },
+    skein_codec::bounds::Declaration { name: "Gathered", nodes: Gathered::SHAPE },
     skein_codec::bounds::Declaration { name: "GitHubApp", nodes: GitHubApp::SHAPE },
     skein_codec::bounds::Declaration { name: "GitHubManifest", nodes: GitHubManifest::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalFrom", nodes: GoalFrom::SHAPE },
@@ -43269,6 +43344,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.card_facts,
     CEILINGS.stop_words,
     CEILINGS.stop_over,
+    CEILINGS.gathered_recipe,
     CEILINGS.branch_path_repository_some,
     CEILINGS.branch_path_branch,
     CEILINGS.branch_path_stops,

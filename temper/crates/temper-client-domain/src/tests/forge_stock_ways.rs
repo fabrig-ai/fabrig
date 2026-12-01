@@ -128,7 +128,12 @@ fn document(f: &mut Fixture, newest: u32, configured: bool) {
     );
 }
 fn path(branch: &[u8]) -> w::BranchPath {
-    w::BranchPath { repository: Some(b"owner/repo".as_slice().into()), branch: branch.into(), stops: stops() }
+    w::BranchPath {
+        gathered: None,
+        repository: Some(b"owner/repo".as_slice().into()),
+        branch: branch.into(),
+        stops: stops(),
+    }
 }
 fn stops() -> List<w::Stop> {
     let mut stops = List::with_capacity(STOPS);
@@ -805,6 +810,7 @@ fn later_documents_keep_the_tab_key_and_only_the_same_stops_card() {
             Refresh::OtherPath => {
                 let mut way = next.ways.get(0).unwrap().clone();
                 way.path = w::BranchPath {
+                    gathered: None,
                     repository: None,
                     branch: b"elsewhere".as_slice().into(),
                     stops: List::with_capacity(0),

@@ -600,6 +600,7 @@ fn stop(step: w::PathStep) -> w::Stop {
 
 fn branch(stops: Vec<w::Stop>) -> w::BranchPath {
     w::BranchPath {
+        gathered: None,
         repository: Some(b"work/hello".as_slice().into()),
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(stops.into_boxed_slice()),

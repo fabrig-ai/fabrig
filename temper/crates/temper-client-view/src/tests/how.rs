@@ -285,7 +285,12 @@ fn path(draft: bool) -> w::BranchPath {
             }
         })
         .collect();
-    w::BranchPath { repository: None, branch: b"main".as_slice().into(), stops: List::from_boxed(stops) }
+    w::BranchPath {
+        gathered: None,
+        repository: None,
+        branch: b"main".as_slice().into(),
+        stops: List::from_boxed(stops),
+    }
 }
 fn view(root: &d::Domain, browser: bool) -> crate::View {
     let words = if browser { f::browser_words() } else { f::words() };

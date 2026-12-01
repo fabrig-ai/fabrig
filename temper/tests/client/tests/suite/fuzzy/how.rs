@@ -153,7 +153,7 @@ fn path(rng: &mut Rng, limits: &w::Limits) -> w::BranchPath {
             })
             .expect("one stop per draw");
     }
-    w::BranchPath { repository: None, branch: b"main".as_slice().into(), stops }
+    w::BranchPath { gathered: None, repository: None, branch: b"main".as_slice().into(), stops }
 }
 
 fn check_drawing(path: &w::BranchPath, bounds: &skein_ui::Limits, seed: u64, step: u32) {

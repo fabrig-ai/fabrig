@@ -91,16 +91,25 @@ pub struct Stop {
     pub over: Box<[u8]>,
 }
 
+/// The half-open range of stops each gathered piece runs, and its recipe name.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Gathered {
+    pub first: u32,
+    pub end: u32,
+    pub recipe: Box<[u8]>,
+}
+
 /// `repository` is `OWNER/NAME`, none for a project with no repository.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Path {
     pub repository: Option<Box<[u8]>>,
     pub branch: Box<[u8]>,
     pub stops: Box<[Stop]>,
+    pub gathered: Option<Gathered>,
 }
 
 pub const STOPS: usize = 24; // a nonnested path's most stops, including stock ways shown by clients
-pub const NESTED_STOPS: usize = 32; // an engine-only path with a branch into its parent's
+pub const NESTED_STOPS: usize = 32; // a path with a branch into its parent's
 pub const FACTS: usize = 4; // a card's most facts
 pub const OVER: usize = 16;
 pub const WORDS: usize = 64; // a stop's words' most bytes
@@ -222,7 +231,8 @@ pub fn derive(inputs: &Inputs) -> Path {
         }
         None => None,
     };
-    Path { repository, branch: inputs.branch.clone(), stops: derive::stops(inputs, true).stops }
+    let drawn = derive::stops(inputs, true);
+    Path { repository, branch: inputs.branch.clone(), stops: drawn.stops, gathered: drawn.gathered }
 }
 
 /// Count every stop the path would draw, including stops past the drawing bound.
