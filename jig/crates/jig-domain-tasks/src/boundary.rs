@@ -575,7 +575,10 @@ pub enum Accepted {
 /// Root-issued semantic task/finance inputs after authorization and transport fencing;
 /// notifications have no reply destination and may be ignored if stale. (domain/tasks/README.md, section 4 and domain/tasks/lifecycle.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
-#[expect(clippy::large_enum_variant, reason = "proposed operations stay inline and are priced by size_of")]
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(clippy::large_enum_variant, reason = "proposed operations stay inline and are priced by size_of")
+)]
 pub enum Event {
     /// Record a live task's kept words. Root checks that the caller is its run
     /// (jig/docs/design/domain/tasks/messages.md, 2).
