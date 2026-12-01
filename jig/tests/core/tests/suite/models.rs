@@ -454,8 +454,10 @@ fn a_number_no_setting_has_is_a_hole() {
     let (mut world, signed) = setup(2);
     let value = added(&world, 64);
     apply(&mut world, signed, set(value));
-    assert_eq!(domain_test::core_mut(&mut world.domain).settings.models.len(), 64);
-    assert!(domain_test::core_mut(&mut world.domain).settings.models[2..63].iter().all(core::Model::is_hole));
+    assert_eq!(domain_test::core_mut(&mut world.domain).settings.configured().models.len(), 64);
+    assert!(
+        domain_test::core_mut(&mut world.domain).settings.configured().models[2..63].iter().all(core::Model::is_hole)
+    );
     host(&mut world);
     let me = frame(&mut world, signed);
     assert_eq!(
@@ -609,5 +611,5 @@ fn a_starts_restore_asks_once_with_a_persons_model() {
         }
     }
     assert_eq!(told, 1);
-    assert_eq!(test_access::core(&restored.engine).settings.models[63], value.model);
+    assert_eq!(test_access::core(&restored.engine).settings.configured().models[63], value.model);
 }

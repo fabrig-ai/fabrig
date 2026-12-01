@@ -289,7 +289,7 @@ fn a_compound_widening_uses_the_projected_funder_and_rebased_budget() {
 #[test]
 fn a_run_widening_takes_back_a_delegate_then_resizes_its_own_reservation() {
     let (mut core, limits) = family(true, false);
-    core.proofs.insert(PARENT, RunProof::claimed(PARENT, 7, 7, None, fleet::HostKind::Worker)).expect("proof");
+    core.runs.seed_proof(PARENT, RunProof::claimed(PARENT, 7, 7, None, fleet::HostKind::Worker));
     for (completion, spend, budget) in [(1, 150, 120), (2, 140, 140)] {
         let mut change = fixtures::unchanged(b"widen delegate");
         change.authority = Some(minimal_authority(spend));

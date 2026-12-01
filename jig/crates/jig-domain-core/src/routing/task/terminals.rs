@@ -15,7 +15,7 @@ use skein_lib::{Env, List, Queue, ReplyTo};
 
 pub(crate) fn lifted(core: &mut Core, env: &Env<Limits>, reply_to: ReplyTo, released: u32, out: &mut Queue<Output>) {
     let token = reply_to.into_token();
-    let Some(Flight::PersonTask { request, route: PersonTaskRoute::Lift(hold) }) = core.land_task(token) else {
+    let Some(Flight::PersonTask { request, route: PersonTaskRoute::Lift(hold) }) = core.flights.land_task(token) else {
         return;
     };
     append_people(
@@ -40,7 +40,7 @@ pub(crate) fn relay(core: &mut Core, env: &Env<Limits>, task: u64, out: &mut Que
 }
 
 pub(crate) fn resolve_uncertain(core: &mut Core, entry: u64, again: bool, out: &mut Queue<Output>) {
-    for connector in &core.connector_recipients.effects {
+    for connector in core.config.effect_recipients() {
         out.push(Output::Port(Request::Ask(
             contract::Connector(*connector),
             contract::Ask::Effects(contract::effects::Ask::Resolve { entry, again }),
@@ -77,7 +77,7 @@ pub(crate) fn sent(
 
 pub(crate) fn deferred(core: &mut Core, reply_to: ReplyTo, question: u64, out: &mut Queue<Output>) {
     if let Some(Flight::Call { request, route: crate::RoutedCall::Message(key), .. }) =
-        core.land_task(reply_to.into_token())
+        core.flights.land_task(reply_to.into_token())
     {
         call_decision(
             core,
@@ -192,8 +192,8 @@ pub(crate) fn acknowledged(
     out: &mut Queue<Output>,
 ) {
     let token = reply_to.into_token();
-    let _flight = core.land_task(token);
-    if let Some(proof) = core.proofs.get_mut(&task) {
+    let _flight = core.flights.land_task(token);
+    if let Some(proof) = core.runs.proof_mut(task) {
         if proof.attempt == attempt {
             proof.holding_offers = Box::new([]);
         }
@@ -209,7 +209,7 @@ pub(crate) fn acknowledged(
     }
     out.push(Output::Host(HostWork::TaskTerminalAcknowledged { task, attempt }));
     let lost = core.tasks.lost_writes(task, attempt);
-    for &connector in core.connector_recipients.resources.as_ref() {
+    for &connector in core.config.resource_recipients() {
         let mut resources = List::with_capacity(u32::try_from(lost.len()).expect("bounded lost names"));
         for name in &lost {
             if name.connector == connector {

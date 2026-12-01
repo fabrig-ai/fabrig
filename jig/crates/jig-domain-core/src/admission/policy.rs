@@ -196,15 +196,12 @@ impl Core {
             | people::PolicyChange::Requirements { .. }
             | people::PolicyChange::Permissions { .. } => {}
         }
-        let mut permissions = match self.permission_roles.get(&project) {
-            Some(mappings) => mappings.clone(),
-            None => Box::new([]),
-        };
+        let mut permissions = Box::from(self.projects.permissions(project).unwrap_or_default());
         if let people::PolicyChange::Templates { overrides } = &change {
             if overrides.len() > skein_lib::length::usize_of(limits.templates) {
                 return Err(people::Refusal::Limit { which: people::LimitKind::Policy });
             }
-            let offered = self.current.offered_templates();
+            let offered = self.settings.current().offered_templates();
             for (index, entry) in overrides.iter().enumerate() {
                 if !offered.contains(&entry.template) {
                     return Err(people::Refusal::Unknown);
@@ -216,10 +213,7 @@ impl Core {
                 }
             }
         }
-        let mut templates = match self.template_overrides.get(&project) {
-            Some(entries) => entries.clone(),
-            None => Box::new([]),
-        };
+        let mut templates = Box::from(self.projects.overrides(project).unwrap_or_default());
         if apply(
             &mut policy,
             &mut permissions,
@@ -232,7 +226,7 @@ impl Core {
         {
             return Err(people::Refusal::Unknown);
         }
-        if !crate::settings::templates::valid(&self.current, &self.settings, &templates) {
+        if !crate::settings::templates::valid(self.settings.current(), self.settings.configured(), &templates) {
             return Err(people::Refusal::Authority { proposable: None, lacking: people::Lack::Shape });
         }
         let (snapshot, resize) = self.check_policy_replacement(
@@ -255,8 +249,8 @@ impl Core {
         Some(crate::ConfiguredPolicy {
             name: None,
             policy: self.authority.policy(project)?.clone(),
-            permissions: self.permission_roles.get(&project).cloned().unwrap_or_default(),
-            templates: self.template_overrides.get(&project).cloned().unwrap_or_default(),
+            permissions: self.projects.permissions(project).unwrap_or_default().into(),
+            templates: self.projects.overrides(project).unwrap_or_default().into(),
         })
     }
 
@@ -303,8 +297,7 @@ impl Core {
         crate::routing::step::step_authority(self, authority::Event::Policy { project, policy }, &mut facts);
         match facts.pop().expect("policy update terminal") {
             authority::PolicyFact::Changed { .. } => {
-                assert!(self.permission_roles.insert(project, permissions).is_ok(), "admitted permission policy");
-                assert!(self.template_overrides.insert(project, templates).is_ok(), "admitted template policy");
+                self.projects.replace_policy(project, permissions, templates);
             }
             authority::PolicyFact::Refused { .. } => unreachable!("policy checked before resize"),
             authority::PolicyFact::Added { .. } | authority::PolicyFact::Dropped { .. } => {
@@ -368,10 +361,7 @@ impl Core {
         crate::routing::step::step_authority(self, authority::Event::Restore { project, policy }, &mut facts);
         match facts.pop().expect("policy restore terminal") {
             authority::PolicyFact::Added { .. } => {
-                self.projects.push(project).expect("preflighted project room");
-                self.permission_roles.insert(project, permissions).expect("preflighted permission room");
-                self.template_overrides.insert(project, templates).expect("preflighted template room");
-                self.names.insert(project, name).expect("preflighted name room");
+                self.projects.add(project, name, permissions, templates);
                 true
             }
             authority::PolicyFact::Refused { .. } => {
@@ -392,12 +382,7 @@ impl Core {
             "duplicate {:?}",
             crate::Key::People(people::Key::Policy(project))
         );
-        for (held, limit) in [
-            (self.projects.len(), self.projects.capacity()),
-            (self.names.len(), self.names.capacity()),
-            (self.permission_roles.len(), self.permission_roles.capacity()),
-            (self.template_overrides.len(), self.template_overrides.capacity()),
-        ] {
+        for (held, limit) in self.projects.policy_room() {
             if !self.start_room(
                 crate::start::LiveSet::Projects,
                 crate::Key::People(people::Key::Policy(project)),

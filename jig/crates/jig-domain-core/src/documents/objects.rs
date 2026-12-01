@@ -395,7 +395,7 @@ fn proposal_for(
         offers.push(funding(core, source, needed)).expect("one widening source");
     }
     let projects = match u32::try_from(number) {
-        Ok(number) => match core.settings_proposals.get(&(proposer, number)) {
+        Ok(number) => match core.settings.proposals().get(&(proposer, number)) {
             Some(proposal) => proposal.projects(),
             None => List::with_capacity(0),
         },
@@ -475,14 +475,14 @@ pub(super) fn question(
         && party_question(ticket.holder)
         && ticket.asker == number
     {
-        let fact = core.question_activity.get(&(number, ticket.line)).ok_or(Missing::Ended)?;
+        let fact = core.inbox.question(number, ticket.line).ok_or(Missing::Ended)?;
         return question_from_fact(core, limits, party, number, message, decision, fact);
     }
     for line in &row.question_lines {
         if line.message != message || line.answer.is_some() {
             continue;
         }
-        let fact = core.question_activity.get(&(number, line.line)).ok_or(Missing::Ended)?;
+        let fact = core.inbox.question(number, line.line).ok_or(Missing::Ended)?;
         return question_from_fact(core, limits, party, number, message, decision, fact);
     }
     Err(Missing::Ended)

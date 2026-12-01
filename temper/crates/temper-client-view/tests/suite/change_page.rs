@@ -235,6 +235,7 @@ mod tests {
             ci_required: true,
             ci: w::Ci::Unknown,
             approvals: List::with_capacity(0),
+            signed: List::with_capacity(0),
             unmapped_reviews: List::with_capacity(0),
             gates: List::with_capacity(0),
             repairs: used(0, 3),

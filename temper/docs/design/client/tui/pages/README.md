@@ -142,7 +142,9 @@ chat, the running line above them.
     bare letter is a key. Ctrl+C closes the
     TUI from anywhere (`../README.md`, 4). Ctrl-a and Ctrl-e are Home and
     End in it, and Ctrl-p and Ctrl-n Up and Down wherever those move, as
-    in Emacs (skein's `ui/screen.md`, 6.2, *Emacs's keys*).
+    in Emacs (skein's `ui/screen.md`, 6.2, *Emacs's keys*). Ctrl-t, on a
+    chat or a talk, shows every call whole, or hides them again
+    (`chat.md`, section 1, *Every call shown*).
   - *← at its start* (the user's word of 2026-11-27, as Claude Code
     and Codex go back): Left with the caret at the box's start, so on
     an empty box any Left, goes back, the box's words kept (*Its words
@@ -263,7 +265,9 @@ chat, the running line above them.
     message resumes it" on a chat the person paused (`tui-hint`); on a
     chat whose draft can show, the pane's parts (`design-session.md`, section 1,
     *The quiet line*); on a talk with the person's talk open, its length
-    and cost (`talk.md`, section 1); while
+    and cost (`talk.md`, section 1); on a chat or a talk while every call
+    is shown, "every call shown" and "Ctrl-t hides them" (`tui-hint`;
+    `chat.md`, section 1, *Every call shown*); while
     something needs the person, "1 needs you", "3 need you", or "3+
     need you" where the read is cut (`tui-signal`): on the launchpad
     across the person's projects, as its Needs you and its walk are
@@ -280,7 +284,8 @@ chat, the running line above them.
 - **A narrow terminal:** the header's lines are cut at their ends
   (section 3); then, where the quiet line's two halves, two spaces between them and its
   padding are wider than the window's columns, it leaves out "/needs"
-  and its " · ", on a chat the pane's goal part and then its Ctrl-o
+  and its " · ", on a chat or a talk "every call shown" and "Ctrl-t
+  hides them" together, on a chat the pane's goal part and then its Ctrl-o
   words, each with its " · " (`design-session.md`, section 1), then the closed line
   and its " · ", and skein cuts what
   still does not fit from the left half's end, so the link's state, at
@@ -602,7 +607,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   started "← at the start goes back"; on the launchpad with a project
   "↑ reaches the list"; "PgUp and PgDn read back"; on a chat "Esc stops
   the agent or closes a list", elsewhere "Esc closes a list"; on a chat
-  whose pane can show "Ctrl-o cycles the draft pane"; and "Ctrl+C closes
+  whose pane can show "Ctrl-o cycles the draft pane"; on a chat and a
+  talk "Ctrl-t shows or hides every call"; and "Ctrl+C closes
   temper". The
   root keeps the note (`terminal::Note::Help`); its words are the TUI's.
 - **`/theme`,** the user's request of 2026-11-09, since a flip on the

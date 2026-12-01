@@ -458,12 +458,9 @@ const ERASURE_READ_SLOTS: u32 = 2; // The initial page and its retry before recl
 
 fn make_retained_watch(core: &mut Core, limits: &Limits) -> Queue<Output> {
     // Start from the admitted watch so this exercises construction, not the Busy refusal at open.
-    let subject = core
-        .view_names
-        .insert(WatchedSubject { subject: Subject::Task { task: RETAINED_TASK }, watchers: 1 })
-        .expect("one watched subject");
+    let subject = core.watches.bind_subject(Subject::Task { task: RETAINED_TASK }).expect("one watched subject");
     let window = window();
-    let watcher = core.fly(Flight::Watch {
+    let watcher = core.flights.fly(Flight::Watch {
         watcher: WATCHER,
         binding: WatchBinding {
             party: OWNER,

@@ -1169,10 +1169,13 @@ impl Joint {
         Self::with_question_text_bound(seed, limits, None, false)
     }
     pub(crate) fn with_question_text_bound(seed: u64, limits: &client::Limits, text: Option<u32>, agree: bool) -> Self {
-        Self::with_question_bounds(seed, limits, text, agree, None)
+        Self::with_question_bounds(seed, limits, text, agree, None, None)
     }
     pub(crate) fn with_question_composer(seed: u64, limits: &client::Limits) -> Self {
-        Self::with_question_bounds(seed, limits, None, false, Some(8192))
+        Self::with_question_bounds(seed, limits, None, false, Some(8192), None)
+    }
+    pub(crate) fn with_agreed_question_wait(seed: u64, limits: &client::Limits, party_wait: Duration) -> Self {
+        Self::with_question_bounds(seed, limits, None, true, None, Some(party_wait))
     }
     fn with_question_bounds(
         seed: u64,
@@ -1180,6 +1183,7 @@ impl Joint {
         text: Option<u32>,
         agree: bool,
         words: Option<u32>,
+        party_wait: Option<Duration>,
     ) -> Self {
         use jig_domain_authority as authority;
         let depth = if agree { 3 } else { 2 };
@@ -1206,6 +1210,9 @@ impl Joint {
             config.core.seed_projects[0].policy.policy = domain.policy(1).expect("configured seed policy").clone();
             config.core.defaults.rules = domain.rules().clone();
             let mut engine_limits = engine_limits();
+            if let Some(party_wait) = party_wait {
+                engine_limits.waits.party = party_wait;
+            }
             if let Some(words) = words {
                 engine_limits.people.words = words;
                 engine_limits.tasks.message_bytes = words;

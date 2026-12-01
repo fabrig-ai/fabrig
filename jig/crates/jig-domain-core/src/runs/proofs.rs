@@ -27,7 +27,7 @@ impl Core {
     }
 
     pub(crate) fn tell_restored_proofs(&self, out: &mut Queue<Output>) {
-        for (&task, proof) in &self.proofs {
+        for (&task, proof) in self.runs.claims() {
             let row = self.tasks.task(task).expect("linked proof has a live task");
             out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::ProofRestored {
                 task,
@@ -44,10 +44,7 @@ impl Core {
     /// Whether a live task still holds this exact fenced attempt.
     #[must_use]
     pub fn current_proof(&self, task: u64, attempt: u64) -> bool {
-        match self.proofs.get(&task) {
-            Some(proof) => proof.attempt == attempt,
-            None => false,
-        }
+        self.runs.current_proof(task, attempt)
     }
 
     /// Retain the canonical terminal of an unpriced attempt before the task
@@ -57,7 +54,7 @@ impl Core {
         if self.committed_terminal(run.raw(), attempt.raw()).is_some() {
             return;
         }
-        let proof = self.proofs.get_mut(&run.raw()).expect("current fleet terminal has pre-reserved proof");
+        let proof = self.runs.proof_mut(run.raw()).expect("current fleet terminal has pre-reserved proof");
         assert!(proof.attempt == attempt.raw(), "fleet terminal belongs to current proof");
         let cumulative = match proof.turn {
             Some(turn) => turn.cumulative,
@@ -70,7 +67,7 @@ impl Core {
         if self.tasks.task(task)?.last_answer != Some(attempt) {
             return None;
         }
-        let proof = self.proofs.get(&task)?;
+        let proof = self.runs.proof(task)?;
         if proof.attempt != attempt {
             return None;
         }
@@ -84,15 +81,20 @@ impl Core {
         {
             assert!(self.start_loading(), "proofs load before Link");
             let key = Key::Core(CoreKey::RunProof(proof.task));
-            assert!(!self.proofs.contains_key(&proof.task), "duplicate {key:?}");
-            if !self.start_room(start::LiveSet::RunProofs, key.clone(), self.proofs.len(), self.proofs.capacity()) {
+            assert!(self.runs.proof(proof.task).is_none(), "duplicate {key:?}");
+            if !self.start_room(
+                start::LiveSet::RunProofs,
+                key.clone(),
+                self.runs.claims().len(),
+                self.runs.claims().capacity(),
+            ) {
                 return false;
             }
             let mut bytes = len_u64(proof.outstanding.len());
-            let mut limit = u64::from(self.run_inbox);
+            let mut limit = u64::from(self.config.run_inbox());
             if bytes <= limit {
                 bytes = len_u64(proof.holding_offers.len());
-                limit = u64::from(self.wait_limits.tasks.inbox_messages);
+                limit = u64::from(self.config.wait_limits().tasks.inbox_messages);
             }
             if bytes <= limit {
                 bytes = len_u64(proof.accounts.len());
@@ -118,6 +120,6 @@ impl Core {
                 return false;
             }
         }
-        self.proofs.insert(proof.task, proof).is_ok()
+        self.runs.load_proof(proof)
     }
 }

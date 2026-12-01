@@ -296,7 +296,9 @@ the tree's nodes and the frame's cells.
     is laid as any menu. A token's `active_name` replaces only the active
     name's token paint as `screen.md`, section 3 specifies;
   - *a code block:* its lines are indented four spaces and cut rather
-    than wrapped (5.1).
+    than wrapped (5.1);
+  - *a table:* its rows' cells in columns the rows share, ruled, as 5.5
+    lays them, in place of the text shell's cells joined by ` | `.
 - **A spread region** lays each child's first line on one row, the first
   child from the row's start and the others from its end, two spaces
   between them, each child's paint its own; what does not fit is cut from
@@ -358,6 +360,77 @@ the tree's nodes and the frame's cells.
   wraps its value as lines (5.1).
 - **The cursor** is shown at the caret while a field or a text area has
   the focus, and hidden otherwise.
+
+### 5.5 Tables
+
+A table's rows share its columns, each as wide as its widest cell, so
+that a table reads as one: a person reading a terminal's text sees its
+columns line up, as a browser shows them. The text shell keeps its
+cells joined by ` | ` (text.md, section 5); this layout is the
+full-screen shell's alone.
+
+- **Its columns:** the n-th cell of each row, a column header, a row
+  header or a data cell alike, stands in the n-th column. The table has
+  as many columns as its row with the most cells, and a row with fewer
+  leaves the rest of its columns blank.
+- **A cell's width:** the columns its text takes laid on one line, as
+  its row lays it: its runs, a code run with its backticks (5.3), a
+  column header's sort; and after a row's last cell, within that cell,
+  the row's own states and its position (text.md, section 5), so that
+  they count in that column. A newline in a cell's text starts a new
+  line of the cell (5.1), and the cell is as wide as its widest line.
+- **As wide as its widest cell:** each column takes the width of its
+  widest cell, and the table the sum of its columns' widths and three
+  columns between each two. Its room is its region's inner width less
+  its indentation, as an aligned line's is (5.3). A table that fits its
+  room is laid at those widths, and none is widened.
+- **Narrowed a column at a time:** while the table is wider than its
+  room, its widest column gives one column, the first of them in the
+  row's order where several are widest, until the table fits, or until
+  no column is wider than two cells, so that a wide glyph always fits
+  its column. A table still wider than its room is cut at the room's
+  end, line by line, as a code block's line is (5.1).
+- **Wrapped in its column:** each cell is laid at its column's width
+  and wrapped there as a line is at its room (5.1): at its last space
+  within the column, else at its width, its later lines from the
+  column's start. A row takes as many lines as its tallest cell, each
+  cell from the row's first line down, and each cell's lines are padded
+  with spaces to its column's width.
+- **Its rules:** ` │ ` between each two columns, on every line of a row;
+  and under every row the table lays but its last, the head's among
+  them, a rule: `─` across each column's width, and `─┼─` where ` │ `
+  stands between two columns. There is no rule above the first row or
+  below the last, no glyph at the table's sides and no box around it.
+  Both are faint: ` │ ` takes its row's paint and a rule the table's,
+  with dim laid over it (`Paint::over`, section 3).
+- **The head bold:** a column header's text, its sort with it, is laid
+  with bold over its own paint. A row header is laid as a data cell is.
+- **Where it stands:** every line of a table, its rows' and its rules',
+  starts at the table's indentation, as any block's lines do, so that
+  under an item's mark a table stands two columns in, as the item's
+  other blocks do (5.3, *A mark*). A row that lays no line, an
+  all-empty header row (text.md, section 5), takes no rule. A child of
+  the table that is no row is laid where it stands, as any node is. The
+  table's description is laid before its rows, and a row's and its
+  cells' descriptions after the row's lines and before the rule under
+  it, as the text shell orders them (text.md, section 5).
+- **Bounded:** the columns' widths, at most one for each of the table's
+  cells, are the renderer's working storage, within its bound by the
+  tree's nodes (section 5).
+
+Illustrative, a table two columns in, its room 58 columns: its title's
+column, 48 columns at its widest cell, gives 8, and its cells wrap in
+it.
+
+```
+  Goal  │ Title                                    │ State
+  ──────┼──────────────────────────────────────────┼────────
+  19176 │ jig's core children become private to    │ Running
+        │ the engine                               │
+  ──────┼──────────────────────────────────────────┼────────
+  19177 │ The core's continuations become one      │ Waiting
+        │ typed reply                              │
+```
 
 ## 6. Keys
 
@@ -599,6 +672,12 @@ completions to it, as the text shell's terminal (text.md, section 3).
     glyph down on each of the body's rows, its content cut at them, and
     the top and bottom regions across the frame's width; the same body
     with no side region in the tree;
+  - a table (5.5) whose columns take their widest cells' widths; the
+    same table narrowed a column at a time at a smaller room, its cells
+    wrapped in their columns; its rules faint and its head bold in the
+    print's paints; a row with fewer cells than its head and one with
+    more; and a table at a room too narrow for its columns, each at two
+    cells and its lines cut at the room's end;
   - `Theme::valid`'s refusals.
 - **The keys:** the decoder's table, each sequence whole and split at
   every byte; the key reader's table, each key on each kind of focus,
@@ -634,8 +713,6 @@ completions to it, as the text shell's terminal (text.md, section 3).
 
 ## 10. Later
 
-- **Aligned table columns:** rows now join their cells with ` | ` and
-  wrap as any line (5.3); column widths shared across rows are later.
 - **Grapheme clusters:** a combining mark joined to the cell before it,
   and an emoji sequence as one glyph, in place of marks not drawn.
 - **A log's edge near** (README.md, section 6): the renderer measures which

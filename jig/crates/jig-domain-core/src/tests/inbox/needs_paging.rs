@@ -9,7 +9,8 @@ fn fixture() -> (Core, Limits) {
     limits.people.inbox_entries = 2;
     limits.documents.rows = 3;
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();
@@ -28,12 +29,9 @@ fn fixture() -> (Core, Limits) {
         people::step(&mut core.people, &env, people::Event::Restore { record }, &mut out);
     }
     finish_people(&mut core.people, &env);
-    core.projects = List::with_capacity(2);
-    core.projects.push(1).unwrap();
-    core.projects.push(2).unwrap();
-    core.names = Map::with_capacity(2);
-    core.names.insert(1, Box::from("First project")).unwrap();
-    core.names.insert(2, Box::from("Second project")).unwrap();
+    core.projects.reset_fixture_tables([Some(2), Some(2), None, None]);
+    core.projects.seed_fixture_project(1, "First project");
+    core.projects.seed_fixture_project(2, "Second project");
     let policy = core.authority.policy(1).expect("first policy").clone();
     limits.authority.projects = 2;
     core.authority = jig_domain_authority::Domain::new(core.authority.rules().clone(), limits.authority).unwrap();
@@ -94,7 +92,11 @@ fn projected(core: &mut Core, limits: &Limits, task: u64, project: u32, needs: &
     people::step(
         &mut core.people,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
-        people::Event::Waiting { source: people::NeedSource::Task(task), entries: entries.into_boxed() },
+        people::Event::Waiting {
+            first_questions: 0,
+            source: people::NeedSource::Task(task),
+            entries: entries.into_boxed(),
+        },
         &mut Queue::uncapped(),
     );
 }

@@ -14,6 +14,7 @@ doctest = false
 aho-corasick.workspace = true
 memchr.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 skein-codec.workspace = true
 syn.workspace = true
 toml.workspace = true

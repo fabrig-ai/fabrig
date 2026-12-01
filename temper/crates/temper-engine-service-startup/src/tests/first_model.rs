@@ -922,7 +922,7 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
     let mut world = stock_box_with_sol(OneAccount::None, false);
     let stock = Setting::Model(9);
     let own = Setting::Model(64);
-    assert!(test_access::core(world.driver.root.test_engine()).current.value(stock).is_none());
+    assert!(test_access::core(world.driver.root.test_engine()).settings.current().value(stock).is_none());
     let mut model = world.config.core.defaults.models.iter().find(|model| model.number == 9).unwrap().clone();
     assert_eq!(model.model.name.as_ref(), b"gpt-6.2-sol");
     model.number = 64;
@@ -940,7 +940,7 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
     world.driver.reopen(world.config);
     world.driver.settle();
     assert!(world.driver.root.ready(), "{:?}", world.driver.root.start_stop());
-    let current = &test_access::core(world.driver.root.test_engine()).current;
+    let current = test_access::core(world.driver.root.test_engine()).settings.current();
     assert_eq!(current.value(own), Some(&value));
     assert_eq!(current.value(stock), None);
 }

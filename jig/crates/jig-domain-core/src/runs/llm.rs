@@ -135,9 +135,9 @@ impl Core {
         // Activation falls back to the sole model whatever its account state.
         // A document still needs the account probe to tell if it has an offer.
         if fallback && choice.subagents.is_empty() {
-            let name = &self.settings.models.get(usize::from(choice.main.model))?.name;
+            let name = &self.settings.configured().models.get(usize::from(choice.main.model))?.name;
             let _model = charter_model(policy, name)?;
-            default_effort(&self.settings, policy, &mut choice.main);
+            default_effort(self.settings.configured(), policy, &mut choice.main);
             return Some(choice);
         }
         let coverage = self.account_coverage(payer, Some(row.project));
@@ -156,7 +156,7 @@ impl Core {
         let mut usable = None;
         let mut serving = None;
         for candidate in &candidates {
-            let name = &self.settings.models.get(usize::from(candidate.model))?.name;
+            let name = &self.settings.configured().models.get(usize::from(candidate.model))?.name;
             let model = charter_model(policy, name)?;
             let Some(provider) = self.provider(model) else { continue };
             if kept_provider == Some(provider) {
@@ -172,7 +172,7 @@ impl Core {
                 let accounts = self.accounts.candidates(
                     super::coverage::payer(payer),
                     provider,
-                    self.settings.model_ways(model),
+                    self.settings.configured().model_ways(model),
                     None,
                     None,
                     coverage.as_slice(),
@@ -190,7 +190,7 @@ impl Core {
             return None;
         }
         choice.main = selected.unwrap_or(choice.main);
-        Some(defaults(&self.settings, policy, choice, candidates.as_slice()))
+        Some(defaults(self.settings.configured(), policy, choice, candidates.as_slice()))
     }
 
     /// A template's observation of the first offered charter candidate (domain/engine/views.md, 1).
@@ -211,7 +211,7 @@ impl Core {
                 if offered.model == candidate.model {
                     choice.main = *candidate;
                     choice.account = None;
-                    return Some(defaults(&self.settings, policy, choice, candidates.as_slice()));
+                    return Some(defaults(self.settings.configured(), policy, choice, candidates.as_slice()));
                 }
             }
         }
@@ -224,7 +224,7 @@ impl Core {
     pub(crate) fn chosen_policy(&self, task: u64) -> RunPolicy {
         let policy = &self.charter_of(task).policy;
         let chosen = match self.next_llm(self.tasks.task(task).expect("live agent task")) {
-            Some(choice) => chosen(&self.settings, policy, &choice),
+            Some(choice) => chosen(self.settings.configured(), policy, &choice),
             None => None,
         };
         match chosen {

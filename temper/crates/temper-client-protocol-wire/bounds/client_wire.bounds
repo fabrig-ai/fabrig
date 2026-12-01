@@ -50,7 +50,7 @@ BranchPath: ceilings encoded=32557 decoded=37248; at_most(3) encoded=289 decoded
 Card: ceilings encoded=1100 decoded=1184; at_most(3) encoded=60 decoded=120
 CatchingUp: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 ChangeFrom: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
-ChangePanel: ceilings encoded=84399229 decoded=84696576; at_most(3) encoded=1029 decoded=1023
+ChangePanel: ceilings encoded=84401705 decoded=84699136; at_most(3) encoded=1201 decoded=1224
 ChangePart: ceilings encoded=529 decoded=512; at_most(3) encoded=27 decoded=3
 ChangeSubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ChangeWait: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

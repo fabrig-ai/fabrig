@@ -541,9 +541,9 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
     };
     let pending = core::CallPart::Sent { message: 7, deferred: false, passed: None };
     let core = test_access::core_mut(&mut domain.engine);
-    core.call_parts.insert(rendered, core::CallPart::Unavailable).unwrap();
-    core.call_parts.insert(unrendered, pending.clone()).unwrap();
-    core.call_settled.insert(rendered, call.clone()).unwrap();
+    core.calls.seed_decision(rendered, core::CallPart::Unavailable);
+    core.calls.seed_decision(unrendered, pending.clone());
+    core.calls.seed_settled(rendered, call.clone());
     assignment.answered = core.settled_calls(task, assignment.attempt);
     let mut claim = agent_claim(assignment, Box::new([]), Box::new([(unrendered, pending)]));
     let core::ClaimedRun::Agent { settled_parts, .. } = &mut claim.run else { panic!("agent claim") };
@@ -778,7 +778,7 @@ pub(crate) fn place_core_run_proof(
         turn: None,
         terminal: None,
     };
-    test_access::core_mut(&mut domain.engine).proofs.insert(task, proof).unwrap();
+    test_access::core_mut(&mut domain.engine).runs.seed_proof(task, proof);
 }
 
 /// A fixture that writes directly to the tasks child bypasses the connector port.

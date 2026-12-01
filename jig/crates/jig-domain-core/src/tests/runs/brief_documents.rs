@@ -23,8 +23,8 @@ fn documents(prefix: &[u8]) -> Box<[crate::Document]> {
 
 fn fixture(sections: u32) -> (Core, Limits) {
     let (mut core, limits) = tree_with_sections(&[SERVING], brief::Limits { sections, ..limits().brief });
-    core.current.test_charter_mut(1).documents = documents(b"old");
-    core.settling = true; // Inspect completed briefs without advancing to claim.
+    core.settings.current_mut().test_charter_mut(1).documents = documents(b"old");
+    core.lifecycle.set_settling_for_test(true); // Inspect completed briefs without advancing to claim.
     (core, limits)
 }
 
@@ -120,7 +120,7 @@ fn documents_plan_optional_connector_sections_after_the_cores_sections() {
             contract::Up::Parts(parts::Up::Sized { task: 2, section, size: 1 }),
         );
     }
-    let Some(Sections::Complete { order, .. }) = core.brief_sections.get(&2) else { panic!("completed brief") };
+    let Some(Sections::Complete { order, .. }) = core.preparation.sections().get(&2) else { panic!("completed brief") };
     let [
         brief::GatherPlaced::Core { kind: brief::Core::Task, .. },
         brief::GatherPlaced::Core { kind: brief::Core::NotesIndex, .. },
@@ -166,7 +166,9 @@ fn documents_without_section_room_are_absent_from_both_plan_carriers() {
             }
         }
         assert!(dropped, "the unadvertised document's section is dropped");
-        let Some(Sections::Complete { order, .. }) = core.brief_sections.get(&2) else { panic!("completed brief") };
+        let Some(Sections::Complete { order, .. }) = core.preparation.sections().get(&2) else {
+            panic!("completed brief")
+        };
         assert_eq!(order.len(), 2, "the omitted document is absent from the brief");
     }
 }
@@ -175,7 +177,7 @@ fn documents_without_section_room_are_absent_from_both_plan_carriers() {
 fn a_charter_without_documents_keeps_the_cores_plan() {
     for absent in [true, false] {
         let (mut core, limits) = fixture(4);
-        let charter = core.current.test_charter_mut(1);
+        let charter = core.settings.current_mut().test_charter_mut(1);
         if absent {
             charter.documents = Box::new([]);
         } else {
@@ -195,7 +197,9 @@ fn a_charter_without_documents_keeps_the_cores_plan() {
                 sections: Box::new([]),
             }),
         );
-        let Some(Sections::Complete { order, .. }) = core.brief_sections.get(&2) else { panic!("completed brief") };
+        let Some(Sections::Complete { order, .. }) = core.preparation.sections().get(&2) else {
+            panic!("completed brief")
+        };
         let [
             brief::GatherPlaced::Core { kind: brief::Core::Task, .. },
             brief::GatherPlaced::Core { kind: brief::Core::NotesIndex, .. },
@@ -238,7 +242,7 @@ fn documents_of_a_conversation_move_to_the_newest_at_its_next_run() {
 #[test]
 fn a_plan_carries_the_workspace_policy_and_the_run_wide_write_refusal() {
     let (mut core, limits) = fixture(4);
-    let charter = core.current.test_charter_mut(1);
+    let charter = core.settings.current_mut().test_charter_mut(1);
     charter.policy.tools = tasks::Tools(5);
     charter.policy.inspect = true;
     charter.policy.modify = false;

@@ -72,7 +72,7 @@ pub(super) fn observe(
     };
     if closing {
         let mut connectors = List::with_capacity(limits.documents.lines);
-        for ((task, connector), ()) in &core.closing_connectors {
+        for ((task, connector), ()) in core.effects.closing_connectors() {
             if *task == row.number {
                 if connectors.room() == 0 {
                     return Err(Missing::TooLarge);

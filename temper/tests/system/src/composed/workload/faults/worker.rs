@@ -202,6 +202,12 @@ impl World {
             })
             .map(|change| change.name.clone());
         if let Some(name) = name {
+            // The cell parks before doing any work. That attempt cannot also
+            // deliver and park, and its continuation is not a new producer.
+            // Leave the plan due for another eligible start on the same goal.
+            if f.cell.as_ref().is_some_and(|cell| cell.takes_producer(assignment, &name)) {
+                return;
+            }
             let continuing = super::super::scripts::continuing(self, assignment.task);
             let f = self.workload_faults.as_mut().expect("faults");
             if continuing {

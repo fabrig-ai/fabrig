@@ -13,12 +13,19 @@ const PERIOD: tasks::Funder = tasks::Funder::Period { project: POOL_PROJECT, per
 const PERIOD_BUDGET: u64 = 10_000;
 
 pub(super) fn fixture(ceiling: u64, allotment: u64, run_cap: u64) -> (Core, Env<Limits>) {
-    let (mut core, env) = super::fixture(vec![
-        account(ACCOUNT, accounts::Holder::Party(ALICE)),
-        source(ACCOUNT, SOURCE, 0, accounts::Kind::SignIn),
-        account(OTHER_ACCOUNT, accounts::Holder::Party(BOB)),
-        source(OTHER_ACCOUNT, 31, 0, accounts::Kind::SignIn),
-    ]);
+    pool_fixture(ceiling, allotment, run_cap, &[])
+}
+
+fn pool_fixture(ceiling: u64, allotment: u64, run_cap: u64, connectors: &[u16]) -> (Core, Env<Limits>) {
+    let (mut core, env) = documents::accounts_document::fixture_with_connectors(
+        vec![
+            account(ACCOUNT, accounts::Holder::Party(ALICE)),
+            source(ACCOUNT, SOURCE, 0, accounts::Kind::SignIn),
+            account(OTHER_ACCOUNT, accounts::Holder::Party(BOB)),
+            source(OTHER_ACCOUNT, 31, 0, accounts::Kind::SignIn),
+        ],
+        connectors,
+    );
     roster(&mut core, &env, POOL_PROJECT, &[ALICE, BOB]);
     let mut rules = core.authority.rules().clone();
     rules.ceiling.budget.spend = PERIOD_BUDGET;
@@ -176,14 +183,14 @@ fn a_pool_seed_requires_an_open_project_policy_and_a_current_role() {
     open_period(&mut core, &env, PERIOD_BUDGET);
     carve_pool(&mut core, &env, SERVICE, 7000);
     let before = core.counters.deployment;
-    core.start.consumed = false;
+    core.lifecycle.script_mut().reset_consumed();
     assert!(core.pool_seed(POOL_PROJECT, SERVICE).is_none());
-    assert!(core.start.consumed, "even a refused seed is an operational input");
+    assert!(core.lifecycle.script().consumed(), "even a refused seed is an operational input");
     assert_eq!(core.counters.deployment, before);
-    core.projects.clear();
+    core.projects.clear_fixture_numbers();
     assert!(core.pool_seed(POOL_PROJECT, ALICE).is_none());
     assert_eq!(core.counters.deployment, before);
-    core.projects.push(POOL_PROJECT).unwrap();
+    core.projects.add_fixture_number(POOL_PROJECT).unwrap();
     core.authority = authority::Domain::new(core.authority.rules().clone(), env.limits.authority).unwrap();
     assert!(core.pool_seed(POOL_PROJECT, ALICE).is_none());
     assert_eq!(core.counters.deployment, before);
@@ -199,8 +206,7 @@ fn a_pool_seed_requires_an_open_project_policy_and_a_current_role() {
 
 #[test]
 fn a_pool_the_period_cannot_carve_refuses_the_repair_make() {
-    let (mut core, env) = fixture(6000, 7000, 2000);
-    core.connectors = Box::new([1]);
+    let (mut core, env) = pool_fixture(6000, 7000, 2000, &[1]);
     open_period(&mut core, &env, PERIOD_BUDGET);
     carve_pool(&mut core, &env, BOB, 7000);
     let period_before = *core.tasks.funding(PERIOD).unwrap();

@@ -12,7 +12,7 @@ fn first_start() -> (Core, Limits) {
     configured.defaults.policies.insert(1, configured.seed_projects[0].policy.clone()).unwrap();
     let mut core = new_core(configured, &limits).unwrap();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    s::check(&core.current, &core.settings, &core.connectors, &limits).unwrap();
+    s::check(core.settings.current(), core.settings.configured(), core.config.connectors(), &limits).unwrap();
     core.people.start_restore(env.wall);
     core.authority.start_restore();
     crate::start::first::start_seed(&mut core, &env, &mut Queue::uncapped());
@@ -44,16 +44,16 @@ fn first_start() -> (Core, Limits) {
 }
 
 fn raised_settings(core: &Core) -> s::Change {
-    let mut rules = core.current.rules().clone();
+    let mut rules = core.settings.current().rules().clone();
     rules.ceiling.budget.spend = 207_552;
     rules.period_spend = 449_696;
-    let mut policy = core.current.policy(1).unwrap().clone();
+    let mut policy = core.settings.current().policy(1).unwrap().clone();
     policy.policy.ceiling.budget.spend = 207_552;
     policy.policy.period_spend = 449_696;
     policy.policy.roles[0].authority.budget.spend = 207_552;
     policy.policy.roles[0].period_spend = 415_104;
     s::Change {
-        against: core.current.newest(),
+        against: core.settings.current().newest(),
         running: s::Running::Stays,
         items: Box::new([
             s::Item { setting: s::Setting::Rules, edit: s::Edit::Set(s::Value::Rules(Box::new(rules))) },
@@ -113,9 +113,9 @@ fn first_start_project_needs_funding_after_settings_are_raised() {
             models: Box::new([]),
         }
     });
-    assert_eq!(core.current.newest(), 2);
+    assert_eq!(core.settings.current().newest(), 2);
     core.reclaim();
-    assert_eq!(core.current.policy(1).unwrap().policy.period_spend, 449_696);
+    assert_eq!(core.settings.current().policy(1).unwrap().policy.period_spend, 449_696);
     assert_eq!(core.authority.rules().period_spend, 449_696);
     assert_eq!(core.tasks.funding(period).unwrap().numbers.budget, 1000);
     assert_eq!(core.tasks.funding(pool).unwrap().numbers.budget, 500);

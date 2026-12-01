@@ -70,7 +70,6 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         documents_item_destination_some: bounds.name_bytes,
         job_spec_command: v1::CEILINGS.job_spec_command,
         job_spec_request: v1::CEILINGS.job_spec_request,
-        job_spec_fallback: v1::CEILINGS.job_spec_fallback,
         guide_repository: v1::CEILINGS.guide_repository,
         guide_commit: v1::CEILINGS.guide_commit,
         guide_path: v1::CEILINGS.guide_path,

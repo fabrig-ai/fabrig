@@ -8,6 +8,7 @@ pub use temper_engine_domain_forge_vocabulary::views::*;
 #[expect(hidden_glob_reexports, reason = "the top keeps its private namesake module")]
 mod changes;
 mod search;
+pub(crate) use changes::signed;
 pub use changes::{ChangesLanded, ChangesQueue, ChangesQueued, ChangesView, TrainLanding};
 #[expect(hidden_glob_reexports, reason = "the top keeps its private namesake module")]
 mod follows;

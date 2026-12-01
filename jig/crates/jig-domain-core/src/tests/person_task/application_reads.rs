@@ -27,7 +27,7 @@ fn application_facts_distinguish_person_and_deployment_reads() {
     person_account(&mut core, &env, 2, 2, accounts::Kind::Key, None);
     host_accounts(&mut core, &env, &[1, 2]);
     let task = make_person(&mut core, &env);
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let mut engine = Engine::from_core(core);
     let Facts::PersonAccount(AccountChoice::NotTheirs) =
         held_facts(&mut engine, &env, Read::PersonAccount { party: OTHER, account: 2, charter: 1 })

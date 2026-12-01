@@ -94,7 +94,7 @@ pub fn proof(world: &World) -> &core::RunProof {
     proof
 }
 pub fn endpoint(world: &mut World, task: u64, endpoint: Option<u32>) {
-    let mut proof = world.domain.core().proofs.get(&task).expect("saved run proof").clone();
+    let mut proof = world.domain.core().runs.proof(task).expect("saved run proof").clone();
     proof.endpoint = endpoint;
     world.seed(Box::new([root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof)))]));
 }
@@ -148,7 +148,7 @@ fn a_window_resumes_only_on_its_claimed_endpoint() {
         let task = f::proof(&world).task;
         f::endpoint(&mut world, task, Some(endpoint));
         f::restart(&mut world);
-        let previous = world.domain.core().proofs.get(&task).expect("restored proof").clone();
+        let previous = world.domain.core().runs.proof(task).expect("restored proof").clone();
         assert!(!previous.window.expect("saved open window").closed);
         let tries = f::tries(&world);
         let refusals = jig_core_world::fixtures::live_row(&world, task).refusals;

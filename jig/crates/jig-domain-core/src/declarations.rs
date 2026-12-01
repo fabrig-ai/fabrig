@@ -1,25 +1,8 @@
 //! Construction-time connector kinds (jig/docs/design/domain/engine/vocabulary.md, 2.1).
-use crate::Core;
 use alloc::boxed::Box;
-use jig_domain_contract::{Connector, Declaration, StartProblem, effects::EffectKind};
+use jig_domain_contract::{Connector, Declaration, StartProblem};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Set, Time, Wall};
-
-impl Core {
-    pub(crate) fn effect_kind(&self, connector: u16, kind: u16) -> Option<&EffectKind> {
-        for declaration in &self.declarations {
-            if declaration.connector == Connector(connector) {
-                for effect in &declaration.effects {
-                    if effect.kind == kind {
-                        return Some(effect);
-                    }
-                }
-                return None;
-            }
-        }
-        None
-    }
-}
 
 /// Broadcast recipients derived once from configuration and declarations.
 #[derive(Hash, Debug)]

@@ -136,6 +136,7 @@ impl Domain {
             ci_required: repository.ci && self.change_requires(row, repository, self.touched_at(row)).ci,
             gates: panel_gates(row, head),
             approvals: self.panel_approvals(row),
+            signed: panel_signed(row, head),
             unmapped_reviews: self.panel_unmapped(row),
             repairs: PanelUsed { used: row.change.repairs, limit: limits.change_policy.repairs },
             resolutions: PanelUsed { used: row.change.resolutions, limit: limits.change_policy.resolutions },
@@ -205,6 +206,18 @@ impl Domain {
         }
     }
 }
+fn panel_signed(row: &ChangeRow, head: Option<[u8; 32]>) -> Box<[crate::ChangesSigned]> {
+    if !row.signed.is_empty() {
+        return crate::views::signed(&row.signed);
+    }
+    if let Some(owner) = &row.owner_signed
+        && head == Some(owner.head)
+    {
+        return crate::views::signed(core::slice::from_ref(owner));
+    }
+    Box::new([])
+}
+
 fn panel_questions(row: &ChangeRow, limits: &Limits) -> PanelQuestions {
     let mut open = List::with_capacity(8);
     for question in &row.questions.open {

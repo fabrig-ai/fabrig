@@ -15,7 +15,11 @@ fn a_requesters_question_arrival_is_a_held_output() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        CoreEvent::People(people::Event::Waiting { source: people::NeedSource::Task(7), entries: Box::new([first]) }),
+        CoreEvent::People(people::Event::Waiting {
+            first_questions: 0,
+            source: people::NeedSource::Task(7),
+            entries: Box::new([first]),
+        }),
     );
     assert_arrival(&out, 1);
     let second = people::Entry { kind: people::EntryKind::Question { message: 12 }, ..first };
@@ -23,6 +27,7 @@ fn a_requesters_question_arrival_is_a_held_output() {
         &mut core,
         &limits,
         CoreEvent::People(people::Event::Waiting {
+            first_questions: 0,
             source: people::NeedSource::Task(7),
             entries: Box::new([first, second]),
         }),
@@ -32,6 +37,7 @@ fn a_requesters_question_arrival_is_a_held_output() {
         &mut core,
         &limits,
         CoreEvent::People(people::Event::Waiting {
+            first_questions: 0,
             source: people::NeedSource::Task(7),
             entries: Box::new([first, second]),
         }),

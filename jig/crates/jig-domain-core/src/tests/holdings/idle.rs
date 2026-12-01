@@ -53,7 +53,7 @@ fn set(
 
 fn pair(initial: Option<resources::IdleBound>) -> (Core, Limits, resources::Name) {
     let (mut core, limits) = tree_core_with_write_hold();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let resource = resources::Name { connector: CONNECTOR.0, path: Box::new([b"held".as_slice().into()]) };
     send_task(
         &mut core,
@@ -314,7 +314,7 @@ fn restart(core: &Core, limits: &Limits, row: Box<tasks::TaskRecord>) -> Core {
     send_task(&mut restored, limits, tasks::Event::Check);
     assert!(restored.tasks.checked(), "{:?}", restored.tasks.restore_failure());
     send_task(&mut restored, limits, tasks::Event::Restored);
-    restored.opened = true;
+    restored.lifecycle.set_opened_for_test(true);
     crate::runs::waits::alarm::restore(&mut restored);
     restored
 }

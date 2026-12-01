@@ -35,7 +35,7 @@ use crate::engine::{Peer, Request, hosts::HostWork};
 use crate::routing::{fire, resume_fleet, step};
 use crate::{
     Settings,
-    admission::{amendments, compound, person_task},
+    admission::{amendments, compound, deletion, person_task},
     documents::{Document, PartKey, *},
     effects::{connector, projections},
     routing::Work,
@@ -54,7 +54,7 @@ use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{Duration, Env, ReplyTo, Time, Token, Wall};
+use skein_lib::{Duration, Env, List, Map, ReplyTo, Time, Token, Wall};
 
 fn empty_declarations(config: &Config) -> Box<[Declaration]> {
     let mut declarations = List::with_capacity(u32::try_from(config.connectors.len()).unwrap());
@@ -122,9 +122,10 @@ fn claimed_call_room() -> (Core, Limits) {
     row.attempt = ROOM_CALL.attempt;
     row.phase = tasks::Phase::Active(tasks::Active::Running { attempt: ROOM_CALL.attempt });
     fixtures::restore(&mut core, &limits, Box::new([row]));
-    core.proofs
-        .insert(ROOM_CALL.task, RunProof::claimed(ROOM_CALL.task, ROOM_CALL.attempt, 1, None, fleet::HostKind::Worker))
-        .expect("current call proof");
+    core.runs.seed_proof(
+        ROOM_CALL.task,
+        RunProof::claimed(ROOM_CALL.task, ROOM_CALL.attempt, 1, None, fleet::HostKind::Worker),
+    );
     (core, limits)
 }
 
@@ -155,8 +156,8 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
     assert!(!core.reserve_connector_call(ROOM_CALL));
     assert!(core.call_room(ROOM_NEXT));
     assert!(core.reserve_connector_call(ROOM_NEXT));
-    assert_eq!(core.pending_calls.len(), 1);
-    assert_eq!(core.call_parts.len(), 1);
+    assert_eq!(core.calls.pending_count(), 1);
+    assert_eq!(core.calls.decision_count(), 1);
     assert!(!core.call_room(ROOM_NEXT));
     assert!(!core.call_room(ROOM_FRESH));
     assert!(core.call_room(ROOM_CALL));
@@ -178,8 +179,8 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
     let Peer::Hosting(Assemble::Answer { to, key, part, .. }) = held else { panic!("retained call answer") };
     assert_eq!((*key, part), (ROOM_CALL, &CallPart::Controlled));
     assert_eq!(*to, ReplyTo::new(ROOM_REPLY));
-    assert_eq!(core.pending_calls.len(), 1);
-    assert_eq!(core.call_parts.len(), 1);
+    assert_eq!(core.calls.pending_count(), 1);
+    assert_eq!(core.calls.decision_count(), 1);
 }
 
 #[test]
@@ -189,7 +190,7 @@ fn a_decision_keeps_its_place_until_the_turn_retires_it() {
     assert!(core.decide_named_call(ROOM_NEXT, CallPart::Controlled));
     assert!(core.reserve_connector_call(ROOM_CALL));
     assert!(core.decide_named_call(ROOM_CALL, CallPart::Introduced));
-    assert!(!core.pending_calls.contains_key(&ROOM_CALL));
+    assert!(!core.calls.call_pending(ROOM_CALL));
     assert_retained(&core, ROOM_CALL, CallPart::Introduced);
     assert!(!core.reserve_connector_call(ROOM_FRESH), "moving a place doesn't free it");
 
@@ -226,7 +227,7 @@ fn a_decision_keeps_its_place_until_the_turn_retires_it() {
 fn a_busy_effect_description_gives_back_only_its_own_place() {
     let (mut core, limits) = claimed_call_room();
     assert!(core.decide_named_call(ROOM_CALL, CallPart::Controlled));
-    let owner = core.effect_owner();
+    let owner = core.flights.effect_owner();
     let out = watch_outputs(
         &mut core,
         &limits,
@@ -270,7 +271,7 @@ fn a_stale_named_decision_returns_the_place_without_retaining_an_answer() {
     assert!(core.decide_named_call(ROOM_CALL, CallPart::Controlled));
     assert!(core.reserve_connector_call(ROOM_NEXT));
     assert!(!core.call_room(ROOM_FRESH));
-    core.proofs.get_mut(&ROOM_NEXT.task).expect("fenced old proof").attempt = 2;
+    core.runs.proof_mut(ROOM_NEXT.task).expect("fenced old proof").attempt = 2;
 
     for _ in 0_u8..2 {
         assert!(!core.decide_named_call(ROOM_NEXT, CallPart::Introduced));
@@ -857,10 +858,9 @@ pub(crate) fn restore_key_account(core: &mut Core, limits: &Limits, number: u32,
 fn clear_projects(core: &mut Core, limits: &Limits) {
     core.authority = authority::Domain::new(core.authority.rules().clone(), limits.authority).expect("restore rules");
     core.authority.start_restore();
-    core.projects.clear();
-    core.names = Map::with_capacity(limits.authority.projects);
-    core.permission_roles = Map::with_capacity(limits.authority.projects);
-    core.template_overrides = Map::with_capacity(limits.authority.projects);
+    core.projects.clear_fixture_numbers();
+    let bound = Some(limits.authority.projects);
+    core.projects.reset_fixture_tables([None, bound, bound, bound]);
 }
 
 fn seeded_core(config: Config, limits: &Limits) -> Result<Core, StartProblem> {
@@ -877,8 +877,7 @@ fn seeded_core_with_declarations(
     let mut core = Core::new(config, connectors, limits)?;
     fixtures::restore_needs(&mut core.fleet, limits, needs);
     core.people.start_restore(Wall::EPOCH);
-    let projects = core::mem::replace(&mut core.seed_projects, Box::new([]));
-    for project in projects {
+    for project in core.config.seed_projects().iter().cloned() {
         let mut out = Queue::uncapped();
         authority::step(
             &mut core.authority,
@@ -886,10 +885,7 @@ fn seeded_core_with_declarations(
             &mut out,
         );
         assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: project.number }));
-        core.projects.push(project.number).expect("fixture projects");
-        core.names.insert(project.number, project.name).expect("fixture names");
-        core.permission_roles.insert(project.number, project.policy.permissions).expect("fixture roles");
-        core.template_overrides.insert(project.number, project.policy.templates).expect("fixture templates");
+        core.projects.add(project.number, project.name, project.policy.permissions, project.policy.templates);
     }
     Ok(core)
 }
@@ -903,7 +899,7 @@ pub(crate) fn core_with_limits(limits: &Limits) -> Core {
     core_with_config(config(41), limits)
 }
 
-fn core_with_config(config: Config, limits: &Limits) -> Core {
+pub(crate) fn core_with_config(config: Config, limits: &Limits) -> Core {
     let declarations = empty_declarations(&config);
     core_with_declarations(config, limits, &declarations)
 }
@@ -1120,37 +1116,35 @@ fn documents_refuse_a_party_without_a_project_role() {
 fn documents_run_has_only_the_live_proofs_committed_progress() {
     let (mut core, limits) = core();
     make_task(&mut core, &limits, 1);
-    core.proofs
-        .insert(
-            1,
-            RunProof {
-                kept_part: 0,
-                worker: None,
-                accounts: Box::new([]),
-                placement: None,
-                account_failure: None,
-                account_terminal: false,
-                task: 1,
-                attempt: 7,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                window: None,
-                crossed: false,
-                host: fleet::HostKind::Engine,
-                offered: None,
-                outstanding: Box::new([]),
-                holding_offers: Box::new([]),
-                turn: Some(TurnProof { turn: 3, cumulative: 0, read: None }),
-                terminal: None,
-            },
-        )
-        .unwrap();
+    core.runs.seed_proof(
+        1,
+        RunProof {
+            kept_part: 0,
+            worker: None,
+            accounts: Box::new([]),
+            placement: None,
+            account_failure: None,
+            account_terminal: false,
+            task: 1,
+            attempt: 7,
+            conversation: 1,
+            endpoint: None,
+            credentials: Box::new([]),
+            window: None,
+            crossed: false,
+            host: fleet::HostKind::Engine,
+            offered: None,
+            outstanding: Box::new([]),
+            holding_offers: Box::new([]),
+            turn: Some(TurnProof { turn: 3, cumulative: 0, read: None }),
+            terminal: None,
+        },
+    );
     assert_eq!(
         make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH),
         Ok(Document::Run(Run { task: 1, attempt: Some(7), committed_turn: 3, writing: None, call: None }))
     );
-    core.proofs.remove(&1);
+    core.runs.take_proof(1);
     assert_eq!(
         make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH),
         Ok(Document::Run(Run { task: 1, attempt: None, committed_turn: 0, writing: None, call: None }))
@@ -1231,7 +1225,7 @@ fn tree_core_with_capabilities(
     more_effects: &[u16],
     projects: &[u16],
 ) -> (Core, Limits) {
-    tree_core_with_declarations(effects, resources, more_effects, projects, &[], limits().brief)
+    tree_core_with_declarations(effects, resources, more_effects, projects, &[], limits().brief, |_, _| {})
 }
 
 fn tree_core_with_declarations(
@@ -1241,6 +1235,7 @@ fn tree_core_with_declarations(
     projects: &[u16],
     sections: &[u16],
     brief: jig_domain_brief::Limits,
+    configure: fn(&mut Config, &mut [Declaration]),
 ) -> (Core, Limits) {
     let (old, mut limits) = core();
     limits.brief = brief;
@@ -1272,6 +1267,7 @@ fn tree_core_with_declarations(
     for declaration in &mut connectors {
         declaration.plans = sections.contains(&declaration.connector.0);
     }
+    configure(&mut config, &mut connectors);
     let mut core = seeded_core_with_declarations(config, &connectors, &limits).expect("fixture core configuration");
     core.counters.deployment.projects = 1;
     core.people = old.people;
@@ -2311,7 +2307,8 @@ fn documents_project_exposes_two_roles_members_pool_and_resource_parts() {
     authority::step(&mut core.authority, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
     let first_identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut restored = Queue::uncapped();
@@ -2321,7 +2318,7 @@ fn documents_project_exposes_two_roles_members_pool_and_resource_parts() {
             number: 2,
             identity: people::Identity {
                 key: people::IdentityKey {
-                    provider: core.settings.deployment_provider,
+                    provider: core.settings.configured().deployment_provider,
                     subject: Box::from(&b"service"[..]),
                 },
                 login: Box::from(&b"service"[..]),
@@ -2421,14 +2418,20 @@ fn documents_lifecycle_history_keeps_holds_and_endings() {
 }
 
 fn restore_document_party(core: &mut Core, limits: &Limits, projects: &[u32]) {
-    core.projects = List::with_capacity(u32::try_from(projects.len()).expect("fixture projects"));
+    core.projects.reset_fixture_tables([
+        Some(u32::try_from(projects.len()).expect("fixture projects")),
+        None,
+        None,
+        None,
+    ]);
     for project in projects {
         if *project != people::DEPLOYMENT {
-            core.projects.push(*project).expect("open fixture project");
+            core.projects.add_fixture_number(*project).expect("open fixture project");
         }
     }
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();
@@ -2509,13 +2512,18 @@ fn documents_inbox_keeps_two_projects_groups_order_and_exact_cursor() {
     people::step(
         &mut core.people,
         &env,
-        people::Event::Waiting { source: people::NeedSource::Task(1), entries: Box::new([needs[0], needs[1]]) },
+        people::Event::Waiting {
+            first_questions: 0,
+            source: people::NeedSource::Task(1),
+            entries: Box::new([needs[0], needs[1]]),
+        },
         &mut out,
     );
     people::step(
         &mut core.people,
         &env,
         people::Event::Waiting {
+            first_questions: 0,
             source: people::NeedSource::Task(5),
             entries: Box::new([
                 needs[2],
@@ -2745,38 +2753,42 @@ fn documents_deployment_accounts_are_secret_free_and_show_unusable_state() {
 }
 
 fn watch_core() -> (Core, Limits) {
-    let (mut core, mut limits) = core();
+    watch_core_with_config(config(41))
+}
+
+fn watch_core_with_config(config: Config) -> (Core, Limits) {
+    let mut limits = limits();
+    let mut core = core_with_config(config, &limits);
     limits.people.projects = 2;
     limits.people.requests = 0;
     make_task(&mut core, &limits, 1);
-    core.proofs
-        .insert(
-            1,
-            RunProof {
-                kept_part: 0,
-                worker: None,
-                accounts: Box::new([]),
-                placement: None,
-                account_failure: None,
-                account_terminal: false,
-                task: 1,
-                attempt: 7,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                window: None,
-                crossed: false,
-                host: fleet::HostKind::Engine,
-                offered: None,
-                outstanding: Box::new([]),
-                holding_offers: Box::new([]),
-                turn: None,
-                terminal: None,
-            },
-        )
-        .unwrap();
+    core.runs.seed_proof(
+        1,
+        RunProof {
+            kept_part: 0,
+            worker: None,
+            accounts: Box::new([]),
+            placement: None,
+            account_failure: None,
+            account_terminal: false,
+            task: 1,
+            attempt: 7,
+            conversation: 1,
+            endpoint: None,
+            credentials: Box::new([]),
+            window: None,
+            crossed: false,
+            host: fleet::HostKind::Engine,
+            offered: None,
+            outstanding: Box::new([]),
+            holding_offers: Box::new([]),
+            turn: None,
+            terminal: None,
+        },
+    );
     let identity = core.people.identity(1).unwrap().clone();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     let mut out = Queue::uncapped();
@@ -2975,7 +2987,7 @@ fn watch_admission_checks_each_subjects_project_or_owner() {
             }),
         );
         assert_watch_refusal(&out[0], WatchRefusal::NotAllowed);
-        assert!((core.watch_flights() == 0), "{label}");
+        assert!((core.flights.watch_flights() == 0), "{label}");
     }
 }
 
@@ -2997,7 +3009,7 @@ fn signed_out_unknown_and_full_watches_are_refused_without_keyed_work() {
             }),
         );
         assert_watch_refusal(&out[0], why);
-        assert!((core.watch_flights() == 0), "{label}");
+        assert!((core.flights.watch_flights() == 0), "{label}");
     }
     for watcher in 1..=limits.views.watchers {
         watch_outputs(
@@ -3050,7 +3062,7 @@ fn a_tree_watch_past_the_rows_bound_keeps_its_clamped_window() {
     assert_eq!(tree.rows.len(), 2);
     assert_eq!(tree.rows.get(0).unwrap().chip.number, 3);
     assert_eq!(tree.rows.get(1).unwrap().chip.number, 4);
-    assert_eq!(core.named_watch(watcher).unwrap().window, Window { rows: 2, after });
+    assert_eq!(core.flights.named_watch(watcher).unwrap().window, Window { rows: 2, after });
     assert_eq!(core.views.watchers(), 1);
 }
 
@@ -3068,8 +3080,9 @@ pub(crate) fn inbox_kind(connector: u16) -> parts::PartKind {
 
 #[test]
 fn an_inbox_watch_keeps_the_byte_clamped_window() {
-    let (mut core, mut limits) = watch_core();
-    core.part_kinds = Box::new([inbox_kind(core.connectors[0])]);
+    let mut configured = config(41);
+    configured.parts = Box::new([inbox_kind(configured.connectors[0])]);
+    let (mut core, mut limits) = watch_core_with_config(configured);
     let row_bytes = inbox_row_bytes(&limits).unwrap();
     limits.documents.inbox_bytes = INBOX_HEADER_BYTES + 2 * row_bytes;
     for (watch, parts, rows) in [
@@ -3089,7 +3102,7 @@ fn an_inbox_watch_keeps_the_byte_clamped_window() {
         );
         let [Output::Port(Request::Held(held))] = out.as_ref() else { panic!("one held output") };
         let Peer::Party(crate::engine::party::Out::Delivery { .. }) = held else { panic!("admitted watch") };
-        assert_eq!(core.named_watch(watcher).unwrap().window.rows, rows);
+        assert_eq!(core.flights.named_watch(watcher).unwrap().window.rows, rows);
     }
 }
 
@@ -3111,7 +3124,7 @@ fn an_application_watch_asks_its_connector_with_the_clamped_window() {
     let (mut core, mut limits) = watch_core();
     limits.documents.rows = 2;
     let watcher = Token::new(30);
-    let connector = core.connectors[0];
+    let connector = core.config.connectors()[0];
     let subject = Token::new(90);
     let scope = people::ApplicationScope::Project(1);
     let after = Some(Cursor::Number { number: 7 });
@@ -3142,10 +3155,10 @@ fn an_application_watch_asks_its_connector_with_the_clamped_window() {
     };
     assert_eq!(
         (*owner, *got, *got_scope, *got_subject, *party),
-        (connector, core.watch_flight_id(watcher).unwrap(), scope, subject, 1)
+        (connector, core.flights.watch_flight_id(watcher).unwrap(), scope, subject, 1)
     );
     assert_eq!(*window, Window { rows: 2, after });
-    assert_eq!(core.named_watch(watcher).unwrap().window, *window);
+    assert_eq!(core.flights.named_watch(watcher).unwrap().window, *window);
 }
 
 #[test]
@@ -3189,8 +3202,8 @@ fn a_watch_whose_task_has_an_oversized_whole_value_is_refused_unknown() {
     );
     assert_eq!(out.len(), 1);
     assert_watch_refusal(&out[0], WatchRefusal::Unknown);
-    assert_eq!(core.watch_flights(), 0);
-    assert!(core.view_names.is_empty());
+    assert_eq!(core.flights.watch_flights(), 0);
+    assert!(core.watches.subjects().is_empty());
     assert_eq!(core.views.watchers(), 0);
 }
 
@@ -3215,7 +3228,7 @@ fn an_unwatch_waits_for_its_delivery_then_ends_as_a_held_output() {
     let Peer::Party(crate::engine::party::Out::WatchEnded { watcher: got, why }) = held else { panic!("watch ending") };
     assert_eq!(*got, watcher);
     assert_eq!(*why, views::End::Unwatched);
-    assert_eq!(core.watch_flights(), 0);
+    assert_eq!(core.flights.watch_flights(), 0);
 }
 
 fn assert_watch_refusal(request: &Output, why: WatchRefusal) {
@@ -3298,8 +3311,8 @@ fn one_task_change_marks_trees_queries_and_named_chips_once() {
             panic!("document change")
         };
         assert!(watchers.insert(*watcher).unwrap());
-        let binding = core.named_watch(*watcher).unwrap();
-        let subject = &core.view_names.get(binding.subject).unwrap().subject;
+        let binding = core.flights.named_watch(*watcher).unwrap();
+        let subject = core.watches.subject(binding.subject).unwrap();
         assert_eq!(document.as_ref(), &make(&core, &limits, 1, subject, &window(), Wall::EPOCH).unwrap());
     }
     assert!(finish_watch_outputs(&mut core, &limits).is_empty());
@@ -3324,6 +3337,7 @@ fn ten_changed_decisions_coalesce_behind_one_inflight_delivery() {
             &mut core,
             &limits,
             CoreEvent::People(people::Event::Waiting {
+                first_questions: 0,
                 source: people::NeedSource::Task(1),
                 entries: Box::new([people::Entry {
                     task: 1,
@@ -3414,7 +3428,10 @@ fn watches_share_subject_tokens_and_expired_signins_end_only_their_own_watch() {
         );
         watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     }
-    assert_eq!(core.named_watch(Token::new(30)).unwrap().subject, core.named_watch(Token::new(31)).unwrap().subject);
+    assert_eq!(
+        core.flights.named_watch(Token::new(30)).unwrap().subject,
+        core.flights.named_watch(Token::new(31)).unwrap().subject
+    );
     let env = Env {
         now: Time::from_nanos(Duration::from_secs(61).as_nanos()),
         wall: Wall::from_nanos(Duration::from_secs(61).as_nanos()),
@@ -3424,9 +3441,9 @@ fn watches_share_subject_tokens_and_expired_signins_end_only_their_own_watch() {
     let Output::Port(Request::Held(held)) = out.pop().unwrap() else { panic!("held watch ending") };
     let Peer::Party(crate::engine::party::Out::WatchEnded { watcher, why }) = held else { panic!("admission ending") };
     assert_eq!((watcher, why), (Token::new(30), views::End::SignedOut));
-    assert_eq!(core.watch_flight_id(watcher), None);
-    assert!(core.watch_flight_id(Token::new(31)).is_some());
-    assert_eq!(core.view_names.len(), 1);
+    assert_eq!(core.flights.watch_flight_id(watcher), None);
+    assert!(core.flights.watch_flight_id(Token::new(31)).is_some());
+    assert_eq!(core.watches.subjects().len(), 1);
     drop(step(
         &mut core,
         &env,
@@ -3437,7 +3454,7 @@ fn watches_share_subject_tokens_and_expired_signins_end_only_their_own_watch() {
             window: window(),
         }),
     ));
-    assert_eq!(core.named_watch(watcher).expect("reopened watch").sign_in, 11);
+    assert_eq!(core.flights.named_watch(watcher).expect("reopened watch").sign_in, 11);
 }
 
 #[test]
@@ -3467,7 +3484,7 @@ fn taking_a_changed_delivery_after_signin_expiry_ends_instead_of_making_a_docume
         panic!("no document after expiry")
     };
     assert_eq!(why, views::End::SignedOut);
-    assert_eq!(core.watch_flights(), 0);
+    assert_eq!(core.flights.watch_flights(), 0);
 }
 
 fn open_run_watch(core: &mut Core, limits: &Limits, number: u64) {
@@ -3592,7 +3609,7 @@ fn two_watchers_of_one_run_advance_independent_turn_offsets() {
 #[test]
 fn turn_three_writing_follows_committed_turn_two_and_fences_old_attempts() {
     let (mut core, limits) = watch_core();
-    core.proofs.get_mut(&1).unwrap().turn = Some(TurnProof { turn: 2, cumulative: 0, read: None });
+    core.runs.proof_mut(1).unwrap().turn = Some(TurnProof { turn: 2, cumulative: 0, read: None });
     open_run_watch(&mut core, &limits, 30);
     assert!(run_text_outputs(&mut core, &limits, 6, 3, 0, b"stale").is_empty());
     assert!(run_text_outputs(&mut core, &limits, 7, 2, 0, b"committed").is_empty());
@@ -3606,7 +3623,7 @@ fn turn_three_writing_follows_committed_turn_two_and_fences_old_attempts() {
         (writing.turn, writing.from, writing.to, writing.text.as_ref()),
         (views::TurnName { attempt: 7, turn: 3, retry: 0 }, 0, 5, &b"third"[..])
     );
-    core.proofs.get_mut(&1).unwrap().turn = Some(TurnProof { turn: 3, cumulative: 0, read: None });
+    core.runs.proof_mut(1).unwrap().turn = Some(TurnProof { turn: 3, cumulative: 0, read: None });
     finish_watch_outputs(&mut core, &limits);
     let Document::Run(run) = make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH).unwrap() else {
         panic!("run document")
@@ -3659,7 +3676,7 @@ fn a_run_watch_stays_open_between_attempts_and_the_new_attempt_starts_at_zero() 
     let (mut core, limits) = watch_core();
     open_run_watch(&mut core, &limits, 30);
     run_text_outputs(&mut core, &limits, 7, 1, 0, b"old");
-    core.proofs.get_mut(&1).unwrap().terminal =
+    core.runs.proof_mut(1).unwrap().terminal =
         Some(Box::new(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked }));
     watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::HoldTask { task: 1, why: tasks::Hold::Budget }));
     let ended = finish_watch_outputs(&mut core, &limits);
@@ -3670,13 +3687,13 @@ fn a_run_watch_stays_open_between_attempts_and_the_new_attempt_starts_at_zero() 
     let Document::Run(run) = document.as_ref() else { panic!("idle run") };
     assert_eq!(run.attempt, None);
     assert!(run.writing.is_none());
-    assert!(core.watch_flight_id(Token::new(30)).is_some());
+    assert!(core.flights.watch_flight_id(Token::new(30)).is_some());
     watch_outputs(
         &mut core,
         &limits,
         CoreEvent::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
     );
-    let proof = core.proofs.get_mut(&1).unwrap();
+    let proof = core.runs.proof_mut(1).unwrap();
     proof.attempt = 8;
     proof.turn = None;
     proof.terminal = None;
@@ -3913,7 +3930,7 @@ fn a_full_read_lane_counts_terminals_until_reclaim() {
 fn an_ended_result_waits_while_both_lanes_are_full() {
     let (mut core, env, window) = full_load_lanes();
     let context = core.tasks.run_context(PREPARING_FOR_RESULT).unwrap();
-    core.contexts.insert(PREPARING_FOR_RESULT, context).unwrap();
+    core.preparation.keep_context(PREPARING_FOR_RESULT, context);
     let mut work = Queue::uncapped();
     let _out = crate::routing::run::results::begin(&mut core, &mut work, PREPARING_FOR_RESULT, Box::new([STORED_TASK]));
     let mut out = Queue::uncapped();
@@ -3928,7 +3945,7 @@ fn store_load_admission_is_bounded_and_each_terminal_consumes_its_slot() {
     let (mut core, mut limits) = watch_core();
     limits.load_slots = 1;
     // Reconstruct with the chosen capacity; authentication is restored below.
-    core.loads = loads::Loads::new(1, 1, core.flight_tasks_capacity);
+    core.loads = loads::Loads::new(1, 1, core.config.flight_tasks_capacity());
     fixture_window(&mut core, 102, (1, 1));
     assert!(!core.loads.room(&limits), "the full work lane does not take the read's room");
     let Peer::Store(engine_store::Out::Load { load, .. }) =
@@ -4681,7 +4698,7 @@ fn finishing_owes_header_changed_marks_and_first_drain_but_not_future_alarms() {
     watch_outputs(&mut core, &limits, CoreEvent::Application(application::In::Stopping));
     assert!(core.finish_owed());
     assert!(finish_watch_outputs(&mut core, &limits).is_empty(), "ending awaits the delivery terminal");
-    assert!(core.views.is_closing(core.watch_flight_id(watcher).unwrap()));
+    assert!(core.views.is_closing(core.flights.watch_flight_id(watcher).unwrap()));
     assert!(!core.finish_owed(), "closing must not repeatedly owe an ending");
     let ended = watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     assert_one_watch_ending(&ended, views::End::Stopping);
@@ -4702,13 +4719,13 @@ fn retained_writing_reconciles_public_proof_changes_even_without_watchers() {
         assert_eq!(core.views.runs(), 1);
         assert!(!core.finish_owed(), "current provisional writing waits on its host");
         match change {
-            0 => core.proofs.get_mut(&1).unwrap().turn = Some(TurnProof { turn: 1, cumulative: 0, read: None }),
-            1 => core.proofs.get_mut(&1).unwrap().attempt = 8,
+            0 => core.runs.proof_mut(1).unwrap().turn = Some(TurnProof { turn: 1, cumulative: 0, read: None }),
+            1 => core.runs.proof_mut(1).unwrap().attempt = 8,
             2 => {
-                core.proofs.remove(&1);
+                core.runs.take_proof(1);
             }
             3 => {
-                core.proofs.get_mut(&1).unwrap().terminal =
+                core.runs.proof_mut(1).unwrap().terminal =
                     Some(Box::new(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked }));
             }
             _ => unreachable!(),
@@ -4757,10 +4774,10 @@ fn finishing_inspects_membership_role_and_query_visibility_without_clocks() {
         assert!(!core.finish_owed());
         match change {
             0 => {
-                core.named_watch_mut(watcher).unwrap().sign_in = 999;
+                core.flights.named_watch_mut(watcher).unwrap().sign_in = 999;
             }
             1 => {
-                core.named_watch_mut(watcher).unwrap().party = 2;
+                core.flights.named_watch_mut(watcher).unwrap().party = 2;
             }
             2 | 3 => {
                 let mut ignored = Queue::uncapped();
@@ -4796,7 +4813,7 @@ fn projection_readiness_shares_generation_restore_and_pending_connector_rules() 
     finish_watch_outputs(&mut core, &limits);
     assert!(!core.finish_owed());
     let commit = core.counters.deployment().commits;
-    let state = core.projections.get_mut(&1).unwrap();
+    let state = core.effects.projection_mut(1).unwrap();
     state.milestones = Box::new([ProjectionMilestone {
         identity: MilestoneId::Lifecycle { task: 1, position: 1 },
         phase: Some(tasks::Phase::Waiting),
@@ -4833,9 +4850,9 @@ fn projection_readiness_shares_generation_restore_and_pending_connector_rules() 
     assert!(core.tasks.task(1).unwrap().tracked.is_none());
     assert!(core.finish_owed());
     finish_watch_outputs(&mut core, &limits);
-    assert_eq!(core.projections.get(&1).unwrap().pending.as_ref(), &[1]);
+    assert_eq!(core.effects.projections().get(&1).unwrap().pending.as_ref(), &[1]);
     assert!(!core.finish_owed(), "an untracked goal waits on its closing connectors first");
-    core.projections.get_mut(&1).unwrap().changed = true;
+    core.effects.projection_mut(1).unwrap().changed = true;
     assert!(!core.finish_owed(), "pending connectors take precedence over changed");
 }
 
@@ -4876,7 +4893,7 @@ fn configured_policies_are_retained_by_the_core() {
         )
         .expect("one configured policy");
     let core = new_core(config, &limits).expect("fixture configuration");
-    let policy = core.current.policy(1).expect("retained configured policy");
+    let policy = core.settings.current().policy(1).expect("retained configured policy");
     assert_eq!(policy.policy.period_spend, 1000);
     assert_eq!(policy.permissions.as_ref(), &[people::PermissionRole { connector: 1, permission: 1, role: 0 }]);
     assert!(policy.templates.is_empty());
@@ -4966,7 +4983,8 @@ fn deployment_worker_settings_join_names_and_keep_admission_and_loss_times() {
     for (number, name, withdrawn) in
         [(2, b"alpha".as_slice(), false), (1, b"beta".as_slice(), true), (3, b"unknown".as_slice(), false)]
     {
-        core.current
+        core.settings
+            .current_mut()
             .changes
             .insert(
                 crate::settings::Setting::Worker(number),

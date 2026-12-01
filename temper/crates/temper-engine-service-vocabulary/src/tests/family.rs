@@ -730,6 +730,7 @@ fn panel() -> forge::Panel {
         ci_required: true,
         ci: change::Status::Pending,
         approvals: Box::new([]),
+        signed: Box::new([]),
         unmapped_reviews: Box::new([]),
         gates: Box::new([
             forge::PanelGate {
@@ -817,6 +818,7 @@ fn a_panel_encodes_and_decodes_back_whole() {
         ci: w::Ci::Pending,
         gates,
         approvals: List::with_capacity(0),
+        signed: List::with_capacity(0),
         unmapped_reviews: List::with_capacity(0),
         repairs: w::Used { used: 1, limit: 3 },
         resolutions: w::Used { used: 2, limit: 4 },
@@ -3859,7 +3861,8 @@ fn the_worst_small_changes_document_fits_its_decision() {
         attending_more: 0,
     });
     let bytes = document.owned_bytes();
-    assert_eq!(bytes, 171_392, "the stock's worst changes document's measured floor");
+    // The shared Document enum charges inline space for the Change variant's signed slice too.
+    assert_eq!(bytes, 171_408, "the stock's worst changes document's measured floor");
     assert!(
         bytes <= usize::try_from(limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)).unwrap(),
         "changes document owns {bytes} bytes; allowance {}",

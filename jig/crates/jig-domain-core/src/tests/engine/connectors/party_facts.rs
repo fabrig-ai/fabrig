@@ -170,6 +170,10 @@ fn a_party_without_a_project_role_has_no_creating_offer() {
 }
 
 fn with_roster() -> (Engine, Env<Limits>, [Member; 2]) {
+    roster_engine(false)
+}
+
+fn roster_engine(judges_entrances: bool) -> (Engine, Env<Limits>, [Member; 2]) {
     let requirement = authority::Requirement {
         connector: DECLARER.0,
         kind: EFFECT_KIND,
@@ -178,7 +182,7 @@ fn with_roster() -> (Engine, Env<Limits>, [Member; 2]) {
         guard: authority::Guard::Observed { freshness: skein_lib::Duration::from_secs(1) },
         must_be_guarded: false,
     };
-    let (mut engine, env) = engine_with_effect_grant(LOCAL_PROJECT, &[requirement]);
+    let (mut engine, env) = engine_with_effect_grant_and_entrance(LOCAL_PROJECT, &[requirement], judges_entrances);
     let members = roster_members(&mut engine.core, &env);
     save_local(&mut engine, &env, &members);
     (engine, env, members)
@@ -231,7 +235,7 @@ fn a_project_read_flags_withdrawn_models_and_skips_holes() {
     let mut core = crate::tests::core_with_limits(&env.limits);
     let active = crate::tests::scripted_model();
     let retired = Model { name: b"retired".as_slice().into(), ..active.clone() };
-    core.settings.models = Box::new([active.clone(), retired.clone(), Model::hole()]);
+    core.settings.configured_mut().models = Box::new([active.clone(), retired.clone(), Model::hole()]);
     let row = CatalogueModel {
         number: RETIRED_NUMBER,
         model: retired.clone(),
@@ -243,11 +247,12 @@ fn a_project_read_flags_withdrawn_models_and_skips_holes() {
         estimated: false,
         first_read: None,
     };
-    core.current
+    core.settings
+        .current_mut()
         .changes
         .insert(Setting::Model(RETIRED_NUMBER), Changed { value: Some(Value::Model(Box::new(row))), revision: 2 })
         .unwrap();
-    core.opened = true;
+    core.lifecycle.set_opened_for_test(true);
     let mut engine = Engine::from_core(core);
     let mut out = Queue::uncapped();
     engine::step(
@@ -343,7 +348,7 @@ fn a_rename_tells_each_settings_connector_the_new_name_in_that_decision() {
         charters: 1,
     });
     let (mut engine, env, startup) = local_project_engine(Box::new(kinds));
-    let revision = engine.core.current.newest();
+    let revision = engine.core.settings.current().newest();
     let mut before = List::with_capacity(2);
     for output in &startup {
         if let Output::Port(Request::Ask(connector, contract::Ask::Settings(settings::Ask::Revision { facts }))) =
@@ -381,7 +386,7 @@ fn a_rename_tells_each_settings_connector_the_new_name_in_that_decision() {
 }
 
 fn start_describing(engine: &mut Engine, env: &Env<Limits>, origin: effects::EffectOrigin) -> (Token, Queue<Request>) {
-    let owner = engine.core.effect_owner();
+    let owner = engine.core.flights.effect_owner();
     let mut out = Queue::uncapped();
     engine::step(engine, env, Event::Connector(DECLARER, Up::Effects(effects::Up::Start { owner, origin })), &mut out);
     (owner, out)
@@ -527,9 +532,8 @@ fn accepting_an_effect_describes_it_with_the_proposing_call_key() {
     row.attempt = FRESH_CALL.attempt;
     row.phase = tasks::Phase::Active(tasks::Active::Running { attempt: FRESH_CALL.attempt });
     fixtures::restore(core, &env.limits, Box::new([row]));
-    core.proofs
-        .insert(task, RunProof::claimed(task, FRESH_CALL.attempt, 1, None, jig_domain_fleet::HostKind::Worker))
-        .unwrap();
+    core.runs
+        .seed_proof(task, RunProof::claimed(task, FRESH_CALL.attempt, 1, None, jig_domain_fleet::HostKind::Worker));
     let (_, out) = start_effect(
         &mut engine,
         &env,
@@ -619,8 +623,7 @@ fn startup_and_changed_deployment_rosters_tell_the_sole_owner() {
 #[test]
 fn a_roles_act_carries_the_current_roster_and_unrostered_candidates() {
     use crate::engine::{application, party};
-    let (mut engine, env, members) = with_roster();
-    engine.core.declarations[0].judges_entrances = true;
+    let (mut engine, env, members) = roster_engine(true);
     save_local(&mut engine, &env, &members[..1]);
     let holdings = Box::new([
         people::Holding { person: PROJECT_OWNER, role: people::Role::Owner },

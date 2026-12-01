@@ -10,14 +10,13 @@ use crate::{
 use crate::{Output, engine::Request};
 
 fn loaded() -> (Core, Limits) {
-    loaded_policy(true)
+    loaded_policy(true, &limits())
 }
 
-fn loaded_policy(policy: bool) -> (Core, Limits) {
-    let limits = limits();
+fn loaded_policy(policy: bool, limits: &Limits) -> (Core, Limits) {
     let configured = config(401);
     let project = &config(401).seed_projects[0];
-    let mut core = new_core(configured, &limits).expect("configured core");
+    let mut core = new_core(configured, limits).expect("configured core");
     {
         let _begin = core.start_begin(false, Wall::EPOCH);
     }
@@ -25,16 +24,16 @@ fn loaded_policy(policy: bool) -> (Core, Limits) {
     header.tasks = 100;
     header.projects = 100;
     header.commits = 1;
-    assert_eq!(core.restore_core(CoreRecord::Deployment(header), &limits), Restored::Deployment { commits: 1 });
+    assert_eq!(core.restore_core(CoreRecord::Deployment(header), limits), Restored::Deployment { commits: 1 });
     if policy {
         assert!(core.restore_policy(
-            &limits,
+            limits,
             project.number,
             project.name.clone(),
             crate::admission::policy::snapshot(&project.policy.policy, &[], &[]).expect("bounded policy")
         ));
     }
-    (core, limits)
+    (core, *limits)
 }
 
 fn ending() -> tasks::Phase {
@@ -104,7 +103,7 @@ fn retained(row: ProjectionRecord, header: bool) {
     assert_eq!(restore_fixture(&mut started, &limits, row), Restored::Live);
     assert_eq!(started.start_failure(), None);
     started.start_projections_link(&mut super::Queue::uncapped());
-    assert_eq!(started.projections.len(), 1);
+    assert_eq!(started.effects.projections().len(), 1);
 }
 
 #[test]
@@ -150,7 +149,7 @@ fn milestone_shape_and_zero_position_are_not_admission_rules() {
 
 #[test]
 fn policy_is_linked_after_loading_and_deployment_needs_none() {
-    let (mut core, limits) = loaded_policy(false);
+    let (mut core, limits) = loaded_policy(false, &limits());
     let project = &config(401).seed_projects[0];
     assert_eq!(restore_fixture(&mut core, &limits, goal(1)), Restored::Live);
     assert!(core.restore_policy(
@@ -160,7 +159,7 @@ fn policy_is_linked_after_loading_and_deployment_needs_none() {
         crate::admission::policy::snapshot(&project.policy.policy, &[], &[]).expect("bounded policy")
     ));
     core.start_projections_link(&mut super::Queue::uncapped());
-    assert_eq!(core.projections.get(&1).expect("linked goal").goal.project, 1);
+    assert_eq!(core.effects.projections().get(&1).expect("linked goal").goal.project, 1);
     let mut row = goal(2);
     let ProjectionRecord::GoalHot { goal, .. } = &mut row else { unreachable!() };
     goal.project = jig_domain_people::DEPLOYMENT;
@@ -203,7 +202,7 @@ fn pending_on_a_live_tracked_goal_is_retained() {
         {
             core.start_projections_link(&mut super::Queue::uncapped());
             assert_eq!(
-                core.projections.get(&1).expect("linked live projection").pending.as_ref(),
+                core.effects.projections().get(&1).expect("linked live projection").pending.as_ref(),
                 config(401).connectors.as_ref().get(..1).expect("one connector")
             );
         }
@@ -254,7 +253,7 @@ fn held_goal_phases_written_past_the_old_bound_start_unchanged() {
         assert!(tasks::phase_bytes(&phase).expect("bounded phase") > u64::from(limits.tasks.result_bytes) * 2);
         let mut writes = super::Queue::uncapped();
         crate::effects::projections::save(&mut source_core, &limits, &live, &mut writes);
-        let expected = source_core.projections.get(&1).expect("written projection").clone();
+        let expected = source_core.effects.projections().get(&1).expect("written projection").clone();
         let (mut started, _) = loaded();
         restore_live(&mut started, &limits, live);
         for _ in 0..writes.len() {
@@ -269,7 +268,7 @@ fn held_goal_phases_written_past_the_old_bound_start_unchanged() {
         let mut repairs = super::Queue::uncapped();
         started.start_projections_link(&mut repairs);
         assert_eq!(started.start_failure(), None);
-        assert_eq!(started.projections.get(&1), Some(&expected));
+        assert_eq!(started.effects.projections().get(&1), Some(&expected));
         assert!(repairs.is_empty(), "old writer's admitted phase is read without repair");
     }
 }
@@ -292,7 +291,7 @@ fn an_over_bound_goal_phase_is_rebuilt_from_its_task_and_saved_at_link() {
     let mut repairs = super::Queue::uncapped();
     core.start_projections_link(&mut repairs);
     assert_eq!(core.start_failure(), None);
-    let projection = core.projections.get(&1).expect("repaired goal");
+    let projection = core.effects.projections().get(&1).expect("repaired goal");
     assert_eq!(projection.goal.phase, live.phase);
     assert!(projection.changed, "feed the repaired goal");
     let Some(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Projection(saved)))))) =
@@ -312,8 +311,8 @@ fn pieces_in_any_order_finalize_to_the_default_projection() {
         assert_eq!(restore(&mut expected, &limits, row.clone()), Restored::Live);
     }
     expected.start_projections_link(&mut super::Queue::uncapped());
-    assert_eq!(expected.projections.get(&1).unwrap().goal.words.as_ref(), b"goal");
-    assert_eq!(expected.projections.get(&1).unwrap().plan[1].words.as_ref(), b"task");
+    assert_eq!(expected.effects.projections().get(&1).unwrap().goal.words.as_ref(), b"goal");
+    assert_eq!(expected.effects.projections().get(&1).unwrap().plan[1].words.as_ref(), b"task");
     for order in [[7, 5, 3, 1, 6, 4, 2, 0], [1, 4, 3, 6, 0, 7, 5, 2]] {
         let (mut started, _) = loaded();
         for index in order {
@@ -321,8 +320,8 @@ fn pieces_in_any_order_finalize_to_the_default_projection() {
         }
         started.start_projections_link(&mut super::Queue::uncapped());
         assert_eq!(started.start_failure(), None);
-        assert_eq!(started.projections.get(&1), expected.projections.get(&1));
-        assert!(started.start.projections.is_none());
+        assert_eq!(started.effects.projections().get(&1), expected.effects.projections().get(&1));
+        assert!(started.lifecycle.script().projections().is_none());
     }
 }
 
@@ -330,7 +329,7 @@ fn pieces_in_any_order_finalize_to_the_default_projection() {
 fn orphan_task_refuses_at_link_with_its_key() {
     let (mut core, limits) = loaded();
     assert_eq!(restore_fixture(&mut core, &limits, task(2)), Restored::Live);
-    let assembly = core.start.projections.as_ref().expect("assembly").get(&1).expect("orphan");
+    let assembly = core.lifecycle.script().projections().expect("assembly").get(&1).expect("orphan");
     assert!(assembly.header.is_none());
     assert_eq!(
         assembly.tasks.get(&2),
@@ -379,7 +378,7 @@ fn refused(core: &mut Core, limits: &Limits, row: ProjectionRecord, held: u64, l
 fn table_capacity_counts_headerless_goals() {
     for headers in [false, true] {
         let (mut core, limits) = loaded();
-        for number in 1..=core.projections.capacity() {
+        for number in 1..=core.effects.projections().capacity() {
             let row = if headers {
                 goal(u64::from(number))
             } else {
@@ -390,7 +389,7 @@ fn table_capacity_counts_headerless_goals() {
             };
             assert_eq!(restore_fixture(&mut core, &limits, row), Restored::Live);
         }
-        let limit = u64::from(core.projections.capacity());
+        let limit = u64::from(core.effects.projections().capacity());
         refused(&mut core, &limits, goal(limit + 1), limit + 1, limit);
     }
 }
@@ -416,7 +415,7 @@ fn words_phase_and_pending_fits_keep_the_row_key() {
     let (mut core, _) = loaded();
     let mut row = goal(1);
     let ProjectionRecord::GoalHot { pending, .. } = &mut row else { unreachable!() };
-    let bound = core.connectors.len();
+    let bound = core.config.connectors().len();
     *pending = vec![1; bound + 1].into_boxed_slice();
     refused(
         &mut core,
@@ -455,12 +454,11 @@ fn words_phase_and_pending_fits_keep_the_row_key() {
 fn piece_limits_apply_before_and_after_headers() {
     for headers in [false, true] {
         for milestones in [false, true] {
-            let (mut core, limits) = loaded();
-            core.routes = 2;
+            let (mut core, limits) = loaded_policy(true, &Limits { routes: 2, ..limits() });
             if headers {
                 assert_eq!(restore_fixture(&mut core, &limits, goal(1)), Restored::Live);
             }
-            let bound = if milestones { core.routes } else { limits.tasks.tree_tasks };
+            let bound = if milestones { core.config.routes() } else { limits.tasks.tree_tasks };
             for number in 1..=bound {
                 assert_eq!(
                     restore_fixture(
@@ -585,7 +583,7 @@ fn exact_word_and_phase_bounds_remain_loadable() {
         assert_eq!(restore(&mut core, &limits, row), Restored::Live);
     }
     core.start_projections_link(&mut super::Queue::uncapped());
-    let projection = core.projections.get(&1).expect("projection at byte bounds");
+    let projection = core.effects.projections().get(&1).expect("projection at byte bounds");
     assert_eq!(projection.goal.words.len(), skein_lib::length::usize_of(limits.tasks.spec_bytes));
     assert_eq!(projection.plan.len(), 1);
     assert_eq!(projection.milestones.len(), 1);

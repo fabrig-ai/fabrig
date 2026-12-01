@@ -59,6 +59,7 @@ fn frame_joins_all_four_exact_need_counts_without_truncating_them_to_document_li
             &mut core.people,
             &env,
             people::Event::Waiting {
+                first_questions: 0,
                 source: people::NeedSource::Task(task),
                 entries: Box::new([people::Entry {
                     task,

@@ -232,7 +232,7 @@ fn task_rows(
     }
 }
 fn unname(core: &Core, task: u64, out: &mut Queue<Output>) {
-    for &connector in core.connector_recipients.resources.as_ref() {
+    for &connector in core.config.resource_recipients() {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::Unname { task }),
@@ -363,7 +363,7 @@ fn erase_project_index(record: &tasks::TaskSummary, out: &mut Queue<Output>) {
 }
 
 fn forget_party(core: &mut Core, env: &Env<Limits>, record: &tasks::TaskSummary, party: u64, out: &mut Queue<Output>) {
-    drop(core.ended_chats.remove(&record.number));
+    core.inbox.forget_ended_chat(record.number);
     core.touch_party(party);
     let event = people::Event::Forget {
         task: record.number,

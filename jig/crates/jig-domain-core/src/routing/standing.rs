@@ -27,7 +27,7 @@ pub(super) fn move_leavers(
     // A refusal keeps the roster and leaves the task eligible for the next scan.
     for task in core.tasks.person_standing_tasks(project) {
         let Some(operations) = operations(core, project, task, person) else { continue };
-        let reply_to = ReplyTo::new(core.internal(Internal::MoveStanding));
+        let reply_to = ReplyTo::new(core.flights.internal(Internal::MoveStanding));
         let event = tasks::Event::Compound {
             reply_to,
             by: tasks::Party::Person(person),

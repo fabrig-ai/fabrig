@@ -488,3 +488,246 @@ fn see_says_its_addresses_first_word() {
     }
     assert_eq!(failures.as_slice(), &[], "every see row");
 }
+
+const EIGHT_SECONDS: Wall = Wall::from_nanos(skein_lib::Duration::from_secs(8).as_nanos());
+const TASK_19177: &[u8] = br#"{"address":"task 19177 activity"}"#;
+const GOALS: &[u8] = br#"{"address":"goals"}"#;
+
+fn tui_line(calls: &[c::Call], current: Option<&c::CurrentCall>, running: bool) -> crate::shared::RunLine {
+    let mut run = Run::with_capacity(CALLS);
+    for call in calls {
+        run.call(call, EIGHT_SECONDS, Some(Wall::EPOCH));
+    }
+    run.line(current, running, false, &fixtures::words()).unwrap()
+}
+
+#[test]
+fn a_whole_run_keeps_the_opened_rows_and_their_results() {
+    use crate::shared::RunCall;
+    let long = [b'x'; 200];
+    let long_input = skein_lib::bytes::concat(&[br#"{"path":""#, &long, br#""}"#]);
+    let mut calls = [
+        call(1, b"see", TASK_19177, Some(b"outcome")),
+        call(2, b"read_docs", br#"{"topic":"chat","from":12}"#, Some(b"fallback\nsee: literal\n\n")),
+        call(3, b"read", &long_input, None),
+        call(4, &long, br#"{"path":"no room"}"#, None),
+    ];
+    calls[1].failed = true;
+    let summary = f::text(b"first\nsee: a line to keep\n\nsecond\n\nsee: task 19177 tree\n\n");
+    let current = live(b"read", br#"{"path":"unfinished"#);
+    let words = fixtures::words();
+    let mut run = Run::with_capacity(CALLS);
+    for whole in [false, true] {
+        for call in &calls {
+            run.call(call, EIGHT_SECONDS, Some(Wall::EPOCH));
+        }
+        run.result(1, &summary);
+        let line = run.line(Some(&current), true, whole, &words).unwrap();
+        assert!(run.is_empty());
+        if whole {
+            let expected = [
+                RunCall {
+                    tool: b"see".as_slice().into(),
+                    argument: b"task 19177 activity".as_slice().into(),
+                    result: Some(b"first\nsee: a line to keep\n\nsecond".as_slice().into()),
+                    failed: false,
+                    under_way: false,
+                },
+                RunCall {
+                    tool: b"read_docs".as_slice().into(),
+                    argument: b"chat, from 12".as_slice().into(),
+                    result: Some(b"fallback\nsee: literal".as_slice().into()),
+                    failed: true,
+                    under_way: false,
+                },
+                RunCall {
+                    tool: b"read".as_slice().into(),
+                    argument: skein_lib::bytes::concat(&[&[b'x'; 152], "…".as_bytes()]),
+                    result: None,
+                    failed: false,
+                    under_way: false,
+                },
+                RunCall {
+                    tool: skein_lib::bytes::concat(&[&[b'x'; 157], "…".as_bytes()]),
+                    argument: Box::default(),
+                    result: None,
+                    failed: false,
+                    under_way: false,
+                },
+                RunCall {
+                    tool: b"read".as_slice().into(),
+                    argument: Box::default(),
+                    result: None,
+                    failed: false,
+                    under_way: true,
+                },
+            ];
+            assert_eq!(line.calls.as_ref(), &expected);
+        } else {
+            assert!(line.calls.is_empty());
+        }
+    }
+}
+
+#[test]
+fn a_live_run_counts_the_current_call_by_argument() {
+    use crate::shared::RunCount;
+    let calls = [
+        call(1, b"see", GOALS, None),
+        call(2, b"see", br#"{"address":"task 19175"}"#, None),
+        call(3, b"see", br#"{"address":"task 19176"}"#, None),
+    ];
+    for (input, name, argument) in [
+        (TASK_19177, b"Listing goals, reading 3 tasks".as_slice(), b"task 19177 activity".as_slice()),
+        (br#"{"address":"task 19175"}"#, b"Listing goals, reading 2 tasks", b"task 19175"),
+    ] {
+        let mut current = live(b"see", input);
+        current.began = Some(EIGHT_SECONDS);
+        assert_eq!(
+            tui_line(&calls, Some(&current), true),
+            crate::shared::RunLine {
+                name: name.into(),
+                // The digit after "Listing goals, reading ".
+                counts: Box::new([RunCount { from: 23, to: 24 }]),
+                description: None,
+                failed: 0,
+                running: true,
+                call: Some(argument.into()),
+                began: Some(EIGHT_SECONDS),
+                calls: Box::default(),
+            }
+        );
+    }
+}
+
+#[test]
+fn a_single_call_does_not_style_its_argument_as_a_count() {
+    let call = call(1, b"see", TASK_19177, None);
+    for (calls, current, running, name) in [
+        ([].as_slice(), Some(live(b"see", TASK_19177)), true, b"Reading task 19177".as_slice()),
+        ([call].as_slice(), None, false, b"Read task 19177"),
+    ] {
+        let line = tui_line(calls, current.as_ref(), running);
+        assert_eq!((line.name.as_ref(), line.counts.as_ref()), (name, [].as_slice()));
+    }
+}
+
+#[test]
+fn an_unreadable_current_call_counts_without_an_argument() {
+    let mut current = live(b"read", br#"{"path":"unfinished"#);
+    current.began = Some(EIGHT_SECONDS);
+    current.cut = true;
+    let line = tui_line(&[call(1, b"see", GOALS, None)], Some(&current), true);
+    assert_eq!(
+        (line.name.as_ref(), line.call, line.began),
+        (b"Listing goals, reading 1 file".as_slice(), None, Some(EIGHT_SECONDS),)
+    );
+}
+
+#[test]
+fn live_tool_phrases_use_present_forms_and_counts() {
+    type ToolRow = (&'static [u8], &'static [u8], &'static [u8], bool, &'static str);
+    const EMPTY: &[u8] = b"{}";
+    const FIRST: &[u8] = br#"{"path":"src/one"}"#;
+    const SECOND: &[u8] = br#"{"path":"src/two"}"#;
+    let rows: &[ToolRow] = &[
+        (b"read_docs", br#"{"topic":"one"}"#, br#"{"search":"two"}"#, false, "Reading 2 docs"),
+        (b"settings", EMPTY, EMPTY, false, "Checking settings 2×"),
+        (b"propose_settings", EMPTY, EMPTY, true, "Proposing a change 2×"),
+        (b"read", FIRST, SECOND, false, "Reading 2 files"),
+        (b"Read", FIRST, SECOND, false, "Reading 2 files"),
+        (b"list", FIRST, SECOND, false, "Listing 2 folders"),
+        (b"Glob", FIRST, SECOND, false, "Listing 2 folders"),
+        (b"write", FIRST, SECOND, false, "Writing 2 files"),
+        (b"edit", FIRST, SECOND, false, "Editing 2 files"),
+        (b"remove", FIRST, SECOND, false, "Removing 2 files"),
+        (b"search", FIRST, FIRST, false, "Searching the files 2×"),
+        (b"Grep", FIRST, FIRST, false, "Searching the files 2×"),
+        (b"shell", FIRST, FIRST, false, "Running 2 commands"),
+        (b"Bash", FIRST, FIRST, false, "Running 2 commands"),
+        (b"read_file", FIRST, FIRST, false, "read_file ×2"),
+    ];
+    let mut mismatches = List::uncapped();
+    for (tool, first, second, failed, name) in rows {
+        let mut committed = call(1, tool, first, None);
+        committed.failed = *failed;
+        let line = tui_line(&[committed], Some(&live(tool, second)), true);
+        if line.name.as_ref() != name.as_bytes() {
+            mismatches.push((name, line.name)).unwrap();
+        }
+    }
+    assert!(mismatches.is_empty(), "live tool phrases: {mismatches:?}");
+}
+
+#[test]
+fn live_see_phrases_group_by_the_first_address_word() {
+    type AddressRow = (&'static [u8], &'static [u8], &'static str);
+    let rows: &[AddressRow] = &[
+        (b"changes", b"changes", "Listing changes 2×"),
+        (b"change 1", b"change 2", "Reading 2 changes"),
+        (b"tasks", b"tasks", "Listing tasks 2×"),
+        (b"task 1", b"task 2", "Reading 2 tasks"),
+        (b"goals", b"goals", "Listing goals 2×"),
+        (b"inbox", b"inbox", "Checking the inbox 2×"),
+        (b"me", b"me", "Checking your role 2×"),
+        (b"project", b"project", "Reading the project 2×"),
+        (b"settings", b"settings", "Checking settings 2×"),
+        (b"ways", b"ways", "Reading the ways 2×"),
+        (b"revisions", b"revision 1", "Reading the history, reading the history"),
+        (b"proposal t1/1", b"proposal t2/1", "Reading 2 proposals"),
+        (b"help index", b"help search landing", "Reading 2 docs"),
+        (b"file acme/shop src/one", b"file acme/shop src/two", "Reading 2 files"),
+        (b"more x1", b"more x2", "Reading on 2×"),
+        (b"more x1", b"goals", "Listing goals"),
+        (b"not_an_address", b"not_an_address", "see ×2"),
+    ];
+    let mut mismatches = List::uncapped();
+    for (first, next, name) in rows {
+        let first = skein_lib::bytes::concat(&[br#"{"address":""#, first, br#""}"#]);
+        let next = skein_lib::bytes::concat(&[br#"{"address":""#, next, br#""}"#]);
+        let line = tui_line(&[call(1, b"see", &first, None)], Some(&live(b"see", &next)), true);
+        if line.name.as_ref() != name.as_bytes() {
+            mismatches.push((name, line.name)).unwrap();
+        }
+    }
+    assert!(mismatches.is_empty(), "live see phrases: {mismatches:?}");
+}
+
+#[test]
+fn ended_names_mark_only_their_count_digits() {
+    use crate::shared::RunCount;
+    let mut goals = List::with_capacity(CALLS);
+    goals.push(call(1, b"see", GOALS, None)).unwrap();
+    for task in 1_u64..=6 {
+        let task_digits = skein_lib::Decimal::of(task);
+        let input = skein_lib::bytes::concat(&[br#"{"address":"task "#, task_digits.as_bytes(), br#""}"#]);
+        goals.push(call(task + 1, b"see", &input, None)).unwrap();
+    }
+    let settings =
+        [call(1, b"settings", b"{}", None), call(2, b"settings", b"{}", None), call(3, b"settings", b"{}", None)];
+    let unknown = [call(1, b"read_file", b"{}", None), call(2, b"read_file", b"{}", None)];
+    let with_digit = [call(1, b"file2", b"{}", None), call(2, b"file2", b"{}", None)];
+    for (calls, name, count) in [
+        // Digit ranges in the literal names (× occupies two bytes).
+        (goals.as_slice(), "Listed goals, read 6 tasks", RunCount { from: 19, to: 20 }),
+        (settings.as_slice(), "Checked settings 3×", RunCount { from: 17, to: 18 }),
+        (unknown.as_slice(), "read_file ×2", RunCount { from: 12, to: 13 }),
+        (with_digit.as_slice(), "file2 ×2", RunCount { from: 8, to: 9 }),
+    ] {
+        let line = tui_line(calls, None, false);
+        assert_eq!(
+            (line.name.as_ref(), line.description.as_deref(), line.counts.as_ref()),
+            (name.as_bytes(), Some(b"8 s".as_slice()), [count].as_slice()),
+        );
+    }
+}
+
+#[test]
+fn an_ended_run_names_the_first_failure_with_time() {
+    let mut first = call(1, b"read", b"{}", Some(b"unavailable\nbody"));
+    first.failed = true;
+    let mut second = call(2, b"read", b"{}", Some(b"denied"));
+    second.failed = true;
+    let line = tui_line(&[first, second], None, false);
+    assert_eq!((line.description.as_deref(), line.failed), (Some("failed: unavailable · 8 s".as_bytes()), 2));
+}

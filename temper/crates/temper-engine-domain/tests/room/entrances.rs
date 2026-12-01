@@ -202,11 +202,16 @@ fn restored_overlay(host: &HostPart, overlay: settings::Overlay) -> (Domain, Env
     let mut deployment = jig_domain_core::test_access::core(root.test_engine()).counters.deployment();
     deployment.commits = 1;
     store.keep(Record::Core(core::Record::Core(core::CoreRecord::Deployment(deployment))));
-    for setting in jig_domain_core::test_access::core(root.test_engine()).current.offered().into_boxed() {
+    for setting in jig_domain_core::test_access::core(root.test_engine()).settings.current().offered().into_boxed() {
         let value = if setting == Setting::Charter(CHARTER) {
             Value::Charter(Box::new(old_default.clone()))
         } else {
-            jig_domain_core::test_access::core(root.test_engine()).current.default_value(setting).unwrap().clone()
+            jig_domain_core::test_access::core(root.test_engine())
+                .settings
+                .current()
+                .default_value(setting)
+                .unwrap()
+                .clone()
         };
         store.keep(Record::Core(core::Record::Core(core::CoreRecord::Settings(settings::Record::Default {
             setting,
@@ -569,7 +574,13 @@ fn a_stored_charter_that_fits_both_checks_opens() {
     assert!(root.ready());
     assert_eq!(root.start_stop(), None);
     assert_eq!(
-        jig_domain_core::test_access::core(root.test_engine()).current.charter(CHARTER).unwrap().policy.instructions,
+        jig_domain_core::test_access::core(root.test_engine())
+            .settings
+            .current()
+            .charter(CHARTER)
+            .unwrap()
+            .policy
+            .instructions,
         bytes(INSTRUCTIONS)
     );
 }

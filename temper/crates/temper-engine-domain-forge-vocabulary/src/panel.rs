@@ -141,6 +141,7 @@ pub struct Panel {
     pub ci_required: bool,
     pub gates: Box<[PanelGate]>,
     pub approvals: Box<[PanelApproval]>,
+    pub signed: Box<[crate::ChangesSigned]>,
     pub unmapped_reviews: Box<[UnmappedReview]>,
     pub repairs: PanelUsed,
     pub resolutions: PanelUsed,
@@ -177,6 +178,7 @@ impl Panel {
             }
             && self.gates.len() <= skein_lib::usize_of(PANEL_GATES)
             && approvals_within(&self.approvals)
+            && self.signed.len() <= crate::SIGN_OFFS
             && self.unmapped_reviews.len() <= 256
             && self.questions.open.len() <= 8
             && question_lines_within(&self.questions.open)

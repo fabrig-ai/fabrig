@@ -16,15 +16,16 @@ const TITLE: &[u8] = b"Settle goal 7's status";
 const SETTLED: &[u8] = b"{\"settled\":[\"docs/a.status.md\"]}";
 const UNCHANGED: &[u8] = b"{\"settled\":[]}";
 const CLOSE_HOOK: &[u8] = b"fabrig/.temper/hooks/close";
-const MISSING: &[u8] = b"hook `.temper/hooks/close`: missing";
+const INVALID: &[u8] = b"hook `.temper/hooks/close`: not executable";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Case {
     Changed,
     Unchanged,
     Failed,
-    MissingHook,
+    InvalidHook,
     NoHook,
+    WrongCommand,
 }
 
 fn kind() -> tooling::Kind {
@@ -40,28 +41,31 @@ fn kind() -> tooling::Kind {
 pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     let mut limits = crate::limits();
     limits.tooling.file_bytes = 16_384;
-    if case == Case::MissingHook {
-        limits.host.detail_bytes = u32::try_from(MISSING.len()).expect("room for the hook failure line");
+    if case == Case::InvalidHook {
+        limits.host.detail_bytes = u32::try_from(INVALID.len()).expect("room for the hook failure line");
     }
     let mut world = World::new(seed, kind(), limits);
     world.repository = b"fabrig".as_slice().into();
     world.request = REQUEST.into();
     world.title = TITLE.into();
+    if case != Case::NoHook {
+        world.forge.advance(REMOTE, b"topic", b".temper/hooks/close", b"command\n");
+    }
     let head = world.forge.advance(REMOTE, b"topic", b"docs/a.status.md", b"in flight\n");
     world.forge.create_branch(REMOTE, b"goal", head).expect("goal branch");
     world.forge.advance(REMOTE, b"main", b"code", b"later main\n");
     world.event(Event::Ready)?;
     assert_eq!(world.report.kinds.as_ref(), [kind().bound]);
-    let find = case == Case::NoHook;
-    let program = if find || case == Case::MissingHook { CLOSE_HOOK } else { b"fabrig/tools/close" };
-    assign(&mut world, head, program, find)?;
-    if case == Case::MissingHook {
-        missing_hook(&mut world)?;
-    } else if find {
-        world.absent(program, false)?;
-    } else {
-        let owner = world.start(program)?;
-        command(&mut world, owner, head, case)?;
+    let program = if case == Case::WrongCommand { b"fabrig/tools/close".as_slice() } else { CLOSE_HOOK };
+    assign(&mut world, head, program)?;
+    match case {
+        Case::WrongCommand => world.hook_path_refused(),
+        Case::InvalidHook => invalid_hook(&mut world)?,
+        Case::NoHook => world.absent(program, false)?,
+        Case::Changed | Case::Unchanged | Case::Failed => {
+            let owner = world.start(program)?;
+            command(&mut world, owner, head, case)?;
+        }
     }
     let commit = world.forge.branch(REMOTE, b"topic").expect("close branch");
     assert_eq!(world.forge.branch(REMOTE, b"goal"), Some(head));
@@ -82,19 +86,20 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
                 Case::Changed => SETTLED,
                 Case::Unchanged => UNCHANGED,
                 Case::NoHook => br#"{"settled":[],"hook":"none"}"#,
-                Case::Failed | Case::MissingHook => unreachable!("the job finished"),
+                Case::Failed | Case::InvalidHook | Case::WrongCommand => unreachable!("the job finished"),
             };
             assert_eq!(result.as_ref(), expected);
             assert!(work.saved.is_none());
             assert_eq!(work.left.is_some(), case == Case::Changed);
         }
-        Case::Failed | Case::MissingHook => {
+        Case::Failed | Case::InvalidHook => {
             let host::JobEnding::Failed { failure, detail, work } = answer else { panic!("failed: {answer:?}") };
             assert_eq!(*failure, host::JobFailure::Failed);
-            let expected = if case == Case::MissingHook { MISSING } else { b"exit 1: close failed" };
+            let expected = if case == Case::InvalidHook { INVALID } else { b"exit 1: close failed" };
             assert_eq!(detail.as_ref(), expected);
             assert_eq!(*work, host::Work { left: None, saved: None });
         }
+        Case::WrongCommand => {} // Checked at assignment, before any tooling operation.
     }
     world.report.tree = world.forge.tree(commit);
     assert_eq!(world.domain.workspaces(), 0);
@@ -106,7 +111,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     Ok(world.report)
 }
 
-fn assign(world: &mut World, head: u64, program: &[u8], find: bool) -> Result<(), String> {
+fn assign(world: &mut World, head: u64, program: &[u8]) -> Result<(), String> {
     world.event(Event::AssignJob {
         job: host::JobAssignment {
             run: RUN,
@@ -150,17 +155,16 @@ fn assign(world: &mut World, head: u64, program: &[u8], find: bool) -> Result<()
             refusal: false,
             result: 512,
             outdated: false,
-            find,
         }),
     })?;
     Ok(())
 }
 
-fn missing_hook(world: &mut World) -> Result<(), String> {
+fn invalid_hook(world: &mut World) -> Result<(), String> {
     let owner = world.spawning(CLOSE_HOOK)?;
     world.event(Event::Job {
         owner,
-        event: tooling::Event::Exited { owner, exit: tooling::Exit::NotRun, tail: MISSING.into() },
+        event: tooling::Event::Exited { owner, exit: tooling::Exit::NotRun, tail: INVALID.into() },
     })?;
     assert!(world.operations.is_empty(), "no result read after a failed check");
     assert!(world.report.answer.is_none(), "answer after both terminals");

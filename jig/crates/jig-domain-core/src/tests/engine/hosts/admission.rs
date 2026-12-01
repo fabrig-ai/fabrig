@@ -23,7 +23,7 @@ use skein_lib::{Env, List, ReplyTo, Token, Wall};
 fn a_current_fleet_attempt_without_its_proof_drops_the_call() {
     let (mut engine, env, attempt) = assigned();
     assert!(test_access::core(&engine).fleet.owns_attempt(FIRST.0, RUN, attempt));
-    assert!(engine.core.proofs.remove(&RUN.raw()).is_some());
+    assert!(engine.core.runs.take_proof(RUN.raw()).is_some());
     assert_refused(&mut engine, &env, attempt, b"n1", Some(terminal(true, b"invalid call")));
 }
 
@@ -31,8 +31,8 @@ fn a_current_fleet_attempt_without_its_proof_drops_the_call() {
 fn a_staged_call_with_fleet_room_but_no_record_room_is_busy() {
     let (mut engine, env, attempt) = assigned();
     let key = call_key(attempt);
-    for index in 0..engine.core.call_parts.capacity() {
-        engine.core.call_parts.insert(crate::CallKey { position: index + 1, ..key }, CallPart::Unavailable).unwrap();
+    for index in 0..engine.core.calls.decisions().capacity() {
+        engine.core.calls.seed_decision(crate::CallKey { position: index + 1, ..key }, CallPart::Unavailable);
     }
     assert_eq!(test_access::core(&engine).fleet.calls(), 0);
     let name = b"n1";
@@ -91,11 +91,7 @@ fn take_up_of_a_kept_effect_names_its_unrendered_part() {
     let deadline = Wall::from_nanos(200);
     let key = call_key(attempt);
     let outcome = Some(jig_domain_contract::effects::OutboxOutcome::Uncertain);
-    engine
-        .core
-        .call_parts
-        .insert(key, CallPart::Effect { connector: CONNECTOR.0, entry: 19, deadline, outcome })
-        .unwrap();
+    engine.core.calls.seed_decision(key, CallPart::Effect { connector: CONNECTOR.0, entry: 19, deadline, outcome });
     let out = host(&mut engine, &env, FIRST, staged(attempt, b"n1")).into_boxed();
     let [Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Call { disposition, .. }))] = out.as_ref() else {
         panic!("the connector can continue its retained effect: {out:?}");
@@ -145,7 +141,7 @@ fn refuse_checks(
 #[test]
 fn a_tool_outside_the_grant_is_refused_before_take_up() {
     let (mut engine, env, attempt) = assigned();
-    engine.core.settings.tools.message = authority::Tools(1_u64 << 63);
+    engine.core.settings.configured_mut().tools.message = authority::Tools(1_u64 << 63);
     let why = refuse(&mut engine, &env, attempt, CallCheck::Tool(ToolKind::MarkRead));
     assert_eq!(why.detail, AdmissionDetail::Tool(ToolFamily::Message));
     let ops::Why::Denied { answer, findings } = why.refused.why else { panic!("authority's tool refusal") };
@@ -173,7 +169,7 @@ fn a_staged_tool_refusal_names_the_first_ungranted_family() {
     for (tools, refused) in [(ToolFamilies::JIG.recall.0, ToolFamily::Note), (0, ToolFamily::Recall)] {
         let (mut core, limits) = tests::admission::goal_of::notes_tree();
         let mut authority = tests::new_row(&core, RUN.raw(), tasks::Funder::Task(GOAL), None).authority;
-        core.current.test_charter_mut(1).policy.tools = tasks::Tools(tools);
+        core.settings.current_mut().test_charter_mut(1).policy.tools = tasks::Tools(tools);
         authority.tools = tasks::Tools(tools);
         let (mut engine, env, attempt) = assigned_below_goal(core, &limits, authority);
         let scope = notes::Scope::Goal { project: PROJECT, goal: GOAL };

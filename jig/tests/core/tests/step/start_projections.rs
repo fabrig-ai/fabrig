@@ -80,7 +80,7 @@ fn early_pieces_and_pending_closing_header_become_a_serving_feed() {
     row(&mut h, task.clone());
     row(&mut h, core::ProjectionRecord::TaskWords { goal: 17, task: 18, words: b"child".as_slice().into() });
     row(&mut h, core::ProjectionRecord::Milestone { goal: 17, milestone: milestone.clone() });
-    let pending = test_access::core(&h.engine).connectors.clone();
+    let pending = Box::<[u16]>::from(test_access::core(&h.engine).config.connectors());
     let header = goal(pending.clone());
     row(&mut h, header.clone());
     row(&mut h, core::ProjectionRecord::GoalWords { goal: 17, task: 17, words: b"goal".as_slice().into() });

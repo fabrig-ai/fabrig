@@ -251,7 +251,7 @@ impl Core {
             Ok(()) => {
                 for member in shapes.as_slice() {
                     for symbol in &member.symbols {
-                        if !self.connector_recipients.resources.contains(&symbol.connector) {
+                        if !self.config.resource_recipients().contains(&symbol.connector) {
                             return Err(Box::new(delegate_refused(None, tasks::Refusal::HoldKind)));
                         }
                     }

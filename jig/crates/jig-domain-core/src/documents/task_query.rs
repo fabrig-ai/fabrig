@@ -141,5 +141,5 @@ pub fn lines(core: &Core, limits: &Limits, party: u64, query: &TaskQuery, window
     if !taking {
         return Err(Missing::Unknown);
     }
-    Ok(Lines { ended_mark: core.ended_groups.query(query), query: query.clone(), lines, next })
+    Ok(Lines { ended_mark: core.watches.ended_mark(query), query: query.clone(), lines, next })
 }

@@ -248,7 +248,11 @@ fn each_inbox_kind_selects_its_owner_objects_and_the_cursor_keeps_that_kind() {
     people::step(
         &mut core.people,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
-        people::Event::Waiting { source: people::NeedSource::Task(1), entries: entries.into_boxed() },
+        people::Event::Waiting {
+            first_questions: 0,
+            source: people::NeedSource::Task(1),
+            entries: entries.into_boxed(),
+        },
         &mut out,
     );
     core.people.remember_result(
@@ -363,7 +367,8 @@ fn stored_inbox_kind_filter_keeps_an_empty_page_cursor_and_refuses_a_different_k
 #[test]
 fn a_read_before_the_people_child_is_ready_stays_unknown() {
     let (mut core, limits) = watch_core();
-    core.people = people::Domain::new(&limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits.people, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let Peer::Party(crate::engine::party::Out::Read { answer, .. }) =
         read_start(&mut core, &limits, 10, crate::reads::Read::Frame)

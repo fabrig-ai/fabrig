@@ -320,7 +320,7 @@ fn lists_narrow_only_unclaimed_implicit_choices_and_their_previews() {
             "{label}"
         );
         assert_eq!(
-            core.preview_llm(1, core.current.newest(), tasks::Models::ALL, tasks::Payer::Project(1), 1)
+            core.preview_llm(1, core.settings.current().newest(), tasks::Models::ALL, tasks::Payer::Project(1), 1)
                 .map(|choice| choice.main.model),
             preview,
             "{label}: a template without a choice previews current availability"
@@ -454,7 +454,9 @@ fn a_busy_login_host_is_a_host_wait() {
                     program_endpoints: Box::new([PROGRAM_ENDPOINT]),
                     endpoints: NAMES
                         .iter()
-                        .filter_map(|name| core.settings.models.iter().find(|model| model.name.as_ref() == *name))
+                        .filter_map(|name| {
+                            core.settings.configured().models.iter().find(|model| model.name.as_ref() == *name)
+                        })
                         .map(|model| EndpointBound { endpoint: model.endpoint, window: 8192, output: 1024 })
                         .collect(),
                     ..fixtures::bounds()

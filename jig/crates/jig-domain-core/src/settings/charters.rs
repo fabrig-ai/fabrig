@@ -246,14 +246,14 @@ impl Core {
             tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => unreachable!("agent version"),
         };
         let revision = row.settings.run.unwrap_or(row.settings.task);
-        let key = self.held.selected(&self.current, charter, revision).expect("run charter version");
+        let key = self.settings.held.selected(&self.settings.current, charter, revision).expect("run charter version");
         Some(fleet::Version { charter: key.charter, revision: key.revision })
     }
 
     /// The newest charter, for work about to be made (domain/engine/settings.md, 3).
     #[must_use]
     pub fn charter(&self, number: u32) -> Option<&Charter> {
-        self.current.resolved_charter(number)
+        self.settings.current.resolved_charter(number)
     }
 
     /// The newest offered charter under this name (domain/engine/settings.md, 1).
@@ -284,7 +284,7 @@ impl Core {
     /// Check the current task at the supplied clocks, without reserving room.
     fn context_ready(&self, task: u64, needs_load: bool, now: Time, wall: Wall) -> bool {
         let Some(row) = self.tasks.task(task) else { return false };
-        if row.phase != tasks::Phase::Active(tasks::Active::Due) || self.unsettled_effect(task) {
+        if row.phase != tasks::Phase::Active(tasks::Active::Due) || self.calls.unsettled_effect(task) {
             return false;
         }
         match row.executor {
@@ -302,7 +302,7 @@ impl Core {
             return None;
         }
         let mut taken = None;
-        for (&task, &needs_load) in &self.due {
+        for (&task, &needs_load) in self.preparation.due_tasks() {
             if self.tasks.task(task).is_none() {
                 continue;
             }
@@ -315,12 +315,12 @@ impl Core {
             }
         }
         let task = taken?;
-        let _entry = self.due.remove(&task);
+        self.preparation.discard_due(task);
         self.tasks.run_context(task)
     }
 
     fn activations_open(&self) -> bool {
-        self.ready() && self.start_opened() && !self.stopping && !self.settling
+        self.ready() && self.start_opened() && !self.stopping() && !self.settling()
     }
 
     fn due_before(&self, left: u64, right: u64) -> bool {
@@ -354,10 +354,10 @@ impl Core {
 
     /// Whether a due task can start or proceed to a hold at the supplied clocks.
     pub(crate) fn due_ready(&self, now: Time, wall: Wall) -> bool {
-        if self.due.is_empty() || !self.activations_open() {
+        if self.preparation.due_tasks().is_empty() || !self.activations_open() {
             return false;
         }
-        for (&task, &needs_load) in &self.due {
+        for (&task, &needs_load) in self.preparation.due_tasks() {
             if self.context_ready(task, needs_load, now, wall) {
                 return true;
             }
@@ -377,10 +377,10 @@ pub(crate) fn held_models(core: &Core, limits: &Limits) -> Box<[tasks::CharterMo
             .checked_add(limits.settings.versions)
             .expect("version models"),
     );
-    append_models(&core.current, &core.settings, &mut values);
-    for (&key, value) in &core.held.versions {
+    append_models(&core.settings.current, &core.settings.configured, &mut values);
+    for (&key, value) in &core.settings.held.versions {
         let models = match &value.charter {
-            Some(charter) => one_models(charter, key.revision, &core.settings),
+            Some(charter) => one_models(charter, key.revision, &core.settings.configured),
             None => tasks::CharterModels {
                 resumes: false,
                 number: key.charter,

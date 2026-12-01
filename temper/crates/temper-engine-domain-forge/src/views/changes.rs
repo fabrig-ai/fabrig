@@ -368,7 +368,7 @@ impl Domain {
         false
     }
 }
-fn signed(signs: &[crate::SignOff]) -> Box<[ChangesSigned]> {
+pub(crate) fn signed(signs: &[crate::SignOff]) -> Box<[ChangesSigned]> {
     let mut rows = List::with_capacity(u32::try_from(signs.len()).expect("bounded sign-offs"));
     for sign in signs {
         rows.push(ChangesSigned { person: sign.person, head: sign.head, at: sign.at, name: None })

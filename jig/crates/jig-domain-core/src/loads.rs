@@ -231,10 +231,10 @@ pub(crate) fn loaded(
                 )
                 | store::Answer::Failed(_) => false,
             };
-            if !more || core.stopping || core.settling {
+            if !more || core.stopping() || core.settling() {
                 let _window = core.loads.finish_work(load);
             }
-            if core.stopping || core.settling {
+            if core.stopping() || core.settling() {
                 return Queue::uncapped();
             }
             crate::routing::run::preparation::transcript_loaded(core, env, work, task, result)

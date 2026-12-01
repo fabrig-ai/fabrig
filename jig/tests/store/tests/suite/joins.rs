@@ -276,7 +276,7 @@ fn a_task_query_lists_a_live_task_past_the_bound() {
     let (mut world, records) = small_chain(FIFTH, false, false, false);
     let mut engine = jig_test_profile::new_engine(jig_test_profile::config(SEED).core, &profile.core).expect("engine");
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: profile.core };
-    test_access::core_mut(&mut engine).projects.push(PROJECT).expect("open fixture project");
+    test_access::core_mut(&mut engine).projects.add_fixture_number(PROJECT).expect("open fixture project");
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, core::Event::Store(engine_store::In::Opened { pending: false }), &mut out);
     assert!(matches!(

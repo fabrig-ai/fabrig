@@ -5113,7 +5113,7 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
                 super::append(&mut expected, b"the change's ");
                 super::append(&mut expected, role);
                 super::append(&mut expected, b" choice names model ");
-                super::append(&mut expected, &test_access::core(&domain.engine).settings.models[0].name);
+                super::append(&mut expected, &test_access::core(&domain.engine).settings.configured().models[0].name);
                 if fault == tasks::LlmFault::Speed {
                     super::append(
                         &mut expected,
@@ -5830,8 +5830,7 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
         assert_ne!(spec.request.as_ref(), []);
         assert_eq!(spec.refusal, refusal);
         assert_eq!(spec.outdated, refusal);
-        assert!(spec.find);
-        assert!(spec.fallback.is_empty());
+        assert!(spec.find, "the deployed worker still needs the discovery flag");
     }
 }
 

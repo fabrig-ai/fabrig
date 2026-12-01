@@ -34,7 +34,7 @@ fn saved_lifecycle_projections_take_holds_and_ended_positions_but_not_attempts()
         tasks::Stored::Hold(tasks::HoldRow { task: 2, position: 23, at: Wall::from_nanos(11), held }),
         tasks::Stored::Ended(Box::new(ended.clone())),
     ];
-    let before = core.projections.get(&1).unwrap().milestones.len();
+    let before = core.effects.projections().get(&1).unwrap().milestones.len();
     let mut feeds = List::with_capacity(2);
     for (index, row) in rows.into_iter().enumerate() {
         let mut saved = Queue::uncapped();
@@ -54,7 +54,7 @@ fn saved_lifecycle_projections_take_holds_and_ended_positions_but_not_attempts()
         }
         if index == 0 {
             assert!(feeds.is_empty());
-            assert_eq!(core.projections.get(&1).unwrap().milestones.len(), before);
+            assert_eq!(core.effects.projections().get(&1).unwrap().milestones.len(), before);
         }
     }
     assert_eq!(feeds.len(), 2);
@@ -82,7 +82,7 @@ fn saving_a_projection_preserves_neighbours_when_updating_or_appending() {
             words: row.spec.words.clone(),
             phase: row.phase.clone(),
         };
-        let state = core.projections.get_mut(&1).unwrap();
+        let state = core.effects.projection_mut(1).unwrap();
         state.changed = false;
         let mut expected = List::with_capacity(limits.tasks.tree_tasks);
         let mut retained = List::with_capacity(limits.tasks.tree_tasks);
@@ -101,7 +101,7 @@ fn saving_a_projection_preserves_neighbours_when_updating_or_appending() {
         }
         let mut out = Queue::uncapped();
         projections::save(&mut core, &limits, &row, &mut out);
-        let state = core.projections.get(&1).unwrap();
+        let state = core.effects.projections().get(&1).unwrap();
         assert_eq!(state.plan.as_ref(), expected.as_slice(), "task {number}");
         assert!(state.changed, "task {number} changed its projection");
         for (index, words) in &retained {
@@ -109,9 +109,9 @@ fn saving_a_projection_preserves_neighbours_when_updating_or_appending() {
             assert_eq!(neighbour.words.as_ptr(), *words, "task {number} copied neighbour {}", neighbour.number);
         }
         while out.pop().is_some() {}
-        core.projections.get_mut(&1).unwrap().changed = false;
+        core.effects.projection_mut(1).unwrap().changed = false;
         projections::save(&mut core, &limits, &row, &mut out);
-        assert!(!core.projections.get(&1).unwrap().changed, "identical save leaves task {number} unchanged");
+        assert!(!core.effects.projections().get(&1).unwrap().changed, "identical save leaves task {number} unchanged");
         assert!(out.is_empty());
     }
 }
@@ -144,7 +144,7 @@ fn projection_saves_put_only_new_or_changed_parts() {
     use skein_lib::Queue;
     let (mut core, limits) = super::make_tree();
     let goal = core.tasks.task(1).unwrap().clone();
-    core.projections.remove(&1).unwrap();
+    core.effects.take_projection(1).unwrap();
     let mut out = Queue::uncapped();
     projections::save(&mut core, &limits, &goal, &mut out);
     let rows = projection_puts(&mut out);
@@ -156,11 +156,11 @@ fn projection_saves_put_only_new_or_changed_parts() {
     assert_eq!(words, &goal.spec.words);
     let R::GoalHot { goal: hot, changed, .. } = &rows[3] else { panic!("hot header") };
     assert!(*changed);
-    assert_eq!(hot, &core.projections.get(&1).unwrap().goal.hot());
+    assert_eq!(hot, &core.effects.projections().get(&1).unwrap().goal.hot());
 
     let mut task = core.tasks.task(2).unwrap().clone();
     task.number = 9;
-    core.projections.get_mut(&1).unwrap().changed = false;
+    core.effects.projection_mut(1).unwrap().changed = false;
     projections::save(&mut core, &limits, &task, &mut out);
     let rows = projection_puts(&mut out);
     assert_eq!(
@@ -179,7 +179,7 @@ fn projection_saves_put_only_new_or_changed_parts() {
     let R::TaskHot { goal: 1, task: hot } = &rows[0] else { panic!("hot task") };
     assert_eq!(hot.number, 9);
     assert_eq!(hot.phase, task.phase);
-    core.projections.get_mut(&1).unwrap().changed = false;
+    core.effects.projection_mut(1).unwrap().changed = false;
     task.phase = tasks::Phase::Waiting;
     projections::save(&mut core, &limits, &task, &mut out);
     assert_eq!(projection_keys(&projection_puts(&mut out)).as_ref(), [K::Task { goal: 1, task: 9 }, K::Goal(1)]);
@@ -213,7 +213,7 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     };
     projections::history(&mut core, &limits, 2, milestone.clone(), &mut out);
     while out.pop().is_some() {}
-    let state = core.projections.get_mut(&1).unwrap();
+    let state = core.effects.projection_mut(1).unwrap();
     state.goal.phase = tasks::Phase::Ended(tasks::Ending::Failed { reason: Box::new([]) });
     state.fed_at = None;
     let plan = state.plan.clone();
@@ -255,7 +255,7 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     projections::settled(&mut core, 1, 2, &mut out);
     assert!(out.is_empty(), "connector without a projection cannot settle one");
     projections::settled(&mut core, 1, 1, &mut out);
-    assert!(!core.projections.contains_key(&1));
+    assert!(!core.effects.projections().contains_key(&1));
     let mut erased = skein_lib::List::uncapped();
     while let Some(request) = out.pop() {
         match request {
@@ -287,7 +287,7 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     expected.sort();
     erased.sort();
     assert_eq!(erased, expected);
-    assert!(!core.projections.contains_key(&1));
+    assert!(!core.effects.projections().contains_key(&1));
 }
 
 const GOAL: u64 = 1;

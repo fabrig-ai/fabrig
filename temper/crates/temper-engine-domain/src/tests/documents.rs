@@ -641,7 +641,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert!(domain.run_workspaces.is_empty());
     assert!(!domain.assignment_parts.contains_key(&task));
-    assert!(test_access::core(&domain.engine).proofs.get(&task).is_none());
+    assert!(test_access::core(&domain.engine).runs.proof(task).is_none());
 }
 
 #[test]

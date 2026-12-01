@@ -35,13 +35,12 @@ fn start_at(
     change: Box<s::Change>,
     model: bool,
 ) -> Queue<Output> {
-    assert!(core.settings_input.is_none(), "one settings admission at a time");
     let room = route_writes(&env.limits)
         .expect("validated settings room")
         .saturating_sub(1)
         .saturating_sub(people::outputs_bound(&env.limits.people));
-    core.settings_input = Some((
-        match s::check::check_edits(&core.current, &change.items, &env.limits) {
+    core.settings.stage_change((
+        match s::check::check_edits(core.settings.current(), &change.items, &env.limits) {
             Ok(()) => Ok(change),
             Err(failure) => Err(malformed_refusal(&change.items, failure)),
         },
@@ -49,7 +48,7 @@ fn start_at(
         model,
     ));
     let result = crate::routing::party::people::route_people(core, env, work, people::Event::Act { act, models });
-    drop(core.settings_input.take());
+    drop(core.settings.take_change_input());
     result
 }
 
@@ -69,15 +68,18 @@ pub(crate) fn model_start(
             work,
             act,
             models,
-            Box::new(s::Change { against: core.current.newest(), items: Box::new([item]), running: s::Running::Stays }),
+            Box::new(s::Change {
+                against: core.settings.current().newest(),
+                items: Box::new([item]),
+                running: s::Running::Stays,
+            }),
             true,
         ),
         Err(failure) => {
-            assert!(core.settings_input.is_none(), "one settings admission");
-            core.settings_input = Some((Err(malformed_refusal(&[], failure)), 0, true));
+            core.settings.stage_change((Err(malformed_refusal(&[], failure)), 0, true));
             let result =
                 crate::routing::party::people::route_people(core, env, work, people::Event::Act { act, models });
-            drop(core.settings_input.take());
+            drop(core.settings.take_change_input());
             result
         }
     }
@@ -87,7 +89,7 @@ pub(crate) fn model_start(
 pub fn model_item(core: &Core, act: s::catalogue::ModelAct) -> Result<s::Item, s::Failure> {
     let value = match act {
         s::catalogue::ModelAct::Picker { number, on } => {
-            let Some(value) = core.current.value(s::Setting::Model(number)) else {
+            let Some(value) = core.settings.current().value(s::Setting::Model(number)) else {
                 return Err(model_failure(number, s::Fault::Reference));
             };
             let Some(value) = value.as_model() else {
@@ -110,10 +112,10 @@ fn model_add(core: &Core, provider: u32, name: Box<[u8]>) -> Result<s::Catalogue
     if !s::catalogue::valid_name(&name) {
         return Err(model_failure(0, s::Fault::Shape));
     }
-    if core.settings.llm_providers.get(provider).is_none() {
+    if core.settings.configured().llm_providers.get(provider).is_none() {
         return Err(model_failure(0, s::Fault::Reference));
     }
-    let models = s::catalogue::entries(&core.current);
+    let models = s::catalogue::entries(core.settings.current());
     for row in &models {
         if row.model.name == name {
             if !row.withdrawn {
@@ -125,16 +127,16 @@ fn model_add(core: &Core, provider: u32, name: Box<[u8]>) -> Result<s::Catalogue
         }
     }
     let number = s::catalogue::free_number(&models).ok_or(model_failure(0, s::Fault::Count))?;
-    s::catalogue::new_model(provider, name, s::ModelSource::Person, &models, &core.settings.endpoints)
+    s::catalogue::new_model(provider, name, s::ModelSource::Person, &models, &core.settings.configured().endpoints)
         .ok_or(model_failure(number, s::Fault::Reference))
 }
 
 pub(crate) fn admitted(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, party: Party, against: u32) {
     let Party { request, person, .. } = party;
 
-    let outcome = match core.settings_input.take() {
-        Some((_, _, false)) if against != core.current.newest() => {
-            people::Outcome::refused(people::Refusal::Stale { newest: core.current.newest() })
+    let outcome = match core.settings.take_change_input() {
+        Some((_, _, false)) if against != core.settings.current().newest() => {
+            people::Outcome::refused(people::Refusal::Stale { newest: core.settings.current().newest() })
         }
         Some((Ok(change), room, _)) => {
             if has_application(&change.items) {
@@ -189,11 +191,11 @@ fn preflight(
     change: &s::Change,
     proposal: Option<(people::Proposer, u32)>,
 ) -> Result<(), people::Refusal> {
-    if !withdrawal_room(core, proposal) || core.current.newest().checked_add(1).is_none() {
+    if !withdrawal_room(core, proposal) || core.settings.current().newest().checked_add(1).is_none() {
         return Err(people::Refusal::Limit { which: people::LimitKind::Arithmetic });
     }
-    if change.against != core.current.newest() {
-        return Err(people::Refusal::Stale { newest: core.current.newest() });
+    if change.against != core.settings.current().newest() {
+        return Err(people::Refusal::Stale { newest: core.settings.current().newest() });
     }
     if proposal.is_some() {
         // Accepting a restore can bring back a default hidden by the current charter.
@@ -210,7 +212,7 @@ fn preflight(
             }
         }
     }
-    if let Err(failure) = s::check::check_edits(&core.current, &change.items, &env.limits) {
+    if let Err(failure) = s::check::check_edits(core.settings.current(), &change.items, &env.limits) {
         return Err(malformed_refusal(&change.items, failure));
     }
     if let Err(failure) = s::application::check(core, &change.items) {
@@ -222,7 +224,7 @@ fn preflight(
             s::Edit::Set(_) | s::Edit::Reset => false,
         };
         match item.setting {
-            s::Setting::Provider(number) if s::providers::fixed(&core.current, number) => {
+            s::Setting::Provider(number) if s::providers::fixed(core.settings.current(), number) => {
                 return Err(malformed_refusal(
                     &change.items,
                     s::Failure { setting: item.setting, fault: s::Fault::Shape, detail: None },
@@ -268,7 +270,13 @@ fn preflight(
             ));
         }
     }
-    match s::check_change(&core.current, &change.items, &core.settings, &core.connectors, &env.limits) {
+    match s::check_change(
+        core.settings.current(),
+        &change.items,
+        core.settings.configured(),
+        core.config.connectors(),
+        &env.limits,
+    ) {
         Ok(()) => project_policy::check(core, &env.limits, &change.items),
         Err(failure) => Err(malformed_refusal(&change.items, failure)),
     }
@@ -314,7 +322,7 @@ fn decide_with(
     judged: Judged,
 ) -> Result<u32, people::Refusal> {
     let Judged { mut change, room, kept, proposal } = judged;
-    let previous = core.current.newest();
+    let previous = core.settings.current().newest();
     if !withdrawal_room(core, proposal) {
         return Err(people::Refusal::Limit { which: people::LimitKind::Arithmetic });
     }
@@ -335,7 +343,7 @@ fn decide_with(
         }
         s::Decider::FirstStart | s::Decider::Release | s::Decider::List { .. } => {}
     }
-    if let Err(failure) = s::application::references(&core.current, &change.items, &kept) {
+    if let Err(failure) = s::application::references(core.settings.current(), &change.items, &kept) {
         return Err(malformed_refusal(&change.items, failure));
     }
     let mut jig_items = skein_lib::List::with_capacity(u32::try_from(change.items.len()).expect("bounded items"));
@@ -345,7 +353,8 @@ fn decide_with(
         }
     }
     change.items = jig_items.into_boxed();
-    let charters = s::check::changed_charters(&core.current, &change.items, &core.settings, &env.limits);
+    let charters =
+        s::check::changed_charters(core.settings.current(), &change.items, core.settings.configured(), &env.limits);
     let Some(number) = previous.checked_add(1) else {
         return Err(people::Refusal::Limit { which: people::LimitKind::Arithmetic });
     };
@@ -356,15 +365,16 @@ fn decide_with(
     }
     let keep_previous = if moves { after.contains_key(&previous) } else { core.tasks.holders(previous) > 0 };
     if !moves {
-        for (&revision, _) in &core.held.heads {
+        for (&revision, _) in &core.settings.held_revisions().heads {
             after.insert(revision, ()).expect("existing held names");
         }
         if keep_previous {
             after.insert(previous, ()).expect("previous newest name");
         }
     }
-    let version_items = s::charters::version_items(&core.current, &change.items, None, &env.limits);
-    let plan = core.held.plan_held(&core.current, &version_items, number, &after, &env.limits);
+    let version_items = s::charters::version_items(core.settings.current(), &change.items, None, &env.limits);
+    let plan =
+        core.settings.held_revisions().plan_held(core.settings.current(), &version_items, number, &after, &env.limits);
     let held_count = after.len();
     if held_count > env.limits.settings.revisions || plan.versions() > env.limits.settings.versions {
         let revision = match after.first() {
@@ -381,7 +391,7 @@ fn decide_with(
     let mut workers = false;
     let mut providers = false;
     for item in &change.items {
-        if s::changes_current(&core.current, core::slice::from_ref(item)) {
+        if s::changes_current(core.settings.current(), core::slice::from_ref(item)) {
             match item.setting {
                 s::Setting::Charter(_) => charters = true,
                 s::Setting::Template(_) | s::Setting::Policy(_) => templates = true,
@@ -394,12 +404,12 @@ fn decide_with(
         }
     }
     let before = routed.out.len();
-    charters |= core.held.retain(&core.current, &plan, &mut routed.out);
+    charters |= core.settings.retain_versions(&plan, &mut routed.out);
     let held_writes = routed.out.len().checked_sub(before).expect("held writes appended");
     drop(plan);
     drop(after);
     if keep_previous {
-        core.held.heads.insert(previous, core.current.head.clone()).expect("held heads preflighted");
+        core.settings.hold_current_head();
     }
     let mut items = skein_lib::List::with_capacity(u32::try_from(change.items.len()).expect("bounded revision items"));
     for item in &change.items {
@@ -415,14 +425,14 @@ fn decide_with(
             | s::Setting::Model(_)
             | s::Setting::Rules
             | s::Setting::Limits
-            | s::Setting::Application { .. } => core.current.replaced(item.setting),
+            | s::Setting::Application { .. } => core.settings.current().replaced(item.setting),
         };
         items
             .push(s::RevisionItem { setting: item.setting, edit: item.edit.clone(), replaced })
             .expect("revision items");
     }
     let proposal_number = match proposal {
-        Some(key) => core.settings_proposals.get(&key).expect("accepted proposal set").key,
+        Some(key) => core.settings.proposals().get(&key).expect("accepted proposal set").key,
         None => None,
     };
     let facts = if !kept.is_empty() || proposal_number.is_some() {
@@ -430,22 +440,22 @@ fn decide_with(
     } else {
         None
     };
-    let mut writes = s::apply(&mut core.current, &change.items, number);
+    let mut writes = s::apply(core.settings.current_mut(), &change.items, number);
     let mut implicit = skein_lib::List::with_capacity(env.limits.tasks.charters);
     for item in version_items {
         if s::check::edit(&change.items, item.setting).is_none() {
             implicit.push(item).expect("implicit charter count");
         }
     }
-    for write in s::charters::stamp(&mut core.current, implicit.as_slice(), number).into_boxed() {
+    for write in s::charters::stamp(core.settings.current_mut(), implicit.as_slice(), number).into_boxed() {
         writes.push(write).expect("settings write bound");
     }
-    core.settings.models = s::catalogue::table(&core.current);
-    s::charters::rebuild(&mut core.current, &env.limits);
+    core.settings.refresh_models();
+    s::charters::rebuild(core.settings.current_mut(), &env.limits);
     if models {
         core.tell_catalogue(&mut routed.out);
     }
-    core.current.head =
+    core.settings.current_mut().head =
         s::Head { number, against: previous, at: env.wall, by, proposal, moved: change.running == s::Running::Moves };
     routed.out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsHead {
         revision: number,
@@ -453,13 +463,13 @@ fn decide_with(
     }))));
     let application_writes = u32::try_from(kept.len()).expect("bounded application writes");
     let applications = s::application::keep(core, &mut routed.out, kept, number, proposal_number, facts);
-    let revision = s::Revision { head: core.current.head.clone(), items: items.into_boxed(), applications };
+    let revision = s::Revision { head: core.settings.current().head.clone(), items: items.into_boxed(), applications };
     let (writes, oldest) = s::restart::revision_writes_with_hold(
         Some(revision),
         writes,
-        core.current.oldest,
-        core.current.keys,
-        (core.current.newest(), env.limits.settings.history),
+        core.settings.current().oldest,
+        core.settings.current().keys,
+        (core.settings.current().newest(), env.limits.settings.history),
         room.saturating_sub(s::withdrawal_writes(&env.limits).expect("withdrawal write bound"))
             .saturating_sub(held_writes)
             .saturating_sub(application_writes)
@@ -467,8 +477,8 @@ fn decide_with(
             .saturating_sub(s::move_writes(&env.limits).expect("move write bound")),
         keep_previous,
     );
-    core.current.oldest = oldest;
-    let before = oldest.max(core.current.newest().saturating_sub(env.limits.settings.history)).max(1);
+    core.settings.current_mut().oldest = oldest;
+    let before = oldest.max(core.settings.current().newest().saturating_sub(env.limits.settings.history)).max(1);
     if s::restart::erased_revision(&writes, before) {
         s::restart::forget_replaced(core, before, &mut routed.out);
     }
@@ -510,10 +520,10 @@ pub(crate) fn propose_start(
     models: Box<[Box<[u8]>]>,
     change: s::Proposed,
 ) -> Queue<Output> {
-    assert!(core.proposed_input.is_none(), "one settings proposal admission");
+    core.settings.assert_proposal_idle();
     prepare_proposal(core, env, change.against, change.items);
     let result = crate::routing::party::people::route_people(core, env, work, people::Event::Act { act, models });
-    drop(core.proposed_input.take());
+    drop(core.settings.take_proposal_input());
     result
 }
 
@@ -553,11 +563,11 @@ pub(crate) fn propose_admitted(
     assert!(fresh == u64::from(number), "same proposal sequence");
     super::restore::proposal_value(core, request, &mut change);
     let heads = s::proposal_heads(&change.items);
-    let request = core.fly_goal(
+    let request = core.flights.fly_goal(
         request,
         crate::GoalRoute::Offering { proposal: fresh, to: people::Role::Owner.number(), stubs: Box::new([]) },
     );
-    core.stage_settings_offer(request, people::Proposer::Party(person), number, *change);
+    core.flights.stage_settings_offer(request, people::Proposer::Party(person), number, *change);
     routed.work.push(Work::Tasks(jig_domain_tasks::Event::ProposePerson {
         reply_to: ReplyTo::new(request),
         proposal: jig_domain_tasks::PersonProposal {
@@ -575,9 +585,9 @@ pub(super) fn proposal_check(
     env: &Env<Limits>,
     against: u32,
 ) -> Result<Box<s::Proposal>, people::Refusal> {
-    let input = core.proposed_input.take().ok_or(people::Refusal::NotOffered)?;
-    if against != core.current.newest() {
-        return Err(people::Refusal::Stale { newest: core.current.newest() });
+    let input = core.settings.take_proposal_input().ok_or(people::Refusal::NotOffered)?;
+    if against != core.settings.current().newest() {
+        return Err(people::Refusal::Stale { newest: core.settings.current().newest() });
     }
     let change = match input {
         Ok(change) => change,
@@ -589,7 +599,13 @@ pub(super) fn proposal_check(
     if let Err(failure) = s::application::check(core, &change.items) {
         return Err(malformed_refusal(&change.items, failure));
     }
-    if let Err(failure) = s::check_change(&core.current, &change.items, &core.settings, &core.connectors, &env.limits) {
+    if let Err(failure) = s::check_change(
+        core.settings.current(),
+        &change.items,
+        core.settings.configured(),
+        core.config.connectors(),
+        &env.limits,
+    ) {
         return Err(malformed_refusal(&change.items, failure));
     }
     project_policy::check(core, &env.limits, &change.items)?;
@@ -599,10 +615,10 @@ pub(super) fn proposal_check(
             proposable: Some(people::Accepter::Nobody),
         });
     }
-    if core.settings_proposals.len() >= env.limits.settings.proposals {
+    if core.settings.proposals().len() >= env.limits.settings.proposals {
         return Err(people::Refusal::Limit { which: people::LimitKind::SettingsProposals });
     }
-    if has_application(&change.items) && core.current.keys.checked_add(1).is_none() {
+    if has_application(&change.items) && core.settings.current().keys.checked_add(1).is_none() {
         return Err(people::Refusal::Limit { which: people::LimitKind::Arithmetic });
     }
     Ok(change)
@@ -616,7 +632,7 @@ pub(crate) fn withdraw_stale(
     except: Option<(people::Proposer, u32)>,
 ) {
     let mut pending = skein_lib::List::with_capacity(env.limits.settings.proposals);
-    for (&key, _) in &core.settings_proposals {
+    for (&key, _) in core.settings.proposals() {
         if Some(key) != except {
             pending.push(key).expect("bounded pending sets");
         }
@@ -633,7 +649,7 @@ pub(crate) fn withdraw_project(
     project: u32,
 ) -> Result<(), people::Refusal> {
     let mut pending = skein_lib::List::with_capacity(env.limits.settings.proposals);
-    for (&key, set) in &core.settings_proposals {
+    for (&key, set) in core.settings.proposals() {
         for item in &set.items {
             if item.setting == (s::Setting::ProjectPolicy { project }) {
                 pending.push(key).expect("one policy per pending set");
@@ -675,7 +691,9 @@ fn withdraw_pending(
                             proposal: u64::from(proposal),
                             message,
                             by: jig_domain_tasks::Party::Deployment { project: people::DEPLOYMENT },
-                            outcome: jig_domain_tasks::SettingsOutcome::Stale { newest: core.current.newest() },
+                            outcome: jig_domain_tasks::SettingsOutcome::Stale {
+                                newest: core.settings.current().newest(),
+                            },
                             reason: Box::new([]),
                         },
                     },
@@ -745,28 +763,31 @@ fn keep_set(core: &mut Core, proposer: people::Proposer, number: u64, pending: b
     let number = u32::try_from(number).expect("settings proposal fits key");
     let key = (proposer, number);
     if pending {
-        if core.settings_proposals.contains_key(&key) {
+        if core.settings.proposals().contains_key(&key) {
             return;
         }
-        let (offered_by, offered, mut value) = core.offered_settings().expect("admitted held set");
+        let (offered_by, offered, mut value) = core.flights.offered_settings().expect("admitted held set");
         assert!(offered_by == proposer && offered == number, "same proposal set");
         if value.key.is_none() && has_application(&value.items) {
-            let key = core.current.keys;
-            core.current.keys = key.checked_add(1).expect("proposal key preflighted");
+            let key = core.settings.current().keys;
+            core.settings.current_mut().keys = key.checked_add(1).expect("proposal key preflighted");
             value.key = Some(key);
             out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(
-                crate::CoreRecord::Settings(s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys }),
+                crate::CoreRecord::Settings(s::Record::Extent {
+                    oldest: core.settings.current().oldest,
+                    keys: core.settings.current().keys,
+                }),
             )))));
             s::application::keep_proposal(core, &mut value, key, out);
         }
         out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
             s::Record::Proposal { proposer, proposal: number, value: value.clone() },
         ))))));
-        assert!(core.settings_proposals.insert(key, value).expect("settings proposal bound").is_none(), "fresh set");
+        assert!(core.settings.insert_proposal(key, value).expect("settings proposal bound").is_none(), "fresh set");
     } else {
-        let value = core.settings_proposals.remove(&key).expect("decided settings set");
+        let value = core.settings.remove_proposal(&key).expect("decided settings set");
         // An accepted set has already become connector changes in this revision.
-        if core.current.head.proposal != Some(key)
+        if core.settings.current().head.proposal != Some(key)
             && let Some(key) = value.key
         {
             s::application::drop_proposal(core, &value.applications, key, out);
@@ -790,7 +811,7 @@ pub(crate) fn move_to_newest(
     out: &mut Queue<Output>,
     revision: u32,
 ) -> Result<Moved, people::Refusal> {
-    if revision == core.current.newest() {
+    if revision == core.settings.current().newest() {
         Ok(Moved { moved: 0, stayed: 0 })
     } else if core.held(revision) {
         Ok(move_tasks(core, env, out, Some(revision)))
@@ -828,7 +849,7 @@ pub(super) fn prepare_proposal(core: &mut Core, env: &Env<Limits>, against: u32,
             extra = 1;
         }
     }
-    core.proposed_input = Some(if !has_application(&items) && !project_policy::changes(core, &items) {
+    let input = if !has_application(&items) && !project_policy::changes(core, &items) {
         Err(people::Malformed::SettingsUnchanged)
     } else if items.len() > skein_lib::length::usize_of(jig_domain_tasks::SETTINGS_ITEMS).saturating_add(extra) {
         Err(people::Malformed::Settings {
@@ -837,7 +858,7 @@ pub(super) fn prepare_proposal(core: &mut Core, env: &Env<Limits>, against: u32,
             detail: None,
         })
     } else {
-        match s::check::check_edits(&core.current, &items, &env.limits) {
+        match s::check::check_edits(core.settings.current(), &items, &env.limits) {
             Ok(()) => Ok(Box::new(s::Proposal { key: None, applications: Box::default(), against, items })),
             Err(failure) => Err(people::Malformed::Settings {
                 setting: failure.setting,
@@ -845,7 +866,8 @@ pub(super) fn prepare_proposal(core: &mut Core, env: &Env<Limits>, against: u32,
                 detail: failure.detail,
             }),
         }
-    });
+    };
+    core.settings.stage_proposal(input);
 }
 
 fn run_proposal_set(
@@ -884,7 +906,7 @@ pub(crate) fn propose_run(
     let s::Proposed { against, items, reason } = change;
     if let Some((_, _, failure)) = core.charter_room_edit(&env.limits, &items) {
         use crate::engine::{Peer, Request, host::Assemble};
-        core.release_pending_call(key);
+        core.calls.release_pending_call(key);
         let mut out = Queue::uncapped();
         out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::CharterRoom { to, key, failure }))));
         return out;
@@ -928,8 +950,8 @@ pub(crate) fn propose_run(
     }
     let fresh = crate::fresh(&mut core.counters, crate::Family::Message).expect("preflighted proposal number");
     assert!(fresh == next, "same proposal sequence");
-    let token = core.fly_call(to.into_token(), crate::RoutedCall::Propose { key, proposal: next });
-    core.stage_settings_offer(token, people::Proposer::Task(key.task), number, set);
+    let token = core.flights.fly_call(to.into_token(), crate::RoutedCall::Propose { key, proposal: next });
+    core.flights.stage_settings_offer(token, people::Proposer::Task(key.task), number, set);
     work.push(Work::Tasks(tasks::Event::Propose { reply_to: ReplyTo::new(token), proposal }));
     Queue::uncapped()
 }
@@ -944,7 +966,7 @@ pub(crate) fn accept(
     key: (people::Proposer, u32),
     running: people::Running,
 ) -> Result<Option<u32>, people::Refusal> {
-    let set = core.settings_proposals.get(&key).expect("pending settings set").clone();
+    let set = core.settings.proposals().get(&key).expect("pending settings set").clone();
     project_policy::owns(core, person, &set.items)?;
     let room = route_writes(&env.limits)
         .expect("settings decision room")
@@ -968,7 +990,7 @@ pub(crate) fn accept(
 /// Check every new task notification's number before changing a revision or its defaults.
 pub(crate) fn withdrawal_room(core: &Core, except: Option<(people::Proposer, u32)>) -> bool {
     let mut messages = 0_u64;
-    for (&key, _) in &core.settings_proposals {
+    for (&key, _) in core.settings.proposals() {
         if Some(key) != except
             && let people::Proposer::Task(_) = key.0
         {

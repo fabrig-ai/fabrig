@@ -10,8 +10,8 @@
 //! | waiting | current barrier | absent | held rechecked answer |
 //! | absent or waiting | unasked connector answer | unchanged | none |
 use super::{
-    PublicAnswer, PublicApplication, PublicBoard, PublicCard, PublicDocument, PublicGoal, PublicLine, PublicProject,
-    PublicProjects, PublicRead,
+    Barrier, Pending, PublicAnswer, PublicApplication, PublicBoard, PublicCard, PublicDocument, PublicGoal, PublicLine,
+    PublicProject, PublicProjects, PublicRead, State,
     index::{Entry, Project},
 };
 use crate::engine::{Peer, Request};
@@ -22,25 +22,11 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
-use skein_lib::{Env, Id, List, Queue, ReplyTo, Token};
-
-/// One read, bounded by `Limits::load_slots`, apart from authenticated loads.
-#[derive(Hash, Debug)]
-pub(crate) struct Pending {
-    reply: ReplyTo,
-    read: PublicRead,
-    state: State,
-}
-
-#[derive(Hash, Debug)]
-enum State {
-    Asking { public: Box<[u64]> },
-    Waiting { document: Option<PublicDocument>, after: u64 },
-}
+use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
 /// A read waits on one barrier at a time; each recheck takes a fresh flight id.
 fn hold(core: &mut Core, read: Token) -> Output {
-    let token = core.fly(Flight::ResumePublic { read });
+    let token = core.flights.fly(Flight::ResumePublic { read });
     Output::Port(Request::Held(Peer::Resume(Resume(token))))
 }
 
@@ -52,7 +38,7 @@ pub(crate) fn start(core: &mut Core, reply: ReplyTo, read: PublicRead) -> Queue<
     }
     let project = project_number(&read);
     // A failed conversion and an absent project share the index's missing key.
-    let entry = core.public_index.project(project.unwrap_or(0));
+    let entry = core.public.index().project(project.unwrap_or(0));
     let project = match entry {
         None => return terminal(reply, PublicAnswer::Unknown),
         Some(Entry::Busy) => return terminal(reply, PublicAnswer::Busy),
@@ -68,7 +54,7 @@ pub(crate) fn start(core: &mut Core, reply: ReplyTo, read: PublicRead) -> Queue<
         keep(core, reply, read, State::Waiting { document: Some(document), after: 0 })
     } else {
         let connector = read.owner.checked_sub(1).expect("application owner");
-        if !core.connectors.contains(&connector) {
+        if !core.config.connectors().contains(&connector) {
             return terminal(reply, PublicAnswer::Unknown);
         }
         let public = project.public_tasks();
@@ -89,17 +75,16 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
         State::Asking { .. } => {}
     }
     let pending = Pending { reply, read, state };
-    let id = match core.public_reads.insert(Some(pending)) {
-        Ok(id) => id,
-        Err(Some(pending)) => return terminal(pending.reply, PublicAnswer::Busy),
-        Err(None) => unreachable!("a read owns its pending value"),
+    let read_token = match core.public.keep(pending) {
+        Ok(token) => token,
+        Err(reply) => return terminal(reply, PublicAnswer::Busy),
     };
-    let pending = core.public_reads.get(id).expect("inserted public read").as_ref().expect("live public read");
+    let pending = core.public.read(read_token).expect("inserted public read");
     let request = match &pending.state {
         State::Asking { public } => {
             let connector = read.owner.checked_sub(1).expect("application owner");
             let number = project_number(&read).expect("admitted project");
-            let Some(Entry::Ready(project)) = core.public_index.project(number) else {
+            let Some(Entry::Ready(project)) = core.public.index().project(number) else {
                 unreachable!("one decision admits the public tasks and their goals")
             };
             let mut goals = List::with_capacity(u32::try_from(public.len()).expect("bounded public tasks"));
@@ -107,8 +92,8 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
                 goals.push(project.goal_of(task).expect("admitted task has a goal")).expect("one goal per task");
             }
             let public = public.clone();
-            let token = core.fly(Flight::PublicAnswer { read: id.token() });
-            core.judgements.asked(connector, crate::judgements::Subject::Public(token));
+            let token = core.flights.fly(Flight::PublicAnswer { read: read_token });
+            core.decision.judgements_mut().asked(connector, crate::judgements::Subject::Public(token));
             Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Parts(contract::parts::Ask::Public {
@@ -122,7 +107,7 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
                 }),
             ))
         }
-        State::Waiting { .. } => hold(core, id.token()),
+        State::Waiting { .. } => hold(core, read_token),
     };
     let mut out = Queue::uncapped();
     out.push(request);
@@ -130,54 +115,28 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
 }
 
 pub(crate) fn answered(core: &mut Core, token: Token, answer: Option<PublicApplication>) -> Queue<Output> {
-    let Some(Flight::PublicAnswer { read }) = core.land_kind(token, Kind::PublicAnswer) else {
+    let Some(Flight::PublicAnswer { read }) = core.flights.land_kind(token, Kind::PublicAnswer) else {
         return Queue::uncapped();
     };
-    let id = Id::from_token(read);
-    let Some(Some(pending)) = core.public_reads.get_mut(id) else { return Queue::uncapped() };
-    let public = match &pending.state {
-        State::Asking { public } => public,
-        State::Waiting { .. } => return Queue::uncapped(),
-    };
-    let document = match answer {
-        Some(answer) => {
-            let mut allowed = true;
-            for task in &answer.tasks {
-                allowed &= public.binary_search(task).is_ok();
-            }
-            if allowed { Some(PublicDocument::Application(answer)) } else { None }
-        }
-        None => None,
-    };
-    pending.state = State::Waiting { document, after: core.counters.deployment().commits };
+    let commits = core.counters.deployment().commits;
+    if !core.public.answer(read, answer, commits) {
+        return Queue::uncapped();
+    }
     let mut out = Queue::uncapped();
     out.push(hold(core, read));
     out
 }
 
 pub(crate) fn durable(core: &mut Core, env: &Env<Limits>, read: Token) -> Queue<Output> {
-    let id = Id::from_token(read);
-    let Some(slot) = core.public_reads.get_mut(id) else { return Queue::uncapped() };
-    let Some(Pending { reply, read: query, state }) = slot.take() else { return Queue::uncapped() };
-    let document = match state {
-        State::Asking { .. } => {
-            *slot = Some(Pending { reply, read: query, state });
-            return Queue::uncapped();
+    let (reply, query, document) = match core.public.barrier(read, core.counters.deployment().commits) {
+        Barrier::Ignore => return Queue::uncapped(),
+        Barrier::Hold => {
+            let mut out = Queue::uncapped();
+            out.push(hold(core, read));
+            return out;
         }
-        State::Waiting { document, after } => {
-            let latest = core.counters.deployment().commits;
-            if after != latest {
-                // Cover every commit preceding the completing step (public-reading.md, 10).
-                *slot = Some(Pending { reply, read: query, state: State::Waiting { document, after: latest } });
-                let mut out = Queue::uncapped();
-                out.push(hold(core, read));
-                return out;
-            }
-            document
-        }
+        Barrier::Ready { reply, query, document } => (reply, query, document),
     };
-    core.public_reads.retire(id);
-    core.public_reads.reclaim();
     let answer = match document {
         Some(document) => match complete(core, query, document) {
             Some(document) => PublicAnswer::Document { decided: env.now, document },
@@ -204,7 +163,7 @@ fn complete(core: &Core, read: PublicRead, document: PublicDocument) -> Option<P
     if !core.public_project(number) {
         return None;
     }
-    let Some(Entry::Ready(project)) = core.public_index.project(number) else { return None };
+    let Some(Entry::Ready(project)) = core.public.index().project(number) else { return None };
     if let Some(task) = read.task
         && project.goal_of(task).is_none()
     {
@@ -270,9 +229,9 @@ fn line_public(project: &Project, line: &PublicLine) -> bool {
 }
 
 fn projects(core: &Core) -> PublicDocument {
-    let mut projects = List::with_capacity(core.projects.capacity());
+    let mut projects = List::with_capacity(core.projects.numbers().capacity());
     // The deployment's project bound is independent of public reads in flight.
-    for (project, entry) in core.public_index.projects() {
+    for (project, entry) in core.public.index().projects() {
         projects.push(PublicProject { project, name: entry.name.clone() }).expect("bounded public projects");
     }
     PublicDocument::Projects(PublicProjects { projects: projects.into_boxed() })

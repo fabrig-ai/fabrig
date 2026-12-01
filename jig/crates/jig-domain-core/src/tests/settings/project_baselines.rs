@@ -12,11 +12,11 @@ fn project(core: &Core, limits: &Limits) -> Box<Project> {
 #[test]
 fn project_permission_baselines_keep_missing_and_supplied_empty_entries_distinct() {
     let (mut core, limits) = tree_core();
-    core.permission_roles.remove(&1);
+    core.projects.set_fixture_permissions(1, None);
     let absent = project(&core, &limits);
     assert_eq!(absent.policy.permissions, None);
     assert!(!absent.policy.permissions_cut);
-    core.permission_roles.insert(1, Box::new([])).unwrap();
+    core.projects.set_fixture_permissions(1, Some(Box::new([])));
     let empty = project(&core, &limits);
     let mappings = empty.policy.permissions.unwrap();
     assert_eq!(mappings.len(), 0);

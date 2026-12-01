@@ -104,7 +104,7 @@ impl Start {
         self.advance();
         self.assert_phase(Phase::LoadInbox);
         self.advance();
-        for connector in test_access::core(&self.engine).connectors.clone() {
+        for connector in Box::<[u16]>::from(test_access::core(&self.engine).config.connectors()) {
             self.assert_phase(Phase::RestoreConnector { connector });
             assert!(matches!(self.next, Some(Exchange::Restore(found)) if found == Connector(connector)));
             self.advance();

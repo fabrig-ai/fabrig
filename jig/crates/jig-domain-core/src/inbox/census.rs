@@ -8,17 +8,11 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::List;
 
-#[derive(Hash, Debug)]
-pub(crate) struct Progress {
-    unread_result: u64,
-    read_conversation: u64,
-}
-
 impl Core {
     fn project_live_inbox(&mut self, limits: &Limits) {
         for task in self.tasks.view_tasks() {
             let row = self.tasks.task(task.number).expect("live view names its owner");
-            let entries = self.waiting_entries(limits, row);
+            let (entries, first_questions) = self.waiting_projection(limits, row);
             if let Some(party) = self.conversation_requester(row) {
                 let input = people::RestoreProjection::ChatState {
                     party,
@@ -33,7 +27,11 @@ impl Core {
             }
             self.project(
                 limits,
-                people::RestoreProjection::Waiting { source: people::NeedSource::Task(task.number), entries },
+                people::RestoreProjection::Waiting {
+                    source: people::NeedSource::Task(task.number),
+                    entries,
+                    first_questions,
+                },
             );
         }
         let mut proposals = List::with_capacity(self.tasks.person_proposals().len());
@@ -45,6 +43,7 @@ impl Core {
             let input = people::RestoreProjection::Waiting {
                 source: people::NeedSource::Proposal { party: proposal.proposer, number: proposal.number },
                 entries: self.person_proposal_entries(proposal),
+                first_questions: 0,
             };
             self.project(limits, input);
         }
@@ -100,22 +99,18 @@ impl Core {
         }
         let mut results = List::with_capacity(limits.people.people);
         for party in &self.people.parties() {
-            if !self.start_room(
-                LiveSet::Census,
-                crate::Key::People(people::Key::Person(*party)),
-                self.census_progress.len(),
-                self.census_progress.capacity(),
-            ) || !self.start_room(
-                LiveSet::ReadResults,
-                crate::Key::People(people::Key::Person(*party)),
-                results.len(),
-                results.capacity(),
-            ) {
+            let (held, capacity) = self.inbox.progress_room();
+            if !self.start_room(LiveSet::Census, crate::Key::People(people::Key::Person(*party)), held, capacity)
+                || !self.start_room(
+                    LiveSet::ReadResults,
+                    crate::Key::People(people::Key::Person(*party)),
+                    results.len(),
+                    results.capacity(),
+                )
+            {
                 break;
             }
-            self.census_progress
-                .insert(*party, Progress { unread_result: 0, read_conversation: 0 })
-                .expect("bounded census parties");
+            self.inbox.begin_census_party(*party);
             results
                 .push(ReadResults {
                     party: *party,
@@ -189,23 +184,28 @@ impl Core {
 
     fn load_census_question(&mut self, limits: &Limits, line: &tasks::ActivityLine) -> bool {
         self.prune_questions(line.task);
-        if !self.question_activity.contains_key(&(line.task, line.position))
+        let (held, capacity) = self.inbox.question_room();
+        if self.inbox.question(line.task, line.position).is_none()
             && !self.start_room(
                 LiveSet::Census,
                 crate::Key::Tasks(tasks::Key::Activity { task: line.task, position: line.position }),
-                self.question_activity.len(),
-                self.question_activity.capacity(),
+                held,
+                capacity,
             )
         {
             return false;
         }
-        self.question_activity.insert((line.task, line.position), line.clone()).expect("question fit checked");
+        self.inbox.keep_question(line.clone());
 
         let owner = self.tasks.task(line.task).expect("named question owner");
-        let entries = self.waiting_entries(limits, owner);
+        let (entries, first_questions) = self.waiting_projection(limits, owner);
         self.project(
             limits,
-            people::RestoreProjection::Waiting { source: people::NeedSource::Task(line.task), entries },
+            people::RestoreProjection::Waiting {
+                source: people::NeedSource::Task(line.task),
+                entries,
+                first_questions,
+            },
         );
         self.start_failure().is_none()
     }
@@ -215,18 +215,18 @@ impl Core {
             return self.load_census_question(limits, line);
         }
         if let crate::Record::People(people::Stored::EndedRead { task, party, through }) = record {
-            if let Some((previous, party, _)) = self.census_position {
+            if let Some((previous, party, _)) = self.inbox.census_position() {
                 unreachable!(
                     "{:?} must precede its ended owner before {:?}",
                     crate::Key::People(people::Key::EndedRead { task: previous, party }),
                     record.key()
                 );
             }
-            self.census_position = Some((*task, *party, *through));
+            self.inbox.keep_census_position(*task, *party, *through);
             return true;
         }
         let crate::Record::Tasks(tasks::Stored::Ended(row)) = record else { return false };
-        let seen = match self.census_position.take() {
+        let seen = match self.inbox.take_census_position() {
             Some((task, party, through))
                 if task == row.number && row.requester == tasks::Party::Person(party) && row.flags.conversation =>
             {
@@ -249,14 +249,9 @@ impl Core {
                     None => row.changed,
                 };
 
-                if let Some(progress) = self.census_progress.get_mut(&party) {
-                    let mark =
-                        if seen.is_none() { &mut progress.unread_result } else { &mut progress.read_conversation };
-                    let position = if seen.is_none() { row.result_position } else { row.number };
-                    if position <= *mark {
-                        return true;
-                    }
-                    *mark = position;
+                let position = if seen.is_none() { row.result_position } else { row.number };
+                if !self.inbox.advances_census_party(party, seen.is_none(), position) {
+                    return true;
                 }
                 self.project_ended_row(limits, row, party, at, seen);
             }
@@ -267,15 +262,10 @@ impl Core {
             tasks::Party::Person(party) => self.people.role(party, row.project).is_some(),
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => false,
         };
-        if visible && (seen.is_some() || !self.ended_chats.contains_key(&row.number)) {
-            if !self.ended_chats.contains_key(&row.number)
-                && !self.start_room(
-                    LiveSet::Conversations,
-                    record.key(),
-                    self.ended_chats.len(),
-                    self.ended_chats.capacity(),
-                )
-            {
+        let cached = self.inbox.ended_chat(row.number).is_some();
+        if visible && (seen.is_some() || !cached) {
+            let (held, capacity) = self.inbox.archive_room();
+            if !cached && !self.start_room(LiveSet::Conversations, record.key(), held, capacity) {
                 return false;
             }
             self.cache_ended_chat(limits, row, seen);

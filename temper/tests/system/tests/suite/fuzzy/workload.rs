@@ -74,7 +74,6 @@ fn every_family_falls_in_the_composed_workload() -> Result<(), String> {
         if gate() {
             world.observed.stretches.require_ended_recipient_probe();
         }
-        world.exclude_workload_close(&sweep);
         if !gate() {
             world.exclude_workload_other_merge(&sweep);
         }

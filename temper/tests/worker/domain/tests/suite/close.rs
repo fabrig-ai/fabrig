@@ -31,3 +31,9 @@ fn close_job_stories_replay() {
         assert_eq!(run(81, case).expect("world checks"), run(81, case).expect("world checks"));
     }
 }
+
+/// temper/docs/design/protocol/hooks.md, 4.3: the kind only accepts its own hook.
+#[test]
+fn a_close_job_refuses_a_non_hook_command_at_start() {
+    assert_eq!(run(4, Case::WrongCommand).expect("world checks").pushes, 0);
+}

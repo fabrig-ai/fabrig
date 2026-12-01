@@ -432,8 +432,13 @@ const PROCEDURE_TASK: u64 = 1;
 const PROCEDURE_QUESTION: u64 = 3;
 
 fn procedure_with_question(direct_answers: bool) -> (Core, Limits) {
-    let (mut core, limits) = tree_core();
-    core.person_answers = direct_answers;
+    let (mut core, limits) = if direct_answers {
+        tree_core_with_declarations(Box::new([]), Box::new([]), &[], &[], &[], limits().brief, |config, _| {
+            config.person_answers = true;
+        })
+    } else {
+        tree_core()
+    };
     let funder = tasks::Funder::Period { project: 1, period: 1 };
     let task = new_row(&core, PROCEDURE_TASK, funder, None);
     fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([task]));
@@ -1067,12 +1072,12 @@ fn charter_goal_bounds_refuse_an_incomplete_executor_list() {
     let mut defaults = config(1).defaults;
     defaults.charters = numbers
         .map(|number| {
-            let mut charter = core.current.charter(1).unwrap().clone();
+            let mut charter = core.settings.current().charter(1).unwrap().clone();
             charter.number = number;
             charter
         })
         .into();
-    core.current = crate::settings::Current::new(defaults, &limits, &[]);
+    *core.settings.current_mut() = crate::settings::Current::new(defaults, &limits, &[]);
     let mut rules = core.authority.rules().clone();
     rules.ceiling.delegation.kinds = kinds.into();
     let mut policy = core.authority.policy(1).unwrap().clone();
@@ -1324,7 +1329,7 @@ fn an_ended_proposal_decision_requires_the_exact_maker() {
 #[test]
 fn a_procedure_repeat_is_refused_before_authority_and_its_uncertain_effect_keeps_its_choice() {
     let (mut core, limits) = tree_core();
-    let connector = core.connectors[0];
+    let connector = core.config.connectors()[0];
     let mut new = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
     new.executor = tasks::Executor::Procedure { connector, code: u32::MAX };
     send_task(
@@ -1399,7 +1404,7 @@ fn measure_task(
 fn measure_lifts_the_named_hold_and_replays_only_the_kept_answer() {
     let (mut core, limits) = tree_core();
     sign_in(&mut core, &limits);
-    let executor = tasks::Executor::Procedure { connector: core.connectors[0], code: u32::MAX };
+    let executor = tasks::Executor::Procedure { connector: core.config.connectors()[0], code: u32::MAX };
     measure_task(&mut core, &limits, tasks::Party::Person(1), executor, tasks::Hold::Procedure);
     for _ in 0_u8..2 {
         send_task(
@@ -1493,7 +1498,7 @@ fn measure_is_not_offered_on_placed_uncertain_or_nonprocedure_holds() {
 fn measure_accepts_the_waiting_escalation_holder_without_release_standing() {
     let (mut core, limits) = tree_core();
     sign_in(&mut core, &limits);
-    let executor = tasks::Executor::Procedure { connector: core.connectors[0], code: u32::MAX };
+    let executor = tasks::Executor::Procedure { connector: core.config.connectors()[0], code: u32::MAX };
     let revision = measure_task(&mut core, &limits, tasks::Party::Person(2), executor, tasks::Hold::Procedure);
     let mut policy = core.authority.policy(1).unwrap().clone();
     let mut decider = policy.roles[0].clone();
@@ -1533,9 +1538,9 @@ fn measure_accepts_the_waiting_escalation_holder_without_release_standing() {
 #[test]
 fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
     let (mut core, limits) = tree_core();
-    core.call_parts = Map::with_capacity(3);
+    core.calls.reset_decisions_for_test(3);
     let mut run = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
-    run.authority.tools = tasks::Tools(core.settings.tools.control.0);
+    run.authority.tools = tasks::Tools(core.settings.configured().tools.control.0);
     send_task(
         &mut core,
         &limits,
@@ -1548,9 +1553,9 @@ fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
             batch: Box::new([run]),
         },
     );
-    let executor = tasks::Executor::Procedure { connector: core.connectors[0], code: u32::MAX };
+    let executor = tasks::Executor::Procedure { connector: core.config.connectors()[0], code: u32::MAX };
     let revision = measure_task(&mut core, &limits, tasks::Party::Task(1), executor, tasks::Hold::Procedure);
-    core.proofs.insert(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Engine)).unwrap();
+    core.runs.seed_proof(1, RunProof::claimed(1, 1, 1, None, fleet::HostKind::Engine));
     for (completion, target, seen) in [(1, 1, revision), (2, 7, revision.checked_add(1).unwrap()), (3, 7, revision)] {
         let key = CallKey { task: 1, attempt: 1, completion, position: 0 };
         let out = watch_outputs(
@@ -1589,7 +1594,7 @@ fn a_run_measures_only_a_delegate_at_the_seen_hold_revision() {
 
 fn person_task_flight(core: &mut Core, token: Token) -> Option<PersonTaskRoute> {
     let mut found = None;
-    for (id, flight) in &core.flights {
+    for (id, flight) in core.flights.iter() {
         if let flight::Flight::PersonTask { request, .. } = flight
             && *request == token
         {
@@ -1597,7 +1602,7 @@ fn person_task_flight(core: &mut Core, token: Token) -> Option<PersonTaskRoute> 
             break;
         }
     }
-    let flight::Flight::PersonTask { route, .. } = core.land_task(found?.token())? else { return None };
+    let flight::Flight::PersonTask { route, .. } = core.flights.land_task(found?.token())? else { return None };
     Some(route)
 }
 

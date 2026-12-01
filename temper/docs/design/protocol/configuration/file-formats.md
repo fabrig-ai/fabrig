@@ -32,16 +32,18 @@ members' JSON of `README.md`, section 8.
   print a file at the newest format. Nothing rewrites a person's file.
 - **Frozen fixtures** (section 7): for each format shipped, example
   files kept in the tree and never edited, a check refusing an edit.
-- **The first move** (section 9): a settings file's format 2 takes
-  away kind 4's `merge_job`, `close_job` and `check_timeout_ms`; every
-  other kind's newest format is 1.
+- **Shipped means released** (3): until temper's first release no
+  file's format moves, and a key whose feature goes is simply unknown
+  at format 1. Every kind's newest format is 1: a settings file's
+  format 2 was folded back into format 1 before any release (section
+  9).
 
 ## 2. A file's format
 
 | Kind of file | Its format's place | Newest | Reader | Its document |
 |---|---|---|---|---|
 | `temper.toml`, each binary's | `format`, a key of its top table | 1 | every command that reads it | `file.md` |
-| a settings file | `"format"`, a member beside `items` | 2 | `temper ctl settings apply`, `propose` and `upgrade` | `../../client/ctl/tools-acts.md`, 1 |
+| a settings file | `"format"`, a member beside `items` | 1 | `temper ctl settings apply`, `propose` and `upgrade` | `../../client/ctl/tools-acts.md`, 1 |
 | a charter file a settings file names | `format = N`, the one line of its `+++` front matter | 1 | the same, with its settings file | `../../client/ctl/overlays.md`, 2 |
 | `.temper/`'s files: `ways.toml`, a way's, a charter's and `hooks/config.toml` | `format`, a key of its top table, or its front matter's line; `hooks/config.toml`'s before any header | 1 | the forge's read and check of `.temper/`; the worker, for `hooks/config.toml` | `../temper-dir.md`, 7; `../hooks.md`, 2.3 |
 
@@ -55,11 +57,9 @@ members' JSON of `README.md`, section 8.
   format is its own, not its settings file's. A release that moves no
   format changes no file.
 - **Written only above 1:** a renderer writes `format` only where the
-  newest format is above 1, so a settings file printed by this release
-  names `"format": 2` and every other file, `init`'s among them, names
-  none, and a build that predates formats never meets a `format` its
-  person didn't write but in a settings file printed since the first
-  move.
+  newest format is above 1, so no file this release prints names one,
+  a settings file's and `init`'s among them, and a build that predates
+  formats never meets a `format` its person didn't write.
 
 ## 3. When a format moves
 
@@ -93,6 +93,12 @@ members' JSON of `README.md`, section 8.
   each written and tested in the landing that makes its move. One table
   still declares every key at the newest format; a reader keeps each
   move for as long as temper ships (section 10).
+- **Shipped means released** (the user, 2026-12-01): a format is
+  shipped once a release of temper reads it, and only a shipped format
+  has readers to keep. Until temper's first release, no file's format
+  moves: a change that would move one changes format 1 itself, so a
+  key whose feature goes is simply unknown at format 1, refused as any
+  unknown key is (section 4).
 
 ## 4. Reading an older format
 
@@ -219,32 +225,37 @@ Focused, with fuzzy where it says. Each file's document names its tests.
 
 ## 9. Upgrades
 
-- **A settings file's format 2** (`../hooks.md`, section 5): three gone
-  moves of kind 4's shape, `merge_job`, `close_job` and
-  `check_timeout_ms`, each recording the release `the release that runs
-  only repository hooks`, so a format 1 file's key is noted as
-  `settings file item N: merge_job: ignored; the release that runs only
-  repository hooks took it away` and dropped, and at format 2 each is
-  an unknown member. Its frozen fixtures are `settings/2/`, beside
-  format 1's (section 7), each format 1 file at format 2 without the
-  three members, its overlays naming format 1's charter files, whose
-  format stays 1. The readers' own test tables of moves (section 8)
-  are the format after the newest. Every other kind's newest format is
-  1; the settings stored and sent move as their families do
-  (`../../domain/landing-settings.md`, 1.1), and no version moves.
+- **The first move, folded back before any release** (the user,
+  2026-12-01: format 1 had no reader but us): a settings file's format
+  2, which took away kind 4's `merge_job`, `close_job` and
+  `check_timeout_ms` (`../hooks.md`, section 5), is format 1 again, so
+  that no format moves before temper's first release (3). Format 1
+  means what format 2 meant: the three are unknown members at every
+  format, refused as any unknown member is, naming it (section 4), and
+  no code names them. `"format": 2` is a newer format, refused by name
+  (section 5), so a file the build before printed at format 2 reads
+  once its `format` is taken out. `settings/1/` holds what `settings/2/`
+  held, each file without its `format`, its overlays naming format 1's
+  charter files as before, and `settings/2/` is gone (section 7).
+- **Every kind's newest format is 1,** and each reader's own test table
+  of moves (section 8) is format 2, the mechanism for a later move. The
+  settings stored and sent are their families' (`../../domain/landing-settings.md`,
+  1.1), and no version moves.
 - **Older builds:** a build that predates this design refuses `format`
   as an unknown key or member. Nothing this release writes names it, and
   its release notes say that a file naming `format = 1` is refused by a
   build before it.
-- **The first move** of a format comes with the change that needs it:
-  its records, their named code and the new format's fixtures, in one
-  landing.
+- **The first move** of a format comes after temper's first release
+  (3), with the change that needs it: its records, their named code and
+  the new format's fixtures, in one landing.
 
 ## 10. Open questions
 
 - **smith's own `config.toml`** (smith's `shell/settings.md`): the same
   rule in smith's design, since a person writes it too, the default; or
   smith keeps its own (`../../draft/formats.md`, section 11).
-- **How long a format keeps reading:** for as long as temper ships, the
-  default, since a person's file may sit unread; or until a major
-  release, which would say so a release ahead.
+- **How long a format keeps reading once temper is released:** for as
+  long as temper ships, the default, since a person's file may sit
+  unread; or until a major release, which would say so a release ahead.
+  Until the first release nothing is shipped, and no format moves
+  (section 3).

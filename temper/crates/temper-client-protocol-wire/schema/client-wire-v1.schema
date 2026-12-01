@@ -589,7 +589,7 @@ record CountedReview { person: u64 head: fixed 32 }
 record UnmappedReview { account: u64 head: fixed 32 verdict: Verdict }
 record Approval { scope: u32 number: u32 role: u32 freshness: RuleFreshness required: u32 read: ReviewRead counted: list 256 CountedReview remaining: option u32 refused: bool }
 record PanelSource { branch: bytes 1024 at: option fixed 32 kept: option fixed 32 }
-versioned record ChangePanel { task: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 head: option fixed 32 pull: option Pull step: Step hold: option Hold wait: option ChangeWait runs: option u64 ci: Ci gates: list 64 Gate approvals: list 8192 Approval unmapped_reviews: list 256 UnmappedReview repairs: Used resolutions: Used updates: Used way: Way in_landing: option u64 questions: Questions ci_required: bool source: option PanelSource }
+versioned record ChangePanel { task: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 head: option fixed 32 pull: option Pull step: Step hold: option Hold wait: option ChangeWait runs: option u64 ci: Ci gates: list 64 Gate approvals: list 8192 Approval unmapped_reviews: list 256 UnmappedReview repairs: Used resolutions: Used updates: Used way: Way in_landing: option u64 questions: Questions ci_required: bool source: option PanelSource signed: list 8 ChangesSigned = [] }
 
 # Its outcome (client/forge/records.md and client/forge/family.md, 6).
 record Kinds { read: bool push: bool open: bool land: bool review: bool status: bool comment: bool issue: bool branch: bool }
@@ -652,7 +652,7 @@ record NamedLater { main: NamedModel subagents: list 64 NamedModel }
 record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }
 record RepairGoalSettings { charter: u32 llm: option NamedLlm priority: u32 budget: u64 }
 record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 goal: RepairGoalSettings }
-record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine dropped merge_job: option bytes 4096 = none dropped close_job: option bytes 4096 = none landing_attempts: u8 dropped check_timeout_ms: option u64 = none gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait repairs: option RepairSettings flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = true copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
+record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine landing_attempts: u8 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait repairs: option RepairSettings flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = true copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
 enum SettingsReportFormat { junit, lines }
 record SettingsGateReport {
     artifact: bytes 32

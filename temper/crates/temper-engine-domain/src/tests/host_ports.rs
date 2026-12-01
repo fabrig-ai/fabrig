@@ -74,18 +74,15 @@ fn a_staged_retry_replays_only_the_settled_bytes() {
     let (mut root, env, task) = claimed_in(jig_domain_link::Phase::Active);
     let key = core::CallKey { task, attempt: ATTEMPT, completion: COMPLETION, position: 0 };
     let state = core::test_access::core_mut(&mut root.engine);
-    state.call_parts.insert(key, core::CallPart::Unavailable).unwrap();
-    state
-        .call_settled
-        .insert(
-            key,
-            core::SettledCall {
-                serial: 1,
-                tool: b"see".as_slice().into(),
-                answer: core::SettledAnswer::Host { error: false, body: b"first answer".as_slice().into() },
-            },
-        )
-        .unwrap();
+    state.calls.seed_decision(key, core::CallPart::Unavailable);
+    state.calls.seed_settled(
+        key,
+        core::SettledCall {
+            serial: 1,
+            tool: b"see".as_slice().into(),
+            answer: core::SettledAnswer::Host { error: false, body: b"first answer".as_slice().into() },
+        },
+    );
     crate::try_step(&mut root, &env, arrival(task, ATTEMPT, b"see", Tool::Unavailable)).unwrap();
     assert_eq!(
         next(&mut root, &env),

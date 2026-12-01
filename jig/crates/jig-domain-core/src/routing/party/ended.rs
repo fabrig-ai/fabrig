@@ -128,17 +128,17 @@ pub(crate) fn route_ended_proposal(
                     Some(kind) => core.proposal_policy_standing(person, project, kind),
                     None => core.people.role(person, 0).is_some(),
                 };
-            let running_valid = match core.people.pending_operation(core.people_request(request).expect("party route"))
-            {
-                Some(Op::DecideProposal { decision, running, .. }) => {
-                    let accepting = match decision {
-                        people::ProposalDecision::Accept => true,
-                        people::ProposalDecision::Reject { .. } | people::ProposalDecision::Pass => false,
-                    };
-                    running.is_some() == (row.kind == tasks::ProposalKind::Settings && accepting)
-                }
-                Some(_) | None => true,
-            };
+            let running_valid =
+                match core.people.pending_operation(core.flights.people_request(request).expect("party route")) {
+                    Some(Op::DecideProposal { decision, running, .. }) => {
+                        let accepting = match decision {
+                            people::ProposalDecision::Accept => true,
+                            people::ProposalDecision::Reject { .. } | people::ProposalDecision::Pass => false,
+                        };
+                        running.is_some() == (row.kind == tasks::ProposalKind::Settings && accepting)
+                    }
+                    Some(_) | None => true,
+                };
             if allowed && !running_valid {
                 people::Outcome::refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Running })
             } else if allowed {
@@ -172,7 +172,7 @@ pub(crate) fn decided_proposal(
     row: Option<tasks::Proposal>,
     busy: bool,
 ) -> Queue<Output> {
-    if core.pending_calls.get(&key) != Some(&crate::CallHolder::DecidedProposal(proposal)) {
+    if core.calls.owner(key) != Some(crate::CallHolder::DecidedProposal(proposal)) {
         return Queue::uncapped();
     }
     let part = if busy {

@@ -292,7 +292,7 @@ fn name_own_charter(domain: &mut Domain, env: &Env<Limits>, name: &[u8], key: u8
     let mut charter = test_access::core(&domain.engine).charter(1).unwrap().clone();
     charter.number = 33;
     charter.name = Some(name.into());
-    let against = test_access::core(&domain.engine).current.newest();
+    let against = test_access::core(&domain.engine).settings.current().newest();
     assert_eq!(
         crate::tests::room_checks::settled(domain, env, {
             let change = Box::new(s::Change {

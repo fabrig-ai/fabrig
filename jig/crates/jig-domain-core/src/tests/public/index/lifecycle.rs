@@ -111,19 +111,19 @@ fn an_ended_goal_is_frozen_and_the_oldest_past_the_bound_leaves() {
 fn a_private_a_deleting_and_an_unknown_project_are_the_same_miss() {
     let (mut core, limits) = fixture();
     make(&mut core, &limits, 1, None, Some(1), false);
-    assert!(core.public_index.project(1).is_none());
-    assert!(core.public_index.project(999).is_none());
+    assert!(core.public.index().project(1).is_none());
+    assert!(core.public.index().project(999).is_none());
     visibility(&mut core, &limits, true);
     assert_eq!(ready(&core).live(), &[1]);
     visibility(&mut core, &limits, false);
-    assert!(core.public_index.project(1).is_none());
+    assert!(core.public.index().project(1).is_none());
     visibility(&mut core, &limits, true);
     let mut work = Queue::uncapped();
     let mut out = Queue::uncapped();
     crate::admission::deletion::begin(&mut core, &environment(&limits), &mut work, &mut out, Token::new(902), 1, None)
         .unwrap();
     for project in [0, 1, 999] {
-        assert!(core.public_index.project(project).is_none());
+        assert!(core.public.index().project(project).is_none());
     }
 }
 
@@ -154,7 +154,7 @@ fn a_project_is_busy_until_its_entry_is_built() {
         core.restore(&environment(&limits), crate::Record::People(people::Stored::Public { project: 1 })),
         crate::Restore::Kept
     );
-    match core.public_index.project(1) {
+    match core.public.index().project(1) {
         Some(Entry::Busy) => {}
         Some(Entry::Ready(_)) | None => panic!("restored entry waits for Open"),
     }

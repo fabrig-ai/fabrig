@@ -181,7 +181,7 @@ fn a_persons_batch_beneath_a_child_asks_each_members_holdings_under_the_tree_roo
     for number in [4, 5] {
         assert_eq!(core.tasks.root(number), Some(OWNER), "final delegate batch: {out:?}");
     }
-    assert!(core.judgements.outstanding().is_none(), "both declarers answered each member");
+    assert!(core.decision.judgements().outstanding().is_none(), "both declarers answered each member");
     drop(finish_decision(&mut core, &env));
 }
 
@@ -331,7 +331,7 @@ fn delegate_core() -> (Core, Env<Limits>) {
     let (mut core, env) = party_core();
     make_task(&mut core, &env.limits, OWNER);
     core.counters.deployment.tasks = OWNER;
-    core.proofs.insert(OWNER, RunProof::claimed(OWNER, 1, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(OWNER, RunProof::claimed(OWNER, 1, 1, None, fleet::HostKind::Worker));
     (core, env)
 }
 
@@ -584,9 +584,9 @@ fn an_answer_for_a_finished_procedure_holdings_flight_is_ignored() {
 fn a_procedure_holdings_answer_leaves_an_unrelated_flight_live() {
     use crate::routing::flight::{Flight, Internal};
     let (mut core, env) = party_core_declaring(&[SYMBOL_CONNECTOR]);
-    let request = core.internal(Internal::Admission);
+    let request = core.flights.internal(Internal::Admission);
     assert_ignored_procedure_answer(&mut core, &env, request);
-    let Some(Flight::Internal(Internal::Admission)) = core.land_task(request) else {
+    let Some(Flight::Internal(Internal::Admission)) = core.flights.land_task(request) else {
         panic!("the original flight can still land");
     };
 }

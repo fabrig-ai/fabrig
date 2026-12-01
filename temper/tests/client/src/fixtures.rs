@@ -755,6 +755,11 @@ pub fn question_with_text_bound(front: &mut Joint, words: &[u8], text: Option<u3
 pub fn agreed_question(front: &mut Joint, words: &[u8]) -> u64 {
     question_with_agreement(front, words, None, true)
 }
+/// The agreed goal's plan can pass up within the client world's clock window.
+pub fn agreed_question_with_wait(front: &mut Joint, words: &[u8], party_wait: Duration) -> u64 {
+    *front = Joint::with_agreed_question_wait(SEED, &domain_limits(), party_wait);
+    commit_question(front, words, true)
+}
 fn question_with_agreement(front: &mut Joint, words: &[u8], text: Option<u32>, agree: bool) -> u64 {
     *front = Joint::with_question_text_bound(SEED, &domain_limits(), text, agree);
     commit_question(front, words, agree)

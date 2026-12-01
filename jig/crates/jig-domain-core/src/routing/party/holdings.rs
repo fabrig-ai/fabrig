@@ -45,7 +45,7 @@ pub(crate) fn pool_route(
         pool_refused(&mut routed.work, request, why);
         return;
     }
-    if core.person_task_flights() >= env.limits.tasks.tasks {
+    if core.flights.person_task_flights() >= env.limits.tasks.tasks {
         crate::routing::refusals::pool_again(&mut routed.work, request, people::Again::Busy);
         return;
     }
@@ -110,7 +110,7 @@ pub(crate) fn pool_route(
             budget: core.period_budget(project),
         }));
     }
-    let request = core.fly_person_task(request, PersonTaskRoute::PoolSet { project, person });
+    let request = core.flights.fly_person_task(request, PersonTaskRoute::PoolSet { project, person });
     if core.tasks.funding(funder).is_some() {
         routed.work.push(Work::Tasks(tasks::Event::ResizePool {
             reply_to: ReplyTo::new(request),
@@ -139,8 +139,11 @@ pub(crate) fn begin_creation(
     members: Box<[tasks::New]>,
     symbols: Box<[Box<[people::Symbol]>]>,
 ) {
-    if core.creating_flights() == core.flight_people_capacity {
-        let full = people::TableFull { table: people::FullTable::CreationFlights, figure: core.flight_people_capacity };
+    if core.flights.creating_flights() == core.config.flight_people_capacity() {
+        let full = people::TableFull {
+            table: people::FullTable::CreationFlights,
+            figure: core.config.flight_people_capacity(),
+        };
         crate::routing::refusals::pool_again(&mut routed.work, request, people::Again::TableFull(full));
         return;
     }
@@ -156,7 +159,7 @@ pub(crate) fn begin_creation(
         None => None,
     };
     let remaining =
-        u32::try_from(core.connector_recipients.resources.len()).expect("configured connector count fits u32");
+        u32::try_from(core.config.resource_recipients().len()).expect("configured connector count fits u32");
     let creating = Creation {
         kind,
         root,
@@ -176,7 +179,7 @@ pub(crate) fn begin_creation(
     let first = creating.members.first().expect("nonempty creation").clone();
     let executor = creation_executor(&creating.kind, 0, first.executor);
     let first_symbols = creating.symbols.first().expect("one symbol list per member").clone();
-    let request = core.fly(crate::routing::flight::Flight::Creating { request, route: Some(creating) });
+    let request = core.flights.fly(crate::routing::flight::Flight::Creating { request, route: Some(creating) });
     creation_holdings(
         core,
         &mut routed.out,
@@ -196,8 +199,8 @@ pub(crate) fn created_holdings(
     holdings: Option<Box<[tasks::Holding]>>,
     refused: Option<HoldingsRefusal>,
 ) {
-    let known = core.connector_recipients.resources.contains(&connector);
-    let connectors = u32::try_from(core.connector_recipients.resources.len()).expect("connector count");
+    let known = core.config.resource_recipients().contains(&connector);
+    let connectors = u32::try_from(core.config.resource_recipients().len()).expect("connector count");
     let id = skein_lib::Id::from_token(request);
     let Some(crate::routing::flight::Flight::Creating { request: caller, route }) = core.flights.get_mut(id) else {
         return;
@@ -240,7 +243,7 @@ pub(crate) fn created_holdings(
     }
     let request = *caller;
     let Some(creating) = route.take() else { return };
-    core.reclaim_flight(id);
+    core.flights.reclaim(id);
     let project = creating.members.first().expect("nonempty batch").project;
     if project != people::DEPLOYMENT && !core.open_project(project) {
         pool_refused(&mut routed.work, request, people::Refusal::Unknown);
@@ -283,7 +286,7 @@ fn finish_creation(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, requ
                     routed.work.push(Work::Tasks(event));
                 }
             }
-            let request = core.fly(crate::routing::flight::Flight::Made {
+            let request = core.flights.fly(crate::routing::flight::Flight::Made {
                 request,
                 route: crate::routing::Made {
                     first,
@@ -358,7 +361,7 @@ pub(crate) fn roles_route(
     // Mark the old holders, including any removed below. The saved roster marks the new holders.
     core.touch_project_parties(project);
     crate::routing::view::signers::roster_changed(core, project);
-    let original = core.people_request(request).expect("party route");
+    let original = core.flights.people_request(request).expect("party route");
     let mut applied = Queue::uncapped();
     crate::routing::step::step_people(
         core,
@@ -418,7 +421,7 @@ pub(crate) fn make_service_request(
     service_role: people::Role,
 ) {
     let Party { request, person, project, .. } = party;
-    let original = core.people_request(request).expect("party route");
+    let original = core.flights.people_request(request).expect("party route");
     let outcome = match core.role_allowed(person, project, env.limits.tasks.tree_tasks) {
         Ok(()) if core.authority.role(project, service_role.number()).is_some() => {
             match crate::fresh(&mut core.counters, crate::Family::Person) {
@@ -466,7 +469,7 @@ pub(crate) fn make_service_request(
 impl Core {
     pub(crate) fn connector_permission_roles(&self, project: u32, connector: u16) -> Box<[people::PermissionRole]> {
         let mut roles = List::uncapped();
-        if let Some(mappings) = self.permission_roles.get(&project) {
+        if let Some(mappings) = self.projects.permissions(project) {
             for &mapping in mappings {
                 if mapping.connector == connector {
                     roles.push(mapping).expect("uncapped permission roles");
@@ -519,7 +522,7 @@ pub(crate) fn change_policy_request(
     match core.change_policy(&env.limits, person, project, change) {
         Ok((snapshot, resize)) => {
             core.touch_project_parties(project);
-            let name = core.names.get(&project).expect("project policy has a name").clone();
+            let name = Box::from(core.project_name(project).expect("project policy has a name"));
             routed.out.push(Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Policy {
                 project,
                 name,
@@ -528,7 +531,7 @@ pub(crate) fn change_policy_request(
             core.tell_funding_policy_change(project, before, &mut routed.out);
             if let Some(budget) = resize.period {
                 routed.work.push(Work::Tasks(tasks::Event::ResizePeriod {
-                    reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+                    reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
                     project,
                     period,
                     budget,
@@ -538,7 +541,7 @@ pub(crate) fn change_policy_request(
                 for pool in &resize.pools {
                     if (pool.to < pool.from) == cuts {
                         routed.work.push(Work::Tasks(tasks::Event::ResizePool {
-                            reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+                            reply_to: ReplyTo::new(core.flights.internal(crate::routing::flight::Internal::Admission)),
                             project,
                             person: pool.person,
                             period,
@@ -583,7 +586,7 @@ fn creation_holdings(
     symbols: &[people::Symbol],
 ) {
     let parent_lineage = core.tasks.parent_lineage(parent);
-    for &connector in core.connector_recipients.resources.as_ref() {
+    for &connector in core.config.resource_recipients() {
         let mut named = List::with_capacity(u32::try_from(symbols.len()).expect("bounded member symbols"));
         for symbol in symbols {
             if symbol.connector == connector {

@@ -37,6 +37,7 @@ pub fn panel(task: u64, step: w::Step) -> w::ChangePanel {
         ci_required: true,
         ci: w::Ci::Passed,
         approvals: List::with_capacity(0),
+        signed: List::with_capacity(0),
         unmapped_reviews: List::with_capacity(0),
         gates,
         repairs: w::Used { used: 1, limit: 2 },

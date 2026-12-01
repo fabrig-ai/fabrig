@@ -65,7 +65,7 @@ fn a_change_refusal_keeps_the_named_producer_words() {
         .expect("a pending change call")
         .into_token();
     let part = CallPart::DelegationDenied { answer: Answer::Refuse, findings: Box::new([]) };
-    state.call_parts.insert(key, part.clone()).unwrap();
+    state.calls.seed_decision(key, part.clone());
     let context = ChangeChoice { named: None, project: 1, producers: Box::new([PRODUCER]), ignored: Box::new([]) };
     let flight = Flight::new(key, NAME.into(), TOOL.into(), FlightRender::Change(Box::new(context)));
     domain.host_calls.begin_render(right, flight).unwrap();

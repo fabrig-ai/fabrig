@@ -236,8 +236,8 @@ fn a_close_job_starts_at_the_tip_read_before_assignment() {
     assert_eq!(live_task(&world, job.run.raw()).requester, tasks::Party::Task(task));
     let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("close job spec");
     assert_eq!(decoded.command.as_ref(), b"repo/.temper/hooks/close");
-    assert!(decoded.find && decoded.refusal);
-    assert!(decoded.fallback.is_empty());
+    assert!(decoded.refusal);
+    assert!(decoded.find, "the deployed worker still needs the discovery flag");
     assert_eq!(decoded.request.as_ref(), REQUEST);
     assert_eq!(change_row(&world, task).close.as_deref(), Some(REQUEST));
     let workspace = job.workspace.as_ref().expect("writable workspace");
@@ -365,8 +365,8 @@ fn a_close_change_ignores_legacy_hook_parameter_twenty() {
         let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("close job spec");
         assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
         assert_eq!(spec.request.as_ref(), REQUEST);
-        assert!(spec.find && spec.refusal);
-        assert!(spec.fallback.is_empty());
+        assert!(spec.refusal);
+        assert!(spec.find, "the deployed worker still needs the discovery flag");
         world.close();
     }
 }

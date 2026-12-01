@@ -45,7 +45,7 @@ fn a_policy_change_past_the_templates_limit_is_refused() {
 #[test]
 fn a_policy_change_overriding_a_template_twice_is_refused_as_a_repeated_identity() {
     let (mut core, _) = make_tree();
-    core.current.test_templates(Box::new([template()]));
+    core.settings.current_mut().test_templates(Box::new([template()]));
     let first = people::TemplateOverride {
         template: template().number,
         executor: None,
@@ -62,7 +62,7 @@ fn a_policy_change_overriding_a_template_twice_is_refused_as_a_repeated_identity
         core.change_policy(&limits(), OWNER, PROJECT, twice),
         Err(people::Refusal::Limit { which: people::LimitKind::Duplicate })
     );
-    assert_eq!(core.template_overrides.get(&PROJECT), Some(&Box::from([first])));
+    assert_eq!(core.projects.overrides(PROJECT), Some([first].as_slice()));
 }
 
 pub(super) fn template() -> Template {
@@ -92,7 +92,7 @@ pub(super) fn template() -> Template {
 #[test]
 fn project_templates_without_overrides_read_current_templates_for_known_and_unknown_projects() {
     let (mut core, _) = make_tree();
-    core.current.test_templates(Box::new([template()]));
+    core.settings.current_mut().test_templates(Box::new([template()]));
     for project in [PROJECT, UNKNOWN] {
         assert_eq!(core.project_templates(project).as_ref(), &[template()], "project {project}");
     }
@@ -100,7 +100,7 @@ fn project_templates_without_overrides_read_current_templates_for_known_and_unkn
 
 fn core_with_template_override() -> Core {
     let (mut core, limits) = make_tree();
-    core.current.test_templates(Box::new([template()]));
+    core.settings.current_mut().test_templates(Box::new([template()]));
     core.change_policy(
         &limits,
         OWNER,
@@ -128,9 +128,9 @@ fn project_templates_apply_only_the_named_projects_overrides() {
 #[test]
 fn project_templates_omit_retired_templates_even_with_retained_project_overrides() {
     let mut core = core_with_template_override();
-    let revision = core.current.newest().checked_add(1).expect("next revision");
+    let revision = core.settings.current().newest().checked_add(1).expect("next revision");
     drop(crate::settings::apply(
-        &mut core.current,
+        core.settings.current_mut(),
         &[crate::settings::Item {
             setting: crate::settings::Setting::Template(PROJECT),
             edit: crate::settings::Edit::Removed,
@@ -179,8 +179,8 @@ fn an_override_replaces_only_the_fields_it_names() {
             "{name}"
         );
         let (mut core, _) = make_tree();
-        core.current.test_templates(Box::new([template()]));
-        assert_eq!(templates::current_merged(&core.current, &[overrides]).as_ref(), &[expected], "{name}");
+        core.settings.current_mut().test_templates(Box::new([template()]));
+        assert_eq!(templates::current_merged(core.settings.current(), &[overrides]).as_ref(), &[expected], "{name}");
     }
 }
 
@@ -409,7 +409,7 @@ fn settings_changes_and_restore_check_retained_template_speeds() {
         let mut core = new_core(config, &limits).unwrap();
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         let _begin = core.start_begin(false, env.wall);
-        let mut head = core.current.newest_head().clone();
+        let mut head = core.settings.current().newest_head().clone();
         head.against = 1;
         head.number = 2;
         assert!(core.restore_setting(
@@ -425,7 +425,7 @@ fn settings_changes_and_restore_check_retained_template_speeds() {
         ));
         assert_eq!(core.settings_restored(&env), accepted, "restore with {speed:?}");
         if accepted {
-            assert_eq!(core.current.template(PROJECT).unwrap().llm, Some(choice));
+            assert_eq!(core.settings.current().template(PROJECT).unwrap().llm, Some(choice));
         } else {
             assert_eq!(core.start_failure(), Some(crate::start::Failure::Settings { failure, changed: true }));
         }
@@ -438,7 +438,7 @@ fn a_policy_override_checks_the_speed_in_the_resolved_charter() {
     let mut catalogue_model = scripted_model();
     speed_example(&mut catalogue_model);
     // Keep the catalogue choice valid, so only the effective charter distinguishes the cases.
-    core.settings.models = Box::new([catalogue_model.clone()]);
+    core.settings.configured_mut().models = Box::new([catalogue_model.clone()]);
     for (speed, model, accepted) in [
         (b"fast".as_slice(), catalogue_model, true),
         (tasks::STANDARD_SPEED, scripted_model(), true),
@@ -446,10 +446,10 @@ fn a_policy_override_checks_the_speed_in_the_resolved_charter() {
     ] {
         let mut charter = core.charter(PROJECT).unwrap().clone();
         charter.policy.model = model;
-        core.current.resolved.insert(PROJECT, charter).unwrap();
+        core.settings.current_mut().resolved.insert(PROJECT, charter).unwrap();
         let choice =
             choice(FIRST_CHOICE, &[tasks::ModelEffort { speed: skein_lib::Name::from_checked(speed), ..FIRST_CHOICE }]);
-        core.current.test_templates(Box::new([Template { llm: Some(choice.clone()), ..template() }]));
+        core.settings.current_mut().test_templates(Box::new([Template { llm: Some(choice.clone()), ..template() }]));
         let overrides = Box::new([executor_override(PROJECT)]);
         let change = people::PolicyChange::Templates { overrides };
         let before = template_policy(&core);
@@ -469,19 +469,16 @@ fn a_policy_override_checks_the_speed_in_the_resolved_charter() {
 fn template_core() -> (Core, Limits) {
     let (mut core, limits) = make_tree();
     let configured = template_settings();
-    core.settings = configured.settings;
-    core.current = crate::settings::Current::new(configured.defaults, &limits, &[]);
+    *core.settings.configured_mut() = configured.settings;
+    *core.settings.current_mut() = crate::settings::Current::new(configured.defaults, &limits, &[]);
     (core, limits)
 }
 
 fn template_policy(core: &Core) -> people::PolicyValue {
-    let templates = match core.template_overrides.get(&PROJECT) {
-        Some(overrides) => overrides.as_ref(),
-        None => &[],
-    };
+    let templates = core.projects.overrides(PROJECT).unwrap_or_default();
     policy::snapshot(
         core.authority.policy(PROJECT).expect("policy"),
-        core.permission_roles.get(&PROJECT).expect("permissions"),
+        core.projects.permissions(PROJECT).expect("permissions"),
         templates,
     )
     .expect("snapshot")
@@ -498,8 +495,8 @@ fn requester_template(conversation: bool) -> Template {
 #[test]
 fn requester_template_overrides_refuse_invalid_ending_authority_without_changing_policy() {
     let (mut core, limits) = make_tree();
-    core.current.test_templates(Box::new([requester_template(false)]));
-    let templates = templates::current_merged(&core.current, &[]);
+    core.settings.current_mut().test_templates(Box::new([requester_template(false)]));
+    let templates = templates::current_merged(core.settings.current(), &[]);
     let before = template_policy(&core);
     let change = people::PolicyChange::Templates { overrides: Box::new([executor_override(PROJECT)]) };
     assert_eq!(
@@ -507,8 +504,8 @@ fn requester_template_overrides_refuse_invalid_ending_authority_without_changing
         Err(people::Refusal::Authority { proposable: None, lacking: people::Lack::Shape }),
     );
     assert_eq!(template_policy(&core), before);
-    assert_eq!(templates::current_merged(&core.current, &[]), templates);
-    assert!(core.template_overrides.get(&PROJECT).expect("seed overrides").is_empty());
+    assert_eq!(templates::current_merged(core.settings.current(), &[]), templates);
+    assert_eq!(core.projects.overrides(PROJECT).expect("seed overrides"), []);
 }
 
 #[test]
@@ -575,7 +572,7 @@ fn stored_template_overrides_keep_their_values_without_rechecking_admission() {
         restored.period_spend = 1;
         restored.templates = overrides;
         assert!(core.restore_policy(&limits, PROJECT, Box::from("Project 1"), restored.clone()), "{name}");
-        assert_eq!(core.template_overrides.get(&PROJECT), Some(&restored.templates), "{name}");
+        assert_eq!(core.projects.overrides(PROJECT), Some(restored.templates.as_ref()), "{name}");
     }
 }
 
@@ -588,21 +585,21 @@ fn a_valid_template_override_changes_and_restores_the_policy() {
         .expect("compatible override");
     clear_projects(&mut core, &limits);
     assert!(core.restore_policy(&limits, PROJECT, Box::from("Project 1"), value));
-    assert_eq!(core.template_overrides.get(&PROJECT), Some(&overrides));
+    assert_eq!(core.projects.overrides(PROJECT), Some(overrides.as_ref()));
 }
 
 #[test]
 fn prospective_templates_follow_set_removal_and_reset_without_publishing() {
     use crate::settings::{self as s, Edit, Item, Setting, Value};
     let (mut core, _) = make_tree();
-    core.current.test_templates(Box::new([template()]));
+    core.settings.current_mut().test_templates(Box::new([template()]));
     let changed = Template { shown: Box::from(b"changed".as_slice()), ..template() };
     let added = Template { number: 33, ..template() };
     let set = |value: Template| Item {
         setting: Setting::Template(value.number),
         edit: Edit::Set(Value::Template(Box::new(value))),
     };
-    drop(s::apply(&mut core.current, &[set(changed.clone()), set(added.clone())], 2));
+    drop(s::apply(core.settings.current_mut(), &[set(changed.clone()), set(added.clone())], 2));
     let before = core.project_templates(PROJECT);
     for (name, items, expected) in [
         ("unchanged", Box::<[Item]>::from([]), Box::<[Template]>::from([changed.clone(), added.clone()])),
@@ -628,7 +625,7 @@ fn prospective_templates_follow_set_removal_and_reset_without_publishing() {
             Box::<[Template]>::from([changed]),
         ),
     ] {
-        assert_eq!(s::check::templates(&core.current, &items).as_ref(), expected.as_ref(), "{name}");
+        assert_eq!(s::check::templates(core.settings.current(), &items).as_ref(), expected.as_ref(), "{name}");
         assert_eq!(core.project_templates(PROJECT), before, "{name} leaves accepted settings alone");
     }
 }

@@ -178,6 +178,7 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
         &mut core.people,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
         people::Event::Waiting {
+            first_questions: 0,
             source: people::NeedSource::Task(2),
             entries: Box::new([people::Entry {
                 task: 2,
@@ -210,9 +211,9 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
             CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(watcher) }),
         );
     }
-    let subject = core.named_watch(Token::new(30)).expect("inbox binding").subject;
+    let subject = core.flights.named_watch(Token::new(30)).expect("inbox binding").subject;
     core.touch_task_number(&limits, 2);
-    assert!(core.changed_views.contains(&subject), "a chip touch alone marks the inbox");
+    assert!(core.watches.subject_marks().contains(&subject), "a chip touch alone marks the inbox");
     watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::HoldTask { task: 2, why: tasks::Hold::Budget }));
     let out = finish_watch_outputs(&mut core, &limits);
     let mut watchers = skein_lib::Set::with_capacity(2);
@@ -245,9 +246,9 @@ fn chip_closing_names_the_connectors_waited_on_without_counting_their_effects() 
     let row = core.tasks.task(4).expect("closing task waits for connectors");
     let chip = chip_from_row_with_core(&core, &limits, row).unwrap();
     let waiting = chip.details.closing_connectors.unwrap();
-    assert_eq!(waiting.as_slice(), core.connectors.as_ref());
+    assert_eq!(waiting.as_slice(), core.config.connectors());
     assert_eq!(chip.details.live_delegates, 0);
-    let first = core.connectors[0];
+    let first = core.config.connectors()[0];
     watch_connector_outputs(
         &mut core,
         &limits,

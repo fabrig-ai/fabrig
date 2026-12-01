@@ -26,9 +26,9 @@ pub(crate) fn save(
     if let tasks::Stored::Live(task) | tasks::Stored::Ended(task) = &record {
         crate::effects::charter_holders::saved(core, task, false);
         if let tasks::Phase::Ended(_) = task.phase {
-            core.wait_alarms.forget(task.number);
+            core.waits.alarms_mut().forget(task.number);
         } else {
-            core.wait_alarms.changed(task.number);
+            core.waits.alarms_mut().changed(task.number);
         }
         // A routed batch can carry earlier snapshots of the same task.
         let due = match core.tasks.task(task.number) {
@@ -36,7 +36,7 @@ pub(crate) fn save(
             None => false,
         };
         if !due {
-            let _due = core.due.remove(&task.number);
+            core.preparation.discard_due(task.number);
         }
         core.prune_questions(task.number);
         crate::runs::waits::reports::task_saved(core, task.number, out);
@@ -71,12 +71,12 @@ pub(crate) fn save(
     if let Some(refused) = refused {
         out.push(Output::Port(refused));
     }
-    if let Some((source, entries)) = waiting {
+    if let Some((source, entries, first_questions)) = waiting {
         // A connector's charter backfill saves followers before the people census links.
         if let Some(crate::start::Phase::RestoreConnector { .. }) = core.start_phase() {
-            core.project(&env.limits, people::RestoreProjection::Waiting { source, entries });
+            core.project(&env.limits, people::RestoreProjection::Waiting { source, entries, first_questions });
         } else {
-            append_people(core, env, people::Event::Waiting { source, entries }, out);
+            append_people(core, env, people::Event::Waiting { source, entries, first_questions }, out);
         }
     }
 }
@@ -87,7 +87,7 @@ fn prepare_record(core: &mut Core, env: &Env<Limits>, record: tasks::Stored, out
             let position = crate::fresh(&mut core.counters, crate::Family::Message)
                 .expect("ending position preflighted before mutation");
             task.result_position = position;
-            assert!(core.ending_positions.insert(task.number, position) == Ok(None), "one ending position");
+            core.runs.remember_ending_position(task.number, position);
             match task.requester {
                 tasks::Party::Person(person) => {
                     core.touch_party(person);
@@ -116,8 +116,7 @@ fn prepare_record(core: &mut Core, env: &Env<Limits>, record: tasks::Stored, out
             tasks::Stored::Ended(task)
         }
         tasks::Stored::Summary(mut summary) => {
-            summary.result_position =
-                *core.ending_positions.get(&summary.number).expect("summary follows its ended row");
+            summary.result_position = core.runs.ending_position(summary.number).expect("summary follows its ended row");
             tasks::Stored::Summary(summary)
         }
         tasks::Stored::History(ref row) => {
@@ -245,7 +244,7 @@ fn task_saved(
         match task.phase {
             tasks::Phase::Ended(_) => {
                 crate::routing::run::briefs::release(core, task.number, out);
-                drop(core.workspace_credentials.remove(&task.number));
+                core.preparation.discard_credentials(task.number);
             }
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {}
         }
@@ -302,10 +301,11 @@ fn waiting(
     core: &Core,
     env: &Env<Limits>,
     record: &tasks::Stored,
-) -> Option<(people::NeedSource, Box<[people::Entry]>)> {
+) -> Option<(people::NeedSource, Box<[people::Entry]>, u32)> {
     match record {
         tasks::Stored::Live(task) | tasks::Stored::Ended(task) => {
-            Some((people::NeedSource::Task(task.number), core.waiting_entries(&env.limits, task)))
+            let (entries, first_questions) = core.waiting_projection(&env.limits, task);
+            Some((people::NeedSource::Task(task.number), entries, first_questions))
         }
         tasks::Stored::PersonProposal(row) | tasks::Stored::DecidedProposal(row) => {
             if row.first() == tasks::PROPOSAL_WITHOUT_TASK {
@@ -314,6 +314,7 @@ fn waiting(
                 Some((
                     people::NeedSource::Proposal { party: row.proposer, number: row.number },
                     core.person_proposal_entries(row),
+                    0,
                 ))
             }
         }
@@ -413,15 +414,15 @@ fn clear_stale_preparation(
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    let stale = match core.contexts.get(&task.number) {
+    let stale = match core.preparation.context(task.number) {
         Some(context) => !crate::routing::run::parts::preparation_current(core, context),
         None => false,
     };
     if stale {
         crate::routing::effect::note::abandon_preparation(core, task.number);
         crate::routing::run::results::clear(core, task.number);
-        drop(core.contexts.remove(&task.number));
-        drop(core.dependency_results.remove(&task.number));
+        core.preparation.discard_context(task.number);
+        core.runs.discard_results(task.number);
         core.discard_transcript(task.number);
         crate::routing::run::briefs::abandon(core, env, task.number, out);
         if task.phase == tasks::Phase::Active(tasks::Active::Preparing) {

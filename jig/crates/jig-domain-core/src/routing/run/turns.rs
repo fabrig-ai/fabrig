@@ -14,7 +14,7 @@ pub(crate) fn route_accepted_turn(
 ) -> Queue<Output> {
     let (task, attempt, turn) = (record.task, record.attempt, record.turn);
     let refused = &core.tasks.task(task).expect("accepted turn task live").refused;
-    let proof = core.proofs.get_mut(&task).expect("turn proof reserved before child mutation");
+    let proof = core.runs.proof_mut(task).expect("turn proof reserved before child mutation");
     assert!(proof.attempt == attempt, "turn callback retains its claim");
     let mut out = Queue::uncapped();
     match accepted {
@@ -37,7 +37,7 @@ pub(crate) fn route_accepted_turn(
                 out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Call(key))))));
             }
 
-            core.retire_parts(task, Some((attempt, turn)), &mut out);
+            core.calls.retire_parts(task, Some((attempt, turn)), &mut out);
             crate::routing::view::routes::touch_number(core, &env.limits, task);
         }
         tasks::Accepted::Already => {}

@@ -88,6 +88,14 @@ pub(super) struct Canvas {
     align: Align,
     band: Option<Paint>,
     gap: Option<Gap>,
+    linear: Option<LineWidth>,
+    overlay: Option<Paint>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct LineWidth {
+    longest: u32,
+    current: u32,
 }
 
 impl Canvas {
@@ -125,7 +133,25 @@ impl Canvas {
             align: Align::Start,
             band: None,
             gap: None,
+            linear: None,
+            overlay: None,
         }
+    }
+
+    /// Measures the same glyph stream as a drawn line, without room, wrapping or ink.
+    pub fn linear() -> Self {
+        let mut out = Self::new(0, Paint::NONE, Viewport::measure(), 0);
+        out.linear = Some(LineWidth { longest: 0, current: 0 });
+        out
+    }
+
+    pub fn longest_line(&self) -> u32 {
+        let measured = self.linear.expect("linear canvas measures widths");
+        measured.longest.max(measured.current)
+    }
+
+    pub fn overlay(&mut self, paint: Option<Paint>) {
+        self.overlay = paint;
     }
 
     pub fn gap(&mut self, end: u32, paint: Paint) {
@@ -238,6 +264,10 @@ impl Canvas {
     }
 
     pub fn safe(&mut self, bytes: &[u8], paint: Paint, focused: bool, frame: &mut Frame) {
+        let paint = match self.overlay {
+            Some(overlay) => overlay.over(paint),
+            None => paint,
+        };
         let mut next = 0;
         for at in 0..bytes.len() {
             if at < next {
@@ -275,6 +305,15 @@ impl Canvas {
     }
 
     fn glyph(&mut self, glyph: char, paint: Paint, focused: bool, frame: &mut Frame) {
+        if let Some(line) = &mut self.linear {
+            if glyph == '\n' {
+                line.longest = line.longest.max(line.current);
+                line.current = 0;
+            } else {
+                line.current = line.current.saturating_add(u32::from(width(glyph)));
+            }
+            return;
+        }
         let focused = focused || self.tagged;
         if self.single && self.row != 0 {
             return;
@@ -499,6 +538,9 @@ impl Canvas {
     }
 
     fn annotate_items(&mut self, tree: &Tree, info: &List<Info>, frame: &mut Frame) {
+        if self.items.is_empty() {
+            return;
+        }
         let mut items = core::mem::replace(&mut self.items, List::with_capacity(tree.len()));
         for item in items.iter_mut() {
             if !item.annotated {
@@ -654,6 +696,51 @@ impl Canvas {
         }
         self.column = self.right;
         self.dirty = true;
+    }
+
+    /// The visible portion of the next table row, plus the first line when capturing Spread.
+    pub fn table_view(&self, rows: u32) -> Viewport {
+        let start = self.row.saturating_add(u32::from(self.gap.is_some()));
+        let (first, height) = if self.single && start == 0 {
+            (0, 1)
+        } else if self.viewport.draw {
+            let first = self.viewport.first.saturating_sub(start);
+            let last = self.viewport.first.saturating_add(u32::from(self.viewport.height)).saturating_sub(start);
+            (first, u16::try_from(last.min(rows).saturating_sub(first)).expect("the slice fits the viewport height"))
+        } else {
+            (0, 0)
+        };
+        Viewport { first, height, origin: 0, left: 0, draw: height != 0 }
+    }
+
+    pub fn table_background(&self) -> Paint {
+        self.band.unwrap_or(self.background())
+    }
+
+    /// Commits the visible lines of a grid row. Unseen lines still count toward scrolling.
+    pub fn table_lines(&mut self, rows: u32, first: u32, offset: u16, grid: &Frame, frame: &mut Frame) {
+        if first > 0 || grid.size().rows == 0 {
+            // Commit once to consume a pending gap and record any first-line capture.
+            self.blank_line(frame);
+            self.row = self.row.saturating_add(if grid.size().rows == 0 { rows } else { first }.saturating_sub(1));
+        }
+        let start = self.left.saturating_add(self.indent).saturating_add(offset).min(self.right);
+        for row in 0..grid.size().rows {
+            self.content_start = start;
+            self.column = start;
+            let cells = grid.row(row).expect("visible table line exists");
+            for cell in cells {
+                if width(cell.glyph) == 2 && self.column.saturating_add(1) >= self.right {
+                    break;
+                }
+                self.set(self.column, Ink { cell: *cell, focused: false, caret: false });
+                self.column = self.column.saturating_add(1);
+            }
+            self.blank_line(frame);
+        }
+        if grid.size().rows != 0 {
+            self.row = self.row.saturating_add(rows.saturating_sub(first).saturating_sub(u32::from(grid.size().rows)));
+        }
     }
 
     pub fn field(&mut self, node: &Node, focus: &Focus, theme: &Theme, paint: Paint, frame: &mut Frame) {

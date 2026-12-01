@@ -113,8 +113,6 @@ pub struct JobSpec {
     pub outdated: bool,
     /// Decoded only for kind 5.
     pub finish: Option<FinishRequest>,
-    /// Whether to discover the moment’s hook in the job’s checkout.
-    pub find: bool,
 }
 
 /// The finish job asks for a check, a push, or both (temper/docs/design/domain/worker/jobs.md, 1).

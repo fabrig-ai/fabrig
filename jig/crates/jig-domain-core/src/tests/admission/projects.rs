@@ -45,6 +45,6 @@ fn the_last_u32_project_number_fits_and_the_next_make_changes_nothing() {
         Some(people::Refusal::Limit { which: people::LimitKind::Projects })
     );
     assert_eq!(core.counters.deployment(), header);
-    assert_eq!(core.projects.as_slice(), [1, u32::MAX]);
-    assert_eq!(core.names.get(&u32::MAX).expect("made project's name").as_ref(), "Last");
+    assert_eq!(core.projects.numbers().as_slice(), [1, u32::MAX]);
+    assert_eq!(core.project_name(u32::MAX).expect("made project's name"), "Last");
 }

@@ -103,7 +103,7 @@ impl Inputs<'_> {
         let mut authority =
             if kind == forge_change::Delegate::Close { close_authority(&context) } else { child_authority(&context)? };
         // domain/agent/agents.md: only producing, repairs and resolutions may ask.
-        authority.tools.0 &= !self.core.settings.tools.settings;
+        authority.tools.0 &= !self.core.settings.configured().tools.settings;
         let asking = match kind {
             forge_change::Delegate::Produce
             | forge_change::Delegate::Repair(_)
@@ -115,7 +115,7 @@ impl Inputs<'_> {
             | forge_change::Delegate::Finish => false,
         };
         if !asking {
-            authority.tools.0 &= !self.core.settings.tools.message.0;
+            authority.tools.0 &= !self.core.settings.configured().tools.message.0;
         }
         if let forge_change::Delegate::Merge { base, from } = kind {
             let bound = job?;
@@ -326,7 +326,7 @@ impl Inputs<'_> {
         if kind != forge_change::GateKind::Agent {
             return Some(());
         }
-        authority.tools.0 &= self.core.settings.tools.read.0;
+        authority.tools.0 &= self.core.settings.configured().tools.read.0;
         let mut grants = List::with_capacity(self.task_limits.authority_grants);
         for grant in &authority.grants {
             if grant.connector == self.connector && forge::READ_KINDS.contains(&grant.kind) {

@@ -107,7 +107,7 @@ fn send(core: &mut Core, limits: &Limits, event: CoreEvent) -> Box<[Output]> {
     result.into_boxed()
 }
 fn change(core: &mut Core, limits: &Limits, items: Box<[s::Item]>) -> Box<[Output]> {
-    let against = core.current.newest();
+    let against = core.settings.current().newest();
     send(core, limits, {
         let change = Box::new(s::Change { against, items, running: s::Running::Stays });
         CoreEvent::Act {
@@ -129,7 +129,7 @@ fn propose(core: &mut Core, limits: &Limits, items: Box<[s::Item]>) -> Box<[Outp
     propose_as(core, limits, SIGN_IN, items)
 }
 fn propose_as(core: &mut Core, limits: &Limits, sign_in: u64, items: Box<[s::Item]>) -> Box<[Output]> {
-    let against = core.current.newest();
+    let against = core.settings.current().newest();
     send(core, limits, {
         let change = Box::new(s::Proposed { against, reason: b"review".as_slice().into(), items });
         CoreEvent::Act {
@@ -211,7 +211,7 @@ fn writes(requests: &[Output]) -> u32 {
 fn an_owner_of_both_sets_charters_and_a_project_policy_in_one_change() {
     let (mut core, limits) = fixture();
     let value = replacement(&core);
-    let mut charter = core.current.charter(1).unwrap().clone();
+    let mut charter = core.settings.current().charter(1).unwrap().clone();
     charter.policy.instructions = b"new instructions".as_slice().into();
     let items = Box::new([
         s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(s::Value::Charter(Box::new(charter.clone()))) },
@@ -219,7 +219,7 @@ fn an_owner_of_both_sets_charters_and_a_project_policy_in_one_change() {
     ]);
     let output = change(&mut core, &limits, items);
     assert_eq!(outcome(&output), people::Outcome::SettingsChanged { revision: 2 });
-    assert_eq!(core.current.charter(1), Some(&charter));
+    assert_eq!(core.settings.current().charter(1), Some(&charter));
     assert_eq!(core.configured_policy(PROJECT), Some(value.clone()));
     assert_eq!(core.authority.policy(PROJECT), Some(&value.policy));
     assert_eq!(
@@ -234,8 +234,8 @@ fn an_owner_of_both_sets_charters_and_a_project_policy_in_one_change() {
             .budget,
         NEW_POOL_BUDGET
     );
-    assert_eq!(core.current.value(s::Setting::ProjectPolicy { project: PROJECT }), None);
-    assert_eq!(core.current.changes.len(), 1);
+    assert_eq!(core.settings.current().value(s::Setting::ProjectPolicy { project: PROJECT }), None);
+    assert_eq!(core.settings.current().changes.len(), 1);
     let mut saved = false;
     for request in &output {
         if let Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Policy {
@@ -317,8 +317,8 @@ fn a_project_policy_change_records_the_policy_it_replaced() {
             replaced: s::Replaced::Value(s::Value::Policy(Box::new(before)))
         }]
     );
-    assert!(core.current.changes.is_empty());
-    assert!(core.current.applications.is_empty());
+    assert!(core.settings.current().changes.is_empty());
+    assert!(core.settings.current().applications.is_empty());
 }
 
 #[test]
@@ -327,7 +327,7 @@ fn a_deployment_only_owner_is_refused_a_project_policy_item() {
     let value = replacement(&core);
     let output = change(&mut core, &limits, Box::new([item(value)]));
     assert_eq!(outcome(&output), people::Outcome::refused(people::Refusal::Role { held: None }));
-    assert_eq!(core.current.newest(), 1);
+    assert_eq!(core.settings.current().newest(), 1);
 }
 
 #[test]
@@ -369,7 +369,7 @@ fn the_same_project_policy_alone_is_empty() {
         outcome(&output),
         people::Outcome::refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged })
     );
-    assert_eq!(core.current.newest(), 1);
+    assert_eq!(core.settings.current().newest(), 1);
 }
 
 #[test]
@@ -384,7 +384,7 @@ fn a_proposal_of_a_project_policy_no_party_owns_both_of_is_refused_at_entrance()
             proposable: Some(people::Accepter::Nobody)
         })
     );
-    assert!(core.settings_proposals.is_empty());
+    assert!(core.settings.proposals().is_empty());
 }
 
 #[test]
@@ -394,15 +394,15 @@ fn a_proposal_of_a_project_policy_is_accepted_only_by_an_owner_of_both() {
     let number = proposal(&propose(&mut core, &limits, Box::new([item(value.clone())])));
     let refused = ask(&mut core, &limits, OTHER_SIGN_IN, 3, decision(number));
     assert_eq!(outcome(&refused), people::Outcome::refused(people::Refusal::Role { held: None }));
-    assert_eq!(core.settings_proposals.len(), 1);
+    assert_eq!(core.settings.proposals().len(), 1);
     let accepted = ask(&mut core, &limits, SIGN_IN, 4, decision(number));
     let people::Outcome::ProposalDecided { proposer, proposal, .. } = outcome(&accepted) else {
         panic!("accepted proposal")
     };
     assert_eq!((proposer, proposal), (Proposer::Party(OWNER), number));
-    assert_eq!(core.current.head.proposal, Some((Proposer::Party(OWNER), u32::try_from(number).unwrap())));
+    assert_eq!(core.settings.current().head.proposal, Some((Proposer::Party(OWNER), u32::try_from(number).unwrap())));
     assert_eq!(core.configured_policy(PROJECT), Some(value));
-    assert!(core.settings_proposals.is_empty());
+    assert!(core.settings.proposals().is_empty());
 }
 
 #[test]
@@ -421,7 +421,7 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
         ),
     );
     assert_eq!(outcome(&output), people::Outcome::ProjectRemoved { project: PROJECT });
-    assert!(core.settings_proposals.is_empty());
+    assert!(core.settings.proposals().is_empty());
     assert!(core.tasks.person_proposal(OWNER, number).is_none());
     let mut withdrawn = false;
     let mut erased = false;
@@ -461,7 +461,7 @@ fn a_deletion_withdraws_its_policy_proposals_within_the_withdrawal_allowance() {
         let output = propose_as(&mut core, &limits, sign_in, Box::new([item(value.clone())]));
         numbers.push(proposal(&output)).unwrap();
     }
-    assert_eq!(core.settings_proposals.len(), limits.settings.proposals);
+    assert_eq!(core.settings.proposals().len(), limits.settings.proposals);
 
     // Subtract the same deletion without pending sets, counting every added write.
     let (mut baseline, _) = project_core_with_limits(OWNER, &[OWNER, OTHER], &limits);
@@ -473,7 +473,7 @@ fn a_deletion_withdraws_its_policy_proposals_within_the_withdrawal_allowance() {
     let output = ask(&mut core, &limits, SIGN_IN, 3, deletion);
     let withdrawal_writes = writes(&output) - writes(&ordinary);
     assert_eq!(outcome(&output), people::Outcome::ProjectRemoved { project: PROJECT });
-    assert!(core.settings_proposals.is_empty());
+    assert!(core.settings.proposals().is_empty());
     for (person, number) in [OWNER, OTHER].into_iter().zip(numbers.into_boxed()) {
         assert!(core.tasks.person_proposal(person, number).is_none());
     }
@@ -530,7 +530,7 @@ fn project_zero_and_unknown_projects_keep_their_distinct_refusals() {
         let mut item = item(replacement(&core));
         item.setting = s::Setting::ProjectPolicy { project };
         assert_eq!(outcome(&change(&mut core, &limits, Box::new([item]))), expected);
-        assert_eq!(core.current.newest(), 1);
+        assert_eq!(core.settings.current().newest(), 1);
     }
 }
 
@@ -575,7 +575,7 @@ fn a_whole_policy_pool_raise_past_open_room_is_refused_atomically() {
     let before = core.configured_policy(PROJECT).unwrap();
     let mut value = fills_period(&core);
     value.policy.roles[0].period_spend += 1;
-    let mut charter = core.current.charter(1).unwrap().clone();
+    let mut charter = core.settings.current().charter(1).unwrap().clone();
     charter.policy.instructions = b"must stay uncommitted".as_slice().into();
     let output = change(
         &mut core,
@@ -597,8 +597,8 @@ fn a_whole_policy_pool_raise_past_open_room_is_refused_atomically() {
         })
     );
     assert_eq!(core.configured_policy(PROJECT), Some(before));
-    assert!(core.current.changes.is_empty());
-    assert_eq!(core.current.newest(), 1);
+    assert!(core.settings.current().changes.is_empty());
+    assert_eq!(core.settings.current().newest(), 1);
 }
 
 #[test]
@@ -648,7 +648,7 @@ fn a_policy_is_checked_against_the_rules_the_change_leaves() {
     let (mut core, limits) = fixture();
     let mut value = replacement(&core);
     value.policy.period_spend = PERIOD_BUDGET + 1;
-    let mut rules = core.current.rules().clone();
+    let mut rules = core.settings.current().rules().clone();
     rules.period_spend = value.policy.period_spend;
     let output = change(
         &mut core,
@@ -685,7 +685,7 @@ fn a_whole_policy_checks_each_roles_models_as_an_owner_edit_does() {
     value.policy.ceiling.models = authority::Models::from_parts(0, false);
     let output = change(&mut core, &limits, Box::new([item(value)]));
     assert_eq!(outcome(&output), malformed(s::Setting::ProjectPolicy { project: PROJECT }, s::Fault::Reference));
-    assert_eq!(core.current.newest(), 1);
+    assert_eq!(core.settings.current().newest(), 1);
 }
 
 fn read_policy(core: &mut Core, limits: &Limits, sign_in: u64, project: u32, revision: u32) -> crate::reads::Answer {
@@ -708,18 +708,18 @@ fn current_project_policy_reads_are_whole_only_at_newest() {
     for replaced in [false, true] {
         let (mut core, limits) = fixture();
         if replaced {
-            let head = core.current.head.clone();
+            let head = core.settings.current().head.clone();
             let value = replacement(&core);
             let output = change(&mut core, &limits, Box::new([item(value)]));
             assert_eq!(outcome(&output), people::Outcome::SettingsChanged { revision: 2 });
-            core.held.heads.insert(head.number, head).unwrap();
+            core.settings.test_held_mut().heads.insert(head.number, head).unwrap();
             assert!(core.held(1), "an older revision is refused even when retained");
             assert_eq!(
                 read_policy(&mut core, &limits, SIGN_IN, PROJECT, 1),
                 crate::reads::Answer::None(crate::reads::Why::Unknown)
             );
         }
-        let revision = core.current.newest();
+        let revision = core.settings.current().newest();
         let expected = core.configured_policy(PROJECT).unwrap();
         assert_eq!(
             read_policy(&mut core, &limits, SIGN_IN, PROJECT, revision),
@@ -744,7 +744,7 @@ fn current_project_policy_reads_are_whole_only_at_newest() {
 #[test]
 fn a_project_policy_read_preserves_the_settings_audience() {
     let (mut core, limits) = project_core(OTHER, &[OWNER]);
-    let revision = core.current.newest();
+    let revision = core.settings.current().newest();
     assert_eq!(
         read_policy(&mut core, &limits, OTHER_SIGN_IN, PROJECT, revision),
         crate::reads::Answer::None(crate::reads::Why::Unknown)

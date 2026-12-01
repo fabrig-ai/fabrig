@@ -12,6 +12,7 @@ pub(crate) mod live;
 pub(crate) mod llm;
 pub(crate) mod model_names;
 mod model_ways;
+pub(crate) mod preparation;
 pub(crate) mod retained;
 pub(crate) mod run_choice;
 pub(crate) mod state;

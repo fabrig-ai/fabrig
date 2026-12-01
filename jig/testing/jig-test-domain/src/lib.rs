@@ -584,7 +584,7 @@ impl Domain {
     /// Borrow the core's settings; the testing root only translates this lookup.
     #[must_use]
     pub fn settings(&self) -> &core::settings::Current {
-        &core::test_access::core(&self.engine).current
+        core::test_access::core(&self.engine).settings.current()
     }
 
     /// Read the newest value through its owning connector (connectors.md, 17).

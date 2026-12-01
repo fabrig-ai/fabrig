@@ -39,8 +39,8 @@ impl Engine {
 
 fn take_party(core: &mut Core, env: &Env<Limits>, input: party::In, out: &mut Queue<Request>) {
     let Some(input) = charter_admitted(core, &env.limits, input, out) else { return };
-    let judged = match &core.charter_room {
-        Some(room) => room.settings(&core.current, input),
+    let judged = match core.config.charter_room() {
+        Some(room) => room.settings(core.settings.current(), input),
         None => Ok(input),
     };
     match judged {
@@ -197,7 +197,7 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
         Event::Hosting(host::Hosting::Subscribe { key, .. }) if !engine.core.current_proof(key.task, key.attempt) => {}
         Event::Hosting(host::Hosting::Decided { key, .. })
             if !engine.core.current_proof(key.task, key.attempt)
-                && engine.core.pending_calls.get(&key) != Some(&crate::CallHolder::Application) => {}
+                && engine.core.calls.owner(key) != Some(crate::CallHolder::Application) => {}
         Event::Hosting(input @ host::Hosting::Act { .. }) => {
             let host::Hosting::Act { act, carrying, .. } = &input else { unreachable!("checked host act") };
             if let Some(ask) = entrance::run(&engine.core, act, carrying.as_ref()) {
@@ -217,7 +217,7 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
         Event::Resume(token) => resume(&mut engine.core, env, token, out),
         // These exchanges answer before the caller continues; they advance no other work.
         Event::Connector(connector, Up::Effects(contract::effects::Up::ProjectRoster { request, project })) => {
-            let facts = if engine.core.projects.as_slice().contains(&project) {
+            let facts = if engine.core.projects.numbers().as_slice().contains(&project) {
                 Some(crate::settings::facts::roster(&engine.core, project))
             } else {
                 None
@@ -316,7 +316,7 @@ fn step_connector(
 }
 
 fn resume(core: &mut Core, env: &Env<Limits>, resume: Resume, out: &mut Queue<Request>) {
-    match core.land_kind(resume.0, Kind::Resume) {
+    match core.flights.land_kind(resume.0, Kind::Resume) {
         Some(Flight::ResumeHost { continuation, bytes }) => hosts::resume(core, env, *continuation, bytes, out),
         Some(Flight::ResumePublic { read }) => core_event(core, env, CoreEvent::PublicResume { read }, out),
         Some(Flight::ResumeStart(after)) => {
@@ -343,7 +343,7 @@ pub fn fire(engine: &mut Engine, env: &Env<Limits>, timer: Timer, out: &mut Queu
 
 /// Append the decision's finishing outputs after its synchronous hand-offs.
 pub fn finish(engine: &mut Engine, env: &Env<Limits>, out: &mut Queue<Request>) {
-    assert!(engine.core.pending_entrance.is_none(), "the application judged the entrance in this decision");
+    assert!(!engine.core.decision.entrance_pending(), "the application judged the entrance in this decision");
     engine.core.tasks.begin_work_moves();
     let requests = crate::finish_decision(&mut engine.core, env);
     hosts::emit(&mut engine.core, env, requests, out);

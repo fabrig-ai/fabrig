@@ -143,7 +143,7 @@ impl Core {
     ) -> Result<u32, Option<Bound>> {
         let charter = self.charter_named(settings).ok_or(None)?;
         let effective = self.charter(charter).expect("named charter offered");
-        let overlay = self.overlay_at(charter, self.current.newest());
+        let overlay = self.overlay_at(charter, self.settings.current.newest());
         if let Some(bound) = composed_bound(limits, instructions, parts, effective, overlay) {
             return Err(Some(bound));
         }

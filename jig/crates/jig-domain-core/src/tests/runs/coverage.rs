@@ -36,12 +36,13 @@ fn roster(core: &mut Core, env: &Env<Limits>, project: u32, members: &[u64]) {
     // Holder, another person and one service; the shared roster contains all three.
     limits.people = 3;
     limits.holdings = 3;
-    core.people = people::Domain::new(&limits, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people =
+        people::Domain::new(&limits, Box::new([]), core.settings.configured().deployment_provider, Box::new([]));
     core.people.start_restore(Wall::EPOCH);
     let people_env = env.with(limits);
     let mut out = Queue::uncapped();
     for party in [ALICE, BOB, SERVICE] {
-        let provider = if party == SERVICE { core.settings.deployment_provider } else { 0 };
+        let provider = if party == SERVICE { core.settings.configured().deployment_provider } else { 0 };
         let identity = people::Identity {
             key: people::IdentityKey { provider, subject: party.to_be_bytes().into() },
             login: Box::new([]),
@@ -173,7 +174,7 @@ fn preferred(number: u32) -> tasks::LlmChoice {
     }
 }
 fn with_model(core: &mut Core) {
-    core.settings.models[0].provider = core.settings.llm_providers.providers[0].number;
+    core.settings.configured_mut().models[0].provider = core.settings.configured().llm_providers.providers[0].number;
 }
 
 #[test]
@@ -188,7 +189,7 @@ fn a_named_account_refusal_keeps_its_number() {
         core.account_preference(Some(&preferred(ACCOUNT)), tasks::Payer::Party(BOB), PROJECT, None),
         Err(tasks::Refusal::Account { account: ACCOUNT, why: tasks::AccountWhy::Uses })
     );
-    core.settings.llm_providers.providers[0].number = 4;
+    core.settings.configured_mut().llm_providers.providers[0].number = 4;
     assert_eq!(
         core.account_preference(Some(&preferred(ACCOUNT)), tasks::Payer::Party(ALICE), PROJECT, None),
         Err(tasks::Refusal::Account { account: ACCOUNT, why: tasks::AccountWhy::Provider })

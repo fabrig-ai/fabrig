@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x48, 0x45, 0xa5, 0x31, 0xfa, 0x47, 0x63, 0x03, 0x2c, 0x5c, 0xe4, 0xe6, 0x00, 0xc5, 0x13, 0xe5, 0x85, 0xe1, 0xb4,
-    0x1e, 0x1d, 0x9f, 0xbd, 0x11, 0xa2, 0xc8, 0x9a, 0xc9, 0xbb, 0x0d, 0x69, 0xd0,
+    0x8d, 0xfe, 0x6e, 0x48, 0xe9, 0xe9, 0x84, 0x54, 0xe2, 0xab, 0x3c, 0xba, 0xdc, 0x2e, 0x4c, 0x1a, 0xed, 0xb0, 0x3c,
+    0xad, 0xd3, 0x5c, 0x96, 0x38, 0xbe, 0x8c, 0xee, 0x96, 0x72, 0xf7, 0x29, 0xcf,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -365,6 +365,7 @@ pub struct Limits {
     pub change_panel_gates: u32,
     pub change_panel_approvals: u32,
     pub change_panel_unmapped_reviews: u32,
+    pub change_panel_signed: u32,
     pub rule_branch: u32,
     pub rule_contexts: u32,
     pub rule_contexts_item: u32,
@@ -803,6 +804,7 @@ pub const CEILINGS: Limits = Limits {
     change_panel_gates: 64,
     change_panel_approvals: 8_192,
     change_panel_unmapped_reviews: 256,
+    change_panel_signed: 8,
     rule_branch: 1_024,
     rule_contexts: 64,
     rule_contexts_item: 1_024,
@@ -1241,6 +1243,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "change_panel_gates",
     "change_panel_approvals",
     "change_panel_unmapped_reviews",
+    "change_panel_signed",
     "rule_branch",
     "rule_contexts",
     "rule_contexts_item",
@@ -1683,6 +1686,7 @@ impl Limits {
             self.change_panel_gates,
             self.change_panel_approvals,
             self.change_panel_unmapped_reviews,
+            self.change_panel_signed,
             self.rule_branch,
             self.rule_contexts,
             self.rule_contexts_item,
@@ -2126,6 +2130,7 @@ impl Limits {
             change_panel_gates: self.change_panel_gates.min(most),
             change_panel_approvals: self.change_panel_approvals.min(most),
             change_panel_unmapped_reviews: self.change_panel_unmapped_reviews.min(most),
+            change_panel_signed: self.change_panel_signed.min(most),
             rule_branch: self.rule_branch.min(most),
             rule_contexts: self.rule_contexts.min(most),
             rule_contexts_item: self.rule_contexts_item.min(most),
@@ -2566,6 +2571,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGE_PANEL_GATES,
     paths::CHANGE_PANEL_APPROVALS,
     paths::CHANGE_PANEL_UNMAPPED_REVIEWS,
+    paths::CHANGE_PANEL_SIGNED,
     paths::RULE_BRANCH,
     paths::RULE_CONTEXTS,
     paths::RULE_CONTEXTS,
@@ -4352,6 +4358,7 @@ pub mod paths {
     pub const CHANGE_PANEL_QUESTIONS: Path = Path::new("ChangePanel.questions");
     pub const CHANGE_PANEL_CI_REQUIRED: Path = Path::new("ChangePanel.ci_required");
     pub const CHANGE_PANEL_SOURCE: Path = Path::new("ChangePanel.source");
+    pub const CHANGE_PANEL_SIGNED: Path = Path::new("ChangePanel.signed");
     pub const CHANGE_PANEL_VERSION: Path = Path::new("ChangePanel (version)");
     pub const CHANGE_PANEL_TAIL: Path = Path::new("ChangePanel (tail)");
     pub const KINDS_READ: Path = Path::new("Kinds.read");
@@ -36448,6 +36455,7 @@ pub struct ChangePanel {
     pub questions: Questions,
     pub ci_required: bool,
     pub source: Option<PanelSource>,
+    pub signed: List<ChangesSigned>,
 }
 
 // Record: ChangePanel.
@@ -36487,11 +36495,13 @@ impl ChangePanel {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("PanelSource"),
         skein_codec::bounds::Node::Option { item: 32 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 14, 16, 17, 19, 21, 23, 24, 25, 26, 27, 29, 30, 31, 33] },
+        skein_codec::bounds::Node::Named("ChangesSigned"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_panel_signed), item: 34, size: size_of::<ChangesSigned>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 14, 16, 17, 19, 21, 23, 24, 25, 26, 27, 29, 30, 31, 33, 35] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 261;
+    pub const ENCODED_AT_ZERO: u64 = 265;
 }
 
 impl Record for ChangePanel {
@@ -36541,6 +36551,7 @@ impl Record for ChangePanel {
         field::write(field::Nested, &self.questions, limits, out, paths::CHANGE_PANEL_QUESTIONS)?;
         field::write(field::Boolean, &self.ci_required, limits, out, paths::CHANGE_PANEL_CI_REQUIRED)?;
         field::write(field::Optional { item: field::Nested }, &self.source, limits, out, paths::CHANGE_PANEL_SOURCE)?;
+        field::write(field::Sequence { limit: limits.change_panel_signed.min(CEILINGS.change_panel_signed), minimum: 49, item: field::Nested }, &self.signed, limits, out, paths::CHANGE_PANEL_SIGNED)?;
         Ok(())
     }
 
@@ -36571,6 +36582,7 @@ impl Record for ChangePanel {
             questions: field::read(field::Nested, limits, reader, paths::CHANGE_PANEL_QUESTIONS)?,
             ci_required: field::read(field::Boolean, limits, reader, paths::CHANGE_PANEL_CI_REQUIRED)?,
             source: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PANEL_SOURCE)?,
+            signed: field::read(field::Sequence { limit: limits.change_panel_signed.min(CEILINGS.change_panel_signed), minimum: 49, item: field::Nested }, limits, reader, paths::CHANGE_PANEL_SIGNED)?,
         })
     }
 }
@@ -43980,6 +43992,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.change_panel_gates,
     CEILINGS.change_panel_approvals,
     CEILINGS.change_panel_unmapped_reviews,
+    CEILINGS.change_panel_signed,
     CEILINGS.rule_branch,
     CEILINGS.rule_contexts,
     CEILINGS.rule_contexts_item,

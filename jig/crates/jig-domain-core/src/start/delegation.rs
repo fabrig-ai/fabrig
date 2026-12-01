@@ -21,14 +21,18 @@ impl Deployment {
     /// Capture each changed setting's new default executors and its stored name before names are filled.
     pub(crate) fn released(core: &Core, previous: &Map<Setting, settings::Default>, limits: &Limits) -> Self {
         let mut changes = Map::with_capacity(limits.authority.projects.checked_add(1).expect("policy and rules slots"));
-        if !core.brought.is_empty() {
-            for (&setting, change) in &core.current.changes {
+        if !core.settings.to_bring().is_empty() {
+            for (&setting, change) in &core.settings.current().changes {
                 if let Some(value) = &change.value
                     && let Some(before) = previous.get(&setting)
-                    && let Some(after) = core.current.default_value(setting)
+                    && let Some(after) = core.settings.current().default_value(setting)
                 {
-                    let fresh =
-                        select(&core.brought, ceiling(after), ceiling(&before.value), limits.authority.executors);
+                    let fresh = select(
+                        core.settings.to_bring(),
+                        ceiling(after),
+                        ceiling(&before.value),
+                        limits.authority.executors,
+                    );
                     if !fresh.is_empty() {
                         let name = match value.name() {
                             Some(name) => Some(skein_lib::bytes::copy_of(name)),
@@ -147,7 +151,7 @@ impl Core {
     /// that brought and left nothing.
     #[must_use]
     pub fn settings_brought(&self) -> &settings::Brought {
-        &self.settings_brought
+        self.settings.brought()
     }
 
     pub(super) fn bring_delegation(
@@ -157,7 +161,7 @@ impl Core {
         before_link: u32,
         out: &mut Queue<Output>,
     ) {
-        let given = core::mem::replace(&mut self.brought, Box::new([]));
+        let given = self.settings.take_to_bring();
         if given.is_empty() {
             return;
         }
@@ -165,7 +169,7 @@ impl Core {
         let mut saves = Map::with_capacity(settings::brought_writes(&env.limits).expect("delegation write room"));
         if let Some(mut deployment) = deployment {
             if let Some(released) = deployment.changes.remove(&Setting::Rules) {
-                let mut rules = self.current.rules().clone();
+                let mut rules = self.settings.current().rules().clone();
                 let mut widened = Widened::new(env.limits.authority.executors, 1);
                 widened.include(
                     Lacking::Ceiling(Setting::Rules),
@@ -186,7 +190,7 @@ impl Core {
                 }
             }
             for (&setting, released) in &deployment.changes {
-                if let Some(value) = self.current.value(setting)
+                if let Some(value) = self.settings.current().value(setting)
                     && let Some(policy) = value.as_policy()
                 {
                     let mut policy = policy.clone();
@@ -202,9 +206,9 @@ impl Core {
         }
         let eligible = select(&given, self.rules_kinds(), &[], env.limits.authority.executors);
         if !eligible.is_empty() {
-            for project in self.projects.to_boxed() {
+            for project in self.projects.numbers().to_boxed() {
                 if project != people::DEPLOYMENT
-                    && !self.deletions.contains(project)
+                    && !self.projects.deletions().contains(project)
                     && let Some(row) = self.bring_project(env, project, &eligible, &mut report)
                 {
                     keep(&mut saves, row);
@@ -213,7 +217,7 @@ impl Core {
             self.bring_tasks(env, &eligible, &mut report, &mut saves);
         }
         save(saves, before_link, out);
-        self.start.brought = Some(report.finish(&given));
+        self.lifecycle.script_mut().brought = Some(report.finish(&given));
     }
 
     fn bring_tasks(
@@ -267,7 +271,7 @@ impl Core {
         let row = self.tasks.task(number).expect("live task");
         let held = &row.authority.delegation.kinds;
         if row.project == people::DEPLOYMENT
-            || self.deletions.contains(row.project)
+            || self.projects.deletions().contains(row.project)
             || held.is_empty()
             || task_ended(row)
         {
@@ -320,7 +324,7 @@ impl Core {
     }
 
     fn rules_kinds(&self) -> &[Executor] {
-        &self.current.rules().ceiling.delegation.kinds
+        &self.settings.current().rules().ceiling.delegation.kinds
     }
 
     fn bring_change(
@@ -337,7 +341,7 @@ impl Core {
         let offered = offered.ok()??;
         let mut stored = offered.clone();
         stored.set_name(released.name.as_deref());
-        let changed = self.current.changes.get_mut(&setting).expect("stored change");
+        let changed = self.settings.current_mut().changes.get_mut(&setting).expect("stored change");
         changed.value = Some(offered);
         let changed = settings::Changed { value: Some(stored), revision: changed.revision };
         Some(Record::Core(CoreRecord::Settings(settings::Record::Changed { setting, changed })))
@@ -355,10 +359,10 @@ impl Core {
         }
         let item = settings::Item { setting, edit: Edit::Set(value) };
         settings::check_change(
-            &self.current,
+            self.settings.current(),
             core::slice::from_ref(&item),
-            &self.settings,
-            &self.connectors,
+            self.settings.configured(),
+            self.config.connectors(),
             &env.limits,
         )?;
         match item.edit {
@@ -410,7 +414,7 @@ impl Core {
                 | Value::Application(_),
             )) => unreachable!("delegation replaces the project policy"),
         };
-        let rules = self.current.rules();
+        let rules = self.settings.current().rules();
         if !policy::role_models_fit(&value.policy, rules) {
             return Err(());
         }
@@ -419,7 +423,7 @@ impl Core {
         };
         assert!(resize.period.is_none() && resize.pools.is_empty(), "bringing delegation never changes spend");
         self.commit_policy(project, value.policy, value.permissions, value.templates);
-        let name = self.names.get(&project).expect("live project name").clone();
+        let name = Box::from(self.project_name(project).expect("live project name"));
         Ok(Some(Record::People(people::Stored::Policy { project, name, value: snapshot })))
     }
 }

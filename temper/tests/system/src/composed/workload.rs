@@ -67,9 +67,8 @@ impl World {
             temper_engine_domain_world::oracle::config::landing(&mut config, 1).gate_timeout_ms = 60_000;
         }
         let planned_bounds = draw.as_ref().map_or(&[][..], faults::FaultDraw::bounds);
-        let close_refusal = draw.as_ref().is_some_and(|draw| draw.plans(temper_faults::forge::CLOSE_REFUSED));
         let world = Self::configured_values(scheduling, scripts::idle(), true, config, |limits| {
-            setup::limits(limits, planned_bounds, &workload, close_refusal);
+            setup::limits(limits, planned_bounds, &workload);
         });
         let mut world = Self::with_two_accounts(world);
         world.account_case.take().expect("two people");
@@ -342,9 +341,7 @@ impl World {
                 "{name} starts after {after} lands"
             );
         }
-        if !self.workload_park_deferred() {
-            self.workload_choose_park(assignment);
-        }
+        self.workload_choose_park(assignment);
         let mut script = scripts::assigned(self, assignment);
         let park_cell_job = self.workload_cell_script(assignment, &mut script);
         let mut process = if self.lanes[0].assignment.as_ref().is_some_and(|previous| previous.task == assignment.task)

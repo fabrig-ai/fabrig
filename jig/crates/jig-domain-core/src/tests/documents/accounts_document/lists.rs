@@ -43,18 +43,19 @@ fn me_adds_the_largest_visible_list_omission_to_the_charters_count() {
             &mut out,
         );
         // One extra catalogue model is omitted by a rest charter with no alternative room.
-        let mut added = crate::settings::catalogue::entries(&core.current)[0].clone();
+        let mut added = crate::settings::catalogue::entries(core.settings.current())[0].clone();
         added.number = 2;
         added.model.name = b"another".as_slice().into();
-        core.current
+        core.settings
+            .current_mut()
             .defaults
             .insert(
                 crate::settings::Setting::Model(2),
                 crate::settings::Default { value: crate::settings::Value::Model(Box::new(added)), revision: 1 },
             )
             .unwrap();
-        core.current.test_charter_mut(1).rest = true;
-        core.current.test_templates(Box::new([Template {
+        core.settings.current_mut().test_charter_mut(1).rest = true;
+        core.settings.current_mut().test_templates(Box::new([Template {
             name: None,
             number: 1,
             executor: people::TemplateExecutor::Charter(1),
@@ -222,9 +223,9 @@ fn a_key_first_accounts_list_takes_the_direct_way_where_configured() {
             vec![account(OWN, accounts::Holder::Party(ALICE)), source(OWN, FIRST_SOURCE, 0, accounts::Kind::Key)];
         let (mut core, env) = fixture_lists(records, true);
         if direct {
-            let mut program = core.settings.endpoints[0].clone();
+            let mut program = core.settings.configured().endpoints[0].clone();
             program.program = Some(b"claude_code".as_slice().into());
-            core.settings.endpoints = Box::new([
+            core.settings.configured_mut().endpoints = Box::new([
                 program,
                 EndpointFacts {
                     providers: Box::new([]),

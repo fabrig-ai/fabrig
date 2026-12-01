@@ -636,6 +636,7 @@ fn panel(pull: Option<u64>) -> Box<temper_engine_domain_forge::Document> {
             remaining: Some(1),
             refused: false,
         }]),
+        signed: Box::new([]),
         unmapped_reviews: Box::new([]),
         repairs: f::PanelUsed { used: 1, limit: 2 },
         resolutions: f::PanelUsed { used: 0, limit: 2 },

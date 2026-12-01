@@ -20,13 +20,6 @@ const CASES: &[(Kind, &str, &str, &str, &str)] = &[
         "a resolution under way",
     ),
     (
-        temper_faults::forge::CLOSE_REFUSED,
-        "refusing/close_refused",
-        "a_failed_capability_refresh_reads_again",
-        "failure worlds: repaired as a red",
-        "the refused close occupies a slot in a full forge client call table",
-    ),
-    (
         temper_faults::people::CANCELS_A_GOAL,
         "people and parties/cancelling a goal",
         "a_goal_cancelled_while_its_branch_is_being_made_ends_cancelled",
@@ -72,6 +65,15 @@ fn engine_exclusions_require_the_configured_fault_and_its_conditions() {
             }
         }
     }
+}
+
+#[test]
+fn a_refused_close_at_a_full_call_table_is_not_excluded() {
+    let kind = temper_faults::forge::CLOSE_REFUSED;
+    let mut sweep = Sweep::new("refused close at a full call table");
+    sweep.configure(kind);
+    open::exclude(&mut sweep, &[kind]).expect("close refusal is configured");
+    assert!(sweep.leaves_out(kind, &["the refused close occupies a slot in a full forge client call table"]).is_none());
 }
 
 #[test]

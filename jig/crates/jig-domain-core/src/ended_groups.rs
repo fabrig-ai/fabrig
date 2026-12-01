@@ -7,10 +7,10 @@ use crate::{
     reads::ended::{EndedPart, ended_part},
 };
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Map};
+use skein_lib::Map;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-enum Key {
+pub(crate) enum Key {
     Party(u64, Option<u32>),
     Delegates(u64),
     Project(u32, Option<u32>),
@@ -21,7 +21,7 @@ enum Key {
 pub(crate) struct Marks {
     entries: Map<Key, u64>,
     floor: u64,
-    pub(crate) changed: bool,
+    changed: bool,
 }
 
 impl Marks {
@@ -47,7 +47,11 @@ impl Marks {
         self.get(key).max(self.get(Key::Parts))
     }
 
-    fn put(&mut self, key: Key, position: u64) {
+    pub(crate) fn take_changed(&mut self) -> bool {
+        core::mem::replace(&mut self.changed, false)
+    }
+
+    pub(crate) fn put(&mut self, key: Key, position: u64) {
         self.changed = true;
         if self.entries.contains_key(&key) {
             let old = self.entries.get_mut(&key).expect("present mark");
@@ -78,23 +82,8 @@ impl Marks {
 
 impl Core {
     fn ended_key_changed(&mut self, key: Key) {
-        let mut before = List::with_capacity(self.view_names.len());
-        for (name, watched) in &self.view_names {
-            if let crate::documents::Subject::Query { query } = &watched.subject {
-                before.push((name, self.ended_groups.query(query))).expect("one mark per subject");
-            }
-        }
         let position = self.counters.deployment().commits.checked_add(1).expect("commit position admitted");
-        self.ended_groups.put(key, position);
-        for (name, old) in before.into_boxed() {
-            let crate::documents::Subject::Query { query } = &self.view_names.get(name).expect("watched query").subject
-            else {
-                unreachable!("query mark")
-            };
-            if self.ended_groups.query(query) > old {
-                let _new = self.changed_views.insert(name).expect("bounded watched marks");
-            }
-        }
+        self.watches.mark_ended_group(key, position);
     }
 
     pub(crate) fn ended_parts_changed(&mut self) {

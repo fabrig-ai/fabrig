@@ -150,6 +150,7 @@ dependencies = [
  "jig-boundary",
  "memchr",
  "serde_json",
+ "sha2",
  "skein-codec",
  "skein-codegen",
  "skein-scratch",

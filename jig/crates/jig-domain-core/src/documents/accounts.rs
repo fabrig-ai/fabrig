@@ -233,11 +233,11 @@ pub(super) fn next_account(
 
 /// Public configuration is independent of the holder's private account document.
 pub(super) fn provider_name(core: &Core, account: &accounts::Account, bytes: u32) -> Option<Text> {
-    let provider = core.settings.llm_providers.get(account.provider())?;
+    let provider = core.settings.configured().llm_providers.get(account.provider())?;
     Some(super::small::text(&provider.name, bytes))
 }
 pub(super) fn manage_usage(core: &Core, account: &accounts::Account) -> Option<Box<[u8]>> {
-    core.settings.llm_providers.get(account.provider())?.manage_usage.clone()
+    core.settings.configured().llm_providers.get(account.provider())?.manage_usage.clone()
 }
 
 /// Public list history (jig/docs/design/client/domain/contract/documents.md, 1).

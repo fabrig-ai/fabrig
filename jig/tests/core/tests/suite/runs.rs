@@ -202,7 +202,7 @@ fn transcript_engine(window: (u64, u32)) -> core::engine::Engine {
     let mut engine = jig_test_profile::new_engine(config, &limits).expect("fixture core configuration");
     let core = test_access::core_mut(&mut engine);
     core.begin_transcript(1, 3, None);
-    core.transcripts.get_mut(&1).expect("begun transcript").window = Some(window);
+    core.runs.transcript_mut(1).expect("begun transcript").window = Some(window);
     engine
 }
 
@@ -226,7 +226,7 @@ fn loaded_transcript_pages_reject_repeated_and_reversed_turns() {
     assert!(core.append_transcript(1, stored_turn(2, 2, b"turn"), None));
     assert!(!core.append_transcript(1, stored_turn(2, 2, b"turn"), None));
     assert!(!core.append_transcript(1, stored_turn(1, 2, b"old"), None));
-    assert_eq!(test_access::core(&engine).transcripts.get(&1).expect("loaded transcript").bytes, 8);
+    assert_eq!(test_access::core(&engine).runs.transcript(1).expect("loaded transcript").bytes, 8);
 }
 
 fn a_chat_resumed_after_a_compaction_is_sent_only_its_window() {

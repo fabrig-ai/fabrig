@@ -309,7 +309,7 @@ fn a_held_jig_call_replay_needs_no_render_context() {
     let deployment = root.deployment();
     let state = test_access::core_mut(&mut root.engine);
     state.counters = core::Counters::new(deployment);
-    state.call_parts.insert(key, core::CallPart::Unavailable).unwrap();
+    state.calls.seed_decision(key, core::CallPart::Unavailable);
     let to =
         fleet::admit_call(&mut state.fleet, &env.limits.fleet, CHANNEL, (run, attempt), name, false, true).unwrap();
     let delivery = Delivery::Hosting(Box::new(Hosting::Rendered {

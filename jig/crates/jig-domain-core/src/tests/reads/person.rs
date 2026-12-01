@@ -155,7 +155,7 @@ fn only_the_immediate_same_project_pool_funded_procedure_supplies_a_reader() {
     ] {
         let (mut core, mut limits) = watch_core();
         limits.tasks.tasks = ROWS;
-        core.settings.tools.ask = authority::Tools(1);
+        core.settings.configured_mut().tools.ask = authority::Tools(1);
         let mut caller = core.tasks.task(TASK).expect("asking run").clone();
         let mut procedure = caller.clone();
         procedure.number = PROCEDURE;
@@ -207,7 +207,7 @@ fn retained_row(core: &Core) -> reads::Row {
 
 fn stored_load(core: &mut Core, limits: &Limits) -> (Token, reads::Row) {
     let row = retained_row(core);
-    core.settings.tools.ask = authority::Tools(1);
+    core.settings.configured_mut().tools.ask = authority::Tools(1);
     let mut out = reads::person::run(
         core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
@@ -271,7 +271,7 @@ fn stored_person_reads_recheck_the_attempt_requester_and_role() {
         let (load, row) = stored_load(&mut core, &limits);
         let mut caller = core.tasks.task(TASK).expect("caller").clone();
         match change {
-            Change::Attempt => core.proofs.get_mut(&TASK).expect("current attempt").attempt = 8,
+            Change::Attempt => core.runs.proof_mut(TASK).expect("current attempt").attempt = 8,
             Change::Requester(party) => caller.requester = party,
             Change::Project => caller.project = OTHER_PROJECT,
             Change::Role => {
@@ -282,7 +282,7 @@ fn stored_person_reads_recheck_the_attempt_requester_and_role() {
                     &mut Queue::uncapped(),
                 );
             }
-            Change::Closed => core.projects.clear(),
+            Change::Closed => core.projects.clear_fixture_numbers(),
         }
         fixtures::restore(&mut core, &limits, Box::new([caller]));
         assert_eq!(
@@ -335,7 +335,7 @@ fn retained_pages_prove_their_owner_even_when_empty() {
         let (mut core, mut limits) = watch_core();
         limits.load_slots = 1;
         let row = retained_row(&core);
-        core.settings.tools.ask = authority::Tools(1);
+        core.settings.configured_mut().tools.ask = authority::Tools(1);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         let mut out = reads::person::run(&mut core, &env, ReplyTo::new(Token::new(500)), KEY, read.clone());
         let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("owner load: {read:?}") };

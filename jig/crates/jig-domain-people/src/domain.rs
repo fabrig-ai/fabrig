@@ -67,6 +67,7 @@ pub struct Domain {
     unread: Map<u64, Box<[ResultRef]>>,
     waiting: Map<Whom, Box<[Entry]>>,
     needs: Map<NeedSource, Box<[Entry]>>,
+    first_questions: Map<(u32, u64), Entry>,
     identities: Map<IdentityKey, u64>,
     sign_ins: Map<u64, SignIn>,
     alarms: Deadlines<u64>,
@@ -187,6 +188,9 @@ impl Domain {
             recent: Map::with_capacity(crate::limits::recent_places(limits).expect("party and project prefixes")),
             unread: Map::with_capacity(limits.people),
             needs: Map::with_capacity(limits.inbox_tasks),
+            first_questions: Map::with_capacity(
+                limits.inbox_tasks.checked_mul(limits.inbox_recipients).expect("bounded need census"),
+            ),
             waiting: Map::with_capacity(
                 limits
                     .people
@@ -593,9 +597,9 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::MakeService { request, person } => make_service(domain, env, request, person, out),
         Event::ReissueService { request } => reissue_service(domain, env, request, out),
         Event::Seed { project, collaborators } => seed(domain, &env.limits, project, &collaborators, out),
-        Event::Waiting { source, entries } => {
+        Event::Waiting { source, entries, first_questions } => {
             domain.assert_projection_event();
-            replace_waiting(domain, &env.limits, source, &entries, out);
+            replace_waiting(domain, &env.limits, source, &entries, first_questions, out);
         }
         Event::ApplyRoles { reply_to, request } => {
             let result = apply_roles(domain, env, request, out);

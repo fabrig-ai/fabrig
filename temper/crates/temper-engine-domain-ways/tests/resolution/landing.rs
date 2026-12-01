@@ -590,7 +590,7 @@ fn read_policy(
 ) -> Option<temper_engine_domain_ways::work::change::RecordedChange> {
     use temper_engine_domain_ways::work::change::{self, Policy};
     let mut charters = temper_engine_domain_ways::work::models::Offers::new();
-    for &number in &core.current.offered_charters() {
+    for &number in &core.settings.current().offered_charters() {
         if let Some(offered) = core.charter(number) {
             charters.push(offered);
         }
@@ -606,7 +606,7 @@ fn read_policy(
         Policy {
             charters: charters.view(),
             reviewer: words.as_ref(),
-            models: &core.settings.models,
+            models: &core.settings.configured().models,
             set,
             work: context.recipes.as_ref().map(|work| work.name.as_ref()),
             exit: None,

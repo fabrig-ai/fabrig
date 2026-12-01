@@ -1,19 +1,51 @@
 //! A run of calls and its rows (temper/docs/design/client/pages/README.md).
 use crate::{
     look,
+    shared::{RunCall, RunCount, RunLine},
     words::{Shell, Word, Words},
 };
 use alloc::boxed::Box;
 use jig_client::contract as c;
-use skein_lib::{List, Wall, Writer};
+use skein_lib::{Decimal, List, Wall, Writer};
 use skein_ui::{Builder, Key, Role, Run as TextRun, phrases::Hole};
 use temper_client_domain::pages::calls::{self, Touched};
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct Call<'a> {
-    source: &'a c::Call,
+    tool: &'a [u8],
     touched: Touched,
+    number: Option<u64>,
+    failed: bool,
+    outcome: Option<&'a c::Text>,
     summary: Option<&'a c::Text>,
+}
+impl<'a> Call<'a> {
+    fn current(call: &'a c::CurrentCall) -> Self {
+        let tool = call.tool.bytes();
+        Self {
+            tool,
+            touched: calls::touched(tool, call.input.bytes()),
+            number: None,
+            failed: false,
+            outcome: None,
+            summary: None,
+        }
+    }
+    fn outcome(&self) -> Option<&[u8]> {
+        match self.outcome.or(self.summary) {
+            Some(outcome) => Some(outcome.bytes()),
+            None => None,
+        }
+    }
+    fn whole(&self, words: &Words) -> RunCall {
+        let under_way = self.number.is_none();
+        let (tool, argument) = row_words(self.tool, &self.touched, words);
+        let result = match self.summary.or(self.outcome) {
+            Some(result) => Some(whole_result(self.tool, result.bytes()).into()),
+            None => None,
+        };
+        RunCall { tool, argument, result, failed: self.failed, under_way }
+    }
 }
 /// A run of calls (temper/docs/design/client/pages/README.md, its calls).
 #[derive(Debug)]
@@ -36,15 +68,23 @@ impl<'a> Run<'a> {
     pub fn call(&mut self, call: &'a c::Call, at: Wall, since: Option<Wall>) {
         self.first.get_or_insert(since.unwrap_or(at));
         self.last = Some(at);
+        let tool = call.tool.bytes();
         self.calls
-            .push(Call { source: call, summary: None, touched: calls::touched(call.tool.bytes(), call.input.bytes()) })
+            .push(Call {
+                tool,
+                touched: calls::touched(tool, call.input.bytes()),
+                number: Some(call.number),
+                failed: call.failed,
+                outcome: call.outcome.as_ref(),
+                summary: None,
+            })
             .expect("window bounds run calls");
     }
     /// Whether this run holds the numbered call (temper/docs/design/client/pages/README.md, its calls).
     #[must_use]
     pub fn has_call(&self, number: u64) -> bool {
         for call in &self.calls {
-            if call.source.number == number {
+            if call.number == Some(number) {
                 return true;
             }
         }
@@ -53,7 +93,7 @@ impl<'a> Run<'a> {
     /// Adds the summary of a call whose result followed it (temper/docs/design/client/pages/README.md, its calls).
     pub fn result(&mut self, call: u64, summary: &'a c::Text) {
         for row in self.calls.iter_mut().rev() {
-            if row.source.number == call {
+            if row.number == Some(call) {
                 row.summary = Some(summary);
                 return;
             }
@@ -64,85 +104,84 @@ impl<'a> Run<'a> {
     pub fn is_empty(&self) -> bool {
         self.calls.is_empty()
     }
-    /// The run's words, emptied after reading (temper/docs/design/client/pages/README.md, its calls).
+    /// The TUI's run line, emptied after reading (temper/docs/design/client/tui/pages/chat.md, 1).
     pub fn line(
         &mut self,
         current: Option<&c::CurrentCall>,
         running: bool,
+        whole: bool,
         words: &Words,
-        terminal: bool,
-    ) -> Option<crate::shared::RunLine> {
-        if self.is_empty() && current.is_none() {
-            return None;
-        }
-        let name = if let Some(call) = self.calls.as_slice().first() {
-            if self.calls.len() == 1 { alone(call.source, words) } else { phrases(self.calls.as_slice(), words) }
-        } else {
-            let current = current.expect("nonempty run or current call");
-            under_way(current, words, true)
+    ) -> Option<RunLine> {
+        let current = if running { current } else { None };
+        let live = match current {
+            Some(call) => Some(Call::current(call)),
+            None => None,
         };
+        let mut counts = List::uncapped();
+        let name = match (self.calls.as_slice(), live.as_ref()) {
+            ([], None) => return None,
+            ([], Some(call)) | ([call], None) => {
+                let name = alone(call, running, words);
+                if running { copy_prefix(&name, 256) } else { cut(&name, 256) }
+            }
+            (calls, live) => phrases(calls, live, running, words, Some(&mut counts)),
+        };
+        let (failed, failure) = self.failures();
+        let description = if running {
+            None
+        } else {
+            bounded_description(false, None, true, failed, failure, self.duration(words), words)
+        };
+        let call = match live.as_ref() {
+            Some(call) => {
+                let argument = argument(&call.touched, words);
+                if argument.is_empty() { None } else { Some(cut(&argument, 160)) }
+            }
+            None => None,
+        };
+        let began = match current {
+            Some(call) => call.began,
+            None => None,
+        };
+        let mut calls = List::uncapped();
+        if whole {
+            for call in self.calls.iter().chain(live.as_ref()) {
+                calls.push(call.whole(words)).expect("the run's calls fit memory");
+            }
+        }
+        self.clear();
+        Some(RunLine {
+            name,
+            counts: counts.into_boxed(),
+            description,
+            failed,
+            running,
+            call,
+            began,
+            calls: calls.into_boxed(),
+        })
+    }
+    fn failures(&self) -> (u64, Option<&[u8]>) {
         let mut failed = 0_u64;
         let mut failure = None;
         for call in &self.calls {
-            if call.source.failed {
+            if call.failed {
                 failed = failed.checked_add(1).expect("window call count");
                 if failure.is_none() {
-                    failure = Some(call);
+                    failure = Some(call.outcome().unwrap_or(b""));
                 }
             }
         }
-        let duration = match (self.first, self.last) {
-            (Some(first), Some(last)) => time(first, last, words),
-            (Some(_) | None, None) | (None, Some(_)) => None,
-        };
-        let description = if terminal && let Some(call) = failure {
-            let error = match call.source.outcome.as_ref().or(call.summary) {
-                Some(text) => text.bytes(),
-                None => b"",
-            };
-            let end = skein_lib::bytes::find(error, b"\n").unwrap_or(error.len());
-            let description = joined(&[
-                &crate::words::terminal::say(words, crate::words::terminal::TerminalWord::Failed),
-                error.get(..end).expect("failure first line").trim_ascii_end(),
-            ]);
-            Some(match duration {
-                Some(duration) => joined(&[&description, " · ".as_bytes(), &duration]),
-                None => description,
-            })
-        } else if running {
-            match current {
-                Some(call) => {
-                    let description = under_way(call, words, false);
-                    Some(if words.shell == Shell::Terminal {
-                        joined(&[&description, "…".as_bytes()])
-                    } else {
-                        description
-                    })
-                }
-                None => None,
-            }
-        } else if failed == 0 {
-            duration
-        } else {
-            let description = words.say(Word::WorkFailedCount, &[Hole::Number(failed)]);
-            Some(match duration {
-                Some(duration) => joined(&[&description, " · ".as_bytes(), &duration]),
-                None => description,
-            })
-        };
+        (failed, failure)
+    }
+    fn duration(&self, words: &Words) -> Option<Box<[u8]>> {
+        time(self.first?, self.last?, words)
+    }
+    fn clear(&mut self) {
         self.calls.clear();
         self.first = None;
         self.key = None;
         self.last = None;
-        Some(crate::shared::RunLine {
-            name: cut(&name, 256),
-            description: match description {
-                Some(description) => Some(cut(&description, 256)),
-                None => None,
-            },
-            failed,
-            running,
-        })
     }
     /// Draws its turn and empties; nothing when empty and with nothing under way.
     pub fn flush(
@@ -153,35 +192,38 @@ impl<'a> Run<'a> {
         words: &Words,
         terminal: bool,
     ) {
-        let key = self.key;
-        let calls = self.calls.clone();
-        let Some(line) = self.line(current, running, words, terminal) else { return };
+        let name = match self.calls.as_slice() {
+            [] => {
+                let Some(call) = current else { return };
+                under_way(call, words, true)
+            }
+            [call] => alone(call, false, words),
+            calls => phrases(calls, None, false, words, None),
+        };
+        let (failed, failure) = self.failures();
+        let description = bounded_description(running, current, terminal, failed, failure, self.duration(words), words);
         b.open(Role::Slot);
-        b.key(key.unwrap_or(Key { owner: look::owner(), kind: 52, a: 0, b: 0 }));
+        b.key(self.key.unwrap_or(Key { owner: look::owner(), kind: 52, a: 0, b: 0 }));
         b.style(look::TURN);
         b.open(Role::Disclosure);
         b.style(look::WORK);
         b.style(look::TURN_TOOL);
         b.style(look::WORK_RUN);
-        if line.running {
+        if running {
             b.style(look::WORK_RUNNING);
         }
-        if line.failed != 0 {
+        if failed != 0 {
             b.style(look::WORK_FAILED);
         }
-        b.name(&line.name);
-        if let Some(description) = line.description {
+        b.name(&cut(&name, 256));
+        if let Some(description) = description {
             b.description(&description);
         }
         b.open(Role::Slot);
         b.style(look::WORK);
         b.style(look::WORK_CALLS);
-        for call in &calls {
-            let outcome = match call.source.outcome.as_ref().or(call.summary) {
-                Some(text) => Some(text.bytes()),
-                None => None,
-            };
-            row(b, call.source.tool.bytes(), &call.touched, outcome, call.source.failed, words);
+        for call in &self.calls {
+            row(b, call.tool, &call.touched, call.outcome(), call.failed, words);
         }
         if let Some(call) = current {
             row(b, call.tool.bytes(), &calls::touched(call.tool.bytes(), call.input.bytes()), None, false, words);
@@ -189,34 +231,75 @@ impl<'a> Run<'a> {
         b.close();
         b.close();
         b.close();
+        self.clear();
     }
 }
-fn phrases(calls: &[Call<'_>], words: &Words) -> Box<[u8]> {
-    let mut parts = List::with_capacity(u32::try_from(calls.len()).expect("bounded calls"));
+fn bounded_description(
+    running: bool,
+    current: Option<&c::CurrentCall>,
+    terminal: bool,
+    failed: u64,
+    failure: Option<&[u8]>,
+    duration: Option<Box<[u8]>>,
+    words: &Words,
+) -> Option<Box<[u8]>> {
+    let description = if terminal && let Some(error) = failure {
+        let end = skein_lib::bytes::find(error, b"\n").unwrap_or(error.len());
+        let failure = joined(&[
+            &crate::words::terminal::say(words, crate::words::terminal::TerminalWord::Failed),
+            error.get(..end).expect("failure first line").trim_ascii_end(),
+        ]);
+        with_duration(failure, duration)
+    } else if running {
+        let description = under_way(current?, words, false);
+        if words.shell == Shell::Terminal { joined(&[&description, "…".as_bytes()]) } else { description }
+    } else if failed == 0 {
+        duration?
+    } else {
+        with_duration(words.say(Word::WorkFailedCount, &[Hole::Number(failed)]), duration)
+    };
+    Some(cut(&description, 256))
+}
+fn with_duration(description: Box<[u8]>, duration: Option<Box<[u8]>>) -> Box<[u8]> {
+    match duration {
+        Some(duration) => joined(&[&description, " · ".as_bytes(), &duration]),
+        None => description,
+    }
+}
+fn phrases(
+    calls: &[Call<'_>],
+    live: Option<&Call<'_>>,
+    running: bool,
+    words: &Words,
+    mut counts: Option<&mut List<RunCount>>,
+) -> Box<[u8]> {
+    let mut parts = List::uncapped();
     let mut length = 0_usize;
-    for (at, call) in calls.iter().enumerate() {
-        let tool = call.source.tool.bytes();
+    for (at, call) in calls.iter().chain(live).enumerate() {
+        let tool = call.tool;
         let mut earlier = false;
         for previous in calls.get(..at).expect("earlier calls") {
-            if same_group(previous, call) {
+            if same_group(previous, call, running) {
                 earlier = true;
                 break;
             }
         }
-        if earlier || see_more_beside_another(call, calls) {
+        if earlier || see_more_beside_another(call, calls, live) {
             continue;
         }
         let see = see_words(tool, &call.touched);
-        let table = completed_words(call.source, &call.touched);
+        let table = phrase_words(call, running);
         let mut count = 0_u64;
-        for (index, other) in calls.iter().enumerate() {
-            if !same_group(other, call) {
+        for (index, other) in calls.iter().chain(live).enumerate() {
+            if !same_group(other, call, running) {
                 continue;
             }
             let mut repeated = false;
             if let Some(table) = &table {
                 for previous in calls.get(..index).expect("earlier calls") {
-                    if same_group(previous, call) && same_argument(table.count, &previous.touched, &other.touched) {
+                    if same_group(previous, call, running)
+                        && same_argument(table.count, &previous.touched, &other.touched)
+                    {
                         repeated = true;
                         break;
                     }
@@ -224,7 +307,8 @@ fn phrases(calls: &[Call<'_>], words: &Words) -> Box<[u8]> {
             }
             if let Some(see) = &see {
                 for previous in calls.get(..index).expect("earlier calls") {
-                    if same_group(previous, call) && see_same_argument(see, &previous.touched, &other.touched) {
+                    if same_group(previous, call, running) && see_same_argument(see, &previous.touched, &other.touched)
+                    {
                         repeated = true;
                         break;
                     }
@@ -235,17 +319,34 @@ fn phrases(calls: &[Call<'_>], words: &Words) -> Box<[u8]> {
             }
         }
         let part = match &see {
-            Some(see) => see_counted(see, count),
-            None => counted(tool, table.as_ref(), count, words),
+            Some(see) => see_counted(see, count, running),
+            None => counted(tool, table.as_ref(), count, running, words),
         };
         let part = capitalized(part, parts.is_empty() && (table.is_some() || see.is_some()));
         let extra = if parts.is_empty() { 0 } else { 2 };
         let next =
             length.checked_add(extra).expect("bounded separators").checked_add(part.len()).expect("bounded phrase");
-        if next > 253 {
-            parts.push(skein_lib::bytes::copy_of("…".as_bytes())).expect("omission replaces next phrase");
-            length = length.checked_add(3).expect("bounded ellipsis");
+        let bound = if running { 256 } else { 253 };
+        if next > bound {
+            if !running {
+                parts.push(skein_lib::bytes::copy_of("…".as_bytes())).expect("omission replaces next phrase");
+                length = length.checked_add(3).expect("bounded ellipsis");
+            }
             break;
+        }
+        if let Some(counts) = counts.as_deref_mut() {
+            let numbered = match (&table, &see) {
+                (Some(table), _) => table.numbered,
+                (None, Some(see)) => see.noun.is_some(),
+                (None, None) => false,
+            };
+            if count > 1 || numbered {
+                let known = table.is_some() || see.is_some();
+                let offset = length.checked_add(extra).expect("bounded separator");
+                counts
+                    .push(count_span(&part, offset, if known { 0 } else { tool.len() }, count))
+                    .expect("one count per phrase");
+            }
         }
         let part = if parts.is_empty() { part } else { joined(&[b", ", &part]) };
         length = next;
@@ -257,16 +358,23 @@ fn phrases(calls: &[Call<'_>], words: &Words) -> Box<[u8]> {
     }
     out.finish()
 }
-fn same_group(first: &Call<'_>, other: &Call<'_>) -> bool {
-    if first.source.tool.bytes() == b"see" && other.source.tool.bytes() == b"see" {
+fn count_span(part: &[u8], offset: usize, tool_len: usize, count: u64) -> RunCount {
+    // Only the number hole contributes digits to these phrases; skip an unknown tool's name.
+    let digits = Decimal::of(count);
+    let from = skein_lib::bytes::find_from(part, digits.as_bytes(), tool_len).expect("count in numbered phrase");
+    let from = offset.checked_add(from).expect("bounded phrase offset");
+    let to = from.checked_add(digits.as_bytes().len()).expect("bounded count");
+    RunCount { from: u32::try_from(from).expect("name bound"), to: u32::try_from(to).expect("name bound") }
+}
+fn same_group(first: &Call<'_>, other: &Call<'_>, running: bool) -> bool {
+    if first.tool == b"see" && other.tool == b"see" {
         return match (see_words(b"see", &first.touched), see_words(b"see", &other.touched)) {
             (Some(first), Some(other)) => first.group == other.group,
             (None, None) => true,
             (Some(_), None) | (None, Some(_)) => false,
         };
     }
-    first.source.tool.bytes() == other.source.tool.bytes()
-        && (first.source.tool.bytes() != b"propose_settings" || first.source.failed == other.source.failed)
+    first.tool == other.tool && (running || first.tool != b"propose_settings" || first.failed == other.failed)
 }
 #[derive(Clone, Copy)]
 enum Count {
@@ -276,57 +384,127 @@ enum Count {
 }
 struct ToolWords {
     count: Count,
-    one: Word,
+    done: Forms,
+    live: Forms,
     numbered: bool,
-    many: Word,
     alone: Word,
     present: Word,
 }
+struct Forms {
+    one: Word,
+    many: Word,
+}
+fn forms(one: Word, many: Word) -> Forms {
+    Forms { one, many }
+}
 fn tool_words(tool: &[u8], touched: &Touched) -> Option<ToolWords> {
     use Word::{
-        WorkChecked, WorkCheckedSettings, WorkCheckedSettingsCount, WorkChecking, WorkEditedArgument, WorkEditedFile,
-        WorkEditedFiles, WorkEditing, WorkListedArgument, WorkListedFolder, WorkListedFolders, WorkListing,
-        WorkRanArgument, WorkRanCommand, WorkRanCommands, WorkReadArgument, WorkReadDoc, WorkReadDocs, WorkReadFile,
-        WorkReadFiles, WorkReadPage, WorkReading, WorkRemovedArgument, WorkRemovedFile, WorkRemovedFiles, WorkRemoving,
-        WorkRunning, WorkSearched, WorkSearchedArgument, WorkSearchedFiles, WorkSearchedFilesCount, WorkSearching,
-        WorkSearchingFiles, WorkWriting, WorkWroteArgument, WorkWroteFile, WorkWroteFiles,
+        WorkChecked, WorkCheckedSettings, WorkCheckedSettingsCount, WorkChecking, WorkCheckingSettings,
+        WorkCheckingSettingsCount, WorkEditedArgument, WorkEditedFile, WorkEditedFiles, WorkEditing, WorkEditingFile,
+        WorkEditingFiles, WorkListedArgument, WorkListedFolder, WorkListedFolders, WorkListing, WorkListingFolder,
+        WorkListingFolders, WorkProposedChange, WorkProposedChangeCount, WorkProposingChange, WorkProposingChangeCount,
+        WorkRanArgument, WorkRanCommand, WorkRanCommands, WorkReadArgument, WorkReadFile, WorkReadFiles, WorkReading,
+        WorkReadingFile, WorkReadingFiles, WorkRemovedArgument, WorkRemovedFile, WorkRemovedFiles, WorkRemoving,
+        WorkRemovingFile, WorkRemovingFiles, WorkRunning, WorkRunningCommand, WorkRunningCommands,
+        WorkSearchedArgument, WorkSearchedFiles, WorkSearchedFilesCount, WorkSearchingFiles, WorkSearchingTheFiles,
+        WorkSearchingTheFilesCount, WorkWriting, WorkWritingFile, WorkWritingFiles, WorkWroteArgument, WorkWroteFile,
+        WorkWroteFiles,
     };
-    let (count, one, many, alone, present) = match tool {
-        b"read" | b"Read" => (Count::Arguments, WorkReadFile, WorkReadFiles, WorkReadArgument, WorkReading),
-        b"list" | b"Glob" => (Count::Arguments, WorkListedFolder, WorkListedFolders, WorkListedArgument, WorkListing),
-        b"write" | b"Write" => (Count::Arguments, WorkWroteFile, WorkWroteFiles, WorkWroteArgument, WorkWriting),
-        b"edit" | b"Edit" => (Count::Arguments, WorkEditedFile, WorkEditedFiles, WorkEditedArgument, WorkEditing),
-        b"remove" => (Count::Arguments, WorkRemovedFile, WorkRemovedFiles, WorkRemovedArgument, WorkRemoving),
-        b"search" | b"Grep" => {
-            (Count::Calls, WorkSearchedFiles, WorkSearchedFilesCount, WorkSearchedArgument, WorkSearchingFiles)
-        }
-        b"shell" | b"Bash" => (Count::Calls, WorkRanCommand, WorkRanCommands, WorkRanArgument, WorkRunning),
-        b"read_docs" => match touched {
-            Touched::Search { .. } => (Count::Docs, WorkReadDoc, WorkReadDocs, WorkSearched, WorkSearching),
-            Touched::Doc { .. }
-            | Touched::Inventory
-            | Touched::Setting { .. }
-            | Touched::SettingHistory
-            | Touched::Other { .. } => (Count::Docs, WorkReadDoc, WorkReadDocs, WorkReadPage, WorkReading),
-        },
+    let (count, done, live, numbered, alone, present) = match tool {
+        b"read" | b"Read" => (
+            Count::Arguments,
+            forms(WorkReadFile, WorkReadFiles),
+            forms(WorkReadingFile, WorkReadingFiles),
+            true,
+            WorkReadArgument,
+            WorkReading,
+        ),
+        b"list" | b"Glob" => (
+            Count::Arguments,
+            forms(WorkListedFolder, WorkListedFolders),
+            forms(WorkListingFolder, WorkListingFolders),
+            true,
+            WorkListedArgument,
+            WorkListing,
+        ),
+        b"write" | b"Write" => (
+            Count::Arguments,
+            forms(WorkWroteFile, WorkWroteFiles),
+            forms(WorkWritingFile, WorkWritingFiles),
+            true,
+            WorkWroteArgument,
+            WorkWriting,
+        ),
+        b"edit" | b"Edit" => (
+            Count::Arguments,
+            forms(WorkEditedFile, WorkEditedFiles),
+            forms(WorkEditingFile, WorkEditingFiles),
+            true,
+            WorkEditedArgument,
+            WorkEditing,
+        ),
+        b"remove" => (
+            Count::Arguments,
+            forms(WorkRemovedFile, WorkRemovedFiles),
+            forms(WorkRemovingFile, WorkRemovingFiles),
+            true,
+            WorkRemovedArgument,
+            WorkRemoving,
+        ),
+        b"search" | b"Grep" => (
+            Count::Calls,
+            forms(WorkSearchedFiles, WorkSearchedFilesCount),
+            forms(WorkSearchingTheFiles, WorkSearchingTheFilesCount),
+            false,
+            WorkSearchedArgument,
+            WorkSearchingFiles,
+        ),
+        b"shell" | b"Bash" => (
+            Count::Calls,
+            forms(WorkRanCommand, WorkRanCommands),
+            forms(WorkRunningCommand, WorkRunningCommands),
+            true,
+            WorkRanArgument,
+            WorkRunning,
+        ),
+        b"read_docs" => return Some(doc_words(touched)),
         b"propose_settings" => (
             Count::Calls,
-            Word::WorkProposedChange,
-            Word::WorkProposedChangeCount,
-            Word::WorkProposedChange,
-            Word::WorkProposingChange,
+            forms(WorkProposedChange, WorkProposedChangeCount),
+            forms(WorkProposingChange, WorkProposingChangeCount),
+            false,
+            WorkProposedChange,
+            WorkProposingChange,
         ),
-        b"settings" => (Count::Calls, WorkCheckedSettings, WorkCheckedSettingsCount, WorkChecked, WorkChecking),
+        b"settings" => (
+            Count::Calls,
+            forms(WorkCheckedSettings, WorkCheckedSettingsCount),
+            forms(WorkCheckingSettings, WorkCheckingSettingsCount),
+            false,
+            WorkChecked,
+            WorkChecking,
+        ),
         _ => return None,
     };
-    Some(ToolWords {
-        count,
-        one,
-        many,
+    Some(ToolWords { count, done, live, numbered, alone, present })
+}
+fn doc_words(touched: &Touched) -> ToolWords {
+    let (alone, present) = match touched {
+        Touched::Search { .. } => (Word::WorkSearched, Word::WorkSearching),
+        Touched::Doc { .. }
+        | Touched::Inventory
+        | Touched::Setting { .. }
+        | Touched::SettingHistory
+        | Touched::Other { .. } => (Word::WorkReadPage, Word::WorkReading),
+    };
+    ToolWords {
+        count: Count::Docs,
+        done: forms(Word::WorkReadDoc, Word::WorkReadDocs),
+        live: forms(Word::WorkReadingDoc, Word::WorkReadingDocs),
+        numbered: true,
         alone,
         present,
-        numbered: one != WorkCheckedSettings && one != WorkSearchedFiles && one != Word::WorkProposedChange,
-    })
+    }
 }
 fn same_argument(count: Count, previous: &Touched, other: &Touched) -> bool {
     match (distinct_argument(count, previous), distinct_argument(count, other)) {
@@ -355,48 +533,47 @@ fn distinct_argument(count: Count, touched: &Touched) -> Option<&[u8]> {
         },
     }
 }
-fn counted(tool: &[u8], table: Option<&ToolWords>, count: u64, words: &Words) -> Box<[u8]> {
+fn counted(tool: &[u8], table: Option<&ToolWords>, count: u64, running: bool, words: &Words) -> Box<[u8]> {
     match table {
         Some(table) => {
-            let word = if count == 1 { table.one } else { table.many };
+            let forms = if running { &table.live } else { &table.done };
+            let word = if count == 1 { forms.one } else { forms.many };
             if count == 1 && !table.numbered { words.say(word, &[]) } else { words.say(word, &[Hole::Number(count)]) }
         }
         None if count == 1 => skein_lib::bytes::copy_of(tool),
         None => words.say(Word::WorkRepeated, &[crate::cards::name(&cut(tool, 256)), Hole::Number(count)]),
     }
 }
-fn completed_words(call: &c::Call, touched: &Touched) -> Option<ToolWords> {
-    let mut table = tool_words(call.tool.bytes(), touched)?;
-    if call.tool.bytes() == b"propose_settings" && call.failed {
-        table.one = Word::WorkProposalFailed;
-        table.many = Word::WorkProposalFailedCount;
-        table.alone = Word::WorkProposalFailed;
+fn phrase_words(call: &Call<'_>, running: bool) -> Option<ToolWords> {
+    let mut table = tool_words(call.tool, &call.touched)?;
+    if !running && call.tool == b"propose_settings" && call.failed {
+        table.done = forms(Word::WorkProposalFailed, Word::WorkProposalFailedCount);
     }
     Some(table)
 }
-fn alone(call: &c::Call, words: &Words) -> Box<[u8]> {
-    let touched = calls::touched(call.tool.bytes(), call.input.bytes());
-    if let Some(see) = see_words(call.tool.bytes(), &touched) {
-        return capitalized(see_alone(&see, false), true);
+fn alone(call: &Call<'_>, running: bool, words: &Words) -> Box<[u8]> {
+    if let Some(see) = see_words(call.tool, &call.touched) {
+        return capitalized(see_alone(&see, running), true);
     }
-    let Some(table) = completed_words(call, &touched) else {
-        return skein_lib::bytes::copy_of(call.tool.bytes());
+    let Some(table) = phrase_words(call, running) else {
+        return skein_lib::bytes::copy_of(call.tool);
     };
-    if call.tool.bytes() == b"propose_settings" {
-        return capitalized(counted(call.tool.bytes(), Some(&table), 1, words), true);
+    if call.tool == b"propose_settings" {
+        return capitalized(counted(call.tool, Some(&table), 1, running, words), true);
     }
-    let argument = match &touched {
-        Touched::Doc { topic, .. } => topic.clone(),
-        Touched::Search { .. }
+    let argument = match &call.touched {
+        Touched::Doc { topic, .. } if !running => topic.clone(),
+        Touched::Doc { .. }
+        | Touched::Search { .. }
         | Touched::Inventory
         | Touched::Setting { .. }
         | Touched::SettingHistory
-        | Touched::Other { .. } => argument(&touched, words),
+        | Touched::Other { .. } => argument(&call.touched, words),
     };
     let phrase = if argument.is_empty() {
-        counted(call.tool.bytes(), Some(&table), 1, words)
+        counted(call.tool, Some(&table), 1, running, words)
     } else {
-        words.say(table.alone, &[Hole::Name(argument)])
+        words.say(if running { table.present } else { table.alone }, &[Hole::Name(argument)])
     };
     capitalized(phrase, true)
 }
@@ -448,10 +625,40 @@ fn argument(touched: &Touched, words: &Words) -> Box<[u8]> {
         Touched::Other { argument } => argument.clone().unwrap_or_default(),
     }
 }
-fn row(b: &mut Builder, tool: &[u8], touched: &Touched, outcome: Option<&[u8]>, failed: bool, words: &Words) {
+fn trim_result(bytes: &[u8]) -> &[u8] {
+    let mut end = bytes.len();
+    for byte in bytes.iter().rev() {
+        if *byte != b'\n' {
+            break;
+        }
+        end = end.saturating_sub(1);
+    }
+    bytes.get(..end).expect("result without trailing newlines")
+}
+fn whole_result<'a>(tool: &[u8], bytes: &'a [u8]) -> &'a [u8] {
+    let bytes = trim_result(bytes);
+    if tool == b"see" {
+        let mut start = bytes.len();
+        for byte in bytes.iter().rev() {
+            if *byte == b'\n' {
+                break;
+            }
+            start = start.saturating_sub(1);
+        }
+        if bytes.get(start..).expect("result's last line").starts_with(b"see: ") {
+            return trim_result(bytes.get(..start.saturating_sub(1)).expect("result before the see footer"));
+        }
+    }
+    bytes
+}
+fn row_words(tool: &[u8], touched: &Touched, words: &Words) -> (Box<[u8]>, Box<[u8]>) {
     let tool = cut(tool, 160);
     let argument = argument(touched, words);
     let argument = cut(&argument, 160_usize.saturating_sub(tool.len()).saturating_sub(1));
+    (tool, argument)
+}
+fn row(b: &mut Builder, tool: &[u8], touched: &Touched, outcome: Option<&[u8]>, failed: bool, words: &Words) {
+    let (tool, argument) = row_words(tool, touched, words);
     let used = tool
         .len()
         .checked_add(argument.len())
@@ -508,14 +715,20 @@ fn cut(bytes: &[u8], most: usize) -> Box<[u8]> {
     if most < 3 {
         return Box::default();
     }
-    let mut end = most.saturating_sub(3);
+    joined(&[prefix(bytes, most.saturating_sub(3)), "…".as_bytes()])
+}
+fn copy_prefix(bytes: &[u8], most: usize) -> Box<[u8]> {
+    skein_lib::bytes::copy_of(prefix(bytes, most))
+}
+fn prefix(bytes: &[u8], most: usize) -> &[u8] {
+    let mut end = most.min(bytes.len());
     for _continuation in 0_u8..3 {
         match bytes.get(end) {
             Some(byte) if byte & 0xc0 == 0x80 => end = end.saturating_sub(1),
             Some(_) | None => break,
         }
     }
-    joined(&[bytes.get(..end).expect("UTF-8 prefix"), "…".as_bytes()])
+    bytes.get(..end).expect("UTF-8 prefix")
 }
 fn joined(parts: &[&[u8]]) -> Box<[u8]> {
     let mut length = 0_usize;
@@ -663,12 +876,14 @@ fn see_same_argument(see: &SeeWords<'_>, previous: &Touched, other: &Touched) ->
         (Some(_) | None, None) | (None, Some(_)) => false,
     }
 }
-fn see_counted(see: &SeeWords<'_>, count: u64) -> Box<[u8]> {
-    let number = skein_lib::Decimal::of(count);
+fn see_counted(see: &SeeWords<'_>, count: u64, running: bool) -> Box<[u8]> {
+    let number = Decimal::of(count);
+    let verb: &[u8] = if running { b"reading " } else { b"read " };
+    let phrase = if running { see.present } else { see.done };
     match see.noun {
-        Some(noun) => joined(&[b"read ", number.as_bytes(), b" ", noun, if count == 1 { b"" } else { b"s" }]),
-        None if count == 1 => see.done.into(),
-        None => joined(&[see.done, b" ", number.as_bytes(), "×".as_bytes()]),
+        Some(noun) => joined(&[verb, number.as_bytes(), b" ", noun, if count == 1 { b"" } else { b"s" }]),
+        None if count == 1 => phrase.into(),
+        None => joined(&[phrase, b" ", number.as_bytes(), "×".as_bytes()]),
     }
 }
 fn see_alone(see: &SeeWords<'_>, present: bool) -> Box<[u8]> {
@@ -679,13 +894,13 @@ fn see_alone(see: &SeeWords<'_>, present: bool) -> Box<[u8]> {
         joined(&[prefix, see.argument])
     }
 }
-fn see_more_beside_another(call: &Call<'_>, calls: &[Call<'_>]) -> bool {
-    let Some(see) = see_words(call.source.tool.bytes(), &call.touched) else { return false };
+fn see_more_beside_another(call: &Call<'_>, calls: &[Call<'_>], live: Option<&Call<'_>>) -> bool {
+    let Some(see) = see_words(call.tool, &call.touched) else { return false };
     if see.group != b"more" {
         return false;
     }
-    for other in calls {
-        if other.source.tool.bytes() == b"see" {
+    for other in calls.iter().chain(live) {
+        if other.tool == b"see" {
             match see_words(b"see", &other.touched) {
                 Some(see) if see.group == b"more" => {}
                 Some(_) | None => return true,

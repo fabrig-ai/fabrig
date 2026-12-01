@@ -112,8 +112,8 @@ pub(crate) fn source_summary(
 ) -> jig_client::contract::Task {
     let task = core::documents::task_from_row(core, limits, 1, row, Wall::EPOCH).unwrap();
     let answer = core::reads::Answer::Document(Box::new(core::documents::Document::Task(Box::new(task))));
-    let mut models = skein_lib::List::with_capacity(u32::try_from(core.settings.models.len()).unwrap());
-    for model in &core.settings.models {
+    let mut models = skein_lib::List::with_capacity(u32::try_from(core.settings.configured().models.len()).unwrap());
+    for model in &core.settings.configured().models {
         models
             .push(jig_protocol_engine_clients::Model {
                 new_until: None,

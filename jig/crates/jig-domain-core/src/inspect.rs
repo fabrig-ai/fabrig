@@ -1,6 +1,5 @@
 //! Borrow the core-owned facts an inspection of its children cannot know.
 use crate::{CallKey, Core, Timer, routing::flight::Flight};
-use core::ops::Bound::{Excluded, Unbounded};
 use jig_domain_tasks::New;
 use skein_lib::{Map, ReplyTo, Time, Token, Wall};
 
@@ -14,38 +13,38 @@ impl Core {
     /// For the inspection adapter: timers held for the next start (domain/testing-fakes.md, 1.1).
     #[must_use]
     pub fn inspection_timer_withheld(&self, timer: Timer) -> bool {
-        (self.stopping && timer.waits_while_stopping())
-            || (self.settling && (timer.new_work() || timer == Timer::Answers))
+        (self.stopping() && timer.waits_while_stopping())
+            || (self.settling() && (timer.new_work() || timer == Timer::Answers))
     }
 
     /// The armed core bound of a task, separate from the tasks child's clocks.
     #[must_use]
     pub fn inspection_wait_bound(&self, task: u64) -> Option<Time> {
-        self.wait_alarms.at(task, self.run_now, self.run_wall)
+        self.waits.alarms().at(task, self.decision.now(), self.decision.wall())
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub const fn inspection_now(&self) -> Time {
-        self.run_now
+        self.decision.now()
     }
 
     /// The bound alarm has decided a hold and awaits the run's end (domain/testing-fakes.md, 1.1).
     #[must_use]
     pub fn inspection_wait_hold_pending(&self, task: u64) -> bool {
-        self.wait_alarms.hold_pending(task)
+        self.waits.alarms().hold_pending(task)
     }
 
     /// The wall time sampled by the core when it last stepped.
     #[must_use]
     pub const fn inspection_wall(&self) -> Wall {
-        self.run_wall
+        self.decision.wall()
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_batch(&self, owner: Token) -> Option<(u64, &[New], Time)> {
-        for (id, flight) in &self.flights {
+        for (id, flight) in self.flights.iter() {
             match flight {
                 Flight::AwaitingResources(Some(batch)) => {
                     if batch.reply_to == ReplyTo::new(owner) {
@@ -93,23 +92,19 @@ impl Core {
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_placement(&self, task: u64) -> Option<Token> {
-        self.proofs.get(&task)?.placement
+        self.runs.proof(task)?.placement
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     /// The first pending call if `after` is `None`, otherwise the next key strictly after it.
     #[must_use]
     pub fn inspection_pending_call_after(&self, after: Option<CallKey>) -> Option<CallKey> {
-        let (&key, _) = match after {
-            None => self.pending_calls.first(),
-            Some(key) => self.pending_calls.range((Excluded(key), Unbounded)).next(),
-        }?;
-        Some(key)
+        self.calls.pending_after(after)
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub const fn inspection_closing_connectors(&self) -> &Map<(u64, u16), ()> {
-        &self.closing_connectors
+        self.effects.closing_connectors()
     }
 }

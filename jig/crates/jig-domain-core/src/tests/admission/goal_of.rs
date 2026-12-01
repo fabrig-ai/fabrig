@@ -109,7 +109,7 @@ fn each_tracked_subtree_feeds_its_own_projection() {
     let (core, limits) = nested();
     for (goal, expected) in [(ROOT, &[ROOT, CHILD, GRANDCHILD][..]), (CHILD, &[CHILD, GRANDCHILD][..])] {
         let mut numbers = List::with_capacity(limits.tasks.tree_tasks);
-        for row in &core.projections.get(&goal).unwrap().plan {
+        for row in &core.effects.projections().get(&goal).unwrap().plan {
             numbers.push(row.number).unwrap();
         }
         assert_eq!(numbers.as_slice(), expected, "projection {goal}");
@@ -149,7 +149,7 @@ fn a_goal_writes_only_its_own() {
         .is_none()
     );
     scope_refused(&core, CHILD, PROJECT, ROOT);
-    core.proofs.insert(CHILD, RunProof::claimed(CHILD, 1, 1, None, fleet::HostKind::Engine)).unwrap();
+    core.runs.seed_proof(CHILD, RunProof::claimed(CHILD, 1, 1, None, fleet::HostKind::Engine));
     let key = CallKey { task: CHILD, attempt: 1, completion: 1, position: 0 };
     let part = CallPart::ToolDenied {
         answer: authority::Answer::Refuse,

@@ -98,7 +98,8 @@ pub(crate) fn goal_decide(
                     }
                 }
             };
-            let request = core.fly_goal(request, GoalRoute::Accepting { proposer, proposal: number, by: person });
+            let request =
+                core.flights.fly_goal(request, GoalRoute::Accepting { proposer, proposal: number, by: person });
             crate::routing::flight::bind(event, request)
         }
         people::ProposalDecision::Reject { reason } => {
@@ -106,7 +107,8 @@ pub(crate) fn goal_decide(
                 pool_refused(&mut routed.work, request, Refusal::Limit { which: LimitKind::Arithmetic });
                 return;
             };
-            let request = core.fly_goal(request, GoalRoute::Deciding { proposer, proposal: number, by: person });
+            let request =
+                core.flights.fly_goal(request, GoalRoute::Deciding { proposer, proposal: number, by: person });
             tasks::Event::DecidePersonProposal {
                 reply_to: ReplyTo::new(request),
                 proposer,
@@ -190,7 +192,7 @@ pub(crate) fn person_proposal_decide(
         tasks::ProposalDecision::Pass { .. } => None,
         tasks::ProposalDecision::Accept => unreachable!("accept routed separately"),
     };
-    let request = core.fly_person_proposal(PersonProposalRoute::Deciding {
+    let request = core.flights.fly_person_proposal(PersonProposalRoute::Deciding {
         request,
         proposer,
         proposal: number,
@@ -226,7 +228,7 @@ pub(crate) fn person_proposal_accept(
             pool_refused(&mut routed.work, request, Refusal::Limit { which: LimitKind::Arithmetic });
             return;
         };
-        let request = core.fly_person_proposal(PersonProposalRoute::Deciding {
+        let request = core.flights.fly_person_proposal(PersonProposalRoute::Deciding {
             request,
             proposer: proposal.proposer,
             proposal: proposal.number,
@@ -270,7 +272,7 @@ pub(crate) fn person_proposal_accept(
     match proposal.action {
         tasks::ProposalAction::Effect { connector, .. } | tasks::ProposalAction::ProcedureEffect { connector, .. } => {
             routed.work.push(Work::EffectStart {
-                owner: core.effect_owner(),
+                owner: core.flights.effect_owner(),
                 connector,
                 origin: crate::EffectOrigin::Accept {
                     to: ReplyTo::new(request),
@@ -417,7 +419,7 @@ pub(crate) fn person_proposal_accept(
         pool_refused(&mut routed.work, request, Refusal::Limit { which: LimitKind::Arithmetic });
         return;
     };
-    let request = core.fly_person_proposal(PersonProposalRoute::Accepting {
+    let request = core.flights.fly_person_proposal(PersonProposalRoute::Accepting {
         request,
         person,
         proposer: proposal.proposer,
@@ -449,7 +451,7 @@ pub(crate) fn person_escalation_decide(
         }
     };
     let Some((semantic, entry)) = escalation_choice(core, routed, party, &decision) else { return };
-    let request = core.fly(crate::routing::flight::Flight::PersonEscalation(PersonEscalation {
+    let request = core.flights.fly(crate::routing::flight::Flight::PersonEscalation(PersonEscalation {
         request: party.request,
         requester: context.requester,
         person: party.person,
@@ -646,8 +648,9 @@ pub(crate) fn proposal_request(
                     );
                     match outcome {
                         Ok(Some(revision)) => {
-                            let request =
-                                core.fly_goal(request, GoalRoute::Deciding { proposer: number, proposal, by: person });
+                            let request = core
+                                .flights
+                                .fly_goal(request, GoalRoute::Deciding { proposer: number, proposal, by: person });
                             routed.work.push(Work::Tasks(tasks::Event::DecidePersonProposal {
                                 reply_to: ReplyTo::new(request),
                                 proposer: number,
@@ -820,7 +823,7 @@ fn task_settings_decide(
     };
     let message =
         crate::fresh(&mut core.counters, crate::Family::Message).expect("settings outcome number preflighted");
-    let request = core.fly_person_proposal(PersonProposalRoute::Deciding {
+    let request = core.flights.fly_person_proposal(PersonProposalRoute::Deciding {
         request,
         proposer: row.proposer,
         proposal: row.number,

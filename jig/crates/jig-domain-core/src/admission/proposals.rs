@@ -441,7 +441,16 @@ impl Core {
     pub fn inspection_proposal_has_further(&self, proposer: u64, proposal: u64) -> bool {
         let Some(row) = self.tasks.proposal(proposer, proposal) else { return false };
         let tasks::ProposalState::Pending { holder: current, .. } = row.state else { return false };
-        holder(self, self.proposal_bounds, proposer, &row.action, row.as_holder, Some(current), self.run_wall).is_some()
+        holder(
+            self,
+            self.config.proposal_bounds(),
+            proposer,
+            &row.action,
+            row.as_holder,
+            Some(current),
+            self.decision.wall(),
+        )
+        .is_some()
     }
 }
 

@@ -131,7 +131,7 @@ fn brought_delegation_is_saved_once_without_a_settings_revision() {
     assert_eq!(policy(&core).roles[OWNER].authority.delegation.kinds.as_ref(), &WIDENED);
     assert!(policy(&core).roles[READER].authority.delegation.kinds.is_empty());
     super::step_phase(core.start_resume(&env, continuation, &mut Queue::uncapped()), Phase::Sweep);
-    assert_eq!(core.current.newest(), 1, "bringing delegation is not a revision");
+    assert_eq!(core.settings.current().newest(), 1, "bringing delegation is not a revision");
 
     *own(&mut rows) = row.clone();
     let (second, action, writes) = link(&env, &rows, &WIDENED);
@@ -156,7 +156,7 @@ fn bringing_delegation_uses_the_released_rules_ceiling() {
         }
     }
     assert!(saved, "the policy is in the release commit");
-    assert_eq!(core.current.newest(), 2, "only the rules change makes a revision");
+    assert_eq!(core.settings.current().newest(), 2, "only the rules change makes a revision");
 }
 
 #[test]
@@ -305,7 +305,7 @@ fn only_new_default_executors_widen_the_deployments_changes() {
         }
     }
     assert_eq!(reports, 1, "Open tells the application the brought counts once");
-    assert_eq!(core.current.newest(), INITIAL_REVISION, "both effective settings follow stored changes");
+    assert_eq!(core.settings.current().newest(), INITIAL_REVISION, "both effective settings follow stored changes");
     let rules = configuration(&GAIN_X, &OLD, &[]).defaults.rules;
     assert_eq!(core.authority.rules(), &rules);
     let rules = changed(settings::Setting::Rules, settings::Value::Rules(Box::new(rules)));
@@ -315,7 +315,7 @@ fn only_new_default_executors_widen_the_deployments_changes() {
     assert_eq!(saved(&writes, stored.key()), Some(&stored), "do not persist the filled default name");
     let mut offered = policy;
     offered.name = Some(RELEASED_POLICY_NAME.into());
-    assert_eq!(core.current.value(DEFAULT_POLICY), Some(&settings::Value::Policy(Box::new(offered))));
+    assert_eq!(core.settings.current().value(DEFAULT_POLICY), Some(&settings::Value::Policy(Box::new(offered))));
 
     apply_saves(&mut rows, &writes);
     let (mut again, action, writes) = link_with(&env, &rows, with_policy(&GAIN_X, &[X], RELEASED_POLICY_NAME));
@@ -662,7 +662,7 @@ fn a_restored_root_can_delegate_with_a_brought_executor() {
     let (mut core, action, _) = link(&env, &rows, &GAIN_X);
     drop(finish_started(&mut core, &env, action));
     settle_fleet(&mut core.fleet, &env.with(env.limits.fleet));
-    core.proofs.insert(FIRST_TASK, RunProof::claimed(FIRST_TASK, ATTEMPT, 1, None, fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(FIRST_TASK, RunProof::claimed(FIRST_TASK, ATTEMPT, 1, None, fleet::HostKind::Worker));
     let batch = Box::new([new_delegate(&core)]);
     let out = step(
         &mut core,

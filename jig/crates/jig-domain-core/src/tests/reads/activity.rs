@@ -115,7 +115,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     let first = core.tasks.task(1).unwrap().activity;
     let mut records =
         activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
-    core.proofs.insert(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker));
     records.extend(activity_decision(&mut core, &env, claim(7, false)));
     records.extend(activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Started { task: 1, attempt: 7 })));
     records.extend(activity_turn(&mut core, &env, turn(1, 2, None, None)));
@@ -142,8 +142,8 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
             records.push(Record::Tasks(record));
         }
     }
-    core.proofs.get_mut(&1).unwrap().offered = Some(1);
-    core.proofs.get_mut(&1).unwrap().outstanding = Box::new([1]);
+    core.runs.proof_mut(1).unwrap().offered = Some(1);
+    core.runs.proof_mut(1).unwrap().outstanding = Box::new([1]);
     records.extend(activity_turn(&mut core, &env, turn(2, 5, Some(1), None)));
     let result = tasks::Word {
         number: 2,
@@ -255,7 +255,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
         },
     );
     activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
-    core.proofs.insert(1, RunProof::claimed(1, 8, 7, Some(3), jig_domain_fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(1, RunProof::claimed(1, 8, 7, Some(3), jig_domain_fleet::HostKind::Worker));
     let resumed = activity_decision(&mut core, &env, claim(8, true));
     assert!(resumed.iter().any(|row| match row {
         Record::Tasks(tasks::Stored::Activity(row)) =>
@@ -288,7 +288,7 @@ fn cumulative_read_core() -> (Core, Env<Limits>) {
         },
     );
     activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
-    core.proofs.insert(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker)).unwrap();
+    core.runs.seed_proof(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker));
     activity_decision(&mut core, &env, claim(7, false));
     activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Started { task: 1, attempt: 7 }));
     for number in [1, 2] {
@@ -315,8 +315,8 @@ fn cumulative_read_core() -> (Core, Env<Limits>) {
             },
         );
     }
-    core.proofs.get_mut(&1).unwrap().offered = Some(2);
-    core.proofs.get_mut(&1).unwrap().outstanding = Box::new([1, 2]);
+    core.runs.proof_mut(1).unwrap().offered = Some(2);
+    core.runs.proof_mut(1).unwrap().outstanding = Box::new([1, 2]);
     activity_turn(&mut core, &env, turn(1, 1, Some(2), Some(1)));
     (core, env)
 }
@@ -333,7 +333,7 @@ fn cumulative_turn_reads_admit_the_last_fence_and_refuse_earlier_names() {
             [1],
             "{label}"
         );
-        assert_eq!(core.proofs.get(&1).unwrap().turn.unwrap().read, Some(2), "{label}");
+        assert_eq!(core.runs.proof(1).unwrap().turn.unwrap().read, Some(2), "{label}");
         assert_eq!(
             records.iter().any(|row| match row {
                 Record::Core(CoreRecord::Turn(turn)) => turn.turn == 2 && turn.read == Some(2),
@@ -369,8 +369,8 @@ fn answer_refusal_core() -> (Core, Env<Limits>) {
             },
         },
     );
-    core.proofs.get_mut(&1).unwrap().offered = Some(3);
-    core.proofs.get_mut(&1).unwrap().outstanding = Box::new([3]);
+    core.runs.proof_mut(1).unwrap().offered = Some(3);
+    core.runs.proof_mut(1).unwrap().outstanding = Box::new([3]);
     (core, env)
 }
 

@@ -6,7 +6,7 @@ use jig_core_world::reads::ask;
 use jig_core_world::reads::complete;
 use jig_core_world::reads::latest;
 use jig_core_world::world::Cut;
-use jig_core_world::world::Setup;
+use jig_core_world::world::{Setup, World};
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_core::engine::store as engine_store;
@@ -15,7 +15,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use jig_test_domain::test_support as domain_test;
-use skein_lib::length::len_u64;
+use skein_lib::{Duration, Wall, length::len_u64};
 use smith_channel::Record;
 
 fn a_read_waits_for_the_commit_in_flight_before_it() {
@@ -586,6 +586,7 @@ fn question_world_with_obligation(
     configuration.core.person_answers = enabled;
     if let Some(party_wait) = party_wait {
         limits.engine.waits.party = party_wait;
+        limits.engine.waits.question = party_wait;
     }
     if let Some(text) = text {
         limits.engine.documents.text_bytes = text;
@@ -973,53 +974,222 @@ fn the_persons_answer_reaches_the_asking_task() {
     assert!(answer.is_some());
 }
 
+const PASSED_QUESTION_SEED: u64 = 816;
+const PARTY_WAIT: Duration = Duration::from_secs(1);
+const ONE_QUESTION: u32 = 1; // One message even if two links can answer it.
+const REQUESTER: u64 = jig_core_world::fixtures::PARTY;
+const QUESTION_PROJECT: u32 = jig_core_world::fixtures::PROJECT;
+const OTHER_OWNER: &[u8] = b"owner2";
+const INBOX_WATCH: u64 = 4;
+
+struct QuestionStory {
+    world: World,
+    asked: u64,
+    asker: u64,
+    message: u64,
+}
+
+impl QuestionStory {
+    fn new(direct: bool) -> Self {
+        let (mut world, director) =
+            question_world_with_obligation(PASSED_QUESTION_SEED, None, None, direct, false, Some(PARTY_WAIT));
+        let asker = chat_task(&world);
+        let message = question(&mut world, director, 1);
+        Self { world, asked: director, asker, message }
+    }
+
+    fn wait(&mut self, request: u64) -> core::Wait {
+        ask(&mut self.world, request, reads::Read::Task { task: self.asker });
+        let reads::Answer::Document(task) = latest(&self.world) else { panic!("asking task's document") };
+        let documents::Document::Task(task) = task.as_ref() else { panic!("asking task") };
+        task.waits
+            .iter()
+            .find(|wait| match wait.object {
+                core::WaitObject::Entry { kind: people::EntryKind::Question { message }, .. }
+                | core::WaitObject::Question { number: message, .. } => message == self.message,
+                _ => false,
+            })
+            .expect("one wait on the question")
+            .clone()
+    }
+
+    fn pass_up(&mut self, wait: &core::Wait) -> Wall {
+        let core::Bound::At { at, then: core::AtBound::PassUp } = wait.bound else {
+            panic!("the question can pass: {wait:?}");
+        };
+        let (now, wall) = self.world.clocks();
+        let remaining = Duration::from_nanos(at.as_nanos().checked_sub(wall.as_nanos()).expect("bound not past"));
+        self.world.fire_due(now.saturating_add(remaining), at);
+        at
+    }
+
+    fn pass_first_wait(&mut self) -> Wall {
+        let first = self.wait(979);
+        self.pass_up(&first)
+    }
+
+    fn open_inbox_watch(&mut self) {
+        let sign_in = self.world.sign_in.expect("person signed in");
+        self.world.watches =
+            Some(jig_core_world::watches::Parties::new(PASSED_QUESTION_SEED, self.world.store.applied, true, sign_in));
+        jig_core_world::watches::open(
+            &mut self.world,
+            INBOX_WATCH,
+            documents::Watched::Inbox { project: Some(QUESTION_PROJECT), parts: skein_lib::List::with_capacity(0) },
+        );
+    }
+
+    fn cursor(&self, task: u64, at: Wall) -> documents::Cursor {
+        documents::Cursor::Inbox {
+            task,
+            object: documents::InboxObject::Question { message: self.message },
+            at: Some(at),
+        }
+    }
+
+    fn one_question(&mut self, request: u64) -> documents::InboxEntry {
+        let rows = inbox_needs(&mut self.world, request, reads::Group::Questions);
+        let [row] = rows.try_into().expect("only one question");
+        row
+    }
+
+    fn assert_me_has_one_question(&mut self) {
+        ask(&mut self.world, 985, reads::Read::Frame);
+        let reads::Answer::Document(frame) = latest(&self.world) else { panic!("me") };
+        let documents::Document::Frame(frame) = frame.as_ref() else { panic!("me document") };
+        assert_eq!(frame.needs, ONE_QUESTION);
+        assert_eq!(frame.need_counts.questions, ONE_QUESTION);
+    }
+
+    fn answer_through(&mut self, task: u64) {
+        request(
+            &mut self.world,
+            97,
+            people::PartyIntent::one(
+                jig::requests::ApplicationScope::Project(QUESTION_PROJECT),
+                ops::Op::Message {
+                    task,
+                    words: b"Go ahead.".as_slice().into(),
+                    kind: ops::MessageKind::Answer { question: self.message },
+                },
+            ),
+        );
+    }
+}
+
 #[test]
 fn an_inbox_reads_and_watches_the_questions_current_party_wait() {
-    const SEED: u64 = 816;
-    let figure = skein_lib::Duration::from_secs(1);
-    let (mut world, director) = question_world_with_obligation(SEED, None, None, true, false, Some(figure));
-    let asker = chat_task(&world);
-    let message = question(&mut world, director, 1);
-    let first = question_party_wait(&mut world, asker, message, 979);
-    let core::Bound::At { at: pass_up, then: core::AtBound::PassUp } = first.bound else {
-        panic!("the project's role covers this question: {first:?}")
-    };
-    assert_eq!(pass_up, skein_lib::Wall::from_nanos(first.since.as_nanos() + figure.as_nanos()));
-    let original = inbox_needs(&mut world, 980, reads::Group::Questions);
-    assert_eq!(original.len(), 1);
-    assert_inbox_wait(&original[0], &first);
-
-    let (now, wall) = world.clocks();
-    assert!(pass_up > wall);
-    let to_bound = skein_lib::Duration::from_nanos(pass_up.as_nanos() - wall.as_nanos());
-    world.fire_due(now.saturating_add(to_bound), pass_up);
-    let final_wait = question_party_wait(&mut world, asker, message, 981);
+    let mut story = QuestionStory::new(true);
+    let first = story.wait(979);
+    let original = story.one_question(980);
+    assert_inbox_wait(&original, &first);
+    let pass_up = story.pass_up(&first);
+    let final_wait = story.wait(981);
+    assert_eq!(pass_up, Wall::from_nanos(first.since.as_nanos() + PARTY_WAIT.as_nanos()));
     assert_eq!(final_wait.since, pass_up, "the offer starts a new wait at the role");
     assert!(matches!(final_wait.bound, core::Bound::At { then: core::AtBound::Overdue, .. }));
 
-    let sign_in = world.sign_in.expect("person signed in");
-    world.watches = Some(jig_core_world::watches::Parties::new(SEED, world.store.applied, true, sign_in));
-    jig_core_world::watches::open(
-        &mut world,
-        4,
-        documents::Watched::Inbox { project: None, parts: skein_lib::List::with_capacity(0) },
+    story.open_inbox_watch();
+    let documents::Document::Inbox(inbox) = jig_core_world::watches::latest(&story.world, INBOX_WATCH) else {
+        panic!("inbox watch")
+    };
+    assert_eq!(inbox.cached_needs, ONE_QUESTION);
+    let [row] = inbox.needs.as_slice() else { panic!("only the first holder's question is shown") };
+    assert_eq!(row.cursor, story.cursor(story.asked, pass_up));
+    assert_inbox_wait(row, &final_wait);
+    let mut row = row.clone();
+    ask(&mut story.world, 982, reads::Read::Question { task: story.asked, message: story.message });
+    let reads::Answer::Document(card) = latest(&story.world) else { panic!("live question") };
+    let documents::Document::Question(card) = card.as_ref() else { panic!("question document") };
+    assert_eq!(row.card.take(), Some(documents::Card::Question(Box::new(card.clone()))));
+    assert_eq!(story.one_question(984), row);
+    assert_eq!(project_inbox(&mut story.world).cached_needs, ONE_QUESTION);
+    let cached = story
+        .world
+        .domain
+        .core()
+        .people
+        .cached_waiting(&story.world.env().limits.engine.people, REQUESTER)
+        .expect("requester's waiting prefix");
+    let [link] = cached.as_ref() else { panic!("one question in the prefix: {cached:?}") };
+    assert_eq!((link.task, link.kind), (story.asked, people::EntryKind::Question { message: story.message }));
+    story.assert_me_has_one_question();
+    assert_eq!(story.world.need_arrivals, [(REQUESTER, QUESTION_PROJECT, story.asked, ONE_QUESTION)]);
+}
+
+#[test]
+fn a_named_offer_folds_to_the_first_link_across_restart() {
+    let mut story = QuestionStory::new(false);
+    let at = story.pass_first_wait();
+    let ticket = story.world.domain.core().tasks.question_ticket(story.asker, story.message).expect("open question");
+    assert_eq!(ticket.first, tasks::QuestionAnswerer::Task(story.asked));
+    assert_eq!(ticket.holder, Some(tasks::EscalationHolder::Person(REQUESTER)));
+    let expected = story.cursor(story.asked, at);
+    assert_eq!(story.one_question(984).cursor, expected);
+    story.assert_me_has_one_question();
+    story.world.restart_with(jig_core_world::faults::plan_fixture(PASSED_QUESTION_SEED).0);
+    assert_eq!(story.one_question(986).cursor, expected);
+    story.assert_me_has_one_question();
+}
+
+#[test]
+fn another_role_holder_sees_only_the_offers_link() {
+    let mut story = QuestionStory::new(true);
+    let signed = jig_core_world::fixtures::second_party(&mut story.world, OTHER_OWNER, people::Role::Owner);
+    let Some(people::Reply::SignedIn { person, .. }) = story.world.people_answers.last() else { panic!("other owner") };
+    let person = *person;
+    let at = story.pass_first_wait();
+    story.world.sign_in = Some(signed);
+    assert_eq!(story.one_question(984).cursor, story.cursor(story.asker, at));
+    story.assert_me_has_one_question();
+    assert_eq!(
+        story.world.need_arrivals,
+        [
+            (REQUESTER, QUESTION_PROJECT, story.asked, ONE_QUESTION),
+            (person, QUESTION_PROJECT, story.asker, ONE_QUESTION),
+        ]
     );
-    let documents::Document::Inbox(inbox) = jig_core_world::watches::latest(&world, 4) else { panic!("inbox watch") };
-    let object = documents::InboxObject::Question { message };
-    let watched: Vec<_> = inbox.needs.as_slice().iter().filter(|row| row.object == object).cloned().collect();
-    assert_eq!(watched.len(), 2, "the person can answer through the first link or through the offer");
-    for row in &watched {
-        assert_inbox_wait(row, &final_wait);
+}
+
+#[test]
+fn moving_the_first_link_reveals_the_still_open_offer() {
+    let mut story = QuestionStory::new(true);
+    let requester = story.world.sign_in;
+    let other = jig_core_world::fixtures::second_party(&mut story.world, OTHER_OWNER, people::Role::Owner);
+    let at = story.pass_first_wait();
+    let arrivals = story.world.need_arrivals.clone();
+    story.world.sign_in = Some(other);
+    request(
+        &mut story.world,
+        98,
+        people::PartyIntent::one(
+            jig::requests::ApplicationScope::Project(QUESTION_PROJECT),
+            ops::Op::Move { task: story.asked, reason: b"Continue the chat".as_slice().into() },
+        ),
+    );
+    story.world.sign_in = requester;
+    assert_eq!(story.one_question(984).cursor, story.cursor(story.asker, at));
+    story.assert_me_has_one_question();
+    assert_eq!(story.world.need_arrivals, arrivals, "revealing the offer is not a new arrival");
+}
+
+#[test]
+fn either_link_answers_the_same_passed_up_question() {
+    let links: [fn(&QuestionStory) -> u64; 2] = [|story| story.asked, |story| story.asker];
+    for link in links {
+        let mut story = QuestionStory::new(true);
+        story.pass_first_wait();
+        let task = link(&story);
+        story.answer_through(task);
+        let asker = live_task(&story.world, story.asker);
+        assert!(
+            asker.questions.is_empty(),
+            "task {task}’s link settles the same credit: {:?}",
+            story.world.people_answers.last()
+        );
+        assert!(asker.inbox.iter().any(|entry| entry.kind == tasks::MessageKind::Answer { question: story.message }));
+        assert_eq!(inbox_needs(&mut story.world, 984, reads::Group::Questions), []);
     }
-    let mut lines = watched;
-    for (at, row) in lines.iter_mut().enumerate() {
-        let documents::Cursor::Inbox { task, .. } = row.cursor else { panic!("question cursor") };
-        ask(&mut world, 982 + u64::try_from(at).expect("two questions"), reads::Read::Question { task, message });
-        let reads::Answer::Document(card) = latest(&world) else { panic!("live question") };
-        let documents::Document::Question(card) = card.as_ref() else { panic!("question document") };
-        assert_eq!(row.card.take(), Some(documents::Card::Question(Box::new(card.clone()))));
-    }
-    assert_eq!(inbox_needs(&mut world, 984, reads::Group::Questions), lines);
 }
 
 fn project_inbox(world: &mut jig_core_world::world::World) -> documents::Inbox {
@@ -1063,19 +1233,6 @@ fn assert_inbox_wait(row: &documents::InboxEntry, wait: &core::Wait) {
     assert_eq!(at, row.at);
 }
 
-fn question_party_wait(world: &mut jig_core_world::world::World, asker: u64, message: u64, request: u64) -> core::Wait {
-    ask(world, request, reads::Read::Task { task: asker });
-    let reads::Answer::Document(task) = latest(world) else { panic!("asking task's document") };
-    let documents::Document::Task(task) = task.as_ref() else { panic!("asking task") };
-    let kind = people::EntryKind::Question { message };
-    task.waits
-        .as_slice()
-        .iter()
-        .find(|wait| matches!(wait.object, core::WaitObject::Entry { kind: entry, .. } if entry == kind))
-        .expect("one party wait for the question")
-        .clone()
-}
-
 fn inbox_needs(
     world: &mut jig_core_world::world::World,
     request: u64,
@@ -1086,7 +1243,7 @@ fn inbox_needs(
         request,
         reads::Read::Inbox { group, filter: reads::Filter { project: Some(1), goal: None }, from: None },
     );
-    let reads::Answer::Page(page) = latest(world) else { panic!("needs page") };
+    let reads::Answer::Page(page) = latest(world) else { panic!("needs page: {:?}", latest(world)) };
     assert!(page.next.is_none(), "this fixture's needs fit one page");
     page.rows
         .as_slice()
