@@ -2,18 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [home.md](home.md).
 
-- **Not yet:** 1, *Where things stand*: its lines needing no attention
-  go by newest activity, not by when the work started [in flight: change
-  29726].
-- **Not yet:** 1, *Where things stand*, *Its lines*: the row's columns
-  are the mockup's, the strip 150 px and the state 108 px, so a long name
-  is cut short of one line [in flight: change 29700].
-- **Not yet:** 1, *Needs you*, *its from line*: the first need's from
-  line draws its work's names muted mono [in flight: change 29700].
-- **Not yet:** 1, *Where things stand*, *its state's word* and *its
-  wait*: a waiting goal's wait fills its state's column, cut at 40
-  characters and wrapping, with no line beneath its name [in flight:
-  change 29711].
 
 
 - **Not yet:** 1, *the headline* and *Needs you*'s head: a needs read that ends without its value (busy, past the client's reads) marks the count cut, "N+", until the next whole read [in flight: change 8571].

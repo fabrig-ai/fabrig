@@ -21,9 +21,6 @@
   lowercase letters' height, at 1366 by 745 and 761 wide. The stylesheet
   and view tests check the rules and tree, not rendered equality;
   compilation and print checks establish no rendered equality either.
-- **Not yet:** 7, *One column width*: Home's, Chats', Needs you's, the
-  public pages' and the settings column are 720 px, and Work's and Tell's
-  boxes 816 px, each its own number [in flight: change 29700].
 
 
 - **Departs:** the whole document: Home uses the greenfield mock's own scale, as the
