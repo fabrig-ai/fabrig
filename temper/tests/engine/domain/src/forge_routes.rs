@@ -4955,6 +4955,10 @@ impl World {
         panic!("restart oracle party read did not answer");
     }
 
+    pub(crate) fn forge_connector(&self) -> u16 {
+        self.restart_config.core.connectors[0]
+    }
+
     /// One authenticated forge document, using a fresh watch identity for each subject.
     #[must_use]
     pub fn oracle_document(&mut self, sign_in: u64, project: u32, subject: u64) -> Option<forge_top::Document> {
