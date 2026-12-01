@@ -2,20 +2,6 @@
 
 2026-11-30. Where temper's code lags or departs from [root.md](root.md).
 
-- **Not yet:** 2: the forge keeping what jig tells it of its procedure tasks and its resources' holds. [in flight: change 27207]
-- **Not yet:** 2, 10: the forge's routes under `route/forge_route/` reading nothing of jig's state. [in flight: change 27208]
-- **Not yet:** 2, 10: `route/forge_route.rs` and the root's forge parts reading nothing of jig's state, the forge's restoration taking no task arena. [in flight: change 27209]
-- **Not yet:** 2, 10: the host route, tools, worker link and `see` reading nothing of jig's state. [in flight: change 27210]
-- **Not yet:** 2, 10: the application's tools, work recipes and requests reading nothing of jig's state. [in flight: change 27214]
-- **Not yet:** 2, 10: pages and parts, `temper-engine-domain-views` among them, reading through the parties' port and the parts' asks. [in flight: change 27218]
-- **Not yet:** 2, 10: the settings judgement of temper's kinds reading nothing of jig's state. [in flight: change 27219]
-- **Not yet:** 2, 10: the service's and shell's reads by the application's port. [in flight: change 27220]
-- **Not yet:** 10: the root and its read-side crates naming no child's crate. [in flight: change 27221]
-- **Not yet:** 2: a leaver's standing roles moved by jig, the root's own move gone. [in flight: change 27337]
-- **Not yet:** 2: the copies' idle bound kept by jig, the forge's sweep gone. [in flight: change 27339]
-- **Not yet:** 2: trials and the playground reading through the parties' port. [in flight: change 27349]
-- **Not yet:** 2: Home's status agent reading its project's tasks itself, the forge's words for it from its own records. [in flight: change 27350]
-- **Not yet:** 2: the root split into children so that it fits the library size bound (`tools/crates/design.md`, 3.1), with each new child named in the crate tree. [in flight: change 28268]
 
 
 

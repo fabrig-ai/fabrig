@@ -2,15 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-- **Not yet:** 2.3: temper's forge routes reading nothing of the core. [in flight: change 27208]
-- **Not yet:** 2.3: temper's forge route file and its root's forge parts reading nothing of the core. [in flight: change 27209]
-- **Not yet:** 2.3: temper's host route, tools and worker link reading nothing of the core. [in flight: change 27210]
-- **Not yet:** 2.3: temper's tools, work recipes and application requests reading nothing of the core. [in flight: change 27214]
-- **Not yet:** 2.3: temper's pages reading nothing of the core. [in flight: change 27218]
-- **Not yet:** 2.3: temper's settings judgement reading nothing of the core. [in flight: change 27219]
-- **Not yet:** 2.3: temper's service and shell reading nothing of the core. [in flight: change 27220]
-- **Not yet:** 2.3: no temper code calling `Engine::core`. [in flight: change 27221]
-- **Not yet:** 2.3: `Engine::core` gone. [in flight: change 27222]
 - **Not yet:** 2.3: temper's Home status census, a leaver's standing roles, the copy sweep's idle holders and trials' rows still read the core through `Engine::core` (`peers.md`, 9).
 - **Design departs:** 2.1: the engine has `finish`, `seal` and
   `reclaim` beside the draft's five functions

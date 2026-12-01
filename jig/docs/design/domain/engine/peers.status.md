@@ -2,29 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [peers.md](peers.md).
 
-- **Not yet:** 5.2: a task's context carrying its facts, and a connector's procedure tasks' lifecycle told to it. [in flight: change 27160]
-- **Not yet:** 5.2: holds on a connector's resources told to it. [in flight: change 27165]
-- **Not yet:** 5.2: a call's and an application request's asks carrying their asker's facts; the engine fencing and judging a call before it asks. [in flight: change 27174]
-- **Not yet:** 5.2: what the engine asks a root to put together or render, and the host records it gives back, carrying their facts. [in flight: change 27176]
-- **Not yet:** 1, 5.2: the application's read for a party; the parts' asks carrying what a part shows. [in flight: change 27179]
-- **Not yet:** 5.2: the settings' asks carrying what an application's judgement reads. [in flight: change 27181]
-- **Not yet:** 5.2: the application's port carrying the start's failures, the settings' state, the catalogue, funding periods and the shell's numbers. [in flight: change 27198]
-- **Not yet:** 5.2: the application's port telling a project's funding policy and each period as they change, and whether a deployment header is pending. [in flight: change 27273]
-- **Not yet:** 1: temper's pages and parts reading through this port. [in flight: change 27218]
-- **Not yet:** 5.1: a charter's room judged whole by the engine, at every entrance that changes a charter. [in flight: change 27294]
-- **Not yet:** 5.2: the settings' asks carrying the tasks an edit may name and a deployment edit's rosters, and a settings connector told each revision's facts. [in flight: change 27293]
-- **Not yet:** 5.2: jig moving a leaver's standing tasks to the project's owner, and temper's own move gone. [in flight: change 27336] [in flight: change 27337]
-- **Not yet:** 5.2: a holding's idle bound kept and held at by jig, and temper's copy sweep gone. [in flight: change 27338] [in flight: change 27339]
-- **Not yet:** 5.2: temper's trials reading their rows' tasks through this port as their person. [in flight: change 27349]
-- **Not yet:** 5.2: Home's status agent reading its project's tasks itself, as its task's requester. [in flight: change 27350]
-- **Not yet:** 5.2: a task's context carrying its lineage, the chat it serves, its tracked entry, its goal's phase and parked result; a call carrying its project's tail priority; a staged request carrying the tasks it names. [in flight: change 27578]
-- **Not yet:** 5.2: a proposal's call origin, a party's roles in each project and its creating offer, a project's roster where a connector maps its users (on the ask, or answered in the same step), an adoption's permission roles, older charter sets and the deployment's sole owner, each told to the connector or the application. [in flight: change 27580]
-- **Not yet:** 5.2: every hold notice carrying its holder's context, a holder's recipe move and a declared claim told; the tasks a connector's restored rows name answered only in its restore; its work's recipe and charter set revision on an ancestor's binding. [in flight: change 27742]
-- **Not yet:** 5.2: a project's name in its settings facts, and a charter's live standing task told to a connector as it changes; the call's project name and the roster's live tasks gone. [in flight: change 27743]
-- **Not yet:** 5.1, 5.2: a step's outcome naming the tasks it made whose run waits for an account and names none; a charter's live holder by label, standing or not, told in place of its standing task. [in flight: change 27898]
-- **Not yet:** 5.2: a document's ask carrying the display identity of each person its connector counts in its rosters' projects, member or not. [in flight: change 28060]
-- **Not yet:** 5.2: a holder's or claimant's context told again when its phase, placement or closer moves, not only its recipes; a held procedure task's placement move told to its connector. [in flight: change 28099]
-- **Not yet:** 5.2: a procedure task's delegates' moves from phase to phase told to its connector with its context. [in flight: change 28150]
 - **Design departs:** 1: an application reads for a party, a reader `temper/docs/design/draft/jig-domain-api.md`, 7.2 doesn't list (it has a party's and a run's). Why: a page the application builds for a party must show what that party may see, and the application holds no sign-in of the party's; reading as the party its ask names keeps one visibility rule. Decided by goal 19176's designer, 2026-11-30.
 - **Design departs:** 1: who holds a sign-in is a party's input of its own, which `temper/docs/design/draft/jig-domain-api.md`, 5.3 doesn't list. Why: the clients' component asks it for a connection's sign-in, and it is neither a read of a document nor an act. Decided by the goal's designer, 2026-11-30.
 - **Design departs:** 3: the application's port also carries a project's charters, a recipe's move and their answers, the deployment's acts the application makes with their answer, its starts and its own notes' index and recall, which `temper/docs/design/draft/jig-domain-api.md`, 5.5 doesn't list. Why: each is what the application's service says to the engine or hears back, and no other peer makes it (`../operations.md`, 8). Decided by the goal's designer, 2026-11-30.

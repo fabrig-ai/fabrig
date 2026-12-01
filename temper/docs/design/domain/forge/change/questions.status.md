@@ -9,9 +9,6 @@
   room in the step, the change drops both the excess words and their
   refusal.
 
-- **Not yet:** 1, *Its requester's words and amendments*: the root
-  selects the producer that takes a party's words by reading jig's core,
-  not the change's kept context [in flight: change 27221].
 - **Not yet:** 1, *Its requester's words and amendments*: a change
   answers its requester's words with the fallback feedback whatever its
   producer, and keeps no words to pass on its record [in flight: change

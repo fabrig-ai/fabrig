@@ -2,10 +2,6 @@
 
 2026-11-30. Where jig's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 3: temper's production crates that read no jig state on the vocabulary's child modules. [in flight: change 27129]
-- **Not yet:** 3: `temper-engine-domain`, `-forge`, `-see`, `-translate`, `-views` and `-ways` on the vocabulary's child modules. [in flight: change 27221]
-- **Not yet:** 3: the vocabulary's child modules re-exporting every child value temper's root crates name. [in flight: change 28151]
-- **Not yet:** 3: `jig-boundary`'s manifest check over the whole workspace. [in flight: change 27222]
 - **Design departs:** 3: the vocabulary's child modules re-export the children's checks of one value against its limits or of its encoded size, where `skein/docs/foundation/programming-model.md`, 4.6 keeps a function that reads a domain's limits in the domain, and `temper/docs/design/draft/jig-domain-api.md`, 10 names values alone. Why: the protocol layer checks what it decodes against those limits before the engine takes it, and with the children private nothing else could reach the checks; they read no state and decide only the value's validity. Decided by goal 19176's designer, 2026-11-30.
 
 

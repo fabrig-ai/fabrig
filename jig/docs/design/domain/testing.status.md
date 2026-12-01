@@ -2,8 +2,6 @@
 
 2026-11-30. Where jig's code lags or departs from [testing.md](testing.md).
 
-- **Not yet:** 4: temper's tests and kits reading the core through `test_access::core`. [in flight: change 27221]
-- **Not yet:** 4: jig's worlds reading the core through `test_access::core`, `Engine::core` gone, and `jig-boundary`'s manifest check over the whole workspace. [in flight: change 27222]
 - **Design departs:** 4: the tests' access is exclusive, where
   `temper/docs/design/draft/jig-domain-api.md`, 4.5 has worlds read
   and set up the engine as its peers do. Why: about 350 set-ups and
