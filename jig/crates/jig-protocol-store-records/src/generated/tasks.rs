@@ -2143,11 +2143,125 @@ pub fn proposal_holder_to_domain(record: crate::tasks_v13::ProposalHolder) -> ji
 }
 
 #[must_use]
+pub fn defer_until_to_record(value: &jig_domain_core_vocabulary::tasks::DeferUntil) -> crate::tasks_v13::DeferUntil {
+    match value {
+        jig_domain_core_vocabulary::tasks::DeferUntil::Answer { question: field_000000 } => crate::tasks_v13::DeferUntil::Answer(crate::tasks_v13::AnswerMessage {
+            question: *field_000000
+        }),
+        jig_domain_core_vocabulary::tasks::DeferUntil::Task { task: field_000000 } => crate::tasks_v13::DeferUntil::Task(crate::tasks_v13::DeferTask {
+            task: *field_000000
+        }),
+        jig_domain_core_vocabulary::tasks::DeferUntil::At { at: field_000000 } => crate::tasks_v13::DeferUntil::At(crate::tasks_v13::DeferAt {
+            at: skein_codec::convert::wall_to_record(field_000000)
+        }),
+    }
+}
+
+#[must_use]
+pub fn defer_until_to_domain(record: crate::tasks_v13::DeferUntil) -> jig_domain_core_vocabulary::tasks::DeferUntil {
+    match record {
+        crate::tasks_v13::DeferUntil::Answer(held) => {
+            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
+            jig_domain_core_vocabulary::tasks::DeferUntil::Answer {
+                question: field_000000
+            }
+        },
+        crate::tasks_v13::DeferUntil::Task(held) => {
+            let crate::tasks_v13::DeferTask { task: field_000000 } = held;
+            jig_domain_core_vocabulary::tasks::DeferUntil::Task {
+                task: field_000000
+            }
+        },
+        crate::tasks_v13::DeferUntil::At(held) => {
+            let crate::tasks_v13::DeferAt { at: field_000000 } = held;
+            jig_domain_core_vocabulary::tasks::DeferUntil::At {
+                at: skein_codec::convert::wall_to_domain(field_000000)
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn deferral_to_record(value: &jig_domain_core_vocabulary::tasks::Deferral) -> crate::tasks_v13::Deferral {
+    let jig_domain_core_vocabulary::tasks::Deferral { until: field_000000, words: field_000001, since: field_000002, attempt: field_000003, condition: field_000004, met: field_000005 } = value;
+    crate::tasks_v13::Deferral {
+        until: defer_until_to_record(field_000000),
+        words: field_000001.clone(),
+        since: skein_codec::convert::wall_to_record(field_000002),
+        attempt: *field_000003,
+        condition: match field_000004 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        met: match field_000005 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn deferral_to_domain(record: crate::tasks_v13::Deferral) -> jig_domain_core_vocabulary::tasks::Deferral {
+    let crate::tasks_v13::Deferral { until: field_000000, words: field_000001, since: field_000002, attempt: field_000003, condition: field_000004, met: field_000005 } = record;
+    jig_domain_core_vocabulary::tasks::Deferral {
+        until: defer_until_to_domain(field_000000),
+        words: field_000001,
+        since: skein_codec::convert::wall_to_domain(field_000002),
+        attempt: field_000003,
+        condition: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        met: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn heard_to_record(value: &jig_domain_core_vocabulary::tasks::Heard) -> crate::tasks_v13::Heard {
+    let jig_domain_core_vocabulary::tasks::Heard { attempt: field_000000, at: field_000001 } = value;
+    crate::tasks_v13::Heard {
+        attempt: *field_000000,
+        at: skein_codec::convert::wall_to_record(field_000001)
+    }
+}
+
+#[must_use]
+pub fn heard_to_domain(record: crate::tasks_v13::Heard) -> jig_domain_core_vocabulary::tasks::Heard {
+    let crate::tasks_v13::Heard { attempt: field_000000, at: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::Heard {
+        attempt: field_000000,
+        at: skein_codec::convert::wall_to_domain(field_000001)
+    }
+}
+
+#[must_use]
 pub fn proposal_state_to_record(value: &jig_domain_core_vocabulary::tasks::ProposalState) -> crate::tasks_v13::ProposalState {
     match value {
-        jig_domain_core_vocabulary::tasks::ProposalState::Pending { holder: field_000000, since: field_000001 } => crate::tasks_v13::ProposalState::Pending(crate::tasks_v13::PendingProposal {
+        jig_domain_core_vocabulary::tasks::ProposalState::Pending { holder: field_000000, since: field_000001, holding: field_000002 } => crate::tasks_v13::ProposalState::Pending(crate::tasks_v13::PendingProposal {
             holder: proposal_holder_to_record(field_000000),
-            since: skein_codec::convert::wall_to_record(field_000001)
+            since: skein_codec::convert::wall_to_record(field_000001),
+            holding: match field_000002 {
+                Some(item) => {
+                    let converted = crate::codec::tasks::holding_state_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         jig_domain_core_vocabulary::tasks::ProposalState::Accepted { by: field_000000 } => crate::tasks_v13::ProposalState::Accepted(crate::tasks_v13::AcceptedProposal {
             by: party_to_record(field_000000)
@@ -2164,10 +2278,17 @@ pub fn proposal_state_to_record(value: &jig_domain_core_vocabulary::tasks::Propo
 pub fn proposal_state_to_domain(record: crate::tasks_v13::ProposalState) -> jig_domain_core_vocabulary::tasks::ProposalState {
     match record {
         crate::tasks_v13::ProposalState::Pending(held) => {
-            let crate::tasks_v13::PendingProposal { holder: field_000000, since: field_000001 } = held;
+            let crate::tasks_v13::PendingProposal { holder: field_000000, since: field_000001, holding: field_000002 } = held;
             jig_domain_core_vocabulary::tasks::ProposalState::Pending {
                 holder: proposal_holder_to_domain(field_000000),
-                since: skein_codec::convert::wall_to_domain(field_000001)
+                since: skein_codec::convert::wall_to_domain(field_000001),
+                holding: match field_000002 {
+                    Some(item) => {
+                        let converted = Box::new(crate::codec::tasks::holding_state_to_domain(item));
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         crate::tasks_v13::ProposalState::Accepted(held) => {
@@ -3047,113 +3168,6 @@ pub fn passed_to_domain(record: crate::tasks_v13::Passed) -> jig_domain_core_voc
     jig_domain_core_vocabulary::tasks::Passed {
         task: field_000000,
         requester: field_000001
-    }
-}
-
-#[must_use]
-pub fn defer_until_to_record(value: &jig_domain_core_vocabulary::tasks::DeferUntil) -> crate::tasks_v13::DeferUntil {
-    match value {
-        jig_domain_core_vocabulary::tasks::DeferUntil::Answer { question: field_000000 } => crate::tasks_v13::DeferUntil::Answer(crate::tasks_v13::AnswerMessage {
-            question: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::DeferUntil::Task { task: field_000000 } => crate::tasks_v13::DeferUntil::Task(crate::tasks_v13::DeferTask {
-            task: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::DeferUntil::At { at: field_000000 } => crate::tasks_v13::DeferUntil::At(crate::tasks_v13::DeferAt {
-            at: skein_codec::convert::wall_to_record(field_000000)
-        }),
-    }
-}
-
-#[must_use]
-pub fn defer_until_to_domain(record: crate::tasks_v13::DeferUntil) -> jig_domain_core_vocabulary::tasks::DeferUntil {
-    match record {
-        crate::tasks_v13::DeferUntil::Answer(held) => {
-            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::DeferUntil::Answer {
-                question: field_000000
-            }
-        },
-        crate::tasks_v13::DeferUntil::Task(held) => {
-            let crate::tasks_v13::DeferTask { task: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::DeferUntil::Task {
-                task: field_000000
-            }
-        },
-        crate::tasks_v13::DeferUntil::At(held) => {
-            let crate::tasks_v13::DeferAt { at: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::DeferUntil::At {
-                at: skein_codec::convert::wall_to_domain(field_000000)
-            }
-        },
-    }
-}
-
-#[must_use]
-pub fn deferral_to_record(value: &jig_domain_core_vocabulary::tasks::Deferral) -> crate::tasks_v13::Deferral {
-    let jig_domain_core_vocabulary::tasks::Deferral { until: field_000000, words: field_000001, since: field_000002, attempt: field_000003, condition: field_000004, met: field_000005 } = value;
-    crate::tasks_v13::Deferral {
-        until: defer_until_to_record(field_000000),
-        words: field_000001.clone(),
-        since: skein_codec::convert::wall_to_record(field_000002),
-        attempt: *field_000003,
-        condition: match field_000004 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        met: match field_000005 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        }
-    }
-}
-
-#[must_use]
-pub fn deferral_to_domain(record: crate::tasks_v13::Deferral) -> jig_domain_core_vocabulary::tasks::Deferral {
-    let crate::tasks_v13::Deferral { until: field_000000, words: field_000001, since: field_000002, attempt: field_000003, condition: field_000004, met: field_000005 } = record;
-    jig_domain_core_vocabulary::tasks::Deferral {
-        until: defer_until_to_domain(field_000000),
-        words: field_000001,
-        since: skein_codec::convert::wall_to_domain(field_000002),
-        attempt: field_000003,
-        condition: match field_000004 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        met: match field_000005 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        }
-    }
-}
-
-#[must_use]
-pub fn heard_to_record(value: &jig_domain_core_vocabulary::tasks::Heard) -> crate::tasks_v13::Heard {
-    let jig_domain_core_vocabulary::tasks::Heard { attempt: field_000000, at: field_000001 } = value;
-    crate::tasks_v13::Heard {
-        attempt: *field_000000,
-        at: skein_codec::convert::wall_to_record(field_000001)
-    }
-}
-
-#[must_use]
-pub fn heard_to_domain(record: crate::tasks_v13::Heard) -> jig_domain_core_vocabulary::tasks::Heard {
-    let crate::tasks_v13::Heard { attempt: field_000000, at: field_000001 } = record;
-    jig_domain_core_vocabulary::tasks::Heard {
-        attempt: field_000000,
-        at: skein_codec::convert::wall_to_domain(field_000001)
     }
 }
 

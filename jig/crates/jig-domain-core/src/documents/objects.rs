@@ -323,7 +323,7 @@ fn proposal_for(
                 return Err(Missing::Ended);
             }
             let waiting = match value.state {
-                tasks::ProposalState::Pending { holder, since } => ProposalWaiting { holder, since },
+                tasks::ProposalState::Pending { holder, since, .. } => ProposalWaiting { holder, since },
                 tasks::ProposalState::Accepted { .. }
                 | tasks::ProposalState::Rejected { .. }
                 | tasks::ProposalState::Withdrawn => return Err(Missing::Ended),
@@ -693,7 +693,7 @@ pub fn history_from_row(limits: &Limits, row: &tasks::History) -> Result<History
                 proposer: value.proposer,
                 as_holder: value.as_holder,
                 state: match &value.state {
-                    tasks::ProposalState::Pending { holder, since } => {
+                    tasks::ProposalState::Pending { holder, since, .. } => {
                         ProposalHistoryState::Pending(ProposalWaiting { holder: *holder, since: *since })
                     }
                     tasks::ProposalState::Accepted { by } => ProposalHistoryState::Accepted { by: *by },

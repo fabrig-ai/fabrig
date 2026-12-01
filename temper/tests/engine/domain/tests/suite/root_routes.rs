@@ -2627,7 +2627,7 @@ fn a_proposal_reaches_its_covering_task_and_is_accepted() {
     )));
     let since = driver.env.wall;
     assert!(matches!(&live(&driver, child).proposal, Some(p)
-        if p.state == tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(parent.task), since }));
+        if p.state == tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(parent.task), since, holding: None }));
     let decide = engine::Tool::Decide { proposer: child, proposal, decision: engine::ProposalDecision::Accept };
     tool_call(&mut driver, &parent, 63, decide);
     let accepted = engine::CallAnswer::ProposalDecided { proposal, outcome: tasks::ProposalOutcome::Accepted };

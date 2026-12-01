@@ -316,7 +316,8 @@ fn link_preserves_committed_waiting_escalations() {
         tasks::Phase::Held { was: tasks::Was::Active(tasks::Active::Due), why: tasks::Hold::Budget, source: None };
     let role = tasks::EscalationHolder::Role { project: 1, role: 0 };
     for holder in [tasks::EscalationHolder::Person(1), role] {
-        task.escalation = tasks::Escalation::Waiting { revision: 1, holder, entry: 1, since: Wall::EPOCH };
+        task.escalation =
+            tasks::Escalation::Waiting { revision: 1, holder, entry: 1, since: Wall::EPOCH, holding: None };
         let records = [
             crate::Record::Core(Record::Tasks(tasks::Stored::Live(Box::new(task.clone())))),
             crate::Record::Core(Record::Tasks(tasks::Stored::Ledger(

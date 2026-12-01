@@ -99,6 +99,16 @@ fn meet(domain: &Domain, holder: u64, condition: Condition, out: &mut Queue<Requ
             }
         }
     }
+    for &wait in &crate::decision_holdings::for_holder(domain, holder) {
+        if condition.matches(wait.state(domain)) {
+            entries
+                .push(HoldingEntry {
+                    holding: HoldingRef::Decision { decision: wait.decision },
+                    kind: HoldingEntryKind::Met,
+                })
+                .expect("one entry per match");
+        }
+    }
     if entries.is_empty() {
         return false;
     }
@@ -170,6 +180,17 @@ fn end_non_questions(
                 .expect("one reminder per dead deferral");
         }
     }
+    for &wait in &crate::decision_holdings::for_holder(domain, holder) {
+        if condition.matches(wait.state(domain)) {
+            crate::decision_holdings::lose(domain, env, wait);
+            entries
+                .push(HoldingEntry {
+                    holding: HoldingRef::Decision { decision: wait.decision },
+                    kind: HoldingEntryKind::Reminder,
+                })
+                .expect("one reminder per dead deferral");
+        }
+    }
     if entries.is_empty() {
         return false;
     }
@@ -177,7 +198,14 @@ fn end_non_questions(
         crate::deferrals::disarm(domain, &env.limits, holder, subscription);
     }
     super::changed(domain, holder);
-    super::pace::after_loss(domain, record(domain, holder).expect("holder still live"), through, entries, out);
+    super::pace::after_loss(
+        domain,
+        &env.limits,
+        record(domain, holder).expect("holder still live"),
+        through,
+        entries,
+        out,
+    );
     true
 }
 

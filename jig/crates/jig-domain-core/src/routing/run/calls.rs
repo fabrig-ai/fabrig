@@ -421,7 +421,7 @@ pub(crate) fn named_propose(
             action,
             reason,
             as_holder,
-            state: tasks::ProposalState::Pending { holder, since: env.wall },
+            state: tasks::ProposalState::Pending { holder, since: env.wall, holding: None },
         },
     }));
     Queue::uncapped()

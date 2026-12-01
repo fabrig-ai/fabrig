@@ -70,7 +70,7 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
         crate::Executor::Agent { .. } => true,
         crate::Executor::Person(_) | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => false,
     };
-    if agent && crate::escalation::has_waiting(domain, number) {
+    if agent && crate::decision_holdings::active_escalation(domain, number) {
         return WakeRule::Immediate;
     }
     let live_run = match task.phase {
@@ -436,8 +436,7 @@ pub(crate) fn after_step(domain: &mut Domain, env: &Env<Limits>, number: u64, ou
 /// An attempt's refusals end with it; unread messages keep their wake policy.
 pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
     let task = task_mut(domain, number).expect("answered task live");
-    let refused = core::mem::replace(&mut task.record.refused, Box::new([]));
-    let offered = task.record.offered;
+    task.record.refused = Box::new([]);
     if record(domain, number).expect("answered task live").phase == Phase::Active(Active::Idle) {
         after_step(domain, env, number, out);
     }
@@ -449,8 +448,7 @@ pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     // precedence over waking again for that offer, never over a reminder.
     let closer_due = !row.connector_holdings.is_empty() && domain.closer_due(number);
     for entries in [
-        crate::proposals::waiting_for(domain, number),
-        crate::escalation::waiting_for(domain, number),
+        crate::decision_holdings::project(domain, number, true),
         crate::questions::waiting_for(domain, number),
         crate::connector_holdings::project(row),
         crate::words::project(row),
@@ -460,14 +458,6 @@ pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out
                 return;
             }
             if closer_due && word.kind == MessageKind::Holding {
-                continue;
-            }
-            // A question delivery (and a holding entry) is taken only by a fence,
-            // unlike a decision offered under a part that covered it.
-            if !crate::questions::holdings::fenced_entry(&word.kind)
-                && crate::reasons::covered(&word, offered)
-                && !refused.contains(&word.number)
-            {
                 continue;
             }
             after_message(domain, env, number, None, word, out);

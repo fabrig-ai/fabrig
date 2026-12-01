@@ -213,6 +213,7 @@ fn both_save_orders_keep_a_task_need_and_its_party_amendment_until_withdrawn() {
             holder: tasks::EscalationHolder::Person(1),
             entry: 1,
             since: Wall::EPOCH,
+            holding: None,
         };
         let mut proposal = amendment_proposal(task.number, 7);
         let task_row = tasks::Stored::Live(Box::new(task));
@@ -249,7 +250,11 @@ fn task_and_party_proposals_of_the_same_number_keep_distinct_needs() {
         },
         reason: Box::new([]),
         as_holder: false,
-        state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(1), since: Wall::EPOCH },
+        state: tasks::ProposalState::Pending {
+            holder: tasks::ProposalHolder::Person(1),
+            since: Wall::EPOCH,
+            holding: None,
+        },
     }));
     save_inbox_source(&mut core, &limits, tasks::Stored::Live(Box::new(task)));
     let proposal = amendment_proposal(1, 7);

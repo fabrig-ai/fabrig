@@ -64,6 +64,7 @@ fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain,
             state: tasks::ProposalState::Pending {
                 holder: tasks::ProposalHolder::Policy { project: 1, kind: tasks::ProposalKind::Effect },
                 since: skein_lib::Wall::from_nanos(0),
+                holding: None,
             },
         }));
     }

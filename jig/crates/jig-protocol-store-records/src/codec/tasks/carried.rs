@@ -10,6 +10,11 @@ type Limits = wire::Limits;
 pub fn problem(value: &tasks::Problem, limits: &Limits) -> Result<Box<[u8]>, wire::Problem> {
     let tasks::Problem { task, why, blocked_by, capacity, recipe, deferral: _ } = value;
     let (deferral, deferral_horizon) = deferral_fields(value.deferral_check());
+    let deferral_stall = if let Some(tasks::DeferralRefusal::AtStall { stall }) = value.deferral_check() {
+        Some(stall.as_nanos())
+    } else {
+        None
+    };
     let blocked_by = if let Some(numbers) = blocked_by {
         let Ok(count) = u32::try_from(numbers.len()) else {
             return Err(wire::paths::TASK_PROBLEM_BLOCKED_BY.problem(skein_codec::Reason::Bound));
@@ -30,6 +35,7 @@ pub fn problem(value: &tasks::Problem, limits: &Limits) -> Result<Box<[u8]>, wir
         recipe: recipe.clone(),
         deferral,
         deferral_horizon,
+        deferral_stall,
         deferral_subject: match value.deferral_subject() {
             Some(subject) => Some(Box::from(subject)),
             None => None,
@@ -38,10 +44,21 @@ pub fn problem(value: &tasks::Problem, limits: &Limits) -> Result<Box<[u8]>, wir
     .encode(limits)
 }
 pub fn read_problem(bytes: &[u8], limits: &Limits) -> Result<tasks::Problem, wire::Problem> {
-    let wire::TaskProblem { task, why, blocked_by, capacity, recipe, deferral, deferral_horizon, deferral_subject } =
-        wire::TaskProblem::decode(limits, &mut Reader::new(bytes))?;
+    let wire::TaskProblem {
+        task,
+        why,
+        blocked_by,
+        capacity,
+        recipe,
+        deferral,
+        deferral_horizon,
+        deferral_subject,
+        deferral_stall,
+    } = wire::TaskProblem::decode(limits, &mut Reader::new(bytes))?;
     let why = mapped::refusal_to_domain(why);
-    let deferral = if let Some(horizon) = deferral_horizon {
+    let deferral = if let Some(stall) = deferral_stall {
+        Some(tasks::DeferralRefusal::AtStall { stall: skein_lib::Wall::from_nanos(stall) })
+    } else if let Some(horizon) = deferral_horizon {
         Some(tasks::DeferralRefusal::AtHorizon { horizon })
     } else {
         match deferral {
@@ -85,7 +102,7 @@ fn deferral_fields(value: Option<tasks::DeferralRefusal>) -> (Option<wire::Defer
         Domain::AtHorizon { horizon } => return (None, Some(horizon)),
         // A missing subject is carried by deferral_subject with the State refusal.
         // A connector’s ConditionRoom reply does not leave a task problem.
-        Domain::HoldingNotHeld | Domain::ConditionRoom => return (None, None),
+        Domain::HoldingNotHeld | Domain::ConditionRoom | Domain::AtStall { .. } => return (None, None),
     };
     (Some(kept), None)
 }

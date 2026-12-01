@@ -490,7 +490,7 @@ impl Core {
         }
         if let Some(proposal) = &row.proposal {
             match proposal.state {
-                tasks::ProposalState::Pending { holder, since } => match holder {
+                tasks::ProposalState::Pending { holder, since, .. } => match holder {
                     tasks::ProposalHolder::Person(person) => add(
                         &mut entries,
                         row,

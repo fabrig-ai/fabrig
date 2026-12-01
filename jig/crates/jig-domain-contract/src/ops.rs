@@ -1238,11 +1238,48 @@ pub enum ProposalKind {
     Release,
 }
 
+/// A holder's progress on a holding (jig/docs/design/domain/tasks/holdings.md, 4–6).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HoldingState {
+    pub heard: Option<Heard>,
+    pub reminder: Option<u64>,
+    pub reminded: bool,
+    pub deferral: Option<Deferral>,
+    pub mark: Option<Wall>,
+}
+
+impl HoldingState {
+    pub const EMPTY: Self = Self { heard: None, reminder: None, reminded: false, deferral: None, mark: None };
+}
+
+/// The attempt and instant crediting a holding as heard (jig/docs/design/domain/tasks/holdings.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Heard {
+    pub attempt: u32,
+    pub at: Wall,
+}
+
+impl Heard {
+    /// A stored seen fact without a receipt. With no mark, restore dates it at the restore wall.
+    pub const UNDATED: Self = Self { attempt: 0, at: Wall::EPOCH };
+}
+
+/// The wait named by a holder, and its pending met entry (jig/docs/design/domain/tasks/deferrals.md, 3 and 5).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Deferral {
+    pub until: DeferUntil,
+    pub words: Box<[u8]>,
+    pub since: Wall,
+    pub attempt: u32,
+    pub condition: Option<u64>,
+    pub met: Option<u64>,
+}
+
 /// One proposal's current or retained decision state.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ProposalState {
     /// No holder has decided yet.
-    Pending { holder: ProposalHolder, since: Wall },
+    Pending { holder: ProposalHolder, since: Wall, holding: Option<Box<HoldingState>> },
     /// Accepted by a covered holder in the same commit as its action.
     Accepted { by: Party },
     /// Rejected with words delivered to the proposer.

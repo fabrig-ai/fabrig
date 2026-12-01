@@ -1395,6 +1395,7 @@ fn amendment_acceptance_reserves_its_terminal_proposal_revision() {
         holder: tasks::EscalationHolder::Task(1),
         entry: 1,
         since: Wall::EPOCH,
+        holding: None,
     };
     source.revision = u64::MAX;
     core.tasks = fixtures::fresh_tasks(&core, &limits);
@@ -1608,7 +1609,11 @@ fn documents_proposal_tracks_the_current_holder_and_funding_after_a_pass() {
                 action: tasks::ProposalAction::Batch(Box::new([next])),
                 reason: Box::from(&b"More room"[..]),
                 as_holder: true,
-                state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(1), since: Wall::EPOCH },
+                state: tasks::ProposalState::Pending {
+                    holder: tasks::ProposalHolder::Task(1),
+                    since: Wall::EPOCH,
+                    holding: None,
+                },
             },
         },
     );
@@ -1715,7 +1720,11 @@ fn person_address_proposals_keep_the_named_revision_and_actual_beforefacts() {
                 action: action.clone(),
                 reason: b"Reason".as_slice().into(),
                 as_holder: false,
-                state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(1), since: Wall::EPOCH },
+                state: tasks::ProposalState::Pending {
+                    holder: tasks::ProposalHolder::Person(1),
+                    since: Wall::EPOCH,
+                    holding: None,
+                },
             },
         },
     );
@@ -1815,7 +1824,11 @@ fn documents_proposal_actions_keep_effect_parts_and_amendment_before_and_after()
                     action,
                     reason: Box::from(&b"Reason"[..]),
                     as_holder: false,
-                    state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(1), since: Wall::EPOCH },
+                    state: tasks::ProposalState::Pending {
+                        holder: tasks::ProposalHolder::Task(1),
+                        since: Wall::EPOCH,
+                        holding: None,
+                    },
                 },
             },
         );
@@ -2276,6 +2289,7 @@ fn documents_history_retains_every_change_kind_and_a_passed_proposal_state() {
                 state: tasks::ProposalState::Pending {
                     holder: tasks::ProposalHolder::Person(1),
                     since: Wall::from_nanos(8),
+                    holding: None,
                 },
             })),
         };

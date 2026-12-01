@@ -120,6 +120,7 @@ fn link_preserves_the_committed_waiting_holder_and_its_projection() {
         holder: tasks::EscalationHolder::Person(1),
         entry: 1,
         since: Wall::EPOCH,
+        holding: None,
     };
     restore_task(&mut core, &env, tasks::Stored::Live(Box::new(row.clone())));
     let mut out = Queue::uncapped();

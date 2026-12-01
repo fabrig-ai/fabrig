@@ -111,6 +111,7 @@ fn finish_turn(
     crate::inbox::keep_refusals(domain, number, &refusals);
     if let Some(read) = read {
         crate::questions::holdings::take(domain, number, read, Some(&outstanding), attempt, environment.wall);
+        crate::decision_holdings::take(domain, number, read, Some(&outstanding), attempt, environment.wall);
     }
     let task = &mut task_mut(domain, number).expect("turn admitted").record;
     crate::connector_holdings::take(task, read, &outstanding, &holding_offers, attempt, environment.wall, out);

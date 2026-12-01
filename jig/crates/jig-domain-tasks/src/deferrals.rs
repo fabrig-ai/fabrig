@@ -115,7 +115,7 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
         UntilCheck {
             until: act.until,
             at: act.at,
-            bound: Some((act.question, bound)),
+            bound: Some(UntilBound::Question { question: act.question, at: bound }),
             subscription: act.subscription,
             reads_project: act.reads_project,
             replacing: condition_number(domain, act.asker, open),
@@ -129,10 +129,25 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
     Ok(subscription)
 }
 
+pub(crate) enum UntilBound {
+    Question { question: u64, at: Wall },
+    Stall { at: Wall },
+}
+
+impl UntilBound {
+    fn refuse_at(self, at: Wall) -> Option<DeferralRefusal> {
+        match self {
+            Self::Question { question, at: bound } if at >= bound => Some(DeferralRefusal::AtBound { question, bound }),
+            Self::Stall { at: stall } if at >= stall => Some(DeferralRefusal::AtStall { stall }),
+            Self::Question { .. } | Self::Stall { .. } => None,
+        }
+    }
+}
+
 pub(crate) struct UntilCheck {
     pub until: DeferUntil,
     pub at: Wall,
-    pub bound: Option<(u64, Wall)>,
+    pub bound: Option<UntilBound>,
     pub subscription: Option<u64>,
     pub reads_project: bool,
     pub replacing: Option<u64>,
@@ -157,10 +172,10 @@ pub(crate) fn check_until(
             if at <= check.at {
                 return Err(refusal(number, DeferralRefusal::AtPast));
             }
-            if let Some((question, bound)) = check.bound
-                && at >= bound
+            if let Some(bound) = check.bound
+                && let Some(why) = bound.refuse_at(at)
             {
-                return Err(refusal(number, DeferralRefusal::AtBound { question, bound }));
+                return Err(refusal(number, why));
             }
             let horizon = horizon(check.at);
             if at > horizon {

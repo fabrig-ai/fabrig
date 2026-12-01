@@ -560,8 +560,13 @@ fn message_and_escalation_referee_rejects_lost_delivery_and_missing_holder() {
 
     let mut bad = before.clone();
     if let Some(Stored::Live(row)) = bad.get_mut(&Key::Live(1)) {
-        row.escalation =
-            Escalation::Waiting { revision: 1, holder: EscalationHolder::Task(99), entry: 1, since: Wall::EPOCH };
+        row.escalation = Escalation::Waiting {
+            revision: 1,
+            holder: EscalationHolder::Task(99),
+            entry: 1,
+            since: Wall::EPOCH,
+            holding: None,
+        };
     }
     assert_eq!(judge.committed(&bad, &[]), Err("escalation has no deciding holder"));
 }

@@ -1056,7 +1056,7 @@ pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord, rule: No
     {
         return false;
     }
-    if crate::questions::holdings::has_question(domain, row) {
+    if crate::questions::holdings::has_question(domain, row) || crate::decision_holdings::holds(domain, row.number) {
         return false;
     }
     if let Some(proposal) = &row.proposal {

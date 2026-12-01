@@ -127,8 +127,8 @@ fn refusal_words(subject: &[u8], why: DeferralRefusal) -> Box<[u8]> {
             bytes::concat(&[REFUSED, b"deferring ", subject, b" so would close a circle of deferrals"])
         }
         DeferralRefusal::ConditionRoom => bytes::concat(&[REFUSED, b"no room for the deferral's watch or timer"]),
-        DeferralRefusal::NoBound { .. } | DeferralRefusal::AtBound { .. } => {
-            unreachable!("connector holdings have no question bound")
+        DeferralRefusal::NoBound { .. } | DeferralRefusal::AtBound { .. } | DeferralRefusal::AtStall { .. } => {
+            unreachable!("connector holdings have no bound")
         }
     }
 }

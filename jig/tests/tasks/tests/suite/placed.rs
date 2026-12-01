@@ -168,7 +168,7 @@ fn accepting_one_release_keeps_a_siblings_proposal_pending() {
                 action: ProposalAction::ReleasePlaced { task: proposer, hold: STOP_HOLD, revision: 1 },
                 reason: Box::new([]),
                 as_holder: false,
-                state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall },
+                state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall, holding: None },
             },
         });
     }
@@ -212,7 +212,7 @@ fn a_lift_without_tasks_keeps_the_record_until_the_last_release() {
             action: ProposalAction::ReleasePlaced { task: 4, hold: STOP_HOLD, revision: 1 },
             reason: Box::new([]),
             as_holder: false,
-            state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall },
+            state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall, holding: None },
         },
     });
     assert!(w.record(2).proposal.is_some());
@@ -529,7 +529,7 @@ fn accepting_a_placed_release_proposal_steps_the_procedures_in_its_commit() {
             action: ProposalAction::ReleasePlaced { task: PROCEDURE_ROOT, hold: PROCEDURE_HOLD, revision: 1 },
             reason: Box::new([]),
             as_holder: false,
-            state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall },
+            state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall, holding: None },
         },
     });
     let event = Event::DecideProposal {
@@ -765,7 +765,7 @@ fn accepting_a_release_proposal_of_the_root_lifts_the_hold_and_records_it_accept
                 action: ProposalAction::ReleasePlaced { task: target, hold: STOP_HOLD, revision: 1 },
                 reason: Box::new([]),
                 as_holder: false,
-                state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall },
+                state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall, holding: None },
             },
         });
     }

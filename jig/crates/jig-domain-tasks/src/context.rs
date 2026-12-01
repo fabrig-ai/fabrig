@@ -354,13 +354,11 @@ fn delegates(domain: &Domain, task: &TaskRecord) -> Box<[DelegateState]> {
 
 fn inbox(domain: &Domain, task: &TaskRecord) -> Box<[Word]> {
     let number = task.number;
-    let waiting = crate::proposals::waiting_for(domain, number);
-    let escalations = crate::escalation::waiting_for(domain, number);
+    let waiting = crate::decision_holdings::project(domain, number, false);
     let questions = crate::questions::waiting_for(domain, number);
     let holdings = crate::connector_holdings::project(task);
     let kept = crate::words::project(task);
     let capacity = task.inbox.len().checked_add(waiting.len()).expect("bounded inbox and proposals");
-    let capacity = capacity.checked_add(escalations.len()).expect("bounded inbox and decisions");
     let capacity = capacity.checked_add(questions.len()).expect("bounded inbox and questions");
     let capacity = capacity.checked_add(holdings.len()).expect("bounded inbox and holdings");
     let capacity = capacity.checked_add(kept.len()).expect("bounded kept-message entries");
@@ -370,7 +368,7 @@ fn inbox(domain: &Domain, task: &TaskRecord) -> Box<[Word]> {
             unordered.push(word.clone()).expect("inbox counted");
         }
     }
-    for entries in [waiting, escalations, questions, holdings, kept] {
+    for entries in [waiting, questions, holdings, kept] {
         for word in entries {
             unordered.push(word).expect("virtual entry counted");
         }

@@ -213,6 +213,7 @@ fn the_oldest_of_two_waiting_entries_names_whom() {
         holder: tasks::EscalationHolder::Person(2),
         entry: 4,
         since: Wall::from_nanos(9),
+        holding: None,
     };
     child.phase =
         tasks::Phase::Held { why: tasks::Hold::Budget, source: None, was: tasks::Was::Active(tasks::Active::Due) };
@@ -254,7 +255,11 @@ fn a_proposal_below_says_the_party_is_waited_on_for_that_proposal() {
         action: tasks::ProposalAction::Release { task: 1 },
         reason: Box::new([]),
         as_holder: false,
-        state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(1), since: Wall::EPOCH },
+        state: tasks::ProposalState::Pending {
+            holder: tasks::ProposalHolder::Person(1),
+            since: Wall::EPOCH,
+            holding: None,
+        },
     }));
     restore(&mut core, &limits, Box::new([parent, child]));
     assert_eq!(
@@ -493,7 +498,8 @@ fn party_entries_keep_the_escalation_proposal_and_person_clocks() {
     let mut row = core.tasks.task(2).unwrap().clone();
     row.phase =
         tasks::Phase::Held { why: tasks::Hold::Budget, source: None, was: tasks::Was::Active(tasks::Active::Due) };
-    row.escalation = tasks::Escalation::Waiting { holder: Holder::Task(1), revision: 1, entry: 7, since: SINCE };
+    row.escalation =
+        tasks::Escalation::Waiting { holder: Holder::Task(1), revision: 1, entry: 7, since: SINCE, holding: None };
     row.proposal = Some(Box::new(tasks::Proposal {
         number: 8,
         proposer: 2,
@@ -504,6 +510,7 @@ fn party_entries_keep_the_escalation_proposal_and_person_clocks() {
         state: tasks::ProposalState::Pending {
             holder: tasks::ProposalHolder::Policy { project: 1, kind: tasks::ProposalKind::Release },
             since: SINCE,
+            holding: None,
         },
     }));
     let document = document_matching_line(&core, &limits, &row);
@@ -533,7 +540,7 @@ fn party_entries_keep_the_escalation_proposal_and_person_clocks() {
             },
         ]
     );
-    row.escalation = tasks::Escalation::Waiting { holder: FINAL, revision: 1, entry: 7, since: SINCE };
+    row.escalation = tasks::Escalation::Waiting { holder: FINAL, revision: 1, entry: 7, since: SINCE, holding: None };
     let stalls = limits.tasks.escalation_stall.max(limits.tasks.proposal_stall);
     let past = Wall::from_nanos(SINCE.as_nanos() + stalls.as_nanos() + 1);
     let document = task_from_row(&core, &limits, 1, &row, past).unwrap();
@@ -800,7 +807,8 @@ fn a_goal_names_a_descendants_escalation_but_its_own_nearer_bound() {
     child.phase =
         tasks::Phase::Held { was: tasks::Was::Active(tasks::Active::Due), why: tasks::Hold::Budget, source: None };
     child.revisions.hold = 1;
-    child.escalation = tasks::Escalation::Waiting { holder: Holder::Person(1), revision: 1, entry: 7, since: SINCE };
+    child.escalation =
+        tasks::Escalation::Waiting { holder: Holder::Person(1), revision: 1, entry: 7, since: SINCE, holding: None };
     restore(&mut core, &limits, Box::new([child]));
     let document = document_matching_line(&core, &limits, &parent);
     let first = document.wait.expect("party wait below the goal");
@@ -881,7 +889,7 @@ fn working_line_has_no_first_but_its_document_lists_party_and_question_waits() {
         action: tasks::ProposalAction::Release { task: 2 },
         reason: Box::new([]),
         as_holder: false,
-        state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(1), since: SINCE },
+        state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(1), since: SINCE, holding: None },
     }));
     remember(&mut core, row.number, row.activity, 7);
     let doc = document_matching_line(&core, &limits, &row);

@@ -822,16 +822,12 @@ fn entry(domain: &Domain, task: u64, number: u64) -> bool {
             return true;
         }
     }
-    for word in crate::proposals::waiting_for(domain, task) {
+    if crate::decision_holdings::has_entry(domain, task, number) {
+        return true;
+    }
+    for word in crate::questions::waiting_for(domain, task) {
         if word.number == number {
             return true;
-        }
-    }
-    for entries in [crate::escalation::waiting_for(domain, task), crate::questions::waiting_for(domain, task)] {
-        for word in entries {
-            if word.number == number {
-                return true;
-            }
         }
     }
     false

@@ -328,6 +328,7 @@ pub fn task_proposal() -> jig_domain_tasks::Proposal {
         state: ProposalState::Pending {
             holder: ProposalHolder::Policy { project: 3, kind: ProposalKind::Batch },
             since: skein_lib::Wall::from_nanos(47),
+            holding: None,
         },
     }
 }

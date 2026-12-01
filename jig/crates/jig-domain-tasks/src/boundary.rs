@@ -134,6 +134,7 @@ pub struct HoldingEntry {
 /// The holding for which the entry is numbered.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum HoldingRef {
+    Decision { decision: crate::DecisionRef },
     Question { question: u64 },
     Connector { connector: u16, subject: Box<[u8]>, generation: u64 },
     Message { message: u64 },

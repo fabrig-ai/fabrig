@@ -264,8 +264,7 @@ fn an_undecided_escalation_wakes_its_part() {
     assert!(matches!(live_row(&world, child).escalation,
         tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(holder), .. } if holder == task));
     assert!(live_row(&world, task).inbox.is_empty(), "entries take no inbox room");
-    story::turn(&mut world, first, Some(entry.number));
-    story::park(&mut world, first, Some(entry.number));
+    story::park(&mut world, first, None);
     let next = world.assigned.as_ref().expect("undecided escalation wakes next run");
     assert_eq!(next.task, task);
     assert!(next.attempt > first.1);
@@ -1052,21 +1051,27 @@ fn covered_escalation(seed: u64) -> (World, (u64, u64), u64, tasks::Word) {
     let (mut world, first) = first(seed, true, true);
     let child = story::escalation(&mut world, first);
     let entry = world.inbound.last().expect("escalation relayed").clone();
-    story::turn(&mut world, first, Some(entry.number));
-    story::park(&mut world, first, Some(entry.number));
+    story::park(&mut world, first, None);
     assert_assignment(&world, first.0, b"S\n\nH", story::M2, std::slice::from_ref(&entry));
     assert_eq!(live_row(&world, first.0).offered, tasks::Reasons::ESCALATION);
     let second = (first.0, live_row(&world, first.0).attempt);
     story::turn(&mut world, second, Some(entry.number));
-    park_with_entry(&mut world, second, child, &entry);
-    (world, second, child, entry)
-}
-
-fn park_with_entry(world: &mut World, run: (u64, u64), child: u64, entry: &tasks::Word) {
     let assignments = world.assignments.len();
-    story::park(world, run, Some(entry.number));
-    assert_eq!(world.assignments.len(), assignments, "a covered undecided entry must not assign another run");
-    assert_waiting_entry(world, run.0, child, entry);
+    story::park(&mut world, second, Some(entry.number));
+    assert_eq!(world.assignments.len(), assignments + 1, "a heard escalation is reminded at park");
+    let offer = world.assigned.as_ref().expect("reminder run");
+    let reminder = offer
+        .messages
+        .iter()
+        .find(|word| word.kind == tasks::MessageKind::HoldingReminder)
+        .expect("a reminder for the heard escalation");
+    assert_eq!(reminder.from, tasks::Party::Task(child));
+    let read = reminder.number;
+    let reminded = (offer.task, offer.attempt);
+    story::turn(&mut world, reminded, Some(read));
+    story::park(&mut world, reminded, Some(read));
+    assert_waiting_entry(&world, second.0, child, &entry);
+    (world, reminded, child, entry)
 }
 
 fn assert_waiting_entry(world: &World, holder: u64, child: u64, entry: &tasks::Word) {
@@ -1078,7 +1083,7 @@ fn assert_waiting_entry(world: &World, holder: u64, child: u64, entry: &tasks::W
             if task == holder && number == entry.number));
 }
 
-fn an_escalation_its_part_left_waits_for_a_change() {
+fn a_reminded_escalation_still_wakes_on_a_change() {
     let (mut world, run, child, entry) = covered_escalation(868);
     fixtures::ask(
         &mut world,
@@ -1119,7 +1124,7 @@ fn an_escalation_its_part_left_waits_for_a_change() {
     world.close();
 }
 
-fn a_covered_escalation_stays_parked_across_a_restart() {
+fn a_reminded_escalation_stays_parked_across_a_restart() {
     const SEED: u64 = 869;
     let (mut world, run, child, entry) = covered_escalation(SEED);
     let caller = fixtures::run(&world);
@@ -1127,7 +1132,7 @@ fn a_covered_escalation_stays_parked_across_a_restart() {
     world.stop();
     let assignments = world.assignments.len();
     world.restart_with(story::setup(SEED, true).configuration.expect("same configuration"));
-    assert_eq!(world.assignments.len(), assignments, "restoring a covered entry must not assign a run");
+    assert_eq!(world.assignments.len(), assignments, "restoring a hearing with a spent reminder must not assign a run");
     assert_waiting_entry(&world, run.0, child, &entry);
     world.close();
 }
@@ -1143,6 +1148,6 @@ fn per_wake_scenarios() {
     bundle.case("arriving_after_preparation_question", 866, || arriving_after_preparation(866, Arriving::Question));
     bundle.case("arriving_after_preparation_result", 870, || arriving_after_preparation(870, Arriving::Result));
     crate::bundle::case!(bundle, 867, a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice);
-    crate::bundle::case!(bundle, 868, an_escalation_its_part_left_waits_for_a_change);
-    crate::bundle::case!(bundle, 869, a_covered_escalation_stays_parked_across_a_restart);
+    crate::bundle::case!(bundle, 868, a_reminded_escalation_still_wakes_on_a_change);
+    crate::bundle::case!(bundle, 869, a_reminded_escalation_stays_parked_across_a_restart);
 }

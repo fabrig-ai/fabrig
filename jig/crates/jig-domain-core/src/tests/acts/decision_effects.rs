@@ -24,7 +24,11 @@ fn proposal(core: &Core, task: u64) -> tasks::Proposal {
         action: tasks::ProposalAction::Batch(Box::new([new_row(core, 5, tasks::Funder::Task(task), None)])),
         reason: Box::new([]),
         as_holder: false,
-        state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(1), since: Wall::EPOCH },
+        state: tasks::ProposalState::Pending {
+            holder: tasks::ProposalHolder::Person(1),
+            since: Wall::EPOCH,
+            holding: None,
+        },
     }
 }
 #[test]

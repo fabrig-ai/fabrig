@@ -505,7 +505,8 @@ fn each_escalation_holder_reads_back() {
         domain::EscalationHolder::Role { project: 3, role: 7 },
     ] {
         let mut record = current_record();
-        record.escalation = domain::Escalation::Waiting { revision: 3, holder, entry: 43, since: Wall::from_nanos(47) };
+        record.escalation =
+            domain::Escalation::Waiting { revision: 3, holder, entry: 43, since: Wall::from_nanos(47), holding: None };
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
     }

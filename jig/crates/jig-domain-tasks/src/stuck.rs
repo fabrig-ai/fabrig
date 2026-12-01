@@ -202,7 +202,7 @@ pub(crate) fn review(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
         };
         let through = paced.unwrap_or(env.wall).max(env.wall);
         let early = park(domain, env, task);
-        if (early || paced.is_some()) && pace::while_idle(domain, task, through, early, out) {
+        if (early || paced.is_some()) && pace::while_idle(domain, &env.limits, task, through, early, out) {
             // A subsequent judgment sees the numbered entries and their activation.
             break;
         }

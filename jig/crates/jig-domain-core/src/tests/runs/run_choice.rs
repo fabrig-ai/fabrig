@@ -2710,6 +2710,7 @@ fn an_answer_whose_followups_pass_the_batch_bytes_is_invalid() {
                 state: tasks::ProposalState::Pending {
                     holder: tasks::ProposalHolder::Person(OWNER),
                     since: Wall::EPOCH,
+                    holding: None,
                 },
             }))
         } else {

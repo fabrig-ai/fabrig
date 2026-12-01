@@ -112,7 +112,8 @@ fn waiting(rows: &BTreeMap<root::Key, root::Record>, row: &tasks::TaskRecord, en
         }
     }
     if let Some(proposal) = &row.proposal
-        && let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(party), since } = proposal.state
+        && let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(party), since, .. } =
+            proposal.state
     {
         entries.push((
             since,

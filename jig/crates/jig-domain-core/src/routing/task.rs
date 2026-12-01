@@ -622,7 +622,7 @@ fn tag_tasks(
             terminals::resolve_uncertain(core, entry, again, out);
         }
         tasks::Request::Deferred { reply_to, message, subject } => {
-            terminals::deferred(core, reply_to, message, subject, out)
+            terminals::deferred(core, reply_to, message, subject, out);
         }
         tasks::Request::Sent { reply_to, task, word, .. } => terminals::sent(core, env, reply_to, task, word, out),
         tasks::Request::RecurringDue { task, period, members } => {

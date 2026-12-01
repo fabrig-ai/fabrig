@@ -189,6 +189,7 @@ pub(crate) fn defer_subject(
         return crate::capacity::refused(domain, env, reply_to, *problem, out);
     };
     let outcome = match holding {
+        NamedHolding::Decision(decision) => crate::decision_holdings::defer(domain, env, decision, &act, admission),
         NamedHolding::Message { message } => crate::words::defer(domain, env, &act, message, admission, out),
         NamedHolding::Connector { connector, generation } => commit_deferral(
             domain,
@@ -217,6 +218,7 @@ pub(crate) fn defer_subject(
 
 // The named holding kinds and their dispatch are closed here, beside their admission.
 enum NamedHolding {
+    Decision(crate::DecisionRef),
     Connector { connector: u16, generation: u64 },
     Message { message: u64 },
 }
@@ -242,8 +244,11 @@ fn resolve_subject(domain: &Domain, task: u64, subject: &[u8]) -> Option<NamedHo
     {
         return Some(NamedHolding::Message { message: message.word.number });
     }
-    let first = first?;
-    Some(NamedHolding::Connector { connector: first.connector, generation: first.generation })
+    if let Some(first) = first {
+        Some(NamedHolding::Connector { connector: first.connector, generation: first.generation })
+    } else {
+        Some(NamedHolding::Decision(crate::decision_holdings::resolve(domain, task, subject)?))
+    }
 }
 
 fn commit_deferral(

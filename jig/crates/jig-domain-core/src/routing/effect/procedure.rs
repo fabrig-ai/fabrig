@@ -387,7 +387,7 @@ fn proposals(core: &mut Core, env: &Env<Limits>, task: u64, ops: &[Op]) -> Resul
                 action,
                 reason: reason.clone(),
                 as_holder: false,
-                state: tasks::ProposalState::Pending { holder, since: env.wall },
+                state: tasks::ProposalState::Pending { holder, since: env.wall, holding: None },
             })
             .expect("one proposal per step");
     }

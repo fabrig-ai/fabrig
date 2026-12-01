@@ -1157,7 +1157,11 @@ fn an_open_question_does_not_poll_while_something_can_bring_the_answer() {
                     action: ProposalAction::Batch(Box::new([])),
                     reason: Box::new([1]),
                     as_holder: false,
-                    state: ProposalState::Pending { holder: ProposalHolder::Person(PERSON), since: world.env.wall },
+                    state: ProposalState::Pending {
+                        holder: ProposalHolder::Person(PERSON),
+                        since: world.env.wall,
+                        holding: None,
+                    },
                 };
                 assert_eq!(response(&mut world, |reply_to| Event::Propose { reply_to, proposal }), Reply::Done);
             }
@@ -1597,6 +1601,7 @@ fn a_deferred_delivery_does_not_wake_even_with_an_escalation_waiting() {
                 holder: EscalationHolder::Task(REQUESTER),
                 entry: ESCALATION,
                 since: Wall::EPOCH,
+                holding: None,
             };
         }
         world.restart();

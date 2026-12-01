@@ -192,6 +192,9 @@ pub enum DeferralRefusal {
         question: u64,
         bound: Wall,
     },
+    AtStall {
+        stall: Wall,
+    },
     AtHorizon {
         horizon: u64,
     },

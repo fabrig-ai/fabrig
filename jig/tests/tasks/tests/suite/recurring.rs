@@ -285,6 +285,7 @@ fn recurring_and_accepted_creation_revisions_are_checked_by_the_world_referee() 
             state: tasks::ProposalState::Pending {
                 holder: tasks::ProposalHolder::Person(PERSON),
                 since: world.env.wall,
+                holding: None,
             },
         },
     });

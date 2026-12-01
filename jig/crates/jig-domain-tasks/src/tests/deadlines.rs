@@ -105,7 +105,11 @@ fn deadlines(first: TimerOwner) -> Harness {
                     action: ProposalAction::Release { task: 1 },
                     reason: Box::new([]),
                     as_holder: false,
-                    state: ProposalState::Pending { holder: ProposalHolder::Person(9), since: h.env.wall },
+                    state: ProposalState::Pending {
+                        holder: ProposalHolder::Person(9),
+                        since: h.env.wall,
+                        holding: None,
+                    },
                 }));
             }
             TimerOwner::Escalation => {
@@ -116,6 +120,7 @@ fn deadlines(first: TimerOwner) -> Harness {
                     holder: EscalationHolder::Person(9),
                     entry: 1,
                     since: h.env.wall,
+                    holding: None,
                 };
             }
             TimerOwner::HoldWait => {

@@ -262,7 +262,7 @@ fn final_role() -> Holder {
 
 fn placement(world: &World, task: u64) -> (Holder, u64, u64, Wall) {
     let row = world.domain.core().tasks.task(task).expect("live held task");
-    let tasks::Escalation::Waiting { holder, revision, entry, since } = row.escalation else {
+    let tasks::Escalation::Waiting { holder, revision, entry, since, .. } = row.escalation else {
         panic!("task {task} has no waiting escalation");
     };
     (holder, revision, entry, since)

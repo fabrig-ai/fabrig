@@ -451,6 +451,8 @@ impl World {
     }
 
     fn holding_entries_due(&mut self, task: u64, entries: &[tasks::HoldingEntry]) {
+        // A decision's original entry can have been supplied by a scripted root route.
+        self.message = self.message.max(self.domain.run_message(task).expect("entry holder live"));
         let entries = entries
             .iter()
             .cloned()

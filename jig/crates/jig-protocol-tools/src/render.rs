@@ -439,6 +439,15 @@ fn deferral_problem(
             ],
             true,
         ),
+        DeferralRefusal::AtStall { stall } => text(
+            &[
+                b"Refused: until at: the time is not before ",
+                problem.deferral_subject().expect("stall refusal names its subject"),
+                b"'s stall, ",
+                Decimal::of(stall.as_nanos()).as_bytes(),
+            ],
+            true,
+        ),
         DeferralRefusal::AtHorizon { horizon } => text(
             &[b"Refused: until at: the time is more than six hours ahead, past ", Decimal::of(horizon).as_bytes()],
             true,

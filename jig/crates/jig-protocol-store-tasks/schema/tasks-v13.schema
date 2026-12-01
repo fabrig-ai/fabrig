@@ -164,7 +164,14 @@ enum Phase { waiting, active: Activation, closing: Closing, held: Held, ended: F
 enum ProposalKind { batch, effect, amend, widen, release, settings }
 record PolicyHolder { project: u32 kind: ProposalKind }
 enum ProposalHolder { task: Task, person: Person, policy: PolicyHolder }
-record PendingProposal { holder: ProposalHolder since: u64 }
+record AnswerMessage { question: u64 }
+record DeferTask { task: u64 }
+record DeferAt { at: u64 }
+enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
+record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
+record Heard { attempt: u32 at: u64 }
+record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
+record PendingProposal { holder: ProposalHolder since: u64 droppable holding: option HoldingState = none }
 record AcceptedProposal { by: Party }
 record RejectedProposal { by: Party reason: bytes 524288 }
 enum ProposalState { pending: PendingProposal, accepted: AcceptedProposal, rejected: RejectedProposal, withdrawn }
@@ -228,7 +235,6 @@ enum SettingsOutcome { accepted: SettingsAcceptedRevision, rejected, stale: Sett
 record SettingsDecisionMessage { proposal: u64 outcome: SettingsOutcome }
 record EffectMessage { entry: u64 }
 record AmendmentMessage { revision: u64 }
-record AnswerMessage { question: u64 }
 record NoticeMessage { subscription: u64 target: u64 state: NoticeState }
 record TimerMessage { subscription: u64 }
 record NewsMessage { subscription: u64 class: NewsClass }
@@ -236,12 +242,6 @@ record ResultMessage { kind: ResultKind }
 record MetMessage { dependency: u64 removed: bool }
 enum MessageKind { escalation: EscalationMessage, proposal: ProposalMessage, person_stalled: StalledMessage, proposal_decision: DecisionMessage, words, effect_not_made: EffectMessage, amendment: AmendmentMessage, question, answer: AnswerMessage, notice: NoticeMessage, timer: TimerMessage, news: NewsMessage, result: ResultMessage, met: MetMessage, finish_requested: AmendmentMessage, settings_decision: SettingsDecisionMessage, question_ended: AnswerMessage, question_answered: AnswerMessage, question_owed, nothing_awaited, passed_question: AnswerMessage, passed_answer: AnswerMessage, deferral_met: AnswerMessage, question_reminder: AnswerMessage }
 record Passed { task: u64 requester: bool }
-record DeferTask { task: u64 }
-record DeferAt { at: u64 }
-enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
-record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
-record Heard { attempt: u32 at: u64 }
-record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
 record Word { number: u64 from: Party kind: MessageKind words: bytes 524288 at: u64 hits: u32 eligible: bool droppable passed: option Passed = none droppable each: bool = false droppable holding: option HoldingState = none }
 enum InvalidResult { form, verdict, words, change, followups }
 record FailedEnd { class: Class invalid_result: option InvalidResult }
@@ -281,7 +281,7 @@ record EscalationRole { project: u32 role: u32 }
 enum EscalationHolder { task: EscalationTask, person: EscalationPerson, role: EscalationRole }
 record UnheldEscalation { revision: u64 }
 record RoutingEscalation { revision: u64 }
-record WaitingEscalation { revision: u64 holder: EscalationHolder entry: u64 since: u64 }
+record WaitingEscalation { revision: u64 holder: EscalationHolder entry: u64 since: u64 droppable holding: option HoldingState = none }
 enum DeciderKind { person, task }
 record RejectedEscalation { revision: u64 by: u64 reason: bytes 524288 by_kind: DeciderKind = person }
 enum Escalation { unheld: UnheldEscalation, routing: RoutingEscalation, waiting: WaitingEscalation, rejected: RejectedEscalation }
@@ -546,7 +546,7 @@ record DeferralQuestion { question: u64 }
 record DeferralTask { task: u64 }
 record DeferralAtBound { question: u64 bound: u64 }
 enum DeferralRefusal { not_open: DeferralQuestion, not_held: DeferralQuestion, no_bound: DeferralQuestion, words, answer: DeferralQuestion, task: DeferralTask, at_past, at_bound: DeferralAtBound, circle: DeferralQuestion }
-versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none droppable deferral_horizon: option u64 = none droppable deferral_subject: option bytes 64 = none }
+versioned record TaskProblem { task: option u64 why: Refusal blocked_by: option list 8192 Number capacity: option Capacity recipe: option bytes 256 = none droppable deferral: option DeferralRefusal = none droppable deferral_horizon: option u64 = none droppable deferral_subject: option bytes 64 = none droppable deferral_stall: option u64 = none }
 record ResultFollowupsDelegates { value: bytes 67108864 pieces Creation }
 record ResultFollowupsProposal { value: Proposal }
 enum ResultFollowups { delegates: ResultFollowupsDelegates, proposal: boxed ResultFollowupsProposal }

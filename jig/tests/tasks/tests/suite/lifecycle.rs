@@ -21,7 +21,7 @@ fn result_followup_proposal(w: &World) -> Proposal {
         action: ProposalAction::Batch(Box::new([child])),
         reason: Box::new([1]),
         as_holder: false,
-        state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall },
+        state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: w.env.wall, holding: None },
     }
 }
 

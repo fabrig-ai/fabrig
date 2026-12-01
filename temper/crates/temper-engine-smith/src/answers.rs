@@ -1497,6 +1497,12 @@ fn deferral_problem(text: &mut Text, problem: &tasks::Problem, why: tasks::Defer
             text.add(b"'s bound, ")?;
             text.number(bound.as_nanos())
         }
+        DeferralRefusal::AtStall { stall } => {
+            text.add(b"until at: the time is not before ")?;
+            text.add(problem.deferral_subject().expect("stall refusal names its subject"))?;
+            text.add(b"'s stall, ")?;
+            text.number(stall.as_nanos())
+        }
         DeferralRefusal::AtHorizon { horizon } => {
             text.add(b"until at: the time is more than six hours ahead, past ")?;
             text.number(horizon)
