@@ -7,6 +7,9 @@ use skein_lib::{List, Queue, Wall};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
+#[cfg(test)]
+mod tests;
+
 /// Whether the person's review counts for the approval the change waits on.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Yours {
@@ -54,6 +57,8 @@ pub struct Row {
     pub can_sign: Box<[ApprovalPerson]>,
     pub can_sign_more: u32,
     pub size: Option<Size>,
+    /// When the sign-off wait goes overdue.
+    pub bound: Option<Wall>,
 }
 /// A path set touched by this approval's change (temper/docs/design/client/forge/README.md, 4.1).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -69,10 +74,25 @@ pub struct ApprovalPerson {
     pub name: Box<[u8]>,
 }
 
+/// One follow waiting for its person owner (temper/docs/design/client/forge/records.md, 12).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FollowNeed {
+    pub project: u32,
+    pub follow: u32,
+    pub task: Option<u64>,
+    pub title: Box<[u8]>,
+    pub after: [u8; 32],
+    pub change: Option<u64>,
+    pub words: Box<[u8]>,
+    pub others: u32,
+    pub since: Wall,
+    pub bound: Wall,
+}
+
 #[derive(Debug)]
 enum State {
     Unknown,
-    Rows { rows: Box<[Row]>, more: u32 },
+    Rows { rows: Box<[Row]>, more: u32, follows: Box<[FollowNeed]> },
     Ended,
 }
 /// The session's approvals document: no rows until delivered, and none once refused or ended.
@@ -91,6 +111,14 @@ impl Approvals {
     pub fn rows(&self) -> &[Row] {
         match &self.state {
             State::Rows { rows, .. } => rows,
+            State::Unknown | State::Ended => &[],
+        }
+    }
+    /// The delivered owner asks, by project and follow number.
+    #[must_use]
+    pub fn follows(&self) -> &[FollowNeed] {
+        match &self.state {
+            State::Rows { follows, .. } => follows,
             State::Unknown | State::Ended => &[],
         }
     }
@@ -148,7 +176,7 @@ pub fn configure(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
 /// A whole approvals delivery, or the end of its watch (client/forge/records.md).
 #[derive(Debug)]
 pub enum Event {
-    Rows { rows: Box<[Row]>, more: u32 },
+    Rows { rows: Box<[Row]>, more: u32, follows: Box<[FollowNeed]> },
     Ended,
 }
 pub(crate) fn told(client: &jig_client::Client, told: &Told, limits: Limits) -> Option<Event> {
@@ -184,7 +212,7 @@ pub(crate) fn receive(side: &mut Side, event: Event, out: &mut Queue<Request>) {
         return;
     }
     side.approvals.state = match event {
-        Event::Rows { rows, more } => State::Rows { rows, more },
+        Event::Rows { rows, more, follows } => State::Rows { rows, more, follows },
         Event::Ended => {
             end(side, out);
             State::Ended
@@ -207,5 +235,9 @@ fn rows(record: &Family, limits: Limits) -> Option<Event> {
     for value in document.rows.into_boxed() {
         rows.push(maps::approval_row_to_domain(value)).expect("wire bounds approval rows");
     }
-    Some(Event::Rows { rows: rows.into_boxed(), more: document.more })
+    let mut follows = List::with_capacity(document.follows.len());
+    for value in document.follows.into_boxed() {
+        follows.push(maps::follow_need_to_domain(value)).expect("wire bounds follow needs");
+    }
+    Some(Event::Rows { rows: rows.into_boxed(), more: document.more, follows: follows.into_boxed() })
 }

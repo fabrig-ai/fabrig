@@ -388,7 +388,7 @@ pub(super) fn step(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, entry: 
         }
         return;
     }
-    if !super::room(d, env, entry) {
+    if !super::room(d, env, row.task.expect("posting task"), entry) {
         row.posting = Some(posting);
         super::wait(row.task.expect("posting task"), out);
         return;
@@ -399,7 +399,7 @@ pub(super) fn step(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, entry: 
     row.posting = Some(posting);
     super::effect(d, row, entry, write, false, out);
 }
-pub(super) fn settled(d: &mut Domain, entry: u64, out: &mut Queue<Request>) -> bool {
+pub(super) fn settled(d: &mut Domain, env: &Env<Limits>, entry: u64, out: &mut Queue<Request>) -> bool {
     let mut found = None;
     for (key, row) in &d.tiers {
         if let Some(posting) = &row.posting
@@ -414,10 +414,12 @@ pub(super) fn settled(d: &mut Domain, entry: u64, out: &mut Queue<Request>) -> b
     let posting = row.posting.as_mut().expect("posting entry");
     posting.entry = None;
     posting.next = posting.next.checked_add(1).expect("bounded writes");
-    if let Some(task) = row.task {
+    let task = row.task;
+    super::save(row, out);
+    if let Some(task) = task {
+        super::wait::advanced(d, task, env.wall);
         out.push(Request::WakeProcedure { task });
     }
-    super::save(row, out);
     true
 }
 

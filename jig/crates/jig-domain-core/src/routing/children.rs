@@ -712,6 +712,15 @@ fn account_party(core: &Core, event: &accounts::Event) -> Option<u64> {
     }
 }
 
+fn touch_account_refusal(core: &mut Core, answer: &accounts::Answer) {
+    // A refused key may add a LastEnd without changing any sources.
+    if let accounts::Answer::Refused { refusal: accounts::Refusal::NotKept { why: accounts::KeyFailure::Full(_) } } =
+        answer
+    {
+        core.touch_accounts(None);
+    }
+}
+
 pub(crate) fn route_account(
     core: &mut Core,
     env: &Env<Limits>,
@@ -776,10 +785,10 @@ pub(crate) fn route_account(
     let mut facts_changed = false;
     for request in &out {
         match request {
+            accounts::Request::Answer { answer, .. } => touch_account_refusal(core, answer),
             accounts::Request::CancelUsage { .. }
             | accounts::Request::ReadUsage { .. }
-            | accounts::Request::ReadList { .. }
-            | accounts::Request::Answer { .. } => {}
+            | accounts::Request::ReadList { .. } => {}
             accounts::Request::Save { record: accounts::Stored::Facts { .. } }
             | accounts::Request::Erase { key: accounts::Key::Facts { .. } } => {
                 changes = true;

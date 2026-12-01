@@ -133,10 +133,12 @@ fn an_admitted_port_choice_reserves_the_forge_slot_until_its_answer() {
             2,
             Ask::Connect { forge: Making::New(ForgeAsk::GitHub), how: How::GitHubManifest { back: None } },
         );
-        assert_eq!(
-            d.application_answer(Token::new(2)),
-            Some(Answered::Connect(ConnectAnswer::Refused(ForgeRefusal::Busy)))
-        );
+        let why = if capacity == 1 {
+            ForgeRefusal::Full(ForgeFull { table: ForgeTable::Forges, figure: capacity })
+        } else {
+            ForgeRefusal::Busy
+        };
+        assert_eq!(d.application_answer(Token::new(2)), Some(Answered::Connect(ConnectAnswer::Refused(why))));
         let out = outputs(
             &mut d,
             Event::PlaceChosen { request: Token::new(1), place: Some(place(b"chosen.example")), git_program: None },
@@ -407,14 +409,44 @@ fn the_kept_forge_bound_and_spent_numbers_refuse_without_saving() {
             10,
             Ask::Connect { forge: Making::New(ForgeAsk::GitHub), how: How::GitHubManifest { back: None } },
         );
-        assert_eq!(
-            d.application_answer(Token::new(10)),
-            Some(Answered::Connect(ConnectAnswer::Refused(ForgeRefusal::Busy)))
-        );
+        let why = if full {
+            ForgeRefusal::Full(ForgeFull { table: ForgeTable::Forges, figure: LIMITS.forges })
+        } else {
+            ForgeRefusal::Busy
+        };
+        assert_eq!(d.application_answer(Token::new(10)), Some(Answered::Connect(ConnectAnswer::Refused(why))));
         assert_eq!(d.records.len(), before);
         assert_eq!(d.forge_number, last);
         assert!(!out.iter().any(|r| if let Request::Save { .. } = r { true } else { false }));
     }
+}
+
+#[test]
+fn a_new_owned_setup_past_the_forge_bound_never_chooses_a_place() {
+    let mut d = fresh(true);
+    d.records = skein_lib::Map::with_capacity(1);
+    application(
+        &mut d,
+        1,
+        Ask::Connect { forge: Making::New(ForgeAsk::GitHub), how: How::GitHubManifest { back: None } },
+    );
+    let out = outputs(
+        &mut d,
+        Event::Application {
+            request: Token::new(2),
+            token: Token::new(2),
+            retention: Duration::from_secs(60),
+            ask: setup(Making::New(ForgeAsk::Owned)),
+            role: Some(PartyRole::Owner),
+            carried: None,
+        },
+    );
+    assert_setup_refusal(&d, 2, SetUpRefusal::Full(ForgeFull { table: ForgeTable::Forges, figure: 1 }));
+    assert_eq!(d.forge_number, 1);
+    assert!(d.choosing.is_empty());
+    assert!(
+        !out.iter().any(|r| matches!(r, Request::Save { record: Stored::Forge(_) | Stored::ForgeNumber { .. }, .. }))
+    );
 }
 
 fn empty_intent(record: &ForgeRecord) -> &EmptyIntent {

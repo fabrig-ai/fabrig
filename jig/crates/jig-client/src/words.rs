@@ -17,6 +17,12 @@ use skein_ui::phrases::{HoleKind, HoleShape, Language, PhraseId, PhraseShape};
 pub const PHRASES: u32 = 153;
 /// Owner of jig's public enum vocabulary.
 pub const OWNER: skein_ui::Owner = skein_ui::Owner { number: 65_537 };
+
+/// The shared phrase for a fixed table (client/domain/contract/answers.md, 1).
+#[must_use]
+pub fn full_table_phrase(table: crate::FullTable) -> &'static str {
+    jig_client_protocol_link::translate::full_table_to_record(&table).phrase()
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Word {
     Lifted,

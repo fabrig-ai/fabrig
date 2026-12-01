@@ -114,6 +114,9 @@ fn empty_settings() -> crate::settings::Engine {
     settings
 }
 pub(super) fn owner() -> (crate::Service, Box<[u8]>) {
+    owner_with(empty_settings())
+}
+fn owner_with(settings: crate::settings::Engine) -> (crate::Service, Box<[u8]>) {
     use jig_client_protocol_wire as j;
     use jig_domain_people as people;
     let mut store = fixtures::records_store();
@@ -130,8 +133,7 @@ pub(super) fn owner() -> (crate::Service, Box<[u8]>) {
         ]),
     );
     assert!(store.host.above.pop().is_some());
-    let mut service =
-        crate::Service::engine(empty_settings(), &fixtures::seeds(), None, List::with_capacity(0)).unwrap();
+    let mut service = crate::Service::engine(settings, &fixtures::seeds(), None, List::with_capacity(0)).unwrap();
     service.engine.as_mut().unwrap().store = store;
     restore_local(&mut service);
     assert!(service.engine.as_ref().unwrap().domain.forges().rows.is_empty());
@@ -161,6 +163,25 @@ pub(super) fn http_connect(service: &mut crate::Service, bearer: &[u8], key: u8,
     let request =
         w::Request::Connect(w::Connect { forge: making(new), how: w::How::ForgejoTokens(w::ForgejoTokens {}) });
     fixtures::forge_connecting(service, bearer, key, request, bundle);
+}
+
+#[test]
+fn a_new_connect_past_the_setup_run_bound_names_the_limit() {
+    let mut settings = empty_settings();
+    settings.limits.setup.runs = 1;
+    let (mut service, bearer) = owner_with(settings);
+    let tokens = Tokens::new(1);
+    http_connect(&mut service, &bearer, 3, true, tokens.bundle(false));
+    assert_eq!(service.engine.as_ref().unwrap().setup.runs.len(), 1, "the first Check is still in flight");
+    let request =
+        w::Request::Connect(w::Connect { forge: making(true), how: w::How::ForgejoTokens(w::ForgejoTokens {}) });
+    let answer = fixtures::carried_forge_answer(&mut service, &bearer, 4, request, tokens.bundle(false));
+    let full = w::ForgeFull { table: w::ForgeTable::SetupRuns, figure: 1 };
+    assert_eq!(answer, w::Outcome::ConnectRefused(w::ConnectRefused { why: w::ForgeRefusal::Full(full) }));
+    let engine = service.engine.as_ref().unwrap();
+    assert_eq!(engine.setup.runs.len(), 1, "the refused request starts no run");
+    assert_eq!(engine.domain.forge_connection(2), domain::Connection::NotConnected);
+    assert_eq!(engine.domain.forges().rows.len(), 2, "routing refuses after the new forge is kept");
 }
 
 pub(super) struct Trace {

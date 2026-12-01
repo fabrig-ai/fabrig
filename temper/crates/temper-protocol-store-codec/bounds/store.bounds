@@ -216,7 +216,7 @@ FollowAt: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 FollowCheck: ceilings encoded=521 decoded=512; at_most(3) encoded=15 decoded=6
 FollowCheckProgress: ceilings encoded=3411733 decoded=3673600; at_most(3) encoded=442 decoded=177
 FollowCommit: ceilings encoded=8228 decoded=8192; at_most(3) encoded=39 decoded=3
-FollowEntry: ceilings encoded=2632042 decoded=2632704; at_most(3) encoded=230 decoded=159
+FollowEntry: ceilings encoded=2632043 decoded=2632704; at_most(3) encoded=231 decoded=159
 FollowFailing: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 FollowFiles: ceilings encoded=2097156 decoded=2097152; at_most(3) encoded=7 decoded=3
 FollowFormat: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -230,7 +230,7 @@ FollowQuestion: ceilings encoded=2097195 decoded=2097152; at_most(3) encoded=49 
 FollowReason: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 FollowReasonAct: ceilings encoded=8228 decoded=8192; at_most(3) encoded=39 decoded=3
 FollowRepository: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
-FollowRow: ceilings encoded=2823456445 decoded=2823713792; at_most(3) encoded=1216 decoded=1545
+FollowRow: ceilings encoded=2823456701 decoded=2823713792; at_most(3) encoded=1219 decoded=1545
 FollowSkip: ceilings encoded=8228 decoded=8192; at_most(3) encoded=39 decoded=3
 FollowSource: ceilings encoded=70670 decoded=73728; at_most(3) encoded=38 decoded=60
 FollowStart: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -645,7 +645,7 @@ TierProbe: ceilings encoded=1624290356 decoded=1643309136; at_most(3) encoded=23
 TierProbeBranch: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 TierRecord: ceilings encoded=1626498378 decoded=1645545616; at_most(3) encoded=692 decoded=930
 TierRepair: ceilings encoded=73 decoded=0; at_most(3) encoded=73 decoded=0
-TierRow: ceilings encoded=1909124324 decoded=1933618837; at_most(3) encoded=3687 decoded=5070
+TierRow: ceilings encoded=1909124841 decoded=1933619349; at_most(3) encoded=3695 decoded=5073
 TierRun: ceilings encoded=1624388846 decoded=1643407504; at_most(3) encoded=546 decoded=792
 TierSelection: ceilings encoded=1052677 decoded=1064960; at_most(3) encoded=26 decoded=57
 TierTests: ceilings encoded=1052676 decoded=1064960; at_most(3) encoded=25 decoded=57

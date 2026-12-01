@@ -372,7 +372,21 @@ pub enum ForgeRefusal {
     /// A first repository's organization named as the bot's login: Forgejo's users and organizations
     /// share names (protocol/setup/reconcile.md, 5).
     FirstIsBot,
+    Full(ForgeFull),
 }
+
+/// The configured capacity of a forge admission table (temper/docs/design/client/forge/records-requests.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ForgeFull {
+    pub table: ForgeTable,
+    pub figure: u32,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ForgeTable {
+    Forges,
+    SetupRuns,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ConnectAnswer {
     Connecting,
@@ -2723,6 +2737,7 @@ pub enum SetUpRefusal {
     NotUnderTheBox,
     Busy,
     Invalid,
+    Full(ForgeFull),
 }
 /// Installation information for the deployment's page (protocol/forge/engine.md, 4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -3829,6 +3844,11 @@ pub enum Request {
         task: u64,
         waits: List<jig_domain_core_vocabulary::Reported>,
     },
+    /// The follow's source read exhausted its step figure.
+    FollowStalled {
+        task: u64,
+        words: Box<[u8]>,
+    },
     /// Changed panel subjects, bounded by `MARKED` (domain/root.md, 9).
     Marked {
         tasks: Box<[u64]>,
@@ -4162,12 +4182,14 @@ pub struct TierGoal {
     pub started: Option<skein_lib::Time>,
 }
 /// Why a tier's run is held (temper/docs/design/domain/after-landing-runs.md, section 2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TierHeld {
     /// Past the project's `tier_retries`: the last runner fault's kind.
     Faults(landing::Fault),
     /// Waiting or blocked for a runner past `forge.change_policy.runner_wait_ms`.
     RunnerWait,
+    /// A step or room wait held without changing the run or its fault budget.
+    Stalled(Box<[u8]>),
 }
 /// Family 28's policy and task (temper/docs/design/domain/after-landing-storage.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

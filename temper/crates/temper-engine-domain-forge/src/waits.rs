@@ -1,5 +1,6 @@
 //! The forge's replacement wait reports (temper/docs/design/domain/forge/waits.md, 2).
 use crate::domain::outage;
+use crate::tiers::wait as tier;
 use crate::{Domain, Limits, Request, room};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::waits::{
@@ -10,6 +11,7 @@ use temper_client_protocol_wire::waits as code;
 
 mod change;
 mod closer;
+pub(crate) mod follow;
 pub(crate) mod landing;
 pub(crate) mod relay_answer;
 
@@ -19,6 +21,7 @@ pub(crate) struct State {
     last: Map<u64, List<Reported>>,
     dirty: Set<u64>,
     changes: Map<u64, change::Observed>,
+    follows: Map<u64, follow::Progress>,
     relay_answers: Set<u64>,
     holders: Option<room::Holders>,
     forming_room: Option<FormingRoom>,
@@ -41,6 +44,7 @@ impl State {
             last: Map::uncapped(),
             dirty: Set::with_capacity(u32::MAX),
             changes: Map::uncapped(),
+            follows: Map::uncapped(),
             relay_answers: Set::with_capacity(u32::MAX),
             holders: None,
             forming_room: None,
@@ -50,6 +54,10 @@ impl State {
             catch_up_at: None,
             refusal: None,
         }
+    }
+
+    pub(crate) fn pending(&self) -> bool {
+        !self.dirty.is_empty()
     }
 
     pub(crate) fn changed(&mut self, task: u64) {
@@ -71,8 +79,21 @@ impl Domain {
 }
 
 fn procedures(d: &Domain) -> Set<u64> {
-    let mut tasks =
-        Set::with_capacity(d.changes.len().saturating_add(d.landing.rows.len()).saturating_add(d.closing.rows.len()));
+    let mut tasks = Set::with_capacity(
+        d.changes
+            .len()
+            .saturating_add(d.landing.rows.len())
+            .saturating_add(d.closing.rows.len())
+            .saturating_add(d.follow_rows.len())
+            .saturating_add(d.tiers.len()),
+    );
+    for (_, row) in &d.follow_rows {
+        if let Some(task) = row.task
+            && row.stopped.is_none()
+        {
+            tasks.insert(task).expect("follow task");
+        }
+    }
     for (task, _) in &d.changes {
         tasks.insert(*task).expect("change task");
     }
@@ -81,6 +102,11 @@ fn procedures(d: &Domain) -> Set<u64> {
     }
     for (task, _) in &d.closing.rows {
         tasks.insert(*task).expect("closer task");
+    }
+    for (_, row) in &d.tiers {
+        if let Some(task) = row.task {
+            tasks.insert(task).expect("tier run task");
+        }
     }
     tasks
 }
@@ -245,6 +271,14 @@ pub(crate) fn change_forge(d: &mut Domain, forge: u16) {
 
 /// Recompute the affected procedures' reports at the usual end-of-step flush.
 pub(crate) fn outage_edge(d: &mut Domain, forge: u16) {
+    for (_, row) in &d.follow_rows {
+        if row.source.forge == forge
+            && row.stopped.is_none()
+            && let Some(task) = row.task
+        {
+            d.wait_reports.changed(task);
+        }
+    }
     for (task, row) in &d.changes {
         if row.repository.forge == forge && standalone_live(d, *task) {
             d.wait_reports.changed(*task);
@@ -269,6 +303,13 @@ pub(crate) fn outage_edge(d: &mut Domain, forge: u16) {
             d.wait_reports.changed(*task);
         }
     }
+    for (_, row) in &d.tiers {
+        if row.repository.forge == forge
+            && let Some(task) = row.task
+        {
+            d.wait_reports.changed(task);
+        }
+    }
     for (task, project) in &d.closing.projects {
         if standalone_live(d, *task)
             && let Some(home) = d.home(*project)
@@ -285,6 +326,7 @@ pub(crate) fn forget(d: &mut Domain, task: u64) {
     d.wait_reports.forming_due.remove(&task);
     d.wait_reports.dirty.remove(&task);
     d.wait_reports.changes.remove(&task);
+    d.wait_reports.follows.remove(&task);
     for waiter in [room::Waiter::Change(task), room::Waiter::Landing(task), room::Waiter::Release(task)] {
         d.room.places.remove(&waiter);
     }
@@ -332,11 +374,15 @@ fn standalone_live(d: &Domain, task: u64) -> bool {
     if let Some(row) = d.closing.rows.get(&task) {
         return !row.done;
     }
-    false
+    if let Some(row) = d.follow_task(task) {
+        return row.stopped.is_none();
+    }
+    d.tier_task(task).is_some()
 }
 
 /// Publish changed room records when a holder settles or its owner ends, without stepping its waiters.
 pub(crate) fn flush(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    tier::refresh_blocked(d, env, out);
     if let Some(started) = d.wait_reports.catch_up_at.take() {
         catch_up(d, env, started, out);
     }
@@ -346,7 +392,10 @@ pub(crate) fn flush(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
             d.wait_reports.holders = Some(holders);
             for (waiter, _) in &d.room.places {
                 let task = match waiter {
-                    room::Waiter::Change(task) | room::Waiter::Landing(task) | room::Waiter::Release(task) => *task,
+                    room::Waiter::Change(task)
+                    | room::Waiter::Landing(task)
+                    | room::Waiter::Release(task)
+                    | room::Waiter::Tier(task) => *task,
                     room::Waiter::Making(_) => continue,
                 };
                 d.wait_reports.dirty.insert(task).expect("one pending report per task");
@@ -425,6 +474,10 @@ fn publish(d: &mut Domain, env: &Env<Limits>, task: u64, force: bool, out: &mut 
         landing::waits(d, &env.limits, task)
     } else if d.closing.rows.contains_key(&task) {
         closer::waits(d, env, task)
+    } else if d.follow_task(task).is_some() {
+        follow::waits(d, env, task)
+    } else if d.tier_task(task).is_some() {
+        tier::report(d, env, task)
     } else {
         List::with_capacity(0)
     };

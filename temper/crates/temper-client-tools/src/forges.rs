@@ -1227,7 +1227,7 @@ fn setup_text(forge: u16, answer: &SetUpAnswer, kept: bool, limits: &Limits, out
         SetUpAnswer::Outcome(SetUpOutcome::SettingUp) => out.put(b"setting up\n"),
         SetUpAnswer::Outcome(SetUpOutcome::Refused(why)) => {
             out.put(b"refused: ");
-            out.put(words::set_up_refusal(*why));
+            out.put(&words::set_up_refusal(*why));
             out.put(b"\n");
             if *why == SetUpRefusal::NotOffered {
                 out.put(SETUP_REMEDY);
@@ -1244,6 +1244,15 @@ fn setup_text(forge: u16, answer: &SetUpAnswer, kept: bool, limits: &Limits, out
             out.put(b"\n");
         }
     }
+}
+fn full_json(full: domain::ForgeFull, out: &mut Encoder) {
+    out.key(b"table");
+    out.string(match full.table {
+        domain::ForgeTable::Forges => b"forges",
+        domain::ForgeTable::SetupRuns => b"setup_runs",
+    });
+    out.key(b"figure");
+    out.unsigned(u64::from(full.figure));
 }
 fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder) {
     if kept {
@@ -1268,7 +1277,11 @@ fn setup_json(forge: u16, answer: &SetUpAnswer, kept: bool, out: &mut Encoder) {
                 SetUpRefusal::NotUnderTheBox => b"not_under_the_box",
                 SetUpRefusal::Busy => b"busy",
                 SetUpRefusal::Invalid => b"invalid",
+                SetUpRefusal::Full(_) => b"full",
             });
+            if let SetUpRefusal::Full(full) = why {
+                full_json(*full, out);
+            }
             out.object_end();
             if *why == SetUpRefusal::NotOffered {
                 out.key(b"next");

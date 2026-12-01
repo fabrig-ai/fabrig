@@ -1046,7 +1046,7 @@ fn setup_refusal(b: &mut Builder, root: &Domain, w: &Words, number: Option<u16>)
     {
         match answer {
             SetUpAnswer::Outcome(SetUpOutcome::Refused(why)) => {
-                crate::cards::text(b, Role::Alert, forge::words::set_up_refusal(*why));
+                crate::cards::text(b, Role::Alert, &forge::words::set_up_refusal(*why));
             }
             SetUpAnswer::EntranceRefused(refusal) => {
                 b.open(Role::Alert);
@@ -1949,7 +1949,7 @@ fn tokens_answers(b: &mut Builder, root: &Domain, w: &Words, row: Option<&Row>) 
             | Answer::Page(_)
             | Answer::NoAccess
             | Answer::NotFound
-            | Answer::Refused(F::Role | F::NoSuchForge | F::Busy | F::FirstIsBot | F::NotConnected) => {
+            | Answer::Refused(F::Role | F::NoSuchForge | F::Busy | F::FirstIsBot | F::NotConnected | F::Full(_)) => {
                 if let Some(line) = forge::words::app_refusal(answer.clone(), pending.forge) {
                     crate::cards::text(b, Role::Alert, &line);
                 }

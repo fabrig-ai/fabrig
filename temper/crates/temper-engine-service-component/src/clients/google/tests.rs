@@ -37,15 +37,8 @@ fn finish(
     subject: &[u8],
     then: &[u8],
 ) -> fixtures::http::Peer {
-    let (url, cookie) = world::start(service, issuer, then);
-    let state = query(split(&url).1, b"state").unwrap();
-    let target = format!("/sign-in/google/return?state={}&code=c", core::str::from_utf8(&state).unwrap());
-    let mut peer = world::peer(service, target.as_bytes(), Some(&cookie));
-    world::pump(service, &mut peer);
-    let engine = service.engine.as_mut().unwrap();
-    let _request = engine.clients.google_http().unwrap();
-    let google = engine.clients.google.as_mut().unwrap();
-    let exchange = *google.pending.first().expect("pending sign-in").0;
+    let (mut peer, exchange) = awaiting_tokens(service, issuer, then);
+    let google = service.engine.as_mut().unwrap().clients.google.as_mut().unwrap();
     let pending = google.pending.get_mut(&exchange).unwrap();
     pending.out = Queue::uncapped();
     pending.out.push(oauth::Request::Tokens {
@@ -55,6 +48,22 @@ fn finish(
     });
     world::pump(service, &mut peer);
     peer
+}
+fn awaiting_tokens(
+    service: &mut crate::Service,
+    issuer: &mut skein_fake_oauth::Issuer,
+    then: &[u8],
+) -> (fixtures::http::Peer, Token) {
+    let (url, cookie) = world::start(service, issuer, then);
+    let state = query(split(&url).1, b"state").unwrap();
+    let target = format!("/sign-in/google/return?state={}&code=c", core::str::from_utf8(&state).unwrap());
+    let mut peer = world::peer(service, target.as_bytes(), Some(&cookie));
+    world::pump(service, &mut peer);
+    let engine = service.engine.as_mut().unwrap();
+    let _request = engine.clients.google_http().unwrap();
+    let google = engine.clients.google.as_ref().unwrap();
+    let exchange = *google.pending.first().expect("pending sign-in").0;
+    (peer, exchange)
 }
 #[test]
 fn the_claims_reader_reads_only_top_level_fields_and_both_true_spellings() {
@@ -207,6 +216,32 @@ fn checked_nonmembers_and_unverified_addresses_mint_nothing() {
         assert!(!core::str::from_utf8(peer.received()).unwrap().contains("jig-sign-in="));
     }
 }
+#[test]
+fn full_mints_name_how_many_people_can_sign_in() {
+    const MINT_ROOM: u32 = 4; // The mint table's reported room.
+    full_mint_ending(
+        people::TableFull { table: people::FullTable::Mints, figure: MINT_ROOM },
+        b"temper is signing in at most 4 people at once. Nothing was kept: try again in a moment.",
+    );
+}
+
+#[test]
+fn another_full_mint_table_starts_with_a_capital() {
+    const PENDING_ROOM: u32 = 8; // The people's reported pending room.
+    full_mint_ending(
+        people::TableFull { table: people::FullTable::PendingKeys, figure: PENDING_ROOM },
+        b"The requests being decided are full, at most 8. Nothing was kept: try again in a moment.",
+    );
+}
+
+fn full_mint_ending(full: people::TableFull, expected: &[u8]) {
+    let (mut service, mut issuer) = world::world(2);
+    let (mut peer, exchange) = awaiting_tokens(&mut service, &mut issuer, b"/sign-in/google");
+    service.engine.as_mut().unwrap().clients.google_minted(exchange, Err(kit::MintRefusal::Full(full)));
+    world::pump(&mut service, &mut peer);
+    world::ending(&peer, b"HTTP/1.1 503", expected);
+}
+
 #[test]
 fn mint_refused_at_the_sign_in_capacity_answers_busy() {
     let (mut service, mut issuer) = world::world(2);

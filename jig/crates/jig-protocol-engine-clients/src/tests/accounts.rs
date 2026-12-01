@@ -89,6 +89,14 @@ fn ends() -> Box<[a::End]> {
         a::End::Refused { refusal: a::Refusal::NotLimited },
         a::End::Refused { refusal: a::Refusal::Uses },
         a::End::Refused { refusal: a::Refusal::NotKept { why: a::KeyFailure::NotStored } },
+        a::End::Refused {
+            refusal: a::Refusal::NotKept {
+                why: a::KeyFailure::Full(a::TableFull {
+                    table: a::FullTable::KeySources,
+                    figure: jig_client_test_records::KEY_TABLE_ROOM,
+                }),
+            },
+        },
         a::End::Refused { refusal: a::Refusal::Limit { bound: a::Bound::HolderAccounts } },
         a::End::Refused { refusal: a::Refusal::Held { provider: 3 } },
         a::End::Refused { refusal: a::Refusal::Provider { provider: 3 } },

@@ -419,6 +419,7 @@ fn riding(d: &Domain, owner: Token) -> bool {
         || d.pending_ci.contains_key(&owner)
         || d.landing.pending.contains_key(&owner)
         || d.tier_ops.reads.contains_key(&owner)
+        || d.follow_reads.contains_key(&owner)
         || d.closing.selection_reads.contains_key(&owner)
         || crate::unmade::reader(d, owner).is_some()
 }

@@ -230,12 +230,15 @@ pub(crate) fn busy(clients: &mut crate::clients::Clients, call: Token) {
     page(clients, call, 503, b"temper is busy; try again.", b"Start again from temper.");
 }
 pub(super) fn ended(engine: &mut Engine, call: Token) {
+    ended_with_reason(engine, call, None);
+}
+pub(super) fn ended_with_reason(engine: &mut Engine, call: Token, reason: Option<&[u8]>) {
     page(
         &mut engine.clients,
         call,
         410,
         b"This link has ended",
-        b"It was used already, it expired, or temper restarted since. Start again from temper.",
+        reason.unwrap_or(b"It was used already, it expired, or temper restarted since. Start again from temper."),
     );
 }
 fn route(engine: &mut Engine, call: Token, visit: Call) {
@@ -311,6 +314,20 @@ fn route(engine: &mut Engine, call: Token, visit: Call) {
     }
     accept(engine, call, forge, installation, state, back, held);
 }
+fn refused_visit(engine: &mut Engine, call: Token, forge: u16, held: Option<&[u8]>) -> bool {
+    let reason = if engine.setup.busy(forge) {
+        None
+    } else if let Some(full) = engine.setup.run_full() {
+        Some(super::run_full_words(full.figure))
+    } else if engine.setup.public.len() == engine.setup.public.capacity() {
+        None
+    } else {
+        return false;
+    };
+    super::public::way_ended(engine, forge, held, reason.as_deref().unwrap_or(super::public::BUSY_WHY));
+    ended_with_reason(engine, call, reason.as_deref());
+    true
+}
 fn accept(
     engine: &mut Engine,
     call: Token,
@@ -320,12 +337,7 @@ fn accept(
     back: Option<Box<[u8]>>,
     held: Option<Box<[u8]>>,
 ) {
-    if engine.setup.busy(forge)
-        || engine.setup.runs.len() == engine.setup.env.limits.runs
-        || engine.setup.public.len() == engine.setup.public.capacity()
-    {
-        super::public::way_ended(engine, forge, held.as_deref(), super::public::BUSY_WHY);
-        ended(engine, call);
+    if refused_visit(engine, call, forge, held.as_deref()) {
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
@@ -409,12 +421,7 @@ fn manifest_visit(engine: &mut Engine, call: Token, forge: u16, route: Route, by
         ended(engine, call);
         return;
     }
-    if super::lifecycle::busy(engine, forge)
-        || engine.setup.runs.len() == engine.setup.env.limits.runs
-        || engine.setup.public.len() == engine.setup.public.capacity()
-    {
-        super::public::way_ended(engine, forge, held.as_deref(), super::public::BUSY_WHY);
-        ended(engine, call);
+    if refused_visit(engine, call, forge, held.as_deref()) {
         return;
     }
     let run = super::lifecycle::next_run(&mut engine.setup.lifecycle);
@@ -593,6 +600,7 @@ mod tests {
                 engine,
                 run,
                 &temper_engine_domain::SetupEnd::Done { forge: 1, outcome: temper_engine_domain::SetupOutcome::Done },
+                None,
             );
             pump(engine, &mut peer);
             if back.is_some() {

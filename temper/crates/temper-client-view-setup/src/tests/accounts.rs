@@ -38,6 +38,18 @@ fn sign_in_ends_preserve_their_typed_details() {
         assert!(skein_lib::bytes::find(&sign_in_end_words(doc, end), expected).is_some());
     }
 }
+#[test]
+fn a_full_key_table_names_the_table_and_its_room() {
+    // Figure sent by the accounts component (jig/docs/design/protocol/llm.md, 5.1).
+    const DRIVER_ACCOUNTS: u32 = 16;
+    let full = jig_client::TableFull { table: jig_client::FullTable::KeySources, figure: DRIVER_ACCOUNTS };
+    let end = c::AccountEnd::Refused { refusal: c::AccountRefusal::NotKept { why: c::AccountKeyFailure::Full(full) } };
+    assert_eq!(
+        sign_in_end_words(document(0), end),
+        b"The key could not be stored: the key sources are full, at most 16."
+    );
+}
+
 fn sign_in_end_words(mut doc: c::Accounts, end: c::AccountEnd) -> Vec<u8> {
     doc.last_end = Some(c::AccountLastEnd { source: SOURCE, end });
     let mut b = skein_ui::Builder::new(&fixtures::tree_limits());

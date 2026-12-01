@@ -558,7 +558,7 @@ fn text(pending: &Pending, answer: &Answer, kept: bool, limits: &Limits, out: &m
             out.put(b"\ntemper ctl DIR forge list --until settled\n");
         }
         Answer::Refused(why) => {
-            out.put(domain::connect_refusal(why).1);
+            out.put(&domain::connect_refusal(why).1);
             out.put(b"\n");
         }
         Answer::Entrance(why) => {
@@ -615,6 +615,9 @@ fn json(answer: &Answer, kept: bool, pending: &Pending, out: &mut Encoder) {
             out.object_start();
             out.key(b"why");
             out.string(domain::connect_refusal(why).0);
+            if let w::ForgeRefusal::Full(full) = why {
+                super::full_json(domain::wire_full(full), out);
+            }
             out.object_end();
         }
         Answer::Entrance(why) => {

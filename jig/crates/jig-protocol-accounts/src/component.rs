@@ -411,8 +411,10 @@ impl Component {
                 self.inventory.restored();
             }
             translate::Down::Keep { source, carried, replaces } => {
-                self.inventory.name(source);
                 let next = self.keys.keep(source, carried, replaces);
+                if let keys::Next::Store { .. } = &next {
+                    self.inventory.name(source);
+                }
                 self.key_out.push(next);
             }
             translate::Down::Forget { source } => match self.moves.forget(source) {

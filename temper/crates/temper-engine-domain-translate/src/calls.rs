@@ -92,6 +92,7 @@ pub fn call_answer_payload(answer: CallAnswer) -> Result<forge::CallPayload, Cal
         | CallAnswer::NoteDeleted { .. }
         | CallAnswer::NoteRecalled { .. }
         | CallAnswer::Parts(_)
+        | CallAnswer::OutboxFull { .. }
         | CallAnswer::Document(_)
         | CallAnswer::Remember(_)
         | CallAnswer::NoteRefused(_)

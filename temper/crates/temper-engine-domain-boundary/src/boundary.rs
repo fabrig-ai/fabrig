@@ -1,7 +1,7 @@
 //! The engine boundary, wrapping its typed peers (jig's domain/root.md, 2).
 //! Window pages carry whole or cut turns (temper/docs/design/domain/root.md, 7).
 use crate::HostRequest;
-pub use crate::approvals::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, YourReview};
+pub use crate::approvals::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview};
 use crate::{Delivery, Key, Range, Record, Write};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;

@@ -135,9 +135,10 @@ impl Component {
                 },
                 people::Reply::Signer(None) => w::LinkAskAnswer::SignedOut,
                 people::Reply::Again(people::Again::NotReady) => w::LinkAskAnswer::NotReady,
-                people::Reply::Again(people::Again::Busy | people::Again::Full { .. }) | people::Reply::Full { .. } => {
-                    w::LinkAskAnswer::Busy
-                }
+                people::Reply::Again(
+                    people::Again::Busy | people::Again::Full { .. } | people::Again::TableFull(_),
+                )
+                | people::Reply::Full { .. } => w::LinkAskAnswer::Busy,
                 people::Reply::SignedIn { .. }
                 | people::Reply::SignedOut
                 | people::Reply::Outcome(_)

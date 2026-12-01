@@ -113,7 +113,7 @@ pub(in crate::tests) fn root(fixture: Fixture<'_>) -> Domain {
         Some(false),
         &[],
         &[],
-        true,
+        &entries(),
         None,
         Address::Home { project: PROJECT },
         LEDE.as_bytes(),

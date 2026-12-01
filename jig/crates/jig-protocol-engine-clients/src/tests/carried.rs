@@ -83,6 +83,25 @@ fn a_carried_value_is_kept_before_the_application_sees_its_request() {
     assert!(exchange.out.is_empty(), "a used value stays kept");
     assert!(exchange.component.pending.carried.is_empty());
 }
+// 2 * the two configured exchanges (protocol/client/README.md, section 10).
+const CARRIED_ROOM: u32 = 4;
+#[test]
+fn a_value_past_carried_room_names_the_full_table() {
+    let mut env = f::env();
+    env.limits.exchanges = 2;
+    let mut exchange = Exchange::with_env(env);
+    // Keep ownership of earlier values without using any active exchanges.
+    for number in 0..CARRIED_ROOM {
+        exchange.component.pending.carried.insert(Token::new(u64::from(number)), None).unwrap();
+    }
+    let owner = exchange.send(crate::Message::Request(carrying(family(), b"key")));
+    exchange.authenticate();
+    assert!(exchange.out.is_empty(), "the store never sees the value");
+    assert_eq!(
+        exchange.answer(owner),
+        w::KeyedAnswer::TableFull(w::TableFull { table: w::FullTable::Carried, figure: CARRIED_ROOM })
+    );
+}
 #[test]
 fn another_value_under_the_same_record_is_another_request() {
     let first = crate::sign_in::carrying(b"abc", &Secret::new(Box::from(b"one".as_slice())));

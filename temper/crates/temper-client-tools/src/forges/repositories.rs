@@ -203,7 +203,7 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
     };
     let page = match value {
         w::Outcome::Page(page) => family::page(page),
-        w::Outcome::ConnectRefused(why) => return render::failure(domain::connect_refusal(&why.why).1, structured, 2),
+        w::Outcome::ConnectRefused(why) => return render::failure(&domain::connect_refusal(&why.why).1, structured, 2),
         w::Outcome::ForgeRefused(why) => {
             let why = match why.reason {
                 w::ForgeReason::NoSuchForge => b"no such forge".as_slice(),

@@ -1,6 +1,7 @@
 //! Stock endings (protocol/sign-in.md, 4.3). Every substituted byte is escaped.
 use alloc::boxed::Box;
-use skein_lib::Writer;
+use jig_client_protocol_wire as w;
+use skein_lib::{Decimal, Writer};
 fn escaped(byte: &u8) -> &[u8] {
     match byte {
         b'&' => b"&amp;",
@@ -122,12 +123,25 @@ pub(super) fn unreachable(sheet: Option<&[u8]>, then: &[u8]) -> Box<[u8]> {
     )
 }
 pub(super) fn busy(sheet: Option<&[u8]>, then: &[u8]) -> Box<[u8]> {
-    page(
+    busy_page(
         sheet,
-        "temper couldn’t sign you in just now".as_bytes(),
-        b"It is starting or stopping, or signing many people in at once. Nothing was kept: try again in a moment.",
         then,
-        false,
-        false,
+        b"It is starting or stopping, or signing many people in at once. Nothing was kept: try again in a moment.",
     )
+}
+
+pub(super) fn full(sheet: Option<&[u8]>, then: &[u8], full: w::TableFull) -> Box<[u8]> {
+    let figure = Decimal::of(u64::from(full.figure));
+    let ending = b"Nothing was kept: try again in a moment.";
+    let paragraph = if full.table == w::FullTable::Mints {
+        join(&[b"temper is signing in at most ", figure.as_bytes(), b" people at once. ", ending])
+    } else {
+        let (first, rest) = full.table.phrase().as_bytes().split_first().expect("every table has a phrase");
+        join(&[&[first.to_ascii_uppercase()], rest, b" are full, at most ", figure.as_bytes(), b". ", ending])
+    };
+    busy_page(sheet, then, &paragraph)
+}
+
+fn busy_page(sheet: Option<&[u8]>, then: &[u8], paragraph: &[u8]) -> Box<[u8]> {
+    page(sheet, "temper couldn’t sign you in just now".as_bytes(), paragraph, then, false, false)
 }
