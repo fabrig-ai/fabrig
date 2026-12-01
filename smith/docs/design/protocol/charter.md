@@ -94,15 +94,7 @@ A versioned record (skein's `data/codec/README.md`, section 3):
   a writable directory's checks, each for its moment, where the
   directory holds it (../domain/run-delivery.md, 1.1). Without
   conventions, smith's defaults apply, `AGENTS.md` and `.smith/hooks`;
-  `hooks` absent is `.smith/hooks` too. The single check's path, the
-  record's former `checks`, is its tombstone,
-  `dropped checks: text 1024 = ".temper/pre-pr"` (skein's
-  `data/codec/README.md`, 3), its default the one value temper's build
-  before writes: a charter sent to an agent of that layout carries it,
-  which that agent runs only in a directory without the hooks
-  directory, and one that layout's host sends keeps, its path dropped
-  (skein's `data/codec/layouts.md`, 2). It goes once no host or agent
-  of that layout runs (temper's `protocol/hooks.md`, 7);
+  `hooks` absent is `.smith/hooks` too;
 - **the checks' bound,** optional, a duration from 1 second to 1 day:
   the wall bound each delivery check is given in place of the agent's
   `check_timeout`, cut at the run's end as every check is
