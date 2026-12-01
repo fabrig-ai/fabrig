@@ -131,6 +131,8 @@ pub enum Repair {
     TemperDir { head: Commit },
     /// The failed prefix pins its receipt; a blamed unit also keeps the green context (domain/landing-search.md, 7).
     LandingAt { gate: u16, candidate: Commit, below: Option<Below> },
+    /// A project owner's request for changes in temper, at the head they answered for.
+    Owner { head: Commit },
 }
 
 impl Repair {
@@ -142,6 +144,7 @@ impl Repair {
             Self::Gate(_)
             | Self::Review { .. }
             | Self::TemperDir { .. }
+            | Self::Owner { .. }
             | Self::Landing { .. }
             | Self::LandingAt { .. } => false,
         }

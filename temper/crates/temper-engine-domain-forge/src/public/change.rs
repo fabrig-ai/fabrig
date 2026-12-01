@@ -112,7 +112,7 @@ impl Domain {
             c::State::Repairing { why, .. } => {
                 repair = Some(match why {
                     c::Repair::Ci => w::PublicRepair::Ci,
-                    c::Repair::Review { .. } => w::PublicRepair::Review,
+                    c::Repair::Review { .. } | c::Repair::Owner { .. } => w::PublicRepair::Review,
                     c::Repair::TemperDir { .. } => unreachable!("projected as gating"),
                     c::Repair::Semantic => w::PublicRepair::Semantic,
                     c::Repair::Gate(gate) => w::PublicRepair::Gate(w::PublicGateNumber { gate: *gate }),

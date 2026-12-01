@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xe7, 0x13, 0x98, 0x5b, 0x36, 0x4a, 0x6d, 0x0f, 0x80, 0x25, 0xbb, 0xde, 0xdb, 0x9c, 0x1f, 0x7d, 0xdc, 0x16, 0x18,
-    0x86, 0x0a, 0x95, 0x50, 0xd2, 0x3a, 0x36, 0x4c, 0xd8, 0xd5, 0x72, 0x05, 0xb7,
+    0xde, 0x21, 0x44, 0x1d, 0xec, 0xfb, 0x79, 0xca, 0x22, 0x23, 0x86, 0x06, 0x3a, 0x15, 0x92, 0xac, 0xc8, 0xab, 0xd8,
+    0x4e, 0x9f, 0xb3, 0xaa, 0x64, 0x97, 0x56, 0xc5, 0xe8, 0xf4, 0x75, 0xbe, 0xcd,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -419,6 +419,7 @@ pub struct Limits {
     pub change_hot_merge_result_some: u32,
     pub change_hot_asks: u32,
     pub change_hot_temper_dir_fault_some: u32,
+    pub change_hot_owner_words_some: u32,
     pub subscriber_goal_tasks_some: u32,
     pub subscriber_paths: u32,
     pub subscriber_paths_item: u32,
@@ -900,6 +901,7 @@ pub const CEILINGS: Limits = Limits {
     change_hot_merge_result_some: 512,
     change_hot_asks: 16,
     change_hot_temper_dir_fault_some: 65_536,
+    change_hot_owner_words_some: 4_096,
     subscriber_goal_tasks_some: 65_536,
     subscriber_paths: 1_024,
     subscriber_paths_item: 4_096,
@@ -1381,6 +1383,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "change_hot_merge_result_some",
     "change_hot_asks",
     "change_hot_temper_dir_fault_some",
+    "change_hot_owner_words_some",
     "subscriber_goal_tasks_some",
     "subscriber_paths",
     "subscriber_paths_item",
@@ -1866,6 +1869,7 @@ impl Limits {
             self.change_hot_merge_result_some,
             self.change_hot_asks,
             self.change_hot_temper_dir_fault_some,
+            self.change_hot_owner_words_some,
             self.subscriber_goal_tasks_some,
             self.subscriber_paths,
             self.subscriber_paths_item,
@@ -2352,6 +2356,7 @@ impl Limits {
             change_hot_merge_result_some: self.change_hot_merge_result_some.min(most),
             change_hot_asks: self.change_hot_asks.min(most),
             change_hot_temper_dir_fault_some: self.change_hot_temper_dir_fault_some.min(most),
+            change_hot_owner_words_some: self.change_hot_owner_words_some.min(most),
             subscriber_goal_tasks_some: self.subscriber_goal_tasks_some.min(most),
             subscriber_paths: self.subscriber_paths.min(most),
             subscriber_paths_item: self.subscriber_paths_item.min(most),
@@ -2835,6 +2840,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGE_HOT_MERGE_RESULT,
     paths::CHANGE_HOT_ASKS,
     paths::CHANGE_HOT_TEMPER_DIR_FAULT,
+    paths::CHANGE_HOT_OWNER_WORDS,
     paths::SUBSCRIBER_GOAL_TASKS,
     paths::SUBSCRIBER_PATHS,
     paths::SUBSCRIBER_PATHS,
@@ -3785,6 +3791,11 @@ pub mod paths {
     pub const SIGN_OFF_HEAD: Path = Path::new("SignOff.head");
     pub const SIGN_OFF_AT: Path = Path::new("SignOff.at");
     pub const SIGN_OFF_TAIL: Path = Path::new("SignOff (tail)");
+    pub const OWNER_ASK_TASK: Path = Path::new("OwnerAsk.task");
+    pub const OWNER_ASK_REVISION: Path = Path::new("OwnerAsk.revision");
+    pub const OWNER_ASK_HEAD: Path = Path::new("OwnerAsk.head");
+    pub const OWNER_ASK_SINCE: Path = Path::new("OwnerAsk.since");
+    pub const OWNER_ASK_TAIL: Path = Path::new("OwnerAsk (tail)");
     pub const CHANGE_FOLLOWS_FOLLOW: Path = Path::new("ChangeFollows.follow");
     pub const CHANGE_FOLLOWS_COMMITS: Path = Path::new("ChangeFollows.commits");
     pub const CHANGE_FOLLOWS_TAIL: Path = Path::new("ChangeFollows (tail)");
@@ -5135,6 +5146,9 @@ pub mod paths {
     pub const CHANGE_HOT_TEMPER_DIR_FAULT: Path = Path::new("ChangeHot.temper_dir_fault");
     pub const CHANGE_HOT_COPY_UPDATE: Path = Path::new("ChangeHot.copy_update");
     pub const CHANGE_HOT_GOAL_BASE_RELEASED: Path = Path::new("ChangeHot.goal_base_released");
+    pub const CHANGE_HOT_OWNER_ASK: Path = Path::new("ChangeHot.owner_ask");
+    pub const CHANGE_HOT_OWNER_SIGNED: Path = Path::new("ChangeHot.owner_signed");
+    pub const CHANGE_HOT_OWNER_WORDS: Path = Path::new("ChangeHot.owner_words");
     pub const CHANGE_HOT_TAIL: Path = Path::new("ChangeHot (tail)");
     pub const SUBSCRIBER_TASK: Path = Path::new("Subscriber.task");
     pub const SUBSCRIBER_NUMBER: Path = Path::new("Subscriber.number");
@@ -16678,6 +16692,7 @@ pub enum Repair {
     Review(Commit),
     LandingAt(LandingRepairAt),
     TemperDir(Commit),
+    Owner(Commit),
 }
 
 // Record: Repair.
@@ -16690,7 +16705,8 @@ impl Repair {
         skein_codec::bounds::Node::Named("Commit"),
         skein_codec::bounds::Node::Named("LandingRepairAt"),
         skein_codec::bounds::Node::Named("Commit"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Named("Commit"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -16727,6 +16743,7 @@ impl Record for Repair {
             Self::Review(value) => { field::put(out, &[4], paths::REPAIR_TAG)?; value.write(limits, out) },
             Self::LandingAt(value) => { field::put(out, &[5], paths::REPAIR_TAG)?; value.write(limits, out) },
             Self::TemperDir(value) => { field::put(out, &[6], paths::REPAIR_TAG)?; value.write(limits, out) },
+            Self::Owner(value) => { field::put(out, &[7], paths::REPAIR_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -16740,7 +16757,8 @@ impl Record for Repair {
             4 => Ok(Self::Review(Commit::read(limits, reader)?)),
             5 => Ok(Self::LandingAt(LandingRepairAt::read(limits, reader)?)),
             6 => Ok(Self::TemperDir(Commit::read(limits, reader)?)),
-            7..=u8::MAX => Err(Problem { path: paths::REPAIR_TAG, reason: skein_codec::Reason::Tag }),
+            7 => Ok(Self::Owner(Commit::read(limits, reader)?)),
+            8..=u8::MAX => Err(Problem { path: paths::REPAIR_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -20449,6 +20467,68 @@ impl Record for SignOff {
             person: field::read(field::U64, limits, reader, paths::SIGN_OFF_PERSON)?,
             head: field::read(field::Fixed::<32>, limits, reader, paths::SIGN_OFF_HEAD)?,
             at: field::read(field::U64, limits, reader, paths::SIGN_OFF_AT)?,
+        })
+    }
+}
+
+// Type: OwnerAsk.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OwnerAsk {
+    pub task: u64,
+    pub revision: u64,
+    pub head: [u8; 32],
+    pub since: u64,
+}
+
+// Record: OwnerAsk.
+impl OwnerAsk {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 56;
+}
+
+impl Record for OwnerAsk {
+    type Limits = Limits;
+    const TAIL: Path = paths::OWNER_ASK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OwnerAsk")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OwnerAsk")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::OWNER_ASK_TASK)?;
+        field::write(field::U64, &self.revision, limits, out, paths::OWNER_ASK_REVISION)?;
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::OWNER_ASK_HEAD)?;
+        field::write(field::U64, &self.since, limits, out, paths::OWNER_ASK_SINCE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::OWNER_ASK_TASK)?,
+            revision: field::read(field::U64, limits, reader, paths::OWNER_ASK_REVISION)?,
+            head: field::read(field::Fixed::<32>, limits, reader, paths::OWNER_ASK_HEAD)?,
+            since: field::read(field::U64, limits, reader, paths::OWNER_ASK_SINCE)?,
         })
     }
 }
@@ -43261,6 +43341,9 @@ pub struct ChangeHot {
     pub temper_dir_fault: Option<Box<[u8]>>,
     pub copy_update: Option<CopyUpdate>,
     pub goal_base_released: bool,
+    pub owner_ask: Option<OwnerAsk>,
+    pub owner_signed: Option<SignOff>,
+    pub owner_words: Option<Box<[u8]>>,
 }
 
 // Record: ChangeHot.
@@ -43347,11 +43430,17 @@ impl ChangeHot {
         skein_codec::bounds::Node::Named("CopyUpdate"),
         skein_codec::bounds::Node::Option { item: 78 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 35, 36, 37, 38, 40, 42, 44, 45, 47, 48, 49, 50, 52, 54, 56, 58, 59, 61, 63, 64, 66, 68, 70, 72, 73, 75, 77, 79, 80] },
+        skein_codec::bounds::Node::Named("OwnerAsk"),
+        skein_codec::bounds::Node::Option { item: 81 },
+        skein_codec::bounds::Node::Named("SignOff"),
+        skein_codec::bounds::Node::Option { item: 83 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_hot_owner_words_some) },
+        skein_codec::bounds::Node::Option { item: 85 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 15, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 35, 36, 37, 38, 40, 42, 44, 45, 47, 48, 49, 50, 52, 54, 56, 58, 59, 61, 63, 64, 66, 68, 70, 72, 73, 75, 77, 79, 80, 82, 84, 86] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1944;
+    pub const ENCODED_AT_ZERO: u64 = 2055;
 }
 
 impl Record for ChangeHot {
@@ -43424,6 +43513,9 @@ impl Record for ChangeHot {
         field::write(field::Optional { item: field::Bytes { limit: limits.change_hot_temper_dir_fault_some.min(CEILINGS.change_hot_temper_dir_fault_some) } }, &self.temper_dir_fault, limits, out, paths::CHANGE_HOT_TEMPER_DIR_FAULT)?;
         field::write(field::Optional { item: field::Nested }, &self.copy_update, limits, out, paths::CHANGE_HOT_COPY_UPDATE)?;
         field::write(field::Boolean, &self.goal_base_released, limits, out, paths::CHANGE_HOT_GOAL_BASE_RELEASED)?;
+        field::write(field::Optional { item: field::Nested }, &self.owner_ask, limits, out, paths::CHANGE_HOT_OWNER_ASK)?;
+        field::write(field::Optional { item: field::Nested }, &self.owner_signed, limits, out, paths::CHANGE_HOT_OWNER_SIGNED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.change_hot_owner_words_some.min(CEILINGS.change_hot_owner_words_some) } }, &self.owner_words, limits, out, paths::CHANGE_HOT_OWNER_WORDS)?;
         Ok(())
     }
 
@@ -43477,6 +43569,9 @@ impl Record for ChangeHot {
             temper_dir_fault: field::read(field::Optional { item: field::Bytes { limit: limits.change_hot_temper_dir_fault_some.min(CEILINGS.change_hot_temper_dir_fault_some) } }, limits, reader, paths::CHANGE_HOT_TEMPER_DIR_FAULT)?,
             copy_update: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_COPY_UPDATE)?,
             goal_base_released: field::read(field::Boolean, limits, reader, paths::CHANGE_HOT_GOAL_BASE_RELEASED)?,
+            owner_ask: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_OWNER_ASK)?,
+            owner_signed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_OWNER_SIGNED)?,
+            owner_words: field::read(field::Optional { item: field::Bytes { limit: limits.change_hot_owner_words_some.min(CEILINGS.change_hot_owner_words_some) } }, limits, reader, paths::CHANGE_HOT_OWNER_WORDS)?,
         })
     }
 }
@@ -49812,7 +49907,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1945;
+    pub const ENCODED_AT_ZERO: u64 = 2056;
 }
 
 impl Record for Value {
@@ -49985,7 +50080,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1947;
+    pub const ENCODED_AT_ZERO: u64 = 2058;
 }
 
 impl Record for Row {
@@ -50499,6 +50594,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "OutcomeMade", nodes: OutcomeMade::SHAPE },
     skein_codec::bounds::Declaration { name: "OutcomeRaced", nodes: OutcomeRaced::SHAPE },
     skein_codec::bounds::Declaration { name: "Oversized", nodes: Oversized::SHAPE },
+    skein_codec::bounds::Declaration { name: "OwnerAsk", nodes: OwnerAsk::SHAPE },
     skein_codec::bounds::Declaration { name: "PathSet", nodes: PathSet::SHAPE },
     skein_codec::bounds::Declaration { name: "PatternLast", nodes: PatternLast::SHAPE },
     skein_codec::bounds::Declaration { name: "PendingDocumentsChange", nodes: PendingDocumentsChange::SHAPE },
@@ -51134,6 +51230,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.change_hot_merge_result_some,
     CEILINGS.change_hot_asks,
     CEILINGS.change_hot_temper_dir_fault_some,
+    CEILINGS.change_hot_owner_words_some,
     CEILINGS.subscriber_goal_tasks_some,
     CEILINGS.subscriber_paths,
     CEILINGS.subscriber_paths_item,

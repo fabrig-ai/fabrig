@@ -160,7 +160,8 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
             | Repair::LandingAt { .. }
             | Repair::Gate(_)
             | Repair::Review { .. }
-            | Repair::TemperDir { .. } => Some(facts.base_tip),
+            | Repair::TemperDir { .. }
+            | Repair::Owner { .. } => Some(facts.base_tip),
         },
         State::Taking { .. }
         | State::Producing { .. }
@@ -2102,6 +2103,7 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
             }
             Repair::Review { .. } => copy_of(b"Review requested changes"),
             Repair::TemperDir { .. } => copy_of(b".temper/ check failed"),
+            Repair::Owner { .. } => copy_of(b"An owner requested changes in temper"),
             Repair::Gate(number) => skein_lib::bytes::concat(&[b"Gate ", Decimal::of(number).as_bytes(), b" failed"]),
         };
         return hold_copy(change, holder, head, &words, now);
@@ -2117,7 +2119,8 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
         | Repair::LandingAt { .. }
         | Repair::Landing { .. }
         | Repair::Review { .. }
-        | Repair::TemperDir { .. } => {
+        | Repair::TemperDir { .. }
+        | Repair::Owner { .. } => {
             change.clean = Box::new([]);
         }
     }

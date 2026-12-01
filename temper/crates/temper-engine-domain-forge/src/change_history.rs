@@ -128,7 +128,8 @@ pub(crate) fn asked(kind: change::Delegate) -> Option<(history::Ask, Option<u16>
                 change::Repair::Ci
                 | change::Repair::Semantic
                 | change::Repair::Review { .. }
-                | change::Repair::TemperDir { .. } => None,
+                | change::Repair::TemperDir { .. }
+                | change::Repair::Owner { .. } => None,
             };
             Some((history::Ask::Repair, gate))
         }

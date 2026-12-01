@@ -6382,7 +6382,8 @@ impl Domain {
             | change::Repair::Semantic
             | change::Repair::Gate(_)
             | change::Repair::Review { .. }
-            | change::Repair::TemperDir { .. } => {
+            | change::Repair::TemperDir { .. }
+            | change::Repair::Owner { .. } => {
                 return None;
             }
         };

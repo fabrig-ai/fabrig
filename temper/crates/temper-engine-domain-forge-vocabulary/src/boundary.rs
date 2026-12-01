@@ -1379,6 +1379,9 @@ pub struct ChangeRow {
     /// Words of the hold its delegate's end made, within the hold account bound (domain/forge/change/repairs.md).
     pub producer_failure: Option<Box<[u8]>>,
     pub temper_dir_fault: Option<Box<[u8]>>,
+    pub owner_ask: Option<OwnerAsk>,
+    pub owner_signed: Option<SignOff>,
+    pub owner_words: Option<Box<[u8]>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     /// Its producing task's last successful result words (domain/forge/change/README.md, 2 step 7)
@@ -1506,6 +1509,9 @@ pub struct ChangeHot {
     pub effect_account: Option<EffectAccount>,
     pub producer_failure: Option<Box<[u8]>>,
     pub temper_dir_fault: Option<Box<[u8]>>,
+    pub owner_ask: Option<OwnerAsk>,
+    pub owner_signed: Option<SignOff>,
+    pub owner_words: Option<Box<[u8]>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     pub questions: change::Questions,
@@ -1587,6 +1593,9 @@ impl ChangeRow {
             effect_account,
             producer_failure,
             temper_dir_fault,
+            owner_ask,
+            owner_signed,
+            owner_words,
             runner_ci,
             close_at,
             report,
@@ -1671,6 +1680,9 @@ impl ChangeRow {
                 effect_account,
                 producer_failure,
                 temper_dir_fault,
+                owner_ask,
+                owner_signed,
+                owner_words,
                 runner_ci,
                 close_at,
                 questions,
@@ -1755,6 +1767,9 @@ impl ChangeRow {
             effect_account,
             producer_failure,
             temper_dir_fault,
+            owner_ask,
+            owner_signed,
+            owner_words,
             runner_ci,
             close_at,
             questions,
@@ -1826,6 +1841,9 @@ impl ChangeRow {
             effect_account,
             producer_failure,
             temper_dir_fault,
+            owner_ask,
+            owner_signed,
+            owner_words,
             runner_ci,
             close_at,
             report,
@@ -4375,6 +4393,24 @@ pub struct SignOff {
     pub person: u64,
     pub head: skein_forge::api::Commit,
     pub at: skein_lib::Wall,
+}
+
+/// The change's linked owner approval task (temper/docs/design/domain/forge/temper-dir.md, 5.1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct OwnerAsk {
+    pub task: u64,
+    pub revision: u64,
+    pub head: skein_forge::api::Commit,
+    pub since: skein_lib::Wall,
+}
+
+/// The byte bound for an owner's request for changes in temper.
+pub const OWNER_WORDS: usize = 4096;
+
+/// Keep the owner's words without splitting a UTF-8 character.
+#[must_use]
+pub fn owner_words(words: &[u8]) -> Box<[u8]> {
+    crate::text::fit(words, OWNER_WORDS, b"")
 }
 
 /// Maximum distinct people retained with one change.

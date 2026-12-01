@@ -5099,6 +5099,60 @@ fn a_ci_recheck_round_trips_before_and_after_its_measurement() {
     }
 }
 
+const OWNER_HEAD: skein_forge::api::Commit = [7; 32];
+
+fn owner_record_row() -> forge::ChangeRow {
+    const ASK_TASK: u64 = 59;
+    const ASK_REVISION: u64 = 6;
+    const OWNER: u64 = 83;
+    let mut row = fixtures::change_row(temper_engine_domain_forge_change::State::Checking { head: OWNER_HEAD });
+    row.owner_ask =
+        Some(forge::OwnerAsk { task: ASK_TASK, revision: ASK_REVISION, head: OWNER_HEAD, since: Wall::from_nanos(10) });
+    row.owner_signed = Some(forge::SignOff { person: OWNER, head: OWNER_HEAD, at: Wall::from_nanos(12) });
+    row.owner_words = Some(Box::new([b'x'; forge::OWNER_WORDS]));
+    row
+}
+
+#[test]
+fn a_change_keeps_its_owner_record_at_the_word_limit() {
+    let row = owner_record_row();
+    let (cold, hot) = row.clone().split();
+    let stored = forge::Stored::ChangeHot(Box::new(hot));
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let decoded = records::decode(&records::encode(&stored), &bounds).unwrap();
+    let forge::Stored::ChangeHot(decoded) = decoded else { panic!("change hot part") };
+    assert_eq!(forge::ChangeRow::join(cold, *decoded), row);
+}
+
+#[test]
+fn a_change_keeps_its_owner_repair_reason() {
+    use temper_engine_domain_forge_change::{Repair, State};
+    let why = Repair::Owner { head: OWNER_HEAD };
+    let stored = fixtures::change_hot(fixtures::change_row(State::Repairing { requested: true, why }));
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+}
+
+#[test]
+fn a_deployed_change_defaults_to_no_owner_record() {
+    let row = fixtures::change_hot(owner_record_row());
+    let mut dev = super::dev_layouts::Dev::new();
+    let old = dev.row(&row, "change_hot");
+    let forge::Stored::ChangeHot(hot) = dev.read(&old, "change_hot") else { panic!("change hot part") };
+    assert_eq!((hot.owner_ask, hot.owner_signed, hot.owner_words), (None, None, None));
+}
+
+#[test]
+fn the_change_codec_refuses_one_byte_too_many_of_owner_words() {
+    const OVERSIZE: usize = forge::OWNER_WORDS + 1;
+    let bytes = records::encode(&fixtures::change_hot(owner_record_row()));
+    let mut wire = v25::Row::decode(&v25::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();
+    let v25::Value::ChangeHot(hot) = &mut wire.value else { panic!("change hot part") };
+    hot.owner_words = Some(Box::new([b'x'; OVERSIZE]));
+    let refused = wire.encode(&v25::CEILINGS).unwrap_err();
+    assert_eq!(refused, v25::paths::CHANGE_HOT_OWNER_WORDS.problem(skein_codec::Reason::Bound));
+}
+
 #[test]
 fn a_temper_dir_repair_round_trips_but_cannot_be_kept_by_the_previous_layout() {
     use skein_codec::{
