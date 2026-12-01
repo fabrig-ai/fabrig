@@ -17,3 +17,4 @@
   owners' sign-off, on by default and covering hooks since the requester's
   word of 2026-11-30, walks where it is in force and either tip holds
   `.temper/` (section 5).
+- **Not yet:** 4.1: the composed tree takes no stock's files where a batch takes a stock way; a stock way is drawn as a preview alone [in flight: change 30013].
