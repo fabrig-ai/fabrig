@@ -2272,18 +2272,20 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
             }),
         }),
     );
-    let mut asked = false;
-    for request in &out {
+    let mut asked = None;
+    for output in &out {
         if let Output::Port(Request::Ask(
             jig_domain_contract::Connector(1),
-            contract::Ask::Parts(parts::Ask::Claim { task: OPEN_TASK, attempt: named, part: asked_part, .. }),
-        )) = request
+            contract::Ask::Parts(parts::Ask::Claim {
+                request, task: OPEN_TASK, attempt: named, part: asked_part, ..
+            }),
+        )) = output
         {
             assert_eq!((*named, *asked_part), (attempt, part));
-            asked = true;
+            assert!(asked.replace(*request).is_none());
         }
     }
-    assert!(asked);
+    let request = asked.expect("workspace claim");
     assert!(core.claim_bindings_usable(OPEN_TASK, attempt));
     let task = core.tasks.task(OPEN_TASK).unwrap().clone();
     account(&mut core, &limits, accounts::Event::Limited { account: 2, reset: None });
@@ -2294,7 +2296,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
         &mut core,
         &limits,
         1,
-        contract::Up::Parts(parts::Up::Claim { task: OPEN_TASK, attempt, part, taken: true }),
+        contract::Up::Parts(parts::Up::Claim { request, part, taken: true }),
     );
     let mut dropped = false;
     for request in &out {

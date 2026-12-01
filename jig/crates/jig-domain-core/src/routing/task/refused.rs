@@ -60,21 +60,8 @@ pub(crate) fn refused(
 ) {
     let token = reply_to.into_token();
     core.tasks.unpin_reports(token);
-    if let Some(flight) = core.land_task(token) {
+    if let Some(flight) = core.land_task_answer(token) {
         refuse_flight(core, env, token, flight, problem, pending, out);
-        return;
-    }
-    if crate::routing::run::claim::discard(core, token.raw(), out) {
-        let mut follow = Queue::uncapped();
-        let event = crate::routing::run::preparation::preparation_failure(
-            token.raw(),
-            crate::routing::run::claim::failure(),
-            out,
-        );
-        crate::routing::step::step_tasks(core, env, event, &mut follow);
-        for _ in 0..follow.len() {
-            pending.push(follow.pop().expect("failed preparation output count"));
-        }
         return;
     }
     out.push(Output::Port(Request::Now(Peer::Application(application::Out::RequestRefused {
@@ -135,6 +122,7 @@ fn refuse_flight(
     out: &mut Queue<Output>,
 ) {
     match flight {
+        Flight::Claim(claim) => super::terminals::claim_failed(core, env, claim.task, pending, out),
         Flight::Delegating { request, route: (key, _, _, _) } => {
             call_decision(core, out, ReplyTo::new(request), key, CallPart::DelegationRefused(problem));
         }

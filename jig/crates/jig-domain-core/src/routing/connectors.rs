@@ -180,9 +180,8 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             parts::Up::Planned { task, sections, workspace } => {
                 briefs::planned(core, env, work, source, task, briefs::Plan { sections, workspace })
             }
-            parts::Up::Claim { task, attempt, part, taken } => {
-                core.judgements.answered(source, Subject::Claim { task, attempt, part });
-                super::run::claim::answered(core, env, work, source, (task, attempt, part, taken))
+            parts::Up::Claim { request, part, taken } => {
+                super::run::claim::answered(core, env, work, source, (request, part, taken))
             }
             parts::Up::Sized { task, section, size } => briefs::step(
                 core,

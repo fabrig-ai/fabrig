@@ -222,6 +222,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
             grants: Box::new([]),
         });
         let pending = crate::routing::run::claim::Pending::new(
+            DUE,
             ATTEMPT,
             tasks::Reasons::ALL,
             None,
@@ -242,7 +243,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                     parts: Box::new([]),
                     optional: crate::routing::run::briefs::OptionalWrites::Selected(Box::new([])),
                     holds: Box::new([]),
-                    credentials: Box::new([]),
+                    credentials: None,
                     writes: Box::new([]),
                     guide_limit: 0,
                     unprepared: false,
@@ -252,7 +253,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         core.brief_sections
             .insert(DUE, crate::routing::run::briefs::Sections::Complete(Box::new([])))
             .expect("pending brief");
-        core.claiming.insert(DUE, pending).expect("pending claim");
+        let request = core.fly(crate::routing::flight::Flight::Claim(Box::new(pending)));
         let mut writes = crate::routing::step(
             &mut core,
             &env,
@@ -264,7 +265,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                 offered: tasks::Reasons::ALL,
                 reasons: tasks::Reasons::FIRST,
                 account: None,
-                reply_to: skein_lib::ReplyTo::new(Token::new(DUE)),
+                reply_to: skein_lib::ReplyTo::new(request),
                 resumed: false,
                 fresh: None,
                 writes: Box::new([]),

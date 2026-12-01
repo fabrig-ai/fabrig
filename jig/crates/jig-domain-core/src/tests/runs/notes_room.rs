@@ -286,17 +286,21 @@ fn prepare_workspace(core: &mut Core, limits: &Limits, out: &[Output], task: u64
         }
     }
     let row = core.tasks.task(task).unwrap();
-    assert_eq!(
-        claim,
-        Some(&contract::parts::Ask::Claim {
-            task,
-            attempt,
-            part,
-            requester: row.requester,
-            executor: row.executor,
-            optional: Box::new([])
-        })
-    );
+    let Some(contract::parts::Ask::Claim {
+        task: owner,
+        attempt: named,
+        part: token,
+        requester,
+        executor,
+        optional,
+        ..
+    }) = claim
+    else {
+        panic!("workspace claim: {claim:?}")
+    };
+    assert_eq!((*owner, *named, *token), (task, attempt, part));
+    assert_eq!((*requester, *executor), (row.requester, row.executor));
+    assert!(optional.is_empty());
 }
 
 #[test]

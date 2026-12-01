@@ -4,7 +4,10 @@ use crate::engine::Peer;
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{self, Engine, Event, Request};
-use crate::routing::run::{briefs::Sections, preparation};
+use crate::routing::{
+    flight::Flight,
+    run::{briefs::Sections, preparation},
+};
 use crate::test_access;
 use crate::tests::*;
 use jig_domain_contract::{Connector, parts};
@@ -254,12 +257,20 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
     assert!(now(&first).is_empty(), "the joined workspace stays with the gathering brief");
     sized(&mut engine, &env, TASK, HOME, 8);
     let out = sized(&mut engine, &env, TASK, PULL, 9);
+    let [(1, parts::Ask::Claim { request, .. }), (2, parts::Ask::Claim { request: second, .. })] =
+        parts_asks(&out).as_slice()
+    else {
+        panic!("two workspace claims: {out:?}")
+    };
+    assert_eq!(request, second);
+    let request = *request;
     assert_eq!(
         parts_asks(&out).as_slice(),
         [
             (
                 1,
                 &parts::Ask::Claim {
+                    request,
                     task: TASK,
                     attempt,
                     part: FIRST_WORKSPACE,
@@ -271,6 +282,7 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
             (
                 2,
                 &parts::Ask::Claim {
+                    request,
                     task: TASK,
                     attempt,
                     part: SECOND_WORKSPACE,
@@ -294,8 +306,8 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
     };
     engine.core.call_parts.insert(key, CallPart::Unavailable).unwrap();
     engine.core.call_settled.insert(key, call.clone()).unwrap();
-    assert!(judged(&mut engine, &env, 2, attempt, SECOND_WORKSPACE, true).is_empty(), "all claims must answer");
-    let out = judged(&mut engine, &env, 1, attempt, FIRST_WORKSPACE, true);
+    assert!(judged(&mut engine, &env, 2, request, SECOND_WORKSPACE, true).is_empty(), "all claims must answer");
+    let out = judged(&mut engine, &env, 1, request, FIRST_WORKSPACE, true);
     drop(finish_decision(&mut engine.core, &env));
     assert_eq!(
         parts_asks(&out).as_slice(),
@@ -354,17 +366,19 @@ fn judged(
     engine: &mut Engine,
     env: &Env<Limits>,
     connector: u16,
-    attempt: u64,
+    request: Token,
     part: Token,
     taken: bool,
 ) -> Box<[Request]> {
-    answer(engine, env, connector, parts::Up::Claim { task: TASK, attempt, part, taken })
+    answer(engine, env, connector, parts::Up::Claim { request, part, taken })
 }
 
-fn awaiting_claim() -> (Engine, Env<Limits>, u64) {
-    let (mut engine, env) = agent(&[SERVING], 6);
+fn awaiting_claim() -> (Engine, Env<Limits>, Token) {
+    let (mut engine, env) = agent(&[SERVING, 2], 6);
     let out = finish_index(&mut engine, &env, TASK);
-    let [(_, parts::Ask::Plan(context))] = parts_asks(&out).as_slice() else { panic!("plan") };
+    let [(SERVING, parts::Ask::Plan(context)), (2, parts::Ask::Plan(_))] = parts_asks(&out).as_slice() else {
+        panic!("plans")
+    };
     let attempt = context.attempt;
     answer(
         &mut engine,
@@ -376,31 +390,44 @@ fn awaiting_claim() -> (Engine, Env<Limits>, u64) {
             workspace: items(FIRST_WORKSPACE, 7, Box::new([]), Box::new([])),
         },
     );
+    answer(
+        &mut engine,
+        &env,
+        2,
+        parts::Up::Planned {
+            task: TASK,
+            sections: Box::new([]),
+            workspace: items(SECOND_WORKSPACE, 0, Box::new([]), Box::new([])),
+        },
+    );
     sized(&mut engine, &env, TASK, HOME, 8);
     let out = sized(&mut engine, &env, TASK, PULL, 9);
-    assert_eq!(
-        parts_asks(&out).as_slice(),
-        [(
-            SERVING,
-            &parts::Ask::Claim {
-                task: TASK,
-                attempt,
-                part: FIRST_WORKSPACE,
-                requester: tasks::Party::Task(1),
-                executor: tasks::Executor::Agent { charter: 1 },
-                optional: Box::new([]),
-            }
-        )]
-    );
-    (engine, env, attempt)
+    let [
+        (SERVING, parts::Ask::Claim { request, attempt: named, part: FIRST_WORKSPACE, .. }),
+        (2, parts::Ask::Claim { request: second, part: SECOND_WORKSPACE, .. }),
+    ] = parts_asks(&out).as_slice()
+    else {
+        panic!("workspace claims: {out:?}")
+    };
+    assert_eq!(request, second);
+    assert_eq!(*named, attempt);
+    (engine, env, *request)
 }
 
 #[test]
 fn a_connector_refusal_pauses_without_a_try_and_drops_the_workspace_and_sections() {
-    let (mut engine, env, attempt) = awaiting_claim();
-    let out = judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, false);
+    let (mut engine, env, request) = awaiting_claim();
+    let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, false);
     drop(finish_decision(&mut engine.core, &env));
-    assert_eq!(drops(&out, TASK).as_slice(), [FIRST_WORKSPACE, HOME, PULL]);
+    assert_eq!(
+        parts_asks(&out).as_slice(),
+        [
+            (SERVING, &parts::Ask::Drop { task: TASK, part: FIRST_WORKSPACE }),
+            (2, &parts::Ask::Drop { task: TASK, part: SECOND_WORKSPACE }),
+            (SERVING, &parts::Ask::Drop { task: TASK, part: HOME }),
+            (SERVING, &parts::Ask::Drop { task: TASK, part: PULL }),
+        ]
+    );
     assert!(claimed(&out).is_empty());
     assert!(now(&out).is_empty());
     let row = test_access::core(&engine).tasks.task(TASK).unwrap();
@@ -419,13 +446,48 @@ fn a_connector_refusal_pauses_without_a_try_and_drops_the_workspace_and_sections
 fn a_workspace_claim_is_outstanding_until_the_connector_answers() {
     use crate::judgements::Subject;
 
-    let (mut engine, env, attempt) = awaiting_claim();
+    let (mut engine, env, request) = awaiting_claim();
     assert_eq!(
         test_access::core(&engine).judgements.outstanding(),
-        Some((SERVING, Subject::Claim { task: TASK, attempt, part: FIRST_WORKSPACE }))
+        Some((SERVING, Subject::Claim { request, part: FIRST_WORKSPACE }))
     );
-    drop(judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, true));
+    assert!(judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true).is_empty());
+    assert_eq!(
+        test_access::core(&engine).judgements.outstanding(),
+        Some((2, Subject::Claim { request, part: SECOND_WORKSPACE }))
+    );
+    drop(judged(&mut engine, &env, 2, request, SECOND_WORKSPACE, true));
     assert_eq!(test_access::core(&engine).judgements.outstanding(), None);
+}
+
+#[test]
+fn a_claim_answer_cannot_resume_a_stale_or_different_flight() {
+    use core::hash::{BuildHasher as _, BuildHasherDefault};
+    use std::hash::DefaultHasher;
+
+    let hash = BuildHasherDefault::<DefaultHasher>::default();
+    for taken in [true, false] {
+        let (mut engine, env, request) = awaiting_claim();
+        let party = engine.core.fly(Flight::Party { request: Token::new(TASK) });
+        let before = hash.hash_one(&engine.core);
+        assert!(judged(&mut engine, &env, SERVING, party, FIRST_WORKSPACE, taken).is_empty());
+        assert_eq!(hash.hash_one(&engine.core), before, "another kind leaves both flights alone");
+        let Some(Flight::Party { .. }) = engine.core.flights.get(skein_lib::Id::from_token(party)) else {
+            panic!("the party request remains live");
+        };
+
+        if taken {
+            assert!(judged(&mut engine, &env, 2, request, SECOND_WORKSPACE, true).is_empty());
+        }
+        let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, taken);
+        assert_eq!(claimed(&out).len(), u32::from(taken));
+        assert!(engine.core.flights.get(skein_lib::Id::from_token(request)).is_none());
+        let after = hash.hash_one(&engine.core);
+        assert!(judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, taken).is_empty());
+        assert!(judged(&mut engine, &env, 2, request, SECOND_WORKSPACE, true).is_empty());
+        assert_eq!(hash.hash_one(&engine.core), after, "an ended claim cannot resume again");
+        drop(finish_decision(&mut engine.core, &env));
+    }
 }
 
 const WORKSPACE_READ: u16 = 2;
@@ -511,14 +573,15 @@ fn offer_optional(
     )
 }
 
-fn claim_choice(out: &[Request], expected: &[bool]) -> u64 {
+fn claim_choice(out: &[Request], expected: &[bool]) -> (Token, u64) {
     let asks = parts_asks(out);
-    let [(SERVING, parts::Ask::Claim { task: TASK, attempt, part: FIRST_WORKSPACE, optional, .. })] = asks.as_slice()
+    let [(SERVING, parts::Ask::Claim { request, task: TASK, attempt, part: FIRST_WORKSPACE, optional, .. })] =
+        asks.as_slice()
     else {
         panic!("the workspace asks for its claim: {out:?}");
     };
     assert_eq!(optional.as_ref(), expected, "the connector is asked to take only the kept writes");
-    *attempt
+    (*request, *attempt)
 }
 
 fn assert_claimed_choice(engine: &Engine, out: &[Request], attempt: u64, expected: &[bool]) {
@@ -543,10 +606,10 @@ fn optional_writes_follow_grants_without_holding_the_run() {
         finish_index(&mut engine, &env, TASK);
         let write = workspace_write(&workspace_name(b"effect"), WORKSPACE_WRITE);
         let out = offer_optional(&mut engine, &env, &write, &slot);
-        let attempt = claim_choice(&out, &[kept]);
+        let (request, attempt) = claim_choice(&out, &[kept]);
         let expected = if kept { core::slice::from_ref(&write) } else { &[] };
         assert_eq!(test_access::core(&engine).brief_workspaces.get(&TASK).unwrap().writes.as_ref(), expected);
-        let out = judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, true);
+        let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
         assert_claimed_choice(&engine, &out, attempt, &[kept]);
         let owner = match test_access::core(&engine).tasks.writer(&slot) {
             Some(writer) => Some(writer.writer),
@@ -571,13 +634,57 @@ fn a_busy_optional_writer_does_not_wait_the_run() {
     );
     finish_index(&mut engine, &env, TASK);
     let out = offer_optional(&mut engine, &env, &workspace_write(&workspace_name(b"effect"), WORKSPACE_WRITE), &slot);
-    let attempt = claim_choice(&out, &[false]);
-    let out = judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, true);
+    let (request, attempt) = claim_choice(&out, &[false]);
+    let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
     assert_claimed_choice(&engine, &out, attempt, &[false]);
     assert_eq!(
         test_access::core(&engine).tasks.writer(&slot).unwrap().writer,
         tasks::Writer::Effect { entry: IN_FLIGHT }
     );
+}
+
+#[test]
+fn a_writer_wait_lands_the_claim_and_restores_the_previous_proof() {
+    let (mut engine, env, slot) = workspace_agent(WORKSPACE_WRITE, SINGLE_WRITE, SINGLE_WRITE);
+    let previous = fresh(&mut engine.core.counters, Family::Run).expect("previous attempt number");
+    let proof = RunProof::claimed(TASK, previous, previous, None, fleet::HostKind::Worker);
+    assert!(engine.core.proofs.insert(TASK, proof.clone()).unwrap().is_none());
+    finish_index(&mut engine, &env, TASK);
+    let write = workspace_write(&workspace_name(b"effect"), WORKSPACE_WRITE);
+    let out = write_plan(&mut engine, &env, Some(write), Box::new([slot.clone()]), Box::new([]));
+    let (request, attempt) = claim_choice(&out, &[]);
+    assert!(engine.core.current_proof(TASK, attempt));
+    assert!(!engine.core.flights_idle());
+    assert_ne!(request, Token::new(TASK));
+
+    // The writer is free at plan admission but busy when tasks takes the slot.
+    send_task(
+        &mut engine.core,
+        &env.limits,
+        tasks::Event::EffectInFlight {
+            task: OWNER_TASK,
+            resource: slot.clone(),
+            entry: IN_FLIGHT,
+            reply_to: ReplyTo::new(Token::new(IN_FLIGHT)),
+        },
+    );
+    let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
+    assert!(claimed(&out).is_empty());
+    assert_eq!(drops(&out, TASK).as_slice(), [FIRST_WORKSPACE]);
+    let [Request::Now(Peer::Application(application::Out::BriefFailed { task: TASK, failure }))] = now(&out).as_slice()
+    else {
+        panic!("the writer wait routes as a failed preparation: {out:?}")
+    };
+    assert_eq!(failure.reason().as_ref(), b"claim: refused");
+    assert!(engine.core.flights.get(skein_lib::Id::from_token(request)).is_none());
+    assert!(engine.core.flights_idle());
+    assert_eq!(engine.core.proofs.get(&TASK), Some(&proof));
+    assert!(!engine.core.replaced.contains_key(&TASK));
+    assert_eq!(engine.core.tasks.writer(&slot).unwrap().writer, tasks::Writer::Effect { entry: IN_FLIGHT });
+    let row = engine.core.tasks.task(TASK).unwrap();
+    let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("paused preparation") };
+    assert_eq!(row.tries, tasks::Tries::NONE);
+    drop(finish_decision(&mut engine.core, &env));
 }
 
 #[test]
@@ -617,8 +724,8 @@ fn required_and_optional_plan(writes: u32, holds: u32) -> (Engine, Env<Limits>, 
 #[test]
 fn required_and_optional_writes_fit_at_both_bounds() {
     let (mut engine, env, out) = required_and_optional_plan(REQUIRED_AND_OPTIONAL, REQUIRED_AND_OPTIONAL);
-    let attempt = claim_choice(&out, &[true]);
-    let out = judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, true);
+    let (request, attempt) = claim_choice(&out, &[true]);
+    let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
     assert_claimed_choice(&engine, &out, attempt, &[true]);
 }
 
@@ -638,9 +745,9 @@ fn claim_rechecks_kept_optional_writes_before_taking_slots() {
     let checked = workspace_name(b"effect");
     let write = workspace_write(&checked, WORKSPACE_WRITE);
     let out = offer_optional(&mut engine, &env, &write, &slot);
-    let attempt = claim_choice(&out, &[true]);
+    let (request, attempt) = claim_choice(&out, &[true]);
     resources::role(&mut engine.core, &env.limits, 1, checked, connector::ResourceRole::Context);
-    let out = judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, true);
+    let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
     drop(finish_decision(&mut engine.core, &env));
     assert_eq!(parts_asks(&out).as_slice(), [(SERVING, &parts::Ask::Drop { task: TASK, part: FIRST_WORKSPACE })]);
     assert!(claimed(&out).is_empty());
@@ -653,8 +760,8 @@ fn claim_rechecks_kept_optional_writes_before_taking_slots() {
     let [(SERVING, parts::Ask::Plan(fresh))] = parts_asks(&out).as_slice() else { panic!("new plan: {out:?}") };
     assert!(fresh.attempt > attempt);
     let out = offer_optional(&mut engine, &env, &write, &slot);
-    let fresh = claim_choice(&out, &[false]);
-    let out = judged(&mut engine, &env, SERVING, fresh, FIRST_WORKSPACE, true);
+    let (request, fresh) = claim_choice(&out, &[false]);
+    let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
     assert_claimed_choice(&engine, &out, fresh, &[false]);
 }
 
@@ -716,7 +823,15 @@ fn assert_effects_hold(engine: &Engine) {
     };
     assert!(test_access::core(engine).brief_sections.is_empty());
     assert!(test_access::core(engine).brief_workspaces.is_empty());
-    assert!(!test_access::core(engine).claiming.contains_key(&TASK));
+    assert_no_claim(test_access::core(engine), TASK);
+}
+
+pub(super) fn assert_no_claim(core: &Core, task: u64) {
+    for (_, flight) in &core.flights {
+        if let Flight::Claim(claim) = flight {
+            assert_ne!(claim.task, task, "the task has no claim flight");
+        }
+    }
 }
 
 fn sized(engine: &mut Engine, env: &Env<Limits>, task: u64, section: Token, size: u32) -> Box<[Request]> {
@@ -1109,7 +1224,7 @@ fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
         step_core_for_test(&mut engine, &env, event, &mut Queue::uncapped());
         let out = sized(&mut engine, &env, TASK, PULL, 9);
         assert!(now(&out).is_empty(), "no next preparation step: {out:?}");
-        assert!(!test_access::core(&engine).claiming.contains_key(&TASK));
+        assert_no_claim(test_access::core(&engine), TASK);
         assert!(test_access::core(&engine).brief.is_idle());
         let Some(Sections::Complete(_)) = test_access::core(&engine).brief_sections.get(&TASK) else {
             panic!("brief stayed complete")

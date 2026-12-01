@@ -28,6 +28,7 @@ pub(crate) enum Flight {
     CreatingInputs { request: Token, route: super::party::inputs::Inputs },
     Creating { request: Token, route: super::Creation },
     AwaitingResources(crate::effects::resources::Batch),
+    Claim(Box<super::run::claim::Pending>),
     CreatingDelegates { request: Token, route: super::DelegateCreation },
     // The last answer takes the route immediately before retiring the slot.
     ProcedureCreation { route: Option<super::ProcedureCreation> },
@@ -79,6 +80,7 @@ impl Core {
                 | Kind::Creating
                 | Kind::AwaitingResources
                 | Kind::CreatingDelegates
+                | Kind::Claim
                 | Kind::EffectStaging
                 | Kind::Effect
                 | Kind::Note
@@ -187,6 +189,7 @@ impl Flight {
                 None,
             ),
             Self::Moving { task, .. } => ("moving", Some(*task)),
+            Self::Claim(claim) => ("claim", Some(claim.task)),
             Self::EndedMark { .. } => ("ended mark", None),
             Self::Key { .. } => ("key", None),
             Self::Application { .. } => ("application", None),
@@ -581,6 +584,7 @@ impl Core {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
+    Claim,
     ProcedureCreation,
     Task,
     Party,
@@ -614,6 +618,7 @@ impl Flight {
             | Self::Delegating { .. }
             | Self::Saying { .. }
             | Self::Retired => Kind::Task,
+            Self::Claim(_) => Kind::Claim,
             Self::Party { .. } | Self::PartyPart { .. } => Kind::Party,
             Self::EndedMark { .. } => Kind::EndedMark,
             Self::Key { .. } => Kind::Key,
@@ -635,9 +640,18 @@ impl Flight {
 
 impl Core {
     pub(crate) fn land_kind(&mut self, token: Token, kind: Kind) -> Option<Flight> {
+        self.land_answer(token, kind, false)
+    }
+
+    pub(crate) fn land_task_answer(&mut self, token: Token) -> Option<Flight> {
+        self.land_answer(token, Kind::Task, true)
+    }
+
+    fn land_answer(&mut self, token: Token, kind: Kind, accepts_claim: bool) -> Option<Flight> {
         let id = Id::from_token(token);
         let slot = self.flights.get_mut(id)?;
-        if slot.kind() != kind {
+        let found = slot.kind();
+        if found != kind && !(accepts_claim && found == Kind::Claim) {
             return None;
         }
         let flight = core::mem::replace(slot, Flight::Retired);

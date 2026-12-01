@@ -315,7 +315,6 @@ impl Core {
             && self.relaying.is_empty()
             && self.adopted.is_empty()
             && self.due.is_empty()
-            && self.claiming.is_empty()
             && self.replaced.is_empty()
             && self.contexts.is_empty()
             && self.workspace_credentials.is_empty()

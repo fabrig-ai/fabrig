@@ -826,11 +826,11 @@ fn part_ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, raw: &mut Q
             drop(domain.port.plans.remove(&task));
             return;
         }
-        parts::Ask::Claim { task, attempt, part, optional: _optional, .. } => {
+        parts::Ask::Claim { request, task, part, .. } => {
             let retained =
                 if let Some(workspace) = domain.port.workspaces.get(&task) { workspace.part == part } else { false };
             let taken = retained && !core::mem::replace(&mut domain.port.refuse_claim, false);
-            out.push(Out::Up(jig::Up::Parts(parts::Up::Claim { task, attempt, part, taken })));
+            out.push(Out::Up(jig::Up::Parts(parts::Up::Claim { request, part, taken })));
             return;
         }
         parts::Ask::Drop { task, part } => {

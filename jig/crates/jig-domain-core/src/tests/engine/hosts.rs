@@ -190,16 +190,16 @@ fn claim(mut core: crate::Core, limits: &Limits, guide_limit: u32) -> (Engine, E
         );
         let mut claim = None;
         for output in &planned {
-            if let Request::Ask(WORKSPACE, jig_domain_contract::Ask::Parts(parts::Ask::Claim { attempt, .. })) = output
+            if let Request::Ask(WORKSPACE, jig_domain_contract::Ask::Parts(parts::Ask::Claim { request, .. })) = output
             {
-                assert!(claim.replace(*attempt).is_none(), "one workspace claim");
+                assert!(claim.replace(*request).is_none(), "one workspace claim");
             }
         }
-        let attempt = claim.expect("the preparation asks for its workspace");
+        let request = claim.expect("the preparation asks for its workspace");
         outputs = step(
             &mut engine,
             &env,
-            Event::Connector(WORKSPACE, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
+            Event::Connector(WORKSPACE, Up::Parts(parts::Up::Claim { request, part, taken: true })),
         )
         .into_boxed();
     }

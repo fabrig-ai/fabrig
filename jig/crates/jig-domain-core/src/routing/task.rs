@@ -306,12 +306,14 @@ pub(crate) fn route_tasks(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    event: tasks::Event,
+    mut event: tasks::Event,
 ) -> Queue<Output> {
-    if let tasks::Event::Claim { task, attempt, .. } = &event
-        && !super::run::claim::fits(core, *task, *attempt)
-    {
-        return super::run::claim::refused(core, work, *task);
+    if let tasks::Event::Claim { task, attempt, reply_to, .. } = &mut event {
+        let request = super::flight::take_reply(reply_to).into_token();
+        if !super::run::claim::fits(core, request, *task, *attempt) {
+            return super::run::claim::no_room(core, work, request, *task);
+        }
+        *reply_to = ReplyTo::new(request);
     }
     route_batch(core, env, work, event, None)
 }
@@ -623,7 +625,6 @@ fn tag_tasks(
         tasks::Request::Stop { task, attempt } => terminals::stop(task, attempt, out),
         tasks::Request::RestoreRefused { .. } => terminals::restore_refused(core),
         tasks::Request::Waiting { .. }
-        | tasks::Request::WriterWaiting { task: None, .. }
         | tasks::Request::EscalationsInspected { .. }
         | tasks::Request::EscalationsRechecked { .. } => {}
         tasks::Request::Taken { task, holdings } => terminals::taken(core, env, task, holdings, pending, out),
@@ -646,8 +647,10 @@ fn tag_tasks(
         tasks::Request::EndTopic { task, subscription, connector } => {
             terminals::end_topic(task, subscription, connector, out);
         }
-        tasks::Request::WriterWaiting { task: Some(task), .. } => {
-            terminals::writer_waiting(core, env, task, pending, out);
+        tasks::Request::WriterWaiting { reply_to, .. } => {
+            if let Some(Flight::Claim(claim)) = core.land_kind(reply_to.into_token(), super::flight::Kind::Claim) {
+                terminals::claim_failed(core, env, claim.task, pending, out);
+            }
         }
         tasks::Request::EscalationNeeded { context } => {
             escalations::escalation_needed(core, env, context, pending, out);

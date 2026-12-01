@@ -40,11 +40,11 @@ pub(super) fn connector_ask(
         Ask::Parts(parts::Ask::Cut { task, section, size }) if connector == domain.config.forge_connector => {
             crate::assemble::cut(domain, task, section, size);
         }
-        Ask::Parts(parts::Ask::Claim { task, attempt, part, optional, .. })
+        Ask::Parts(parts::Ask::Claim { request, task, part, optional, .. })
             if connector == domain.config.forge_connector =>
         {
             let taken = forge_route::claim_workspace(domain, env, decision, task, part, &optional);
-            super::forge_up(domain, Up::Parts(parts::Up::Claim { task, attempt, part, taken }));
+            super::forge_up(domain, Up::Parts(parts::Up::Claim { request, part, taken }));
         }
         Ask::Parts(parts::Ask::Claimed { task, attempt, part, .. }) if connector == domain.config.forge_connector => {
             // Claim has already applied the same selection to the checkout.

@@ -261,8 +261,9 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         kinds,
         version,
     };
-    let pending = super::claim::Pending::new(attempt, offered, session_end, fresh, run).with_sources(claim_sources);
-    super::claim::begin(core, env, work, task, pending)
+    let pending =
+        super::claim::Pending::new(task, attempt, offered, session_end, fresh, run).with_sources(claim_sources);
+    super::claim::begin(core, env, work, pending)
 }
 
 pub(crate) fn start_messages(inbox: Box<[tasks::Word]>, most: u32, offered: tasks::Reasons) -> Box<[tasks::Word]> {
@@ -401,7 +402,12 @@ fn admit_workspace(
 }
 
 pub(super) fn take_credentials(core: &mut Core, task: u64) -> Box<[u32]> {
-    core::mem::replace(&mut core.brief_workspaces.get_mut(&task).expect("prepared workspace").credentials, Box::new([]))
+    core.brief_workspaces
+        .get_mut(&task)
+        .expect("prepared workspace")
+        .credentials
+        .take()
+        .expect("workspace credentials moved once")
 }
 
 pub(super) fn hold(core: &mut Core, work: &mut Queue<Work>, task: u64, why: tasks::Hold) -> Queue<Output> {

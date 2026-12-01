@@ -148,8 +148,8 @@ pub(crate) fn prepared(
         assert!(core.replaced.insert(task, previous) == Ok(None), "one pending replacement per task");
     }
     let run = job(core, task, kind);
-    let pending = super::claim::Pending::new(attempt, tasks::Reasons::ALL, None, None, run);
-    super::claim::begin(core, env, work, task, pending)
+    let pending = super::claim::Pending::new(task, attempt, tasks::Reasons::ALL, None, None, run);
+    super::claim::begin(core, env, work, pending)
 }
 
 fn job(core: &Core, task: u64, kind: u32) -> crate::ClaimedRun {

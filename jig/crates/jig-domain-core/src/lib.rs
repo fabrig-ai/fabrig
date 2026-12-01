@@ -282,7 +282,6 @@ pub struct Core {
     /// Restored claims not yet reported by a host.
     pub(crate) unreported_restored: Map<u64, u64>,
     /// Claims awaiting completion of their route: attempt and prepared offered kinds.
-    pub(crate) claiming: Map<u64, routing::run::claim::Pending>,
     /// Due task numbers. A deferred cold notes read waits for load room.
     pub(crate) due: Map<u64, bool>,
     /// Host adoption events held through startup.
@@ -564,7 +563,6 @@ impl Core {
             replaced: Map::with_capacity(limits.tasks.tasks),
             restoring_proofs: Map::with_capacity(limits.tasks.tasks),
             unreported_restored: Map::with_capacity(limits.tasks.tasks),
-            claiming: Map::with_capacity(limits.tasks.tasks),
             due: Map::with_capacity(limits.tasks.tasks),
             adopted: Queue::uncapped(),
             tasks: {
