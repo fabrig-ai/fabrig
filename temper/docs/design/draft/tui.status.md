@@ -1,6 +1,6 @@
 # tui: status
 
-2026-11-27. Where the design lags or departs from [tui.md](tui.md).
+2026-12-01. Where the design lags or departs from [tui.md](tui.md).
 
 - **Design lags:** 3, 6 and 7, from 2026-11-08: the launchpad as drawn, design sessions with the side pane and talking with a standing role are v0.1.0's through `surfaces.md`, section 11, whose status holds their lags; the side pane and drafting are
   `../client/tui/pages/design-session.md`, 1, as `surfaces.md`, 11.2
@@ -157,5 +157,10 @@
     project, the model and effort after it, where this section lists the
     project, the account, then the link's state
     (`../client/tui/pages/README.md`, *The link's state*).
+  - 1, Claude Code's look and feel, the user's word of 2026-12-01: the
+    command list stays whole as its words are typed, the commands they
+    don't begin kept in place, faint and out of reach, where Claude
+    Code's keeps only those that match (`../client/tui/pages/README.md`,
+    2, *The list*).
 - **Open:**
   - 3: a need from elsewhere on a chat, the web's hand-off and a checkout's project, refined on recorded frames as the launchpad and a chat were.

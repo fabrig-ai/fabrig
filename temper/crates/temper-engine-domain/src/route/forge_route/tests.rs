@@ -5823,16 +5823,16 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
     let root = found.expect("job spec root");
     assert_eq!(root.wire, wire::FAMILY);
     assert_eq!(root.declaration, "JobSpec");
-    for (bytes, refusal) in [
-        (super::forge::jobs::close(b"repo", b"{}", 4096).expect("close spec"), true),
-        (super::forge::jobs::merge(b"repo", &[3; 32], &[4; 32], 4096).expect("merge spec"), false),
-    ] {
+    let close = super::forge::jobs::close(b"repo", b"{}", 4096).expect("close spec");
+    let merge = super::forge::jobs::merge(b"repo", &[3; 32], &[4; 32], 4096).expect("merge spec");
+    for (bytes, command, refusal) in
+        [(close, b"repo/.temper/hooks/close".as_slice(), true), (merge, b"repo/.temper/hooks/merge".as_slice(), false)]
+    {
         let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("JobSpec bytes");
-        assert_ne!(spec.command.as_ref(), []);
+        assert_eq!(spec.command.as_ref(), command);
         assert_ne!(spec.request.as_ref(), []);
         assert_eq!(spec.refusal, refusal);
         assert_eq!(spec.outdated, refusal);
-        assert!(spec.find, "the deployed worker still needs the discovery flag");
     }
 }
 

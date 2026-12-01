@@ -383,3 +383,29 @@ fn a_new_turn_or_begun_call_replaces_writing_and_committed_input_is_fenced() {
     assert!(writing(&domain, Token::new(7), 16).is_none());
     assert!(!has_current_call(&domain, Token::new(7), 1));
 }
+
+#[test]
+fn a_call_end_clears_only_the_matching_made_call_of_the_same_attempt() {
+    let mut domain = Domain::new(&LIMITS);
+    let run = Token::new(7);
+    call(&mut domain, 9, 1, 0, b"id", Wall::EPOCH);
+    let made = current_call(&domain, run, 1, 16).unwrap();
+    let before = revision(&domain, run).unwrap();
+    let other = CallIdentity { sequence: 2, ..made.identity.clone() };
+    for (attempt, identity) in [(1, other), (2, made.identity.clone())] {
+        drive(&mut domain, Event::CallEnded { run, attempt, identity });
+        assert_eq!(current_call(&domain, run, 1, 16).as_ref(), Some(&made));
+        assert_eq!(revision(&domain, run), Some(before));
+    }
+    drive(&mut domain, Event::CallEnded { run, attempt: 1, identity: made.identity.clone() });
+    assert!(current_call(&domain, run, 1, 16).is_none());
+    assert_eq!(revision(&domain, run), Some(before + 1));
+
+    input_piece(&mut domain, 1, b"id", 0, b"input in flight");
+    let streaming = writing(&domain, run, 16).unwrap();
+    assert!(streaming.writing.is_some());
+    let before = revision(&domain, run);
+    drive(&mut domain, Event::CallEnded { run, attempt: 1, identity: made.identity });
+    assert_eq!(writing(&domain, run, 16), Some(streaming));
+    assert_eq!(revision(&domain, run), before);
+}

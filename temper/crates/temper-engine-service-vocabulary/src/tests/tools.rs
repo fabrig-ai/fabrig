@@ -459,3 +459,21 @@ fn a_runs_measure_decodes_to_a_revisioned_named_act() {
     assert_eq!(key, core::CallKey { task: 3, attempt: 7, completion: 2, position: 1 });
     assert_eq!(*op, jig_domain_contract::ops::Op::Measure { task: 41, revision: 2 });
 }
+
+#[test]
+fn decoded_reads_acts_and_staged_calls_keep_the_exact_relayed_input() {
+    use core::engine::host::Decoded;
+    for (tool, input) in [
+        (b"read_task".as_slice(), b"  { \"task\" : 5 }\n".as_slice()),
+        (b"release", b"\t{ \"target\" : 5 , \"revision\" : 1 } "),
+        (b"see", b" { \"address\" : \"proposal t3/4\" } \n"),
+    ] {
+        let event = decode(7, current_call(tool, input));
+        match (tool, event.decoded) {
+            (b"read_task", root::CallInput::Jig { decoded: Decoded::Read { .. }, .. })
+            | (b"release", root::CallInput::Jig { decoded: Decoded::Act { .. }, .. })
+            | (b"see", root::CallInput::Tool(_)) => assert_eq!(event.input.as_ref(), input),
+            (tool, decoded) => panic!("expected decoded route for {tool:?}: {decoded:?}"),
+        }
+    }
+}

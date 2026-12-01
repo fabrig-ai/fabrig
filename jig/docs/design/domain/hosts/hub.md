@@ -430,8 +430,9 @@ Nothing decides on a fact.
   whose agent is `smith-inline-agent` hands up a tool begun naming its
   call and its tool, with the call's input within the views' bound, so a
   run's document shows the call it is making. smith's channel carries no
-  such record, so runs in agent processes give none; whether it is asked
-  of smith later is open (`README.md`, section 10).
+  such record, so runs in agent processes give none; the engine names
+  the host calls it runs itself, and asking smith is later
+  (`../engine/views.md`, 6 and 7).
 - **A piece names its turn, its retry, its kind and its offset,** whatever
   its source: the turn it belongs to, by its attempt and its number
   within it (an attempt is one activation of smith's run, whose turns

@@ -164,8 +164,12 @@ fn a_grant_takes_the_ask_and_keeps_the_credential_before_launching() {
     let duties =
         host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }));
     admit(&mut host, duties);
-    let frame = text(&mut host);
+    let reading = text(&mut host);
     assert!(!temper_client_tui::sign_in_drawn(&host.root, host.state()));
+    assert!(reading.contains("Reading Project…"), "{reading}");
+    host.clocks(Time::ZERO.saturating_add(START_WAIT), Wall::from_nanos(START_WAIT.as_nanos()));
+    host.report(Report::Due);
+    let frame = text(&mut host);
     assert!(frame.contains("Start") && frame.contains("/draft") && frame.contains("● Live"), "{frame}");
     empty(&host.report(Report::Resize(Size { columns: 80, rows: 24 })));
     not_found(&host.report(Report::Returned(returned())));

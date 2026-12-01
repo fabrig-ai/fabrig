@@ -120,6 +120,7 @@ fn take_up(engine: &mut Engine, env: &Env<Limits>, position: u32) -> Box<request
                 attempt: ATTEMPT,
                 name: position.to_be_bytes().into(),
                 tool: b"message".as_slice().into(),
+                input: Box::new([]),
                 writes: false,
                 deadline: Duration::from_secs(1),
                 decoded: host::Decoded::Staged {

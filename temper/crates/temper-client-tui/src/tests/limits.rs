@@ -49,6 +49,9 @@ pub(super) fn fits(tree: &Tree, limits: &skein_ui::Limits) {
 #[expect(clippy::too_many_lines, reason = "one table checks all own phrases and both sources of the tree bound")]
 #[expect(clippy::disallowed_macros, reason = "boundary fixtures format full notice holes and their expected phrases")]
 fn the_trees_fit_their_limits() {
+    // The launchpad shows the four newest briefs, with three spaces when joined.
+    const BRIEFS: usize = 4;
+    const GAPS: usize = BRIEFS - 1;
     let domain = f::limits();
     let bounds = crate::limits(&domain, &skein_ui::Limits::EMPTY, 512).expect("fixture limits fit");
     assert!(skein_ui::valid(&bounds));
@@ -251,8 +254,8 @@ fn the_trees_fit_their_limits() {
     ] {
         // Only loopback offers the link field, including a full paste and its refusal.
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Link { link: jig_client::Link::Live });
-        tui.step(Told::Link { link: jig_client::Link::SignedOut });
+        tui.step(Told::Link { link: jig_client::Link::Live, at: skein_lib::Wall::EPOCH });
+        tui.step(Told::Link { link: jig_client::Link::SignedOut, at: skein_lib::Wall::EPOCH });
         if browser {
             tui.step(Told::Browse);
             tui.step(Told::Opened { opened: false });
@@ -288,12 +291,17 @@ fn the_trees_fit_their_limits() {
         fits(view.tree(), &bounds);
         assert_eq!(f::count(view.tree(), Role::TextField), 0);
     }
-    // Three left-off rows, five needs, Start and four whole briefs coexist at their bounds.
-    for bytes in [200_usize, 600] {
+    // Either brief header fits at its bound alongside three left-off rows, five needs and Start.
+    let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
+    let named_sentence = usize::try_from(domain.client.domain.text + 2 + forge.status_brief_sentence).unwrap();
+    let lede = usize::try_from(forge.status_brief_lede).unwrap();
+    for opened in [false, true] {
         use crate::view::{self, launchpad};
         let root = super::launchpad::home(None, &[]);
         let mut part = launchpad::read(&root, &tui, &words, f::NOW);
         part.project = Some(name.into());
+        // Replace the read's header, including its sign-in alert, with the full header.
+        part.lines.clear();
         part.lines
             .push(launchpad::Line {
                 role: Role::Paragraph,
@@ -301,18 +309,37 @@ fn the_trees_fit_their_limits() {
                 style: None,
             })
             .unwrap();
+        if opened {
+            for _project in 0..BRIEFS {
+                for length in [named_sentence, lede] {
+                    part.lines
+                        .push(launchpad::Line {
+                            role: Role::Paragraph,
+                            words: "b".repeat(length).as_bytes().into(),
+                            style: None,
+                        })
+                        .unwrap();
+                }
+            }
+        } else {
+            part.lines
+                .push(launchpad::Line {
+                    role: Role::Paragraph,
+                    words: "s".repeat(named_sentence * BRIEFS + GAPS).as_bytes().into(),
+                    style: None,
+                })
+                .unwrap();
+        }
+        let byline =
+            if opened { "written by the status agent 07:42" } else { "written by the status agent 07:42 · /brief" };
         part.lines
-            .push(launchpad::Line {
-                role: Role::Paragraph,
-                words: "s".repeat((32 + 2 + bytes) * 4 + 3).as_bytes().into(),
-                style: None,
-            })
+            .push(launchpad::Line { role: Role::Paragraph, words: byline.as_bytes().into(), style: Some(look::BYLINE) })
             .unwrap();
         part.lines
             .push(launchpad::Line {
-                role: Role::Paragraph,
-                words: b"written by the status agent 07:42 \xc2\xb7 /brief".as_slice().into(),
-                style: Some(look::BYLINE),
+                role: Role::Alert,
+                words: words.say(Word::NotKept, &[]),
+                style: Some(look::REFUSED),
             })
             .unwrap();
         for task in 0..3 {
@@ -341,24 +368,6 @@ fn the_trees_fit_their_limits() {
                 .unwrap();
         }
         part.needs = needs.into_boxed();
-        for _project in 0_u32..4 {
-            for length in [32 + 2 + 200, bytes] {
-                part.brief
-                    .push(launchpad::Line {
-                        role: Role::Paragraph,
-                        words: "b".repeat(length).as_bytes().into(),
-                        style: Some(look::NOTE),
-                    })
-                    .unwrap();
-            }
-        }
-        part.brief
-            .push(launchpad::Line {
-                role: Role::Paragraph,
-                words: b"written by the status agent 07:42".as_slice().into(),
-                style: Some(look::NOTE),
-            })
-            .unwrap();
         let foot = view::foot::read(&root, &tui, &words, f::NOW);
         view::signed(
             &mut view,

@@ -268,10 +268,10 @@ fn pending_parts_hold_load_slots_and_a_closed_watch_drops_its_late_answer() {
     let (two, read_ask) = w.domain.take_parts().expect("configured fixture");
     read(&mut w, 501, query(&[1], true));
     assert!(w.domain.take_parts().is_none(), "two pending answers fill the two load slots");
-    assert!(deliveries(&w).iter().any(|(_, value)| matches!(
+    assert!(!deliveries(&w).iter().any(|(_, value)| matches!(
         value,
-        root::Delivery::Party(core::engine::party::Out::Read { answer: reads::Answer::None(reads::Why::Busy), .. })
-    )));
+        root::Delivery::Party(core::engine::party::Out::Read { reply, .. }) if *reply == ReplyTo::new(Token::new(501))
+    )), "the read waits without a terminal");
     open(&mut w, 601, query(&[1, 99], true));
     assert_eq!(
         lines(&w, 601).lines.get(0).expect("busy watch row").parts.as_slice(),
@@ -283,6 +283,9 @@ fn pending_parts_hold_load_slots_and_a_closed_watch_drops_its_late_answer() {
     answer(&mut w, one, &watch);
     assert_eq!(count(&w, 600), 0, "no late delivery for a closed watch");
     assert!(deliveries(&w).iter().any(|(_, value)| matches!(value, root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher, .. }) if watcher.raw() == 600)));
+    let (source, waiting_read) = w.domain.take_parts().expect("the waiting read starts when the watch frees its slot");
+    answer(&mut w, source, &waiting_read);
+    assert_eq!(page(&w, 501).live.len(), 1);
     answer(&mut w, two, &read_ask);
     assert_eq!(page(&w, 500).live.len(), 1);
     let before = deliveries(&w).len();
@@ -348,6 +351,38 @@ fn a_busy_watch_retries_when_core_read_slots_are_reclaimed_without_a_commit() {
     answer(&mut w, connector, &second);
     assert!(w.domain.take_parts().is_none(), "a successful making no longer waits on core slots");
     assert_eq!(w.domain.core().counters.deployment().commits, commit);
+}
+
+#[test]
+fn a_busy_watch_yields_the_reclaimed_slot_to_a_waiting_read() {
+    let mut w = world(1234);
+    w.domain.script_parts();
+    read(&mut w, 500, query(&[1], true));
+    read(&mut w, 501, query(&[1], true));
+    let (source, first) = w.domain.take_parts().expect("first held read");
+    let (_, second) = w.domain.take_parts().expect("second held read");
+    read(&mut w, 502, query(&[1], true));
+    open(&mut w, 600, query(&[1, 99], true));
+    assert_eq!(
+        lines(&w, 600).lines.get(0).expect("busy row").parts.as_slice(),
+        [core::RowPart::Failed(core::PartFailure::Busy), core::RowPart::Unknown,]
+    );
+    ack(&mut w, 600);
+    assert!(w.domain.take_parts().is_none(), "nothing makes while the slots are held");
+
+    answer(&mut w, source, &first);
+    let (source, third) = w.domain.take_parts().expect("the waiting read gets the first freed slot");
+    assert!(w.domain.take_parts().is_none(), "the watch cannot make yet");
+    assert_eq!(count(&w, 600), 1);
+    answer(&mut w, source, &third);
+    assert_eq!(page(&w, 502).live.len(), 1, "the first making was the read, not the watch");
+    let (source, remade) = w.domain.take_parts().expect("room with no waiting read marks the watch");
+    answer(&mut w, source, &remade);
+    assert_eq!(count(&w, 600), 2);
+    ack(&mut w, 600);
+    answer(&mut w, source, &second);
+    assert!(w.domain.take_parts().is_none());
+    close(&mut w, 600);
 }
 
 fn answer_part(world: &mut World, connector: u16, ask: &core::PartsAsk, part: core::MadePart) {

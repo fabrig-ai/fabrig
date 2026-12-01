@@ -253,8 +253,11 @@ pub enum Word {
     DownloadSeconds,
     DownloadMinutes,
     DownloadWaiting,
+    ReadingProject,
+    WorkedFor,
+    EscStops,
 }
-pub(crate) const ALL: [Word; 243] = [
+pub(crate) const ALL: [Word; 246] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -498,6 +501,9 @@ pub(crate) const ALL: [Word; 243] = [
     Word::DownloadSeconds,
     Word::DownloadMinutes,
     Word::DownloadWaiting,
+    Word::ReadingProject,
+    Word::WorkedFor,
+    Word::EscStops,
 ];
 
 // HTTPS, a 253-byte name and port, then /terminal?code=CODE.
@@ -807,6 +813,9 @@ impl Word {
             Self::DownloadSeconds => 285,
             Self::DownloadMinutes => 286,
             Self::DownloadWaiting => 287,
+            Self::ReadingProject => 288,
+            Self::WorkedFor => 289,
+            Self::EscStops => 290,
         }
     }
     const fn id(self) -> PhraseId {
@@ -849,6 +858,7 @@ impl Word {
             Self::ClosedChat => (&[b"Closed T", b""], &[Slot::Number]),
             Self::NoRole => (&[b"No role on ", b" is named ", b" \xc2\xb7 /talk lists them"], &[Slot::Title, Slot::Title]),
             Self::TeamHead => (&[b"Team on ", b""], &[Slot::Title]),
+            Self::ReadingProject => (&[b"Reading ", b"\xe2\x80\xa6"], &[Slot::Title]),
             Self::You => (&[b"You"], &[]),
             Self::Triage => (&[b"triage"], &[]),
             Self::TellCommand => (&[b"Tell temper what's off"], &[]),
@@ -917,6 +927,8 @@ impl Word {
             Self::DownloadSeconds => (&[b" \xc2\xb7 about ", b" s left"], &[Slot::Number]),
             Self::DownloadMinutes => (&[b" \xc2\xb7 about ", b" min left"], &[Slot::Number]),
             Self::DownloadWaiting => (&[b"waiting for ", b"\xe2\x80\xa6"], &[Slot::Span]),
+            Self::WorkedFor => (&[b"Worked for ", b""], &[Slot::Span]),
+            Self::EscStops => (&[b"Esc stops it"], &[]),
             Self::WelcomeOpen => (&[b"Welcome. Set temper up in your browser: open this link on this machine."], &[]),
             Self::LinkOnce => (&[b"It signs you in as this temper's owner, once, within 2 hours."], &[]),
             Self::InTheBrowser => (&[b"In the browser"], &[]),

@@ -114,7 +114,7 @@ fn application(domain: &mut Domain, env: &Env<Limits>, event: Event, work: &mut 
             );
         }
         Event::StagedCall { channel, call } => {
-            let crate::StagedCall { key, name, tool, deadline, body } = *call;
+            let crate::StagedCall { key, name, tool, input, deadline, body } = *call;
             let (connector, writes, checks): (_, _, Box<[host::CallCheck]>) = match &body {
                 CallBody::Read { description, .. } => {
                     (Connector::Observability, false, Box::new([host::CallCheck::Read(Box::new(description.clone()))]))
@@ -132,6 +132,7 @@ fn application(domain: &mut Domain, env: &Env<Limits>, event: Event, work: &mut 
                         attempt: Token::new(key.attempt),
                         name,
                         tool,
+                        input,
                         writes,
                         deadline,
                         decoded: host::Decoded::Staged {

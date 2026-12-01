@@ -56,7 +56,8 @@ at 80 by 24, the drafter's choices set aside by the "1" typed):
   `tui-pane` beside it (`../theme.md`; skein's `ui/screen.md`, 5.2, *A side
   region*); `Mode::Draft`, all, the draft in the body in the
   conversation's place, the conversation not drawn. The foot (the
-  running line, the box, a list or the quiet line) stands under each.
+  working row, the box, a list or the quiet line, `chat.md`, section 1,
+  *The working row*) stands under each.
   The pane can show while the chat has a document or writes one
   (`Chat::draft`, `Chat::writing`); with neither, every mode draws as
   folded.

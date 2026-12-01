@@ -23,7 +23,7 @@ pub(crate) struct Watches {
     application_tasks: TaskWatches,
     watch_marks: Set<Token>,
     document_signers: Map<(u16, u32), Box<[u64]>>,
-    part_load_limit: Option<u32>,
+    part_slot_waiting: bool,
     ended_groups: Marks,
     settings_holders: u32,
     task_capacity_mark: u64,
@@ -40,7 +40,7 @@ impl Watches {
             document_signers: Map::with_capacity(
                 limits.connectors.checked_mul(limits.authority.projects).expect("bounded connector project pairs"),
             ),
-            part_load_limit: None,
+            part_slot_waiting: false,
             ended_groups: Marks::new(limits.tasks.tasks),
             settings_holders: 0,
             task_capacity_mark: 0,
@@ -150,17 +150,12 @@ impl Watches {
         drop(self.document_signers.remove(&(connector, project)));
     }
 
-    pub(crate) fn wait_for_part_slot(&mut self, limit: u32) {
-        self.part_load_limit = Some(limit);
+    pub(crate) fn wait_for_part_slot(&mut self) {
+        self.part_slot_waiting = true;
     }
 
-    pub(crate) fn part_slot_freed(&mut self, reads: u32) -> bool {
-        let Some(limit) = self.part_load_limit else { return false };
-        if reads >= limit {
-            return false;
-        }
-        self.part_load_limit = None;
-        true
+    pub(crate) fn take_part_slot_wait(&mut self) -> bool {
+        core::mem::replace(&mut self.part_slot_waiting, false)
     }
 
     pub(crate) fn ended_mark(&self, query: &TaskQuery) -> u64 {
@@ -355,7 +350,7 @@ impl PartInput {
 }
 
 pub(crate) fn start_watch(core: &mut Core, env: &Env<Limits>, watcher: Token) -> Queue<Output> {
-    if core.loads.reads() >= env.limits.load_slots {
+    if !core.loads.accepts_new_read() {
         return crate::routing::view::routes::retained_made(core, env, watcher, Err(views::End::Gone));
     }
     let task = crate::routing::view::routes::retained_task(core, watcher).expect("task construction");

@@ -29,6 +29,7 @@ pub struct StagedCall {
     pub key: core::CallKey,
     pub name: Box<[u8]>,
     pub tool: Box<[u8]>,
+    pub input: Box<[u8]>,
     pub deadline: Duration,
     pub body: CallBody,
 }

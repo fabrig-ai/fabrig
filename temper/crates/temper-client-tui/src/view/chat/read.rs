@@ -401,9 +401,6 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
     let current = if working { chat.current_call() } else { None };
     let running = working && (!reading.run.is_empty() || current.is_some());
     reading.flush(current, running);
-    if working && !running {
-        reading.push(Entry::Dots);
-    }
     for delegation in &chat.delegations {
         if let Some(task) = chat.delegation(root.client(), delegation.task) {
             reading.push(delegated(task, words));
