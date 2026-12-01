@@ -6,4 +6,4 @@ assertions from the snapshot and selects the published budget baseline in
 the source checkout. Sections 2–8 retain historical detail for interpreting
 earlier receipts.
 
-- **Not yet:** 6: *Compiler errors*: a failed build check or test listing names only rustc's first error, not one failure for each located error. 4.1: a listing that fails to build still makes a single `build` or `build fuzzy` failure. [in flight: change 29085]
+No gap.
