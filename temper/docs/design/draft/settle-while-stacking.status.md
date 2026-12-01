@@ -3,7 +3,6 @@
 2026-12-01. Where the design lags or departs from [settle-while-stacking.md](settle-while-stacking.md).
 
 - **Design lags:**
-  - 3: `tools/merge/README.md` and `../protocol/tooling.md`, 4.1 name no rule for the one-process image, so a conflict under `temper/tests/one-process/golden/settled-current/` is left to the resolution. `../domain/forge/change/repairs-resolutions.md`, 1 leaves a deleted or renamed path to the resolution, where the image rule settles them inside its directory. The image's README gives a command that selects no test under the default profile.
   - 4 and 5:
     - `../domain/worker/jobs.md`, section 2 (kind 1) and `../domain/landing-prepare.md`, 1.1 and 1.2 skip a member that conflicts, giving it no prefix and running no hook.
     - `../protocol/hooks.md`, 2.1, 4.2 and 4.3 and `../protocol/tooling.md`, 4.1 and 4.3 run `pre-merge` and `merge` in a merge job alone.
@@ -11,5 +10,5 @@
     - `../domain/landing-prepare.md`, 1.2 takes a prefix recovered without a report as merged clean.
   - 6: kind 1's deadline is the small profile's 10 minutes (`../domain/worker/jobs.md`, section 2; `../protocol/configuration/engine.md`, *Prepare under `turn`*), and its result names no settlement and no reason a conflict was left.
   - 7: `../domain/landing-history.md`, 2.2 has no `settled` event, and its `conflict` gives no reason a hook left it.
-- **Design departs:** none.
+- **Design departs:** 3: on a failure the image rule puts the directory back from a copy of it taken before the run, not from the index with `git checkout -m` (`tools/merge/README.md`), because git remakes a conflicted file from the index only where both sides' stages are there, so a file one side deleted would not come back, and it labels the markers `ours` and `theirs` where the merge named its commits; the copy puts back exactly what the merge left, and the index is untouched either way. Decided by the goal that built it, 2026-12-01, as keeping the draft's "puts the conflict back as it found it".
 - **Open:** none.
