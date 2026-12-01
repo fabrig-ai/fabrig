@@ -374,7 +374,10 @@
       you.", and a finding's "These reached you as AREA’s owner.", "These
       reached you as PROJECT’s triager: findings that no area owns come to
       you." and "These reached you as PROJECT’s owner: findings that no
-      area owns come to you." One function of the view's shared words,
+      area owns come to you.", and a raised one's "These reached you
+      because task T, which holds them, hasn’t heard them in six hours:
+      they were offered and never taken." and "…: they couldn’t be handed
+      to it." One function of the view's shared words,
       beside the singular's (`temper_client_view::shared::why`), gives
       either form.
     - *Its card waits:* a card of a question, on this page and on Home,

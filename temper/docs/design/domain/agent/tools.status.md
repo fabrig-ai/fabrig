@@ -7,6 +7,8 @@
 
 
 - **Not yet:** the `finding` tool: its declaration to the charters naming the delegate family, its decoding, its acts dispatched to the forge, and its answers [in flight: change 750].
+- **Not yet:** 7: the `finding` tool's `defer` and the contract version it comes with [in flight: change 29412].
+- **Not yet:** 7: `list`'s DELIVERY and `show`'s holding line [in flight: change 29411].
 
 
 

@@ -14,3 +14,4 @@
   waiting for main's tier and its cleared result naming its run, the
   rest running under queue alone
   (`tests/engine/domain/tests/suite/forge_routes/`).
+- **Not yet:** 7, *To each goal of the landing's members*: the red a finding too, routed to the lowest-numbered goal it reached [in flight: change 29394].

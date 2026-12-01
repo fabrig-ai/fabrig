@@ -107,6 +107,8 @@ and `tests/views.rs`, the fuzzy suite's
 `ask-ways-*` and `how` to `night-how` hold them. Their render check and
 the page's walk remain `../README.md`, section 5's after-landing work.
 
+- **Not yet:** 7: `FindingRow`'s `delivery` on the wire [in flight: change 29411].
+- **Not yet:** 7: `mine` listing a project's raised findings to a party holding role 0 [in flight: change 29416].
 - **Not yet:** the subject `approvals`: `ApprovalRow`'s `size` and `ApprovalSize` on the wire [in flight: change 533].
 - **Not yet:** the subject `approvals`: `size` filled from the change's approval evidence [in flight: change 534].
 - **Not yet:** the whole document: the first-usable-model real-box walk remains `../pages/accounts-words.status.md`, 1.
