@@ -17,6 +17,9 @@ const LATER_CONDITION: u64 = 21;
 const AT: Wall = Wall::from_nanos(30);
 const BOUND: Wall = Wall::from_nanos(60);
 const WHY: &[u8] = b"waiting for the decision";
+const SIX_HOURS: Duration = Duration::from_secs(6 * 60 * 60);
+const LATE_BOUND: Wall = Wall::from_nanos(Duration::from_secs(8 * 60 * 60).as_nanos());
+const SINCE_DELAY: Duration = Duration::from_secs(60);
 
 fn defer_to(
     world: &mut World,
@@ -198,6 +201,36 @@ fn a_refused_deferral_does_not_replace_the_old_condition() {
         assert_eq!(refused(reply, why).why, Refusal::State);
         assert_eq!(*world.record(REQUESTER), old);
         assert_eq!(*world.record(ASKER), asker);
+    }
+}
+
+fn delayed_deferral() -> (World, Wall) {
+    let mut world = coordinator();
+    world.elapse(SINCE_DELAY);
+    let horizon = Wall::from_nanos(world.env.wall.as_nanos() + SIX_HOURS.as_nanos());
+    (world, horizon)
+}
+
+#[test]
+fn an_at_deferral_can_reach_exactly_six_hours() {
+    let (mut world, at) = delayed_deferral();
+    let until = DeferUntil::At { at };
+    assert_eq!(defer_to(&mut world, FIRST, until, Some(CONDITION), Some(LATE_BOUND), WHY), Reply::Done);
+    assert_eq!(world.record(REQUESTER).subscriptions.as_ref(), &[Subscription { number: CONDITION, kind: timer(at) }]);
+}
+
+#[test]
+fn at_refusals_choose_past_then_bound_then_horizon() {
+    let (mut world, horizon) = delayed_deferral();
+    let now = world.env.wall;
+    let late = Wall::from_nanos(horizon.as_nanos() + super::pace::TICK.as_nanos());
+    for (at, bound, why) in [
+        (now, now, DeferralRefusal::AtPast),
+        (late, late, DeferralRefusal::AtBound { question: QUESTION, bound: late }),
+        (late, LATE_BOUND, DeferralRefusal::AtHorizon { horizon: horizon.as_nanos() }),
+    ] {
+        let reply = defer_to(&mut world, FIRST, DeferUntil::At { at }, Some(CONDITION), Some(bound), WHY);
+        assert_eq!(refused(reply, why).why, Refusal::State);
     }
 }
 

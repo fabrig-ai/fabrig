@@ -372,6 +372,8 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     }
     domain.alarms.cancel(number);
     domain.grace_alarms.cancel(number);
+    domain.holding_alarms.cancel(number);
+    domain.holding_changes.remove(&number);
     out.push(Request::Erase { key: Key::Live(number) });
     out.push(Request::Erase { key: Key::LiveCold(number) });
     if let Party::Person(party) = requester {

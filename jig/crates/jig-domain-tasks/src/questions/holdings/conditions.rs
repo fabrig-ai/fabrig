@@ -2,12 +2,13 @@
 use super::{Location, credit_for, first_asker, slot};
 use crate::domain::record;
 use crate::{DeferUntil, Domain, Heard, HoldingEntry, HoldingEntryKind, HoldingRef, HoldingState, Limits, Request};
-use skein_lib::{Env, List, Map, Queue};
+use skein_lib::{Env, List, Map, Queue, Wall};
 
 #[derive(Clone, Copy)]
 enum Condition {
     Answer(u64),
     Subscription(u64),
+    Horizon(Wall),
 }
 
 impl Condition {
@@ -20,6 +21,10 @@ impl Condition {
         match self {
             Self::Answer(number) => deferral.until == (DeferUntil::Answer { question: number }),
             Self::Subscription(number) => deferral.condition == Some(number),
+            Self::Horizon(through) => match crate::deferrals::ends_at(deferral) {
+                Some(at) => at <= through,
+                None => false,
+            },
         }
     }
 }
@@ -80,7 +85,16 @@ fn meet(holder: u64, found: &Map<u64, Place>, out: &mut Queue<Request>) {
     out.push(Request::HoldingEntriesDue { task: holder, entries: entries.into_boxed() });
 }
 
-fn end(domain: &mut Domain, env: &Env<Limits>, holder: u64, found: &Map<u64, Place>) {
+fn end(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    holder: u64,
+    found: &Map<u64, Place>,
+    paced_through: Option<Wall>,
+) -> bool {
+    if found.is_empty() {
+        return false;
+    }
     for (&question, place) in found {
         let holding = slot(domain, place.owner, question, place.location).expect("matching holding still in place");
         let holding = holding.as_mut().expect("matching deferral has a holding");
@@ -95,9 +109,13 @@ fn end(domain: &mut Domain, env: &Env<Limits>, holder: u64, found: &Map<u64, Pla
         }
         super::changed(domain, place.owner);
     }
-    if !found.is_empty() {
-        crate::stuck::deferral_ended(domain, holder);
-    }
+    super::pace::changed(domain, holder);
+    crate::stuck::deferral_ended(domain, holder, paced_through)
+}
+
+pub(super) fn horizon_ended(domain: &mut Domain, env: &Env<Limits>, holder: u64, through: Wall) -> bool {
+    let found = matching(domain, holder, Condition::Horizon(through));
+    end(domain, env, holder, &found, Some(through))
 }
 
 pub(crate) fn answer_met(domain: &Domain, holder: u64, question: u64, out: &mut Queue<Request>) {
@@ -106,7 +124,7 @@ pub(crate) fn answer_met(domain: &Domain, holder: u64, question: u64, out: &mut 
 
 pub(crate) fn answer_ended(domain: &mut Domain, env: &Env<Limits>, holder: u64, question: u64) {
     let found = matching(domain, holder, Condition::Answer(question));
-    end(domain, env, holder, &found);
+    end(domain, env, holder, &found, None);
 }
 
 pub(crate) fn subscription_met(domain: &Domain, holder: u64, subscription: u64, out: &mut Queue<Request>) -> bool {
@@ -117,6 +135,6 @@ pub(crate) fn subscription_met(domain: &Domain, holder: u64, subscription: u64, 
 
 pub(crate) fn subscription_ended(domain: &mut Domain, env: &Env<Limits>, holder: u64, subscription: u64) -> bool {
     let found = matching(domain, holder, Condition::Subscription(subscription));
-    end(domain, env, holder, &found);
+    end(domain, env, holder, &found, None);
     !found.is_empty()
 }

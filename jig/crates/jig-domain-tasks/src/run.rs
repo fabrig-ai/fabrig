@@ -814,7 +814,8 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         && !narrowed
         && !park
         && !defer_wake
-        && crate::stuck::park(domain, env, number, out);
+        && (crate::stuck::park(domain, env, number, out)
+            || crate::questions::holdings::pace::after_park(domain, env, number, out));
     let words = end_kind == crate::EndKind::Parked
         && !narrowed
         && !park

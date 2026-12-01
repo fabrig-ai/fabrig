@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x00, 0x5a, 0x92, 0x49, 0x11, 0x82, 0x02, 0xe8, 0x8b, 0x6f, 0x46, 0xc7, 0xa1, 0x1f, 0xfc, 0xb8, 0x85, 0x0e, 0x25,
-    0xf0, 0x1b, 0x51, 0xa0, 0x6b, 0x54, 0xfb, 0x82, 0xdb, 0x50, 0xf5, 0x13, 0x50,
+    0xc9, 0x31, 0xad, 0x04, 0xbd, 0x02, 0x4d, 0xd1, 0xb0, 0x24, 0x75, 0x5e, 0x97, 0x47, 0x80, 0x58, 0x01, 0x30, 0x74,
+    0x01, 0x47, 0xe4, 0x4e, 0xee, 0x81, 0x5a, 0xa0, 0x27, 0x99, 0x64, 0xf5, 0x77,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2138,6 +2138,7 @@ pub mod paths {
     pub const TASK_PROBLEM_CAPACITY: Path = Path::new("TaskProblem.capacity");
     pub const TASK_PROBLEM_RECIPE: Path = Path::new("TaskProblem.recipe");
     pub const TASK_PROBLEM_DEFERRAL: Path = Path::new("TaskProblem.deferral");
+    pub const TASK_PROBLEM_DEFERRAL_HORIZON: Path = Path::new("TaskProblem.deferral_horizon");
     pub const TASK_PROBLEM_VERSION: Path = Path::new("TaskProblem (version)");
     pub const TASK_PROBLEM_TAIL: Path = Path::new("TaskProblem (tail)");
     pub const RESULT_FOLLOWUPS_DELEGATES_VALUE: Path = Path::new("ResultFollowupsDelegates.value");
@@ -25027,6 +25028,7 @@ pub struct TaskProblem {
     pub capacity: Option<Capacity>,
     pub recipe: Option<Box<[u8]>>,
     pub deferral: Option<DeferralRefusal>,
+    pub deferral_horizon: Option<u64>,
 }
 
 // Record: TaskProblem.
@@ -25044,11 +25046,13 @@ impl TaskProblem {
         skein_codec::bounds::Node::Option { item: 8 },
         skein_codec::bounds::Node::Named("DeferralRefusal"),
         skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 5, 7, 9, 11] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 5, 7, 9, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 111;
+    pub const ENCODED_AT_ZERO: u64 = 120;
 }
 
 impl Record for TaskProblem {
@@ -25080,6 +25084,7 @@ impl Record for TaskProblem {
         field::write(field::Optional { item: field::Nested }, &self.capacity, limits, out, paths::TASK_PROBLEM_CAPACITY)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.task_problem_recipe_some.min(CEILINGS.task_problem_recipe_some) } }, &self.recipe, limits, out, paths::TASK_PROBLEM_RECIPE)?;
         field::write(field::Optional { item: field::Nested }, &self.deferral, limits, out, paths::TASK_PROBLEM_DEFERRAL)?;
+        field::write(field::Optional { item: field::U64 }, &self.deferral_horizon, limits, out, paths::TASK_PROBLEM_DEFERRAL_HORIZON)?;
         Ok(())
     }
 
@@ -25092,6 +25097,7 @@ impl Record for TaskProblem {
             capacity: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_PROBLEM_CAPACITY)?,
             recipe: field::read(field::Optional { item: field::Bytes { limit: limits.task_problem_recipe_some.min(CEILINGS.task_problem_recipe_some) } }, limits, reader, paths::TASK_PROBLEM_RECIPE)?,
             deferral: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_PROBLEM_DEFERRAL)?,
+            deferral_horizon: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TASK_PROBLEM_DEFERRAL_HORIZON)?,
         })
     }
 }

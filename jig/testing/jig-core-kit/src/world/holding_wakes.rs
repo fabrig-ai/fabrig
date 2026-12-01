@@ -19,12 +19,13 @@ enum Cause {
     Met,
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Wake {
     message: u64,
     after_attempt: u64,
     cause: Cause,
     commit: u64,
+    at: Time,
     before_condition: bool,
 }
 
@@ -49,7 +50,7 @@ impl Ledger {
     // in someone else's activation is not a wake. Prepare, claim and restore
     // can retain the same cause; a Due for the same entry *after another run*
     // is a new wake, even if the entry number hasn't changed.
-    pub(super) fn committed(&mut self, store: &crate::Store) {
+    pub(super) fn committed(&mut self, store: &crate::Store, at: Time) {
         let mut waiting = BTreeSet::new();
         let mut batch = Vec::new();
         for (holding, state) in holdings(store) {
@@ -74,37 +75,40 @@ impl Ledger {
                 continue;
             }
             let Some(&(holding, cause)) = self.messages.get(&(row.number, message)) else { continue };
-            self.woke(holding, message, row.attempt, cause, store.applied, waiting.contains(&holding));
+            let wake = Wake {
+                message,
+                after_attempt: row.attempt,
+                cause,
+                commit: store.applied,
+                at,
+                before_condition: waiting.contains(&holding),
+            };
+            self.woke(holding, wake);
             // A batch of new reminders shares the first entry's activation.
             if cause == Cause::Reminder {
                 for &(other, entry) in &batch {
                     if other.holder == row.number && entry != message {
-                        self.woke(other, entry, row.attempt, cause, store.applied, waiting.contains(&other));
+                        self.woke(other, Wake { message: entry, before_condition: waiting.contains(&other), ..wake });
                     }
                 }
             }
         }
     }
 
-    fn woke(
-        &mut self,
-        holding: Holding,
-        message: u64,
-        after_attempt: u64,
-        cause: Cause,
-        commit: u64,
-        before_condition: bool,
-    ) {
-        if !self.activated.insert((holding.holder, after_attempt, message)) {
+    fn woke(&mut self, holding: Holding, wake: Wake) {
+        if !self.activated.insert((holding.holder, wake.after_attempt, wake.message)) {
             return;
         }
         let wakes = self.wakes.entry(holding).or_default();
-        let second = cause == Cause::Reminder && wakes.iter().any(|wake| wake.cause == Cause::Reminder);
-        wakes.push(Wake { message, after_attempt, cause, commit, before_condition });
-        if second || before_condition {
+        let soon = wake.cause == Cause::Reminder
+            && wakes.iter().rev().find(|earlier| earlier.cause == Cause::Reminder).is_some_and(|earlier| {
+                wake.at.as_nanos().saturating_sub(earlier.at.as_nanos()) < tasks::HOLDING_PACE.as_nanos()
+            });
+        wakes.push(wake);
+        if soon || wake.before_condition {
             self.findings.insert(holding);
         }
-        if cause == Cause::Reminder && self.report_reminders {
+        if wake.cause == Cause::Reminder && self.report_reminders {
             self.reminders.push(holding);
         }
     }
@@ -115,7 +119,7 @@ impl Ledger {
             let why = if wakes.iter().any(|wake| wake.before_condition) {
                 "woke the holder before its deferral condition met or died"
             } else {
-                "woke the holder by reminder more than once"
+                "woke the holder by reminder again within one pace"
             };
             return Err(self.finding(seed, holding, why));
         }
@@ -210,15 +214,29 @@ mod tests {
         let first = Holding { question: 8, holder: 6, delivery: 8 };
         let passed = Holding { question: 8, holder: 4, delivery: 15 };
         let mut ledger = Ledger::default();
-        ledger.woke(first, 12, 3, Cause::Reminder, 22, false);
+        // holdings.md, 6: one wake is admitted again after a full 30 minutes.
+        let pace = skein_lib::Duration::from_secs(30 * 60);
+        let first_wake = Wake {
+            message: 12,
+            after_attempt: 3,
+            cause: Cause::Reminder,
+            commit: 22,
+            at: Time::from_nanos(0),
+            before_condition: false,
+        };
+        ledger.woke(first, first_wake);
         // The same due cause and predecessor after restore are not a new wake.
-        ledger.woke(first, 12, 3, Cause::Reminder, 31, false);
-        ledger.woke(passed, 19, 5, Cause::Reminder, 33, false);
-        ledger.check_recorded_wakes(11).expect("one wake in each holding");
-        // Even the same entry can wake again if an attempt ended without a fence.
-        ledger.woke(first, 12, 8, Cause::Reminder, 34, false);
-        let finding = ledger.check_recorded_wakes(11).expect_err("two wakes in the first holding");
-        for identifying in ["question 8", "holding at task 6 (delivery 8)", "after_attempt: 3", "after_attempt: 8"] {
+        ledger.woke(first, Wake { commit: 31, ..first_wake });
+        ledger.woke(passed, Wake { message: 19, after_attempt: 5, commit: 33, ..first_wake });
+        // Even the same entry could wake again, after a new attempt has ended.
+        let second = Wake { after_attempt: 8, commit: 34, at: first_wake.at.saturating_add(pace), ..first_wake };
+        ledger.woke(first, second);
+        ledger.check_recorded_wakes(11).expect("independent holdings and a full pace are allowed");
+        ledger.woke(first, Wake { after_attempt: 9, commit: 35, ..second });
+        let finding = ledger.check_recorded_wakes(11).expect_err("a repeat wake within one pace");
+        for identifying in
+            ["question 8", "holding at task 6 (delivery 8)", "after_attempt: 3", "after_attempt: 8", "within one pace"]
+        {
             assert!(finding.contains(identifying), "{finding}");
         }
     }

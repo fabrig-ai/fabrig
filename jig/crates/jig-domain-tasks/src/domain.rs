@@ -25,6 +25,7 @@ pub(crate) struct Task {
     // A stall still to route after the one requester notice has run.
     pub person_stall_clock: bool,
     pub grace_alarm: Option<Alarm>,
+    pub holding_alarm: Option<Alarm>,
     pub procedure_offered: Option<ProcedureOffer>,
     // Connector facts changed after the current step context was offered.
     pub procedure_woken: bool,
@@ -49,6 +50,7 @@ impl Task {
             alarm: None,
             person_stall_clock: false,
             grace_alarm: None,
+            holding_alarm: None,
             procedure_offered: None,
             procedure_woken: false,
             quiet_wake: None,
@@ -93,6 +95,8 @@ pub struct Domain {
     pub(crate) stubs: Map<u64, crate::Stub>,
     pub(crate) alarms: Deadlines<u64>,
     pub(crate) grace_alarms: Deadlines<u64>,
+    pub(crate) holding_alarms: Deadlines<u64>,
+    pub(crate) holding_changes: skein_lib::Set<u64>,
     pub(crate) timers: Deadlines<u64>,
     pub(crate) timer_capacity: u32,
     // A due timer keeps room until its notice removes or rearms it.
@@ -173,6 +177,7 @@ impl Domain {
         for at in [
             self.alarms.next(),
             self.grace_alarms.next(),
+            self.holding_alarms.next(),
             self.timers.next(),
             self.wakes.next(),
             self.proposal_alarms.next(),
@@ -346,6 +351,8 @@ impl Domain {
             stubs: Map::with_capacity(crate::limits::stub_capacity(limits).expect("valid stub bound")),
             alarms: Deadlines::with_capacity(limits.tasks),
             grace_alarms: Deadlines::with_capacity(limits.tasks),
+            holding_alarms: Deadlines::with_capacity(limits.tasks),
+            holding_changes: skein_lib::Set::with_capacity(limits.tasks),
             timers: Deadlines::with_capacity(timer_capacity),
             timer_capacity,
             timer_subscriptions: 0,
@@ -1368,6 +1375,7 @@ pub fn step_with_charters(
         crate::closing::progress(domain, env, out);
     }
     crate::questions::flush(domain, env, output_start, out);
+    crate::questions::holdings::pace::refresh(domain, env);
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
     crate::work_moves::terminals(domain, was_ready, output_start, out);
@@ -1399,6 +1407,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         return;
     }
     let held = crate::settings::before(domain);
+    crate::questions::holdings::pace::fire(domain, env, out);
     crate::grace::fire(domain, env, out);
     crate::subscriptions::timer_due(domain, env, out);
     crate::wake::fire(domain, env, out);
@@ -1438,6 +1447,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     }
     crate::closing::progress(domain, env, out);
     crate::questions::flush(domain, env, output_start, out);
+    crate::questions::holdings::pace::refresh(domain, env);
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
     crate::work_moves::terminals(domain, true, output_start, out);
@@ -1776,6 +1786,7 @@ pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     // Compare the waiting holder before replacing the published snapshot.
     crate::escalation::refresh_holder(domain, env, number);
     crate::questions::index(domain, number);
+    crate::questions::holdings::pace::published(domain, number);
     crate::stuck::refresh(domain, number);
     let id = *domain.names.get(&number).expect("published task is named");
     let task = domain.tasks.get_mut(id).expect("published task is live");

@@ -1,14 +1,15 @@
 //! Current holders, fence-taken entries and reminders (jig/docs/design/domain/tasks/deferrals.md, 2, 4 and 5).
 pub(crate) mod conditions;
+pub(crate) mod pace;
 
 use super::{OpenQuestion, changed};
 use crate::domain::{Domain, record, snapshot, task_mut};
 use crate::{
-    Active, DeferUntil, Deferral, EscalationHolder, Heard, HoldingEntry, HoldingEntryKind, HoldingRef, HoldingState,
-    Limits, MessageKind, NumberedEntry, Party, Phase, QuestionCredit, Request, TaskRecord, Word,
+    Active, DeferUntil, Deferral, EscalationHolder, Heard, HoldingEntryKind, HoldingRef, HoldingState, Limits,
+    MessageKind, NumberedEntry, Party, Phase, QuestionCredit, Request, TaskRecord, Word,
 };
 use alloc::boxed::Box;
-use skein_lib::{Decimal, Env, List, Map, Queue, Wall, Writer};
+use skein_lib::{Decimal, Env, List, Queue, Wall, Writer};
 
 /// What the waiting section needs besides the original question words.
 #[derive(Debug)]
@@ -46,10 +47,6 @@ fn heard(holding: Option<&HoldingState>) -> bool {
 
 fn deferred(holding: Option<&HoldingState>) -> bool {
     if let Some(holding) = holding { holding.deferral.is_some() } else { false }
-}
-
-fn remindable(holding: Option<&HoldingState>) -> bool {
-    if let Some(holding) = holding { remindable_value(holding) } else { false }
 }
 
 impl Domain {
@@ -160,50 +157,6 @@ pub(crate) fn quiet_delivery(domain: &Domain, row: &TaskRecord, word: &Word) -> 
         return heard(offer.holding.as_ref()) || deferred(offer.holding.as_ref());
     }
     false
-}
-
-fn entries_to_remind(domain: &Domain, row: &TaskRecord, entries: &mut Map<u64, ()>, first_only: bool) -> bool {
-    let mut found = false;
-    for position in &row.question_lines {
-        if position.answer.is_none()
-            && remindable(position.holding.as_ref())
-            && first_asker(domain, row.number, position.message).is_some()
-        {
-            if first_only {
-                return true;
-            }
-            entries.insert(position.message, ()).expect("bounded received questions");
-            found = true;
-        }
-    }
-    for (&(_, question), &asker) in domain.passed_questions.range((row.number, 0)..=(row.number, u64::MAX)) {
-        let credit = credit_for(domain, asker, question).expect("indexed passed question");
-        let offer = credit.offer.as_ref().expect("passed question retains offer");
-        if remindable(offer.holding.as_ref()) {
-            if first_only {
-                return true;
-            }
-            entries.insert(question, ()).expect("bounded passed questions");
-            found = true;
-        }
-    }
-    found
-}
-
-pub(crate) fn can_remind(domain: &Domain, row: &TaskRecord) -> bool {
-    entries_to_remind(domain, row, &mut Map::uncapped(), true)
-}
-
-pub(crate) fn reminders(domain: &Domain, row: &TaskRecord) -> Box<[HoldingEntry]> {
-    let mut ordered = Map::uncapped();
-    entries_to_remind(domain, row, &mut ordered, false);
-    let mut entries = List::with_capacity(ordered.len());
-    for (&question, ()) in &ordered {
-        entries
-            .push(HoldingEntry { holding: HoldingRef::Question { question }, kind: HoldingEntryKind::Reminder })
-            .expect("bounded reminder batch");
-    }
-    entries.into_boxed()
 }
 
 pub(crate) fn restore_heard(domain: &mut Domain, env: &Env<Limits>) {
@@ -334,8 +287,8 @@ pub(crate) fn take(domain: &mut Domain, holder: u64, read: u64, offered: Option<
         if change.hearing {
             // Fence ordinals are wider than receipt attempts. An unrepresentable attempt is unknown.
             holding.heard = Some(Heard { attempt: u32::try_from(attempt).unwrap_or(0), at: wall });
-            holding.mark = Some(wall);
         }
+        holding.mark = Some(wall);
         if change.reminder {
             holding.reminder = None;
             holding.reminded = true;
@@ -379,7 +332,7 @@ pub(crate) fn numbered(
     if !crate::moving::mutable(&row.phase) {
         return;
     }
-    let idle = row.phase == Phase::Active(Active::Idle);
+    let parked = row.phase == Phase::Active(Active::Idle) || row.phase == Phase::Active(Active::Due);
     let mut words = List::uncapped();
     for &NumberedEntry { entry, number } in entries {
         let HoldingRef::Question { question } = entry.holding;
@@ -392,8 +345,9 @@ pub(crate) fn numbered(
         };
         let Some(Some(holding)) = slot(domain, owner, question, location) else { continue };
         let mut condition = None;
+        // Selection applies the park or pace rule. Only a still-owed holding takes its number.
         match entry.kind {
-            HoldingEntryKind::Reminder if idle && remindable_value(holding) => holding.reminder = Some(number),
+            HoldingEntryKind::Reminder if parked && pace::owed(holding) => holding.reminder = Some(number),
             HoldingEntryKind::Met => {
                 let Some(deferral) = &mut holding.deferral else { continue };
                 if deferral.met.is_some() {
@@ -410,14 +364,11 @@ pub(crate) fn numbered(
         }
         changed(domain, owner);
     }
+    pace::changed(domain, holder);
     // All entries are already present before the first wake builds the context.
     for word in words.into_boxed() {
         crate::wake::received(domain, env, holder, None, word, out);
     }
-}
-
-fn remindable_value(holding: &HoldingState) -> bool {
-    holding.heard.is_some() && !holding.reminded && holding.reminder.is_none() && holding.deferral.is_none()
 }
 
 pub(crate) fn fenced_entry(kind: &MessageKind) -> bool {

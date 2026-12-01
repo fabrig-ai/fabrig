@@ -200,6 +200,7 @@ pub use control::{
 };
 mod work_moves;
 
+pub use deferrals::DEFERRAL_HORIZON;
 pub use domain::{Domain, ViewTask, deadline, fire, step, step_with_charters, view_phase};
 pub use escalation::{
     Escalation, EscalationContext, EscalationDecider, EscalationDecision, EscalationHolder, EscalationOutcome,
@@ -223,7 +224,7 @@ pub use proposals::{
     ProposalDecision, ProposalHolder, ProposalKind, ProposalOutcome, ProposalState, SETTINGS_ITEMS, Setting,
     SettingEdit, SettingHead, SettingsDecision, SettingsOutcome,
 };
-pub use questions::holdings::holding_entry;
+pub use questions::holdings::{holding_entry, pace::HOLDING_PACE};
 pub use questions::{OpenQuestion, QuestionTicket, WaitingQuestion};
 pub use runtime::{REASON_BYTES, RetryNotice};
 pub use value::{

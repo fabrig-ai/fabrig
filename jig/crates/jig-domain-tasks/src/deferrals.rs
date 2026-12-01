@@ -6,10 +6,25 @@ use crate::{
     Subscription, SubscriptionKind,
 };
 use alloc::boxed::Box;
-use skein_lib::{Env, Queue, ReplyTo, Set, Wall};
+use skein_lib::{Duration, Env, Queue, ReplyTo, Set, Wall};
 
 /// Maximum UTF-8 bytes in a question deferral's reason.
 pub const DEFERRAL_WORDS: usize = 200;
+
+/// The longest a holding can be deferred.
+pub const DEFERRAL_HORIZON: Duration = Duration::from_secs(6 * 60 * 60);
+
+pub(crate) fn horizon(since: Wall) -> Wall {
+    Wall::from_nanos(since.as_nanos().saturating_add(DEFERRAL_HORIZON.as_nanos()))
+}
+
+/// A timed deferral meets through its own timer, including at the horizon.
+pub(crate) fn ends_at(deferral: &Deferral) -> Option<Wall> {
+    match deferral.until {
+        DeferUntil::Answer { .. } | DeferUntil::Task { .. } if deferral.met.is_none() => Some(horizon(deferral.since)),
+        DeferUntil::Answer { .. } | DeferUntil::Task { .. } | DeferUntil::At { .. } => None,
+    }
+}
 
 pub(crate) struct Act {
     pub project: u32,
@@ -68,6 +83,7 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
         met: None,
     });
     crate::questions::changed(domain, if first { act.task } else { act.asker });
+    crate::questions::holdings::pace::changed(domain, act.task);
     out.push(Request::Deferred { reply_to: to, question: act.question });
 }
 
@@ -116,6 +132,10 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
             }
             if at >= bound {
                 return Err(refusal(act.task, DeferralRefusal::AtBound { question: act.question, bound }));
+            }
+            let horizon = horizon(act.at);
+            if at > horizon {
+                return Err(refusal(act.task, DeferralRefusal::AtHorizon { horizon: horizon.as_nanos() }));
             }
             Some(SubscriptionKind::Timer { at, period: None })
         }
@@ -240,17 +260,20 @@ pub(crate) fn leave(domain: &mut Domain, limits: &Limits, asker: u64, credit: &Q
             offer.holding = None;
             crate::questions::changed(domain, asker);
         }
-        deferral?
+        deferral
     } else {
         let mut holding = first_holding_mut(domain, task, credit.number)?.take()?;
         crate::questions::changed(domain, task);
-        holding.deferral.take()?
+        holding.deferral.take()
     };
-    if let Some(condition) = deferral.condition.take() {
-        disarm(domain, limits, task, condition);
+    if let Some(deferral) = &mut deferral {
+        if let Some(condition) = deferral.condition.take() {
+            disarm(domain, limits, task, condition);
+        }
+        deferral.met = None;
     }
-    deferral.met = None;
-    Some(deferral)
+    crate::questions::holdings::pace::changed(domain, task);
+    deferral
 }
 
 fn closes_circle(domain: &Domain, limits: &Limits, question: u64, until: DeferUntil) -> bool {

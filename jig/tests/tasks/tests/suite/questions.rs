@@ -6,6 +6,7 @@ use jig_tasks_world::{
 use skein_lib::{Queue, ReplyTo, Token, Wall};
 
 mod deferrals;
+mod pace;
 mod receipts;
 
 const REQUESTER: u64 = 1;

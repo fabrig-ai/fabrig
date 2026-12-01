@@ -70,6 +70,8 @@ fn a_deferral_refusal_names_the_failed_check() {
             b"Refused: until at: the time is not after now"),
         (Some(DeferralRefusal::AtBound { question: 4, bound: Wall::from_nanos(120) }), Refusal::State,
             b"Refused: until at: the time is not before question 4's bound, 120"),
+        (Some(DeferralRefusal::AtHorizon { horizon: 21_600_000_000_120 }), Refusal::State,
+            b"Refused: until at: the time is more than six hours ahead, past 21600000000120"),
         (Some(DeferralRefusal::Circle { question: 4 }), Refusal::Circle { cut: false },
             b"Refused: deferring question 4 so would close a circle of deferrals"),
     ] {

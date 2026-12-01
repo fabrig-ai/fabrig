@@ -1,5 +1,6 @@
 //! Meeting and losing a condition (jig/docs/design/domain/tasks/deferrals.md, 3–5).
 use super::*;
+use crate::questions::pace::{PACE, TICK, paced_reminder, wait_for_pace};
 
 const QUIET: WakePolicy = WakePolicy {
     answers: false,
@@ -365,6 +366,97 @@ fn losing_read_access_ends_a_deferral_and_judges_its_wakes() {
         assert_eq!(holding.reminder.is_some(), another_wake.is_none());
         assert!(row.inbox.is_empty());
     }
+}
+
+fn pending_task_deferral() -> World {
+    let mut world = holder();
+    make_peer(&mut world, Party::Task(REQUESTER), Executor::Agent { charter: 1 });
+    assert_eq!(
+        defer_to(&mut world, FIRST, DeferUntil::Task { task: PEER }, Some(CONDITION), Some(LATE_BOUND), WHY),
+        Reply::Done
+    );
+    world
+}
+
+fn await_death_of_watch(world: &mut World) {
+    park_holder(world);
+    world.elapse(PACE);
+    assert_idle_without_tries(world, REQUESTER);
+    world.elapse(PACE);
+    assert_idle_without_tries(world, REQUESTER);
+    assert_eq!(
+        response(world, |reply_to| Event::Unsubscribe { reply_to, task: REQUESTER, subscription: CONDITION }),
+        Reply::Done
+    );
+    let holding = first_holding(world).expect("question remains held");
+    assert!(holding.deferral.is_none());
+    assert_eq!(holding.mark, Some(world.env.wall));
+}
+
+#[test]
+fn a_dead_watch_immediately_reminds_a_stuck_holder() {
+    let mut world = pending_task_deferral();
+    await_death_of_watch(&mut world);
+    paced_reminder(&world);
+}
+
+#[test]
+fn a_dead_watch_restarts_the_pace_with_a_live_wake() {
+    let mut world = pending_task_deferral();
+    watch(&mut world, REQUESTER, ORDINARY, ROOT, true);
+    await_death_of_watch(&mut world);
+    assert_idle_without_tries(&world, REQUESTER);
+    wait_for_pace(&mut world);
+}
+
+#[test]
+fn taking_a_met_entry_restarts_the_reminder_pace() {
+    let mut world = holder();
+    watch(&mut world, REQUESTER, ORDINARY, ROOT, true);
+    defer_until(&mut world, DeferUntil::At { at: AT }, Some(CONDITION));
+    park_holder(&mut world);
+    world.elapse(Duration::from_nanos(AT.as_nanos()));
+    world.elapse(SINCE_DELAY); // Keep the entry waiting before the holder takes it.
+    read_and_park_requester(&mut world, ATTEMPT + 1);
+    assert_idle_without_tries(&world, REQUESTER);
+    wait_for_pace(&mut world);
+}
+
+#[test]
+fn an_unmet_answer_deferral_ends_six_hours_after_its_since() {
+    let mut world = sibling_question();
+    world.elapse(SINCE_DELAY);
+    let since = world.env.wall;
+    assert_eq!(
+        defer_to(&mut world, FIRST, DeferUntil::Answer { question: OWN_QUESTION }, None, Some(LATE_BOUND), WHY),
+        Reply::Done
+    );
+    park_holder(&mut world);
+    let before = Duration::from_nanos(SIX_HOURS.as_nanos() - TICK.as_nanos());
+    world.elapse(before);
+    let holding = first_holding(&world).expect("held question");
+    assert_eq!(holding.deferral.as_ref().map(|deferral| deferral.since), Some(since));
+    assert_idle_without_tries(&world, REQUESTER);
+    world.elapse(TICK);
+    let holding = first_holding(&world).expect("held question");
+    assert_eq!(holding.deferral, None, "no deferral remains keyed to the answer");
+    assert_eq!(holding.mark, Some(world.env.wall));
+    assert_eq!(world.record(REQUESTER).questions[0].number, OWN_QUESTION, "the answer credit remains open");
+    assert_idle_without_tries(&world, REQUESTER);
+    wait_for_pace(&mut world);
+}
+
+#[test]
+fn a_task_deferral_overdue_at_restore_drops_its_watch() {
+    let mut world = pending_task_deferral();
+    park_holder(&mut world);
+    world.env.wall = Wall::from_nanos(world.env.wall.as_nanos() + SIX_HOURS.as_nanos() + TICK.as_nanos());
+    world.restart();
+    world.elapse(Duration::ZERO);
+    let holding = first_holding(&world).expect("held question");
+    assert!(holding.deferral.is_none());
+    assert!(world.record(REQUESTER).subscriptions.is_empty());
+    paced_reminder(&world);
 }
 
 fn later_timer(world: &mut World) {

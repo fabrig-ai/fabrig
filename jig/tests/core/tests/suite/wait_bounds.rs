@@ -699,7 +699,14 @@ fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
 }
 
 fn question_tree_with_inbox_room(seed: u64, cap: Option<Wall>, inbox: Option<(u32, u32)>) -> QuestionTree {
-    let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
+    question_tree_with(seed, cap, inbox, None)
+}
+
+fn question_tree_with(seed: u64, cap: Option<Wall>, inbox: Option<(u32, u32)>, resume: Option<bool>) -> QuestionTree {
+    let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
+    if let Some(resume) = resume {
+        configuration.core.defaults.charters[0].policy.resume = resume;
+    }
     if let Some((messages, bytes)) = inbox {
         limits.engine.tasks.inbox_messages = messages;
         limits.engine.tasks.inbox_bytes = bytes;
@@ -1308,6 +1315,40 @@ fn the_question_bound_wins_over_a_meeting_at_equality() {
     let former = live_row(&tree.world, first);
     assert_eq!(former.phase, Phase::Active(Active::Idle));
     assert!(former.subscriptions.is_empty() && former.inbox.is_empty());
+}
+
+#[test]
+fn the_question_bound_wins_over_a_due_reminder() {
+    const PACE_SECONDS: u64 = 30 * 60; // holdings.md, 6
+    const WATCH: u64 = 19_902;
+    let paced_at = plus(T, PACE_SECONDS);
+    for (seed, bound) in [(17252, paced_at), (17253, before(paced_at))] {
+        let mut tree = question_tree_with(seed, Some(bound), None, Some(false));
+        task_event(
+            &mut tree.world,
+            tasks::Event::Subscribe {
+                reply_to: ReplyTo::new(Token::new(WATCH)),
+                task: tree.first.0,
+                subscription: tasks::Subscription {
+                    number: WATCH,
+                    kind: tasks::SubscriptionKind::Task { target: tree.covering.0, held: false, result: true },
+                },
+                reads_project: false,
+            },
+        );
+        let question = tree.question;
+        turn_and_read(&mut tree, question, Box::new([]));
+        park_holder(&mut tree, Some(question));
+        // Take the tasks alarm first, including when WaitBounds is already overdue.
+        let (now, wall) = clocks(&tree.world, paced_at);
+        tree.world.set_clock(now, wall);
+        tree.world.send(root::Event::Timer(core::Timer::Tasks));
+        // The cap applies to every onward placement, all the way to the last role.
+        let credit = &live_row(&tree.world, tree.asker).questions[0];
+        assert_eq!(credit.offer.as_ref().map(|offer| offer.holder), Some(last_role()));
+        assert_eq!(live_row(&tree.world, tree.first.0).phase, Phase::Active(Active::Idle));
+        assert_eq!(run_for(&tree.world, tree.first.0), tree.first, "no run for the former holder");
+    }
 }
 
 #[test]

@@ -179,6 +179,7 @@ pub enum DeferralRefusal {
     Task { task: u64 },
     AtPast,
     AtBound { question: u64, bound: Wall },
+    AtHorizon { horizon: u64 },
     Circle { question: u64 },
 }
 

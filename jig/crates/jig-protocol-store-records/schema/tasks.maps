@@ -431,8 +431,8 @@ enum Refusal = d::Refusal
 record DeferralQuestion
 record DeferralTask
 record DeferralAtBound
-enum DeferralRefusal = d::DeferralRefusal { at_bound { bound via s::wall } }
-record TaskProblem = d::Problem { blocked_by slice }
+enum DeferralRefusal = d::DeferralRefusal to domain { at_bound { bound via s::wall } }
+record TaskProblem by hand # the horizon refusal is stored beside the older deferral tags
 record ResultFollowupsDelegates by hand # framed creations under the batch byte budget
 record ResultFollowupsProposal stands for value
 enum ResultFollowups = d::ResultFollowups { delegates tuple, proposal tuple boxed }

@@ -437,6 +437,10 @@ fn deferral_problem(
             ],
             true,
         ),
+        DeferralRefusal::AtHorizon { horizon } => text(
+            &[b"Refused: until at: the time is more than six hours ahead, past ", Decimal::of(horizon).as_bytes()],
+            true,
+        ),
         DeferralRefusal::Circle { question } => text(
             &[
                 b"Refused: deferring question ",
