@@ -459,6 +459,7 @@ fn word(number: u64, from: jig_domain_tasks::Party, words: &[u8]) -> jig_domain_
         at: skein_lib::Wall::EPOCH,
         hits: 0,
         eligible: true,
+        each: false,
         passed: None,
     }
 }

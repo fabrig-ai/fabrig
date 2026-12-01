@@ -940,6 +940,13 @@ pub(super) fn tell_change(domain: &mut Domain, env: &Env<Limits>, change: u64, w
     let words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), b"...");
     crate::route::forge_up(
         domain,
-        Up::Topics(topics::Up::News { task: goal, subscription: 0, topic: 0, class: tasks::NewsClass::Kept, words }),
+        Up::Topics(topics::Up::News {
+            task: goal,
+            subscription: 0,
+            topic: 0,
+            class: tasks::NewsClass::Kept,
+            each: false,
+            words,
+        }),
     );
 }

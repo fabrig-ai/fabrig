@@ -26,6 +26,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"documents", line: b"Documents: read a task's files, their versions and their changes" },
     Group { name: b"chat", line: b"Chats: start, read, attend or close one" },
     Group { name: b"offer", line: b"Offers: read your chats' standing offers" },
+    Group { name: b"decided", line: b"Decided for you: read or overturn a decision" },
     Group { name: b"milestone", line: b"Milestones: make one, say whole, list and show its goals" },
     Group {
         name: b"goal",
@@ -209,6 +210,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::forges::LINK,
     &crate::attention::ATTEND,
     &crate::attention::OFFERS,
+    &crate::decided::LIST,
+    &crate::decided::OVERTURN,
 ];
 
 /// Local copy command (temper/docs/design/client/ctl/ways.md, 3).

@@ -965,6 +965,7 @@ fn hosted_fixture() -> jig_domain_core_vocabulary::Assignment {
                 at: Wall::from_nanos(0),
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
             tasks::Word {
@@ -975,6 +976,7 @@ fn hosted_fixture() -> jig_domain_core_vocabulary::Assignment {
                 at: Wall::from_nanos(0),
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
         ]),

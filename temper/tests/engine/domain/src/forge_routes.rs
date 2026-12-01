@@ -3827,6 +3827,7 @@ impl World {
             at: self.env.wall,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         });
         target.inbox = inbox.into_boxed_slice();

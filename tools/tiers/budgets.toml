@@ -471,6 +471,34 @@ to = "jig.step"
 cpu_s = 0.2
 why = "The core step binary drives referee and store controls, direct Core steps and allocation and profile bounds without a world."
 
+[[gate.default.check_reasons]]
+binary = "jig-core-world::suite"
+checks = { seed = 8, store-check = 1517 }
+kind = "removed"
+why = "Left out of the focused suite for now, by the default profile's filter, to cut the gate's wall (the user, 12-01); its tests and checks are unchanged, run outside the gate."
+by = "the user, 12-01, landed by hand"
+
+[[gate.default.check_reasons]]
+binary = "temper-client-world::suite"
+checks = { store-check = 694 }
+kind = "removed"
+why = "Left out of the focused suite for now, by the default profile's filter, to cut the gate's wall (the user, 12-01); its tests and checks are unchanged, run outside the gate."
+by = "the user, 12-01, landed by hand"
+
+[[gate.default.check_reasons]]
+binary = "temper-engine-domain-world::suite"
+checks = { seed = 1, store-check = 1007, workload-seeds = 6 }
+kind = "removed"
+why = "Left out of the focused suite for now, by the default profile's filter, to cut the gate's wall (the user, 12-01); its tests and checks are unchanged, run outside the gate."
+by = "the user, 12-01, landed by hand"
+
+[[gate.default.check_reasons]]
+binary = "temper-one-process-world::suite"
+checks = { store-check = 22 }
+kind = "removed"
+why = "Left out of the focused suite for now, by the default profile's filter, to cut the gate's wall (the user, 12-01); its tests and checks are unchanged, run outside the gate."
+by = "the user, 12-01, landed by hand"
+
 [gate.fuzzy]
 references = { step = 10, domain = 10, system = 10, machine = 10, protocol = 10, io = 10, simulated = 10, real-loop = 10, end-to-end = 10 }
 

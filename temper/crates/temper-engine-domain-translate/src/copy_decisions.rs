@@ -40,6 +40,9 @@ pub fn chat_question(
     use forge::DecidedFeedback as Feedback;
     let copy = forge.copy(chat).ok_or(Feedback::NotCopy)?;
     let row = core.tasks.task(chat).ok_or(Feedback::NotCopy)?;
+    if forge::copy_closed(&row.phase, row.grace.is_some()) {
+        return Err(Feedback::NotOpen(question));
+    }
     let party = core.conversation_requester(row).ok_or(Feedback::NotCopy)?;
     let project = row.project;
     let ticket = core.tasks.question_ticket(chat, question).ok_or(Feedback::NotOpen(question))?;

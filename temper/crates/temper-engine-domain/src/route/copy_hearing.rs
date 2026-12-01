@@ -24,6 +24,7 @@ pub(super) fn keep(domain: &mut Domain, notice: Notice) {
             subscription: notice.subscription,
             topic: notice.subscription,
             class: tasks::NewsClass::Kept,
+            each: true,
             words: notice.words,
         }),
     );

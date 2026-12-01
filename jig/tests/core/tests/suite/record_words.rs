@@ -59,6 +59,7 @@ fn directing_words(world: &mut World, run: (u64, u64)) {
                     at: world.env().wall,
                     hits: 1,
                     eligible: false,
+                    each: false,
                     passed: None,
                 },
             },

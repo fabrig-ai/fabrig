@@ -34,12 +34,13 @@ pub(crate) fn credit_replacing(
 ) -> Option<(usize, usize)> {
     let mut count = 0_usize;
     let mut bytes = 0_usize;
+    // A separate news event does not fill the subscription's merged slot.
     // A tracked goal keeps one merged core-news slot, numbered zero because
     // externally assigned subscriptions are nonzero (domain/connectors.md, 8).
     if task.tracked.is_some() {
         let mut waiting = false;
         for word in &task.inbox {
-            waiting |= hint_of(&word.kind) == Some(0);
+            waiting |= !word.each && hint_of(&word.kind) == Some(0);
         }
         if !waiting {
             count = count.checked_add(1)?;
@@ -52,7 +53,7 @@ pub(crate) fn credit_replacing(
         }
         let mut waiting = false;
         for word in &task.inbox {
-            if hint_of(&word.kind) == Some(subscription.number) {
+            if !word.each && hint_of(&word.kind) == Some(subscription.number) {
                 waiting = true;
             }
         }

@@ -138,9 +138,9 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             topics::Up::NumberTopic { .. } | topics::Up::NumberCall { .. } | topics::Up::ReserveCall { .. } => {
                 unreachable!("subscription exchanges do not drain siblings")
             }
-            topics::Up::News { task, subscription, class, words, topic: _ } => {
+            topics::Up::News { task, subscription, class, each, words, topic: _ } => {
                 if let Some(topics::Up::Notice { task, word }) =
-                    core.connector_news(task, subscription, class, words, env.wall)
+                    core.connector_news(task, subscription, class, each, words, env.wall)
                 {
                     work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Notice { task, word })));
                 }

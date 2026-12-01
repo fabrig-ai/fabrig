@@ -168,6 +168,7 @@ fn an_inbox_repair_verdict_reaches_the_forge_as_a_flake_with_its_words() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
         from: tasks::Party::Task(52),
         kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict {
@@ -291,6 +292,7 @@ fn an_inbox_repair_verdict_reaches_the_forge_as_no_test_with_its_words() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
         from: tasks::Party::Task(52),
         kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict {

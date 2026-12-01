@@ -753,6 +753,7 @@ fn a_restored_met_and_amendment_leave_all_ordinary_sender_room_available() {
         at: world.env.wall,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     });
     row.inbox = inbox.into_boxed_slice();
@@ -767,6 +768,7 @@ fn a_restored_met_and_amendment_leave_all_ordinary_sender_room_available() {
             at: world.env.wall,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         };
         assert_eq!(

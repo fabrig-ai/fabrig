@@ -2389,6 +2389,7 @@ impl World {
                 | top::Request::MakingAct { .. }
                 | top::Request::ApplicationDone { .. }
                 | top::Request::MarkedForges
+                | top::Request::CopyJudgementErased { .. }
                 | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. } => {}
                 stalled @ top::Request::FollowStalled { .. } => {

@@ -1621,6 +1621,7 @@ fn message(name: Token) -> Message {
         at: Wall::EPOCH,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }
 }

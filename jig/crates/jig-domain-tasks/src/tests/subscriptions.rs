@@ -167,6 +167,7 @@ fn notice(h: &mut Harness, number: u64, kind: MessageKind) {
             at: h.env.wall,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         },
     });
@@ -183,6 +184,51 @@ fn consecutive_topic_notices_merge_in_the_reserved_slot() {
     assert_eq!(live(&h).subscriptions.len(), ROOM);
     let [word] = live(&h).inbox.as_ref() else { panic!("one merged notice") };
     assert_eq!(word.hits, 2);
+}
+
+#[test]
+fn each_news_uses_spare_count_and_bytes_beside_the_merged_slot() {
+    const LINE_BYTES: usize = 32;
+    let bound = u32::try_from(LINE_BYTES).unwrap();
+    for (messages, bytes, at_bound) in [(3, 4 * bound, false), (4, 3 * bound, true)] {
+        let mut h = Harness::new();
+        h.env.limits.inbox_messages = messages;
+        h.env.limits.run_inbox = messages;
+        h.env.limits.inbox_bytes = bytes;
+        h.env.limits.message_bytes = bound;
+        h.env.limits.result_bytes = bound;
+        h.make(vec![task(HOLDER, &[])]);
+        crate::domain::task_mut(&mut h.domain, HOLDER).unwrap().record.phase = Phase::Active(crate::Active::Idle);
+        done(&subscribe(&mut h, topic(TOPIC)));
+        let line = |byte: u8| Box::<[u8]>::from([byte; LINE_BYTES]);
+        for (byte, each) in [(b'a', true), (b'b', true), (b'c', at_bound), (b'd', !at_bound), (b'e', true)] {
+            let number = u64::from(byte - b'a' + 1);
+            let at = Wall::from_nanos(number);
+            h.env.wall = at;
+            h.send(Event::Notice {
+                task: HOLDER,
+                word: Word {
+                    number,
+                    from: Party::Task(HOLDER),
+                    kind: MessageKind::News { subscription: TOPIC, class: NewsClass::Kept },
+                    words: line(byte),
+                    at,
+                    hits: 1,
+                    eligible: false,
+                    each,
+                    passed: None,
+                },
+            });
+            assert_eq!(live(&h).phase, Phase::Active(crate::Active::Idle));
+        }
+        h.restart();
+        let [first, second, latest] = live(&h).inbox.as_ref() else { panic!("two events and one merged hint") };
+        for (word, number, byte, hits, each) in
+            [(first, 1, b'a', 1, true), (second, 2, b'b', 1, true), (latest, 5, b'e', 3, false)]
+        {
+            assert_eq!((word.number, &word.words, word.hits, word.each), (number, &line(byte), hits, each));
+        }
+    }
 }
 
 #[test]
@@ -221,6 +267,7 @@ fn topics_still_reserve_an_inbox_slot() {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            each: false,
             passed: None,
         })
         .collect();

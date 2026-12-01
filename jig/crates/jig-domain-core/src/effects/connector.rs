@@ -277,6 +277,7 @@ impl Core {
         task: u64,
         subscription: u64,
         class: tasks::NewsClass,
+        each: bool,
         words: Box<[u8]>,
         at: Wall,
     ) -> Option<topics::Up> {
@@ -295,6 +296,7 @@ impl Core {
                         at,
                         hits: 1,
                         eligible: false,
+                        each,
                         passed: None,
                     },
                 })

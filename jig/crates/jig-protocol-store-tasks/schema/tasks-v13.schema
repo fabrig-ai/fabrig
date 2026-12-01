@@ -235,7 +235,7 @@ record ResultMessage { kind: ResultKind }
 record MetMessage { dependency: u64 removed: bool }
 enum MessageKind { escalation: EscalationMessage, proposal: ProposalMessage, person_stalled: StalledMessage, proposal_decision: DecisionMessage, words, effect_not_made: EffectMessage, amendment: AmendmentMessage, question, answer: AnswerMessage, notice: NoticeMessage, timer: TimerMessage, news: NewsMessage, result: ResultMessage, met: MetMessage, finish_requested: AmendmentMessage, settings_decision: SettingsDecisionMessage, question_ended: AnswerMessage, question_answered: AnswerMessage, question_owed, nothing_awaited, passed_question: AnswerMessage, passed_answer: AnswerMessage, deferral_met: AnswerMessage, question_reminder: AnswerMessage }
 record Passed { task: u64 requester: bool }
-record Word { number: u64 from: Party kind: MessageKind words: bytes 524288 at: u64 hits: u32 eligible: bool droppable passed: option Passed = none }
+record Word { number: u64 from: Party kind: MessageKind words: bytes 524288 at: u64 hits: u32 eligible: bool droppable passed: option Passed = none droppable each: bool = false }
 enum InvalidResult { form, verdict, words, change, followups }
 record FailedEnd { class: Class invalid_result: option InvalidResult }
 enum SuspendWhy { stopped, restarted }

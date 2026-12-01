@@ -46,6 +46,7 @@ pub(crate) fn word(kind: jig_domain_tasks::MessageKind) -> jig_domain_tasks::Wor
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }
 }

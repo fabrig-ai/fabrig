@@ -706,6 +706,7 @@ fn a_procedure_is_offered_the_words_that_arrive_before_its_timer() {
                     at: env.wall,
                     hits: 1,
                     eligible: true,
+                    each: false,
                     passed: None,
                 },
             },

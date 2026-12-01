@@ -756,6 +756,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
             tasks::Word {
@@ -766,6 +767,7 @@ mod tests {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
         ];
@@ -791,6 +793,7 @@ mod tests {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            each: false,
             passed: None,
         };
         let started = messages(1, &[met]);

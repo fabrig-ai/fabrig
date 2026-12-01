@@ -233,6 +233,7 @@ fn interests_and_notice() {
         at: env.wall,
         hits: 1,
         eligible: false,
+        each: false,
         passed: None,
     };
     drop(same_operation(

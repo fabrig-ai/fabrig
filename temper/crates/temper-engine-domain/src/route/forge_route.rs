@@ -44,7 +44,7 @@ use change_plan::{ChangeHead, change_batch_spend, change_dependencies, change_ta
 pub(super) use change_plan::{HandedSource, OpenedSource, prepared_parameter_conflict, task_refusal};
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
 use temper_engine_domain_translate::{
-    Holdings, change_delegate, change_llm, change_plan, forge_people, in_subtree, workspaces,
+    Holdings, change_delegate, change_llm, change_plan, forge_people, in_subtree, resource_hold_words, workspaces,
 };
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
@@ -856,7 +856,9 @@ fn goal_topics(domain: &mut Domain, env: &Env<Limits>, feed: &jig_domain_core::P
     }
 }
 
-pub(super) use temper_engine_domain_translate::copy_news::closed as copy_closed;
+pub(super) fn copy_closed(row: &tasks::TaskRecord) -> bool {
+    forge::copy_closed(&row.phase, row.grace.is_some())
+}
 
 pub(crate) fn subscribe_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64) {
     subscribe_work_topic(domain, env, holder, forge::Topic::Copy { holder });
@@ -1675,7 +1677,7 @@ fn making_account(
     if hold.task != task {
         return false;
     }
-    if words.starts_with(&holds::make_words(domain, &name, b"")) {
+    if words.starts_with(&resource_hold_words::make_words(&domain.forge, &name, b"")) {
         return true;
     }
     // A write's terminal account can supersede MakeFailed's read account.
@@ -3664,6 +3666,18 @@ pub(crate) fn outputs(
     outputs_judging(domain, env, decision, out, None);
 }
 
+pub(super) fn marked(domain: &mut Domain, tasks: &[u64]) {
+    const {
+        assert!(forge::MARKED <= crate::limits::VIEWS.subjects_per_change, "forge marks fit the views subject budget");
+    }
+    assert!(tasks.len() <= skein_lib::usize_of(forge::MARKED), "bounded panel marks");
+    let mut subjects = List::with_capacity(forge::MARKED);
+    for task in tasks {
+        subjects.push(Token::new(*task)).expect("bounded panel marks");
+    }
+    super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
+}
+
 struct ClaimJudgement {
     task: u64,
     taken: bool,
@@ -3968,20 +3982,8 @@ fn outputs_judging(
             forge::Request::Waits { task, waits } => {
                 super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
             }
-            forge::Request::Marked { tasks } => {
-                const {
-                    assert!(
-                        forge::MARKED <= crate::limits::VIEWS.subjects_per_change,
-                        "forge marks fit the views subject budget"
-                    );
-                }
-                assert!(tasks.len() <= skein_lib::usize_of(forge::MARKED), "bounded panel marks");
-                let mut subjects = List::with_capacity(forge::MARKED);
-                for task in tasks {
-                    subjects.push(Token::new(task)).expect("bounded panel marks");
-                }
-                super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
-            }
+            forge::Request::Marked { tasks } => marked(domain, &tasks),
+            forge::Request::CopyJudgementErased { chat } => super::copy_marks::work_changed(domain, chat),
             forge::Request::Settled { unfinished } => crate::settling::finished(domain, unfinished),
             forge::Request::UnreadableAreas { project, commit } => {
                 super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
@@ -4003,6 +4005,7 @@ fn outputs_judging(
                 );
             }
             forge::Request::Save { mut record, release, read_afresh } => {
+                super::copy_marks::forge_saved(domain, &record);
                 if let forge::Stored::Entry { entry, .. } = &record {
                     entry_numbers::keep(domain, env, entry.number);
                 }
@@ -4050,6 +4053,7 @@ fn outputs_judging(
                 }
             }
             forge::Request::Erase { key } => {
+                super::copy_marks::forge_erased(domain, &key);
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
                 }
@@ -4217,13 +4221,14 @@ fn outputs_judging(
                         subscription,
                         topic: subscription,
                         class,
+                        each: false,
                         words: news_words(&news, env.limits.tasks.message_bytes),
                     }),
                 );
             }
             forge::Request::Taken { task, resource, by } => {
                 if admission_refused(domain, task, &mut claim) {
-                    let words = holds::taken_words(domain, &resource, by);
+                    let words = resource_hold_words::taken_words(&domain.forge, &resource, by);
                     holds::hold_as(domain, task, tasks::Hold::HoldsWaited, &words);
                 }
             }
@@ -4239,7 +4244,13 @@ fn outputs_judging(
             }
             forge::Request::ResourceRefused { task, operation, resource, cause } => {
                 if admission_refused(domain, task, &mut claim) {
-                    let words = holds::refused_words(domain, Some(task), operation, resource.as_ref(), cause);
+                    let words = resource_hold_words::refused_words(
+                        &domain.forge,
+                        Some(task),
+                        operation,
+                        resource.as_ref(),
+                        cause,
+                    );
                     match cause {
                         forge::RefusalCause::Limit { member, .. } => {
                             let set = limit_holds::set(member, operation, resource.as_ref());
@@ -4254,8 +4265,8 @@ fn outputs_judging(
                 }
             }
             forge::Request::HeadRefused { task, resource, configured, needed } => {
-                let words = holds::refused_words(
-                    domain,
+                let words = resource_hold_words::refused_words(
+                    &domain.forge,
                     task,
                     b"record branch head",
                     Some(&resource),
@@ -4276,11 +4287,11 @@ fn outputs_judging(
                 }
             }
             forge::Request::MakeFailed { task, resource, reason } => {
-                let words = holds::make_words(domain, &resource, &reason);
+                let words = resource_hold_words::make_words(&domain.forge, &resource, &reason);
                 holds::hold_as(domain, task, tasks::Hold::EffectFailed, &words);
             }
             forge::Request::LostReadFailed { task, attempt, resource, reason } => {
-                let words = holds::lost_words(domain, task, attempt, &resource, &reason);
+                let words = resource_hold_words::lost_words(&domain.forge, task, attempt, &resource, &reason);
                 holds::hold_as(domain, task, tasks::Hold::ResourceUnavailable, &words);
             }
             forge::Request::Outcome { entry, task, outcome, account } => {

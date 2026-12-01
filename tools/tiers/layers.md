@@ -165,6 +165,23 @@ A campaign runs a tree's fuzzy sweeps with fresh seeds after landing, in rounds 
 - **Its budgets** are the tree's fuzzy ceilings for each layer, reported by its runs as warnings, never red (`tools/tiers/budgets.md`, 4.2). It has no table of its own.
 - **Not in the after-landing tier's list:** campaigns run once a day, on a builder apart from the gate (the user, 11-26), and by hand until a runner runs them (`tools/tiers/campaign.md`, 8).
 
+### 9.4 What the gate ran, after landing
+
+The gate runs the focused suite alone, and the focused profile leaves four worlds out (the user, 2026-12-01). What it ran
+and runs no more runs after landing instead, as pairs run by `tools/tiers/run` as every pair is (`tools/tiers/design.md`,
+1 and 6), each in the after-landing tier's list outside this repository.
+
+- **`fuzzy-TREE`**, one for each tree: the fuzzy suite as the gate ran it. Its `default-filter` is the tree's clause of
+  `[profile.fuzzy]`'s and'ed with `binary_id(=ID) | …` for the binaries the gate's fuzzy runs took, those of the layers
+  one-process runs (section 9.1), so it takes no real-loop or end-to-end binary a real pair runs. A change to the clause
+  changes its copy here too. It keeps the fuzzy profile's `global-timeout` and slow periods.
+- **`worlds-TREE`**, `worlds-temper` and `worlds-jig`: the worlds `[profile.default]`'s filter leaves out, temper's
+  engine-domain, one-process and client worlds and jig's core world, their tests the focused profile took there, all
+  but `fuzzy::`. It takes `[profile.default]`'s settings.
+- **Their packages** in `tools/tiers/packages.toml` are those of the binaries they name, and their `[binaries]` lists
+  hold what the tree's `[test-binaries]` list holds, as a real pair's do (section 9.2). They have no budget table of their
+  own.
+
 ## 10. Later
 
 - **Splitting binaries** that span two layers that replay, where the table's comments name them. Each takes the higher layer meanwhile, and the gate runs both (section 6.1).

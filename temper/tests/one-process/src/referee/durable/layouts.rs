@@ -106,7 +106,7 @@ impl Layouts {
         self.prepared = Rc::default();
     }
 
-    pub(super) fn serving(&mut self, key: &[u8], bytes: Box<[u8]>) -> Result<Box<[u8]>, String> {
+    pub(super) fn serving(&self, key: &[u8], bytes: Box<[u8]>) -> Result<Box<[u8]>, String> {
         self.prepared.borrow_mut().serving(key, bytes, |key| self.rows.get(key).map(AsRef::as_ref))
     }
 
@@ -403,7 +403,7 @@ pub(super) mod tests {
 
     #[test]
     fn stored_layout_heads_reach_the_durable_observer_as_family_versions() {
-        let (mut layouts, key, bytes) = registered_attempt();
+        let (layouts, key, bytes) = registered_attempt();
         let bytes = layouts.serving(&key, bytes).expect("read registered value");
         let row = attempt();
         assert_eq!(codec::decode(&row.key(), &bytes, &fixtures::codec(), fixtures::store_names()), Some(row));
@@ -428,9 +428,9 @@ pub(super) mod tests {
 
     #[test]
     fn a_registry_edit_detaches_preparation_from_the_unchanged_observation() {
-        let (mut committed, key, bytes) = registered_attempt();
+        let (committed, key, bytes) = registered_attempt();
         // Learn the decoder through a tentative view, just as pending commits do.
-        let mut pending = committed.clone();
+        let pending = committed.clone();
         let current = pending.serving(&key, bytes.clone()).expect("pending registered value");
         assert_same_decoder(&pending, &committed, &key);
         assert_eq!(committed.serving(&key, bytes.clone()).expect("committed registered value"), current);
@@ -496,8 +496,8 @@ pub(super) mod tests {
         Op::Put { key, value: layout.encode(&wire::CEILINGS).expect("layout with held texts") }
     }
 
-    fn compare_with_fresh(layouts: &mut Layouts, key: &[u8], bytes: &[u8], step: &str) -> Result<Box<[u8]>, String> {
-        let mut fresh = Layouts { rows: layouts.rows.clone(), ..Layouts::default() };
+    fn compare_with_fresh(layouts: &Layouts, key: &[u8], bytes: &[u8], step: &str) -> Result<Box<[u8]>, String> {
+        let fresh = Layouts { rows: layouts.rows.clone(), ..Layouts::default() };
         let served = layouts.serving(key, bytes.into());
         assert_eq!(served, fresh.serving(key, bytes.into()), "{step}");
         served
@@ -514,12 +514,12 @@ pub(super) mod tests {
         let mut puts = registry_ops(&registered);
         puts.push(Op::Put { key: text_key(held), value: encoded_text(other) });
         puts.push(with_held_texts(&registered, &key, [primary, held]));
-        let read = |layouts: &mut Layouts, step: &str| compare_with_fresh(layouts, &key, &bytes, step);
+        let read = |layouts: &Layouts, step: &str| compare_with_fresh(layouts, &key, &bytes, step);
         layouts.observe(&puts);
-        let current = read(&mut layouts, "put").expect("read registered value with held texts");
+        let current = read(&layouts, "put").expect("read registered value with held texts");
         let before = layouts.clone();
         layouts.observe(&registry_ops(&layouts));
-        assert_eq!(read(&mut layouts, "unchanged put").expect("unchanged registered value"), current);
+        assert_eq!(read(&layouts, "unchanged put").expect("unchanged registered value"), current);
         assert_same_decoder(&before, &layouts, &key);
 
         for (input, name) in
@@ -540,7 +540,7 @@ pub(super) mod tests {
                     let erase = matches!(edit, Op::Erase { .. });
                     let step = format!("{} {name}", if erase { "erase" } else { "change" });
                     layouts.observe(std::slice::from_ref(edit));
-                    let edited = read(&mut layouts, &step);
+                    let edited = read(&layouts, &step);
                     if erase && input == layout {
                         assert_eq!(edited.expect("missing layout leaves the bytes alone"), bytes);
                     } else {
@@ -549,7 +549,7 @@ pub(super) mod tests {
                     assert!(cached_decoder(&layouts, &layout).is_none());
                 }
                 layouts.observe(&[Op::Put { key: input.clone(), value: value.clone() }]);
-                let served = read(&mut layouts, &format!("restore {name}")).expect("restored input");
+                let served = read(&layouts, &format!("restore {name}")).expect("restored input");
                 let row = attempt();
                 assert_eq!(codec::decode(&row.key(), &served, &fixtures::codec(), fixtures::store_names()), Some(row));
                 assert!(!Rc::ptr_eq(&before, &prepared_decoder(&layouts, &layout)));
@@ -563,7 +563,7 @@ pub(super) mod tests {
         let schema = layouts.text(primary).expect("primary text");
         let held_schema = layouts.text(held).expect("held text");
         layouts.observe(&[with_held_texts(&layouts, &key, [held, primary])]);
-        assert_eq!(read(&mut layouts, "held reorder").expect("reordered held texts"), current);
+        assert_eq!(read(&layouts, "held reorder").expect("reordered held texts"), current);
         let reordered = prepared_decoder(&layouts, &layout);
         assert!(!Rc::ptr_eq(&before, &reordered));
         assert!(Rc::ptr_eq(&schema, &layouts.text(primary).expect("unchanged primary text")));
@@ -573,7 +573,7 @@ pub(super) mod tests {
         assert_eq!(read(&mut pending, "pending reorder").expect("pending registry"), current);
         assert!(!Rc::ptr_eq(&reordered, &prepared_decoder(&pending, &layout)));
         drop(pending);
-        assert_eq!(read(&mut layouts, "rollback").expect("committed registry"), current);
+        assert_eq!(read(&layouts, "rollback").expect("committed registry"), current);
         assert!(Rc::ptr_eq(&reordered, &prepared_decoder(&layouts, &layout)));
         assert!(Rc::ptr_eq(&schema, &layouts.text(primary).expect("committed text")));
 

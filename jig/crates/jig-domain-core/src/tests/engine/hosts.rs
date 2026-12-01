@@ -1081,6 +1081,7 @@ fn word(number: u64) -> tasks::Word {
         at: Wall::EPOCH,
         hits: 1,
         eligible: true,
+        each: false,
         passed: None,
     }
 }

@@ -45,7 +45,7 @@ pub fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
         out.put(b"offer ");
         out.number(u64::from(work.offer));
         out.put(b" (");
-        line(&work.way, out);
+        out.single_line_words(&work.way);
         out.put(b") started: task ");
         out.number(work.task);
         out.put(b", ");
@@ -66,14 +66,14 @@ pub fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
         out.put(b" hold ");
         out.number(ask.revision);
         out.put(b": ");
-        line(&ask.words, out);
+        out.single_line_words(&ask.words);
         out.put(b"\n");
     }
     if !copy.conflicts.is_empty() {
         let mut separator = b"conflicts: ".as_slice();
         for path in &copy.conflicts {
             out.put(separator);
-            line(&bytes::utf8_replaced(path), out);
+            out.single_line_words(&bytes::utf8_replaced(path));
             separator = b", ";
         }
         out.put(b"\n");
@@ -95,7 +95,7 @@ fn work_text(work: &w::CopyStarted, out: &mut Text) {
     }
     for red in &work.reds {
         out.put(b"  red: ");
-        line(&bytes::utf8_replaced(&red.key), out);
+        out.single_line_words(&bytes::utf8_replaced(&red.key));
         out.put(b"\n");
     }
     for question in &work.questions {
@@ -105,9 +105,9 @@ fn work_text(work: &w::CopyStarted, out: &mut Text) {
         out.number(question.task);
         if let Some(suggestion) = &question.suggestion {
             out.put(b": suggested: ");
-            line(&bytes::utf8_replaced(&suggestion.took), out);
+            out.single_line_words(&bytes::utf8_replaced(&suggestion.took));
             out.put(b" (");
-            line(&bytes::utf8_replaced(&suggestion.why), out);
+            out.single_line_words(&bytes::utf8_replaced(&suggestion.why));
             out.put(b")");
         }
         out.put(b"\n");
@@ -239,7 +239,7 @@ pub fn documents_text(documents: Option<&w::DocumentsSummary>, out: &mut Text) {
         out.put(b"none\n");
         return;
     };
-    line(&documents.reference, out);
+    out.single_line_words(&documents.reference);
     out.put(b" at ");
     if let Some(head) = &documents.head {
         out.put(&commit(head));
@@ -404,14 +404,14 @@ fn save_outcome(outcome: &w::CopySaveOutcome) -> &'static [u8] {
 
 fn exit_text(exit: &w::ChatExit, out: &mut Text) {
     out.put(b"exit: ");
-    line(&exit.name, out);
+    out.single_line_words(&exit.name);
     out.put(b" (");
     out.put(kind(&exit.kind));
     out.put(b"), ");
-    line(&exit.headline, out);
+    out.single_line_words(&exit.headline);
     if let Some(words) = &exit.line {
         out.put(b"\n  ");
-        line(words, out);
+        out.single_line_words(words);
     }
     let mut separator = b"\n  takes: ".as_slice();
     for input in &exit.takes {
@@ -443,16 +443,16 @@ fn offer_text(offer: &w::StandingOffer, out: &mut Text) {
     out.number(u64::from(offer.number));
     if let Some(way) = &offer.way {
         out.put(b" for ");
-        line(way, out);
+        out.single_line_words(way);
     }
     out.put(b": ");
     short(&offer.commit, out);
     out.put(b" \"");
-    line(&offer.title, out);
+    out.single_line_words(&offer.title);
     out.put(b"\", ");
     out.number(u64::from(offer.saves_after));
     out.put(if offer.saves_after == 1 { b" save after it, " } else { b" saves after it, " });
-    line(offer.prompt.as_deref().unwrap_or(b"landing requirements unavailable"), out);
+    out.single_line_words(offer.prompt.as_deref().unwrap_or(b"landing requirements unavailable"));
     out.put(b"; documents: ");
     if let Some(digest) = &offer.documents {
         out.put(&commit(digest));
@@ -462,14 +462,14 @@ fn offer_text(offer: &w::StandingOffer, out: &mut Text) {
     out.put(b"\n");
     for goal in &offer.goals {
         out.put(b"  goal ");
-        line(&goal.name, out);
+        out.single_line_words(&goal.name);
         out.put(b": ");
-        line(&goal.title, out);
+        out.single_line_words(&goal.title);
         if !goal.after.is_empty() {
             let mut separator = b", after ".as_slice();
             for wait in &goal.after {
                 out.put(separator);
-                line(wait, out);
+                out.single_line_words(wait);
                 separator = b" and ";
             }
         }
@@ -477,18 +477,6 @@ fn offer_text(offer: &w::StandingOffer, out: &mut Text) {
         out.amount(goal.budget);
         out.put(b"\n");
     }
-}
-
-fn line(words: &[u8], out: &mut Text) {
-    let mut from = 0;
-    for (at, byte) in words.iter().enumerate() {
-        if byte.is_ascii_control() {
-            out.words(words.get(from..at).expect("position in words"));
-            out.words(b" ");
-            from = at.checked_add(1).expect("one control byte");
-        }
-    }
-    out.words(words.get(from..).expect("position in words"));
 }
 
 fn short(commit: &[u8; 32], out: &mut Text) {

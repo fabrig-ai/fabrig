@@ -47,8 +47,8 @@ pub enum Up {
     NumberCall { request: Token, reply: ReplyTo, key: CallKey },
     /// Reserve the call after connector preflight, before queuing the installation.
     ReserveCall { request: Token, reply: ReplyTo, key: CallKey, subscription: u64, topic: u64 },
-    /// Unasked: classified news for a subscription.
-    News { task: u64, subscription: u64, topic: u64, class: NewsClass, words: Box<[u8]> },
+    /// Unasked: classified news for a subscription. `each` asks for a separate entry if the inbox has room.
+    News { task: u64, subscription: u64, topic: u64, class: NewsClass, each: bool, words: Box<[u8]> },
     /// Install a task's interest in a topic.
     Subscribe { reply: ReplyTo, task: u64, subscription: Subscription },
     /// Remove a task's interest in a topic.

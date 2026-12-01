@@ -12,7 +12,7 @@ use crate::{
 };
 use history::{RestartDelegation, history};
 use jig_domain_core::{CoreRecord, Record};
-pub use runner::{drawn_power_loss, power_loss, settled, settled_image, unsettled};
+pub use runner::{calibrate_power_loss, drawn_power_loss, power_loss, settled, settled_image, unsettled};
 use scenario::{continued, forge_peer, mutations, provider};
 use skein_io::kernel::{Complete, Fd, Submit};
 use skein_lib::{Time, Wall};

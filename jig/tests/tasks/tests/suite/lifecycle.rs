@@ -687,6 +687,7 @@ fn corrected_finish_cancels_delegates_and_closes_deepest_first() {
                 at: w.env.wall,
                 hits: 1,
                 eligible: true,
+                each: false,
                 passed: None,
             },
         },
