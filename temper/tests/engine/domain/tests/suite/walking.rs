@@ -656,6 +656,14 @@ fn a_replay_differing_in_its_root_store_or_counters_fails_its_compare() {
         assert!(message.contains(&format!("replay: {replay:?}")), "replay state's text: {message}");
     }
 
+    // A shorter replay may match every byte it emits but must still fail.
+    for (first, replay) in [(10, 1), (1, 10)] {
+        assert_eq!(
+            check_text(&first, &replay, &"prefix"),
+            Err(format!("complete state at prefix\nfirst: {first}\nreplay: {replay}"))
+        );
+    }
+
     let hidden = [
         (Hidden::Secret(Secret::new(Box::new([1, 2]))), Hidden::Secret(Secret::new(Box::new([1, 3])))),
         (buffer(&[1, 2]), buffer(&[1, 3])),
