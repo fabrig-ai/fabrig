@@ -255,6 +255,20 @@ and for the tools that replace the team's watchers.
   The first two by bound, earliest first, then by task number; the third
   by task number. Waits of one task with the same place keep the task's
   own order (`../../../domain/engine/waits.md`, 4).
+- **A report beside a live delegate** stands for what that delegate
+  stands behind (`../../../domain/engine/waits.md`, 4), so it is listed
+  before the delegate's waits that it explains: a procedure's reported
+  wait, while its task has a live delegate, takes the earlier of its own
+  place and the earliest place among the waits of the live tasks below
+  its task, those the read lists before its filters, and is then ordered
+  by task number as every wait is. A delegate is numbered after its
+  parent, so the report comes before the wait whose place it took: a
+  change's `sign-off` wait on its owners' ask, bounded by the sign-off
+  figure, before the ask's own `party` wait, bounded by the person
+  task's stall (temper's `domain/forge/waits.md`, 2). Only its place
+  moves: the row is the wait whole, its bound its own, and a filter
+  selects from this order without changing it. A report with no live
+  delegate beside it, and every other wait, keeps its own place.
 - **A row** is the task's chip and the wait whole, the record a task's
   document carries (`documents.md`, 1, *Its waits*). A page is its
   rows, its *now* and a cursor for the next, or none after the last.

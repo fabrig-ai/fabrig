@@ -87,7 +87,17 @@
     appended after the record's last field: none for a change with no
     source, or `PanelSource`: the source `branch` (bytes, bounded as
     `Adopt`'s), the `at` named (an option of a commit, 32 bytes) and the
-    `kept` head (an option of a commit, none before taking selects it).
+    `kept` head (an option of a commit, none before taking selects it);
+  - its sign-offs, `signed`, appended after `source`, `= []`: at most
+    8, each a `ChangesSigned` (9), its `name` none. Once the change's
+    merge was admitted, the sign-offs kept with it, in their order
+    (`../../domain/forge/change/gates.md`, 2, *Sign-offs kept at
+    landing*); before that, the owners' sign-off of `.temper/` given in
+    temper at its current head, where one stands
+    (`../../domain/forge/temper-dir.md`, 5.3, `owner_signed`), and none
+    else. Before admission a rule's approval on the forge shows as its
+    counted line in `approvals` instead, and an owner's on the forge
+    for `.temper/` among the sign-offs once the merge keeps it.
 ## 6. A person’s state
 - **A person's Away switch, the subject `away`:** of the party's own scope,
   with no fields, its window unused; on the wire `Watching`'s `away`, one

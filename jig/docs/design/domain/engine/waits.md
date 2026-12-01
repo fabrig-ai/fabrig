@@ -345,7 +345,8 @@ A closed set, so that every view, test and tool reads the same names.
   question its change asked of its requester from the change task's own
   wait (temper's `domain/forge/waits.md`, 4).
 - **A project's waits,** every live task's own, a page, nearest bound
-  first (`../../client/domain/contract/reads.md`, 1.2), and a need's
+  first, a report beside a live delegate before the delegate's waits it
+  explains (`../../client/domain/contract/reads.md`, 1.2), and a need's
   bound on its inbox entry (`../../client/domain/contract/documents.md`,
   1, *an inbox*).
 - **The worlds' record check** at each driver's quiet point, and its

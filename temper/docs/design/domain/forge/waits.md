@@ -81,7 +81,11 @@ its own, a goal branch's making and a release's cleanup.
   the change is kept for, its line names that `dependency` wait first,
   the same blocker (jig's `waits.md`, 4). The ask's own `party` wait, at
   the project's owners, names the same blocker as the change's
-  `sign-off` wait.
+  `sign-off` wait, and a project's waits list the change's first, as
+  they list a report beside a live delegate before that delegate's
+  waits (jig's `client/domain/contract/reads.md`, 1.2, *A report beside
+  a live delegate*), though the ask's bound, the person task's stall, is
+  the nearer.
 - **When:** after each step the top takes for the task, and after each
   event that moves one of its waits without a step: it joins or leaves
   the outbox's line, an entry holding its room settles or that entry's
@@ -197,7 +201,7 @@ The first row that holds, in this order:
 |---|---|---|---|---|
 | is held | none | | | |
 | holds an answer for its producer, repair or resolution whose record names its blocker (`change/notices.md`, 2) | `step` | its step; the held answer, then its blocker: the dependency, a task, or its message room; a record each held answer, oldest first, at most four | the blocker's *since* on the record | none: behind that dependency; for message room, the step figure from the later of that *since*, the stall's origin and the engine's start, *hold*: its next step, due at once (`change/questions.md`, 1, *Held for message room*), is a wake, not a bound |
-| waits on its ask for its owners' sign-off (`temper-dir.md`, 5.1), under the queue or before it joins a turn | `sign-off` | its step; the ask, a task | the ask's opening, `owner_ask`'s | the sign-off figure, *overdue* |
+| waits on its ask for its owners' sign-off (`temper-dir.md`, 5.1), under the queue or before it joins a turn | `sign-off` | its step; the owners' sign-off (code 18), then the ask, a task | the ask's opening, `owner_ask`'s | the sign-off figure, *overdue* |
 | has a live agent, its agent's question open, or its gate's task live | none | | | |
 | has its forge in an outage, at one of these rows below: the fresh reads, `room` past its holders' ends, or any other step whose bound is its own clock or the step figure | `step` (2, *Behind an outage*) | its step; the forge | the later of the outage's start and that row's *since* | none: behind an outage |
 | waits on its repositories' fresh reads after a start (`catching-up.md`, 4: `step_verified`, `change_facts`, `goal_branch::base_wait`, a read session exempt until they are in) | `step` (2, *Waiting on the fresh reads*) | its step; the forge's fresh reads | the start | the step figure, moved by its forge's outages; *hold* |
@@ -248,7 +252,11 @@ The first row that holds, in this order:
   A member waiting on its owners' ask reports the ask's
   `sign-off` wait, not its step's (2026-12-01,
   `../../draft/owner-sign-off.md`, 4.5). Its *since* is stored, the
-  ask's opening on the change's row, so a restart keeps it (10).
+  ask's opening on the change's row, so a restart keeps it (10). Its
+  object names what it waits for in words, the owners' sign-off by code
+  18 as the wait without an ask does, then the ask by its task, so a
+  line reads `sign-off at queued: the owners' sign-off of project P's
+  .temper/, task T` (2026-12-01).
 - **The owners' sign-off without an open ask** (2026-12-01) is no rule (`temper-dir.md`, 5),
   so its record names it by code 18 where a rule's names the rule, then
   the owner role, the one role that can sign it; short of both, the
