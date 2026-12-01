@@ -3,7 +3,7 @@
 
 use jig_domain_core::{AtBound, Bound, Core, Timer, Wait as Record, WaitKind, WaitObject};
 use jig_domain_people::EntryKind;
-use jig_domain_tasks::{Escalation, EscalationHolder, Party, Phase, QuestionDeferral, TaskRecord};
+use jig_domain_tasks::{Deferral, Escalation, EscalationHolder, Party, Phase, TaskRecord};
 use skein_lib::Wall;
 use skein_world::inspect::{Inspection, Moment, Wait, Wake};
 
@@ -55,7 +55,7 @@ fn check_deferral(core: &Core, row: &TaskRecord, wait: &Record, moment: Moment) 
 }
 
 // Use the holding, not the wait projection or the offer's context.
-fn held_deferral<'a>(core: &'a Core, row: &'a TaskRecord, number: u64) -> Option<&'a QuestionDeferral> {
+fn held_deferral<'a>(core: &'a Core, row: &'a TaskRecord, number: u64) -> Option<&'a Deferral> {
     let credit = row.questions.iter().find(|credit| credit.number == number)?;
     let holding = if let Some(offer) = &credit.offer {
         let EscalationHolder::Task(_) = offer.holder else { return None };

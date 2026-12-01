@@ -317,8 +317,9 @@ record QuestionRelay = d::QuestionRelay
 record DeferTask
 record DeferAt
 enum DeferUntil = d::DeferUntil { at { at via s::wall } }
-record QuestionDeferral = d::QuestionDeferral { since via s::wall }
-record QuestionHolding = d::QuestionHolding
+record Deferral = d::Deferral { since via s::wall }
+record Heard = d::Heard { at via s::wall }
+record HoldingState by hand
 record QuestionOffer = d::QuestionOffer { since via s::wall }
 record QuestionCredit = d::QuestionCredit
 record NoticeCredit = d::NoticeCredit

@@ -107,8 +107,8 @@ pub struct QuestionOffer {
     pub holder: crate::EscalationHolder,
     pub since: Wall,
     pub relay: Option<QuestionRelay>,
-    pub holding: Option<crate::QuestionHolding>,
-    pub context: Option<crate::QuestionDeferral>,
+    pub holding: Option<crate::HoldingState>,
+    pub context: Option<crate::Deferral>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -117,7 +117,7 @@ pub struct QuestionRelay {
     pub words: Box<[u8]>,
 }
 
-/// A question holding's projected, core-numbered delivery (jig/docs/design/domain/tasks/deferrals.md, 5).
+/// A holding's projected, core-numbered delivery (jig/docs/design/domain/tasks/deferrals.md, 5).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum HoldingEntryKind {
     Reminder,
@@ -126,8 +126,14 @@ pub enum HoldingEntryKind {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct HoldingEntry {
-    pub question: u64,
+    pub holding: HoldingRef,
     pub kind: HoldingEntryKind,
+}
+
+/// The holding for which the entry is numbered.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HoldingRef {
+    Question { question: u64 },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

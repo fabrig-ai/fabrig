@@ -142,7 +142,7 @@ pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64) {
         }
         row.record.questions = credits.into_boxed();
         for question in ended_questions.into_boxed() {
-            crate::questions::holdings::conditions::answer_ended(domain, &env.limits, number, question);
+            crate::questions::holdings::conditions::answer_ended(domain, env, number, question);
             crate::questions::owe(domain, number, question);
         }
         crate::questions::changed(domain, number);

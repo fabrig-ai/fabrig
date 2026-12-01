@@ -46,7 +46,11 @@ fn unanswered_questions_survive_reads_and_refuse_past_the_position_bound() {
     });
     h.send(Event::Started { task: 2, attempt: 1 });
     question_cycles(&mut h);
-    let seen = Some(crate::QuestionHolding { seen: true, reminder: None, reminded: false, deferral: None });
+    let seen = Some(crate::HoldingState {
+        heard: Some(crate::Heard { attempt: 1, at: Wall::EPOCH }),
+        mark: Some(Wall::EPOCH),
+        ..crate::HoldingState::EMPTY
+    });
     let expected = [
         crate::QuestionLine { message: 3, line: 5, answer: None, resolution: None, holding: seen.clone() },
         crate::QuestionLine { message: 1, line: 3, answer: None, resolution: None, holding: seen },

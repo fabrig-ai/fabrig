@@ -231,7 +231,9 @@ fn inbox(
     let mut items = List::with_capacity(limits.task_interests_inbox);
     let mut answers = List::with_capacity(limits.task_interests_unrecorded_answers);
     for credit in credits {
-        items.push(wire::InboxItem::Credit(mapped::question_credit_to_record(credit))).expect("counted inbox slots");
+        items
+            .push(wire::InboxItem::Credit(Box::new(mapped::question_credit_to_record(credit))))
+            .expect("counted inbox slots");
     }
     for word in source {
         items.push(wire::InboxItem::Word(mapped::word_to_record(word, context)?)).expect("counted inbox slots");
@@ -311,7 +313,7 @@ fn read_inbox(
                 unrecorded.push(mapped::word_to_domain(word, context)?).expect("counted inbox slots");
             }
             wire::InboxItem::Credit(credit) => {
-                credits.push(mapped::question_credit_to_domain(credit)).expect("same number of items");
+                credits.push(mapped::question_credit_to_domain(*credit)).expect("same number of items");
             }
         }
     }

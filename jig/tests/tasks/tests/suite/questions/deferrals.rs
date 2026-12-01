@@ -99,7 +99,7 @@ fn coordinator_with_wake(limits: &Limits, wake: WakePolicy) -> World {
     world
 }
 
-fn first_holding(world: &World) -> Option<&QuestionHolding> {
+fn first_holding(world: &World) -> Option<&HoldingState> {
     world
         .record(REQUESTER)
         .question_lines
@@ -146,11 +146,12 @@ fn a_deferral_keeps_each_until_and_replaces_its_condition_at_full_room() {
         assert_eq!(defer_first(&mut world, until, number), Reply::Done);
         assert_eq!(
             first_holding(&world),
-            Some(&QuestionHolding {
-                seen: false,
+            Some(&HoldingState {
+                heard: None,
+                mark: None,
                 reminded: false,
                 reminder: None,
-                deferral: Some(QuestionDeferral {
+                deferral: Some(Deferral {
                     until,
                     words: WHY.into(),
                     since: world.env.wall,
@@ -369,7 +370,7 @@ fn a_passed_deferral_leaves_context_and_either_answer_disarms_the_new_condition(
         assert_eq!(first_holding(&world), None);
         let offer = world.record(ASKER).questions[0].offer.as_ref().unwrap();
         assert_eq!(offer.holding, None);
-        assert_eq!(offer.context, Some(QuestionDeferral { condition: None, met: None, ..old }));
+        assert_eq!(offer.context, Some(Deferral { condition: None, met: None, ..old }));
         assert_eq!(
             refused(
                 defer_first(&mut world, DeferUntil::At { at: AT }, Some(LATER_CONDITION)),

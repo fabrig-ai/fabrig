@@ -254,7 +254,7 @@ fn settled(asked: u64, line: &crate::QuestionLine) -> Option<QuestionTicket> {
 
 fn offered_word(asker: u64, question: u64, offer: &QuestionOffer) -> Option<Word> {
     if let Some(holding) = &offer.holding
-        && holding.seen
+        && holding.heard.is_some()
     {
         return None;
     }
@@ -624,7 +624,7 @@ pub(crate) fn cancel(
     };
     crate::deferrals::leave(domain, &env.limits, task, &credit);
     forget_credit(domain, env, task, question);
-    holdings::conditions::answer_ended(domain, &env.limits, task, question);
+    holdings::conditions::answer_ended(domain, env, task, question);
     match credit.asked {
         Party::Task(asked) => {
             forget_received(domain, env, asked, question);

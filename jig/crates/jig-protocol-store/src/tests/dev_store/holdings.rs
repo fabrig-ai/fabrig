@@ -10,32 +10,47 @@ const SINCE: Wall = Wall::from_nanos(20);
 const HOLDING: &str = " droppable holding: option QuestionHolding = none";
 const CONTEXT: &str = " droppable context: option QuestionDeferral = none";
 const DEFERRAL: &str = " droppable deferral: option DeferralRefusal = none";
+const RECEIPT: &str = " droppable heard: option Heard = none droppable mark: option u64 = none";
+const HEARD: tasks::Heard = tasks::Heard { attempt: 1, at: Wall::from_nanos(10) };
 
-// The layout at the base of this change. Undo just its additions to the two
-// schema texts; all other families and value types are identical.
-fn previous_sets() -> OwnerSets {
+// Build the texts before receipts, or before deferrals as well.
+fn previous_sets(with_deferrals: bool) -> OwnerSets {
     let families = crate::STORE_FAMILIES.map(|family| {
         let text = match family.name {
             "jig-store-tasks" => {
                 family
                     .current
                     .lines()
+                    .filter(|line| !line.starts_with("record Heard {"))
+                    .map(|line| {
+                        line.replace("HoldingState was QuestionHolding", "QuestionHolding")
+                            .replace("Deferral was QuestionDeferral", "QuestionDeferral")
+                            .replace("option HoldingState", "option QuestionHolding")
+                            .replace("option Deferral ", "option QuestionDeferral ")
+                            .replace("credit: boxed QuestionCredit", "credit: QuestionCredit")
+                            .replace(RECEIPT, "")
+                    })
                     .filter(|line| {
-                        !["record Defer", "enum Defer", "record QuestionHolding", "record QuestionDeferral"]
-                            .iter()
-                            .any(|prefix| line.starts_with(prefix))
+                        with_deferrals
+                            || !["record Defer", "enum Defer", "record QuestionHolding", "record QuestionDeferral"]
+                                .iter()
+                                .any(|prefix| line.starts_with(prefix))
                     })
                     .map(|line| {
-                        line.replace(HOLDING, "")
-                            .replace(CONTEXT, "")
-                            .replace(DEFERRAL, "")
-                            .replace(", deferral_met: AnswerMessage, question_reminder: AnswerMessage", "")
+                        if with_deferrals {
+                            line
+                        } else {
+                            line.replace(HOLDING, "")
+                                .replace(CONTEXT, "")
+                                .replace(DEFERRAL, "")
+                                .replace(", deferral_met: AnswerMessage, question_reminder: AnswerMessage", "")
+                        }
                     })
                     .collect::<Vec<_>>()
                     .join("\n")
                     + "\n"
             }
-            "jig-store-core" => {
+            "jig-store-core" if !with_deferrals => {
                 family
                     .current
                     .lines()
@@ -63,12 +78,13 @@ fn previous_sets() -> OwnerSets {
     }
 }
 
-fn holding(until: tasks::DeferUntil, condition: u64, met: Option<u64>) -> tasks::QuestionHolding {
-    tasks::QuestionHolding {
-        seen: true,
+fn holding(until: tasks::DeferUntil, condition: u64, met: Option<u64>) -> tasks::HoldingState {
+    tasks::HoldingState {
+        heard: Some(HEARD),
+        mark: Some(HEARD.at),
         reminder: Some(51),
         reminded: false,
-        deferral: Some(tasks::QuestionDeferral {
+        deferral: Some(tasks::Deferral {
             until,
             words: b"I need the result".as_slice().into(),
             since: SINCE,
@@ -129,7 +145,7 @@ fn rows(marked: bool) -> [Record; 6] {
 
 #[test]
 fn previous_question_rows_open_with_default_holding_and_defer_members() {
-    let previous = previous_sets();
+    let previous = previous_sets(false);
     let mut disk = Disk::new(&[]);
     let mut writer = store(&disk, previous);
     opened(&disk.open(&mut writer), false);
@@ -161,7 +177,7 @@ fn previous_question_rows_open_with_default_holding_and_defer_members() {
 
 #[test]
 fn going_back_drops_the_holdings_context_and_defer_call_members() {
-    let previous = previous_sets();
+    let previous = previous_sets(false);
     let mut disk = Disk::new(&[]);
     let older = opaque_sets(previous);
     let mut old = opaque_store(&disk, older);
@@ -211,4 +227,63 @@ fn going_back_drops_the_holdings_context_and_defer_call_members() {
         let expected = previous_bytes(&old, previous, &row);
         assert!(value == &expected, "older read leaves every other member unchanged for {name:?}");
     }
+}
+
+fn kept_bytes(disk: &mut Disk, store: &mut Store, key: &[u8]) -> Box<[u8]> {
+    let events = disk.request(store, Request::Get { owner: OWNER, key: Get::Application(key.into()) });
+    let [Event::Got { row: Some(Row::Application { value, .. }), .. }] = events.as_ref() else {
+        panic!("registry read: {events:?}");
+    };
+    value.clone()
+}
+
+#[test]
+fn receipts_default_on_upgrade_and_drop_on_downgrade_without_losing_seen() {
+    use jig_protocol_store_tasks::tasks_v13 as wire;
+
+    const PREVIOUS: &[u8] = b"t/0";
+    const CURRENT_ROW: &[u8] = b"t/1";
+    let previous = previous_sets(true);
+    let older = opaque_sets(previous);
+    let mut disk = Disk::new(&[]);
+    let mut old = opaque_store(&disk, older);
+    opened(&disk.open(&mut old), false);
+    let [_, row, ..] = rows(true);
+    let previous_value = previous_bytes(&old, previous, &row);
+    commit(
+        &mut disk,
+        &mut old,
+        1,
+        Box::new([fixtures::header(1), crate::Write::Put { key: PREVIOUS.into(), value: previous_value.clone() }]),
+    );
+    let mut disk = Disk::new(&disk.items());
+    let mut current = opaque_store(&disk, opaque_sets(CURRENT));
+    let upgraded = opened(&disk.open(&mut current), true);
+    let switched = disk.request(&mut current, Request::Switch { owner: OWNER });
+    let [Event::Switched { .. }] = switched.as_ref() else { panic!("switch: {switched:?}") };
+    let bytes = kept_bytes(&mut disk, &mut current, PREVIOUS);
+    let wire::Value::LiveHot(row_at_current_layout) =
+        wire::Row::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("converted tasks row").value
+    else {
+        panic!("live holder")
+    };
+    let [line] = row_at_current_layout.history.question_lines.as_slice() else { panic!("one question") };
+    let holding = line.holding.as_ref().expect("old holding");
+    assert!(holding.seen, "the seen fact still reads as stored");
+    assert_eq!(holding.heard, None);
+    assert_eq!(holding.mark, None);
+
+    let bytes = codec::encode(&row, &current.codec_limits, &current.names).expect("current row fits");
+    assert_ne!(bytes, previous_value, "the new row carries the receipt and mark");
+    let number = upgraded.checked_add(1).expect("next fixture commit");
+    commit(
+        &mut disk,
+        &mut current,
+        number,
+        Box::new([fixtures::header(number), crate::Write::Put { key: CURRENT_ROW.into(), value: bytes }]),
+    );
+    let mut disk = Disk::new(&disk.items());
+    let mut old = opaque_store(&disk, older);
+    assert_eq!(opened(&disk.open(&mut old), false), number);
+    assert_eq!(kept_bytes(&mut disk, &mut old, CURRENT_ROW), previous_value);
 }

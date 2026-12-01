@@ -49,7 +49,7 @@ pub(crate) const EMPTY: wire::Limits = wire::Limits {
     run_sources_guides_some: 0,
     model_effort_speed_some: 0,
     question_relay_words: 0,
-    question_deferral_words: 0,
+    deferral_words: 0,
     question_answer_notice_words: 0,
     task_summary_title: 0,
     task_summary_reason: 0,
@@ -217,7 +217,7 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         run_sources_guides_some: wire::CEILINGS.run_sources_guides_some,
         model_effort_speed_some: wire::CEILINGS.model_effort_speed_some,
         question_relay_words: domain.message_bytes,
-        question_deferral_words: wire::CEILINGS.question_deferral_words,
+        deferral_words: wire::CEILINGS.deferral_words,
         question_answer_notice_words: wire::CEILINGS.question_answer_notice_words,
         task_summary_title: domain::SUMMARY_TEXT,
         task_summary_reason: domain::SUMMARY_TEXT,
@@ -610,6 +610,49 @@ pub struct Context {
 impl Context {
     pub(crate) fn new(limits: &wire::Limits, moved: Option<&[u64; 64]>) -> Self {
         Self { limits: *limits, moved: moved.copied() }
+    }
+}
+
+#[must_use]
+pub fn holding_state_to_record(value: &domain::HoldingState) -> wire::HoldingState {
+    wire::HoldingState {
+        seen: value.heard.is_some(),
+        reminder: value.reminder,
+        reminded: value.reminded,
+        deferral: match &value.deferral {
+            Some(deferral) => Some(mapped::deferral_to_record(deferral)),
+            None => None,
+        },
+        heard: match &value.heard {
+            Some(heard) => Some(mapped::heard_to_record(heard)),
+            None => None,
+        },
+        mark: match value.mark {
+            Some(mark) => Some(mark.as_nanos()),
+            None => None,
+        },
+    }
+}
+
+#[must_use]
+pub fn holding_state_to_domain(record: wire::HoldingState) -> domain::HoldingState {
+    let heard = match record.heard {
+        Some(heard) => Some(mapped::heard_to_domain(heard)),
+        None if record.seen => Some(domain::Heard::LEGACY_SEEN),
+        None => None,
+    };
+    domain::HoldingState {
+        heard,
+        reminder: record.reminder,
+        reminded: record.reminded,
+        deferral: match record.deferral {
+            Some(deferral) => Some(mapped::deferral_to_domain(deferral)),
+            None => None,
+        },
+        mark: match record.mark {
+            Some(mark) => Some(skein_lib::Wall::from_nanos(mark)),
+            None => None,
+        },
     }
 }
 

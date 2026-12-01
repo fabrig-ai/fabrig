@@ -178,7 +178,7 @@ fn live(store: &crate::Store) -> impl Iterator<Item = &tasks::TaskRecord> {
     })
 }
 
-fn holdings(store: &crate::Store) -> impl Iterator<Item = (Holding, Option<&tasks::QuestionHolding>)> {
+fn holdings(store: &crate::Store) -> impl Iterator<Item = (Holding, Option<&tasks::HoldingState>)> {
     live(store).flat_map(|asker| &asker.questions).filter_map(|credit| {
         let question = credit.number;
         if let Some(offer) = &credit.offer {

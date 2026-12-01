@@ -2,7 +2,7 @@
 
 use crate::domain::{Domain, entrance, record, task_mut};
 use crate::{
-    DeferUntil, DeferralRefusal, Limits, Problem, QuestionCredit, QuestionDeferral, QuestionHolding, Refusal, Request,
+    DeferUntil, Deferral, DeferralRefusal, HoldingState, Limits, Problem, QuestionCredit, Refusal, Request,
     Subscription, SubscriptionKind,
 };
 use alloc::boxed::Box;
@@ -54,12 +54,12 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
             .expect("current offered holding")
             .holding
     };
-    let holding = place.get_or_insert(QuestionHolding { seen: false, reminder: None, reminded: false, deferral: None });
+    let holding = place.get_or_insert(HoldingState::EMPTY);
     let condition = match subscription {
         Some(subscription) => Some(subscription.number),
         None => None,
     };
-    holding.deferral = Some(QuestionDeferral {
+    holding.deferral = Some(Deferral {
         until: act.until,
         words: act.words,
         since: act.at,
@@ -192,7 +192,7 @@ pub(crate) fn credit_mut(domain: &mut Domain, asker: u64, question: u64) -> Opti
     None
 }
 
-fn first_holding_mut(domain: &mut Domain, holder: u64, question: u64) -> Option<&mut Option<QuestionHolding>> {
+fn first_holding_mut(domain: &mut Domain, holder: u64, question: u64) -> Option<&mut Option<HoldingState>> {
     for line in &mut task_mut(domain, holder)?.record.question_lines {
         if line.message == question && line.answer.is_none() {
             return Some(&mut line.holding);
@@ -204,12 +204,12 @@ fn first_holding_mut(domain: &mut Domain, holder: u64, question: u64) -> Option<
 impl Domain {
     /// The deferral in the question's current holding, not its pass-up context.
     #[must_use]
-    pub fn question_deferral(&self, asker: u64, question: u64) -> Option<&QuestionDeferral> {
+    pub fn question_deferral(&self, asker: u64, question: u64) -> Option<&Deferral> {
         current_deferral(self, asker, credit(self, asker, question)?)
     }
 }
 
-fn current_deferral<'a>(domain: &'a Domain, asker: u64, credit: &'a QuestionCredit) -> Option<&'a QuestionDeferral> {
+fn current_deferral<'a>(domain: &'a Domain, asker: u64, credit: &'a QuestionCredit) -> Option<&'a Deferral> {
     let task = credit.ticket(asker).current_task()?;
     if let Some(offer) = &credit.offer {
         return offer.holding.as_ref()?.deferral.as_ref();
@@ -230,12 +230,7 @@ pub(crate) fn disarm(domain: &mut Domain, limits: &Limits, task: u64, condition:
 
 /// Disarm the current holding and leave only the reason as possible pass-up context.
 /// On settlement `credit` is the removed credit; on other exits it is still live.
-pub(crate) fn leave(
-    domain: &mut Domain,
-    limits: &Limits,
-    asker: u64,
-    credit: &QuestionCredit,
-) -> Option<QuestionDeferral> {
+pub(crate) fn leave(domain: &mut Domain, limits: &Limits, asker: u64, credit: &QuestionCredit) -> Option<Deferral> {
     let task = credit.ticket(asker).current_task()?;
     let mut deferral = if let Some(offer) = &credit.offer {
         let deferral = offer.holding.as_ref()?.deferral.clone();

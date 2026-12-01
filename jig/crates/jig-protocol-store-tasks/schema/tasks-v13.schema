@@ -288,9 +288,10 @@ record QuestionRelay { entry: u64 words: bytes 524288 }
 record DeferTask { task: u64 }
 record DeferAt { at: u64 }
 enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
-record QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
-record QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option QuestionDeferral }
-record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option QuestionHolding = none droppable context: option QuestionDeferral = none }
+record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
+record Heard { attempt: u32 at: u64 }
+record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
+record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option HoldingState = none droppable context: option Deferral = none }
 record QuestionCredit { number: u64 answerer: Party asked: Party line: u64 offer: option QuestionOffer = none droppable passed: option Passed = none }
 record NoticeCredit { asker: u64 question: u64 }
 record TaskInterest { target: u64 held: bool result: bool }
@@ -303,7 +304,7 @@ record AnswerLine { task: u64 position: u64 }
 enum QuestionAnswerer { task: Number, person: Number }
 record QuestionAnswerNotice { number: u64 at: u64 words: bytes 256 }
 record QuestionResolution { by: QuestionAnswerer first: QuestionAnswerer holder: option EscalationHolder notice: option QuestionAnswerNotice }
-record QuestionLine { message: u64 line: u64 answer: option AnswerLine resolution: option QuestionResolution = none droppable holding: option QuestionHolding = none }
+record QuestionLine { message: u64 line: u64 answer: option AnswerLine resolution: option QuestionResolution = none droppable holding: option HoldingState = none }
 record ProposalRow { proposal: u64 revision: u64 }
 record Endings { done: u32 failed: u32 cancelled: u32 }
 record ReplyObject { message: u64 activity: u64 }
@@ -384,7 +385,7 @@ record TaskDefinition {
     waiting_on: list 64 Number
     added: list 64 Added
 }
-enum InboxItem { word: Word, credit: QuestionCredit, unrecorded: Word }
+enum InboxItem { word: Word, credit: boxed QuestionCredit, unrecorded: Word }
 record TaskInterests {
     holdings: list 64 Holding
     holds_taken: bool

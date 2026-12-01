@@ -233,7 +233,7 @@ pub(super) fn resolve(snapshot: &mut r::Snapshot, records: &BTreeMap<core::Key, 
     }
 }
 
-fn holding_receipts(snapshot: &mut r::Snapshot, holder: u64, holding: Option<&tasks::QuestionHolding>) {
+fn holding_receipts(snapshot: &mut r::Snapshot, holder: u64, holding: Option<&tasks::HoldingState>) {
     if let Some(holding) = holding {
         if let Some(number) = holding.reminder {
             snapshot.receipts.insert(r::Receipt::Word(holder, number));

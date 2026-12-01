@@ -1351,7 +1351,7 @@ pub fn step_with_charters(
         Event::Restored => {
             let replay = domain.checked();
             if replay {
-                crate::questions::holdings::restore_seen(domain, &env.limits);
+                crate::questions::holdings::restore_heard(domain, env);
             }
             crate::stored::restored(domain, env, out);
             if replay && domain.ready() {

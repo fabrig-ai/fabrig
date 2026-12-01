@@ -273,7 +273,7 @@ fn a_timer_overdue_at_restore_meets_its_deferral() {
 
 fn no_met_deferral(world: &World) {
     let holding = first_holding(world).expect("held question");
-    assert!(holding.seen && holding.deferral.is_none());
+    assert!(holding.heard.is_some() && holding.deferral.is_none());
     assert!(world.record(REQUESTER).subscriptions.is_empty());
     assert!(
         !world
@@ -361,7 +361,7 @@ fn losing_read_access_ends_a_deferral_and_judges_its_wakes() {
         assert_eq!(row.phase, expected);
         assert_eq!(row.subscriptions.first().map(|subscription| subscription.number), another_wake);
         let holding = first_holding(&world).expect("held question");
-        assert!(holding.seen && holding.deferral.is_none());
+        assert!(holding.heard.is_some() && holding.deferral.is_none());
         assert_eq!(holding.reminder.is_some(), another_wake.is_none());
         assert!(row.inbox.is_empty());
     }

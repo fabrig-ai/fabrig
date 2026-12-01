@@ -1,8 +1,8 @@
 //! Arrivals and losses at current holdings (jig/docs/design/domain/tasks/deferrals.md, 3–5).
 use super::{Location, credit_for, first_asker, slot};
 use crate::domain::record;
-use crate::{DeferUntil, Domain, HoldingEntry, HoldingEntryKind, Limits, QuestionHolding, Request};
-use skein_lib::{List, Map, Queue};
+use crate::{DeferUntil, Domain, Heard, HoldingEntry, HoldingEntryKind, HoldingRef, HoldingState, Limits, Request};
+use skein_lib::{Env, List, Map, Queue};
 
 #[derive(Clone, Copy)]
 enum Condition {
@@ -11,7 +11,7 @@ enum Condition {
 }
 
 impl Condition {
-    fn matches(self, holding: Option<&QuestionHolding>) -> bool {
+    fn matches(self, holding: Option<&HoldingState>) -> bool {
         let Some(holding) = holding else { return false };
         let Some(deferral) = &holding.deferral else { return false };
         if deferral.met.is_some() {
@@ -73,19 +73,25 @@ fn meet(holder: u64, found: &Map<u64, Place>, out: &mut Queue<Request>) {
     }
     let mut entries = List::with_capacity(found.len());
     for (&question, _) in found {
-        entries.push(HoldingEntry { question, kind: HoldingEntryKind::Met }).expect("one entry per match");
+        entries
+            .push(HoldingEntry { holding: HoldingRef::Question { question }, kind: HoldingEntryKind::Met })
+            .expect("one entry per match");
     }
     out.push(Request::HoldingEntriesDue { task: holder, entries: entries.into_boxed() });
 }
 
-fn end(domain: &mut Domain, limits: &Limits, holder: u64, found: &Map<u64, Place>) {
+fn end(domain: &mut Domain, env: &Env<Limits>, holder: u64, found: &Map<u64, Place>) {
     for (&question, place) in found {
         let holding = slot(domain, place.owner, question, place.location).expect("matching holding still in place");
         let holding = holding.as_mut().expect("matching deferral has a holding");
         let deferral = holding.deferral.take().expect("matching condition still deferred");
-        holding.seen = true;
+        // The deferral named this holding even when its entry never reached a fence.
+        if holding.heard.is_none() {
+            holding.heard = Some(Heard { attempt: deferral.attempt, at: deferral.since });
+        }
+        holding.mark = Some(env.wall);
         if let Some(subscription) = deferral.condition {
-            crate::deferrals::disarm(domain, limits, holder, subscription);
+            crate::deferrals::disarm(domain, &env.limits, holder, subscription);
         }
         super::changed(domain, place.owner);
     }
@@ -98,9 +104,9 @@ pub(crate) fn answer_met(domain: &Domain, holder: u64, question: u64, out: &mut 
     meet(holder, &matching(domain, holder, Condition::Answer(question)), out);
 }
 
-pub(crate) fn answer_ended(domain: &mut Domain, limits: &Limits, holder: u64, question: u64) {
+pub(crate) fn answer_ended(domain: &mut Domain, env: &Env<Limits>, holder: u64, question: u64) {
     let found = matching(domain, holder, Condition::Answer(question));
-    end(domain, limits, holder, &found);
+    end(domain, env, holder, &found);
 }
 
 pub(crate) fn subscription_met(domain: &Domain, holder: u64, subscription: u64, out: &mut Queue<Request>) -> bool {
@@ -109,8 +115,8 @@ pub(crate) fn subscription_met(domain: &Domain, holder: u64, subscription: u64, 
     !found.is_empty()
 }
 
-pub(crate) fn subscription_ended(domain: &mut Domain, limits: &Limits, holder: u64, subscription: u64) -> bool {
+pub(crate) fn subscription_ended(domain: &mut Domain, env: &Env<Limits>, holder: u64, subscription: u64) -> bool {
     let found = matching(domain, holder, Condition::Subscription(subscription));
-    end(domain, limits, holder, &found);
+    end(domain, env, holder, &found);
     !found.is_empty()
 }

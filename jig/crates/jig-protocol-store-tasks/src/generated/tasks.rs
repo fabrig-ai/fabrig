@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x28, 0xcb, 0x2c, 0x22, 0xbd, 0x98, 0x82, 0xdf, 0xc0, 0x27, 0xa5, 0x00, 0x45, 0xb4, 0x32, 0x24, 0x3f, 0xca, 0x6b,
-    0x98, 0xd5, 0x7f, 0xb4, 0x9a, 0x42, 0xfb, 0x96, 0x8a, 0x6e, 0x2d, 0x79, 0x0f,
+    0x00, 0x5a, 0x92, 0x49, 0x11, 0x82, 0x02, 0xe8, 0x8b, 0x6f, 0x46, 0xc7, 0xa1, 0x1f, 0xfc, 0xb8, 0x85, 0x0e, 0x25,
+    0xf0, 0x1b, 0x51, 0xa0, 0x6b, 0x54, 0xfb, 0x82, 0xdb, 0x50, 0xf5, 0x13, 0x50,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -111,7 +111,7 @@ pub struct Limits {
     pub rejected_escalation_reason: u32,
     pub recurring_state_last_batch: u32,
     pub question_relay_words: u32,
-    pub question_deferral_words: u32,
+    pub deferral_words: u32,
     pub saved_resource_path: u32,
     pub question_answer_notice_words: u32,
     pub task_history_question_lines: u32,
@@ -251,7 +251,7 @@ pub const CEILINGS: Limits = Limits {
     rejected_escalation_reason: 524_288,
     recurring_state_last_batch: 1_024,
     question_relay_words: 524_288,
-    question_deferral_words: 200,
+    deferral_words: 200,
     saved_resource_path: 65_536,
     question_answer_notice_words: 256,
     task_history_question_lines: 128,
@@ -391,7 +391,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "rejected_escalation_reason",
     "recurring_state_last_batch",
     "question_relay_words",
-    "question_deferral_words",
+    "deferral_words",
     "saved_resource_path",
     "question_answer_notice_words",
     "task_history_question_lines",
@@ -535,7 +535,7 @@ impl Limits {
             self.rejected_escalation_reason,
             self.recurring_state_last_batch,
             self.question_relay_words,
-            self.question_deferral_words,
+            self.deferral_words,
             self.saved_resource_path,
             self.question_answer_notice_words,
             self.task_history_question_lines,
@@ -680,7 +680,7 @@ impl Limits {
             rejected_escalation_reason: self.rejected_escalation_reason.min(most),
             recurring_state_last_batch: self.recurring_state_last_batch.min(most),
             question_relay_words: self.question_relay_words.min(most),
-            question_deferral_words: self.question_deferral_words.min(most),
+            deferral_words: self.deferral_words.min(most),
             saved_resource_path: self.saved_resource_path.min(most),
             question_answer_notice_words: self.question_answer_notice_words.min(most),
             task_history_question_lines: self.task_history_question_lines.min(most),
@@ -822,7 +822,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::REJECTED_ESCALATION_REASON,
     paths::RECURRING_STATE_LAST_BATCH,
     paths::QUESTION_RELAY_WORDS,
-    paths::QUESTION_DEFERRAL_WORDS,
+    paths::DEFERRAL_WORDS,
     paths::SAVED_RESOURCE_PATH,
     paths::QUESTION_ANSWER_NOTICE_WORDS,
     paths::TASK_HISTORY_QUESTION_LINES,
@@ -1647,18 +1647,23 @@ pub mod paths {
     pub const DEFER_AT_AT: Path = Path::new("DeferAt.at");
     pub const DEFER_AT_TAIL: Path = Path::new("DeferAt (tail)");
     pub const DEFER_UNTIL_TAG: Path = Path::new("DeferUntil (tag)");
-    pub const QUESTION_DEFERRAL_UNTIL: Path = Path::new("QuestionDeferral.until");
-    pub const QUESTION_DEFERRAL_WORDS: Path = Path::new("QuestionDeferral.words");
-    pub const QUESTION_DEFERRAL_SINCE: Path = Path::new("QuestionDeferral.since");
-    pub const QUESTION_DEFERRAL_ATTEMPT: Path = Path::new("QuestionDeferral.attempt");
-    pub const QUESTION_DEFERRAL_CONDITION: Path = Path::new("QuestionDeferral.condition");
-    pub const QUESTION_DEFERRAL_MET: Path = Path::new("QuestionDeferral.met");
-    pub const QUESTION_DEFERRAL_TAIL: Path = Path::new("QuestionDeferral (tail)");
-    pub const QUESTION_HOLDING_SEEN: Path = Path::new("QuestionHolding.seen");
-    pub const QUESTION_HOLDING_REMINDER: Path = Path::new("QuestionHolding.reminder");
-    pub const QUESTION_HOLDING_REMINDED: Path = Path::new("QuestionHolding.reminded");
-    pub const QUESTION_HOLDING_DEFERRAL: Path = Path::new("QuestionHolding.deferral");
-    pub const QUESTION_HOLDING_TAIL: Path = Path::new("QuestionHolding (tail)");
+    pub const DEFERRAL_UNTIL: Path = Path::new("Deferral.until");
+    pub const DEFERRAL_WORDS: Path = Path::new("Deferral.words");
+    pub const DEFERRAL_SINCE: Path = Path::new("Deferral.since");
+    pub const DEFERRAL_ATTEMPT: Path = Path::new("Deferral.attempt");
+    pub const DEFERRAL_CONDITION: Path = Path::new("Deferral.condition");
+    pub const DEFERRAL_MET: Path = Path::new("Deferral.met");
+    pub const DEFERRAL_TAIL: Path = Path::new("Deferral (tail)");
+    pub const HEARD_ATTEMPT: Path = Path::new("Heard.attempt");
+    pub const HEARD_AT: Path = Path::new("Heard.at");
+    pub const HEARD_TAIL: Path = Path::new("Heard (tail)");
+    pub const HOLDING_STATE_SEEN: Path = Path::new("HoldingState.seen");
+    pub const HOLDING_STATE_REMINDER: Path = Path::new("HoldingState.reminder");
+    pub const HOLDING_STATE_REMINDED: Path = Path::new("HoldingState.reminded");
+    pub const HOLDING_STATE_DEFERRAL: Path = Path::new("HoldingState.deferral");
+    pub const HOLDING_STATE_HEARD: Path = Path::new("HoldingState.heard");
+    pub const HOLDING_STATE_MARK: Path = Path::new("HoldingState.mark");
+    pub const HOLDING_STATE_TAIL: Path = Path::new("HoldingState (tail)");
     pub const QUESTION_OFFER_HOLDER: Path = Path::new("QuestionOffer.holder");
     pub const QUESTION_OFFER_SINCE: Path = Path::new("QuestionOffer.since");
     pub const QUESTION_OFFER_RELAY: Path = Path::new("QuestionOffer.relay");
@@ -17404,9 +17409,9 @@ impl Record for DeferUntil {
     }
 }
 
-// Type: QuestionDeferral.
+// Type: Deferral.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct QuestionDeferral {
+pub struct Deferral {
     pub until: DeferUntil,
     pub words: Box<[u8]>,
     pub since: u64,
@@ -17415,11 +17420,11 @@ pub struct QuestionDeferral {
     pub met: Option<u64>,
 }
 
-// Record: QuestionDeferral.
-impl QuestionDeferral {
+// Record: Deferral.
+impl Deferral {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("DeferUntil"),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, question_deferral_words) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, deferral_words) },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(8),
@@ -17433,16 +17438,16 @@ impl QuestionDeferral {
     pub const ENCODED_AT_ZERO: u64 = 43;
 }
 
-impl Record for QuestionDeferral {
+impl Record for Deferral {
     type Limits = Limits;
-    const TAIL: Path = paths::QUESTION_DEFERRAL_TAIL;
+    const TAIL: Path = paths::DEFERRAL_TAIL;
 
     fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "QuestionDeferral")?.encoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Deferral")?.encoded)
     }
 
     fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "QuestionDeferral")?.decoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Deferral")?.decoded)
     }
 
     #[cfg(debug_assertions)]
@@ -17455,62 +17460,122 @@ impl Record for QuestionDeferral {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.until, limits, out, paths::QUESTION_DEFERRAL_UNTIL)?;
-        field::write(field::Bytes { limit: limits.question_deferral_words.min(CEILINGS.question_deferral_words) }, &self.words, limits, out, paths::QUESTION_DEFERRAL_WORDS)?;
-        field::write(field::U64, &self.since, limits, out, paths::QUESTION_DEFERRAL_SINCE)?;
-        field::write(field::U32, &self.attempt, limits, out, paths::QUESTION_DEFERRAL_ATTEMPT)?;
-        field::write(field::Optional { item: field::U64 }, &self.condition, limits, out, paths::QUESTION_DEFERRAL_CONDITION)?;
-        field::write(field::Optional { item: field::U64 }, &self.met, limits, out, paths::QUESTION_DEFERRAL_MET)?;
+        field::write(field::Nested, &self.until, limits, out, paths::DEFERRAL_UNTIL)?;
+        field::write(field::Bytes { limit: limits.deferral_words.min(CEILINGS.deferral_words) }, &self.words, limits, out, paths::DEFERRAL_WORDS)?;
+        field::write(field::U64, &self.since, limits, out, paths::DEFERRAL_SINCE)?;
+        field::write(field::U32, &self.attempt, limits, out, paths::DEFERRAL_ATTEMPT)?;
+        field::write(field::Optional { item: field::U64 }, &self.condition, limits, out, paths::DEFERRAL_CONDITION)?;
+        field::write(field::Optional { item: field::U64 }, &self.met, limits, out, paths::DEFERRAL_MET)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            until: field::read(field::Nested, limits, reader, paths::QUESTION_DEFERRAL_UNTIL)?,
-            words: field::read(field::Bytes { limit: limits.question_deferral_words.min(CEILINGS.question_deferral_words) }, limits, reader, paths::QUESTION_DEFERRAL_WORDS)?,
-            since: field::read(field::U64, limits, reader, paths::QUESTION_DEFERRAL_SINCE)?,
-            attempt: field::read(field::U32, limits, reader, paths::QUESTION_DEFERRAL_ATTEMPT)?,
-            condition: field::read(field::Optional { item: field::U64 }, limits, reader, paths::QUESTION_DEFERRAL_CONDITION)?,
-            met: field::read(field::Optional { item: field::U64 }, limits, reader, paths::QUESTION_DEFERRAL_MET)?,
+            until: field::read(field::Nested, limits, reader, paths::DEFERRAL_UNTIL)?,
+            words: field::read(field::Bytes { limit: limits.deferral_words.min(CEILINGS.deferral_words) }, limits, reader, paths::DEFERRAL_WORDS)?,
+            since: field::read(field::U64, limits, reader, paths::DEFERRAL_SINCE)?,
+            attempt: field::read(field::U32, limits, reader, paths::DEFERRAL_ATTEMPT)?,
+            condition: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DEFERRAL_CONDITION)?,
+            met: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DEFERRAL_MET)?,
         })
     }
 }
 
-// Type: QuestionHolding.
+// Type: Heard.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct QuestionHolding {
+pub struct Heard {
+    pub attempt: u32,
+    pub at: u64,
+}
+
+// Record: Heard.
+impl Heard {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for Heard {
+    type Limits = Limits;
+    const TAIL: Path = paths::HEARD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Heard")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Heard")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.attempt, limits, out, paths::HEARD_ATTEMPT)?;
+        field::write(field::U64, &self.at, limits, out, paths::HEARD_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            attempt: field::read(field::U32, limits, reader, paths::HEARD_ATTEMPT)?,
+            at: field::read(field::U64, limits, reader, paths::HEARD_AT)?,
+        })
+    }
+}
+
+// Type: HoldingState.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HoldingState {
     pub seen: bool,
     pub reminder: Option<u64>,
     pub reminded: bool,
-    pub deferral: Option<QuestionDeferral>,
+    pub deferral: Option<Deferral>,
+    pub heard: Option<Heard>,
+    pub mark: Option<u64>,
 }
 
-// Record: QuestionHolding.
-impl QuestionHolding {
+// Record: HoldingState.
+impl HoldingState {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 1 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Named("QuestionDeferral"),
+        skein_codec::bounds::Node::Named("Deferral"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5] },
+        skein_codec::bounds::Node::Named("Heard"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 55;
+    pub const ENCODED_AT_ZERO: u64 = 77;
 }
 
-impl Record for QuestionHolding {
+impl Record for HoldingState {
     type Limits = Limits;
-    const TAIL: Path = paths::QUESTION_HOLDING_TAIL;
+    const TAIL: Path = paths::HOLDING_STATE_TAIL;
 
     fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "QuestionHolding")?.encoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HoldingState")?.encoded)
     }
 
     fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "QuestionHolding")?.decoded)
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HoldingState")?.decoded)
     }
 
     #[cfg(debug_assertions)]
@@ -17523,19 +17588,23 @@ impl Record for QuestionHolding {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Boolean, &self.seen, limits, out, paths::QUESTION_HOLDING_SEEN)?;
-        field::write(field::Optional { item: field::U64 }, &self.reminder, limits, out, paths::QUESTION_HOLDING_REMINDER)?;
-        field::write(field::Boolean, &self.reminded, limits, out, paths::QUESTION_HOLDING_REMINDED)?;
-        field::write(field::Optional { item: field::Nested }, &self.deferral, limits, out, paths::QUESTION_HOLDING_DEFERRAL)?;
+        field::write(field::Boolean, &self.seen, limits, out, paths::HOLDING_STATE_SEEN)?;
+        field::write(field::Optional { item: field::U64 }, &self.reminder, limits, out, paths::HOLDING_STATE_REMINDER)?;
+        field::write(field::Boolean, &self.reminded, limits, out, paths::HOLDING_STATE_REMINDED)?;
+        field::write(field::Optional { item: field::Nested }, &self.deferral, limits, out, paths::HOLDING_STATE_DEFERRAL)?;
+        field::write(field::Optional { item: field::Nested }, &self.heard, limits, out, paths::HOLDING_STATE_HEARD)?;
+        field::write(field::Optional { item: field::U64 }, &self.mark, limits, out, paths::HOLDING_STATE_MARK)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            seen: field::read(field::Boolean, limits, reader, paths::QUESTION_HOLDING_SEEN)?,
-            reminder: field::read(field::Optional { item: field::U64 }, limits, reader, paths::QUESTION_HOLDING_REMINDER)?,
-            reminded: field::read(field::Boolean, limits, reader, paths::QUESTION_HOLDING_REMINDED)?,
-            deferral: field::read(field::Optional { item: field::Nested }, limits, reader, paths::QUESTION_HOLDING_DEFERRAL)?,
+            seen: field::read(field::Boolean, limits, reader, paths::HOLDING_STATE_SEEN)?,
+            reminder: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOLDING_STATE_REMINDER)?,
+            reminded: field::read(field::Boolean, limits, reader, paths::HOLDING_STATE_REMINDED)?,
+            deferral: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLDING_STATE_DEFERRAL)?,
+            heard: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HOLDING_STATE_HEARD)?,
+            mark: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOLDING_STATE_MARK)?,
         })
     }
 }
@@ -17546,8 +17615,8 @@ pub struct QuestionOffer {
     pub holder: EscalationHolder,
     pub since: u64,
     pub relay: Option<QuestionRelay>,
-    pub holding: Option<QuestionHolding>,
-    pub context: Option<QuestionDeferral>,
+    pub holding: Option<HoldingState>,
+    pub context: Option<Deferral>,
 }
 
 // Record: QuestionOffer.
@@ -17557,15 +17626,15 @@ impl QuestionOffer {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("QuestionRelay"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Named("QuestionHolding"),
+        skein_codec::bounds::Node::Named("HoldingState"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Named("QuestionDeferral"),
+        skein_codec::bounds::Node::Named("Deferral"),
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 130;
+    pub const ENCODED_AT_ZERO: u64 = 152;
 }
 
 impl Record for QuestionOffer {
@@ -17635,7 +17704,7 @@ impl QuestionCredit {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 175;
+    pub const ENCODED_AT_ZERO: u64 = 197;
 }
 
 impl Record for QuestionCredit {
@@ -18311,7 +18380,7 @@ pub struct QuestionLine {
     pub line: u64,
     pub answer: Option<AnswerLine>,
     pub resolution: Option<QuestionResolution>,
-    pub holding: Option<QuestionHolding>,
+    pub holding: Option<HoldingState>,
 }
 
 // Record: QuestionLine.
@@ -18323,13 +18392,13 @@ impl QuestionLine {
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("QuestionResolution"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Named("QuestionHolding"),
+        skein_codec::bounds::Node::Named("HoldingState"),
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 139;
+    pub const ENCODED_AT_ZERO: u64 = 161;
 }
 
 impl Record for QuestionLine {
@@ -19415,7 +19484,7 @@ impl Record for TaskDefinition {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum InboxItem {
     Word(Word),
-    Credit(QuestionCredit),
+    Credit(Box<QuestionCredit>),
     Unrecorded(Word),
 }
 
@@ -19424,12 +19493,13 @@ impl InboxItem {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("Word"),
         skein_codec::bounds::Node::Named("QuestionCredit"),
+        skein_codec::bounds::Node::Boxed { item: 1, size: size_of::<QuestionCredit>() },
         skein_codec::bounds::Node::Named("Word"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 176;
+    pub const ENCODED_AT_ZERO: u64 = 198;
 }
 
 impl Record for InboxItem {
@@ -19465,7 +19535,7 @@ impl Record for InboxItem {
         let tag = reader.u8().ok_or(Problem { path: paths::INBOX_ITEM_TAG, reason: skein_codec::Reason::Short })?;
         match tag {
             0 => Ok(Self::Word(Word::read(limits, reader)?)),
-            1 => Ok(Self::Credit(QuestionCredit::read(limits, reader)?)),
+            1 => Ok(Self::Credit(Box::new(QuestionCredit::read(limits, reader)?))),
             2 => Ok(Self::Unrecorded(Word::read(limits, reader)?)),
             3..=u8::MAX => Err(Problem { path: paths::INBOX_ITEM_TAG, reason: skein_codec::Reason::Tag }),
         }
@@ -25839,6 +25909,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "DeferAt", nodes: DeferAt::SHAPE },
     skein_codec::bounds::Declaration { name: "DeferTask", nodes: DeferTask::SHAPE },
     skein_codec::bounds::Declaration { name: "DeferUntil", nodes: DeferUntil::SHAPE },
+    skein_codec::bounds::Declaration { name: "Deferral", nodes: Deferral::SHAPE },
     skein_codec::bounds::Declaration { name: "DeferralAtBound", nodes: DeferralAtBound::SHAPE },
     skein_codec::bounds::Declaration { name: "DeferralQuestion", nodes: DeferralQuestion::SHAPE },
     skein_codec::bounds::Declaration { name: "DeferralRefusal", nodes: DeferralRefusal::SHAPE },
@@ -25883,6 +25954,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Grace", nodes: Grace::SHAPE },
     skein_codec::bounds::Declaration { name: "Grant", nodes: Grant::SHAPE },
     skein_codec::bounds::Declaration { name: "Guide", nodes: Guide::SHAPE },
+    skein_codec::bounds::Declaration { name: "Heard", nodes: Heard::SHAPE },
     skein_codec::bounds::Declaration { name: "HeardMessage", nodes: HeardMessage::SHAPE },
     skein_codec::bounds::Declaration { name: "Held", nodes: Held::SHAPE },
     skein_codec::bounds::Declaration { name: "History", nodes: History::SHAPE },
@@ -25897,6 +25969,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "HoldSource", nodes: HoldSource::SHAPE },
     skein_codec::bounds::Declaration { name: "HoldWait", nodes: HoldWait::SHAPE },
     skein_codec::bounds::Declaration { name: "Holding", nodes: Holding::SHAPE },
+    skein_codec::bounds::Declaration { name: "HoldingState", nodes: HoldingState::SHAPE },
     skein_codec::bounds::Declaration { name: "HotDefinition", nodes: HotDefinition::SHAPE },
     skein_codec::bounds::Declaration { name: "HotHistory", nodes: HotHistory::SHAPE },
     skein_codec::bounds::Declaration { name: "IdleBound", nodes: IdleBound::SHAPE },
@@ -25984,8 +26057,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "QuestionAnswerNotice", nodes: QuestionAnswerNotice::SHAPE },
     skein_codec::bounds::Declaration { name: "QuestionAnswerer", nodes: QuestionAnswerer::SHAPE },
     skein_codec::bounds::Declaration { name: "QuestionCredit", nodes: QuestionCredit::SHAPE },
-    skein_codec::bounds::Declaration { name: "QuestionDeferral", nodes: QuestionDeferral::SHAPE },
-    skein_codec::bounds::Declaration { name: "QuestionHolding", nodes: QuestionHolding::SHAPE },
     skein_codec::bounds::Declaration { name: "QuestionLine", nodes: QuestionLine::SHAPE },
     skein_codec::bounds::Declaration { name: "QuestionOffer", nodes: QuestionOffer::SHAPE },
     skein_codec::bounds::Declaration { name: "QuestionRelay", nodes: QuestionRelay::SHAPE },
@@ -26232,7 +26303,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.rejected_escalation_reason,
     CEILINGS.recurring_state_last_batch,
     CEILINGS.question_relay_words,
-    CEILINGS.question_deferral_words,
+    CEILINGS.deferral_words,
     CEILINGS.saved_resource_path,
     CEILINGS.question_answer_notice_words,
     CEILINGS.task_history_question_lines,

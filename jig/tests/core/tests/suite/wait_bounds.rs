@@ -1212,7 +1212,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
     assert_eq!(question_wait(&tree).deferral, None, "pass-up context is not the holding");
     assert!(live_row(&tree.world, first.0).subscriptions.is_empty());
     let offer = || live_row(&tree.world, tree.asker).questions[0].offer.as_ref().unwrap();
-    assert_eq!(offer().context, Some(tasks::QuestionDeferral { condition: None, met: None, ..old }));
+    assert_eq!(offer().context, Some(tasks::Deferral { condition: None, met: None, ..old }));
     assert_eq!(offer().holding, None);
 
     let key = core::CallKey { task: covering.0, attempt: covering.1, completion: 2, position: 0 };
@@ -1276,7 +1276,7 @@ fn deferring_in_the_reading_turn_records_seen_and_parks_idle() {
     let row = live_row(&tree.world, tree.first.0);
     assert!(row.inbox.is_empty());
     let holding = row.question_lines[0].holding.as_ref().expect("deferred question keeps a holding");
-    assert!(holding.seen && holding.deferral.is_some());
+    assert!(holding.heard.is_some() && holding.deferral.is_some());
     park_holder(&mut tree, Some(question));
 }
 
@@ -1303,7 +1303,7 @@ fn the_question_bound_wins_over_a_meeting_at_equality() {
     at_task(&tree, tree.covering.0, bound);
     let offer =
         live_row(&tree.world, tree.asker).questions[0].offer.as_ref().expect("the bound passed up the question");
-    assert_eq!(offer.context, Some(tasks::QuestionDeferral { condition: None, met: None, ..old }));
+    assert_eq!(offer.context, Some(tasks::Deferral { condition: None, met: None, ..old }));
     assert_eq!(offer.holding, None);
     let former = live_row(&tree.world, first);
     assert_eq!(former.phase, Phase::Active(Active::Idle));
