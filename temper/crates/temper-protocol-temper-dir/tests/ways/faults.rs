@@ -1,6 +1,6 @@
 use super::*;
 use core::fmt::Write as _;
-use temper_protocol_temper_dir::STOCK_LAND;
+use temper_protocol_temper_dir::{STOCK_LAND, judge_files_with_omissions};
 
 fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
     let (reading, _) = tree.read(FILE_BYTES);
@@ -14,9 +14,14 @@ fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
     assert_eq!(verdict.more, 0);
 }
 
+fn overlong_way() -> String {
+    const OVERLONG: usize = 161; // temper/docs/design/protocol/way-file.md, 2: one byte past the bound.
+    BASE.replace("[tasks.build]", &format!("line = '{}'\n[tasks.build]", "x".repeat(OVERLONG)))
+}
+
 #[test]
 fn a_way_line_is_held_unless_the_file_is_unchanged() {
-    let source = BASE.replace("[tasks.build]", &format!("line = '{}'\n[tasks.build]", "x".repeat(161)));
+    let source = overlong_way();
     let edited = format!("{source}\n# just a comment");
     let (reading, _) = project(source.as_bytes()).read(FILE_BYTES);
     let (same, _) = project(source.as_bytes()).read(FILE_BYTES);
@@ -35,6 +40,26 @@ fn a_way_line_is_held_unless_the_file_is_unchanged() {
     let files = reading.method_files();
     let files: Vec<_> = files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
     assert!(judge_files(&files, &deployment, &[]).faults.is_empty());
+}
+
+#[test]
+fn a_batch_judgement_holds_only_edited_overlong_way_lines() {
+    const UNTOUCHED: &[u8] = b".temper/ways/untouched.toml";
+    let source = overlong_way();
+    let edited = format!("{source}\n# Just a comment\n");
+    let (reading, _) = project(source.as_bytes()).read(FILE_BYTES);
+    let files = reading.method_files();
+    let mut below: Vec<_> = files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
+    below.push((UNTOUCHED, source.as_bytes()));
+    let mut candidate = below.clone();
+    for (path, body) in &mut candidate {
+        if *path == WAY.as_bytes() {
+            *body = edited.as_bytes();
+        }
+    }
+    let (verdict, _) = judge_files_with_omissions(&candidate, &deployment(), &[], &below);
+    let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
+    assert_eq!(shown(fault), ".temper/ways/fast.toml:3: `line` is 161 bytes; at most 160");
 }
 
 #[test]

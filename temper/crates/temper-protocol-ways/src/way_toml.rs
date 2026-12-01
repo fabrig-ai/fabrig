@@ -7,7 +7,7 @@ use jig_domain_contract::recipes::is_name;
 use skein_lib::{Decimal, List, Set, bytes};
 use skein_toml::{Array, Document, Entry, Limit, Limits, Table, Value, ValueKind, Why};
 
-const LIMITS: Limits = Limits { input_bytes: FILE_BYTES, depth: FILE_BYTES, entries: FILE_BYTES };
+pub(crate) const LIMITS: Limits = Limits { input_bytes: FILE_BYTES, depth: FILE_BYTES, entries: FILE_BYTES };
 
 /// Open a format-1 repository TOML file with the shared format and syntax checks.
 /// # Errors

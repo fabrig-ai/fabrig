@@ -18,6 +18,23 @@ fn recorded_path_replays_and_includes_work_gates_and_approvals() {
             let inputs = seeded_floor(seed, role);
             let path = derivation::drawn_with_bound(&work, inputs.clone(), bound);
             assert_eq!(path, derivation::drawn_with_bound(&work, inputs.clone(), bound), "seed {seed}: replay");
+            let start = case.way.tasks.iter().find(|task| task.name == case.way.start).unwrap();
+            assert_eq!(
+                path.gathered.is_some(),
+                start.executor == temper_protocol_temper_dir::Executor::Gathering,
+                "seed {seed}: gathering start"
+            );
+            if let Some(gathered) = &path.gathered {
+                assert!(gathered.first < gathered.end, "seed {seed}: nonempty repeat range");
+                assert!(
+                    usize::try_from(gathered.end).unwrap() <= path.stops.len(),
+                    "seed {seed}: range within the path"
+                );
+                assert!(
+                    case.way.tasks.iter().any(|task| task.name == gathered.recipe),
+                    "seed {seed}: gathered recipe exists"
+                );
+            }
             let goal_landing = case.parent.as_ref().unwrap_or(&case.base);
             let expected = [
                 Some((b"goal branch".as_slice(), &case.held, Some(goal_landing.catch_up))),

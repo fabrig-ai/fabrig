@@ -47,7 +47,7 @@ pub(crate) fn check(path: &[u8], body: &[u8], deployment: &DeploymentCharters, r
             return;
         }
     };
-    let file = match read(text) {
+    let file = match read_charter_file(text) {
         Ok(file) => file,
         Err(fault) => {
             report.add(path, fault.line, fault.to_string().into_bytes().into_boxed_slice());
@@ -98,7 +98,11 @@ pub(crate) fn check(path: &[u8], body: &[u8], deployment: &DeploymentCharters, r
 }
 
 #[expect(clippy::disallowed_methods, reason = "the charter parser takes UTF-8 reason names")]
-fn read(text: &str) -> Result<temper_charter_set::CharterFile, temper_charter_set::CharterFault> {
+/// Read one charter file, including its presentation metadata.
+///
+/// # Errors
+/// The project file does not conform to format 1.
+pub fn read_charter_file(text: &str) -> Result<temper_charter_set::CharterFile, temper_charter_set::CharterFault> {
     let mut reasons = [""; REASON_NAMES.len()];
     for (slot, name) in reasons.iter_mut().zip(REASON_NAMES) {
         *slot = core::str::from_utf8(name).expect("jig's reason names are ASCII");
@@ -123,7 +127,7 @@ fn parts(parts: Box<[temper_charter_set::FilePart]>) -> Box<[CharterPart]> {
 /// # Errors
 /// The charter cannot be read as a project file.
 pub fn read_project_charter(name: &[u8], text: &str) -> Result<ProjectCharter, temper_charter_set::CharterFault> {
-    let file = read(text)?;
+    let file = read_charter_file(text)?;
     let settings = match file.settings {
         Some(settings) => settings.into_boxed_bytes(),
         None => Box::from(name),

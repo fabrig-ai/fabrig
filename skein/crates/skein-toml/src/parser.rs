@@ -1,6 +1,8 @@
 //! Whole-document grammar and table definitions (skein/docs/design/data/toml.md, 2, 3 and 6).
 
-use skein_lib::{Stack, usize_of};
+use alloc::boxed::Box;
+use core::ops::Range;
+use skein_lib::{Buffer, List, Stack, usize_of};
 
 use crate::cursor::Cursor;
 use crate::document::{Build, Stored, TableState, Text};
@@ -9,13 +11,36 @@ use crate::{Document, Limit, Limits, Refusal, Why, atom, string};
 /// Reads one whole TOML 1.0 document under `limits`, or returns its first fault.
 /// No input is retained by reference and no partial document is returned.
 pub fn parse(input: &[u8], limits: &Limits) -> Result<Document, Refusal> {
+    let (mut parser, input) = prepare(input, limits)?;
+    parser.read(input, &[])?;
+    Ok(parser.build.finish())
+}
+
+/// Keep the source of a TOML document except statements under the named root keys.
+/// Keys are matched after decoding, including the first segment of a dotted path.
+/// # Errors
+/// The input does not parse within `limits`.
+pub fn without_root_keys(input: &[u8], limits: &Limits, keys: &[&[u8]]) -> Result<Box<[u8]>, Refusal> {
+    let (mut parser, source) = prepare(input, limits)?;
+    let omitted = parser.read(source, keys)?;
+    let mut out = Buffer::with_capacity(limits.input_bytes);
+    let bom = input.len().saturating_sub(source.len());
+    out.put(input.get(..bom).expect("prefix before the parsed document")).expect("the input fits its bound");
+    let mut from = 0;
+    for &Range { start, end } in &omitted {
+        out.put(source.get(from..start).expect("statements in source order")).expect("the input fits its bound");
+        from = end;
+    }
+    out.put(source.get(from..).expect("remaining source")).expect("the input fits its bound");
+    Ok(out.to_boxed())
+}
+
+fn prepare<'a>(input: &'a [u8], limits: &Limits) -> Result<(Parser, &'a [u8]), Refusal> {
     if input.len() > usize_of(limits.input_bytes) {
         return Err(Refusal { line: 1, why: Why::Limit(Limit::InputBytes) });
     }
     let (cursor, input) = Cursor::new(input);
-    let mut parser = Parser { cursor, build: Build::new(limits), frames: Stack::with_capacity(limits.depth) };
-    parser.read(input)?;
-    Ok(parser.build.finish())
+    Ok((Parser { cursor, build: Build::new(limits), frames: Stack::with_capacity(limits.depth) }, input))
 }
 
 #[derive(Clone, Copy)]
@@ -56,29 +81,41 @@ struct Parser {
 }
 
 impl Parser {
-    fn read(&mut self, input: &[u8]) -> Result<(), Refusal> {
+    fn read(&mut self, input: &[u8], keys: &[&[u8]]) -> Result<List<Range<usize>>, Refusal> {
         let mut table = 0;
+        let mut omit_table = false;
+        let mut omitted = List::uncapped();
         // A statement reads at least one byte; one extra step checks the end.
         for _ in 0..=input.len() {
             self.cursor.trivia(input)?;
             if self.cursor.at == input.len() {
-                return self.cursor.end(input);
+                self.cursor.end(input)?;
+                return Ok(omitted);
             }
-            if self.cursor.eat(input, b'[') {
+            let start = self.cursor.at;
+            let omit = if self.cursor.eat(input, b'[') {
                 let path = if self.cursor.eat(input, b'[') { Path::ArrayHeader } else { Path::Header };
-                table = self.path(input, 0, path)?;
+                (table, omit_table) = self.path(input, 0, path, keys)?;
+                omit_table
             } else {
-                let node = self.path(input, table, Path::Key)?;
+                let (node, omit_key) = self.path(input, table, Path::Key, if table == 0 { keys } else { &[] })?;
                 self.start_value(input, node)?;
                 self.containers(input)?;
-            }
+                omit_table || omit_key
+            };
             self.cursor.statement_end(input)?;
+            if omit {
+                omitted.push(start..self.cursor.at).expect("one range per source statement");
+            }
         }
-        self.cursor.end(input)
+        self.cursor.end(input)?;
+        Ok(omitted)
     }
 
-    fn path(&mut self, input: &[u8], mut parent: u32, path: Path) -> Result<u32, Refusal> {
+    fn path(&mut self, input: &[u8], mut parent: u32, path: Path, keys: &[&[u8]]) -> Result<(u32, bool), Refusal> {
         let mut depth = self.frames.len();
+        let mut first_segment = true;
+        let mut omit = false;
         for _ in self.cursor.at..=input.len() {
             self.cursor.horizontal(input);
             let line = self.cursor.line;
@@ -92,6 +129,10 @@ impl Parser {
             }
             depth = depth.saturating_add(1);
             let key = self.segment(input, start)?;
+            if first_segment && !keys.is_empty() {
+                omit = keys.contains(&key.in_buffer(&self.build.text));
+                first_segment = false;
+            }
             self.cursor.horizontal(input);
             let present = self.build.find(parent, key);
             if present.is_some() {
@@ -101,7 +142,7 @@ impl Parser {
             if self.cursor.eat(input, b'.') {
                 parent = self.prefix(parent, path, key, line, present)?;
             } else {
-                return self.end_path(input, parent, path, key, line, present);
+                return Ok((self.end_path(input, parent, path, key, line, present)?, omit));
             }
         }
         Err(self.cursor.grammar(input))
@@ -283,7 +324,7 @@ impl Parser {
                     if is_inline_first(frame.phase) && self.cursor.eat(input, b'}') {
                         self.close();
                     } else {
-                        let node = self.path(input, frame.node, Path::Key)?;
+                        let (node, _) = self.path(input, frame.node, Path::Key, &[])?;
                         self.phase(Phase::InlineTail);
                         self.start_value(input, node)?;
                     }

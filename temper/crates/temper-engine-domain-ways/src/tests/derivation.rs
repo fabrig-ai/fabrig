@@ -45,13 +45,14 @@ pub(crate) fn inputs(way: usize, ci: bool, tiers: bool, by: Way, prove: bool) ->
             Role { number: 0, name: b"owner".as_slice().into(), yours: true, holders: 1 },
             Role { number: 1, name: b"maintainer".as_slice().into(), yours: false, holders: 0 },
         ]),
+        card_charters: CardCharters::empty(),
         agents: [1, 2, 5]
             .map(|charter| Agent {
                 charter,
                 model: Some(b"Model".as_slice().into()),
                 effort: Some(b"high".as_slice().into()),
                 usable: true,
-                can: can(true, false, false, false, false).into(),
+                can: can(true, false, false, false, false),
                 asked: b"Review the change.".as_slice().into(),
             })
             .into(),
@@ -76,6 +77,38 @@ fn expected(path: &Path, words: &[(Actor, &str)], row: &str) {
         })
         .collect();
     assert_eq!(drawn, expected, "{row}");
+}
+
+#[test]
+fn a_floor_producer_line_is_asked_to_without_quotes() {
+    let path = derive(&inputs(0, true, true, Way::Queue, false));
+    let producer = &find(&path, Step::Produce).card;
+    assert_eq!(producer.line.as_deref(), Some(b"Review the change.".as_slice()));
+}
+
+#[test]
+fn fixed_lines_are_shared_by_the_same_actor_words() {
+    let mut lines = skein_lib::Map::uncapped();
+    for way in 0..stock_ways().len() {
+        let path = derive(&inputs(way, true, true, Way::Queue, false));
+        for stop in &path.stops {
+            if stop.actor == Actor::Agent {
+                continue;
+            }
+            let line = stop.card.line.as_deref().expect("a fixed line");
+            if let Some(first) = lines.insert(stop.card.who.clone(), line.to_vec().into_boxed_slice()).unwrap() {
+                assert_eq!(first.as_ref(), line);
+            }
+        }
+    }
+    assert_eq!(
+        lines.get("a person · asks for the change".as_bytes()).unwrap().as_ref(),
+        b"You say what you want changed."
+    );
+    assert_eq!(
+        lines.get("code · holds a change until CI passes".as_bytes()).unwrap().as_ref(),
+        b"CI runs the repository's checks at the change's head."
+    );
 }
 
 #[test]
@@ -849,7 +882,9 @@ fn cards_open_the_setting_and_stay_within_the_bounds() {
         bounds(&path);
         let stop = find(&path, step);
         assert_eq!(stop.opens, opens);
-        assert_eq!(stop.card, Card { who: who.as_bytes().into(), name: name.as_bytes().into(), facts });
+        assert_eq!(stop.card.who.as_ref(), who.as_bytes());
+        assert_eq!(stop.card.name.as_ref(), name.as_bytes());
+        assert_eq!(stop.card.facts, facts);
     }
     let goal_path = derive(&goal);
     let landing_merge = goal_path.stops.iter().rev().find(|stop| stop.step == Step::Merge).unwrap();

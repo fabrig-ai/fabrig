@@ -224,6 +224,8 @@ fn deliver_ways(root: &mut Domain, watch: Token, current: Option<u32>, rows: Lis
         own: path,
         may_change: false,
         files: List::with_capacity(0),
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
     };
     up(
         root,
@@ -258,11 +260,16 @@ fn path() -> w::BranchPath {
                 step,
                 words: words.into(),
                 opens: w::Opens::Nothing,
-                card: w::Card { who: b"Actor".as_slice().into(), name: Box::default(), facts: List::with_capacity(0) },
+                card: w::Card {
+                    line: None,
+                    who: b"Actor".as_slice().into(),
+                    name: Box::default(),
+                    facts: List::with_capacity(0),
+                },
             })
             .unwrap();
     }
-    w::BranchPath { repository: None, branch: b"main".as_slice().into(), stops }
+    w::BranchPath { gathered: None, repository: None, branch: b"main".as_slice().into(), stops }
 }
 
 #[test]
@@ -675,6 +682,7 @@ fn parts_and_facts_follow_the_project_rules() {
         );
     }
     let card = w::Card {
+        line: None,
         name: b"Chat".as_slice().into(),
         who: b"For each chat".as_slice().into(),
         facts: List::with_capacity(0),
@@ -813,7 +821,7 @@ fn tier_stop(name: &[u8], checks: Option<&[u8]>, step: w::PathStep) -> w::Stop {
         needed: false,
         over: Box::default(),
         opens: w::Opens::Tier(w::OpensTier { name: name.into() }),
-        card: w::Card { name: name.into(), who: Box::default(), facts },
+        card: w::Card { line: None, name: name.into(), who: Box::default(), facts },
     }
 }
 #[test]
@@ -824,6 +832,7 @@ fn follows_boxes_follow_only_the_read_documents() {
     let pat = super::team::member(4, c::PartyKind::Person, b"Pat", c::HeldRole::Member);
     let login = super::team::member(4, c::PartyKind::Person, b"", c::HeldRole::Member);
     let main = w::BranchPath {
+        gathered: None,
         repository: None,
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(Box::new([

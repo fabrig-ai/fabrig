@@ -268,6 +268,25 @@ fn a_ways_watch_delivers_the_stock_items_and_readers_permission_after_commit() {
 }
 
 #[test]
+fn a_project_without_ways_toml_watches_the_stock_catalogue() {
+    let mut driver = driver();
+    let session = driver.session();
+    watch(&mut driver, session);
+    driver.settle();
+    let documents = documents(&driver);
+    let [panel] = documents.as_slice() else { panic!("one initial ways document") };
+    assert_eq!(panel.ways.len(), STOCK_WAYS);
+    let offered: Vec<_> = panel.offered.iter().map(|row| row.name.as_ref()).collect();
+    assert_eq!(offered, [b"land".as_slice(), b"hand-it-over", b"milestone"]);
+    for row in &panel.offered {
+        let path = row.path.as_ref().expect("every stock way lands");
+        assert_eq!(path.branch, panel.own.branch);
+        assert!(!path.stops.is_empty());
+        assert!(row.faults.is_empty());
+    }
+}
+
+#[test]
 fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
     let mut driver = driver();
     let next_owner = member(&mut driver);
@@ -303,7 +322,11 @@ fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
         key: [30; 16],
         digest: [30; 32],
         carried: None,
-        request: engine::Application::Forge(forge::Ask::Adopt(fixtures::adoption(FORGE))),
+        // Observe adoption apart from the home's separate revision mark.
+        request: engine::Application::Forge(forge::Ask::Adopt(forge::Adoption {
+            home: false,
+            ..fixtures::adoption(FORGE)
+        })),
     }));
     driver.settle();
     let got = documents(&driver);
@@ -969,6 +992,30 @@ fn stock_ways_paths_follow_the_projects_ci_and_tiers() {
             assert_eq!(path_words(&way.path), expected, "{}: {ci_and_tiers}", String::from_utf8_lossy(&way.name));
         }
     }
+}
+
+#[test]
+fn a_ways_watch_draws_the_gallery_over_the_project() {
+    // The full nested route over this floor's CI and tiers exceeds the ordinary 24 stops.
+    const NESTED_MILESTONE_STOPS: usize = 30;
+    let driver = path_driver(true, false);
+    let got = documents(&driver);
+    let [panel] = got.as_slice() else { panic!("one initial ways document") };
+    assert_eq!(panel.gallery.len(), temper_protocol_ways::gallery().len());
+    for (row, entry) in panel.gallery.iter().zip(temper_protocol_ways::gallery()) {
+        assert_eq!(row.name.as_ref(), entry.name);
+    }
+    let milestone = panel.gallery.iter().find(|row| row.name.as_ref() == b"one-landing-milestone").unwrap();
+    let path = milestone.path.as_ref().unwrap();
+    assert_eq!(path.repository, panel.own.repository);
+    assert_eq!(path.branch, panel.own.branch);
+    assert_eq!(path.stops.len(), NESTED_MILESTONE_STOPS, "{}", path_words(path));
+    assert_eq!(path.gathered.as_ref().unwrap().recipe.as_ref(), b"goal");
+    let offered: Vec<_> = panel.offered.iter().map(|row| row.name.as_ref()).collect();
+    assert_eq!(offered, [b"land".as_slice(), b"hand-it-over", b"milestone"]);
+    assert_eq!(panel.ways.len(), STOCK_WAYS);
+    assert_eq!(panel.current, Some(1));
+    assert!(panel.own.same(&panel.ways[1].path));
 }
 
 fn see_ways(driver: &mut Driver, completion: u32) -> String {
