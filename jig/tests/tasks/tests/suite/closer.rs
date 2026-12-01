@@ -3,6 +3,8 @@ use jig_domain_tasks::{self as tasks, EndedBy, Executor, Party, Problem, Refusal
 use jig_tasks_world::{LIMITS, Reply, World, task};
 use jig_test_domain::test_support as domain_test;
 
+mod holdings;
+
 fn member() -> tasks::New {
     let mut member = task(1, &[]);
     member.flags.ended_by = EndedBy::Closer(tasks::Closer { connector: 1, code: 6 });
