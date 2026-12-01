@@ -246,7 +246,7 @@ You triage a red for a goal's coordinator. Read the tree, the design, the goal's
 - designer.report | designer | Cite the design by path and section, and finish with a report listing the family's changes: a name, the sections and status entries each closes, what it owns, its dependencies and its effort | reference-code-production.md, 5
 - coding.push-early | coding | Push early, and finish with what was done and a Left list of what was found and not owned | reference-code-production.md, 6 and 14
 - coding.not-owned | coding | Never fix what the change does not own; a story failing for code it does not own is marked ignored, the fault its reason | reference-code-production.md, 14
-- coding.pre-pr | coding | Run the project's checks, `.temper/pre-pr`, before delivering | reference-code-production.md, 6 and 14
+- coding.pre-pr | coding | Run the project's checks, its `deliver` and `finish` hooks, before delivering | reference-code-production.md, 6 and 14
 - coding.ask | coding | Where the change's words and the design leave a choice it cannot make, push what it has and ask its change, with options and a recommendation | reference-code-production.md, 8
 - coordinator.cut | coordinator | The cut: read the draft and the designs, survey where worth it, shape the plan, then the shared design, a designer's change per family and its own changes, all into the goal's own branch | reference-code-production.md, 5
 - coordinator.families | coordinator | On a designer's result, the family's changes as one batch, each after its dependencies | reference-code-production.md, 5
@@ -291,11 +291,11 @@ prerequisites:
 - the project, its repository adopted
 - the reference's figures as `limits` and `temper-limits` settings, over the stock
 - `forge.change_policy.questions` at 4
-- the project's `merge_job`, `.temper/merge`, in `application.landing`
+- `.temper/hooks/merge` in the repository
 - the tier `goal`: workflow `tier-goal.yml`, `branch` `goal`, `span_ms` 1200000
 - the tier `slow`: workflow `tier-slow.yml`, following main
 - the repository merges by a merge commit
-- `.temper/pre-pr` and `.temper/merge` in the repository
+- `.temper/hooks/deliver`, `finish` and `merge` in the repository
 - `AGENTS.md` (with its "1. In one page"), `DESIGN.md` and `skein/docs/foundation/programming-model.md` on the repository's `main`
 - `reference-code-production.md` and `reference-landing.md` at the path the walk names
 
