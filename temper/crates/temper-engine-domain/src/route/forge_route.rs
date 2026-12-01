@@ -3846,21 +3846,6 @@ mod milestones;
 
 pub(super) use milestones::saved as milestone_saved;
 
-#[cfg(test)]
-fn change_inputs<'a>(
-    domain: &'a Domain,
-    limits: &'a Limits,
-) -> temper_engine_domain_translate::change_plan::Inputs<'a> {
-    temper_engine_domain_translate::change_plan::Inputs {
-        core: jig_domain_core::test_access::core(&domain.engine),
-        forge: &domain.forge,
-        connector: domain.config.forge_connector,
-        forge_limits: &limits.forge,
-        task_limits: &limits.tasks,
-        authority_segments: limits.authority.segments,
-    }
-}
-
 /// A goal's prepared landing delegate (temper/docs/design/domain/forge/goal-plan.md, 4).
 #[expect(clippy::too_many_arguments, reason = "the resolved source and landing accompany the admitted change context")]
 pub fn prepared_change(

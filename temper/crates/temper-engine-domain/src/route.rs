@@ -739,15 +739,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
     forge_route::entry_numbers::retain(domain, env);
 }
 
-#[cfg(test)]
-pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {
-    match jig_domain_core::test_access::core(&domain.engine).replay_call(key) {
-        Some(core::CallReplay::Core(part)) => Some(forge_route::effect_answer(domain, key, &part)),
-        Some(core::CallReplay::Connector { .. }) => crate::translate::connector_answer(domain, key),
-        None => None,
-    }
-}
-
 pub(crate) fn decide_call(
     domain: &mut Domain,
     env: &Env<Limits>,

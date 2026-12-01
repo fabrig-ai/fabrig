@@ -32,6 +32,28 @@ mod settling;
 mod settling_due;
 mod taking;
 
+fn call_answer(domain: &super::Domain, key: crate::CallKey) -> Option<crate::CallAnswer> {
+    match test_access::core(&domain.engine).replay_call(key) {
+        Some(jig_domain_core::CallReplay::Core(part)) => Some(super::effect_answer(domain, key, &part)),
+        Some(jig_domain_core::CallReplay::Connector { .. }) => crate::translate::connector_answer(domain, key),
+        None => None,
+    }
+}
+
+fn change_inputs<'a>(
+    domain: &'a super::Domain,
+    limits: &'a super::Limits,
+) -> temper_engine_domain_translate::change_plan::Inputs<'a> {
+    temper_engine_domain_translate::change_plan::Inputs {
+        core: test_access::core(&domain.engine),
+        forge: &domain.forge,
+        connector: domain.config.forge_connector,
+        forge_limits: &limits.forge,
+        task_limits: &limits.tasks,
+        authority_segments: limits.authority.segments,
+    }
+}
+
 fn has_create(ops: &[Op]) -> bool {
     for op in ops {
         let Op::Create { .. } = op else { continue };
@@ -464,8 +486,7 @@ fn a_nested_goal_holding_its_branch_under_its_own_number_keeps_the_default_desti
     assert_eq!(domain.forge.hold(&name).expect("old branch held").task, GOAL_TASK);
     let change = crate::ChangeCall::words(b"Small fix".as_slice().into(), None);
     assert_eq!(change.landing, None);
-    let Ok(destination) =
-        super::change_inputs(&domain, &env.limits).change_destination(GOAL_TASK, &adopted(1), &change)
+    let Ok(destination) = change_inputs(&domain, &env.limits).change_destination(GOAL_TASK, &adopted(1), &change)
     else {
         panic!("legacy goal's change admitted")
     };
@@ -4835,7 +4856,7 @@ fn a_changes_spending_floors_use_its_saved_charters() {
             &mut skein_lib::Queue::uncapped(),
         );
         assert!(domain.forge.change(context.task).is_some());
-        let spend = super::change_inputs(&domain, &env.limits).change_spend(context.task);
+        let spend = change_inputs(&domain, &env.limits).change_spend(context.task);
         assert_eq!(spend.is_some(), found);
         if let Some(spend) = spend {
             assert_eq!(spend.coding, expected);

@@ -329,10 +329,7 @@ fn red_list_is_a_fresh_goal_local_read_with_no_call_record() {
         let (mut domain, env) = fixture(b"main");
         let (answer, writes) = tool_call(&mut domain, &env, task, 1, crate::RedCall::List);
         assert!(writes.is_empty());
-        assert!(
-            crate::route::call_answer(&domain, crate::CallKey { task, attempt: 1, completion: 1, position: 1 })
-                .is_none()
-        );
+        assert!(super::call_answer(&domain, crate::CallKey { task, attempt: 1, completion: 1, position: 1 }).is_none());
         let crate::CallAnswer::Red(reply) = answer else { panic!("red list") };
         if task == 7 {
             let crate::RedToolAnswer::List { goal, bound, reds } = *reply else { panic!("list") };
