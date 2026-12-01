@@ -263,6 +263,12 @@ fn result_head(b: &mut Builder, line: &[u8], paint: Option<Style>, words: &Words
     b.run(TextRun::Plain, line);
     b.close();
 }
+fn open_agent_blocks(b: &mut Builder) {
+    b.style(look::AGENT);
+    b.open(Role::Group);
+    b.style(look::BULLETS);
+    b.style(look::SPACED);
+}
 fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
     b.open(Role::Item);
     match entry {
@@ -277,9 +283,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
             paragraphs(b, bytes, &prefix);
         }
         Entry::Agent { words: bytes, growing } => {
-            b.style(look::AGENT);
-            b.open(Role::Group);
-            b.style(look::BULLETS);
+            open_agent_blocks(b);
             if *growing {
                 skein_ui::markdown::read_growing(bytes, 2, |b| text(b, Role::Text, b" ", Some(look::END)), b);
             } else {
@@ -288,9 +292,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) {
             b.close();
         }
         Entry::Viewed(pieces) => {
-            b.style(look::AGENT);
-            b.open(Role::Group);
-            b.style(look::BULLETS);
+            open_agent_blocks(b);
             for piece in pieces {
                 match piece {
                     Piece::Text(bytes) => skein_ui::markdown::read(bytes, 2, b),

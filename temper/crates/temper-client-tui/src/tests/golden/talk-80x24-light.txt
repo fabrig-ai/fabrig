@@ -6,10 +6,10 @@
 ❯ Fine. From now on, port likely() and unlikely() as plain conditions.
 
 ✦ That's a rule for every port. Add it to my rules?
+
   1. Yes, add it — it applies from my next run
   2. Just for this port
   3. Tell it something else
-
 
 
 

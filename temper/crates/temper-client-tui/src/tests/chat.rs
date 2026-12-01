@@ -77,7 +77,7 @@ pub(super) fn talk_root(case: &str) -> Domain {
     f::talk_root(case, &[])
 }
 
-fn view() -> crate::View {
+pub(super) fn view() -> crate::View {
     let words = f::words();
     let page = temper_client_view_words::Limits::of(&f::limits(), words.view()).unwrap();
     crate::View::new(&crate::limits(&f::limits(), &page.tree, 512).unwrap(), words)
@@ -713,6 +713,114 @@ fn agent_markdown_tables_share_columns() {
             }
         }
     }
+}
+
+// Enough room for the block fixtures and the composer without scrolling.
+const BLOCK_FRAME: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 40 };
+
+fn block_frame(entries: Box<[Entry]>) -> skein_ui_screen::Frame {
+    use skein_ui_screen::{Focus, Frame, render};
+    let view = draw(data(entries), None, BLOCK_FRAME.columns);
+    let mut frame = Frame::new(BLOCK_FRAME);
+    render(view.tree(), &crate::theme(Scheme::Dark, None), BLOCK_FRAME, &mut Focus::default(), &mut frame);
+    frame
+}
+
+#[test]
+fn agent_markdown_leaves_one_gap_only_between_blocks() {
+    let bytes = b"Where things stand:\n\n## Milestones in flight\n| Goal | State |\n|---|---|\n| csv | Running |\n\
+                  - one\n- two\n  - two, nested\n\n- three\n\n1. first\n2. second\n\n```\nline one\nline two\n```\n\nAll done.";
+    for growing in [false, true] {
+        let frame = block_frame(Box::new([
+            Entry::Agent { words: bytes.as_slice().into(), growing },
+            Entry::Said(b"Next".as_slice().into()),
+        ]));
+        let printed = frame.text();
+        assert_eq!(frame_row(&printed, "Where things stand").0, 0);
+        frame_rows(
+            &printed,
+            "Where things stand",
+            &[
+                "✦ Where things stand:",
+                "",
+                "  #### Milestones in flight",
+                "",
+                "  Goal │ State",
+                "  ─────┼────────",
+                "  csv  │ Running",
+                "",
+                "  • one",
+                "  • two",
+                "    • two, nested",
+                "",
+                "  • three",
+                "",
+                "  1. first",
+                "  2. second",
+                "",
+                "      `line one",
+                "      line two",
+                "      `",
+                "",
+                "  All done.",
+                "",
+                "❯ Next",
+            ],
+        );
+        let (last, words) = frame_row(&printed, "All done.");
+        let end = &frame.row(last).unwrap()[words.len()];
+        assert_eq!((end.glyph, end.paint.reverse), (' ', growing));
+    }
+}
+
+#[test]
+fn a_printed_view_keeps_its_own_rows_together() {
+    use temper_client_protocol_wire::v1 as w;
+    let path = p::path(&[
+        (w::Actor::Person, w::PathStep::Ask, b"ask for a change"),
+        (w::Actor::Code, w::PathStep::Check, b"check it"),
+    ]);
+    let charter = w::View::Charter(w::CharterView { charter: 1, card: p::card() });
+    let frame = block_frame(Box::new([Entry::Viewed(Box::new([
+        Piece::Text(b"First, the path:".as_slice().into()),
+        Piece::View(printed::Printed::Drawn(Box::new(w::View::Path(path)))),
+        Piece::Text(b"Here is the way:".as_slice().into()),
+        Piece::View(printed::Printed::Drawn(Box::new(p::way(false)))),
+        Piece::View(printed::Printed::Drawn(Box::new(charter))),
+        Piece::Text(b"Those are the rules.".as_slice().into()),
+    ]))]));
+    frame_rows(
+        &frame.text(),
+        "First, the path",
+        &[
+            "✦ First, the path:",
+            "",
+            "  ○ ask for a change",
+            "      ▪ check it",
+            "",
+            "  Here is the way:",
+            "",
+            "  You approve",
+            "  An agent makes each change; nothing reaches main until you approve it.",
+            "",
+            "  ○ you ask",
+            "  ✦ produce",
+            "      ▪ check",
+            "  ✦ repair",
+            "      ▪ check",
+            "  ○ you approve",
+            "  ✦ resolve",
+            "      ▪ merge",
+            "      ┃ main",
+            "",
+            "  The coding agent",
+            "  an agent",
+            "  Can:",
+            "    push its branch",
+            "",
+            "  Those are the rules.",
+        ],
+    );
 }
 
 // A later edit moves the lines written earlier in the turn before sections are found.

@@ -201,7 +201,8 @@ fn the_talks_are_their_goldens() {
         part.head.as_mut().unwrap().project = b"vsr-rs".as_slice().into();
         let mut footer = foot::read(&root, &tui, &f::words(), WALL);
         footer.project = Some(b"vsr-rs".as_slice().into());
-        let mut view = f::view();
+        // Use the chat tree's Markdown depth so the numbered list is parsed as one block.
+        let mut view = chat::view();
         view::signed(&mut view, &view::Signed { body: view::Body::Chat(part), foot: footer }, &mut Queue::uncapped());
         views.push(view).unwrap();
     }

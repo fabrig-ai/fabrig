@@ -1,7 +1,7 @@
-  2. csv-export: the export button on
     the report page.
   3. fix-login: a session no longer ends
     when the forge restarts.
+
   csv-export's last task waits on you:
   whether the file separates its
   values with a comma or a
