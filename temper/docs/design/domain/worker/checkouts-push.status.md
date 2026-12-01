@@ -1,7 +1,8 @@
 # checkouts-push: status
 
-2026-11-30. Where the tree's code lags or departs from [checkouts-push.md](checkouts-push.md).
+2026-12-01. Where the tree's code lags or departs from [checkouts-push.md](checkouts-push.md).
 
+- **Design departs:** 1, from the request of 2026-12-01 to let a change delete what a landed merge brought (finding 2/179), decided by its plan: the request keeps the check off "the HEAD the domain checked out"; the design keeps it off a HEAD at the hold's `pushed` instead. So a resumed run's saved work, checked out but carrying a merge no check has seen, and a copy's tip (section 9) are still checked. The request's case, a change at a goal branch's merge tip, is a HEAD at `pushed`, and the merge's own guard, which the request keeps, needs the rest checked.
 
 
 

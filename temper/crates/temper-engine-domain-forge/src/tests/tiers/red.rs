@@ -1,8 +1,10 @@
 //! A landing's red wakes its subscribed goals (temper/docs/design/domain/after-landing.md, 7).
 use super::*;
+use crate::findings::{BlameStrength, BlamedLanding, FindingBlame, FindingCleared, FindingSignature, VerdictFiling};
 use core::fmt::Write;
 
 const GOAL: u64 = 91;
+const LOWER_GOAL: u64 = 90;
 const OTHER_GOAL: u64 = 92;
 const SECOND_CHANGE: u64 = 52;
 const THIRD_CHANGE: u64 = 53;
@@ -152,24 +154,35 @@ fn expected(goal: u64, subscription: u64, commit: api::Commit, failing: p::Failu
         class: Class::Wakes,
     }
 }
-fn filings(out: &[Request]) -> Vec<FileFinding> {
+fn filings(out: &[Request]) -> Vec<(Option<u64>, &VerdictFiling)> {
     out.iter()
         .filter_map(|request| match request {
-            Request::FileRedFinding { task, follow, finding } => {
+            Request::FileRedFinding { task, goal, filing } => {
                 assert_eq!(*task, TIER_TASK);
-                assert_eq!(*follow, None);
-                Some(finding.clone())
+                Some((*goal, filing))
             }
             _ => None,
         })
         .collect()
 }
-fn expected_finding() -> FileFinding {
-    FileFinding {
+fn expected_finding() -> VerdictFiling {
+    VerdictFiling {
         project: 5,
         kind: FindingKind::Red,
         severity: Severity::High,
-        area: None,
+        follow: None,
+        signature: FindingSignature {
+            repository: REPO,
+            source: TIER.into(),
+            ids: Box::new([FIRST_TEST.into()]),
+            first: b"first job failed".as_slice().into(),
+            many: false,
+        },
+        blame: Some(FindingBlame {
+            strength: BlameStrength::Owned,
+            landings: Box::new([BlamedLanding { commit: NEXT_TIP, goals: Box::new([]) }]),
+            moved: None,
+        }),
         title: b"Red after landing on main: tier browser".as_slice().into(),
         body: format!(
             "Red after landing: tier browser run 1 blames landing {} on main: 1 failing.\nsuite.first\nRun: https://forge.example/run/71\nEnd of job tests's log:\nfirst job failed\n\nEnd of job second's log:\nsecond job failed\n",
@@ -177,6 +190,26 @@ fn expected_finding() -> FileFinding {
         ).into_bytes().into(),
     }
 }
+fn keep_filing(d: &mut Domain, filing: &VerdictFiling) -> Finding {
+    let write = d.prepare_verdict_filing(&LIMITS, env().wall, Filer::Task(TIER_TASK), filing).unwrap();
+    let finding = write.row.clone();
+    d.commit_finding(&LIMITS, write, &mut Queue::uncapped());
+    finding
+}
+
+fn next_run(d: &mut Domain, failing: &[&[u8]]) {
+    let next = pending(
+        Box::new([p::Landing { commit: LAST_TIP, key: LAST_TIP }]),
+        p::Part::Rerun { failed: Box::new([FIRST_TEST.into()]) },
+        failures(failing),
+    );
+    let mut next = row(&next).clone();
+    next.record.failing = row(d).record.failing.clone();
+    next.record.run.as_mut().unwrap().number = 2;
+    next.result.as_mut().unwrap().passed = failing.is_empty();
+    d.tiers.insert((REPO, TIER.into()), next).unwrap();
+}
+
 fn job_logs(second: Option<&[u8]>) -> Box<[JobLog]> {
     Box::new([
         JobLog { name: b"tests".as_slice().into(), end: Some(LOG.into()) },
@@ -230,9 +263,7 @@ fn a_goals_landing_red_reaches_its_goal_branch_without_a_main_subscription() {
     // The branch topic knows the work landed into it, not the closer's landing out of it.
     subscribe(&mut d, GOAL, SUBSCRIPTION, branch, &[THIRD_CHANGE]);
     subscribe(&mut d, OTHER_GOAL, NEXT_SUBSCRIPTION, b"release", &[CHANGE]);
-    settled_step(&mut d, RELEASE, false);
-    logs(&mut d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
-    let out = settled_step(&mut d, RELEASE + 1, false);
+    let out = finish_with_logs(&mut d);
     let mut wanted = expected(GOAL, SUBSCRIPTION, NEXT_TIP, failures(&[FIRST_TEST]), job_logs(Some(SECOND_LOG)));
     let Request::News { topic, .. } = &mut wanted else { panic!("expected news") };
     *topic = Topic::Landings { repository: REPO, branch: branch.as_slice().into() };
@@ -260,9 +291,7 @@ fn two_red_landings_tell_each_goal_its_own_failures() {
     verification(&mut d, NEXT_TIP, &[SECOND_CHANGE]);
     subscribe(&mut d, GOAL, SUBSCRIPTION, b"main", &[CHANGE]);
     subscribe(&mut d, OTHER_GOAL, NEXT_SUBSCRIPTION, b"main", &[SECOND_CHANGE]);
-    settled_step(&mut d, RELEASE, false);
-    logs(&mut d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
-    let out = settled_step(&mut d, RELEASE + 1, false);
+    let out = finish_with_logs(&mut d);
     assert_eq!(
         news(&out),
         [
@@ -366,6 +395,12 @@ fn failed_jobs_share_the_log_budget_and_keep_ends() {
     );
 }
 
+fn finish_with_logs(d: &mut Domain) -> Box<[Request]> {
+    settled_step(d, RELEASE, false);
+    logs(d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
+    settled_step(d, RELEASE + 1, false)
+}
+
 fn many_report() -> Domain {
     let mut d = reports::one();
     verification(&mut d, NEXT_TIP, &[CHANGE]);
@@ -394,8 +429,31 @@ fn a_many_report_names_its_tests_in_a_finding() {
     let mut d = many_report();
     let out = finish(&mut d);
     assert_eq!(news(&out).len(), 0);
-    assert_eq!(filings(&out)[0].body.as_ref(), many_words());
+    let calls = filings(&out);
+    let [(None, call)] = calls.as_slice() else { panic!("one unrouted filing") };
+    assert_eq!(call.body.as_ref(), many_words());
+    assert!(call.signature.many);
+    assert!(call.signature.ids.is_empty());
 }
+#[test]
+fn a_many_red_takes_ids_without_changing_its_title() {
+    let mut d = many_report();
+    let out = finish(&mut d);
+    let calls = filings(&out);
+    let [(_, call)] = calls.as_slice() else { panic!("one many filing") };
+    let original = keep_filing(&mut d, call);
+    next_run(&mut d, &[FIRST_TEST]);
+    settled_step(&mut d, RELEASE + 3, false);
+    respond(&mut d, Err(api::Error::Missing));
+    settled_step(&mut d, RELEASE + 4, false);
+    let filled = d.finding(original.project, original.number).unwrap();
+    let signature = filled.signature.as_ref().unwrap();
+    assert_eq!((signature.many, signature.ids.as_ref()), (false, [Box::from(FIRST_TEST)].as_slice()));
+    assert_eq!(filled.blame.as_ref().unwrap().strength, BlameStrength::Suspected);
+    assert_eq!(filled.title, original.title);
+    assert_eq!(filled.body, original.body);
+}
+
 #[test]
 fn a_many_report_names_its_tests_in_goal_news() {
     let mut d = many_report();
@@ -423,12 +481,10 @@ fn a_new_run_drops_many_names_even_when_a_receipt_is_reused() {
 fn a_red_without_a_subscribed_goal_still_judges() {
     let mut d = one();
     d.subscriptions.remove(&(GOAL, Topic::Landings { repository: REPO, branch: b"main".as_slice().into() }));
-    settled_step(&mut d, RELEASE, false);
-    logs(&mut d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
-    let out = settled_step(&mut d, RELEASE + 1, false);
+    let out = finish_with_logs(&mut d);
     assert_eq!(news(&out).len(), 0);
     assert!(row(&d).record.run.is_none());
-    assert_eq!(filings(&out), [expected_finding()]);
+    assert_eq!(filings(&out), [(None, &expected_finding())]);
     assert_eq!(
         d.verifications.get(&(REPO, NEXT_TIP)).unwrap().tiers[0].verdict,
         Some(TierVerdict { run: 1, blame: p::Blame::Owns(failures(&[FIRST_TEST])) })
@@ -439,21 +495,17 @@ fn a_red_without_a_subscribed_goal_still_judges() {
 fn a_landing_temper_did_not_make_asks_to_file_its_red() {
     let mut d = one();
     d.verifications.remove(&(REPO, NEXT_TIP));
-    settled_step(&mut d, RELEASE, false);
-    logs(&mut d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
-    let out = settled_step(&mut d, RELEASE + 1, false);
+    let out = finish_with_logs(&mut d);
     assert_eq!(news(&out).len(), 0);
     assert!(row(&d).record.run.is_none());
-    assert_eq!(filings(&out), [expected_finding()]);
+    assert_eq!(filings(&out), [(None, &expected_finding())]);
 }
 
 #[test]
 fn a_project_ending_at_landing_files_red_even_while_a_subscribed_verification_survives() {
     let mut d = one();
     d.landing.projects.get_mut(&5).unwrap().2.wait = temper_engine_domain_forge_change::Wait::Landed;
-    settled_step(&mut d, RELEASE, false);
-    logs(&mut d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
-    let out = settled_step(&mut d, RELEASE + 1, false);
+    let out = finish_with_logs(&mut d);
     assert!(news(&out).is_empty(), "no goal hears a main red under landed, even before a switched row closes");
     let calls = filing::calls(&out);
     assert_eq!(calls.len(), 1);
@@ -486,9 +538,7 @@ fn a_red_reads_the_lowest_member_follow_from_the_landing_log() {
         outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(change)) });
         landing_log::landed(&mut d, env().wall, NEXT_TIP, task, Box::new([]), &mut Queue::uncapped());
     }
-    settled_step(&mut d, RELEASE, false);
-    logs(&mut d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
-    let out = settled_step(&mut d, RELEASE + 1, false);
+    let out = finish_with_logs(&mut d);
     assert_eq!(news(&out).len(), 0);
     let filings: Vec<_> = out
         .iter()
@@ -519,29 +569,20 @@ fn a_red_names_the_lowest_kept_member_follow() {
         change.follows = Some(ChangeFollows { follow, commits: Box::new([BASE]) });
         outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(change)) });
     }
-    settled_step(&mut d, RELEASE, false);
-    logs(&mut d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
-    let out = settled_step(&mut d, RELEASE + 1, false);
-    let filings: Vec<_> = out
-        .iter()
-        .filter_map(|request| match request {
-            Request::FileRedFinding { follow, finding, .. } => Some((*follow, finding)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(filings, [(Some(4), &expected_finding())]);
+    let out = finish_with_logs(&mut d);
+    let mut expected = expected_finding();
+    expected.follow = Some(4);
+    assert_eq!(filings(&out), [(None, &expected)]);
 }
 
 #[test]
 fn a_filed_red_is_not_filed_again_in_a_later_run() {
     let mut d = one();
     d.verifications.remove(&(REPO, NEXT_TIP));
-    settled_step(&mut d, RELEASE, false);
-    logs(&mut d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
-    let out = settled_step(&mut d, RELEASE + 1, false);
+    let out = finish_with_logs(&mut d);
     let calls = filings(&out);
-    let [call] = calls.as_slice() else { panic!("one red filing") };
-    let write = d.prepare_file_finding(&LIMITS, env().wall, Filer::Task(TIER_TASK), call.clone()).unwrap();
+    let [(None, call)] = calls.as_slice() else { panic!("one red filing") };
+    let write = d.prepare_verdict_filing(&LIMITS, env().wall, Filer::Task(TIER_TASK), call).unwrap();
     let saved = Stored::Finding(write.row);
     // A restart keeps the finding, not the disposed run or any Verification of temper's.
     let mut d = one();
@@ -556,13 +597,53 @@ fn a_filed_red_is_not_filed_again_in_a_later_run() {
 }
 
 #[test]
-fn a_landing_that_reaches_a_goal_files_no_finding() {
+fn a_landing_red_files_to_the_lowest_goal_told() {
+    for (second, lowest, told) in [(None, GOAL, 1), (Some(LOWER_GOAL), LOWER_GOAL, 2)] {
+        let mut d = one();
+        if let Some(second) = second {
+            subscribe(&mut d, second, NEXT_SUBSCRIPTION, b"main", &[SECOND_CHANGE]);
+        }
+        let out = finish_with_logs(&mut d);
+        assert_eq!(news(&out).len(), told);
+        assert_eq!(filings(&out), [(Some(lowest), &expected_finding())]);
+        let mut red_outputs = out.iter().filter(|request| {
+            matches!(request, Request::News { news: News::Red(_), .. } | Request::FileRedFinding { .. })
+        });
+        assert!(matches!(red_outputs.nth(told), Some(Request::FileRedFinding { .. })));
+    }
+}
+
+#[test]
+fn each_suspect_has_its_own_suspected_red_finding() {
+    let mut d = pending(
+        Box::new([p::Landing { commit: LAST_TIP, key: LAST_TIP }, p::Landing { commit: NEXT_TIP, key: NEXT_TIP }]),
+        p::Part::Rerun { failed: Box::new([FIRST_TEST.into()]) },
+        failures(&[FIRST_TEST]),
+    );
+    d.landing.projects.get_mut(&5).unwrap().2.verdict.suspects = p::Suspects::TellAll;
+    let out = finish_with_logs(&mut d);
+    let blames: Vec<_> = filings(&out).into_iter().map(|(_, filing)| filing.blame.as_ref().unwrap()).collect();
+    let [older, newer] = blames.as_slice() else { panic!("a filing per suspect: {blames:?}") };
+    for (blame, commit) in [(older, LAST_TIP), (newer, NEXT_TIP)] {
+        assert_eq!(blame.strength, BlameStrength::Suspected);
+        assert_eq!(blame.landings.as_ref(), [BlamedLanding { commit, goals: Box::new([]) }]);
+    }
+}
+
+#[test]
+fn a_passing_cleared_mode_run_clears_the_red_finding() {
     let mut d = one();
-    settled_step(&mut d, RELEASE, false);
-    logs(&mut d, Ok(log(SECOND_ATTEMPT, SECOND_LOG)));
-    let out = settled_step(&mut d, RELEASE + 1, false);
-    assert_eq!(news(&out).len(), 1);
-    assert_eq!(filings(&out).len(), 0);
+    let out = finish_with_logs(&mut d);
+    let calls = filings(&out);
+    let [(_, call)] = calls.as_slice() else { panic!("one filing") };
+    let original = keep_filing(&mut d, call);
+    next_run(&mut d, &[]);
+    let out = settled_step(&mut d, RELEASE + 3, false);
+    let none: [(Option<u64>, &VerdictFiling); 0] = [];
+    assert_eq!(filings(&out), none);
+    let mut expected = original;
+    expected.cleared = Some(FindingCleared { run: 2, at: env().wall });
+    assert_eq!(d.finding(expected.project, expected.number), Some(&expected));
 }
 
 #[test]

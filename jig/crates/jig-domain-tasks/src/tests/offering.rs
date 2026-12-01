@@ -195,6 +195,7 @@ fn setup(h: &mut Harness, actions: &[Setup]) {
                     refused: Box::new([]),
                     offered: Some(MESSAGE),
                     outstanding: Box::new([MESSAGE]),
+                    holding_offers: Box::new([]),
                     cumulative: 0,
                 });
             }
@@ -616,6 +617,7 @@ fn runs_hear_and_take_only_what_their_parts_offer() {
             refused: case.refused.into(),
             offered: Some(FENCE),
             outstanding: relays.clone().into(),
+            holding_offers: Box::new([]),
             cumulative: 0,
         });
         let accepted = out.iter().any(|r| match r {
@@ -856,6 +858,7 @@ fn commit_read(h: &mut Harness, read: Option<u64>, refused: &[u64], entries: &[u
         refused: refused.into(),
         offered: entries.last().copied(),
         outstanding: entries.into(),
+        holding_offers: Box::new([]),
         cumulative: 0,
     });
     assert!(

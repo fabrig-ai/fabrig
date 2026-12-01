@@ -419,7 +419,7 @@ impl Referee {
                     if record.tries().run != 1 {
                         return Err("retry-zero failure history differs from script");
                     }
-                    if !writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) if proof.task == terminal.task && proof.attempt == terminal.attempt && proof.terminal.as_ref() == Some(terminal))) { return Err("held failure and root proof are not atomic"); }
+                    if !writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) if proof.task == terminal.task && proof.attempt == terminal.attempt && proof.terminal.as_deref() == Some(terminal))) { return Err("held failure and root proof are not atomic"); }
                 } else {
                     if terminal.cumulative != 2
                         || terminal.end
@@ -533,7 +533,7 @@ impl Referee {
         {
             return Err("unassigned refusal spent a try or changed accepted expense");
         }
-        if !writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) if proof.task == terminal.task && proof.attempt == terminal.attempt && proof.turn.is_none() && proof.terminal.as_ref() == Some(terminal))) {
+        if !writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) if proof.task == terminal.task && proof.attempt == terminal.attempt && proof.turn.is_none() && proof.terminal.as_deref() == Some(terminal))) {
             return Err("unassigned refusal and canonical proof are not atomic");
         }
         if writes.iter().any(|write| {

@@ -87,6 +87,11 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
             crate::findings::finding_read(&world.root, PROJECT, u32::from(key - 170))
         });
     }
+    settle(&mut world);
+    for held in live_task(&world, goal.task).connector_holdings() {
+        assert_eq!(held.generation, 1);
+    }
+    assert_eq!(live_task(&world, goal.task).connector_holdings().len(), 2);
     let first = land_method(&mut world, &goal, 101, PATH, &[(PATH, CORE)]);
     watch(&mut world);
     let doc = document(&world).expect("findings delivered");
@@ -96,6 +101,7 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
     assert!(doc.rows.iter().all(|row| row.holder == Holder::Role(1)));
     assert_eq!(doc.rows.len(), 2);
     assert_eq!(ownership_news(&world, goal.task), [] as [&[u8]; 0]);
+    assert_eq!(live_task(&world, goal.task).connector_holdings(), []);
 
     let body = [CORE, TESTS].concat();
     let second = land_method(&mut world, &goal, 102, PATH, &[(PATH, &body)]);
@@ -117,6 +123,10 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
     assert_eq!(doc.areas[1].words.as_ref(), b"Tests and fuzzing");
     assert_eq!(doc.areas[1].owner, Some(settings::AreaOwner::Task(goal.task)));
     assert_eq!(ownership_news(&world, goal.task), [b"Findings on project 1 are yours now: 1, 2".as_slice()]);
+    let [first_hold, second_hold] = live_task(&world, goal.task).connector_holdings() else {
+        panic!("two holdings started again")
+    };
+    assert_eq!((first_hold.generation, second_hold.generation), (2, 2));
 
     world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: WATCH }));
     world.oracle_documents.clear();

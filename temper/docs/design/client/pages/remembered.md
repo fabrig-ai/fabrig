@@ -8,7 +8,7 @@ there. It draws what the engine holds, with no placeholder.
 - **Its address,** `Remembered`, at `/remembered`, of no project: the
   person's menu (`../view-navigation.md`, 1) and, on a phone, the `Accounts` tab's last row (`settings.md`, 1)
   open it. It takes the rail's frame and the
-  column of Deployment's tabs, 720 wide, with no kicker and no tabs, under its
+  column of Deployment's tabs, the one column's width (`../web/look.md`, 7), with no kicker and no tabs, under its
   own level-1 heading, "What temper remembers about you", and its lede, "What
   Ask temper keeps about you across your chats, when you ask it to. Only you
   see these lines." No entry of the rail is current on it.

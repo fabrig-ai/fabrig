@@ -3,9 +3,11 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import unittest
 
@@ -20,6 +22,15 @@ SCHEMAS = ['b/schema/note-v1.schema', 'b/schema/note-v1-part1.schema']
 CODEC_SOURCES = ['skein/testing/skein-codegen/src/lib.rs', 'skein/crates/skein-codec/src/schema.rs']
 CODEC_LIST = 'tools/merge/codecs.txt'
 JOURNEYS = 'temper/docs/design/client/web/journeys/'
+IMAGE = 'temper/tests/one-process/golden/settled-current/'
+IMAGE_TEST = 'upgrade::the_settled_image_matches_the_story'
+IMAGE_ADDED = IMAGE + 'add.txt'
+IMAGE_DELETED = IMAGE + 'deleted.txt'
+IMAGE_MODIFIED = IMAGE + 'story.txt'
+IMAGE_STABLE = IMAGE + 'state/clean'
+IMAGE_BINARY = IMAGE + 'worker/forge.image'
+BINARY_WITH_MARKER = b'opaque\x00data\n<<<<<<< only bytes\n'
+HOOK_CONFIG = '.temper/hooks/config.toml'
 
 
 def counts(first, second, comment='# Head baseline\n'):
@@ -436,6 +447,278 @@ class Merge(unittest.TestCase):
         self.assertIn(b'generator source is missing or unmerged', execution.stderr)
         self.assertFalse((self.job / 'generator-call.json').exists())
         self.assertEqual(self.snapshot(), previous)
+
+    def image_generator(self, outcome='write'):
+        self.write('tools/merge/codecs.txt', '# No codecs in this merge.\n')
+        self.write('left-input', 'common left\n')
+        self.write('right-input', 'common right\n')
+        executable = self.job / 'bin/cargo'
+        executable.parent.mkdir()
+        child = textwrap.dedent('''\
+            import json, os, sys, time
+            from pathlib import Path
+
+            os.setpgrp()
+            pid = os.getpid()
+            Path(sys.argv[1]).write_text(json.dumps({
+                'pid': pid, 'group': os.getpgrp(), 'session': os.getsid(pid)}))
+            target = Path(sys.argv[2])
+            end = time.monotonic() + 10
+            while time.monotonic() < end:
+                target.write_text('child still writing\\n')
+                time.sleep(0.01)
+            ''')
+        executable.write_text('#!/usr/bin/python3\n' + textwrap.dedent(f'''\
+            import json, os, shutil, subprocess, sys, time
+            from pathlib import Path
+
+            root = Path.cwd()
+            job = Path(os.environ['TEMPER_JOB'])
+            (job / 'image-call.json').write_text(json.dumps({{
+                'args': sys.argv[1:], 'cwd': str(root),
+                'write': os.environ.get('SKEIN_CODEGEN_WRITE'),
+                'bundle': os.environ.get('TEMPER_INTERNAL_BUNDLE'),
+                'image': os.environ.get('TEMPER_TEST_UPGRADE_IMAGE')}}))
+            directory = root / {IMAGE!r}
+            if directory.is_dir():
+                shutil.rmtree(directory)
+            directory.mkdir()
+            target = root / {IMAGE_MODIFIED!r}
+            target.write_bytes((root / 'left-input').read_bytes() +
+                               (root / 'right-input').read_bytes())
+            outcome = {outcome!r}
+            if outcome == 'fail':
+                print('partial output failed', file=sys.stderr)
+                sys.exit(101)
+            (directory / 'recount.txt').write_bytes((root / {BASELINE!r}).read_bytes())
+            (root / {IMAGE_STABLE!r}).parent.mkdir()
+            (root / {IMAGE_STABLE!r}).write_bytes(b'changed mode and bytes\\n')
+            (root / {IMAGE_BINARY!r}).parent.mkdir()
+            (root / {IMAGE_BINARY!r}).write_bytes({BINARY_WITH_MARKER!r})
+            if outcome == 'timer':
+                subprocess.Popen([sys.executable, '-c', {child!r},
+                                  str(job / 'image-child.json'), str(directory / 'late.txt')])
+                time.sleep(10)
+            if outcome == 'markers':
+                target.write_text('prefix\\n<<<<<<< head\\n=======\\n>>>>>>> base\\n')
+            if outcome == 'stage-fails':
+                (root / '.git/index.lock').touch()
+            if outcome == 'zero':
+                print('     Summary [   0.000s] 0 tests run: 0 passed, 42 skipped', file=sys.stderr)
+                sys.exit(4)
+            print('     Summary [   0.010s] 1 test run: 1 passed, 41 skipped', file=sys.stderr)
+            if outcome == 'two':
+                print('     Summary [   0.020s] 2 tests run: 2 passed, 40 skipped', file=sys.stderr)
+            '''), encoding='utf-8')
+        executable.chmod(0o755)
+        self.env['PATH'] = str(executable.parent) + ':' + self.env['PATH']
+
+    def assert_image_called(self):
+        call = self.job / 'image-call.json'
+        self.assertTrue(call.is_file(), 'the image generator was invoked')
+        self.assertEqual(json.loads(call.read_bytes()), {
+            'args': ['nextest', 'run', '--locked', '--profile', 'worlds-temper',
+                     '-p', 'temper-one-process-world', '--test', 'suite', '-E', f'test(={IMAGE_TEST})'],
+            'cwd': str(self.repository), 'write': '1', 'bundle': 'none', 'image': '1'})
+
+    def image_conflict(self):
+        self.write(IMAGE_MODIFIED, 'common story\n')
+        self.write(IMAGE_DELETED, 'common file removed on base\n')
+        self.write(IMAGE_STABLE, 'clean executable\n')
+        (self.repository / IMAGE_STABLE).chmod(0o755)
+        self.commit('common')
+        self.git('branch', 'base')
+        self.write(IMAGE_MODIFIED, 'head story\n')
+        self.write(IMAGE_DELETED, 'head version of deleted file\n')
+        self.write(IMAGE_ADDED, 'added on head\n')
+        self.write('left-input', 'head input\n')
+        head = self.commit('head')
+        self.git('checkout', '-q', 'base')
+        self.write(IMAGE_MODIFIED, 'base story\n')
+        self.git('rm', '--', IMAGE_DELETED)
+        self.write(IMAGE_ADDED, 'added on base\n')
+        self.write('right-input', 'base input\n')
+        base = self.commit('base')
+        self.merge_conflict(head, base)
+        self.assert_stages({IMAGE_ADDED: {2, 3}, IMAGE_DELETED: {1, 2}, IMAGE_MODIFIED: {1, 2, 3}})
+        return [{'path': IMAGE_ADDED, 'kind': 'added'},
+                {'path': IMAGE_DELETED, 'kind': 'deleted', 'by': 'base', 'commit': base[:12]},
+                {'path': IMAGE_MODIFIED, 'kind': 'modified'}]
+
+    def image_snapshot(self):
+        directory = self.repository / IMAGE
+        return {str(path.relative_to(directory)): (path.read_bytes(), stat.S_IMODE(path.stat().st_mode))
+                for path in directory.rglob('*') if path.is_file()}
+
+    def assert_image_restored(self, left, diagnostic):
+        previous = self.image_snapshot()
+        index = self.git('ls-files', '-s', '-z').stdout
+        execution = self.run_merge([], left)
+        self.assertIn(diagnostic, execution.stderr)
+        self.assert_image_called()
+        self.assertEqual(self.image_snapshot(), previous)
+        self.assertEqual(self.git('ls-files', '-s', '-z').stdout, index)
+        self.assertFalse(list(self.job.glob('.merge-image-*')))
+        return previous
+
+    def test_image_is_rebuilt_from_the_merged_tree_and_only_its_directory_is_staged(self):
+        self.image_generator()
+        conflicts = self.image_conflict()
+        outside = ('--', '.', f':(exclude){IMAGE}')
+        index = self.git('ls-files', '-s', '-z', *outside).stdout
+        status = self.git('status', '--porcelain', '-z', *outside).stdout
+        tree = {path: content for path, content in self.snapshot()[1].items()
+                if not path.startswith(os.fsencode(IMAGE))}
+        execution = self.run_merge([item['path'] for item in conflicts], [])
+        self.assertIn(b'Summary [   0.010s] 1 test run', execution.stderr)
+        self.assert_image_called()
+        expected = {IMAGE_MODIFIED: b'head input\nbase input\n',
+                    IMAGE_STABLE: b'changed mode and bytes\n', IMAGE_BINARY: BINARY_WITH_MARKER,
+                    IMAGE + 'recount.txt': counts(12, 12).encode()}
+        self.assertEqual(self.git('ls-files', '-z', '--', IMAGE).stdout,
+                         b''.join(os.fsencode(path) + b'\0' for path in sorted(expected)))
+        for path, content in expected.items():
+            self.assertEqual((self.repository / path).read_bytes(), content)
+            self.assertEqual(self.git('show', f':0:{path}').stdout, content)
+            self.assertEqual(self.git('ls-files', '-s', '--', path).stdout.split()[0], b'100644')
+        self.assertEqual(self.git('ls-files', '-s', '-z', *outside).stdout, index)
+        self.assertEqual(self.git('status', '--porcelain', '-z', *outside).stdout, status)
+        self.assertEqual({path: content for path, content in self.snapshot()[1].items()
+                          if not path.startswith(os.fsencode(IMAGE))}, tree)
+        self.assertFalse(list(self.job.glob('.merge-image-*')))
+
+    def test_image_runs_after_the_baseline_recount(self):
+        self.image_generator()
+        self.write(IMAGE_MODIFIED, 'common story\n')
+        self.conflict(other=True, other_path=IMAGE_MODIFIED)
+        self.run_merge([BASELINE, IMAGE_MODIFIED], [])
+        self.assert_image_called()
+        self.assert_recounted()
+        self.assertEqual(self.git('show', f':0:{IMAGE}recount.txt').stdout, counts(6, 6).encode())
+
+    def test_image_does_not_run_beside_source_or_kept_image_conflicts(self):
+        for path in ('temper/x.rs', 'temper/tests/one-process/golden/settled/story.txt'):
+            with self.subTest(path=path):
+                self.setUp()
+                self.image_generator()
+                self.write(IMAGE_MODIFIED, 'common story\n')
+                self.write(path, 'common other file\n')
+                self.conflict(baseline=False, other=True, other_path=IMAGE_MODIFIED, other_paths=[path])
+                previous = self.image_snapshot()
+                self.run_merge([], sorted([path, IMAGE_MODIFIED]))
+                self.assertEqual(self.image_snapshot(), previous)
+                self.assertFalse((self.job / 'image-call.json').exists())
+
+    def image_rename(self, source, target):
+        self.write(source, 'common file\n' * 10)
+        self.commit('common')
+        self.git('branch', 'base')
+        self.write(source, 'head edits the source\n')
+        head = self.commit('head edits the source')
+        self.git('checkout', '-q', 'base')
+        (self.repository / target).parent.mkdir(parents=True, exist_ok=True)
+        self.git('mv', '--', source, target)
+        rename = self.commit('base renames the source')
+        # The net diff looks like a deletion to the merge. The separate rename
+        # commit is still visible to the hook's history check.
+        self.write(target, 'base rewrites the destination\n')
+        base = self.commit('rewrite destination')
+        self.merge_conflict(head, base)
+        self.assert_stages({source: {1, 2}})
+        return {'path': source, 'kind': 'renamed', 'by': 'base', 'to': target, 'commit': rename[:12]}
+
+    def test_image_rejects_a_rename_out(self):
+        self.image_generator()
+        record = self.image_rename(IMAGE_MODIFIED, 'outside.txt')
+        self.run_merge([], [record])
+        self.assertFalse((self.job / 'image-call.json').exists())
+
+    def test_image_rejects_a_rename_in(self):
+        self.image_generator()
+        source = 'outside.txt'
+        self.write(source, 'common file\n')
+        self.commit('common')
+        self.git('branch', 'base')
+        (self.repository / IMAGE).mkdir(parents=True)
+        self.git('mv', '--', source, IMAGE_MODIFIED)
+        head = self.commit('head renames into the image')
+        self.git('checkout', '-q', 'base')
+        self.write(IMAGE_MODIFIED, 'base adds the same destination\n')
+        base = self.commit('base adds the destination')
+        self.merge_conflict(head, base)
+        self.assert_stages({IMAGE_MODIFIED: {2, 3}})
+        self.run_merge([], [{'path': IMAGE_MODIFIED, 'kind': 'renamed', 'by': 'head',
+                             'from': source, 'commit': head[:12]}])
+        self.assertFalse((self.job / 'image-call.json').exists())
+
+    def test_image_settles_a_rename_within_its_directory(self):
+        self.image_generator()
+        self.image_rename(IMAGE_MODIFIED, IMAGE + 'inside.txt')
+        self.run_merge([IMAGE_MODIFIED], [])
+        self.assert_image_called()
+        self.assertEqual(self.git('show', f':0:{IMAGE_MODIFIED}').stdout, b'common left\ncommon right\n')
+        self.assertFalse((self.repository / IMAGE / 'inside.txt').exists())
+
+    def test_image_requires_exactly_one_test_in_the_last_summary(self):
+        for outcome, diagnostic in (('zero', b'image generator exited 4'),
+                                    ('two', b'did not report exactly one test run')):
+            with self.subTest(outcome=outcome):
+                self.setUp()
+                self.image_generator(outcome)
+                self.assert_image_restored(self.image_conflict(), diagnostic)
+
+    def test_failed_image_run_restores_the_directory_and_index(self):
+        self.image_generator('fail')
+        self.assert_image_restored(self.image_conflict(), b'image generator exited 101')
+
+    def test_image_timer_stops_a_writer_in_its_own_process_group_before_restore(self):
+        try:
+            (Path('/proc') / str(os.getpid()) / 'stat').read_bytes()
+            for entry in Path('/proc').iterdir():
+                if entry.name.isdecimal():
+                    try:
+                        (entry / 'stat').read_bytes()
+                    except (FileNotFoundError, ProcessLookupError):
+                        pass
+            session = os.getsid(0)
+        except (OSError, AttributeError) as error:
+            self.skipTest(f'cannot list session processes: {error}')
+        self.image_generator('timer')
+        self.write(HOOK_CONFIG, 'format = 1\n[ merge ] # for this test\n timeout_seconds = 62\n')
+        conflicts = self.image_conflict()
+        started = time.monotonic()
+        previous = self.assert_image_restored(conflicts, b'image generator timed out')
+        self.assertLess(time.monotonic() - started, 5)
+        child = json.loads((self.job / 'image-child.json').read_bytes())
+        self.assertEqual(child['pid'], child['group'])
+        self.assertNotEqual(child['session'], child['group'])
+        self.assertNotEqual(child['session'], session)
+        time.sleep(1)
+        self.assertEqual(self.image_snapshot(), previous)
+        try:
+            fields = Path(f'/proc/{child["pid"]}/stat').read_bytes().rpartition(b')')[2].split()
+        except FileNotFoundError:
+            pass
+        else:
+            self.assertIn(fields[0], (b'Z', b'X'), 'the separate group still has a live writer')
+
+    def test_image_never_starts_without_time_to_restore(self):
+        self.image_generator()
+        self.write(HOOK_CONFIG, '[merge]\ntimeout_seconds = 60\n')
+        conflicts = self.image_conflict()
+        previous = self.image_snapshot()
+        execution = self.run_merge([], conflicts)
+        self.assertIn(b'no time left for the image generator', execution.stderr)
+        self.assertFalse((self.job / 'image-call.json').exists())
+        self.assertEqual(self.image_snapshot(), previous)
+
+    def test_image_with_a_text_marker_is_left_and_restored(self):
+        self.image_generator('markers')
+        self.assert_image_restored(self.image_conflict(), b'conflict marker in story.txt')
+
+    def test_image_is_restored_when_staging_fails(self):
+        self.image_generator('stage-fails')
+        self.assert_image_restored(self.image_conflict(), b'index.lock')
 
     def codec_generator(self, outcome='write'):
         self.write(CODEC_LIST, '# Module, then ordered schema texts\n' + CODEC + ' ' + ' '.join(SCHEMAS) + '\n')

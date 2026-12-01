@@ -180,6 +180,12 @@ pub struct CoreBriefBudgets {
     pub preferences: u32,
     /// A standing task's Now body (domain/tasks/standing.md, 6).
     pub now: u32,
+    /// A task's connector holdings (domain/engine/briefs.md, 1.5).
+    pub holdings: u32,
+}
+
+impl CoreBriefBudgets {
+    pub const HOLDINGS_BYTES: u32 = 4096;
 }
 
 /// A value an act names by its digest, kept only while the core decides.

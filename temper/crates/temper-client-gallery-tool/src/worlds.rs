@@ -1618,6 +1618,7 @@ fn change_panel(w: World, task: u64) -> Option<temper_client_protocol_wire::v1::
         ci_required: true,
         ci: w::Ci::Passed,
         approvals: List::with_capacity(0),
+        signed: List::with_capacity(0),
         unmapped_reviews: List::with_capacity(0),
         gates: List::with_capacity(0),
         repairs: w::Used { used: 0, limit: 3 },
@@ -5969,6 +5970,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
         }
         rows.push(w::Decision {
             goal: None,
+            goal_title: None,
             number,
             task,
             at: now - minutes * 60_000_000_000,

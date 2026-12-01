@@ -412,26 +412,9 @@ impl Inbox {
 }
 
 impl Core {
-    /// Project the currently waiting person-facing references of one task.
-    #[must_use]
-    #[expect(clippy::too_many_lines, reason = "one exhaustive task projection covers all person-facing waiting kinds")]
-    pub fn waiting_entries(&self, limits: &Limits, row: &tasks::TaskRecord) -> Box<[people::Entry]> {
-        let capacity = waiting_capacity(limits).expect("validated task inbox projection bound");
-        let mut entries = List::with_capacity(capacity);
-        for word in &row.inbox {
-            if let Some(address) = tasks::words_address(row, word) {
-                add(
-                    &mut entries,
-                    row,
-                    person_whom(row.project, address),
-                    people::EntryKind::Words { message: word.number },
-                    word.at,
-                );
-            }
-        }
-        match &row.phase {
-            tasks::Phase::Ended(_) | tasks::Phase::Closing(_) => return entries.into_boxed(),
-            tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
+    fn first_question_entries(&self, row: &tasks::TaskRecord, entries: &mut List<people::Entry>) {
+        if !questions_live(&row.phase) {
+            return;
         }
         match row.requester {
             tasks::Party::Person(person) => {
@@ -449,7 +432,7 @@ impl Core {
                     }
                     if let Some(at) = at {
                         add(
-                            &mut entries,
+                            entries,
                             row,
                             people::Whom::Person(person),
                             people::EntryKind::Question { message: line.message },
@@ -459,6 +442,34 @@ impl Core {
                 }
             }
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => {}
+        }
+    }
+
+    /// Project the currently waiting person-facing references of one task.
+    #[must_use]
+    pub fn waiting_entries(&self, limits: &Limits, row: &tasks::TaskRecord) -> Box<[people::Entry]> {
+        self.waiting_projection(limits, row).0
+    }
+
+    #[expect(clippy::too_many_lines, reason = "one exhaustive task projection covers all person-facing waiting kinds")]
+    pub(crate) fn waiting_projection(&self, limits: &Limits, row: &tasks::TaskRecord) -> (Box<[people::Entry]>, u32) {
+        let capacity = waiting_capacity(limits).expect("validated task inbox projection bound");
+        let mut entries = List::with_capacity(capacity);
+        self.first_question_entries(row, &mut entries);
+        let first_questions = entries.len();
+        for word in &row.inbox {
+            if let Some(address) = tasks::words_address(row, word) {
+                add(
+                    &mut entries,
+                    row,
+                    person_whom(row.project, address),
+                    people::EntryKind::Words { message: word.number },
+                    word.at,
+                );
+            }
+        }
+        if !questions_live(&row.phase) {
+            return (entries.into_boxed(), first_questions);
         }
         for credit in &row.questions {
             if let Some(offer) = &credit.offer
@@ -580,7 +591,7 @@ impl Core {
                 }
             }
         }
-        entries.into_boxed()
+        (entries.into_boxed(), first_questions)
     }
 }
 

@@ -135,7 +135,7 @@ pub(super) fn find_spec(job: &host::JobAssignment) -> temper_protocol_worker_wir
     use temper_protocol_worker_wire::v1::{self, Record};
     let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("merge job spec");
     assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/merge");
-    assert!(spec.find);
+    assert!(spec.find, "the deployed worker still needs the discovery flag");
     assert!(!spec.refusal);
     spec
 }

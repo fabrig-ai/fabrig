@@ -430,7 +430,9 @@ file. What is read of the files, and the judgement made of them, is
 - **Shown:** Needs you shows the ask as any person task with an
   approval contract, with the approve and "cannot do it" answers clients
   offer for one; no page changes. The change reports a `sign-off` wait
-  naming it (`waits.md`, 2 and 4).
+  naming the owners' sign-off and the ask (`waits.md`, 2 and 4), which
+  `change show` prints in place of a queue place it doesn't hold
+  (`../../client/ctl/areas-forges.md`, 1).
 
 ### 5.2 Who may answer
 
@@ -471,7 +473,12 @@ file. What is read of the files, and the judgement made of them, is
   this guard alone, never for a rule's approval, and the decision that
   admits the merge keeps it among the change's sign-offs as the forge's
   counted ones are kept (`change/gates.md`, 2, *Sign-offs kept at
-  landing*), shown where they are.
+  landing*), shown where they are. From the answer on, the change's
+  panel shows it among its sign-offs, beside its approvals, and once
+  the merge is admitted the sign-offs kept for it
+  (`../../client/forge/records.md`, 4, `signed`), so `change
+  show` names who signed, at which head and when, before the landing
+  and after it.
 - **"Cannot do it"** is a request for changes: the change repairs, as an
   owner's request for changes on the forge repairs, its reason a
   `Repair` of its own, `owner`, at that head, the owner's words kept on

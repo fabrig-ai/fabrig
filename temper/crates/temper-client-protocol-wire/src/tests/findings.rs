@@ -361,6 +361,7 @@ fn row() -> v1::FindingRow {
         reason: Some(filled(400)),
         cleared: Some(v1::FindingClearing { tier: b"slow".as_slice().into(), run: 19, at: 23 }),
         no_longer_run: None,
+        delivery: None,
         number: u32::MAX,
         kind: v1::FindingKind::Feedback,
         severity: v1::Severity::High,
@@ -529,4 +530,92 @@ fn finding_outcomes_and_refusals_round_trip_with_all_area_names() {
     let mut areas = List::with_capacity(1);
     areas.push(filled(33)).unwrap();
     (v1::FindingAreas { areas }).encode(limits).unwrap_err();
+}
+
+#[test]
+fn finding_row_delivery_round_trips() {
+    use v1::{FindingDeferUntil as Until, FindingDelivery as Delivery, FindingHoldingState as State};
+    let held =
+        |state, raised| Some(Delivery::Held(v1::FindingHeld { task: 17817, generation: 2, since: 10, state, raised }));
+    let deferred = |until| held(State::Deferred(v1::FindingDeferred { until, words: filled(200) }), false);
+    for delivery in [
+        None,
+        Some(Delivery::Unknown),
+        held(State::Delivered, false),
+        held(State::Blocked, true),
+        held(State::Heard(v1::FindingHeard { attempt: 3, at: 20 }), false),
+        deferred(Until::Answer(v1::FindingAnswerCondition { question: 41 })),
+        deferred(Until::Task(v1::FindingTaskCondition { task: 57 })),
+        deferred(Until::At(v1::FindingTimeCondition { at: 30 })),
+        held(State::Settled, false),
+    ] {
+        let row = v1::FindingRow { delivery, ..row() };
+        let encoded = row.encode(&v1::CEILINGS).unwrap();
+        assert_eq!(v1::FindingRow::decode(&v1::CEILINGS, &mut Reader::new(&encoded)), Ok(row));
+    }
+}
+
+#[test]
+fn finding_row_from_the_previous_layout_defaults_to_no_delivery() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+
+    let current = crate::CLIENT_SCHEMA.as_bytes();
+    let old_text = skein_lib::bytes::concat(&[
+        crate::CLIENT_SCHEMA.lines().next().unwrap().as_bytes(),
+        br"
+record HolderTask { number: u64 }
+record HolderParty { number: u64 }
+record HolderRole { number: u32 }
+enum FindingKind { qa, flake, red, review, feedback }
+enum Severity { low, medium, high }
+enum FindingState { new, routed, backlog, dropped }
+enum Holder { task: HolderTask, party: HolderParty, role: HolderRole }
+enum Filer { task: HolderTask, party: HolderParty }
+record FindingClearing { tier: bytes 64 run: u64 at: u64 }
+record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none }
+",
+    ]);
+    let old = schema::parse(&old_text).unwrap();
+    let now = schema::parse(current).unwrap();
+    let plan = Plan::between(
+        Mode::Read,
+        &old,
+        old.root(b"FindingRow", None).unwrap(),
+        &[],
+        &now,
+        now.root(b"FindingRow", None).unwrap(),
+        &[],
+    )
+    .unwrap();
+
+    // Prior bytes: number 7, red, high, no area, new, title "slow", task 8,
+    // filed at 9, then no why, hander, goal, reason, clearing or retired tier.
+    let saved = b"\x00\x00\x00\x07\x02\x02\x00\x00\x00\x00\x00\x04slow\x00\x00\x00\x00\x00\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00\x00\x09\x00\x00\x00\x00\x00\x00";
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let mut bytes = skein_lib::Buffer::with_capacity(64);
+    plan.convert(saved, &mut bytes, &mut work).unwrap();
+    assert_eq!(
+        v1::FindingRow::decode(&v1::CEILINGS, &mut Reader::new(bytes.as_slice())),
+        Ok(v1::FindingRow {
+            number: 7,
+            kind: v1::FindingKind::Red,
+            severity: v1::Severity::High,
+            area: None,
+            state: v1::FindingState::New,
+            title: b"slow".as_slice().into(),
+            holder: v1::Holder::Task(v1::HolderTask { number: 8 }),
+            at: 9,
+            why: None,
+            hander: None,
+            goal: None,
+            reason: None,
+            cleared: None,
+            no_longer_run: None,
+            delivery: None,
+        })
+    );
 }

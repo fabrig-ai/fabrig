@@ -1602,6 +1602,164 @@ fn the_calls_hint_follows_other_quiet_line_parts() {
     }
 }
 
+const CALLS_COLUMNS: u16 = 150; // The wide quiet line in chat.md, 1, Every call shown.
+const FOLDED_CALLS: &str = "Ctrl-t shows every call";
+const CALLS_AND_NEED: &str = "Ctrl-t shows every call · 1 needs you";
+const ONE_NEED: &str = "1 needs you";
+const DRAFT_CALLS: &str =
+    "pane: half · Ctrl-o widens · /goal starts a goal from the draft · Ctrl-t shows every call · 1 needs you";
+
+fn calls_run() -> c::Block {
+    f::conversation::call(1, b"see", br#"{"address":"goals"}"#, false)
+}
+
+fn chat_with_calls_and_a_need() -> Domain {
+    use f::conversation::{Input, root};
+    root(&Input { rows: f::ended_rows(&[calls_run()]), count_question: true, ..Input::empty() })
+}
+
+fn design_session_with_calls(mode: d::pages::chat::document::Mode) -> Domain {
+    use f::conversation::{Input, root};
+    let mut root = root(&Input {
+        rows: f::ended_rows(&[calls_run()]),
+        session: true,
+        draft: true,
+        goal: Some(false),
+        count_question: true,
+        ..Input::empty()
+    });
+    act(&mut root, d::pages::Act::Mode { mode });
+    root
+}
+
+fn calls_tui(columns: u16) -> Tui {
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns });
+    tui
+}
+
+fn quiet_right(view: &crate::View) -> Box<[u8]> {
+    let tree = view.tree();
+    f::text(tree, f::bottom_halves(tree).1)
+}
+
+#[test]
+fn the_folded_calls_hint_precedes_what_needs_you() {
+    let mut view = f::view();
+    f::build(&mut view, &calls_tui(CALLS_COLUMNS), &chat_with_calls_and_a_need());
+    assert_eq!(quiet_right(&view).as_ref(), CALLS_AND_NEED.as_bytes());
+    let hint = f::find(view.tree(), Role::Text, FOLDED_CALLS.as_bytes());
+    assert_eq!(hint.styles.as_slice(), &[look::HINT]);
+}
+
+#[test]
+fn the_folded_calls_hint_follows_the_pane_parts() {
+    use d::pages::chat::document::Mode;
+    const WIDE_DRAFT: u16 = 160; // Room for the model, drafter, goal, hint and need.
+    for (mode, right) in [
+        (Mode::Split, DRAFT_CALLS),
+        (
+            Mode::Draft,
+            "pane: all · Ctrl-o folds · /goal starts a goal from the draft · Ctrl-t shows every call · 1 needs you",
+        ),
+    ] {
+        let mut view = f::view();
+        f::build(&mut view, &calls_tui(WIDE_DRAFT), &design_session_with_calls(mode));
+        assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{mode:?}");
+    }
+}
+
+#[test]
+fn the_folded_calls_hint_follows_the_talk_cost() {
+    const TALK_WALL: skein_lib::Wall = skein_lib::Wall::from_nanos(9 * 60_000_000_000);
+    let root = f::talk_root("open", &[calls_run()]);
+    let mut tui = calls_tui(CALLS_COLUMNS);
+    tui.step(Told::ReplyAside { turn: super::chat::REPLY_TURN });
+    let mut view = f::view();
+    crate::build(&mut view, &tui, &root, TALK_WALL, &mut Queue::uncapped());
+    assert_eq!(quiet_right(&view).as_ref(), "this session 9 min · 42 · Ctrl-t shows every call".as_bytes());
+}
+
+#[test]
+fn a_call_under_way_offers_the_folded_calls_hint() {
+    use f::conversation::{Input, current_call, root};
+    let root = root(&Input {
+        working: true,
+        current: Some(current_call(b"see", br#"{"address":"goals"}"#, Some(f::NOW))),
+        ..Input::empty()
+    });
+    let mut view = f::view();
+    f::build(&mut view, &calls_tui(CALLS_COLUMNS), &root);
+    assert_eq!(quiet_right(&view).as_ref(), FOLDED_CALLS.as_bytes());
+}
+
+#[test]
+fn no_drawn_run_means_no_folded_calls_hint() {
+    use f::conversation::{Input, root, text};
+    for (name, block) in [
+        ("agent words", c::Block::Text(text(b"The change is ready."))),
+        ("card call", f::delegation_call()),
+        ("document write", f::note_call(b"document", "Note 1 revision 1 written · 7 lines".as_bytes(), false)),
+    ] {
+        let root = root(&Input { rows: f::ended_rows(&[block]), count_question: true, ..Input::empty() });
+        let mut view = f::view();
+        f::build(&mut view, &calls_tui(CALLS_COLUMNS), &root);
+        assert_eq!(quiet_right(&view).as_ref(), ONE_NEED.as_bytes(), "{name}");
+    }
+}
+
+#[test]
+fn toggling_calls_replaces_and_restores_the_folded_hint() {
+    let root = chat_with_calls_and_a_need();
+    let mut view = f::view();
+    let mut tui = calls_tui(CALLS_COLUMNS);
+    for (toggle, folded, right) in [
+        (false, true, CALLS_AND_NEED),
+        (true, false, "every call shown · Ctrl-t hides them · 1 needs you"),
+        (true, true, CALLS_AND_NEED),
+    ] {
+        if toggle {
+            tui.step(Told::Calls);
+        }
+        f::build(&mut view, &tui, &root);
+        assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{right}");
+        let tree = view.tree();
+        let page = f::text(tree, tree.nodes().first().unwrap());
+        assert_eq!(skein_lib::bytes::find(&page, FOLDED_CALLS.as_bytes()).is_some(), folded, "{right}");
+    }
+}
+
+#[test]
+fn the_folded_calls_hint_yields_before_the_quiet_line() {
+    const LEFT: &str = "● Live · Hello · the default model";
+    // Left half (34), right half (37), two spaces and two columns of padding.
+    const FIT: u16 = 75;
+    let root = chat_with_calls_and_a_need();
+    for (columns, right) in [(FIT, CALLS_AND_NEED), (FIT.checked_sub(1).unwrap(), ONE_NEED)] {
+        let mut view = f::view();
+        f::build(&mut view, &calls_tui(columns), &root);
+        let tree = view.tree();
+        let (left_half, right_half) = f::bottom_halves(tree);
+        assert_eq!(f::text(tree, left_half).as_ref(), LEFT.as_bytes(), "{columns}");
+        assert_eq!(f::text(tree, right_half).as_ref(), right.as_bytes(), "{columns}");
+    }
+}
+
+#[test]
+fn the_folded_calls_hint_yields_before_the_pane_goal() {
+    // Left half (44), right half (103), two spaces and two columns of padding.
+    const FIT: u16 = 151;
+    let root = design_session_with_calls(d::pages::chat::document::Mode::Split);
+    for (columns, right) in [
+        (FIT, DRAFT_CALLS),
+        (FIT.checked_sub(1).unwrap(), "pane: half · Ctrl-o widens · /goal starts a goal from the draft · 1 needs you"),
+    ] {
+        let mut view = f::view();
+        f::build(&mut view, &calls_tui(columns), &root);
+        assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{columns}");
+    }
+}
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "check the help key rows in order, after the commands")]
 fn help_keys_follow_the_screen() {

@@ -109,6 +109,7 @@ fn assigned_chat(ticket: &Ticket, inbox_person: u64) -> (Engine, Env<Limits>, To
         &mut engine.core,
         &env.limits,
         CoreEvent::People(people::Event::Waiting {
+            first_questions: 0,
             source: people::NeedSource::Task(RUN.raw()),
             entries: Box::new([people::Entry {
                 task: RUN.raw(),

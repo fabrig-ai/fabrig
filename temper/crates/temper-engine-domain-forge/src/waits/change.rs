@@ -93,7 +93,7 @@ fn held_answers(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> L
 
 fn waited(d: &Domain, env: &Env<Limits>, row: &ChangeRow) -> Option<Reported> {
     let phase = answer_step(row)?;
-    if let Some(wait) = owner_sign_off(row, phase) {
+    if let Some(wait) = owner_sign_off(d, row, phase) {
         return Some(wait);
     }
     let phase = live_step(d, row)?;
@@ -137,7 +137,7 @@ pub(super) fn live_step(d: &Domain, row: &ChangeRow) -> Option<u32> {
 }
 
 pub(super) fn own_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> Option<Reported> {
-    if let Some(wait) = owner_sign_off(row, phase) {
+    if let Some(wait) = owner_sign_off(d, row, phase) {
         return Some(wait);
     }
     if let Some(wait) = room::waited(d, &env.limits, row.task, phase) {
@@ -181,12 +181,14 @@ fn delegate_live(row: &ChangeRow, observed: Option<&Observed>) -> bool {
     }
 }
 
-fn owner_sign_off(row: &ChangeRow, step: u32) -> Option<Reported> {
+fn owner_sign_off(d: &Domain, row: &ChangeRow, step: u32) -> Option<Reported> {
     let ask = row.owner_ask?;
     if row.frozen() || row.change.last_head != Some(ask.head) {
         return None;
     }
-    let mut things = List::with_capacity(1);
+    let project = d.repository(row.repository)?.project;
+    let mut things = List::with_capacity(2);
+    things.push(thing(code::THING_OWNER_SIGN_OFF, u64::from(project))).expect("one owners' sign-off");
     things.push(thing(code::THING_TASK, ask.task)).expect("one owner ask");
     Some(sign_off_wait(step, things, ask.since))
 }

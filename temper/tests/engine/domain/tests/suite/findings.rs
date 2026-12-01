@@ -1,5 +1,8 @@
 //! Findings through the real root, decisions and restart (domain/areas.md, 8).
+mod backstop;
+mod holdings;
 pub(super) mod home;
+mod raised;
 mod saves;
 use jig_domain_core::documents::{Watched, Window};
 use jig_domain_core::test_access;
@@ -234,9 +237,14 @@ fn news(driver: &Driver, task: u64) -> Vec<&tasks::Word> {
         .collect()
 }
 fn watch(driver: &mut Driver, state: Option<forge::FindingState>, mine: bool) {
+    let sign_in = driver.session();
+    watch_as(driver, sign_in, Token::new(900), state, mine);
+}
+
+fn watch_as(driver: &mut Driver, sign_in: u64, watcher: Token, state: Option<forge::FindingState>, mine: bool) {
     driver.send(engine::Event::Party(engine::PartyInput::Watch {
-        watcher: Token::new(900),
-        sign_in: driver.session(),
+        watcher,
+        sign_in,
         subject: Watched::Application {
             scope: people::ApplicationScope::Project(1),
             connector: 0,
@@ -473,6 +481,7 @@ fn a_holder_with_no_subscription_room_keeps_a_filing_unheard() {
     );
     assert!(findings_subscriber(&driver, run.task).is_none());
     assert_eq!(news(&driver, run.task).as_slice(), &[] as &[&tasks::Word]);
+    holdings::offer_and_hear(&mut driver, &run);
 }
 
 #[test]
@@ -505,9 +514,19 @@ fn filing_subscribes_and_tells_the_holder_in_that_decision_and_survives_restart(
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 2 })
     );
     assert!(news(&driver, run.task).iter().any(|word| word.words.starts_with(b"Finding 1/2 is yours:")));
+    let holding = holdings::delivered(&driver, 1, run.task, 1);
+    assert_eq!(holding.line.as_ref(), b"qa, high, area tests: Broken test");
+    let held = holding.clone();
+    assert!(driver.transactions[before..].iter().any(|writes| {
+        writes.iter().any(|write| matches!(write, Write::Save(Record::Forge { row })
+            if matches!(row.as_ref(), forge::Stored::Finding(row) if row.number == 1 && row.holding.as_ref().is_some_and(|h| h.generation == 1 && h.holder == Some(run.task)))))
+            && writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))))
+                if row.number == run.task && row.connector_holdings().contains(&held)))
+    }), "both halves of the holding join the filing");
     let kept = row(&driver, 1).clone();
     restart(&mut driver, &run);
     assert_eq!(row(&driver, 1), &kept);
+    assert_eq!(holdings::delivered(&driver, 1, run.task, 1), &held);
     assert_eq!(crate::findings::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
 }
 
@@ -523,6 +542,8 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
     );
     assert_eq!(documents(&driver).last().expect("marked at filing").rows[0].holder, forge::Holder::Role(0));
+    holdings::settled(&driver, 1, 0);
+    assert_eq!(driver.task(run.task).expect("standing task").connector_holdings(), []);
     assert!(
         test_access::core(driver.root.test_engine())
             .tasks

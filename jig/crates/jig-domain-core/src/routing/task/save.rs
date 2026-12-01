@@ -71,12 +71,12 @@ pub(crate) fn save(
     if let Some(refused) = refused {
         out.push(Output::Port(refused));
     }
-    if let Some((source, entries)) = waiting {
+    if let Some((source, entries, first_questions)) = waiting {
         // A connector's charter backfill saves followers before the people census links.
         if let Some(crate::start::Phase::RestoreConnector { .. }) = core.start_phase() {
-            core.project(&env.limits, people::RestoreProjection::Waiting { source, entries });
+            core.project(&env.limits, people::RestoreProjection::Waiting { source, entries, first_questions });
         } else {
-            append_people(core, env, people::Event::Waiting { source, entries }, out);
+            append_people(core, env, people::Event::Waiting { source, entries, first_questions }, out);
         }
     }
 }
@@ -301,10 +301,11 @@ fn waiting(
     core: &Core,
     env: &Env<Limits>,
     record: &tasks::Stored,
-) -> Option<(people::NeedSource, Box<[people::Entry]>)> {
+) -> Option<(people::NeedSource, Box<[people::Entry]>, u32)> {
     match record {
         tasks::Stored::Live(task) | tasks::Stored::Ended(task) => {
-            Some((people::NeedSource::Task(task.number), core.waiting_entries(&env.limits, task)))
+            let (entries, first_questions) = core.waiting_projection(&env.limits, task);
+            Some((people::NeedSource::Task(task.number), entries, first_questions))
         }
         tasks::Stored::PersonProposal(row) | tasks::Stored::DecidedProposal(row) => {
             if row.first() == tasks::PROPOSAL_WITHOUT_TASK {
@@ -313,6 +314,7 @@ fn waiting(
                 Some((
                     people::NeedSource::Proposal { party: row.proposer, number: row.number },
                     core.person_proposal_entries(row),
+                    0,
                 ))
             }
         }

@@ -6,7 +6,7 @@ fn question(message: u64) -> Entry {
 }
 
 fn waiting(test: &mut Test, entries: &[Entry]) -> Vec<Request> {
-    test.send(Event::Waiting { source: NeedSource::Task(7), entries: entries.into() })
+    test.send(Event::Waiting { first_questions: 0, source: NeedSource::Task(7), entries: entries.into() })
 }
 
 fn arrival(party: u64, needs: u32) -> Request {
@@ -111,10 +111,12 @@ fn arrival_counts_only_this_partys_project_needs_past_the_cache() {
     });
     test.send(Event::Roles { project: 2, holdings: Box::new([Holding { person: 1, role: Role::Member }]) });
     test.send(Event::Waiting {
+        first_questions: 0,
         source: NeedSource::Task(8),
         entries: Box::new([Entry { task: 8, project: 2, ..question(11) }]),
     });
     test.send(Event::Waiting {
+        first_questions: 0,
         source: NeedSource::Task(9),
         entries: Box::new([Entry { task: 9, whom: Whom::Person(2), ..question(11) }]),
     });
@@ -136,7 +138,11 @@ fn rebuilding_the_census_is_silent_and_preserves_need_identity() {
     });
     assert!(test.d.start_project(
         &LIMITS,
-        RestoreProjection::Waiting { source: NeedSource::Task(7), entries: Box::new([question(11)]) }
+        RestoreProjection::Waiting {
+            first_questions: 0,
+            source: NeedSource::Task(7),
+            entries: Box::new([question(11)])
+        }
     ));
     assert!(test.complete());
     assert_eq!(waiting(&mut test, &[question(11)]).len(), 0);

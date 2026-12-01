@@ -380,7 +380,8 @@ git diff-files --name-only -z --diff-filter=U          only after exit 1
 
 `Commit { at, parent, merging, always, title, body, identity, snapshot }`: the working
 tree exactly as it is, on the parents the domain names, or those the checkout
-holds when `snapshot` names the push remote and its account. `always` makes
+holds when `snapshot` names the push remote, its account and `pushed`, a
+checked head the remote holds. `always` makes
 the commit even when the tree is the parent's: the next commit of a hold
 after an unchecked save (`../domain/worker/checkouts.md`). The message,
 given on stdin, is `title`, then, when `body` is not empty, a blank line and
@@ -412,7 +413,8 @@ clears the remembered `merging`; an unchanged HEAD retains an explicit
 second parent the domain named, even if git wrote no MERGE_HEAD. More than
 two committed parents, or more than one MERGE_HEAD, refuses delivery.
 Before staging, a second parent in progress, or HEAD's committed second
-parent when no merge is in progress, is checked against the remote:
+parent when no merge is in progress and HEAD is not `pushed`, is checked
+against the remote:
 
 ```
 git fetch --quiet --prune --no-tags --no-write-fetch-head --no-recurse-submodules -- <remote> '+refs/heads/*:refs/temper/delivery/heads/*' '+refs/tags/*:refs/temper/delivery/tags/*'
@@ -487,7 +489,7 @@ git commit-tree <tree> -p <parent> -p <m> -F -
   a merge job's or a resolution's commit scans every file its merge left,
   whatever the run staged in its own index.
 - **Its merge kept.** A snapshot recording a second parent `m`, or none
-  on a HEAD that is a merge (`m` HEAD's second parent, HEAD's first its
+  on a merge HEAD but `pushed` (`m` HEAD's second parent, HEAD's first its
   `parent`), first lists, by trees alone, each path `m` changed since its
   one merge base `b` with `parent` that the tree to commit holds as `b`
   does, a file `m` added and the tree lacks among them. It stages in a

@@ -84,12 +84,11 @@ impl LandedDraft {
     }
 }
 
-/// A goal, live or ended, with its last activity.
+/// A goal, live or ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Goal {
     pub task: u64,
     pub live: bool,
-    pub activity: Wall,
     pub milestone: Option<u64>,
     /// End time from the project's ended goals group, not a milestone's nested lines.
     pub ended_at: Option<Wall>,
@@ -100,7 +99,6 @@ pub struct Goal {
 pub struct Milestone {
     pub task: u64,
     pub live: bool,
-    pub activity: Wall,
     pub ended_at: Option<Wall>,
 }
 
@@ -117,7 +115,6 @@ pub struct Change {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Attending {
     pub task: u64,
-    pub since: Wall,
     pub belongs: Belongs,
     pub attention: w::Attention,
 }
@@ -125,7 +122,7 @@ pub struct Attending {
 /// A change's place in its queue or its landing time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Where {
-    Queued { place: u32, since: Wall },
+    Queued { place: u32 },
     Landed { at: Wall, default_branch: bool },
 }
 
@@ -273,7 +270,7 @@ impl Default for Filters {
 const LANDED_THIS_WEEK: Duration = Duration::from_secs(604_800);
 
 #[derive(Debug)]
-struct ActiveCard {
+struct DraftCard {
     activity: Wall,
     task: u64,
     card: Card,
@@ -286,9 +283,8 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
     let changes = ordered_changes(&facts.changes);
     let mut work = Work::default();
     work.filters.changes = changes.len();
-    let mut in_flight = List::uncapped();
     let mut drafts = List::uncapped();
-    milestone_cards(facts, &changes, &mut in_flight);
+    milestone_cards(facts, &changes, &mut work.in_flight);
     let mut goals = Set::with_capacity(facts.goals.len());
     let mut live_goals = Set::with_capacity(facts.goals.len());
     for goal in &facts.goals {
@@ -306,7 +302,7 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
                 goals: List::with_capacity(0),
                 attention: None,
             };
-            insert_card(facts, &mut in_flight, ActiveCard { activity: goal.activity, task: goal.task, card });
+            insert_in_flight(facts, &mut work.in_flight, card);
         }
     }
     work.filters.goals = goals.len();
@@ -322,7 +318,7 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
         if has_queued(&changes, Belongs::Chat(chat.task)) {
             let card =
                 Card { item: Item::Chat(chat.task), changes: held, goals: List::with_capacity(0), attention: None };
-            insert_card(facts, &mut in_flight, ActiveCard { activity: chat.activity, task: chat.task, card });
+            insert_in_flight(facts, &mut work.in_flight, card);
         }
         if chat.draft {
             let card = Card {
@@ -331,7 +327,7 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
                 goals: List::with_capacity(0),
                 attention: None,
             };
-            insert_card(facts, &mut drafts, ActiveCard { activity: chat.activity, task: chat.task, card });
+            insert_draft(facts, &mut drafts, DraftCard { activity: chat.activity, task: chat.task, card });
         }
     }
     let mut landed = Set::with_capacity(facts.landed.len());
@@ -348,14 +344,14 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
                 goals: List::with_capacity(0),
                 attention: None,
             };
-            insert_card(facts, &mut drafts, ActiveCard { activity: draft.at, task: 0, card });
+            insert_draft(facts, &mut drafts, DraftCard { activity: draft.at, task: 0, card });
         }
     }
     let week_start = Wall::from_nanos(wall.as_nanos().saturating_sub(LANDED_THIS_WEEK.as_nanos()));
     let mut queued = Set::with_capacity(changes.len());
     for change in &changes {
         match change.at {
-            Where::Queued { place: _, since } => {
+            Where::Queued { .. } => {
                 let held = match change.belongs {
                     Belongs::Goal(task) => live_goals.contains(&task),
                     Belongs::Chat(task) => chats.contains(&task),
@@ -363,7 +359,7 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
                 };
                 queued.insert(change.task).expect("one key per queued change");
                 if !held {
-                    change_card(facts, &mut in_flight, change.task, since);
+                    change_card(facts, &mut work.in_flight, change.task);
                 }
             }
             Where::Landed { at: _, default_branch: _ } => {}
@@ -377,17 +373,14 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
             Belongs::Nothing => false,
         };
         if !grouped && !queued.contains(&row.task) && attending.insert(row.task).expect("one key per attending row") {
-            change_card(facts, &mut in_flight, row.task, row.since);
+            change_card(facts, &mut work.in_flight, row.task);
         }
     }
     work.goal_branches = goal_branches(&facts.changes, week_start, wall);
     work.landed = landed_this_week(&facts.landed_default, week_start, wall);
     work.filters.drafts = drafts.len();
-    for active in in_flight.into_boxed() {
-        work.in_flight.push(active.card).expect("one card per live item");
-    }
-    for active in drafts.into_boxed() {
-        work.drafts.push(active.card).expect("one card per draft");
+    for draft in drafts.into_boxed() {
+        work.drafts.push(draft.card).expect("one card per draft");
     }
     work.known = facts.known.all();
     work.drafts_known = facts.known.drafts() && (facts.drafts_only || facts.known.in_flight());
@@ -405,20 +398,18 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
     work
 }
 
-fn milestone_cards(facts: &Facts, changes: &List<Change>, in_flight: &mut List<ActiveCard>) {
+fn milestone_cards(facts: &Facts, changes: &List<Change>, in_flight: &mut List<Card>) {
     let mut milestones = Set::with_capacity(facts.milestones.len());
     for milestone in &facts.milestones {
         if !milestones.insert(milestone.task).expect("one key per milestone") || !milestone.live {
             continue;
         }
-        let mut activity = milestone.activity;
         let mut lines = Map::uncapped();
         let mut seen = Set::with_capacity(facts.goals.len());
         for goal in &facts.goals {
             if !seen.insert(goal.task).expect("one key per goal") || goal.milestone != Some(milestone.task) {
                 continue;
             }
-            activity = activity.max(goal.activity);
             if goal.live {
                 let mut held = List::uncapped();
                 for change in changes {
@@ -441,7 +432,7 @@ fn milestone_cards(facts: &Facts, changes: &List<Change>, in_flight: &mut List<A
         }
         let card =
             Card { item: Item::Milestone(milestone.task), changes: List::with_capacity(0), goals, attention: None };
-        insert_card(facts, in_flight, ActiveCard { activity, task: milestone.task, card });
+        insert_in_flight(facts, in_flight, card);
     }
 }
 
@@ -521,32 +512,48 @@ fn newer(left: Wall, left_task: u64, right: Wall, right_task: u64) -> bool {
     left > right || (left == right && left_task < right_task)
 }
 
-fn change_card(facts: &Facts, cards: &mut List<ActiveCard>, task: u64, since: Wall) {
+fn change_card(facts: &Facts, cards: &mut List<Card>, task: u64) {
     let card = Card {
         item: Item::Change(task),
         changes: List::with_capacity(0),
         goals: List::with_capacity(0),
         attention: None,
     };
-    insert_card(facts, cards, ActiveCard { activity: since, task, card });
+    insert_in_flight(facts, cards, card);
 }
 
-fn insert_card(facts: &Facts, cards: &mut List<ActiveCard>, mut card: ActiveCard) {
-    card.card.attention = attention::join(&card.card, facts);
+fn insert_in_flight(facts: &Facts, cards: &mut List<Card>, mut card: Card) {
+    card.attention = attention::join(&card, facts);
+    let order = flight_order(&card);
+    let mut placed = false;
     for next in cards.iter_mut() {
-        if card_before(facts, &card, next) {
+        if placed || order < flight_order(next) {
             core::mem::swap(next, &mut card);
+            placed = true;
         }
     }
-    cards.push(card).expect("one card per listed item");
+    cards.push(card).expect("one card per live item");
 }
 
-fn card_before(facts: &Facts, left: &ActiveCard, right: &ActiveCard) -> bool {
-    let left_attention = attention::order(left.card.attention.as_ref());
-    let right_attention = attention::order(right.card.attention.as_ref());
-    if left_attention != right_attention {
-        return left_attention < right_attention;
+fn flight_order(card: &Card) -> ((u8, bool, Wall), Reverse<u64>) {
+    let task = match card.item {
+        Item::Milestone(task) | Item::Goal(task) | Item::Change(task) | Item::Chat(task) => task,
+        Item::Draft(_) | Item::Landed(_) => unreachable!("drafts have their own order"),
+    };
+    // The deployment numbers tasks in the order it makes them.
+    (attention::order(card.attention.as_ref()), Reverse(task))
+}
+
+fn insert_draft(facts: &Facts, cards: &mut List<DraftCard>, mut draft: DraftCard) {
+    for next in cards.iter_mut() {
+        if draft_before(facts, &draft, next) {
+            core::mem::swap(next, &mut draft);
+        }
     }
+    cards.push(draft).expect("one card per draft");
+}
+
+fn draft_before(facts: &Facts, left: &DraftCard, right: &DraftCard) -> bool {
     if left.activity != right.activity {
         return left.activity > right.activity;
     }
@@ -585,14 +592,14 @@ fn ordered_changes(changes: &List<Change>) -> List<Change> {
 
 fn change_before(left: &Change, right: &Change) -> bool {
     match left.at {
-        Where::Queued { place: left_place, since: _ } => match right.at {
-            Where::Queued { place: right_place, since: _ } => {
+        Where::Queued { place: left_place } => match right.at {
+            Where::Queued { place: right_place } => {
                 left_place < right_place || (left_place == right_place && left.task < right.task)
             }
             Where::Landed { at: _, default_branch: _ } => true,
         },
         Where::Landed { at: left_at, default_branch: _ } => match right.at {
-            Where::Queued { place: _, since: _ } => false,
+            Where::Queued { .. } => false,
             Where::Landed { at: right_at, default_branch: _ } => newer(left_at, left.task, right_at, right.task),
         },
     }
@@ -613,7 +620,7 @@ fn has_queued(changes: &List<Change>, owner: Belongs) -> bool {
     for change in changes {
         if change.belongs == owner {
             match change.at {
-                Where::Queued { place: _, since: _ } => return true,
+                Where::Queued { .. } => return true,
                 Where::Landed { at: _, default_branch: _ } => {}
             }
         }
@@ -776,7 +783,6 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
                     .push(Milestone {
                         task: milestone.task,
                         live: !super::chats::ended(&line.chip),
-                        activity: line.last_activity,
                         ended_at: line.ended_at,
                     })
                     .expect("one fact per drawn milestone");
@@ -794,7 +800,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
                     .push(Change {
                         signed: None,
                         task: flight.member,
-                        at: Where::Queued { place: 1, since: Wall::from_nanos(flight.ready_since) },
+                        at: Where::Queued { place: 1 },
                         belongs: belongs(root, flight.member),
                     })
                     .expect("one fact per train member");
@@ -812,7 +818,6 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
                                 .expect("wire queue fits")
                                 .checked_add(u32::from(queue.in_flight.is_some()))
                                 .expect("wire queue fits"),
-                            since: Wall::from_nanos(row.ready_since),
                         },
                         belongs: belongs(root, row.task),
                     })
@@ -822,12 +827,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
         for row in &panel.attending {
             facts
                 .attending
-                .push(Attending {
-                    task: row.task,
-                    since: Wall::from_nanos(row.since),
-                    belongs: belongs(root, row.task),
-                    attention: row.attention.clone(),
-                })
+                .push(Attending { task: row.task, belongs: belongs(root, row.task), attention: row.attention.clone() })
                 .expect("one fact per attending change");
         }
         for row in &panel.landed {
@@ -885,7 +885,7 @@ fn gather_goal(
     ended_at: Option<Wall>,
 ) {
     let task = row.chip.task;
-    let next = Goal { task, live, activity: row.last_activity, milestone: milestones.of(row, goals), ended_at };
+    let next = Goal { task, live, milestone: milestones.of(row, goals), ended_at };
     for goal in facts.goals.iter_mut() {
         if goal.task == row.chip.task {
             if !goal.live && live {

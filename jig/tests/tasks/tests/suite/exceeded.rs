@@ -89,6 +89,7 @@ fn a_bound_hold_clears_an_earlier_retry_notice_and_keeps_committed_work() {
         refused: Box::new([]),
         offered: Some(MESSAGE),
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         cumulative: SPENT,
     });
     let replies = w.record(TASK).replies().to_vec();

@@ -1053,6 +1053,34 @@ fn rendering_lays_end_alignment_bands_and_title_parts() {
 }
 
 #[test]
+fn a_two_column_mark_gap_hangs_the_whole_item() {
+    // Twenty columns leave seventeen for the words, enough to wrap both lines.
+    const SIZE: Size = Size { columns: 20, rows: 4 };
+    let mut theme = fixtures::theme();
+    for look in &mut theme.styles {
+        if look.style == fixtures::RUN {
+            look.mark = Some(crate::Mark { glyph: '└', paint: fixtures::DIM, gap: 2 });
+        }
+    }
+    let mut b = Builder::new(&LIMITS);
+    b.open(Role::Page);
+    b.open(Role::Item);
+    b.style(fixtures::RUN);
+    b.text(skein_ui::Run::Plain, b"alpha beta gamma delta epsilon");
+    b.open(Role::Paragraph);
+    b.text(skein_ui::Run::Plain, b"zeta later paragraph");
+    b.close();
+    b.close();
+    b.close();
+    let mut frame = Frame::new(SIZE);
+    render(&b.finish(), &theme, SIZE, &mut Focus::default(), &mut frame);
+    assert_eq!(
+        frame.text().as_ref(),
+        "└  alpha beta gamma\n   delta epsilon\n   zeta later\n   paragraph\n".as_bytes()
+    );
+}
+
+#[test]
 #[expect(clippy::disallowed_types, reason = "the diagnostic reports every scroll contract row")]
 #[expect(clippy::use_debug, reason = "failed rows report the focus state and first line")]
 fn body_scroll_follows_end_requests_growth_and_visible_focus() {

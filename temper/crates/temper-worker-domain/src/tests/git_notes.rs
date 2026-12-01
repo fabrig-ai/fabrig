@@ -81,7 +81,6 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
                 refusal: false,
                 result: 512,
                 outdated: false,
-                find: false,
             }),
         },
     };

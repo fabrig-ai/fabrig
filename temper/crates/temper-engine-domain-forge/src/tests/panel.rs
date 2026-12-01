@@ -11,6 +11,41 @@ fn with_row(row: ChangeRow) -> Domain {
     outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
     d
 }
+#[test]
+fn a_live_panel_only_shows_an_owners_sign_off_at_its_head() {
+    let mut row = fixtures::opening_row();
+    row.change.last_head = Some(fixtures::HEAD);
+    let at = Wall::from_nanos(9);
+    assert!(panel(&with_row(row.clone())).signed.is_empty());
+
+    row.owner_signed = Some(SignOff { person: 7, head: fixtures::HEAD, at });
+    let shown = panel(&with_row(row.clone()));
+    assert_eq!(shown.signed.as_ref(), [ChangesSigned { person: 7, head: fixtures::HEAD, at, name: None }]);
+    assert!(shown.approvals.is_empty());
+
+    row.change.last_head = Some(fixtures::BASE);
+    assert!(panel(&with_row(row)).signed.is_empty());
+}
+
+#[test]
+fn a_landed_panel_shows_the_kept_sign_offs_in_order_instead_of_the_live_owners() {
+    let mut row = fixtures::opening_row();
+    let head = fixtures::HEAD;
+    let at = Wall::from_nanos(9);
+    let later = Wall::from_nanos(10);
+    row.change.last_head = Some(head);
+    row.change.state = change::State::Landed { merge: fixtures::BASE, since: later };
+    row.owner_signed = Some(SignOff { person: 3, head, at });
+    row.signed = Box::new([SignOff { person: 8, head: [4; 32], at }, SignOff { person: 7, head, at: later }]);
+    assert_eq!(
+        panel(&with_row(row)).signed.as_ref(),
+        [
+            ChangesSigned { person: 8, head: [4; 32], at, name: None },
+            ChangesSigned { person: 7, head, at: later, name: None },
+        ],
+    );
+}
+
 fn room_saves_mark_the_change(requests: &[Request], room: Option<u64>) {
     let mut saved_change = false;
     for (index, request) in requests.iter().enumerate() {

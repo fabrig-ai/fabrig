@@ -88,6 +88,7 @@ fn stage_turn(world: &mut World, number: u32, at: Wall, outstanding: &[u64], ref
         offered: last,
         refused: refused.into(),
         outstanding: outstanding.into(),
+        holding_offers: Box::new([]),
         cumulative: 0,
     });
     assert!(

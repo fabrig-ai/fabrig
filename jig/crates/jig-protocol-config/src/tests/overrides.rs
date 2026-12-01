@@ -926,3 +926,18 @@ fn client_read_and_opening_pressure_defaults_and_overrides_are_checked() {
         problem(json, &[b"limits", b"overrides", name], What::Override);
     }
 }
+
+#[test]
+fn a_limits_file_without_holdings_uses_the_profile_budget() {
+    const HOLDINGS_BYTES: u32 = 4096;
+    let configured = parse(br#"{"profile":"standard"}"#).expect("configuration without a holdings override");
+    assert_eq!(configured.core.brief_core_budgets.holdings, HOLDINGS_BYTES);
+}
+
+#[test]
+fn the_holdings_budget_can_be_overridden_by_name() {
+    const HOLDINGS_BYTES: u32 = 90;
+    let configured = parse(br#"{"profile":"standard","overrides":{"core.brief_core_budgets.holdings":90}}"#)
+        .expect("configuration with a holdings override");
+    assert_eq!(configured.core.brief_core_budgets.holdings, HOLDINGS_BYTES);
+}

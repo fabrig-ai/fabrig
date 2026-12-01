@@ -346,7 +346,12 @@ pub enum Event {
     /// Add previously unknown collaborators and their first project role in one decision.
     Seed { project: u32, collaborators: Box<[Seed]> },
     /// Replace the volatile inbox projection of one durable task after its row changes.
-    Waiting { source: NeedSource, entries: Box<[Entry]> },
+    Waiting {
+        source: NeedSource,
+        entries: Box<[Entry]>,
+        /// The leading entries are questions linked to their first holder.
+        first_questions: u32,
+    },
     /// Root's synchronous application after authority/revision/capacity preflight. Reads the
     /// original admitted roster, preserves membership on refusal and returns exactly one
     /// `RolesApplied`.

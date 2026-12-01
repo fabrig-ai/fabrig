@@ -42,11 +42,108 @@ fn decision_landed_draws_its_tick() {
 }
 
 #[test]
+fn home_decided_draws_the_goal_title_in_ink() {
+    assert!(CSS.contains("#app > .temper-home .temper-home-decided-goal-title { color: var(--gf-ink); }"));
+}
+
+#[test]
+fn column_pages_share_one_width() {
+    assert_eq!(property_values(":root", "--temper-column"), ["760px"]);
+    assert_eq!(CSS.matches("--temper-column:").count(), 1, "one definition of the column width");
+    for (selector, caps) in [
+        ("#app > .temper-home > *", &["var(--temper-column)"][..]),
+        ("#app > .temper-chats-page > *", &["var(--temper-column)"][..]),
+        ("#app > .temper-needs > *", &["var(--temper-column)", "600px"][..]),
+        ("#app > .temper-public-page > *", &["var(--temper-column)"][..]),
+        (".temper-settings-col", &["var(--temper-column)"][..]),
+        ("#app > .temper-work-page", &["calc(var(--temper-column) + 96px)"][..]),
+        ("#app > .temper-tell-page", &["calc(var(--temper-column) + 96px)"][..]),
+        ("#app > .temper-home:has(.temper-home-wide) > *", &[][..]),
+        ("#app > .temper-settings .temper-settings-col.temper-how-wide", &["100%"][..]),
+    ] {
+        assert_eq!(property_values(selector, "max-width"), caps, "column widths on {selector}");
+    }
+}
+
+#[test]
+fn a_wide_stand_row_leaves_room_for_the_name() {
+    let row = "#app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a";
+    assert_eq!(
+        property_values(row, "grid-template-columns"),
+        ["18px minmax(0, 1fr) 100px 52px 96px", "16px minmax(0, 1fr) auto auto"]
+    );
+    assert_eq!(property_values(row, "column-gap"), ["12px", "8px"]);
+}
+
+#[test]
+fn a_need_from_line_sets_work_links_in_ink_and_metadata_in_muted_mono() {
+    let from = "#app > :is(.temper-home, .temper-needs) .temper-need-from";
+    assert_eq!(property_values(from, "font"), ["400 13px/1.6 var(--gf-mono)"]);
+    assert_eq!(property_values(from, "color"), ["var(--gf-muted)"]);
+    for links in [
+        "#app > :is(.temper-home, .temper-needs) .temper-need-from > a:not(.temper-chip)",
+        "#app > .temper-needs .temper-ask > .temper-ask-meta > a:not(.temper-chip)",
+    ] {
+        assert_eq!(property_values(links, "font"), ["500 14px/1.6 var(--gf-sans)"], "{links}");
+        assert_eq!(property_values(links, "color"), ["var(--gf-ink)"], "{links}");
+        assert_eq!(property_values(links, "text-decoration"), ["none"], "{links}");
+    }
+}
+
+// Read each declaration for the selector, including overrides in media queries.
+fn property_values(selector: &str, property: &str) -> Vec<&'static str> {
+    let mut values = Vec::new();
+    let mut source = CSS;
+    while let Some((before, after)) = source.split_once('{') {
+        source = after;
+        let prelude = before.rsplit('}').next().expect("rule prelude");
+        let prelude = prelude.rsplit("*/").next().expect("selectors after a section comment");
+        if !prelude.lines().any(|line| line.trim().trim_end_matches(',') == selector) {
+            continue;
+        }
+        let (declarations, _) = after.split_once('}').expect("rule ends");
+        values.extend(declarations.split(';').filter_map(|declaration| {
+            let (name, value) = declaration.split_once(':')?;
+            (name.trim() == property).then_some(value.trim())
+        }));
+    }
+    values
+}
+
+#[test]
 fn a_phone_puts_the_stand_strip_then_the_reason_under_the_name() {
     let strip = "#app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 2 / -1; grid-row: 2; }";
     let reason = "#app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-reason { grid-row: 3; }";
     assert!(CSS.split("\n@media (max-width: 760px) {\n").skip(1).any(|block| {
         block.split_once("\n}").is_some_and(|(rules, _)| rules.contains(strip) && rules.contains(reason))
+    }));
+}
+
+#[test]
+fn the_stand_wait_is_one_muted_line_beneath_the_row() {
+    let style = temper_client_view_words::look::HOME_STAND_WAIT;
+    assert_eq!(NAMES.style(style), Some(b"temper-home-stand-wait".as_slice()));
+    let selector = "#app > .temper-home .temper-home-stand-wait {";
+    let (_, after_selector) = CSS.split_once(selector).expect("the wait has its own rule");
+    let (rule, _) = after_selector.split_once('}').expect("the wait rule ends");
+    for declaration in [
+        "grid-column: 2 / -1;",
+        "font-size: 13.5px;",
+        "color: var(--gf-muted);",
+        "white-space: nowrap;",
+        "overflow: hidden;",
+        "text-overflow: ellipsis;",
+    ] {
+        assert!(rule.contains(declaration), "missing wait declaration {declaration}");
+    }
+    assert!(!rule.contains("--gf-signal"));
+    let without_strip = "#app > .temper-home .temper-home-stand-wait { grid-row: 2; }";
+    let strip = "#app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 2 / -1; grid-row: 2; }";
+    let with_strip = "#app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-wait { grid-row: 3; }";
+    assert!(CSS.split("\n@media (max-width: 760px) {\n").skip(1).any(|block| {
+        block.split_once("\n}").is_some_and(|(rules, _)| {
+            rules.contains(without_strip) && rules.contains(strip) && rules.contains(with_strip)
+        })
     }));
 }
 

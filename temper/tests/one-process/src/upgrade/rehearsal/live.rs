@@ -268,7 +268,13 @@ pub fn a_live_change_and_uncertain_write_reach_the_opening_without_network(
     assert!(lines[opening + 1].starts_with("temper-engine upgrade: forge 1 would catch up: "), "{text}");
     assert!(lines[opening + 1].contains("1 uncertain write"), "{text}");
     assert!(lines[opening + 1].contains("fresh reads"), "CatchUp was routed before the snapshot: {text}");
-    assert!(text.contains("worker local may not stay: limits:"), "{text}");
+    assert!(
+        lines.contains(&concat!(
+            "temper-engine upgrade: worker local may not stay: wires: ",
+            "wire smith-charter Charter: no plan to the worker: no default at Conventions.checks",
+        )),
+        "{text}"
+    );
     assert!(text.ends_with("workers may stay: no\n"), "{text}");
     golden::files::unchanged(&before, &golden::files::image_root(&mut disk.machine, 0));
 }

@@ -34,8 +34,9 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
   delivery or a save is refused, nothing committed, where its tree holds,
   as their merge base has it, a path the merge's second parent changed:
   the merge in progress, the one the hold names where its state was lost,
-  or HEAD's, where HEAD is a merge and nothing else is merged
-  (`../../protocol/git-operations.md`, 1.7). The run takes that parent's
+  or HEAD's, where HEAD is a merge, nothing else is merged and HEAD is
+  not the snapshot's `pushed` (`../../protocol/git-operations.md`, 1.7).
+  The run takes that parent's
   side of each such path and delivers again. Why: a run that undoes a
   merge in its own directory leaves the worker's MERGE_HEAD as it was,
   and a merge whose state is lost leaves the hold naming it; either
@@ -43,6 +44,22 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
   landing then took them off the branch. The worker's own merges and a
   prepare's stack commit git's merge as it left it, and are not listed;
   saved work is, at the next delivery on it, as HEAD's merge.
+- **A merge the remote holds is no merge the delivery makes.** The
+  snapshot's `pushed` is the hold's pushed head: the start a base, branch
+  or commit gave, the fetched delivery head of saved work (section 8), or
+  the hold's last delivery or unchecked save; none on a copy. Each is on
+  the remote already, and each merge it holds was checked where it was
+  made: by the delivery or save that pushed it, which ran this check, or
+  by the job that merged it into its branch. So a run whose HEAD is still
+  that head may delete or move what its merge brought, as a change
+  started at a goal branch's tip that is a merge does, and its delivery
+  commits on HEAD with one parent. A merge this hold makes is not yet
+  there: one in progress, the one the hold names, the worker's own
+  committed merges (a merge start's under a landing branch, a catch-up's,
+  a design delivery's merge of a moved tip) until a push lands them, and
+  saved work, which goes to the saved-work branch and never moves
+  `pushed`; each is checked as above. A copy names none, since its saves
+  push to the copy a merge no check has seen (section 3; section 9).
 - **Admitted first** (`../forge/writes.md`, 2). In a repository whose
   item asks admission (`../../protocol/channel.md`, 4), every push the
   hold makes waits for the engine's admission: a delivery's, a design
@@ -314,6 +331,13 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
   reads that list. That list would be stored, so this is the user's.
   Default: settle before parking; keeping an unresolved tree waits for a
   deployment replay showing that need.
+- **A copy's tip that is a merge.** A copy's hold names no `pushed`
+  (section 1), so a delivery from a copy whose HEAD is a merge, a repair
+  turn's merge of its change's head among them, still refuses deleting or
+  moving what that merge brought. Its saves push a merge in progress to
+  the copy unchecked, so its tip can't vouch for its merge. Telling a
+  checked copy head from a saved one would need a record of which save
+  was checked to outlive the hold. Default: a copy keeps the check.
 - **A push's message:** the worker commits the run's title and body; how
   a change's pull request takes them, and whether a squash keeps them.
 - **An assignment naming an expected head.** The worker enforces one when

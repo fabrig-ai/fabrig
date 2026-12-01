@@ -1376,9 +1376,7 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
     use wire::Record as _;
     let mut world = adopted(unadopted().with_finish_job());
     host_stock(&mut world); // This worker does not declare finish.
-    let mut request = call(Command::Chat, None);
-    request.values.budget = None;
-    let (task, _, _) = started(start(&mut world, 191, request), b"chat");
+    let (task, _, _) = started(start(&mut world, 191, chat_request()), b"chat");
     let run = first_turn(&mut world, task);
     let copy_branch = run.workspace.repositories[0].push.clone().unwrap();
     let first = world.run_push_edit(&run, &copy_branch, b"chat.txt", b"checked by other", 1);

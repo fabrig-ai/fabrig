@@ -247,7 +247,10 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                 unprepared: false,
             },
         );
-        core.preparation.keep_sections(DUE, crate::routing::run::briefs::Sections::Complete(Box::new([])));
+        core.preparation.keep_sections(
+            DUE,
+            crate::routing::run::briefs::Sections::Complete { order: Box::new([]), holding_offers: Box::new([]) },
+        );
         let request = core.flights.fly(crate::routing::flight::Flight::Claim(Box::new(pending)));
         let mut writes = crate::routing::step(
             &mut core,

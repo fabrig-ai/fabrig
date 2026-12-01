@@ -369,6 +369,7 @@ fn agent() -> [Field; 15] {
                 connector: 1,
                 subject: b"subject".as_slice().into(),
                 generation: 1,
+                started: 12,
                 line: b"look".as_slice().into(),
                 entry: Some(7),
                 state: wire::HoldingState {

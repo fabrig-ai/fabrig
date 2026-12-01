@@ -339,7 +339,7 @@ pub(crate) fn numbered(
             HoldingRef::Question { .. } => continue,
             HoldingRef::Connector { .. } => {
                 if (mutable || entry.kind == HoldingEntryKind::Offer)
-                    && let Some(word) = crate::connector_holdings::numbered(domain, &env.limits, holder, numbered)
+                    && let Some(word) = crate::connector_holdings::numbered(domain, &env.limits, holder, numbered, out)
                 {
                     words.push(word).expect("numbered entries fit");
                     changed(domain, holder);

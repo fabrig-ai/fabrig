@@ -119,7 +119,7 @@ impl World {
                     assert!(self.closed.insert(section), "section closed twice");
                     continue;
                 }
-                GatherRequest::Complete { brief, order } => {
+                GatherRequest::Complete { brief, order, holding_offers } => {
                     for placed in &order {
                         if let GatherPlaced::Connector { token, size, .. } = placed {
                             let bytes = self.held.remove(token).expect("take held section");
@@ -127,7 +127,7 @@ impl World {
                             assert!(self.closed.insert(*token), "section closed twice");
                         }
                     }
-                    terminal.push(GatherRequest::Complete { brief, order });
+                    terminal.push(GatherRequest::Complete { brief, order, holding_offers });
                     continue;
                 }
                 GatherRequest::Failed { .. } | GatherRequest::Refused { .. } => {

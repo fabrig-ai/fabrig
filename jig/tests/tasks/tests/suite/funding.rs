@@ -21,6 +21,7 @@ fn turn(world: &mut World, task: u64, attempt: u64, turn: u32, read: Option<u64>
         read,
         offered: None,
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         cumulative,
     })
 }

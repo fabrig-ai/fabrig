@@ -162,8 +162,8 @@ fn work_joins_parts_and_each_routed_need_once() {
             (Item::Chat(CHAT), Some(Attention::Part(forge_held(FIRST)))),
             (Item::Goal(HELD_GOAL), Some(Attention::Part(held(HELD_GOAL, SECOND)))),
             (Item::Milestone(REPAIRING_MILESTONE), Some(Attention::Part(repairing()))),
-            (Item::Goal(WAITING_GOAL), Some(waited(2, true, FIRST))),
             (Item::Milestone(RED_MILESTONE), Some(waited(2, true, FIRST))),
+            (Item::Goal(WAITING_GOAL), Some(waited(2, true, FIRST))),
             (Item::Change(APPROVAL), Some(waited(1, false, SECOND))),
             (Item::Change(QUIET_CHANGE), None),
         ]
@@ -286,34 +286,133 @@ fn left_off_questions_name_the_asking_goal_only_once_held() {
     );
 }
 
+fn assert_flight_order(fixture: &Fixture, expected: &[Item]) {
+    let facts = work::facts(&fixture.root, f::PROJECT).expect("settled lists");
+    assert_order(&facts, expected);
+}
+
+fn assert_order(facts: &work::Facts, expected: &[Item]) {
+    let placed = work::place(facts, wall(NOW));
+    let mut cards = List::with_capacity(placed.in_flight.len());
+    for card in &placed.in_flight {
+        cards.push(card.item).unwrap();
+    }
+    assert_eq!(cards.as_slice(), expected, "Work");
+    let stand = home::stand(facts, &placed, None);
+    let mut lines = List::with_capacity(stand.lines.len());
+    for line in &stand.lines {
+        lines.push(line.item).unwrap();
+    }
+    assert_eq!(lines.as_slice(), expected, "Home");
+}
+
 #[test]
-fn in_flight_orders_by_attention_then_clocks_and_task() {
+fn in_flight_and_stand_keep_start_order_through_watch_updates() {
+    const OLD: u64 = 10;
+    const MILESTONE: u64 = 17;
+    const CHILD: u64 = 18;
+    const MIDDLE: u64 = 20;
+    const RECENT: u64 = 30;
+    const NEW: u64 = 40;
+    const BUMPED: u64 = 39;
+    let mut fixture = Fixture::open(true);
+    fixture.lists();
+    let milestone_watch = fixture.milestones.expect("milestones watch");
+    let mut old = goal_row(OLD, None);
+    let mut middle = goal_row(MIDDLE, None);
+    let mut recent = goal_row(RECENT, None);
+    old.last_activity = wall(OLD);
+    middle.last_activity = wall(MIDDLE);
+    recent.last_activity = wall(RECENT);
+    fixture.live(fixture.goals, &[old.clone(), middle.clone(), recent.clone()]);
+    let mut child = goal_row(CHILD, None);
+    child.last_activity = wall(MILESTONE);
+    let mut milestone = milestone_row(MILESTONE, core::slice::from_ref(&child), None);
+    milestone.last_activity = wall(MILESTONE);
+    fixture.live(milestone_watch, &[milestone]);
+    let mut chat = chat_row(None);
+    chat.last_activity = wall(CHAT);
+    fixture.live(fixture.chats, &[chat.clone()]);
+    let mut panel = fixture.panel();
+    let queue = &mut panel.queues.get_mut(0).expect("changes queue").changes;
+    queue.get_mut(0).expect("goal change").goal = Some(super::origin(OLD));
+    for row in queue.iter_mut() {
+        row.ready_since = wall(row.task).as_nanos();
+    }
+    fixture.deliver_panel(&panel);
+
+    let started = [
+        Item::Goal(RECENT),
+        Item::Goal(MIDDLE),
+        Item::Milestone(MILESTONE),
+        Item::Change(QUIET_CHANGE),
+        Item::Change(APPROVAL),
+        Item::Goal(OLD),
+        Item::Chat(CHAT),
+    ];
+    assert_flight_order(&fixture, &started);
+
+    old.last_activity = wall(BUMPED);
+    fixture.live(fixture.goals, &[old.clone(), middle.clone(), recent.clone()]);
+    assert_flight_order(&fixture, &started);
+    chat.last_activity = wall(BUMPED);
+    fixture.live(fixture.chats, &[chat]);
+    assert_flight_order(&fixture, &started);
+    let queue = &mut panel.queues.get_mut(0).expect("changes queue").changes;
+    queue.get_mut(2).expect("independent change").ready_since = wall(BUMPED).as_nanos();
+    fixture.deliver_panel(&panel);
+    assert_flight_order(&fixture, &started);
+    child.last_activity = wall(BUMPED);
+    let mut milestone = milestone_row(MILESTONE, &[child], None);
+    milestone.last_activity = wall(MILESTONE);
+    fixture.live(milestone_watch, &[milestone]);
+    assert_flight_order(&fixture, &started);
+
+    let held = goal_row(OLD, Some(held(OLD, FIRST)));
+    fixture.live(fixture.goals, &[held, middle.clone(), recent.clone()]);
+    let mut attention_first = started;
+    attention_first.get_mut(..6).expect("through the held goal").rotate_right(1);
+    assert_flight_order(&fixture, &attention_first);
+    fixture.live(fixture.goals, &[old.clone(), middle.clone(), recent.clone()]);
+    assert_flight_order(&fixture, &started);
+
+    fixture.live(fixture.goals, &[old, middle, recent, goal_row(NEW, None)]);
+    let mut newest_first = List::with_capacity(8);
+    newest_first.push(Item::Goal(NEW)).unwrap();
+    for item in started {
+        newest_first.push(item).unwrap();
+    }
+    assert_flight_order(&fixture, newest_first.as_slice());
+}
+
+#[test]
+fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
     const FIRST_HELD: u64 = 22;
     const FIRST_HELD_TIE: u64 = 23;
     const LATER_HELD: u64 = 24;
     const OLDER_FAILURE: u64 = 25;
     const NEWER_FAILURE: u64 = 26;
     const REDS: u64 = 27;
-    const NEWEST: u64 = 28;
-    const NO_ATTENTION: u64 = 29;
-    const LATER_WAIT: u64 = 30;
-    const EARLIER_WAIT: u64 = 31;
+    const OLDER_START: u64 = 28;
+    const NEWER_START: u64 = 29;
+    const EARLIER_WAIT: u64 = 30;
+    const LATER_WAIT: u64 = 31;
     let mut facts = facts(
         &[
-            goal(FIRST_HELD, true, SECOND),
-            goal(FIRST_HELD_TIE, true, SECOND),
-            goal(LATER_HELD, true, NOW),
-            goal(OLDER_FAILURE, true, FIRST),
-            goal(NEWER_FAILURE, true, SECOND),
-            goal(NEWEST, true, NOW),
-            goal(NO_ATTENTION, true, FIRST),
+            goal(FIRST_HELD, true),
+            goal(FIRST_HELD_TIE, true),
+            goal(LATER_HELD, true),
+            goal(OLDER_FAILURE, true),
+            goal(NEWER_FAILURE, true),
+            goal(OLDER_START, true),
+            goal(NEWER_START, true),
         ],
-        &[queued(LATER_WAIT, 1, NOW, Belongs::Nothing), queued(EARLIER_WAIT, 2, FIRST, Belongs::Nothing)],
+        &[queued(LATER_WAIT, 1, Belongs::Nothing), queued(EARLIER_WAIT, 2, Belongs::Nothing)],
         &[],
     );
     facts.milestones = list(&[
-        work::Milestone { task: REPAIRING_MILESTONE, live: true, activity: wall(SECOND), ended_at: None },
-        work::Milestone { task: REDS, live: true, activity: wall(NOW), ended_at: None },
+        work::Milestone { task: REPAIRING_MILESTONE, live: true, ended_at: None },
+        work::Milestone { task: REDS, live: true, ended_at: None },
     ]);
     facts.part_attention = list(&[
         (FIRST_HELD, forge_held(FIRST)),
@@ -328,16 +427,11 @@ fn in_flight_orders_by_attention_then_clocks_and_task() {
         Need { tasks: list(&[LATER_WAIT]), question: false, at: wall(SECOND) },
         Need { tasks: list(&[EARLIER_WAIT]), question: true, at: wall(FIRST) },
     ]);
-    let placed = work::place(&facts, wall(NOW));
-    let mut items = List::uncapped();
-    for card in &placed.in_flight {
-        items.push(card.item).unwrap();
-    }
-    assert_eq!(
-        items.as_slice(),
-        [
-            Item::Goal(FIRST_HELD),
+    assert_order(
+        &facts,
+        &[
             Item::Goal(FIRST_HELD_TIE),
+            Item::Goal(FIRST_HELD),
             Item::Goal(LATER_HELD),
             Item::Goal(OLDER_FAILURE),
             Item::Goal(NEWER_FAILURE),
@@ -345,9 +439,9 @@ fn in_flight_orders_by_attention_then_clocks_and_task() {
             Item::Change(EARLIER_WAIT),
             Item::Change(LATER_WAIT),
             Item::Milestone(REDS),
-            Item::Goal(NEWEST),
-            Item::Goal(NO_ATTENTION),
-        ]
+            Item::Goal(NEWER_START),
+            Item::Goal(OLDER_START),
+        ],
     );
 }
 
@@ -419,13 +513,17 @@ fn attending_changes_of_listed_goals_and_chats_add_no_card() {
 }
 
 #[test]
-fn repairing_lone_changes_use_their_steps_as_activity() {
+fn repairing_lone_changes_stay_in_start_order_when_they_take_a_step() {
     let (mut fixture, mut panel) = settled();
     panel.attending = list(&[attending(LONE, FIRST, repairing()), attending(OTHER_LONE, SECOND, repairing())]);
     fixture.deliver_panel(&panel);
     let work = placed(&fixture);
     assert_eq!(work.in_flight.get(0).unwrap().item, Item::Change(OTHER_LONE));
     assert_eq!(work.in_flight.get(1).unwrap().item, Item::Change(LONE));
+
+    panel.attending = list(&[attending(LONE, NOW, repairing()), attending(OTHER_LONE, SECOND, repairing())]);
+    fixture.deliver_panel(&panel);
+    assert_eq!(placed(&fixture).in_flight, work.in_flight);
 }
 
 #[test]
@@ -449,7 +547,7 @@ fn busy_parts_keep_each_cards_last_decoded_attention() {
     goal.attention = Some(Attention::Part(held(HELD_GOAL, SECOND)));
     let mut milestone = card(Item::Milestone(REPAIRING_MILESTONE), &[]);
     milestone.attention = Some(Attention::Part(repairing()));
-    let expected = [chat, goal, milestone, card(Item::Change(APPROVAL), &[]), card(Item::Change(QUIET_CHANGE), &[])];
+    let expected = [chat, goal, milestone, card(Item::Change(QUIET_CHANGE), &[]), card(Item::Change(APPROVAL), &[])];
     // Jig can keep an omitted part, but only the owner can tell whether a value decodes.
     for unavailable in [c::RowPart::Failed(c::PartFailure::Busy), part(Box::new([]))] {
         for (watch, row) in &rows {

@@ -67,6 +67,7 @@ fn take_and_park(world: &mut World, entries: &[u64], at: Wall) {
         offered: last,
         refused: Box::new([]),
         outstanding: entries.into(),
+        holding_offers: Box::new([]),
         cumulative: 0,
     });
     park(world);
@@ -186,7 +187,7 @@ fn a_dead_connector_watch_immediately_reminds_even_if_unheard() {
             tasks::Event::Unsubscribe { reply_to: world.to(), task: HOLDER, subscription }
         };
         world.stage(event);
-        assert_eq!(news(&world), [heard(SUBJECT, 1, since)]);
+        assert_eq!(news(&world), [heard(SUBJECT, 1, since), ended(false)]);
         commit(&mut world);
         assert!(pending(&world).deferral.is_none());
         assert!(world.record(HOLDER).subscriptions.is_empty());
@@ -343,4 +344,41 @@ fn connector_and_question_reminders_share_a_numbering_batch_and_activation() {
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].kind, MessageKind::QuestionReminder { question: QUESTION });
     assert_eq!(entries[1].kind, MessageKind::HoldingReminder);
+}
+
+fn ended(met: bool) -> super::Receipt {
+    (CONNECTOR, HOLDER, SUBJECT.into(), 1, HoldingNews::DeferralEnded { met })
+}
+
+#[test]
+fn a_timed_deferral_notifies_its_owner_when_it_meets() {
+    let mut world = assigned(&LIMITS, tasks::EndedBy::Requester);
+    read_offer(&mut world);
+    let until = at(&world, PACE);
+    defer(&mut world, until);
+    park(&mut world);
+    world.stage_elapse(PACE);
+    assert_eq!(news(&world), [ended(true)]);
+}
+
+#[test]
+fn a_task_deferral_notifies_its_owner_when_it_dies() {
+    let mut world = assigned(&LIMITS, tasks::EndedBy::Requester);
+    delegate(&mut world);
+    read_offer(&mut world);
+    defer(&mut world, watch());
+    park(&mut world);
+    world.stage_elapse(HORIZON);
+    assert_eq!(news(&world), [ended(false)]);
+}
+
+#[test]
+fn the_owner_ending_a_holding_gets_no_deferral_end_notice() {
+    for event in [settle(1), assign(SUBJECT, 2)] {
+        let mut world = assigned(&LIMITS, tasks::EndedBy::Requester);
+        let until = at(&world, PACE);
+        defer(&mut world, until);
+        world.stage(event);
+        assert_eq!(news(&world), []);
+    }
 }

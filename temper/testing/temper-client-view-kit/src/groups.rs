@@ -38,6 +38,7 @@ pub fn row(number: u32, title: &str, severity: w::Severity, kind: w::FindingKind
         reason: None,
         cleared: None,
         no_longer_run: None,
+        delivery: None,
     }
 }
 

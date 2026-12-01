@@ -1057,6 +1057,7 @@ fn status_findings_follow_signers_precede_roles_and_trim_from_the_end() {
             saves.push(Record::Forge {
                 row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
                     escalation: None,
+                    holding: None,
                     project: PROJECT,
                     number,
                     kind: forge_top::FindingKind::Qa,
@@ -1213,6 +1214,7 @@ fn owed_red(number: u32, milestone: u64) -> Record {
     Record::Forge {
         row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
             escalation: None,
+            holding: None,
             project: PROJECT,
             number,
             kind: forge_top::FindingKind::Red,

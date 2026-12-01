@@ -2,6 +2,7 @@ use jig_protocol_config::{self as config, Defaults, Directories, DocumentLimits}
 
 #[test]
 fn small_limits_pass_the_engine_reader_checks() {
+    const HOLDINGS_BYTES: u32 = 4096;
     let document = config::document(
         br#"{
         "limits":{},
@@ -28,6 +29,7 @@ fn small_limits_pass_the_engine_reader_checks() {
     let mut expected = crate::small();
     // The reader derives two streams plus four ordinary exchanges.
     expected.clients.exchanges = 6;
+    expected.core.brief_core_budgets.holdings = HOLDINGS_BYTES;
     assert_eq!(parsed.limits, expected);
 }
 

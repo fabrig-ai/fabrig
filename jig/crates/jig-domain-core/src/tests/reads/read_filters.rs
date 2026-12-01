@@ -220,6 +220,7 @@ fn each_inbox_kind_selects_its_owner_objects_and_the_cursor_keeps_that_kind() {
             read: None,
             offered: None,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             cumulative: 1,
         },
     );
@@ -247,7 +248,11 @@ fn each_inbox_kind_selects_its_owner_objects_and_the_cursor_keeps_that_kind() {
     people::step(
         &mut core.people,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
-        people::Event::Waiting { source: people::NeedSource::Task(1), entries: entries.into_boxed() },
+        people::Event::Waiting {
+            first_questions: 0,
+            source: people::NeedSource::Task(1),
+            entries: entries.into_boxed(),
+        },
         &mut out,
     );
     core.people.remember_result(

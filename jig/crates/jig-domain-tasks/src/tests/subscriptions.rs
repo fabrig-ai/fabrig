@@ -163,7 +163,7 @@ fn notice(h: &mut Harness, number: u64, kind: MessageKind) {
             number,
             from: Party::Task(HOLDER),
             kind,
-            words: Box::new([]),
+            words: Box::new([u8::try_from(number).expect("test news number")]),
             at: h.env.wall,
             hits: 1,
             eligible: false,

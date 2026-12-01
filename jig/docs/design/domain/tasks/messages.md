@@ -41,7 +41,12 @@ again when a run leaves one undecided only as 6 says.
     refused;
   - *merged:* news of one subscription with the news of it already
     waiting, since news is a hint to read afresh; notices likewise; a new
-    amendment with one still waiting; timers;
+    amendment with one still waiting; timers. A repeat changes nothing:
+    news whose class and words are those of its subscription's merged
+    message still waiting leaves that message as it was, its number, its
+    hits, its age and whether it may wake, and wakes nothing, so an
+    owner signalling again what still waits costs nothing
+    (`temper/docs/design/draft/hint-backstop.md`, 8);
   - *each:* news its connector gives as an event rather than a hint, for
     a task with nothing to read afresh, a chat hearing its work's
     landings among them (temper's
@@ -119,7 +124,15 @@ again when a run leaves one undecided only as 6 says.
   - *Where it shows:* at a task, as an entry, as an escalation is,
     relayed and read in order with its messages, taking none of their
     room, and waking it on arrival; at a party, as a question in their
-    inbox. Its first holder keeps it as before.
+    inbox. Its first holder keeps it as before. A party who has it in
+    their inbox through its first holder, a question its first holder's
+    person answers (`../people/README.md`, 5), and again as its current
+    holder, by name or by a role they hold, has it there once, as the
+    first holder's entry, in every count, page and arrival of their
+    needs, since it is one question with one answer; the offer's link
+    still answers it for them. Every other holder of that role has the
+    offer. Should the first holder's entry go while the question waits,
+    the offer shows in its place.
   - *Onward:* at its current holder it has that holder's bound again,
     `waits.question` at a task and `waits.party` at a party, from its
     arrival there, and passes on; at the project's last holder it is

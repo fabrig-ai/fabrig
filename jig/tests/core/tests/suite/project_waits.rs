@@ -223,53 +223,62 @@ fn a_projects_waits_order_whole_own_records_by_group_bound_and_task() {
     );
 }
 
+fn procedure_with_delegate(world: &mut World, completion: u32, deadline: Wall) -> (u64, u64) {
+    world.hold_procedures = true;
+    let run = world.assignments[0];
+    let mut procedure =
+        member(world, tasks::Executor::Procedure { connector: 1, code: 1 }, b"report beside a delegate");
+    procedure.authority.budget.deadline = Some(deadline);
+    let procedure = delegate(world, run, completion, procedure);
+    let mut child = agent(world, b"live delegate");
+    child.authority.budget.spend = 5;
+    child.authority.budget.deadline = None;
+    child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    park_procedure(world, procedure, Box::new([ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) }]));
+    let [child] = live_row(world, procedure).delegates.as_ref() else { panic!("one live delegate") };
+    (procedure, *child)
+}
+
+fn park_procedure(world: &mut World, task: u64, ops: Box<[ops::Op]>) {
+    let (step, connector, code, context) = world.procedure_inputs.last().expect("procedure input");
+    assert_eq!(context.task, task);
+    world.send(root::Event::connector_up(
+        *connector,
+        jig::Up::Procedures(jig::procedures::Up::Step {
+            task,
+            step: *step,
+            code: u32::from(*code),
+            decision: core::ProcedureStep { ops, ..core::ProcedureStep::new(core::StepEnd::Wait) },
+        }),
+    ));
+}
+
+fn report_read(world: &mut World, task: u64, at: Wall) -> WaitObject {
+    let object = WaitObject::Procedure { step: 2, things: List::with_capacity(0) };
+    world.send(root::Event::connector_up(
+        1,
+        jig::Up::Procedures(jig::procedures::Up::Waits {
+            task,
+            waits: List::from_boxed(Box::new([core::Reported {
+                kind: WaitKind::Step,
+                since: AT,
+                bound: core::ReportedBound::At { at, then: AtBound::GiveUp },
+                object: object.clone(),
+            }])),
+        }),
+    ));
+    object
+}
+
 #[test]
 fn a_procedures_report_and_delegate_each_appear_once_at_that_procedure() {
     const ROWS: u32 = 2; // The page fits both project waits.
     const LINES: u32 = 1; // The task document cuts the delegate wait behind the report.
     let mut world = world_with_lines(18405, ROWS, Some(LINES));
-    world.hold_procedures = true;
     let deadline = time(6);
-    let run = world.assignments[0];
-    let mut procedure =
-        member(&world, tasks::Executor::Procedure { connector: 1, code: 1 }, b"report beside a delegate");
-    procedure.authority.budget.deadline = Some(deadline);
-    let procedure = delegate(&mut world, run, 1, procedure);
-    let &(step, connector, code, _) = world.procedure_inputs.last().expect("procedure input");
-    let mut child = agent(&world, b"live delegate");
-    child.authority.budget.spend = 5;
-    child.authority.budget.deadline = None;
-    child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::connector_up(
-        connector,
-        jig::Up::Procedures(jig::procedures::Up::Step {
-            task: procedure,
-            step,
-            code: u32::from(code),
-            decision: core::ProcedureStep {
-                ops: Box::new([jig_domain_contract::ops::Op::Create {
-                    batch: jig_domain_contract::ops::Batch::Tasks(Box::new([child])),
-                }]),
-                ..core::ProcedureStep::new(core::StepEnd::Wait)
-            },
-        }),
-    ));
-    let [child] = live_row(&world, procedure).delegates.as_ref() else { panic!("one live delegate") };
-    let child = *child;
-    let object = WaitObject::Procedure { step: 2, things: List::with_capacity(0) };
+    let (procedure, child) = procedure_with_delegate(&mut world, 1, deadline);
     // At the same bound the project page uses the task's own wait order.
-    world.send(root::Event::connector_up(
-        connector,
-        jig::Up::Procedures(jig::procedures::Up::Waits {
-            task: procedure,
-            waits: List::from_boxed(Box::new([core::Reported {
-                kind: WaitKind::Step,
-                since: AT,
-                bound: core::ReportedBound::At { at: deadline, then: AtBound::GiveUp },
-                object: object.clone(),
-            }])),
-        }),
-    ));
+    let object = report_read(&mut world, procedure, deadline);
 
     let page = page(&mut world, 1, QUERY, None);
     assert!(page.after.is_none());
@@ -278,6 +287,50 @@ fn a_procedures_report_and_delegate_each_appear_once_at_that_procedure() {
     assert_eq!(reported.wait.object, object);
     assert_eq!(delegate.wait.object, WaitObject::Task(child));
     world.finish().expect("the cold restart still compares the durable delegate wait");
+}
+
+#[test]
+fn a_report_takes_its_delegates_place_before_filters_without_taking_its_bound() {
+    const ROWS: u32 = 1;
+    let mut world = world(18406, ROWS);
+    let root = world.assignments[0];
+    let unrelated = member(&world, tasks::Executor::Procedure { connector: 1, code: 1 }, b"report alone");
+    let unrelated = delegate(&mut world, root, 1, unrelated);
+    let (procedure, child) = procedure_with_delegate(&mut world, 2, time(14));
+    question(&mut world, child, procedure);
+    park_procedure(&mut world, procedure, Box::new([]));
+    report_read(&mut world, unrelated, time(12));
+    report_read(&mut world, procedure, time(13));
+
+    let mut after = None;
+    for (read, task, kind, place, at, then) in [
+        (1, procedure, WaitKind::Step, time(11), time(13), AtBound::GiveUp),
+        (2, child, WaitKind::Question, time(11), time(11), AtBound::PassUp),
+        (3, unrelated, WaitKind::Step, time(12), time(12), AtBound::GiveUp),
+        (4, procedure, WaitKind::Delegate, time(14), time(14), AtBound::Hold),
+    ] {
+        let next = page(&mut world, read, QUERY, after.take());
+        assert_eq!(order(next.rows.as_slice()), [(task, kind)]);
+        let [row] = next.rows.as_slice() else { panic!("one row per page") };
+        assert_eq!(row.position.place, reads::WaitPlace::Bounded { at: place });
+        assert_eq!(row.wait.bound, Bound::At { at, then });
+        after = next.after;
+        assert_eq!(after.is_none(), kind == WaitKind::Delegate);
+    }
+
+    let steps = reads::WaitQuery { kind: Some(WaitKind::Step), ..QUERY };
+    let first = page(&mut world, 20, steps, None);
+    assert_eq!(order(first.rows.as_slice()), [(procedure, WaitKind::Step)]);
+    assert_eq!(first.rows.as_slice()[0].position.place, reads::WaitPlace::Bounded { at: time(11) });
+    let last = page(&mut world, 21, steps, first.after);
+    assert_eq!(order(last.rows.as_slice()), [(unrelated, WaitKind::Step)]);
+    assert!(last.after.is_none());
+
+    let due = reads::WaitQuery { due: Some(time(12).as_nanos() - AT.as_nanos()), ..steps };
+    let due = page(&mut world, 22, due, None);
+    assert_eq!(order(due.rows.as_slice()), [(unrelated, WaitKind::Step)], "due uses the report's own bound");
+    assert!(due.after.is_none());
+    world.finish().expect("close and restart");
 }
 
 #[test]

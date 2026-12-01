@@ -7,6 +7,7 @@ use temper_client_protocol_wire::v1::Record as CodecRecord;
 pub(super) fn finding(number: u32) -> forge::Finding {
     forge::Finding {
         escalation: None,
+        holding: None,
         project: 1,
         number,
         kind: forge::FindingKind::Red,
@@ -409,6 +410,14 @@ fn assert_routed(world: &World, goal: u64) {
     }
     for number in [1, 2] {
         let repair = row(world, number).repair.as_ref().expect("repair story fixture");
+        let holding = row(world, number).holding.as_ref().expect("repair makes a holding");
+        assert_eq!((holding.holder, holding.generation), (Some(goal), 2));
+        assert!(
+            task(world, goal)
+                .connector_holdings()
+                .iter()
+                .any(|kept| kept.generation == 2 && kept.subject.as_ref() == format!("finding 1/{number}").as_bytes())
+        );
         assert_eq!((row(world, number).state, row(world, number).goal), (forge::FindingState::Routed, Some(goal)));
         assert_eq!(
             (repair.goal, repair.made, repair.attempts, repair.cancelled, repair.judging),
@@ -467,13 +476,15 @@ fn an_owner_repairs_as_the_triagers_delegate_and_keeps_prior_failing_ids_until_j
 #[test]
 fn repair_refuses_no_standing_triager_permission_funding_and_jigs_making_without_finding_writes() {
     let (mut world, triager) = world();
-    let before = row(&world, 1).clone();
     save(&mut world, 15, &s::Value::ProjectTriager(s::ProjectTriager { owner: s::AreaOwner::Charter(4) }), 31);
+    let before = row(&world, 1).clone();
     let answer =
         world.scripted_call(&triager, 180, call(&triager, r#"{"act":"repair","numbers":[1],"words":"fix"}"#).tool);
     assert_eq!(temper_engine_smith::answer(&answer).text(), b"no triager stands in project 1");
     assert_eq!(row(&world, 1), &before);
     save(&mut world, 15, &s::Value::ProjectTriager(s::ProjectTriager { owner: s::AreaOwner::Charter(1) }), 32);
+    world.scripted_read_inbox(&triager);
+    let before = row(&world, 1).clone();
     let ask = world.chat(1, b"Another agent");
     let other = assigned_chat(&mut world, 93, ask);
     let answer = world.scripted_call(&other, 181, call(&other, r#"{"act":"repair","numbers":[1],"words":"fix"}"#).tool);
@@ -499,6 +510,7 @@ fn repair_refuses_no_standing_triager_permission_funding_and_jigs_making_without
     assert!(task(&world, triager.task).delegates.is_empty());
     world.close();
     let (mut world, triager) = world_with(false, false, 4);
+    world.scripted_read_inbox(&triager);
     let before = row(&world, 1).clone();
     let numbers = task(&world, triager.task).numbers;
     let answer =
@@ -554,8 +566,8 @@ pub(super) fn assignment(world: &mut World, goal: u64) -> engine::Assignment {
     world.assigned.iter().find(|run| run.task == goal).expect("repair goal assignment").clone()
 }
 
-fn finish_repair_goal(world: &mut World, goal: &engine::Assignment) {
-    // The retry is told about its routed red. Unread news wakes a parked goal instead of closing it.
+fn report_repair_goal(world: &mut World, goal: &engine::Assignment) {
+    // Read the offered news and holding before reporting.
     world.scripted_read_inbox(goal);
     let mut event = world.protocol.answer(
         Token::new(7),
@@ -577,8 +589,22 @@ fn finish_repair_goal(world: &mut World, goal: &engine::Assignment) {
     };
     answer.turns = task(world, goal.task).turn();
     world.send(event);
-    until(world, LANDING_TICKS, "repair goal made its closer", |world| task(world, goal.task).closer.is_some());
-    let closer = task(world, goal.task).closer.expect("repair goal closer");
+}
+
+fn finish_repair_goal(world: &mut World, goal: &engine::Assignment) {
+    report_repair_goal(world, goal);
+    until(world, LANDING_TICKS, "closer or first holding reminder", |world| {
+        let row = task(world, goal.task);
+        row.closer.is_some() || row.connector_holdings().iter().any(|kept| kept.state.reminder.is_some())
+    });
+    let closer = task(world, goal.task).closer;
+    if let Some(run) = super::reminded_run(world, goal) {
+        report_repair_goal(world, &run);
+    }
+    let closer = closer.unwrap_or_else(|| {
+        until(world, LANDING_TICKS, "repair goal made its closer", |world| task(world, goal.task).closer.is_some());
+        task(world, goal.task).closer.expect("repair goal closer")
+    });
     until(world, LANDING_TICKS, "repair goal ended by its closer", |world| {
         goal_landing::ended(world, goal.task).is_some()
     });
@@ -626,6 +652,9 @@ fn a_landed_repair_still_red_returns_for_one_retry_then_asks_before_repairing_ag
     let head = world.run_push_edit(&goal, &branch, b"repair", b"partial fix", 1);
     goal_landing::status(&mut world, head, raw::Check::Passed);
     goal_closes::park_goal(&mut world, &goal);
+    if let Some(run) = super::reminded_run(&mut world, &goal) {
+        goal_closes::park_goal(&mut world, &run);
+    }
     let closer = world
         .store
         .rows

@@ -8,6 +8,7 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 pub(super) fn decision(number: u32, at: u64) -> w::Decision {
     w::Decision {
         goal: None,
+        goal_title: None,
         number,
         task: u64::from(number),
         at,

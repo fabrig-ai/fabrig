@@ -159,6 +159,7 @@ fn red(number: u32, cleared: bool) -> w::FindingRow {
             None
         },
         no_longer_run: None,
+        delivery: None,
     }
 }
 #[test]

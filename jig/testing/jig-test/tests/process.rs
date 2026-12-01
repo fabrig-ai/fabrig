@@ -97,7 +97,7 @@ fn peer() -> (skein_fake_peers::llm::Peer, std::net::SocketAddr, skein_io::kerne
 fn a_killed_jig_test_finds_its_work_after_restart() {
     let directory = support::scratch();
     support::configuration(directory.path());
-    assert_eq!(support::run(directory.path(), Script::answered_chat(b"Hello", support::ANSWER), Some(peer())), (1, 1));
+    assert_eq!(support::run(directory.path(), Script::parked_chat(b"Hello", support::ANSWER), Some(peer())), (1, 1));
     assert_eq!(support::run(directory.path(), Script::found_chat(support::ANSWER), None), (1, 0));
 }
 

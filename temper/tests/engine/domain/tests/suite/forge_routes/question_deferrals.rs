@@ -354,6 +354,16 @@ fn defer(
     let input = format!(
         r#"{{"target":{asker},"question":{question},"form":"defer","words":"{REASON}","until":{{"at":{at}}}}}"#
     );
+    host_write(world, run, b"message", input, position)
+}
+
+pub(super) fn host_write(
+    world: &mut World,
+    run: &engine::Assignment,
+    tool: &[u8],
+    input: String,
+    position: u32,
+) -> (bool, Box<[u8]>) {
     let completion = live_task(world, run.task).turn() + 1;
     let name: Box<[u8]> = [run.attempt.to_be_bytes().as_slice(), &completion.to_be_bytes(), &position.to_be_bytes()]
         .concat()
@@ -366,7 +376,7 @@ fn defer(
             run: Token::new(run.task),
             attempt: Token::new(run.attempt),
             call: name.clone(),
-            tool: b"message".as_slice().into(),
+            tool: tool.into(),
             input: input.into_bytes().into_boxed_slice(),
             writes: true,
             deadline: Duration::from_secs(10),

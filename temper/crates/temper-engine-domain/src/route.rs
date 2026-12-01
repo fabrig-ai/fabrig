@@ -477,6 +477,11 @@ pub(crate) fn route_engine_requests(
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
                 forge_route::owner_answer::saved(domain, &record);
+                if let core::Record::Tasks(tasks::Stored::Ended(row)) = &record
+                    && let tasks::Executor::Agent { .. } = row.executor()
+                {
+                    findings::holdings::ended(domain, env, decision, row.project, row.number);
+                }
                 findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
                     drop(domain.catch_up.made(row.number));
@@ -701,7 +706,8 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                     forge_route::outputs(domain, env, decision, &mut out);
                 }
                 for write in writes {
-                    findings::commit(domain, env, decision, write, false).expect("prepared repair finding");
+                    findings::commit(domain, env, decision, write, findings::Notice::Finding)
+                        .expect("prepared repair finding");
                 }
             }
             #[cfg(test)]

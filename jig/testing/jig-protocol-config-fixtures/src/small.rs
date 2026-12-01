@@ -207,6 +207,7 @@ pub(super) const BUDGETS: core::CoreBriefBudgets = core::CoreBriefBudgets {
     notes: 2_048,
     preferences: 2_048,
     now: 4_096,
+    holdings: core::CoreBriefBudgets::HOLDINGS_BYTES,
 };
 pub(super) const CORE: core::Limits = core::Limits {
     retention: core::RetentionLimits {

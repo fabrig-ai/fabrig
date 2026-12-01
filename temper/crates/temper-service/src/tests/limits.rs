@@ -1030,6 +1030,24 @@ fn the_standard_archive_load_holds_a_whole_note_row() {
     assert!(next.is_none());
 }
 
+#[test]
+fn a_run_proof_charges_its_boxed_terminal_and_words() {
+    use jig_domain_core::{CoreRecord, RunProof, TerminalRecord};
+    use temper_engine_domain::{self as engine, Record};
+
+    let mut proof = RunProof::claimed(1, 2, 1, None, jig_domain_fleet::HostKind::Worker);
+    let words = b"reason";
+    proof.terminal = Some(Box::new(TerminalRecord {
+        task: proof.task,
+        attempt: proof.attempt,
+        cumulative: 0,
+        end: jig_domain_tasks::End::RefusedWithReason { reason: words.as_slice().into() },
+    }));
+    let row = Record::Core(jig_domain_core::Record::Core(CoreRecord::RunProof(proof)));
+    let terminal_bytes = u64::try_from(size_of::<TerminalRecord>() + words.len()).unwrap();
+    assert_eq!(engine::record_bytes(&row), Some(terminal_bytes));
+}
+
 fn engine_overrides(extra: &[u8]) -> fixtures::Start {
     let document = fixtures::document();
     let overrides = fixtures::value(&document, b"engine.limits.overrides");

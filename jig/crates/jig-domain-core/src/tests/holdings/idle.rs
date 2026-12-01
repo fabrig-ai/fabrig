@@ -247,6 +247,7 @@ fn a_turn_and_a_park_begin_a_new_span() {
             refused: Box::new([]),
             offered: Some(9),
             outstanding: Box::new([9]),
+            holding_offers: Box::new([]),
             cumulative: 0,
         },
     ));

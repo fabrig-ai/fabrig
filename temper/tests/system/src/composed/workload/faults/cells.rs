@@ -15,6 +15,7 @@ pub(super) use jig_core_kit::cells::JOB_RUNNING_PARKS_ON_NOTHING as CELL;
 pub(super) use smith_faults::parks::JOB_RUNNING;
 pub(super) const KINDS: [Kind; 2] = [JOB_RUNNING, CELL];
 const JOB: u32 = 1;
+const JOB_PROBE: &[u8] = br#"{"job":1,"wait_seconds":0}"#;
 const NOTICE: &[u8] =
     b"Nothing more will come: your delegates have ended and no question waits. Finish with your result.";
 
@@ -65,7 +66,6 @@ pub(super) struct Driver {
     target: Target,
     phase: Phase,
     pairing: Pairing,
-    deferred_park: Option<(String, u64, u64)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -80,7 +80,17 @@ enum Phase {
 
 impl Driver {
     pub(super) fn new(target: Target) -> Self {
-        Self { target, phase: Phase::Drawn, pairing: Pairing::new(), deferred_park: None }
+        Self { target, phase: Phase::Drawn, pairing: Pairing::new() }
+    }
+
+    pub(super) fn takes_producer(&self, assignment: &engine::Assignment, name: &str) -> bool {
+        match self.phase {
+            Phase::Drawn => assignment.attempt == assignment.conversation && name == self.target.producer,
+            Phase::First(park) | Phase::Parked(park) | Phase::Resumed(park) | Phase::Refused(park) => {
+                assignment.task == park.task
+            }
+            Phase::Ineligible => false,
+        }
     }
 
     pub(super) fn retire(&mut self, ledger: &mut FaultLedger) {
@@ -98,10 +108,6 @@ impl Driver {
 }
 
 impl World {
-    pub(in crate::composed) fn workload_park_deferred(&self) -> bool {
-        self.workload_faults.as_ref().and_then(|f| f.cell.as_ref()).is_some_and(|cell| cell.deferred_park.is_some())
-    }
-
     pub(in crate::composed) fn workload_cell_script(
         &mut self,
         assignment: &engine::Assignment,
@@ -134,15 +140,10 @@ fn arm_workload_cell(
             let mut turns = vec![
                 call(b"shell", br#"{"command":"park-cell-job","yield_seconds":0}"#),
                 call(b"wait", b"{}"),
-                call(b"job", br#"{"job":1,"wait_seconds":0}"#),
+                call(b"job", JOB_PROBE),
             ];
             turns.extend(std::mem::take(&mut script.turns));
             script.turns = turns.into_boxed_slice();
-            // Keep the delivered park in the script, but observe it only
-            // once this producer has resumed to do its work.
-            if f.park.as_ref().is_some_and(|(_, producer, first)| (*producer, *first) == (task, attempt)) {
-                cell.deferred_park = f.park.take();
-            }
             cell.phase = Phase::First(park);
             Ok(true)
         }
@@ -165,9 +166,6 @@ fn arm_workload_cell(
             if !paired.is_some_and(|paired| paired.kind == CELL && paired.column == Column::Resumes) {
                 return Err(format!("{park:?}: expected the job-running cell to pair on its wake, got {paired:?}"));
             }
-            if let Some((name, task, _)) = cell.deferred_park.take() {
-                f.park = Some((name, task, attempt));
-            }
             cell.phase = Phase::Resumed(park);
             f.stopped(now);
             Ok(false)
@@ -184,9 +182,6 @@ impl World {
             Phase::First(park) if (assignment.task, assignment.attempt) != (park.task, park.attempt) => {
                 // Another fault replaced the attempt before it could park.
                 cell.skip(&mut f.ledger);
-                if let Some(deferred) = cell.deferred_park.take() {
-                    f.park = Some(deferred);
-                }
             }
             Phase::First(park) if process.answered.is_some() => {
                 let agent = process.agent();
@@ -207,9 +202,6 @@ impl World {
                     }
                     run::Answer::Failed { failure: run::RunFailure::Cancelled | run::RunFailure::Model(_), .. } => {
                         cell.skip(&mut f.ledger);
-                        if let Some(deferred) = cell.deferred_park.take() {
-                            f.park = Some(deferred);
-                        }
                     }
                     answer => {
                         return Err(format!(
@@ -219,11 +211,17 @@ impl World {
                     }
                 }
             }
-            Phase::Resumed(park) if assignment.task == park.task && !process.prepared() => {
-                if let Some(turn) = process.agent().turns().first() {
-                    if !unknown_job(turn) {
+            Phase::Resumed(park) => {
+                use session::llm::{Problem, Returned};
+                // The resumed process can emit a window before it settles the probe.
+                if let Some((agent, task, attempt)) = process.activation()
+                    && task == park.task
+                    && attempt != park.attempt
+                    && let Some(result) = job_probe(agent)
+                {
+                    if !matches!(result, Returned::Invalid { problem: Problem::UnknownJob { job: JOB } }) {
                         return Err(format!(
-                            "{}: {park:?} did not refuse job {JOB} as unknown on resume",
+                            "{}: {park:?} did not refuse job {JOB} as unknown on resume: {result:?}",
                             cell.target.producer
                         ));
                     }
@@ -328,12 +326,23 @@ fn job_ended_before_park(agent: &Agent) -> bool {
     false
 }
 
-fn unknown_job(turn: &session::record::Turn) -> bool {
-    use session::llm::{Block, Problem, Returned};
-    turn.messages.iter().flat_map(|message| &message.content).any(|block| {
-        matches!(
-            block,
-            Block::ToolResult { result: Returned::Invalid { problem: Problem::UnknownJob { job: JOB } }, .. }
-        )
-    })
+fn job_probe(agent: &Agent) -> Option<&session::llm::Returned> {
+    use session::llm::{Block, Decoded};
+    for turn in agent.turns() {
+        let mut blocks = turn.messages.iter().flat_map(|message| &message.content);
+        if let Some(call) = blocks.clone().filter_map(Block::tool_call).find(|call| {
+            match call.call {
+                Decoded::Owned { call: tools::Call::Job { job: tools::JobNumber(JOB), .. } } => true,
+                // A compacted turn keeps the probe's provider call and its result.
+                Decoded::Historical => call.name.as_ref() == b"job" && call.input.as_ref() == JOB_PROBE,
+                _ => false,
+            }
+        }) {
+            return blocks.find_map(|block| match block {
+                Block::ToolResult { id, result } if *id == call.id => Some(result),
+                _ => None,
+            });
+        }
+    }
+    None
 }

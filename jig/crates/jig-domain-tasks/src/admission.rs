@@ -48,6 +48,7 @@ pub(crate) struct Turned {
     pub(crate) refusals: Box<[u64]>,
     pub(crate) offered: Option<u64>,
     pub(crate) outstanding: Box<[u64]>,
+    pub(crate) holding_offers: Box<[u64]>,
     pub(crate) cumulative: u64,
 }
 
@@ -58,7 +59,8 @@ pub(crate) fn turn(
     turned: Turned,
     out: &mut Queue<Request>,
 ) {
-    let Turned { number, attempt, turn, read, ref refusals, offered, ref outstanding, cumulative } = turned;
+    let Turned { number, attempt, turn, read, ref refusals, offered, ref outstanding, ref holding_offers, cumulative } =
+        turned;
     if !domain.ready() {
         return refused(to, Some(number), Refusal::NotReady, out);
     }
@@ -85,6 +87,7 @@ pub(crate) fn turn(
     };
     if beyond_offer
         || outstanding.len() > skein_lib::length::usize_of(environment.limits.run_inbox)
+        || holding_offers.len() > skein_lib::length::usize_of(environment.limits.inbox_messages)
         || !crate::inbox::readable(domain, number, read, outstanding)
         || !crate::inbox::valid_refusals(domain, number, offered, refusals)
     {
@@ -108,16 +111,14 @@ fn finish_turn(
     spent: u64,
     out: &mut Queue<Request>,
 ) {
-    let Turned { number, attempt, turn, read, refusals, outstanding, cumulative, offered: _ } = turned;
+    let Turned { number, attempt, turn, read, refusals, outstanding, holding_offers, cumulative, offered: _ } = turned;
     let keeps_words = crate::words::keeping(domain, record(domain, number).expect("turn admitted"));
     crate::inbox::keep_refusals(domain, number, &refusals);
     if let Some(read) = read {
         crate::questions::holdings::take(domain, number, read, Some(&outstanding), attempt, environment.wall);
     }
     let task = &mut task_mut(domain, number).expect("turn admitted").record;
-    if let Some(read) = read {
-        crate::connector_holdings::take(task, read, &outstanding, attempt, environment.wall, out);
-    }
+    crate::connector_holdings::take(task, read, &outstanding, &holding_offers, attempt, environment.wall, out);
     task.last_activity = environment.wall;
     crate::inbox::take(task, read, Some(&outstanding), keeps_words);
     let agent = task.agent_mut().expect("turn admits an agent");

@@ -182,6 +182,9 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         Box::new([])
     };
     let turns = if resume { core.resumed_turns(transcript) } else { Box::new([]) };
+    if turns.is_empty() {
+        proof.holding_offers = Box::from(core.preparation.holding_offers(task));
+    }
     let mut policy = allowance.choice.policy;
     let mut sources = List::with_capacity(tasks::MODELS.checked_add(1).expect("main source"));
     let mut models = List::with_capacity(tasks::MODELS.checked_add(1).expect("main model"));
@@ -526,6 +529,21 @@ pub(crate) fn plan_brief(
             required: true,
         })
         .expect("task brief room");
+    let row = core.tasks.task(task).expect("current preparation task");
+    if let Some(section) =
+        crate::runs::holdings::section(row.connector_holdings(), env.limits.brief_core_budgets.holdings)
+        && wanted.push(brief::Planned::Holdings(section)).is_err()
+    {
+        work.push(Work::PreparationFailed {
+            task,
+            failure: brief::GatherFailure {
+                fate: brief::GatherFate::Permanent,
+                section: b"holdings",
+                words: Box::from(b"does not fit the brief's slots".as_slice()),
+            },
+        });
+        return out;
+    }
     if wanted.room() > 0
         && let Some(text) = crate::read_brief_part(
             core,

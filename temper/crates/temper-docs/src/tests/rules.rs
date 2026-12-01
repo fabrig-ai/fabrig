@@ -81,6 +81,17 @@ fn chat_help_shows_the_goal_questions_answer_form() {
 }
 
 #[test]
+fn inbox_help_names_standing_offers_and_their_filter() {
+    let text = find(b"inbox").expect("inbox page").text;
+    assert!(text.contains("standing offers"), "inbox help must name standing offers");
+    assert!(text.contains("`--kind offers`"), "inbox help must show the offers-only filter");
+    assert!(
+        text.contains("`--kind questions|proposals|escalations|person-tasks|results|replies|offers`"),
+        "inbox help must list the inbox kinds, ending in offers"
+    );
+}
+
+#[test]
 fn task_help_explains_refused_invalid_results() {
     let found = search(&PAGES, b"invalid results", 20).expect("search words");
     assert!(found.hits.as_slice().iter().any(|hit| hit.page == "task"), "invalid results must find task help");

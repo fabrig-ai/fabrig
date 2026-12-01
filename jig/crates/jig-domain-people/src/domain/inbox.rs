@@ -100,6 +100,15 @@ impl Domain {
                 }
             }
         }
+        // Fold before the shared prefix is cut, even when the first link
+        // is older than its offer and the two links have different recipients.
+        for (_, entries) in &self.needs {
+            for &entry in entries {
+                if question_key(entry).is_some() && self.shows_need(person, entry) {
+                    insert_newest(&mut visible, entry);
+                }
+            }
+        }
         Some(visible.into_boxed())
     }
 
@@ -211,17 +220,47 @@ impl Domain {
     /// Whether this source currently contributes to the party's exact need count.
     #[must_use]
     pub fn source_needs(&self, person: u64, source: NeedSource) -> bool {
-        match self.needs.get(&source) {
-            Some(tallies) => {
-                for tally in tallies {
-                    if addressed(self, person, *tally) {
-                        return true;
-                    }
+        if let Some(needs) = self.needs.get(&source) {
+            for &need in needs {
+                if self.shows_need(person, need) {
+                    return true;
                 }
-                false
             }
-            None => false,
         }
+        false
+    }
+
+    /// Invalidation also follows hidden offers: they may change the first link's wait.
+    #[must_use]
+    pub fn source_addresses(&self, person: u64, source: NeedSource) -> bool {
+        let needs = match self.needs.get(&source) {
+            Some(entries) => entries.as_ref(),
+            None => &[],
+        };
+        let replies = match self.replies.get(&source) {
+            Some(entries) => entries.as_ref(),
+            None => &[],
+        };
+        for &entry in needs.iter().chain(replies) {
+            if addressed(self, person, entry) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Only the first link shows when both ways to answer reach the same reader.
+    #[must_use]
+    pub fn shows_need(&self, person: u64, need: Entry) -> bool {
+        if !addressed(self, person, need) {
+            return false;
+        }
+        if let Some(key) = question_key(need)
+            && let Some(&first) = self.first_questions.get(&key)
+        {
+            return first == need || !addressed(self, person, first);
+        }
+        true
     }
 
     /// Requester represented by the live conversation projection.
@@ -703,7 +742,7 @@ fn addressed(domain: &Domain, person: u64, need: Entry) -> bool {
 // A person task can be addressed to the same reader both by name and by
 // role. Both routes open the same need at its current holder.
 fn addressed_need(domain: &Domain, person: u64, need: Entry, person_task: &mut bool) -> bool {
-    if !addressed(domain, person, need) {
+    if !domain.shows_need(person, need) {
         return false;
     }
     if let EntryKind::PersonTask = need.kind {
@@ -712,8 +751,11 @@ fn addressed_need(domain: &Domain, person: u64, need: Entry, person_task: &mut b
     true
 }
 
-// The recipient cache is a secondary index; its replacement key is the same
-// source as the census, derived from the entry rather than its task link.
+fn question_key(entry: Entry) -> Option<(u32, u64)> {
+    if let EntryKind::Question { message } = entry.kind { Some((entry.project, message)) } else { None }
+}
+
+// A party proposal's link is its target, not its source.
 fn entry_source(entry: Entry) -> NeedSource {
     match entry.kind {
         EntryKind::Proposal { proposer, number } => match proposer {
@@ -729,27 +771,55 @@ fn entry_source(entry: Entry) -> NeedSource {
     }
 }
 
-fn replace_needs(domain: &mut Domain, limits: &Limits, source: NeedSource, entries: &[Entry]) {
+fn replace_needs(
+    domain: &mut Domain,
+    limits: &Limits,
+    source: NeedSource,
+    entries: &[Entry],
+    first_questions: u32,
+) -> Option<Box<[Entry]>> {
     assert!(entries.len() <= skein_lib::length::usize_of(limits.inbox_recipients), "root bounds each task projection");
-    let mut tallies: List<Entry> = List::with_capacity(limits.inbox_recipients);
-    for entry in entries {
-        if entry_source(*entry) != source || entry.project == 0 {
+    let (firsts, rest) = entries
+        .split_at_checked(skein_lib::length::usize_of(first_questions))
+        .expect("first links are a prefix of the projection");
+    let old = domain.needs.remove(&source);
+    if let Some(old) = &old {
+        for entry in old {
+            if let Some(key) = question_key(*entry)
+                && domain.first_questions.get(&key) == Some(entry)
+            {
+                domain.first_questions.remove(&key);
+            }
+        }
+    }
+    let mut tallies = List::with_capacity(limits.inbox_recipients);
+    for &entry in firsts {
+        let key = question_key(entry).expect("first links name questions");
+        if entry_source(entry) != source || entry.project == 0 {
+            continue;
+        }
+        assert!(domain.first_questions.insert(key, entry).is_ok(), "one first link per projected question");
+        tallies.push(entry).expect("one tally per projected need");
+    }
+    for &entry in rest {
+        if entry_source(entry) != source || entry.project == 0 {
             continue;
         }
         match entry.kind {
             EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => continue,
+            EntryKind::Question { .. } if firsts.contains(&entry) => continue,
             EntryKind::Proposal { .. }
             | EntryKind::Escalation { .. }
             | EntryKind::Question { .. }
             | EntryKind::Words { .. }
             | EntryKind::PersonTask => {}
         }
-        tallies.push(*entry).expect("root bounds each task's need recipients");
+        tallies.push(entry).expect("root bounds each task's need recipients");
     }
-    drop(domain.needs.remove(&source));
     if !tallies.is_empty() {
         assert!(domain.needs.insert(source, tallies.into_boxed()).is_ok(), "one tally per live source");
     }
+    old
 }
 
 pub(super) fn replace_waiting(
@@ -757,6 +827,7 @@ pub(super) fn replace_waiting(
     limits: &Limits,
     source: NeedSource,
     entries: &[Entry],
+    first_questions: u32,
     out: &mut Queue<Request>,
 ) {
     let valid = match source {
@@ -766,8 +837,7 @@ pub(super) fn replace_waiting(
     if !valid || domain.start == Start::Failed {
         return;
     }
-    let old = domain.needs.get(&source).cloned();
-    replace_needs(domain, limits, source, entries);
+    let old = replace_needs(domain, limits, source, entries, first_questions);
     // The census and link rebuild projections without telling arrivals.
     if domain.ready() {
         arrivals(domain, source, old.as_deref().unwrap_or(&[]), out);
@@ -816,7 +886,7 @@ pub(super) fn replace_waiting(
         }
     }
     for &entry in entries {
-        if entry_source(entry) != source || entry.project == 0 {
+        if entry_source(entry) != source || entry.project == 0 || question_key(entry).is_some() {
             continue;
         }
         // A role with no holder has no party inbox to cache. The number of distinct held
@@ -859,13 +929,13 @@ fn arrivals(domain: &Domain, source: NeedSource, old: &[Entry], out: &mut Queue<
             continue;
         }
         match need.whom {
-            Whom::Person(party) => tell_arrival(domain, need, party, out),
+            Whom::Person(party) => tell_arrival(domain, need, party, old, out),
             Whom::Role { project, role } => {
                 // Project holdings have their existing bound, not a role-holder index.
                 if let Some(holdings) = domain.roles.get(&project) {
                     for holding in holdings {
                         if holding.role.number() == role {
-                            tell_arrival(domain, need, holding.person, out);
+                            tell_arrival(domain, need, holding.person, old, out);
                         }
                     }
                 }
@@ -874,8 +944,8 @@ fn arrivals(domain: &Domain, source: NeedSource, old: &[Entry], out: &mut Queue<
     }
 }
 
-fn tell_arrival(domain: &Domain, need: Entry, party: u64, out: &mut Queue<Request>) {
-    if addressed(domain, party, need) {
+fn tell_arrival(domain: &Domain, need: Entry, party: u64, old: &[Entry], out: &mut Queue<Request>) {
+    if domain.shows_need(party, need) && !question_already_waited(domain, need, party, old) {
         out.push(Request::NeedArrived {
             party,
             project: need.project,
@@ -883,6 +953,29 @@ fn tell_arrival(domain: &Domain, need: Entry, party: u64, out: &mut Queue<Reques
             needs: domain.project_needs(party, need.project),
         });
     }
+}
+
+fn question_already_waited(domain: &Domain, need: Entry, party: u64, old: &[Entry]) -> bool {
+    let Some(key) = question_key(need) else { return false };
+    for &was in old {
+        if question_key(was) == Some(key) && addressed(domain, party, was) {
+            return true;
+        }
+    }
+    // A first link replacing a visible offer is not a new question for its reader.
+    if domain.first_questions.get(&key) == Some(&need) {
+        for (source, entries) in &domain.needs {
+            if *source == NeedSource::Task(need.task) {
+                continue;
+            }
+            for &other in entries {
+                if question_key(other) == Some(key) && addressed(domain, party, other) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 pub(super) fn prune_unheld_roles(domain: &mut Domain, project: u32) {

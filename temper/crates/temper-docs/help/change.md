@@ -17,7 +17,7 @@ A change is a task that writes one repository's branch and lands it: its pull re
 - **Its panel:** task, repository, branch, base, pull URL, step, CI, gates, repair/update/resolution limits;
   `way: turn · landing task N`; questions' route, count, words and standing. `read_task` gives its answer number.
   `CI not required` means its repository or rules ask for none. JSON separates `ci_required` from `ci`, the head observation retained once ended.
-- **Approvals:** rule, role, freshness, required/remaining counts, people and heads; unread and incomplete differ from zero. Unmapped accounts do not count. An approval wait's `next` points to the pull request.
+- **Approvals:** rule, role, freshness, required/remaining counts, people and heads; unread and incomplete differ from zero. Unmapped accounts do not count. An approval wait's `next` points to the pull request. `signed:` lists the person, review head and time separately: the current-head owner's sign-off in temper before merge admission, then the sign-offs kept at admission.
 - **Its result** names the merge commit, tier verdict, pull request and
   address, and `Landed: pull request #N merged into BASE as SHORT.`.
   With repairs, `repairs: N:` lists reasons and successful reports by
@@ -83,8 +83,9 @@ After release, `reopening` reopens its pull; `recreating` pushes its missing bra
 stalled`, `its repairs are spent`, `its resolutions are spent`, `its
 updates are spent`, `its branch was moved on the forge`, `its branch
 is missing on the forge`, `its pull request was closed on the forge`,
-`its pull request was retargeted on the forge`, `a delegate or a write
-failed for good`, or `a person rejected a gate`. Release resets counts
+`its pull request was retargeted on the forge`, `a change stopped:
+its agent failed, or the forge refused a push`, or `a person rejected a
+gate`. Release resets counts
 and resumes the held step. Failed coders and repairs get fresh delegates for that reason, spending a task;
 repairs use the reset limit. Without authority for one, it holds.
 Cancelled delegates hold likewise; their tasks say so.

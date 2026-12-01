@@ -76,29 +76,7 @@ pub fn news_words(row: &forge::Finding, hand: bool, limit: u32) -> Box<[u8]> {
     ] {
         append(&mut out, words);
     }
-    let kind: &[u8] = match row.kind {
-        forge::FindingKind::Qa => b"qa",
-        forge::FindingKind::Flake => b"flake",
-        forge::FindingKind::Red => b"red",
-        forge::FindingKind::Review => b"review",
-        forge::FindingKind::Feedback => b"feedback",
-    };
-    let severity: &[u8] = match row.severity {
-        forge::Severity::Low => b"low",
-        forge::Severity::Medium => b"medium",
-        forge::Severity::High => b"high",
-    };
-    append(&mut out, kind);
-    append(&mut out, b", ");
-    append(&mut out, severity);
-    append(&mut out, b", ");
-    match &row.area {
-        Some(area) => {
-            append(&mut out, b"area ");
-            append(&mut out, area);
-        }
-        None => append(&mut out, b"no area"),
-    }
+    append_description(&mut out, row);
     append(&mut out, b"\n");
     if hand
         && row.hander.is_none()
@@ -127,23 +105,60 @@ pub fn news_words(row: &forge::Finding, hand: bool, limit: u32) -> Box<[u8]> {
     append(&mut out, &row.body);
     cut_words(out.as_slice(), limit)
 }
+/// The connector subject (temper/docs/design/domain/finding-holdings.md, 2).
+pub fn holding_subject(project: u32, number: u32) -> Box<[u8]> {
+    let mut out = List::uncapped();
+    append(&mut out, b"finding ");
+    append(&mut out, Decimal::of(u64::from(project)).as_bytes());
+    append(&mut out, b"/");
+    append(&mut out, Decimal::of(u64::from(number)).as_bytes());
+    out.into_boxed()
+}
+
+/// The connector's one-line offer (temper/docs/design/domain/finding-holdings.md, 2).
+pub fn holding_line(finding: &forge::Finding) -> Box<[u8]> {
+    let mut out = List::uncapped();
+    append_description(&mut out, finding);
+    append(&mut out, b": ");
+    append(&mut out, &finding.title);
+    let words = out.as_slice();
+    skein_lib::bytes::utf8_prefix(words, 256).into()
+}
+
+fn append_description(out: &mut List<u8>, row: &forge::Finding) {
+    let kind: &[u8] = match row.kind {
+        forge::FindingKind::Qa => b"qa",
+        forge::FindingKind::Flake => b"flake",
+        forge::FindingKind::Red => b"red",
+        forge::FindingKind::Review => b"review",
+        forge::FindingKind::Feedback => b"feedback",
+    };
+    let severity: &[u8] = match row.severity {
+        forge::Severity::Low => b"low",
+        forge::Severity::Medium => b"medium",
+        forge::Severity::High => b"high",
+    };
+    append(out, kind);
+    append(out, b", ");
+    append(out, severity);
+    append(out, b", ");
+    match &row.area {
+        Some(area) => {
+            append(out, b"area ");
+            append(out, area);
+        }
+        None => append(out, b"no area"),
+    }
+}
+
 pub fn cut_words(words: &[u8], limit: u32) -> Box<[u8]> {
     let limit = skein_lib::usize_of(limit);
     if words.len() <= limit {
         return words.into();
     }
     let marker = b"[cut]";
-    let mut end = limit.saturating_sub(marker.len());
-    while end > 0
-        && match words.get(end) {
-            Some(byte) => byte & 0xc0 == 0x80,
-            None => false,
-        }
-    {
-        end = end.saturating_sub(1);
-    }
     let mut out = List::uncapped();
-    append(&mut out, words.get(..end).expect("prefix within message"));
+    append(&mut out, skein_lib::bytes::utf8_prefix(words, limit.saturating_sub(marker.len())));
     append(&mut out, marker.get(..marker.len().min(limit)).expect("cut marker prefix"));
     out.into_boxed()
 }

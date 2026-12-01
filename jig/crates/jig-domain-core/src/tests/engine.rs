@@ -1133,6 +1133,7 @@ fn question_in_needs(role: Option<crate::people::Role>) -> (Engine, Env<Limits>)
         &mut engine.core,
         &env.limits,
         CoreEvent::People(people::Event::Waiting {
+            first_questions: 0,
             source: people::NeedSource::Task(NEED_HOLDER),
             entries: Box::new(entries),
         }),

@@ -138,7 +138,7 @@ fn end_connectors(
     let Some(agent) = row.record.agent_mut() else { return false };
     for holding in &mut agent.connector_holdings {
         if condition.matches(Some(&holding.state)) {
-            if let Some(subscription) = crate::connector_holdings::end_deferral(holder, holding, env.wall, out) {
+            if let Some(subscription) = crate::connector_holdings::lose_deferral(holder, holding, env.wall, out) {
                 conditions.push(subscription).expect("one condition per deferral");
             }
             entries

@@ -482,7 +482,18 @@ fn check_amend_fields(
     }
     let mutable = match old.phase {
         Phase::Waiting | Phase::Active(_) | Phase::Held { was: Was::Waiting | Was::Active(_), .. } => true,
-        Phase::Closing(_) | Phase::Held { was: Was::Closing(_), .. } | Phase::Ended(_) => false,
+        Phase::Held { was: Was::Closing(crate::Closing { ending: crate::Ending::Done(_), .. }), .. } => {
+            funder.is_none() && drops_failed_dependencies(domain, old.dependencies, &amendment)
+        }
+        Phase::Closing(_)
+        | Phase::Held {
+            was:
+                Was::Closing(crate::Closing {
+                    ending: crate::Ending::Failed { .. } | crate::Ending::Cancelled { .. }, ..
+                }),
+            ..
+        }
+        | Phase::Ended(_) => false,
     };
     if !mutable {
         return Err(Refusal::State);
@@ -659,6 +670,33 @@ fn check_amend_fields(
         added: Box::new([]),
         met: None,
     })
+}
+
+/// A held success can drop its failed prerequisites without changing the saved closing.
+fn drops_failed_dependencies(domain: &Domain, before: &[u64], amendment: &Amendment) -> bool {
+    let Some(mut remaining) = amendment.dependencies.as_deref() else { return false };
+    if remaining.len() >= before.len()
+        || amendment.tracked.is_some()
+        || amendment.addressed.is_some()
+        || amendment.instructions.is_some()
+        || amendment.spec.is_some()
+        || amendment.wake.is_some()
+        || amendment.authority.is_some()
+        || amendment.llm.is_some()
+    {
+        return false;
+    }
+    for &dependency in before {
+        match remaining.split_first() {
+            Some((&next, rest)) if next == dependency => remaining = rest,
+            Some(_) | None => {
+                if !ended_unsuccessfully(domain, dependency) {
+                    return false;
+                }
+            }
+        }
+    }
+    remaining.is_empty()
 }
 
 /// A new choice is checked as a batch's is, against the task's resulting authority; a kept one
@@ -1270,21 +1308,35 @@ pub(crate) fn returned_phase(
     }
 }
 
-/// Judge ended prerequisites in list order, except while settling (domain/tasks/lifecycle.md, 1, and domain/tasks/lifecycle-holds.md, 1).
+/// Judge ended prerequisites in list order. A task may settle failed or cancelled, but
+/// it ends done after its dependencies (domain/tasks/lifecycle.md, 1 and 7, and
+/// domain/tasks/lifecycle-holds.md, 1).
+#[expect(clippy::manual_find, reason = "step code scans dependencies without closures")]
 pub(crate) fn failed_dependency(domain: &Domain, phase: &Phase, dependencies: &[u64]) -> Option<u64> {
     match phase {
-        Phase::Closing(_) | Phase::Held { was: Was::Closing(_), .. } => return None,
-        Phase::Waiting | Phase::Active(_) | Phase::Held { .. } | Phase::Ended(_) => {}
+        Phase::Closing(closing) | Phase::Held { was: Was::Closing(closing), .. } => match closing.ending {
+            crate::Ending::Done(_) => {}
+            crate::Ending::Failed { .. } | crate::Ending::Cancelled { .. } => return None,
+        },
+        Phase::Waiting
+        | Phase::Active(_)
+        | Phase::Held { was: Was::Waiting | Was::Active(_), .. }
+        | Phase::Ended(_) => {}
     }
-    for dependency in dependencies {
-        if let Some(stub) = domain.stub(*dependency) {
-            match stub.phase {
-                crate::Status::Failed | crate::Status::Cancelled => return Some(*dependency),
-                crate::Status::Done => {}
-            }
+    for &dependency in dependencies {
+        if ended_unsuccessfully(domain, dependency) {
+            return Some(dependency);
         }
     }
     None
+}
+
+fn ended_unsuccessfully(domain: &Domain, dependency: u64) -> bool {
+    let Some(stub) = domain.stub(dependency) else { return false };
+    match stub.phase {
+        crate::Status::Failed | crate::Status::Cancelled => true,
+        crate::Status::Done => false,
+    }
 }
 
 /// Rejudge a release before resuming it (domain/tasks/lifecycle-holds.md, 1, and domain/tasks/holds.md, 7).

@@ -1228,7 +1228,7 @@ fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
         assert!(now(&out).is_empty(), "no next preparation step: {out:?}");
         assert_no_claim(test_access::core(&engine), TASK);
         assert!(test_access::core(&engine).brief.is_idle());
-        let Some(Sections::Complete(_)) = test_access::core(&engine).preparation.sections().get(&TASK) else {
+        let Some(Sections::Complete { .. }) = test_access::core(&engine).preparation.sections().get(&TASK) else {
             panic!("brief stayed complete")
         };
     }

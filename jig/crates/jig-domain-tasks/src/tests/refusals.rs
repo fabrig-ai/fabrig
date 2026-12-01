@@ -3,12 +3,12 @@ use crate::{Event, MessageKind, Party, Request};
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-fn refused_news(number: u64) -> crate::Word {
+fn refused_news(number: u64, words: &[u8]) -> crate::Word {
     crate::Word {
         number,
         from: Party::Task(1),
         kind: MessageKind::News { subscription: 10, class: crate::NewsClass::Wakes },
-        words: Box::new([]),
+        words: Box::from(words),
         at: Wall::EPOCH,
         hits: 1,
         eligible: false,
@@ -17,21 +17,33 @@ fn refused_news(number: u64) -> crate::Word {
     }
 }
 
-#[test]
-fn merging_refused_news_retires_its_refusal_and_relays_the_new_hint() {
+fn claimed_with_waiting_news(waiting: crate::Word) -> Harness {
     let mut h = Harness::new();
     h.make([task(1, &[])].into());
     let row = &mut crate::domain::task_mut(&mut h.domain, 1).expect("task").record;
     row.attempt = 1;
     row.phase = crate::Phase::Active(crate::Active::Claimed { attempt: 1 });
-    row.last_message = 1;
-    row.inbox = Box::new([refused_news(1)]);
-    row.agent_mut().expect("agent task").refused = Box::new([1]);
+    row.last_message = waiting.number;
+    row.inbox = Box::new([waiting]);
+    h
+}
+
+fn claimed_with_refused_news(waiting: crate::Word) -> Harness {
+    let number = waiting.number;
+    let mut h = claimed_with_waiting_news(waiting);
+    let row = &mut crate::domain::task_mut(&mut h.domain, 1).expect("task").record;
+    row.agent_mut().expect("agent task").refused = Box::new([number]);
     row.subscriptions = Box::new([crate::Subscription {
         number: 10,
         kind: crate::SubscriptionKind::Topic { connector: 0, topic: 10 },
     }]);
-    let out = h.send(Event::Notice { task: 1, word: refused_news(2) });
+    h
+}
+
+#[test]
+fn merging_refused_news_retires_its_refusal_and_relays_the_new_hint() {
+    let mut h = claimed_with_refused_news(refused_news(1, b"a"));
+    let out = h.send(Event::Notice { task: 1, word: refused_news(2, b"b") });
     assert_eq!(h.domain.task(1).expect("task").refused(), []);
     let mut relayed = false;
     for request in &out {
@@ -42,15 +54,22 @@ fn merging_refused_news_retires_its_refusal_and_relays_the_new_hint() {
     assert!(relayed);
 }
 
+/// A repeat leaves the waiting news as it was (jig/docs/design/domain/tasks/messages.md, 2).
+#[test]
+fn repeating_refused_news_keeps_the_waiting_hint_without_relay() {
+    let words = b"a";
+    let waiting = refused_news(1, words);
+    let mut h = claimed_with_refused_news(waiting.clone());
+    let out = h.send(Event::Notice { task: 1, word: refused_news(2, words) });
+    let row = h.domain.task(1).expect("task");
+    assert_eq!(row.refused(), &[waiting.number]);
+    assert_eq!(row.inbox.as_ref(), &[waiting]);
+    assert!(out.is_empty(), "a repeat must not relay or produce any other request");
+}
+
 #[test]
 fn an_answers_refusals_are_kept_without_a_turn_or_charge() {
-    let mut h = Harness::new();
-    h.make([task(1, &[])].into());
-    let row = &mut crate::domain::task_mut(&mut h.domain, 1).expect("task").record;
-    row.attempt = 1;
-    row.phase = crate::Phase::Active(crate::Active::Claimed { attempt: 1 });
-    row.last_message = 1;
-    row.inbox = Box::new([refused_news(1)]);
+    let mut h = claimed_with_waiting_news(refused_news(1, b""));
     let out = h.send(Event::Refusals { task: 1, attempt: 1, refused: Box::new([1]), offered: Some(1) });
     let row = h.domain.task(1).expect("task");
     let agent = row.agent().expect("agent task");

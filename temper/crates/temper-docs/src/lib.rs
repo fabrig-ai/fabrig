@@ -173,7 +173,7 @@ pub static PAGES: [Page; 84] = [
         name: "inbox",
         kind: Kind::Concept,
         title: "The inbox",
-        summary: "A party's inbox is what waits on it, questions, proposals, escalations and person tasks, then its updates, the results and replies it has not read; one read lists both, needs first.",
+        summary: "An inbox read lists what waits on your party, standing offers from unattended chats on the first page, and the results and replies your party has not read.",
         text: include_str!("../help/inbox.md"),
     },
     Page {

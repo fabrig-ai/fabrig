@@ -29,6 +29,7 @@ fn each_need_kind_counts_beyond_cache_and_rechecks_current_recipients() {
             };
             let whom = if project == 1 { Whom::Person(1) } else { Whom::Role { project, role: Role::Member.number() } };
             test.send(Event::Waiting {
+                first_questions: 0,
                 source: NeedSource::Task(task),
                 entries: Box::new([Entry { task, project, whom, kind, at: Wall::from_nanos(task) }]),
             });
@@ -46,7 +47,7 @@ fn each_need_kind_counts_beyond_cache_and_rechecks_current_recipients() {
         test.d.need_counts(1),
         Some(Needs { questions: 1, proposals: 1, escalations: 1, person_tasks: 1, words: 0 })
     );
-    test.send(Event::Waiting { source: NeedSource::Task(1), entries: Box::new([]) });
+    test.send(Event::Waiting { first_questions: 0, source: NeedSource::Task(1), entries: Box::new([]) });
     assert_eq!(
         test.d.need_counts(1),
         Some(Needs { questions: 0, proposals: 1, escalations: 1, person_tasks: 1, words: 0 })

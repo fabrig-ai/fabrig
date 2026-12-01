@@ -75,7 +75,12 @@ This document holds decided for you, split from [`home.md`](home.md).
     - *its lines,* `temper-home-decided`, the newest three rows showing, in
       the order they were decided, the oldest of them first, a line each,
       the same row's parts (`decided::decision`) drawn short: mono, faint,
-      its `at` by `../view.md`, 6's *clock*; what it took, one sentence;
+      its `at` by `../view.md`, 6's *clock*; what it took, one sentence,
+      bold; where the row started a goal and its `goal_title` holds
+      (`../forge/records.md`, 6, *The goal it started*), ": " and that
+      title in ink, so that the line says what it started: "A repair goal:
+      Repair 1 test failing in after · Triager"; with none, the line is as
+      before, "TOOK · WHO";
       then, muted, " · " and the piece of work it was for, its facts'
       `milestone` where it has one, else its TITLE; and at the right
       "Overturn" where the row offers it (above), quiet. An overturned

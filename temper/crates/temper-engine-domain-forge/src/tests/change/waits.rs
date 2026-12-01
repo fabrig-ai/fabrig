@@ -1000,7 +1000,10 @@ fn a_linked_owner_ask_reports_its_own_opening_and_overdue_bound() {
             code::CHANGE_QUEUED,
             ask.since,
             ReportedBound::Figure(AtBound::Overdue),
-            &[wait_thing(code::THING_TASK, ask.task)],
+            &[
+                wait_thing(code::THING_OWNER_SIGN_OFF, u64::from(adopted().project)),
+                wait_thing(code::THING_TASK, ask.task),
+            ],
         )
     };
     assert_eq!(wait_report(&requests, CHANGE), Some([expected].as_slice()));

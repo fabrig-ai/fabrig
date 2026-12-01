@@ -271,3 +271,141 @@ fn a_connector_defer_is_answered_to_its_owner_in_the_same_decision() {
     world.advance(TIMER);
     assert!(world.inbound.iter().any(|word| word.kind == tasks::MessageKind::HoldingMet));
 }
+
+const HOLDINGS_OWNER: u16 = 1;
+const GENERATION: u64 = 1;
+const A: &[u8] = b"a";
+const B: &[u8] = b"b";
+const LINE_A: &[u8] = b"Read it";
+const LINE_B: &[u8] = b"Review the other report";
+const CLIPPED_HOLDINGS: &[u8] = b"What you hold, oldest first:\na: Read it\nand 1 more.\n";
+
+fn hold(world: &mut World, task: u64, subject: &[u8], generation: u64, line: &[u8]) {
+    use jig_domain_contract::{Up, topics};
+    world.send(root::Event::connector_up(
+        HOLDINGS_OWNER,
+        Up::Topics(topics::Up::Hold { task, subject: subject.into(), generation, line: line.into() }),
+    ));
+}
+
+fn holdings_world() -> World {
+    const SEED: u64 = 190;
+    // One ordinary word fills the page without spending any holdings room.
+    const PAGE: u32 = 1;
+    let (config, mut limits) = fixture(SEED, false);
+    limits.engine.tasks.run_inbox = PAGE;
+    limits.engine.brief_core_budgets.holdings = u32::try_from(CLIPPED_HOLDINGS.len()).expect("brief fixture budget");
+    World::new(Setup { seed: SEED, configuration: Some(config), limits, ..Setup::default() })
+}
+
+fn holdings_section(world: &World) -> Option<&[u8]> {
+    world.assignment().brief.iter().find_map(|section| {
+        if let core::brief::GatherPlaced::Core { kind: core::brief::Core::Holdings, text } = section {
+            Some(text.as_ref())
+        } else {
+            None
+        }
+    })
+}
+
+type Receipt = (Box<[u8]>, u64, jig_domain_contract::topics::HoldingNews);
+
+fn first_fence(world: &mut World, read: Option<u64>) -> Vec<Receipt> {
+    use jig_domain_contract::{Ask, Connector, topics};
+    let (task, attempt) = jig_core_world::fixtures::run(world);
+    let env = world.env();
+    let event = root::port_input(root::Event::Turn {
+        channel: Token::new(7),
+        task,
+        attempt,
+        turn: 1,
+        cumulative: 1,
+        read,
+        transcript: b"Reviewed the brief".as_slice().into(),
+        opens_window: true,
+        refused: Box::new([]),
+    })
+    .expect("turn port input");
+    let mut out = Queue::uncapped();
+    core::engine::step(world.domain.engine_mut(), &env.with(env.limits.engine), event, &mut out);
+    assert!(
+        out.iter().any(|request| matches!(request,
+        core::Request::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Turn(row))))
+            if row.task == task && row.attempt == attempt && row.turn == 1)),
+        "the first fence was accepted"
+    );
+    let receipts = out
+        .iter()
+        .filter_map(|request| {
+            if let core::Request::Ask(
+                Connector(HOLDINGS_OWNER),
+                Ask::Topics(topics::Ask::Holding { holder, subject, generation, news }),
+            ) = request
+            {
+                assert_eq!(*holder, task);
+                Some((subject.clone(), *generation, *news))
+            } else {
+                None
+            }
+        })
+        .collect();
+    root::accept_engine_outputs(&mut world.domain, &env, out);
+    world.drain();
+    receipts
+}
+
+fn heard(world: &World, subject: &[u8]) -> Receipt {
+    let attempt = u32::try_from(world.assignment().attempt).expect("fixture attempt");
+    (subject.into(), GENERATION, jig_domain_contract::topics::HoldingNews::Heard { attempt, at: world.env().wall })
+}
+
+#[test]
+fn only_the_holdings_line_that_fits_offers_its_entry() {
+    let mut world = holdings_world();
+    let task = world.assignment().task;
+    let message = world.say(86);
+    hold(&mut world, task, A, GENERATION, LINE_A);
+    hold(&mut world, task, B, GENERATION, LINE_B);
+    world.park_for_message(0);
+    assert_eq!(world.assignment().messages.iter().map(|message| message.number).collect::<Vec<_>>(), [message]);
+    assert_eq!(holdings_section(&world), Some(CLIPPED_HOLDINGS));
+    let expected = heard(&world, A);
+    assert_eq!(first_fence(&mut world, None), [expected]);
+}
+
+#[test]
+fn a_replaced_holdings_line_credits_neither_generation() {
+    let mut world = holdings_world();
+    let task = world.assignment().task;
+    world.say(86);
+    hold(&mut world, task, A, GENERATION, LINE_A);
+    world.park_for_message(0);
+    hold(&mut world, task, A, GENERATION + 1, LINE_B);
+    assert_eq!(first_fence(&mut world, None), []);
+}
+
+#[test]
+fn a_holding_listed_and_on_the_page_is_heard_once() {
+    let mut world = holdings_world();
+    let task = world.assignment().task;
+    hold(&mut world, task, A, GENERATION, LINE_A);
+    world.park_for_message(0);
+    let page = &world.assignment().messages;
+    let [holding] = page.as_ref() else { panic!("holding on the page") };
+    let entry = holding.number;
+    let expected = heard(&world, A);
+    assert_eq!(first_fence(&mut world, Some(entry)), [expected]);
+}
+
+#[test]
+fn a_resuming_run_has_no_holdings_section_or_offer() {
+    let mut world = holdings_world();
+    let task = world.assignment().task;
+    world.turn(1, 1, None, b"First turn of the conversation");
+    world.say(86);
+    hold(&mut world, task, A, GENERATION, LINE_A);
+    world.park_for_message(1);
+    assert!(!world.assignment().transcript.is_empty());
+    assert_eq!(holdings_section(&world), None);
+    assert_eq!(first_fence(&mut world, None), []);
+}

@@ -232,10 +232,14 @@ impl World {
     }
 
     pub(super) fn workload_enqueue(&mut self, party: Party, ask: jig_domain_people::PartyIntent) {
+        let reply = self.workload_send(party, ask);
+        self.workload.as_mut().expect("workload").pending_asks.insert(reply);
+    }
+
+    pub(super) fn workload_send(&mut self, party: Party, ask: jig_domain_people::PartyIntent) -> u64 {
         let story = self.workload.as_mut().expect("workload");
         let number = story.next_reply;
         story.next_reply += 1;
-        story.pending_asks.insert(number);
         let sign_in = match party {
             Party::First => self.party.sign_in,
             Party::Second => story.other.sign_in,
@@ -261,6 +265,7 @@ impl World {
             models: Box::default(),
             kinds: Box::new([]),
         }));
+        number
     }
 }
 

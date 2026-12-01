@@ -77,7 +77,7 @@ impl Domain {
             && if crate::gathering::executor(row.executor()) {
                 crate::gathering::ready(row)
             } else {
-                crate::run::nothing_awaited(self, row)
+                crate::run::nothing_awaited(self, row, crate::run::NothingAwaitedFor::Closer)
             }
     }
 }

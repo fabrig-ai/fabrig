@@ -16,6 +16,13 @@ pub(crate) struct Pending {
     subject: Token,
     view: forge::DecisionsView,
     next: u32,
+    field: Field,
+}
+
+#[derive(Clone, Copy, Debug, Hash)]
+enum Field {
+    Facts,
+    GoalTitle,
 }
 
 #[expect(clippy::too_many_arguments, reason = "the watch's identity accompanies its party read")]
@@ -29,29 +36,16 @@ pub(crate) fn start(
     subject: Token,
     view: forge::DecisionsView,
 ) {
-    issue(domain, env, decision, Pending { party, watcher, connector, subject, view, next: 0 });
+    issue(domain, env, decision, Pending { party, watcher, connector, subject, view, next: 0, field: Field::Facts });
 }
 
 fn issue(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, mut pending: Pending) {
-    while let Some(row) = pending.view.rows.get(skein_lib::usize_of(pending.next)) {
-        let mut loaded = None;
-        for prior in pending.view.rows.iter().take(skein_lib::usize_of(pending.next)) {
-            if prior.task == row.task {
-                loaded = Some(prior.facts.clone());
-                break;
-            }
-        }
-        let Some(facts) = loaded else { break };
-        pending.view.rows.get_mut(skein_lib::usize_of(pending.next)).expect("the current row").facts = facts;
-        pending.next = pending.next.checked_add(1).expect("bounded Decided rows");
-    }
-    let index = skein_lib::usize_of(pending.next);
-    if let Some(row) = pending.view.rows.get(index)
+    if let Some(task) = next_read(&mut pending)
         && domain.decided_reads.len() < domain.decided_reads.capacity()
     {
         let token = domain.fresh_part();
         let reader = core::reads::Reader::Application { reply: skein_lib::ReplyTo::new(token), party: pending.party };
-        let read = core::reads::Read::Task { task: row.task };
+        let read = core::reads::Read::Task { task };
         domain.decided_reads.insert(token, pending).expect("bounded Decided reads");
         domain
             .work
@@ -69,6 +63,40 @@ fn issue(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, mut pe
     }
 }
 
+/// One party read at a time for the document. The title join can reuse deciding-task
+/// facts already read for this document, or a previous row's read of the same goal.
+fn next_read(pending: &mut Pending) -> Option<u64> {
+    loop {
+        let index = skein_lib::usize_of(pending.next);
+        let Some(row) = pending.view.rows.get(index) else {
+            match pending.field {
+                Field::Facts => {
+                    pending.field = Field::GoalTitle;
+                    pending.next = 0;
+                    continue;
+                }
+                Field::GoalTitle => return None,
+            }
+        };
+        match pending.field {
+            Field::Facts => {
+                let task = row.task;
+                if !view::reuse_facts(&mut pending.view.rows, index, task) {
+                    return Some(task);
+                }
+            }
+            Field::GoalTitle => {
+                if let Some(goal) = row.goal
+                    && !view::reuse_goal_title(&mut pending.view.rows, index, goal)
+                {
+                    return Some(goal);
+                }
+            }
+        }
+        pending.next = pending.next.checked_add(1).expect("bounded Decided rows");
+    }
+}
+
 pub(crate) fn answered(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -78,16 +106,39 @@ pub(crate) fn answered(
     facts: Option<Box<core::reads::ApplicationFacts>>,
 ) {
     let project = pending.view.project;
-    if let Some(row) = pending.view.rows.get_mut(skein_lib::usize_of(pending.next)) {
-        row.facts = view::take(project, row.task, answer, facts.as_deref());
-        if let Some(facts) = &mut row.facts
-            && facts.ended.is_some()
-        {
-            let key = (pending.party, row.task);
-            if let Some(title) = domain.page_tasks.decided.get(key) {
-                facts.title.clone_from(title);
-            } else {
-                drop(domain.page_tasks.decided.insert(key, facts.title.clone()));
+    let row = pending.view.rows.get_mut(skein_lib::usize_of(pending.next)).expect("the read names a row");
+    let (task, supplement) = match pending.field {
+        Field::Facts => (row.task, facts.as_deref()),
+        Field::GoalTitle => (row.goal.expect("a title read names a goal"), None),
+    };
+    let mut joined = view::take(project, task, answer, supplement);
+    let mut arrived = false;
+    if let Some(facts) = &mut joined
+        && facts.ended.is_some()
+    {
+        let key = (pending.party, task);
+        if let Some(title) = domain.page_tasks.decided.get(key) {
+            facts.title.clone_from(title);
+        } else {
+            drop(domain.page_tasks.decided.insert(key, facts.title.clone()));
+            arrived = true;
+        }
+    }
+    match pending.field {
+        Field::Facts => row.facts = joined,
+        Field::GoalTitle => {
+            if let Some(facts) = joined {
+                row.goal_title = Some(facts.title);
+            }
+        }
+    }
+    // Mark when a goal's ended title first enters the cache, even when it
+    // arrived as a deciding task's facts. Remaking the watch must not remark it.
+    if arrived {
+        for row in &pending.view.rows {
+            if row.goal == Some(task) {
+                mark(domain, pending.subject);
+                break;
             }
         }
     }
@@ -123,7 +174,11 @@ pub(crate) fn saved(domain: &mut Domain, record: &core::Record, amended: &Set<u6
     if !domain.forge.has_decided_for(row.project, task) {
         return;
     }
+    mark(domain, Token::new(forge::decided_subject(row.project)));
+}
+
+fn mark(domain: &mut Domain, subject: Token) {
     let mut subjects = List::with_capacity(1);
-    subjects.push(Token::new(forge::decided_subject(row.project))).expect("one project's decided subject");
+    subjects.push(subject).expect("one project's decided subject");
     crate::route::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
 }

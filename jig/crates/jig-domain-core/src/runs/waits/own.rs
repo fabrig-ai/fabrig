@@ -491,9 +491,9 @@ fn question_bound(core: &Core, limits: &Limits, row: &TaskRecord, holder: Holder
     }
 }
 
-/// Original and offered inbox entries are two ways to answer, not two waits.
-/// Put every party-held question's wait on its credit owner, even when its
-/// first inbox link is the task the question was asked of.
+/// The first and offered links can both answer, but a reader who has both
+/// sees only the first. The wait belongs to the asker's credit, even when the
+/// inbox shows the asked task's link.
 pub(super) fn party_entries(core: &Core, limits: &Limits, row: &TaskRecord) -> List<Entry> {
     let inbox = core.waiting_entries(limits, row);
     let mut entries = List::uncapped();

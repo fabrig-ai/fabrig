@@ -218,6 +218,10 @@ fn the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot() {
     let answer = finding_call(&mut world, &triager, 180, r#"{"act":"repair","numbers":[1],"words":"First repair"}"#);
     let Ok(forge::FindingDone::Repaired(first)) = reply(&answer).result else { panic!("{answer:?}") };
     let (number, _) = question(&mut world, &triager, 181, CALL);
+    for number in [4, 5] {
+        let holding = repairs::row(&world, number).holding.as_ref().expect("escalated finding is settled");
+        assert_eq!((holding.holder, &holding.state, holding.due), (None, &forge::HoldingState::Settled, None));
+    }
     for (at, input) in [
         r#"{"act":"route","number":4,"goal":1}"#,
         r#"{"act":"backlog","number":4}"#,
@@ -239,6 +243,10 @@ fn the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot() {
     }
     report(&mut world, number, b"A repair goal", 94);
     assert!(escalation(&world, number).expect("answered escalation").answered);
+    for number in [4, 5] {
+        let holding = repairs::row(&world, number).holding.as_ref().expect("finding returned to its holder");
+        assert_eq!((holding.holder, holding.generation), (Some(triager.task), 2));
+    }
     assert_unauthorized(&mut world, &triager, 190, number, 3);
     let input = format!(r#"{{"act":"repair","numbers":[4],"words":"Fix test four","answered":{number}}}"#);
     let answer = finding_call(&mut world, &triager, 191, &input);

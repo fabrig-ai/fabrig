@@ -553,12 +553,15 @@ pub struct RunProof {
     /// Exact offers to this attempt not yet read or refused, bounded by `run_inbox`
     /// even after their entries disappear.
     pub outstanding: Box<[u64]>,
+    /// Unheard entries named by retained brief lines, taken by the first fence.
+    pub holding_offers: Box<[u64]>,
     /// Latest accepted turn, or none before the first turn; no earlier body is retained.
     pub turn: Option<TurnProof>,
     /// Accepted worker offer or root-translated unpriced terminal; present iff the
     /// child answered this current attempt. At most twice task result bytes before normalization;
-    /// cleared on replacement/end.
-    pub terminal: Option<TerminalRecord>,
+    /// cleared on replacement/end. Kept out of line so claim growth does not
+    /// reserve the terminal inline in every store record carrier.
+    pub terminal: Option<Box<TerminalRecord>>,
     /// Setting number of the worker selected at preparation, none on an engine host.
     pub worker: Option<u32>,
     /// Highest part acknowledged for this attempt, including parts a turn retired.
@@ -636,6 +639,7 @@ impl RunProof {
             host,
             offered,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             turn: None,
             terminal: None,
             worker: None,

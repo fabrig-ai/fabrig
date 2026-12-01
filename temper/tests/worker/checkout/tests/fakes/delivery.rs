@@ -25,7 +25,7 @@ fn deliver(scenario: &mut Scenario, unchecked: bool, saved: Option<u64>) -> git:
         },
         body: Box::default(),
         identity: 1,
-        snapshot: Some(git::Snapshot { remote: scenario.remote.clone().into(), account: None }),
+        snapshot: Some(git::Snapshot { remote: scenario.remote.clone().into(), account: None, pushed: None }),
     };
     let mut next = sequence::first(&op);
     let mut check_merge = None;
@@ -167,7 +167,7 @@ fn a_producers_local_commit_is_kept_when_its_tree_is_delivered() {
                 title: b"Delivery".as_slice().into(),
                 body: Box::default(),
                 identity: 1,
-                snapshot: Some(git::Snapshot { remote: scenario.remote.clone().into(), account: None }),
+                snapshot: Some(git::Snapshot { remote: scenario.remote.clone().into(), account: None, pushed: None }),
             };
             assert_eq!(
                 translate::perform(&mut scenario.transport, &mut scenario.checkout, op),

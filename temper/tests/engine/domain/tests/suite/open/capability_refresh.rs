@@ -1,5 +1,5 @@
 //! A refused close must refresh adoption once the read table has room
-//! (`temper/docs/design/testing/engine-checks.md`, 5.2).
+//! (`temper/docs/design/testing/engine-checks.md`, 5.1).
 use crate::forge_routes::assigned_chat;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_forge::api;
@@ -18,7 +18,6 @@ const HEAD: &[u8] = b"work";
 const STEPS: u32 = 200; // The forge-route world's durable round-trip allowance.
 
 #[test]
-#[ignore = "failure worlds: a close refused with no room for a capability read leaves the repository unavailable, repaired as a red"]
 fn a_failed_capability_refresh_reads_again() {
     let world = World::configured(true, true);
     let mut limits = world.env.limits.forge.client;
