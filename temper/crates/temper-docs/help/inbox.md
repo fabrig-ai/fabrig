@@ -2,7 +2,7 @@
 
 Kind: concept
 
-A party's inbox is what waits on it, questions, proposals, escalations and person tasks, then its updates, the results and replies it has not read; one read lists both, needs first.
+An inbox read lists what waits on your party, standing offers from unattended chats on the first page, and the results and replies your party has not read.
 
 ## What it is
 
@@ -17,10 +17,13 @@ A party's inbox is what waits on it, questions, proposals, escalations and perso
     `TASK · escalation`;
   - a person task, a task whose executor is you, `TASK · person task`, followed by `read: task show TASK` for its
     contract, revision and offered acts.
+- **Standing offers** from your unattended chats follow the needs on the
+  first page only, each with the `task accept` line that takes it.
 - **Updates** are news your party has not read: a result,
   `TASK · result`, and a reply in a conversation, `TASK · task`.
-- **Its order:** every need, then the updates, in pages of at most 32
-  lines; a page ends with the call that reads on, or `no more`.
+- **Its order:** needs, then standing offers on the first page only,
+  then updates. A page of needs or updates holds at most 32 rows, not
+  counting offers, and ends with the call that reads on, or `no more`.
 - **Its counts:** `me` prints how many of each need wait on you, and
   how many updates.
 
@@ -34,11 +37,13 @@ A party's inbox is what waits on it, questions, proposals, escalations and perso
 
 ## What temper guarantees
 
-- **Needs first:** no update is listed before every need has been.
-- **One wait for all of it:** the inbox read whole prints a digest,
-  and a wait on the inbox covers needs and updates alike (temper help
-  ctl). `me` waits on needs alone: an unread update does not end a
-  wait of `me` for `waiting`.
+- **Needs first:** the first page's standing offers follow its needs
+  and precede its updates. No update is listed before every need has
+  been.
+- **One wait for needs and updates:** the inbox read whole prints a
+  digest, and a wait on the inbox covers needs and updates alike
+  (temper help ctl). `me` waits on needs alone: an unread update does
+  not end a wait of `me` for `waiting`.
 - **Each need is one subject's:** its line names the task or proposal
   whose read lists the acts that meet it.
 - **Every question is answerable:** a question's words past what a read
@@ -49,8 +54,12 @@ A party's inbox is what waits on it, questions, proposals, escalations and perso
 ## Acting on it
 
 - **ctl:** `inbox` lists it, whole or narrowed to one project, one kind
-  or one goal's tree; `me` counts it. Act on each line through its
-  subject: `task show` on a task lists its acts, among them `task
+  or one goal's tree. The kinds are
+  `--kind questions|proposals|escalations|person-tasks|results|replies|offers`.
+  `--kind offers` prints only the standing offers; add `--root TASK` to
+  keep only that chat's offers. See `temper help ctl-inbox`.
+  `me` counts needs and updates. Act on each need through its subject:
+  `task show` on a task lists its acts, among them `task
   answer` for a question and `task decide` for an escalation; `proposal
   show` and `proposal decide` for a proposal. A person task has a separate
   revisioned answer: take role-addressed work with `task take TASK`,
