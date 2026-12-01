@@ -2,7 +2,6 @@
 
 2026-12-01. Where the tree's code lags or departs from [testing-fakes.md](testing-fakes.md).
 
-- **Not yet:** 1.1: the flights table holds no resumption after a commit, which the core keeps apart from its flights. [in flight: change 29008]
 - **Not yet:**
   1: the conformance harness's store check reads the rehearsing start
   from the application's port and stops it at its switch or its opening,
