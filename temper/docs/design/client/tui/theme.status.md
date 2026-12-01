@@ -10,8 +10,3 @@
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
-- **Not yet:** *Its tokens*: `tui-spaced` is not carried by an agent's
-  text's `tui-bullets` group [in flight: change 29941].
-- **Not yet:** *Its regions* and *Its tokens*: `tui-working` holds the
-  running line alone, while the chat runs, and `tui-hint` carries no
-  working row's words [in flight: change 29949].
