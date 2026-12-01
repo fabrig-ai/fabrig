@@ -815,6 +815,43 @@ class Delivery(unittest.TestCase):
             PRE.finish('tree', 'b' * 40, errors, self.root, {}, 'close', [], ['head'])
         self.assertEqual(err.getvalue(), 'focused tests: FAIL 0.1s leaf::suite a_case\n')
 
+    def test_a_failed_python_suite_is_named_by_its_suite_and_first_failed_case(self):
+        suite = 'tools/pre-pr/test_pre_pr.py'
+        failed = (b'..F\n' + b'=' * 70 + b'\nFAIL: test_b (__main__.Case.test_b)\n' + b'-' * 70 +
+                  b'\nTraceback (most recent call last):\nAssertionError: 1 != 2\n\n' + b'=' * 70 +
+                  b'\nERROR: test_c (__main__.Case.test_c)\n\nRan 3 tests in 0.1s\n\nFAILED (failures=1, errors=1)\n')
+        cases = [(failed, f'Python tests {suite}: FAIL: test_b (__main__.Case.test_b)'),
+                 (b'Traceback (most recent call last):\nModuleNotFoundError: No module named x\n',
+                  f'Python tests {suite}: ModuleNotFoundError: No module named x'),
+                 (b'', f'Python tests {suite}')]
+        for raw, name in cases:
+            def tool(args, root, env, output=None, stdout=False, raw=raw):
+                if args[3] != suite:
+                    return 0, ''
+                log = PRE.Tail()
+                for line in raw.splitlines(keepends=True):
+                    output(line, log)
+                return 1, log.text()
+            with self.subTest(name=name), mock.patch.object(PRE, 'run', side_effect=tool), \
+                 mock.patch.object(PRE, 'outward', return_value=(0, [])), \
+                 mock.patch.object(PRE.sys, 'stdout', io.TextIOWrapper(io.BytesIO())):
+                errors = []
+                PRE.workspace_checks(self.root, ['tools/pre-pr/pre_pr.py'], 'tree', self.env, errors, {})
+                self.assertEqual([error['name'] for error in errors], [name])
+                env = {'TEMPER_CLOSE_REFUSAL': '3', 'TEMPER_JOB': str(self.root)}
+                with redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(PRE.finish('tree', 'b' * 40, errors, self.root, env, 'close', (), ['a' * 40]), 3)
+                self.assertEqual(err.getvalue(), PRE.stderr_line(name))
+                result = json.loads((self.root / 'result.json').read_text())
+                self.assertEqual(result['refused']['failures'], [name])
+
+    def test_a_commands_failure_name_keeps_200_bytes_at_a_characters_end(self):
+        self.assertEqual(PRE.named('build check', ''), 'build check')
+        name = PRE.named('Python tests t.py', 'FAIL: ' + 'é' * 200)
+        self.assertLessEqual(len(name.encode()), 200)
+        self.assertTrue(name.startswith('Python tests t.py: FAIL: éé'))
+        self.assertEqual(name, name.encode().decode())
+
     def test_close_receipt_records_only_the_checked_tree(self):
         self.assertEqual(PRE.finish('staged', None, [], self.root, {}, 'close', ['dest'], ['head']), 0)
         receipt = json.loads((self.root / 'target/temper/goal-close-pre-pr.json').read_text())
