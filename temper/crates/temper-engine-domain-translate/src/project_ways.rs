@@ -11,6 +11,7 @@ use temper_protocol_temper_dir::{FloorReviewer, Way, WaysToml};
 
 mod agents;
 mod charter;
+mod gallery;
 mod rule;
 #[cfg(test)]
 mod tests;
@@ -398,7 +399,7 @@ fn offered(forge: &forge::Domain, project: u32, inputs: &ways::Inputs) -> Box<[w
     rows.into_boxed()
 }
 
-/// Draw the project's path, its offered ways and the paths it could take with each stock preset.
+/// Draw the project's path, its offered ways, the gallery and the paths of the stock presets.
 #[must_use]
 pub fn document(
     facts: &ProjectFacts,
@@ -447,6 +448,7 @@ pub fn document(
         may_change: facts.role == jig_domain_core_vocabulary::people::Role::Owner,
         files: repository_files(forge, project),
         offered: offered(forge, project, &own_inputs),
+        gallery: gallery::document(forge, project, &own_inputs),
     }
 }
 

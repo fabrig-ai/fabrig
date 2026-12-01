@@ -15,14 +15,15 @@ pub const BOUNDS: Bounds = Bounds {
 };
 
 // Replace the smallest panel's empty PathRules (two zero counts), keeping
-// its suffix: may_change and the two empty files and offered lists.
+// its suffix: may_change and the empty files, offered and gallery lists.
 pub fn ways_with_unchecked_rules(panel: &v1::WaysPanel, rows: u32, row: &v1::PathRule, note: &[u8]) -> Box<[u8]> {
     assert!(panel.rules.rows.is_empty());
     assert_eq!(panel.rules.note.len(), 0);
     assert!(panel.files.is_empty());
     let bytes = crate::ways_panel(panel);
     assert!(panel.offered.is_empty());
-    let start = bytes.len().checked_sub(17).expect("rules, permission and lists");
+    assert!(panel.gallery.is_empty());
+    let start = bytes.len().checked_sub(21).expect("rules, permission and lists");
     let (prefix, tail) = bytes.split_at_checked(start).expect("rules start inside the panel");
     let suffix = tail.get(8..).expect("permission and lists after the empty rules");
     let fields = [&row.paths, &row.review, &row.sign_off, &row.lands];

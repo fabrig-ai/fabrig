@@ -233,7 +233,9 @@ record PathRules = ways::PathRules { rows slice }
 enum ExitKind = f::CopyExitKind
 enum ExitTake = f::CopyExitTake
 record WayRow = ways::WayRow { takes slice, faults slice }
-record WaysPanel = ways::WaysDocument { ways slice, files slice, offered slice }
+enum GalleryKind = ways::GalleryKind
+record GalleryRow = ways::GalleryRow { files slice }
+record WaysPanel = ways::WaysDocument { ways slice, files slice, offered slice, gallery slice }
 record WayView
 record ProposalView
 record CharterView

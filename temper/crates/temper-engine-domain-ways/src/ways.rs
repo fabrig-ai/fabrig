@@ -1,6 +1,7 @@
 //! Stock ways and documents (temper/docs/design/protocol/configuration/settings.md, 8).
 use crate::{Card, Path};
 use alloc::boxed::Box;
+pub use temper_protocol_ways::GalleryKind;
 /// A stock way (protocol/configuration/settings.md, 8).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StockWay {
@@ -81,6 +82,17 @@ pub struct WayRow {
     pub faults: Box<[Box<[u8]>]>,
 }
 
+/// One gallery entry over this project (temper/docs/design/client/forge/records.md, 13).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GalleryRow {
+    pub name: Box<[u8]>,
+    pub kind: GalleryKind,
+    pub line: Box<[u8]>,
+    pub needs: Option<Box<[u8]>>,
+    pub files: Box<[Box<[u8]>]>,
+    pub path: Option<Path>,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WaysDocument {
     pub project: u32,
@@ -92,6 +104,7 @@ pub struct WaysDocument {
     pub may_change: bool,
     pub files: Box<[RepositoryFile]>,
     pub offered: Box<[WayRow]>,
+    pub gallery: Box<[GalleryRow]>,
 }
 
 /// The project's train methods held by its home's `ways.toml` (temper/docs/design/domain/landing-share.md, 4).

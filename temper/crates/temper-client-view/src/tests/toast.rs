@@ -534,5 +534,6 @@ fn ways_panel(kept: bool) -> temper_client_protocol_wire::v1::WaysPanel {
         may_change: true,
         files: List::with_capacity(0),
         offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
     }
 }

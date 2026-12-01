@@ -1848,8 +1848,51 @@ pub fn way_row_to_record(value: &temper_engine_domain::ways::WayRow) -> Result<t
     })
 }
 
+#[must_use]
+pub fn gallery_kind_to_record(value: &temper_engine_domain::ways::GalleryKind) -> temper_client_protocol_wire::v1::GalleryKind {
+    match value {
+        temper_engine_domain::ways::GalleryKind::Way => temper_client_protocol_wire::v1::GalleryKind::Way,
+        temper_engine_domain::ways::GalleryKind::Defaults => temper_client_protocol_wire::v1::GalleryKind::Defaults,
+        temper_engine_domain::ways::GalleryKind::Floor => temper_client_protocol_wire::v1::GalleryKind::Floor,
+        temper_engine_domain::ways::GalleryKind::Grant => temper_client_protocol_wire::v1::GalleryKind::Grant,
+    }
+}
+
+pub fn gallery_row_to_record(value: &temper_engine_domain::ways::GalleryRow) -> Result<temper_client_protocol_wire::v1::GalleryRow, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain::ways::GalleryRow { name: field_000000, kind: field_000001, line: field_000002, needs: field_000003, files: field_000004, path: field_000005 } = value;
+    Ok(temper_client_protocol_wire::v1::GalleryRow {
+        name: field_000000.clone(),
+        kind: gallery_kind_to_record(field_000001),
+        line: field_000002.clone(),
+        needs: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        files: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::GALLERY_ROW_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        path: match field_000005 {
+            Some(item) => {
+                let converted = branch_path_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006, files: field_000007, offered: field_000008 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006, files: field_000007, offered: field_000008, gallery: field_000009 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         ways: {
@@ -1895,6 +1938,16 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
                 let converted = way_row_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        gallery: {
+            let source = field_000009;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_GALLERY.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = gallery_row_to_record(item)?;
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated

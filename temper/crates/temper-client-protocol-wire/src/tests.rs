@@ -1338,12 +1338,6 @@ fn ways_panel_round_trips() {
 
 #[test]
 fn ways_panel_round_trips_offered_paths_and_defaults_missing_rows() {
-    use skein_codec::{
-        layout::{Mode, Plan, Workspace},
-        schema,
-    };
-    use skein_lib::Buffer;
-
     let limits = fixtures::limits();
     let mut panel =
         crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).expect("an empty ways panel");
@@ -1370,8 +1364,36 @@ fn ways_panel_round_trips_offered_paths_and_defaults_missing_rows() {
     let bytes = crate::ways_panel(&panel);
     assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
 
+    let current = ways_panel_through_earlier_layout(&bytes, " offered: list 64 WayRow");
+    panel.offered = List::with_capacity(0);
+    assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
+}
+
+#[test]
+fn ways_panel_round_trips_gallery_and_defaults_missing_gallery() {
+    let limits = v1::CEILINGS;
+    let mut panel = crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).unwrap();
+    let bytes = fixed_value("record_gallery_row_full.bin");
+    let mut row = v1::GalleryRow::decode(&limits, &mut Reader::new(bytes)).unwrap();
+    row.path = Some(panel.own.clone());
+    panel.gallery = List::from_boxed(Box::new([row]));
+    let bytes = crate::ways_panel(&panel);
+    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
+
+    let current = ways_panel_through_earlier_layout(&bytes, " gallery: list 32 GalleryRow");
+    panel.gallery = List::with_capacity(0);
+    assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
+}
+
+fn ways_panel_through_earlier_layout(bytes: &[u8], removed: &str) -> Box<[u8]> {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
     let source = crate::CLIENT_SCHEMA;
-    let (prefix, field) = source.split_once(" offered: list 64 WayRow").unwrap();
+    let (prefix, field) = source.split_once(removed).unwrap();
     let (_, suffix) = field.split_once(" }").unwrap();
     let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
     let old = schema::parse(&previous).unwrap();
@@ -1385,11 +1407,10 @@ fn ways_panel_round_trips_offered_paths_and_defaults_missing_rows() {
     let mut earlier = Buffer::with_capacity(room);
     let mut current = Buffer::with_capacity(room);
     assert!(work.fit(&write_old));
-    write_old.convert(&bytes, &mut earlier, &mut work).unwrap();
+    write_old.convert(bytes, &mut earlier, &mut work).unwrap();
     assert!(work.fit(&read_old));
     read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
-    panel.offered = List::with_capacity(0);
-    assert_eq!(crate::decode_ways_panel(current.as_slice(), &limits), Some(panel));
+    current.as_slice().into()
 }
 
 #[test]

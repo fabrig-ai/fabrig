@@ -3417,6 +3417,7 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         may_change: true,
         files: Box::default(),
         offered: Box::default(),
+        gallery: Box::default(),
     }
 }
 
@@ -3951,7 +3952,9 @@ fn the_worst_small_ways_document_fits_its_decision() {
     for _ in 0..w::CEILINGS.path_rules_rows {
         rows.push(row.clone()).unwrap();
     }
-    let offered = worst_offered_ways(&path);
+    let nested = worst_nested_ways_path(&path);
+    let offered = worst_offered_ways(&nested);
+    let gallery = worst_gallery_rows(&nested);
     let document = ways::WaysDocument {
         rules: ways::PathRules { rows: rows.into_boxed(), note: repeated(b'n', w::CEILINGS.path_rules_note) },
         project,
@@ -3965,11 +3968,13 @@ fn the_worst_small_ways_document_fits_its_decision() {
         may_change: true,
         files: worst_ways_files(),
         offered,
+        gallery,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(panel.files.len(), w::CEILINGS.ways_panel_files);
     assert_eq!(panel.offered.len(), w::CEILINGS.ways_panel_offered);
+    assert_worst_gallery(&panel);
     assert_eq!(panel.rules.rows.len(), w::CEILINGS.path_rules_rows);
     assert_eq!(panel.rules.note.len(), usize::try_from(w::CEILINGS.path_rules_note).unwrap());
     assert_eq!(wire::decode_ways_panel(&bytes, &w::CEILINGS), Some(panel));
@@ -3985,18 +3990,32 @@ fn the_worst_small_ways_document_fits_its_decision() {
     );
 }
 
-fn worst_offered_ways(own: &ways::Path) -> Box<[ways::WayRow]> {
-    use forge::CopyExitTake::{Branch, Diff, Documents, Words};
+fn assert_worst_gallery(panel: &w::WaysPanel) {
+    assert_eq!(panel.gallery.as_slice().len(), temper_protocol_ways::gallery().len());
+    for (row, entry) in panel.gallery.as_slice().iter().zip(temper_protocol_ways::gallery()) {
+        if entry.kind == ways::GalleryKind::Way && entry.needs.is_none() {
+            assert_eq!(row.path.as_ref().unwrap().stops.len(), w::CEILINGS.branch_path_stops);
+        } else {
+            assert!(row.path.is_none());
+        }
+    }
+}
 
+fn worst_nested_ways_path(own: &ways::Path) -> ways::Path {
     let mut stops = List::with_capacity(w::CEILINGS.branch_path_stops);
     for _ in 0..w::CEILINGS.branch_path_stops {
         stops.push(own.stops.first().unwrap().clone()).unwrap();
     }
-    let path = ways::Path {
+    ways::Path {
         stops: stops.into_boxed(),
         gathered: Some(ways::Gathered { first: 2, end: 24, recipe: repeated(b'r', w::CEILINGS.gathered_recipe) }),
         ..own.clone()
-    };
+    }
+}
+
+fn worst_offered_ways(path: &ways::Path) -> Box<[ways::WayRow]> {
+    use forge::CopyExitTake::{Branch, Diff, Documents, Words};
+
     // A watch draws only good rows; exercise the row's full wire bounds here.
     let mut faults = List::with_capacity(w::CEILINGS.way_row_faults);
     for _ in 0..w::CEILINGS.way_row_faults {
@@ -4008,12 +4027,40 @@ fn worst_offered_ways(own: &ways::Path) -> Box<[ways::WayRow]> {
         line: Some(repeated(b'l', w::CEILINGS.way_row_line_some)),
         exit: Some(forge::CopyExitKind::Delegate),
         takes: Box::new([Diff, Branch, Words, Documents]),
-        path: Some(path),
+        path: Some(path.clone()),
         faults: faults.into_boxed(),
     };
     let mut rows = List::with_capacity(w::CEILINGS.ways_panel_offered);
     for _ in 0..w::CEILINGS.ways_panel_offered {
         rows.push(row.clone()).unwrap();
+    }
+    rows.into_boxed()
+}
+
+fn worst_gallery_rows(nested: &ways::Path) -> Box<[ways::GalleryRow]> {
+    let path = ways::Path {
+        repository: Some(repeated(b'r', w::CEILINGS.branch_path_repository_some)),
+        branch: repeated(b'b', w::CEILINGS.branch_path_branch),
+        ..nested.clone()
+    };
+    let mut files = List::with_capacity(w::CEILINGS.gallery_row_files);
+    for _ in 0..w::CEILINGS.gallery_row_files {
+        files.push(repeated(b'f', w::CEILINGS.gallery_row_files_item)).unwrap();
+    }
+    let files = files.into_boxed();
+    let mut rows = List::with_capacity(w::CEILINGS.ways_panel_gallery);
+    // Use the compiled gallery's row and path counts, with every field at its byte and list bounds.
+    for entry in temper_protocol_ways::gallery() {
+        let held = entry.needs.is_some();
+        rows.push(ways::GalleryRow {
+            name: repeated(b'n', w::CEILINGS.gallery_row_name),
+            kind: entry.kind,
+            line: repeated(b'l', w::CEILINGS.gallery_row_line),
+            needs: Some(repeated(b'n', w::CEILINGS.gallery_row_needs_some)),
+            files: files.clone(),
+            path: if entry.kind == ways::GalleryKind::Way && !held { Some(path.clone()) } else { None },
+        })
+        .unwrap();
     }
     rows.into_boxed()
 }

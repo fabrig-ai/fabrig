@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xbd, 0x37, 0xab, 0x24, 0xe2, 0xff, 0xe3, 0xdf, 0x3a, 0xb2, 0x56, 0xe8, 0x3f, 0xec, 0x30, 0x04, 0xf9, 0x37, 0xf4,
-    0xcf, 0xc1, 0xc3, 0x08, 0x1f, 0x4f, 0x6c, 0x67, 0x64, 0xf0, 0xce, 0xb6, 0x99,
+    0xdb, 0x30, 0x1e, 0x1b, 0xcd, 0xcf, 0x0e, 0x38, 0x43, 0x6f, 0x50, 0x05, 0x6a, 0xfa, 0xbf, 0x89, 0x07, 0xee, 0xd3,
+    0xb9, 0x29, 0xca, 0xfa, 0x38, 0x75, 0xe2, 0xdf, 0xee, 0x27, 0xb7, 0x8d, 0x54,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -221,9 +221,15 @@ pub struct Limits {
     pub way_row_takes: u32,
     pub way_row_faults: u32,
     pub way_row_faults_item: u32,
+    pub gallery_row_name: u32,
+    pub gallery_row_line: u32,
+    pub gallery_row_needs_some: u32,
+    pub gallery_row_files: u32,
+    pub gallery_row_files_item: u32,
     pub ways_panel_ways: u32,
     pub ways_panel_files: u32,
     pub ways_panel_offered: u32,
+    pub ways_panel_gallery: u32,
     pub view_read_address: u32,
     pub way_view_name: u32,
     pub way_view_line: u32,
@@ -668,9 +674,15 @@ pub const CEILINGS: Limits = Limits {
     way_row_takes: 4,
     way_row_faults: 16,
     way_row_faults_item: 1_024,
+    gallery_row_name: 32,
+    gallery_row_line: 256,
+    gallery_row_needs_some: 256,
+    gallery_row_files: 8,
+    gallery_row_files_item: 256,
     ways_panel_ways: 4,
     ways_panel_files: 16,
     ways_panel_offered: 64,
+    ways_panel_gallery: 32,
     view_read_address: 512,
     way_view_name: 64,
     way_view_line: 256,
@@ -1115,9 +1127,15 @@ pub const LIMIT_NAMES: &[&str] = &[
     "way_row_takes",
     "way_row_faults",
     "way_row_faults_item",
+    "gallery_row_name",
+    "gallery_row_line",
+    "gallery_row_needs_some",
+    "gallery_row_files",
+    "gallery_row_files_item",
     "ways_panel_ways",
     "ways_panel_files",
     "ways_panel_offered",
+    "ways_panel_gallery",
     "view_read_address",
     "way_view_name",
     "way_view_line",
@@ -1566,9 +1584,15 @@ impl Limits {
             self.way_row_takes,
             self.way_row_faults,
             self.way_row_faults_item,
+            self.gallery_row_name,
+            self.gallery_row_line,
+            self.gallery_row_needs_some,
+            self.gallery_row_files,
+            self.gallery_row_files_item,
             self.ways_panel_ways,
             self.ways_panel_files,
             self.ways_panel_offered,
+            self.ways_panel_gallery,
             self.view_read_address,
             self.way_view_name,
             self.way_view_line,
@@ -2018,9 +2042,15 @@ impl Limits {
             way_row_takes: self.way_row_takes.min(most),
             way_row_faults: self.way_row_faults.min(most),
             way_row_faults_item: self.way_row_faults_item.min(most),
+            gallery_row_name: self.gallery_row_name.min(most),
+            gallery_row_line: self.gallery_row_line.min(most),
+            gallery_row_needs_some: self.gallery_row_needs_some.min(most),
+            gallery_row_files: self.gallery_row_files.min(most),
+            gallery_row_files_item: self.gallery_row_files_item.min(most),
             ways_panel_ways: self.ways_panel_ways.min(most),
             ways_panel_files: self.ways_panel_files.min(most),
             ways_panel_offered: self.ways_panel_offered.min(most),
+            ways_panel_gallery: self.ways_panel_gallery.min(most),
             view_read_address: self.view_read_address.min(most),
             way_view_name: self.way_view_name.min(most),
             way_view_line: self.way_view_line.min(most),
@@ -2467,9 +2497,15 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAY_ROW_TAKES,
     paths::WAY_ROW_FAULTS,
     paths::WAY_ROW_FAULTS,
+    paths::GALLERY_ROW_NAME,
+    paths::GALLERY_ROW_LINE,
+    paths::GALLERY_ROW_NEEDS,
+    paths::GALLERY_ROW_FILES,
+    paths::GALLERY_ROW_FILES,
     paths::WAYS_PANEL_WAYS,
     paths::WAYS_PANEL_FILES,
     paths::WAYS_PANEL_OFFERED,
+    paths::WAYS_PANEL_GALLERY,
     paths::VIEW_READ_ADDRESS,
     paths::WAY_VIEW_NAME,
     paths::WAY_VIEW_LINE,
@@ -3561,6 +3597,14 @@ pub mod paths {
     pub const WAY_ROW_PATH: Path = Path::new("WayRow.path");
     pub const WAY_ROW_FAULTS: Path = Path::new("WayRow.faults");
     pub const WAY_ROW_TAIL: Path = Path::new("WayRow (tail)");
+    pub const GALLERY_KIND_TAG: Path = Path::new("GalleryKind (tag)");
+    pub const GALLERY_ROW_NAME: Path = Path::new("GalleryRow.name");
+    pub const GALLERY_ROW_KIND: Path = Path::new("GalleryRow.kind");
+    pub const GALLERY_ROW_LINE: Path = Path::new("GalleryRow.line");
+    pub const GALLERY_ROW_NEEDS: Path = Path::new("GalleryRow.needs");
+    pub const GALLERY_ROW_FILES: Path = Path::new("GalleryRow.files");
+    pub const GALLERY_ROW_PATH: Path = Path::new("GalleryRow.path");
+    pub const GALLERY_ROW_TAIL: Path = Path::new("GalleryRow (tail)");
     pub const WAYS_PANEL_PROJECT: Path = Path::new("WaysPanel.project");
     pub const WAYS_PANEL_WAYS: Path = Path::new("WaysPanel.ways");
     pub const WAYS_PANEL_CURRENT: Path = Path::new("WaysPanel.current");
@@ -3570,6 +3614,7 @@ pub mod paths {
     pub const WAYS_PANEL_MAY_CHANGE: Path = Path::new("WaysPanel.may_change");
     pub const WAYS_PANEL_FILES: Path = Path::new("WaysPanel.files");
     pub const WAYS_PANEL_OFFERED: Path = Path::new("WaysPanel.offered");
+    pub const WAYS_PANEL_GALLERY: Path = Path::new("WaysPanel.gallery");
     pub const WAYS_PANEL_VERSION: Path = Path::new("WaysPanel (version)");
     pub const WAYS_PANEL_TAIL: Path = Path::new("WaysPanel (tail)");
     pub const VIEW_READ_PROJECT: Path = Path::new("ViewRead.project");
@@ -21095,6 +21140,144 @@ impl Record for WayRow {
     }
 }
 
+// Type: GalleryKind.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum GalleryKind {
+    Way,
+    Defaults,
+    Floor,
+    Grant,
+}
+
+// Record: GalleryKind.
+impl GalleryKind {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for GalleryKind {
+    type Limits = Limits;
+    const TAIL: Path = paths::GALLERY_KIND_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GalleryKind")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GalleryKind")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Way => field::put(out, &[0], paths::GALLERY_KIND_TAG),
+            Self::Defaults => field::put(out, &[1], paths::GALLERY_KIND_TAG),
+            Self::Floor => field::put(out, &[2], paths::GALLERY_KIND_TAG),
+            Self::Grant => field::put(out, &[3], paths::GALLERY_KIND_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::GALLERY_KIND_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Way),
+            1 => Ok(Self::Defaults),
+            2 => Ok(Self::Floor),
+            3 => Ok(Self::Grant),
+            4..=u8::MAX => Err(Problem { path: paths::GALLERY_KIND_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: GalleryRow.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct GalleryRow {
+    pub name: Box<[u8]>,
+    pub kind: GalleryKind,
+    pub line: Box<[u8]>,
+    pub needs: Option<Box<[u8]>>,
+    pub files: List<Box<[u8]>>,
+    pub path: Option<BranchPath>,
+}
+
+// Record: GalleryRow.
+impl GalleryRow {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, gallery_row_name) },
+        skein_codec::bounds::Node::Named("GalleryKind"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, gallery_row_line) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, gallery_row_needs_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, gallery_row_files_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, gallery_row_files), item: 5, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Named("BranchPath"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 45;
+}
+
+impl Record for GalleryRow {
+    type Limits = Limits;
+    const TAIL: Path = paths::GALLERY_ROW_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GalleryRow")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GalleryRow")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.gallery_row_name.min(CEILINGS.gallery_row_name) }, &self.name, limits, out, paths::GALLERY_ROW_NAME)?;
+        field::write(field::Nested, &self.kind, limits, out, paths::GALLERY_ROW_KIND)?;
+        field::write(field::Text { limit: limits.gallery_row_line.min(CEILINGS.gallery_row_line) }, &self.line, limits, out, paths::GALLERY_ROW_LINE)?;
+        field::write(field::Optional { item: field::Text { limit: limits.gallery_row_needs_some.min(CEILINGS.gallery_row_needs_some) } }, &self.needs, limits, out, paths::GALLERY_ROW_NEEDS)?;
+        field::write(field::Sequence { limit: limits.gallery_row_files.min(CEILINGS.gallery_row_files), minimum: 4, item: field::Text { limit: limits.gallery_row_files_item.min(CEILINGS.gallery_row_files_item) } }, &self.files, limits, out, paths::GALLERY_ROW_FILES)?;
+        field::write(field::Optional { item: field::Nested }, &self.path, limits, out, paths::GALLERY_ROW_PATH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            name: field::read(field::Text { limit: limits.gallery_row_name.min(CEILINGS.gallery_row_name) }, limits, reader, paths::GALLERY_ROW_NAME)?,
+            kind: field::read(field::Nested, limits, reader, paths::GALLERY_ROW_KIND)?,
+            line: field::read(field::Text { limit: limits.gallery_row_line.min(CEILINGS.gallery_row_line) }, limits, reader, paths::GALLERY_ROW_LINE)?,
+            needs: field::read(field::Optional { item: field::Text { limit: limits.gallery_row_needs_some.min(CEILINGS.gallery_row_needs_some) } }, limits, reader, paths::GALLERY_ROW_NEEDS)?,
+            files: field::read(field::Sequence { limit: limits.gallery_row_files.min(CEILINGS.gallery_row_files), minimum: 4, item: field::Text { limit: limits.gallery_row_files_item.min(CEILINGS.gallery_row_files_item) } }, limits, reader, paths::GALLERY_ROW_FILES)?,
+            path: field::read(field::Optional { item: field::Nested }, limits, reader, paths::GALLERY_ROW_PATH)?,
+        })
+    }
+}
+
 // Type: WaysPanel.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WaysPanel {
@@ -21107,6 +21290,7 @@ pub struct WaysPanel {
     pub may_change: bool,
     pub files: List<RepositoryFile>,
     pub offered: List<WayRow>,
+    pub gallery: List<GalleryRow>,
 }
 
 // Record: WaysPanel.
@@ -21126,11 +21310,13 @@ impl WaysPanel {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_panel_files), item: 10, size: size_of::<RepositoryFile>() },
         skein_codec::bounds::Node::Named("WayRow"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_panel_offered), item: 12, size: size_of::<WayRow>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 5, 7, 8, 9, 11, 13] },
+        skein_codec::bounds::Node::Named("GalleryRow"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_panel_gallery), item: 14, size: size_of::<GalleryRow>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 5, 7, 8, 9, 11, 13, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 67;
+    pub const ENCODED_AT_ZERO: u64 = 71;
 }
 
 impl Record for WaysPanel {
@@ -21165,6 +21351,7 @@ impl Record for WaysPanel {
         field::write(field::Boolean, &self.may_change, limits, out, paths::WAYS_PANEL_MAY_CHANGE)?;
         field::write(field::Sequence { limit: limits.ways_panel_files.min(CEILINGS.ways_panel_files), minimum: 13, item: field::Nested }, &self.files, limits, out, paths::WAYS_PANEL_FILES)?;
         field::write(field::Sequence { limit: limits.ways_panel_offered.min(CEILINGS.ways_panel_offered), minimum: 19, item: field::Nested }, &self.offered, limits, out, paths::WAYS_PANEL_OFFERED)?;
+        field::write(field::Sequence { limit: limits.ways_panel_gallery.min(CEILINGS.ways_panel_gallery), minimum: 15, item: field::Nested }, &self.gallery, limits, out, paths::WAYS_PANEL_GALLERY)?;
         Ok(())
     }
 
@@ -21180,6 +21367,7 @@ impl Record for WaysPanel {
             may_change: field::read(field::Boolean, limits, reader, paths::WAYS_PANEL_MAY_CHANGE)?,
             files: field::read(field::Sequence { limit: limits.ways_panel_files.min(CEILINGS.ways_panel_files), minimum: 13, item: field::Nested }, limits, reader, paths::WAYS_PANEL_FILES)?,
             offered: field::read(field::Sequence { limit: limits.ways_panel_offered.min(CEILINGS.ways_panel_offered), minimum: 19, item: field::Nested }, limits, reader, paths::WAYS_PANEL_OFFERED)?,
+            gallery: field::read(field::Sequence { limit: limits.ways_panel_gallery.min(CEILINGS.ways_panel_gallery), minimum: 15, item: field::Nested }, limits, reader, paths::WAYS_PANEL_GALLERY)?,
         })
     }
 }
@@ -42919,6 +43107,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Forges", nodes: Forges::SHAPE },
     skein_codec::bounds::Declaration { name: "FullKind", nodes: FullKind::SHAPE },
     skein_codec::bounds::Declaration { name: "FullTable", nodes: FullTable::SHAPE },
+    skein_codec::bounds::Declaration { name: "GalleryKind", nodes: GalleryKind::SHAPE },
+    skein_codec::bounds::Declaration { name: "GalleryRow", nodes: GalleryRow::SHAPE },
     skein_codec::bounds::Declaration { name: "Gate", nodes: Gate::SHAPE },
     skein_codec::bounds::Declaration { name: "GateKind", nodes: GateKind::SHAPE },
     skein_codec::bounds::Declaration { name: "GateProof", nodes: GateProof::SHAPE },
@@ -43518,9 +43708,15 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.way_row_takes,
     CEILINGS.way_row_faults,
     CEILINGS.way_row_faults_item,
+    CEILINGS.gallery_row_name,
+    CEILINGS.gallery_row_line,
+    CEILINGS.gallery_row_needs_some,
+    CEILINGS.gallery_row_files,
+    CEILINGS.gallery_row_files_item,
     CEILINGS.ways_panel_ways,
     CEILINGS.ways_panel_files,
     CEILINGS.ways_panel_offered,
+    CEILINGS.ways_panel_gallery,
     CEILINGS.view_read_address,
     CEILINGS.way_view_name,
     CEILINGS.way_view_line,

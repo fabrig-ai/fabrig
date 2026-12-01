@@ -213,6 +213,7 @@ fn panel(current: Option<u32>, may_change: bool) -> w::WaysPanel {
         may_change,
         files: List::with_capacity(0),
         offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
     }
 }
 #[expect(clippy::too_many_lines, reason = "the three paths keep their stops and supplied cards in one fixture")]
