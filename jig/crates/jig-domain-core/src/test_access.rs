@@ -18,6 +18,20 @@ pub fn core_mut(engine: &mut Engine) -> &mut Core {
     &mut engine.core
 }
 
+/// Live host pieces that the engine did not deliver as text or input.
+#[cfg(feature = "test-access")]
+#[must_use]
+pub const fn host_pieces_dropped(engine: &Engine) -> u64 {
+    engine.core.hosting.pieces_dropped()
+}
+
+/// The scoped roster used by connector admission.
+#[cfg(feature = "test-access")]
+#[must_use]
+pub fn project_roster(engine: &Engine, project: u32) -> jig_domain_contract::settings::Roster {
+    crate::settings::facts::roster(core(engine), project)
+}
+
 /// Step one core event and append its outputs in engine order.
 pub fn step_core(engine: &mut Engine, env: &Env<Limits>, event: CoreEvent, out: &mut Queue<Request>) {
     engine::core_event(core_mut(engine), env, event, out);

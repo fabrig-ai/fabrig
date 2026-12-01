@@ -920,7 +920,7 @@ fn a_persons_link_shadows_the_seed_in_both_forge_lookups_without_moving_roles() 
     let seed = forge::user_key(FORGE, USER);
     let owner = IdentityKey { provider: 3, subject: b"owner".as_slice().into() };
     let (mut domain, env) = forge_people_with_link(seed.clone(), None, Some(owner.clone()));
-    let roster = domain.engine.project_roster(PROJECT);
+    let roster = test_access::project_roster(&domain.engine, PROJECT);
     assert_eq!(forge_person(&domain, &roster, FORGE, USER), Some((SEEDED, people::Role::Maintainer)));
     assert_eq!(person_forge_user(&domain, FORGE, SEEDED, &seed), Some(USER));
 
@@ -929,7 +929,7 @@ fn a_persons_link_shadows_the_seed_in_both_forge_lookups_without_moving_roles() 
         &env,
         forge::Stored::PersonLink(forge::PersonLink { forge: FORGE, person: LINKED, user: USER, at: 11 }),
     );
-    let roster = domain.engine.project_roster(PROJECT);
+    let roster = test_access::project_roster(&domain.engine, PROJECT);
     assert_eq!(forge_person(&domain, &roster, FORGE, USER), Some((LINKED, people::Role::Owner)));
     assert_eq!(person_forge_user(&domain, FORGE, LINKED, &owner), Some(USER));
     assert!(forge_human(&domain, FORGE, LINKED, &owner));

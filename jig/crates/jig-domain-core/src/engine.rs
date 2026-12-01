@@ -34,193 +34,23 @@ impl Engine {
         let core = Core::new(config, connectors, limits)?;
         Ok(Self { core })
     }
+}
 
-    /// Live host pieces that the engine did not deliver as text or input.
-    #[must_use]
-    pub const fn host_pieces_dropped(&self) -> u64 {
-        self.core.hosting.port.pieces_dropped()
-    }
-
-    /// One live task's connector context, read within the current decision.
-    #[must_use]
-    pub fn task_context(&self, task: u64) -> Option<Box<crate::tasks::RunContext>> {
-        self.core.tasks.task_context(task)
-    }
-
-    /// Authority and accounting for a task's application-made delegate.
-    #[must_use]
-    pub fn task_delegation(&self, task: u64) -> Option<procedures::DelegationContext> {
-        self.core.tasks.delegation(task)
-    }
-
-    /// Overlay candidate values in one decision without applying them.
-    #[must_use]
-    pub const fn settings_preview(&self) -> jig_domain_core_vocabulary::settings::preview::Preview<'_> {
-        jig_domain_core_vocabulary::settings::preview::Preview::new(&self.core.current)
-    }
-
-    /// The scoped, read-only roster used by connector admission.
-    #[must_use]
-    pub fn project_roster(&self, project: u32) -> jig_domain_contract::settings::Roster {
-        crate::settings::facts::roster(&self.core, project)
-    }
-
-    #[must_use]
-    pub fn project_name(&self, project: u32) -> Option<&str> {
-        self.core.project_name(project)
-    }
-
-    #[must_use]
-    pub fn party_kind(&self, person: u64) -> Option<crate::people::Kind> {
-        self.core.people.kind(person)
-    }
-
-    #[must_use]
-    pub fn party_identity(&self, person: u64) -> Option<lifecycle::IdentityKey> {
-        Some(self.core.people.identity(person)?.key.clone())
-    }
-
-    /// Give an account picker act the same settings item as its admission would use.
-    /// # Errors
-    /// The core's normal malformed-picker refusal.
-    pub fn model_item(
-        &self,
-        act: crate::settings::catalogue::ModelAct,
-    ) -> Result<crate::settings::Item, crate::settings::Failure> {
-        crate::settings::model_item(&self.core, act)
-    }
-
-    /// Preflight an application connector's make without changing state.
-    ///
-    /// # Errors
-    /// The same admission refusal a make would return.
-    pub fn check_connector_make(&self, limits: &Limits, make: &procedures::Up) -> Result<(), crate::tasks::Refusal> {
-        self.core.check_make(limits, make)
-    }
-
-    /// Authority and accounting to compose a delegate within the current executor ceilings.
-    #[must_use]
-    pub fn handed_down(&self, task: u64) -> Option<procedures::DelegationContext> {
-        self.core.handed_down(task)
-    }
-
-    /// The person whose sign-in is still live at this decision.
-    #[must_use]
-    pub fn signed_in_party(&self, sign_in: u64, now: Time, wall: Wall) -> Option<u64> {
-        self.core.people.person(sign_in, now, wall)
-    }
-
-    /// Whether the engine is draining to a stop.
-    #[must_use]
-    pub fn stopping(&self) -> bool {
-        self.core.stopping()
-    }
-
-    /// Current authority offered to a party forming a work, before the next admission.
-    ///
-    /// # Errors
-    /// The party has no configured project role.
-    pub fn person_creating_offer(
-        &self,
-        project: u32,
-        person: u64,
-        tree_tasks: u32,
-    ) -> Result<crate::authority::Authority, crate::people::Refusal> {
-        self.core.creating_offer(project, person, tree_tasks)
-    }
-
-    /// The workspace facts needed when a surviving attempt makes another offer.
-    #[must_use]
-    pub fn workspace_preparation(
-        &self,
-        env: &Env<Limits>,
-        task: u64,
-        attempt: u64,
-    ) -> Option<contract::parts::Preparation> {
-        crate::routing::run::briefs::reattached(&self.core, env, task, attempt)
-    }
-
-    /// Whether this live agent task admits the named tool family to its run.
-    #[must_use]
-    pub fn task_tool_offered(&self, task: u64, tool: crate::authority::Tools) -> bool {
-        let Some(row) = self.core.tasks.task(task) else { return false };
-        let crate::tasks::Executor::Agent { .. } = row.executor else { return false };
-        self.core.charter_of(task).policy.tools.0 & row.authority.tools.0 & tool.0 != 0
-    }
-
-    /// The person whose live conversation this is, in an open project.
-    #[must_use]
-    pub fn live_conversation_requester(&self, task: u64) -> Option<u64> {
-        let row = self.core.tasks.task(task)?;
-        if !self.core.open_project(row.project) {
-            return None;
+fn take_party(core: &mut Core, env: &Env<Limits>, input: party::In, out: &mut Queue<Request>) {
+    let Some(input) = charter_admitted(core, &env.limits, input, out) else { return };
+    let judged = match &core.charter_room {
+        Some(room) => room.settings(&core.current, input),
+        None => Ok(input),
+    };
+    match judged {
+        Ok(input) => core_event(core, env, CoreEvent::Party(input), out),
+        Err((to, at, setting, failure)) => {
+            let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
+            out.push(Request::Held(Peer::Party(party::Out::Reply {
+                to,
+                reply: jig_domain_people::Reply::Refused(why),
+            })));
         }
-        match row.phase {
-            crate::tasks::Phase::Closing(_) | crate::tasks::Phase::Ended(_) => None,
-            crate::tasks::Phase::Waiting | crate::tasks::Phase::Active(_) | crate::tasks::Phase::Held { .. } => {
-                self.core.conversation_requester(row)
-            }
-        }
-    }
-
-    /// Live and ended delegate counts, as reported by a gathering.
-    #[must_use]
-    pub fn task_delegate_counts(&self, task: u64) -> Option<(u32, u32, u32, u32)> {
-        let row = self.core.tasks.task(task)?;
-        let ended = row.ended_delegates;
-        Some((self.core.tasks.live_delegate_count(row), ended.done, ended.failed, ended.cancelled))
-    }
-
-    /// A retained ended reference, without opening the task's stored body.
-    #[must_use]
-    pub fn task_end_status(&self, task: u64) -> Option<crate::tasks::Status> {
-        Some(self.core.tasks.stub(task)?.phase)
-    }
-
-    /// Report the task's effective hold words, including derived waits.
-    #[must_use]
-    pub fn task_hold_words(&self, task: u64) -> Option<Box<[u8]>> {
-        let row = self.core.tasks.task(task)?;
-        Some(crate::tasks::hold_words(Some(&self.core.tasks), row)?.bytes)
-    }
-
-    /// The person's own current attention entries in one project.
-    #[must_use]
-    pub fn project_needs(&self, project: u32, person: u64) -> Box<[jig_domain_core_vocabulary::people::Entry]> {
-        let Some(inbox) = self.core.people.inbox_needs(person) else { return Box::new([]) };
-        let mut kept = skein_lib::List::with_capacity(u32::try_from(inbox.len()).expect("bounded inbox"));
-        for entry in inbox {
-            if entry.project == project {
-                kept.push(entry).expect("subset of the inbox");
-            }
-        }
-        kept.into_boxed()
-    }
-
-    /// The asker of a still unanswered question named by an inbox entry.
-    #[must_use]
-    pub fn open_question_asker(&self, link: u64, message: u64) -> Option<u64> {
-        let ticket = self.core.tasks.question_ticket(link, message)?;
-        if ticket.by.is_none() { Some(ticket.asker) } else { None }
-    }
-
-    /// Whether the engine holds the task's record.
-    #[must_use]
-    pub fn has_task(&self, task: u64) -> bool {
-        self.core.tasks.task(task).is_some()
-    }
-
-    /// The task's own wait facts, without the task document's line limit.
-    #[must_use]
-    pub fn task_wait_facts(&self, task: u64) -> Box<[crate::Wait]> {
-        let Some(row) = self.core.tasks.task(task) else { return Box::new([]) };
-        self.core.inspection_wait_facts(row)
-    }
-
-    /// Delegation gains and omissions from the completed start.
-    #[must_use]
-    pub fn settings_brought(&self) -> &crate::settings::Brought {
-        self.core.settings_brought()
     }
 }
 

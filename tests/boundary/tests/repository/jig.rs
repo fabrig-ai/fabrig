@@ -24,6 +24,11 @@ fn production_source_does_not_read_through_engine_core() {
 }
 
 #[test]
+fn production_engine_exposes_only_its_constructor() {
+    repository::test_access::production_engine_exposes_only_its_constructor(&workspace());
+}
+
+#[test]
 fn the_store_codecs_world_is_among_the_workspace_worlds() {
     repository::the_store_codecs_world_is_among_the_workspace_worlds(&workspace());
 }

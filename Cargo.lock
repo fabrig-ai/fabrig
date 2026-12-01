@@ -779,6 +779,7 @@ name = "jig-boundary"
 version = "0.0.0"
 dependencies = [
  "skein-scratch",
+ "syn 2.0.119",
  "toml",
 ]
 

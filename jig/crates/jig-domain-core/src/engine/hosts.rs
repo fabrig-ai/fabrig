@@ -33,6 +33,11 @@ impl State {
     pub(crate) const fn transcript_bytes(&self) -> u64 {
         self.port.bytes
     }
+
+    #[cfg(feature = "test-access")]
+    pub(crate) const fn pieces_dropped(&self) -> u64 {
+        self.port.pieces_dropped
+    }
 }
 
 #[derive(Hash, Debug)]
@@ -64,10 +69,6 @@ impl Link {
             // The start script numbers its continuations up from one.
             next_resume: RESUME_START,
         }
-    }
-
-    pub(super) const fn pieces_dropped(&self) -> u64 {
-        self.pieces_dropped
     }
 
     fn connected(&self, channel: Token) -> bool {

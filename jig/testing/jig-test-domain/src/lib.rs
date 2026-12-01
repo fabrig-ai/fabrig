@@ -676,7 +676,7 @@ impl Domain {
     /// Pieces whose kind or offset the core cannot keep (domain/engine/views.md).
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
-        self.engine.host_pieces_dropped()
+        core::test_access::host_pieces_dropped(&self.engine)
     }
 
     /// Build the testing application without issuing a store request.

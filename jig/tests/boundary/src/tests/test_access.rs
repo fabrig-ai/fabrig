@@ -1,4 +1,7 @@
-use crate::{names::engine_core_read, tree::test_access::breaches};
+use crate::{
+    names::engine_core_read,
+    tree::test_access::{breaches, engine_surface_breaches},
+};
 use std::path::Path;
 
 #[test]
@@ -66,4 +69,55 @@ fn a_core_read_is_refused_by_path_or_method_call() {
     ] {
         assert_eq!(engine_core_read(source), line, "{source}");
     }
+}
+
+#[test]
+fn a_public_engine_method_other_than_new_is_refused() {
+    let source = r#"
+        impl Engine {
+            pub fn read(&self) {}
+        }
+        impl crate::engine::Engine {
+            #[cfg(any(test, feature = "production"))]
+            pub const fn still_public(&self) {}
+        }
+    "#;
+    assert_eq!(
+        engine_surface_breaches(Path::new("engine.rs"), source),
+        ["engine.rs: public Engine method `read`", "engine.rs: public Engine method `still_public`"],
+    );
+}
+
+#[test]
+fn a_public_engine_field_is_refused() {
+    assert_eq!(
+        engine_surface_breaches(Path::new("engine.rs"), "pub struct Engine { pub core: Core }"),
+        ["engine.rs: public Engine field `core`"],
+    );
+}
+
+#[test]
+fn construction_and_test_only_access_keep_the_engine_surface_closed() {
+    let source = r#"
+        pub struct Engine { pub(crate) core: Core }
+        impl Engine {
+            pub fn new() -> Self { todo!() }
+            pub(crate) fn internal(&self) {}
+            #[cfg(test)]
+            pub fn fixture(&self) {}
+        }
+        #[cfg(any(test, feature = "test-access"))]
+        impl Engine {
+            pub fn fixture_with_gate(&self) {}
+        }
+        #[cfg(feature = "test-access")]
+        pub mod test_access {
+            pub fn core(engine: &super::Engine) -> &super::Core { &engine.core }
+        }
+        pub fn step(engine: &mut Engine) {}
+        impl Other {
+            pub fn read(&self) {}
+        }
+    "#;
+    assert_eq!(engine_surface_breaches(Path::new("engine.rs"), source), [] as [String; 0]);
 }

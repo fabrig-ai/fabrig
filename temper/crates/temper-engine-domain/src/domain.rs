@@ -1181,7 +1181,7 @@ impl Domain {
     /// (jig's `domain/hosts/hub.md`, 5; `jig/docs/design/domain/engine/views.md`).
     #[must_use]
     pub const fn pieces_dropped(&self) -> u64 {
-        self.engine.host_pieces_dropped()
+        test_access::host_pieces_dropped(&self.engine)
     }
 
     /// How many of the root's own facts were dropped for want of room.
