@@ -2,6 +2,8 @@
 
 2026-12-01. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
 
+- **Not yet:** 1.1: `ProjectLanding` still names `merge_job`, `close_job` and `check_timeout_ms` as tombstones, in the store's text and the client wire's [in flight: change 29273].
+- **Not yet:** 1.1: a settings file at format 1 still has the three ignored with a notice, and only one at format 2 refuses them [in flight: change 29274].
 
 
 - **Not yet:** 1.1: kind 4 has no `wait` [in flight: change 8587].

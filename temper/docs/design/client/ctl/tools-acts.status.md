@@ -2,6 +2,7 @@
 
 2026-12-01. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
+- **Not yet:** 1: a settings file's newest format is still 2: ctl reads formats 1 and 2, a format 1 file's `merge_job`, `close_job` and `check_timeout_ms` are ignored with a notice, and `settings upgrade` writes `"format": 2` [in flight: change 29274].
 
 - **Departs:** 1, the `task cancel` row: on a chat holding a copy, a
   same-key retry is replayed only from the kept request. A fresh rebuild
