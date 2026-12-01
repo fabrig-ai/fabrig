@@ -234,6 +234,10 @@ pub fn codec_implementation_lines(source: &str) -> Vec<usize> {
     if !source.contains("impl") || (!source.contains("Record") && !source.contains("Field")) {
         return Vec::new();
     }
+    scan_codec_implementation_lines(source)
+}
+
+fn scan_codec_implementation_lines(source: &str) -> Vec<usize> {
     let tokens = located_tokens(source);
     let mut lines = Vec::new();
     for (at, (offset, token)) in tokens.iter().enumerate() {
