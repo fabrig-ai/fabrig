@@ -61,19 +61,16 @@ impl Routes {
     pub fn raise_limits(&mut self, forge: &temper_engine_domain_forge::Limits) {
         self.families.raise(forge);
     }
-    /// Size the continuation table from the root's admitted loads.
+    /// Size translations from the root's limits (temper/docs/design/domain/root.md, 7).
     #[must_use]
-    pub fn new(
-        table: u32,
-        limits: &engine::Limits,
-        families: families::Bounds,
-        random: skein_lib::CryptoRng,
-    ) -> Routes {
+    pub fn new(limits: &engine::Limits, families: families::Bounds, random: skein_lib::CryptoRng) -> Routes {
+        let load_slots = limits.loads.loads;
+        let read_slots = core::read_slots(load_slots).saturating_add(load_slots);
         Routes {
             random,
-            pending: Map::with_capacity(table),
-            reads: Map::with_capacity(table),
-            points: Map::with_capacity(table),
+            pending: Map::with_capacity(load_slots),
+            reads: Map::with_capacity(read_slots),
+            points: Map::with_capacity(load_slots),
             notes: None,
             windows: Map::uncapped(),
             next: 0,
@@ -372,11 +369,7 @@ pub fn up(routes: &mut Routes, event: store::Event, into: &mut Queue<Up>) {
         }
         store::Event::Read { owner, result } => {
             if let Some((load, parts)) = routes.reads.remove(&owner) {
-                if parts {
-                    root(into, engine::StoreInput::PartLoaded { waiter: load, result });
-                } else {
-                    root(into, engine::StoreInput::Engine(engine_store::In::Loaded { load, result }));
-                }
+                read_answer(into, load, parts, result);
             }
         }
         store::Event::Job { owner, of, job, page } => {
@@ -454,8 +447,18 @@ fn engine_answer(into: &mut Queue<Up>, load: Token, result: engine_store::Answer
     root(into, engine::StoreInput::Engine(engine_store::In::Loaded { load, result }));
 }
 
+fn read_answer(into: &mut Queue<Up>, load: Token, parts: bool, result: engine_store::Answer) {
+    if parts {
+        root(into, engine::StoreInput::PartLoaded { waiter: load, result });
+    } else {
+        engine_answer(into, load, result);
+    }
+}
+
 fn unread(routes: &mut Routes, owner: Token, failure: engine_store::Failure, into: &mut Queue<Up>) {
-    if let Some(window) = routes.windows.remove(&owner) {
+    if let Some((load, parts)) = routes.reads.remove(&owner) {
+        read_answer(into, load, parts, engine_store::Answer::Failed(engine_store::Failure::Failed));
+    } else if let Some(window) = routes.windows.remove(&owner) {
         engine_answer(into, window.load, engine_store::Answer::Failed(failure));
     } else if let Some(Point { load, .. }) = routes.points.remove(&owner) {
         engine_answer(into, load, engine_store::Answer::Failed(engine_store::Failure::Failed));

@@ -985,7 +985,6 @@ impl Store {
 }
 fn routes(shape: &Layout) -> route::Routes {
     route::Routes::new(
-        shape.limits.loads.loads,
         &shape.limits,
         shape.route_bounds.clone(),
         skein_lib::CryptoRng::new(&skein_lib::Secret::new(Box::new([7; 32])), 1).expect("world cryptographic seed"),

@@ -107,7 +107,6 @@ impl Store {
         seeds: &crate::settings::Seeds,
     ) -> route::Routes {
         route::Routes::new(
-            application.loads.loads,
             application,
             bounds,
             skein_lib::CryptoRng::new(&seeds.crypto, 0x4348_5054).expect("validated cryptographic seed"),

@@ -345,7 +345,6 @@ fn a_lowered_forge_codec_cause_survives_the_page_route() {
     root.forge.client.op_bytes = 200;
     let bounds = temper_protocol_store::bounds(&root.forge, root.tasks.spec_bytes).unwrap().with_stock(&stock);
     let mut routes = route::Routes::new(
-        2,
         &root,
         bounds,
         skein_lib::CryptoRng::new(&skein_lib::Secret::new(Box::new([7; 32])), 1).unwrap(),
@@ -637,6 +636,119 @@ fn proposal_owner() -> jig_domain_tasks::TaskRecord {
     live.proposal_rows = Box::new([jig_domain_tasks::ProposalRow { proposal: PROPOSAL, revision: REVISION }]);
     live
 }
+#[test]
+fn shared_read_room_fits_both_senders_at_once() {
+    let (limits, _, _) = fixtures::store_limits();
+    assert_eq!(limits.loads.loads, 2, "stock root load slots");
+    // Four engine reads (including erasure's room) and two joined part reads.
+    for order in [
+        [false, false, false, false, true, true],
+        [true, true, false, false, false, false],
+        [false, true, false, true, false, false],
+    ] {
+        let mut routes = fixtures::routes();
+        let mut issued = skein_lib::List::with_capacity(6);
+        for (number, parts) in (91_u64..).zip(order) {
+            let reader = Token::new(number);
+            let owner = issue_read(&mut routes, reader, parts);
+            issued.push((owner, reader, parts)).expect("six reads");
+        }
+        let mut out = Queue::with_capacity(1);
+        for &(owner, reader, parts) in &issued {
+            route::up(&mut routes, store::Event::Read { owner, result: empty_read() }, &mut out);
+            let result = read_answer(&mut out, reader, parts);
+            let engine_store::Answer::Rows(engine_store::Rows::Read { rows, next: None }) = result else {
+                panic!("empty read result, got {result:?}");
+            };
+            assert!(rows.is_empty());
+            assert!(out.is_empty());
+        }
+        assert!(routes.idle());
+    }
+}
+
+#[test]
+fn a_failed_read_answers_its_reader_once_and_frees_room() {
+    use engine_store::{Answer, Failure};
+    for parts in [false, true] {
+        for failure in 0_u8..3 {
+            let mut routes = fixtures::routes();
+            let reader = Token::new(91);
+            let owner = issue_read(&mut routes, reader, parts);
+            for (number, other_parts) in (92_u64..).zip([false, false, false, true, !parts]) {
+                issue_read(&mut routes, Token::new(number), other_parts);
+            }
+            let next_reader = Token::new(97);
+            assert!(route::down(&mut routes, read_request(next_reader, parts)).is_none(), "read room full");
+            let event = if failure == 0 {
+                store::Event::Corrupt { owner }
+            } else if failure == 1 {
+                store::Event::Unread { owner }
+            } else {
+                store::Event::WindowFailed { owner }
+            };
+            let mut out = Queue::with_capacity(1);
+            route::up(&mut routes, event, &mut out);
+            let result = read_answer(&mut out, reader, parts);
+            let Answer::Failed(Failure::Failed) = result else { panic!("read failure, got {result:?}") };
+            let next = issue_read(&mut routes, next_reader, parts);
+            route::up(&mut routes, store::Event::Read { owner, result: empty_read() }, &mut out);
+            assert!(out.is_empty(), "late terminal for the failed read");
+            route::up(&mut routes, store::Event::Read { owner: next, result: empty_read() }, &mut out);
+            let result = read_answer(&mut out, next_reader, parts);
+            let Answer::Rows(engine_store::Rows::Read { rows, next: None }) = result else {
+                panic!("empty replacement read result, got {result:?}");
+            };
+            assert!(rows.is_empty());
+            assert!(out.is_empty());
+        }
+    }
+}
+
+fn read_request(reader: Token, parts: bool) -> engine::StoreRequest {
+    let range = Box::new(core::reads::Range {
+        party: 1,
+        scope: core::reads::Scope::Task { task: 7 },
+        after: None,
+        backwards: false,
+        rows: 1,
+        bytes: 4096,
+    });
+    if parts {
+        engine::StoreRequest::PartRead { waiter: reader, range }
+    } else {
+        engine::StoreRequest::Engine(engine_store::Out::Load { load: reader, range: engine_store::Range::Read(range) })
+    }
+}
+
+fn issue_read(routes: &mut route::Routes, reader: Token, parts: bool) -> Token {
+    let Some(store::Request::Read { owner, .. }) = route::down(routes, read_request(reader, parts)) else {
+        panic!("room for read {reader:?} (joined part: {parts})");
+    };
+    owner
+}
+
+fn empty_read() -> engine_store::Answer {
+    engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([]), next: None })
+}
+
+fn read_answer(out: &mut Queue<Up>, reader: Token, parts: bool) -> engine_store::Answer {
+    let Some(Up::Root(event)) = out.pop() else { panic!("one read terminal") };
+    if parts {
+        let engine::Event::Store(engine::StoreInput::PartLoaded { waiter, result }) = *event else {
+            panic!("joined part read terminal, got {event:?}");
+        };
+        assert_eq!(waiter, reader);
+        result
+    } else {
+        let engine::Event::Store(engine::StoreInput::Engine(engine_store::In::Loaded { load, result })) = *event else {
+            panic!("engine read terminal, got {event:?}");
+        };
+        assert_eq!(load, reader);
+        result
+    }
+}
+
 fn point(range: engine_store::Range) -> engine::StoreRequest {
     engine::StoreRequest::Engine(engine_store::Out::Load { load: fixtures::OWNER, range })
 }
@@ -746,7 +858,6 @@ fn window_turns_past_store_row_or_page_room_are_carried_cut() {
         limits.loads.bytes = page_bound;
         let bounds = temper_protocol_store::bounds(&limits.forge, limits.tasks.spec_bytes).unwrap();
         let mut routes = route::Routes::new(
-            2,
             &limits,
             bounds,
             skein_lib::CryptoRng::new(&skein_lib::Secret::new(Box::new([7; 32])), 1).unwrap(),
@@ -1158,7 +1269,6 @@ fn startup_deep_byte_cut_fails_before_any_fitting_prefix_is_handed_off() {
     limits.loads.transcript_bytes = 1;
     let bounds = temper_protocol_store::bounds(&limits.forge, limits.tasks.spec_bytes).unwrap();
     let mut routes = route::Routes::new(
-        2,
         &limits,
         bounds,
         skein_lib::CryptoRng::new(&skein_lib::Secret::new(Box::new([7; 32])), 1).unwrap(),
@@ -1487,7 +1597,6 @@ fn an_engine_notes_page_keeps_its_cursor_flag_and_refuses_an_oversized_row() {
     root.loads.transcript_bytes = 16;
     let bounds = temper_protocol_store::bounds(&root.forge, root.tasks.spec_bytes).expect("family bounds");
     let mut routes = route::Routes::new(
-        2,
         &root,
         bounds,
         skein_lib::CryptoRng::new(&skein_lib::Secret::new(Box::new([7; 32])), 1).unwrap(),
