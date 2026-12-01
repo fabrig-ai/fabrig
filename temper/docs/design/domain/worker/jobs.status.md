@@ -2,6 +2,8 @@
 
 2026-12-01. Where the tree's code lags or departs from [jobs.md](jobs.md).
 
+- **Not yet:** 2, kind 1: the hooks on a member whose merge conflicts, the one clock and its margin, the result's `settled` and `left`, and the worker's 86,400-second declaration [in flight: change 29780]
+
 
 
 
