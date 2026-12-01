@@ -1,8 +1,8 @@
 # tools-reads: status
 
-2026-11-30. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+2026-12-01. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
-
+- **Not yet:** 1: `inbox` prints no chat's suggestion and no standing offer, and takes no `--kind offers`; `decided list`.
 
 
 
