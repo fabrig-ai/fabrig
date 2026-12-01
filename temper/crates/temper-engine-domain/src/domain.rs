@@ -61,7 +61,8 @@ pub(crate) struct AdoptionRestore {
     reason = "the journal door, header, pending switch and opened milestone are independent"
 )]
 pub struct Domain {
-    pub(crate) host_part: crate::room::HostPart,
+    /// Keep the measured table out of line so moving the root carries only its handle.
+    pub(crate) host_part: Box<crate::room::HostPart>,
     pub(crate) stock_model_limits: crate::room::ModelLimits,
     revision: u64,
     held_bytes: u64,
@@ -778,7 +779,7 @@ impl Domain {
         ));
         Ok(Domain {
             rehearsal: None,
-            host_part: config.host_part,
+            host_part: Box::new(config.host_part),
             stock_model_limits: crate::room::ModelLimits {
                 alternatives: limits.settings.alternatives,
                 run_bytes: limits.journal.run_bytes,

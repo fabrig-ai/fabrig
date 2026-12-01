@@ -28,7 +28,7 @@ fn an_overlay_is_judged_over_the_default_not_the_current_change() {
         settled(&mut root, &env, change()),
         people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 })
     );
-    root.host_part = HOST;
+    *root.host_part = HOST;
     // The current whole charter is short; a fields-only overlay replaces it with the fitting default.
     assert_eq!(crate::route::room_refusal(&root, &overlay_items(overlay(0, None)), &[]), None);
 }
@@ -38,7 +38,7 @@ fn a_reset_carries_its_previously_admitted_value() {
     let (mut root, env) = owner_root();
     let _changed = settled(&mut root, &env, change());
     // Even the default leaves zero bytes under this new host bound.
-    root.host_part = HostPart { bound: Some(0), ..HOST };
+    *root.host_part = HostPart { bound: Some(0), ..HOST };
     let reply = settled(&mut root, &env, {
         let change = Box::new(settings::Change {
             against: 2,
@@ -493,7 +493,7 @@ fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
     else {
         panic!("the proposal is stored");
     };
-    root.host_part = HOST;
+    *root.host_part = HOST;
     let reply = settled(
         &mut root,
         &env,

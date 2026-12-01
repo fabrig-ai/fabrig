@@ -45,6 +45,12 @@ fn root(host: &crate::room::HostPart) -> (Domain, Env<Limits>) {
     config.host_part = *host;
     resume_fixture::root_with_config(config)
 }
+#[test]
+fn the_root_keeps_the_host_charge_table_out_of_line() {
+    let (domain, _) = root(&HOST);
+    assert_eq!(size_of_val(&domain.host_part), size_of::<&crate::room::HostPart>());
+}
+
 fn short_charter() -> crate::Charter {
     let mut charter = resume_fixture::charter();
     charter.policy.instructions = super::bytes(SHORT_INSTRUCTIONS);
@@ -356,7 +362,7 @@ fn a_reset_carries_its_previously_admitted_value() {
     let (mut root, env) = owner_root();
     let _changed = settled(&mut root, &env, change());
     // A root-local measurement would leave zero bytes; it must not rejudge the reset.
-    root.host_part = crate::room::HostPart { bound: Some(0), ..HOST };
+    *root.host_part = crate::room::HostPart { bound: Some(0), ..HOST };
     let reply = settled(&mut root, &env, {
         let change = Box::new(settings::Change {
             against: 2,
@@ -1031,7 +1037,7 @@ fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
     else {
         panic!("the proposal is stored");
     };
-    root.host_part = HOST;
+    *root.host_part = HOST;
     let reply = settled(
         &mut root,
         &env,
