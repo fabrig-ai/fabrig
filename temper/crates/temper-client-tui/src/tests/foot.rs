@@ -629,13 +629,14 @@ fn read_states() {
         let part = foot::read(&root, &tui, &words, f::NOW);
         assert_eq!(part.composer.as_ref().unwrap().placeholder.as_ref(), placeholder.as_bytes(), "{name}");
         assert_eq!(part.paused, paused, "{name}");
-        assert_eq!(part.running.is_some(), running, "{name}");
-        let expected = part.running.clone();
-        let view = draw(part);
-        assert_eq!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), running, "{name}");
-        if let Some(expected) = expected {
-            assert!(has(view.tree(), look::RUNNING, &expected), "{name}");
-        }
+        let mut view = f::view();
+        f::build(&mut view, &tui, &root);
+        assert!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), "{name}");
+        assert_eq!(
+            view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::RUNNING)),
+            running,
+            "{name}"
+        );
     }
     for (link, wanted, style) in [
         (jig_client::Link::Offline, "● Offline", look::DOWN),
@@ -1471,6 +1472,7 @@ fn reply_states() {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the frame's working region is checked beside its conversation keys")]
 fn calls_key_is_available_on_the_built_conversation() {
     assert_eq!(crate::calls_key(&f::view()), None);
     for (name, project, chat, state, words, expected) in [
@@ -1509,6 +1511,11 @@ fn calls_key_is_available_on_the_built_conversation() {
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
         assert_eq!(crate::calls_key(&view), expected, "{name}");
+        assert_eq!(
+            view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)),
+            expected.is_some(),
+            "{name}"
+        );
         if draft {
             assert_eq!(view.pane_mode(), Some(mode));
         }
@@ -3155,8 +3162,8 @@ fn the_places_before_their_first_words_are_empty_chats() {
         assert_eq!(rule.place, f::ADDRESS.authority());
         assert!(!part.launchpad);
         assert!(part.pane.is_none());
-        assert!(part.running.is_none());
         for node in view.tree().nodes() {
+            assert_ne!(node.region, Some(look::WORKING));
             assert_ne!(node.region, Some(look::TOP));
             assert_ne!(node.region, Some(look::HEADER));
             assert_ne!(node.region, Some(look::SECTIONS));

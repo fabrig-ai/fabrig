@@ -25,6 +25,7 @@ pub(crate) mod starting;
 pub(crate) mod welcome;
 pub(crate) mod work;
 pub use work::work_runs;
+pub(crate) mod working;
 
 /// The box's binding, beside the look's BOX region.
 pub(crate) const BOX: Token = Token::new(3);
@@ -68,6 +69,7 @@ pub struct View {
     words: Words,
     built: Option<(u64, u64)>,
     tick: Option<Wall>,
+    work_seen: Option<working::FirstSeen>,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
@@ -91,6 +93,7 @@ impl View {
             words,
             built: None,
             tick: None,
+            work_seen: None,
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
@@ -461,6 +464,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     view.focus = view.page.clone();
     let refused = refused(root, tui);
     if refused || sign_in_drawn(root, tui) {
+        view.work_seen = None;
         view.back = None;
         view.reply = Box::default();
         view.row_event = None;
@@ -536,6 +540,11 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             }
         };
         let mut foot = foot::read(root, tui, &view.words, wall);
+        if let Body::Chat(_) = &body {
+            foot.working = working::read(&mut view.work_seen, root, &view.words, wall);
+        } else {
+            view.work_seen = None;
+        }
         if !tui.calls_shown() && body.has_run() {
             foot.calls = foot::Calls::Folded;
         }
@@ -612,13 +621,16 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         Body::Launchpad(part) => launchpad::draw(&mut b, part, &view.words, &mut view.binds),
         Body::Chat(part) => chat::draw(&mut b, part, &view.words, &mut view.binds),
     }
+    let escape_pauses = view.conversation && signed.foot.escape_pauses();
+    if view.conversation {
+        working::draw(&mut b, &signed.foot.working, signed.foot.columns, escape_pauses, &view.words);
+        if let Some(tick) = signed.foot.working.tick() {
+            view.tick = Some(view.tick.unwrap_or(tick).min(tick));
+        }
+    }
     view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, list_focused);
     view.back = back_event(signed, view.escape.as_ref());
-    if let Body::Chat(_) = &signed.body
-        && view.escape.is_none()
-        && view.reply.is_empty()
-        && signed.foot.pause
-    {
+    if escape_pauses {
         view.escape = Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Pause });
     }
     if signed.foot.list.is_none() && view.picked.is_some() {

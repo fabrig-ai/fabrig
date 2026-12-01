@@ -112,7 +112,10 @@ fn draw_into(
     foot.needs = d::pages::needs::Count { count: 1, cut: false };
     foot.composer.as_mut().unwrap().placeholder = view.words().say(crate::words::Word::ChatReply, &[]);
     foot.composer.as_mut().unwrap().focus = 1;
-    foot.running = if list.is_some() { None } else { Some(b"working".as_slice().into()) };
+    if list.is_none() {
+        foot.working = view::working::Row::Active { since: Wall::EPOCH, wall: wall_ms(23_000) };
+        foot.pause = true;
+    }
     foot.list = list;
     view::signed(view, &view::Signed { body: view::Body::Chat(part), foot }, &mut Queue::uncapped());
 }
@@ -905,6 +908,7 @@ fn panes_show_the_selected_mode() {
         assert_eq!(tree.nodes().iter().any(|n| n.region == Some(look::PANE)), shown == Some(Mode::Split), "{name}");
         assert_eq!(tree.nodes().iter().any(|n| n.role == Role::Log), shown != Some(Mode::Draft), "{name}");
         assert!(tree.nodes().iter().any(|n| n.region == Some(look::BOX)), "{name}");
+        assert!(tree.nodes().iter().any(|n| n.region == Some(look::WORKING)), "{name}");
         let open = shown == Some(Mode::Split) || shown == Some(Mode::Draft);
         assert_eq!(tree.nodes().iter().any(|n| n.role == Role::Code), draft && open, "{name}");
         assert!(!tree.nodes().iter().any(|n| n.role == Role::Drawing), "{name}: no pane drawing");
@@ -1228,8 +1232,11 @@ fn goals_run(tasks: &[u64]) -> Box<[c::Block]> {
     calls.into_boxed()
 }
 fn live_run(current: jig_client_protocol_wire::CurrentCall) -> Domain {
+    let mut task = task();
+    task.made = RUN_BEGAN;
     root(&Input {
         working: true,
+        task: Some(Box::new(task)),
         rows: Box::new([turn(&goals_run(&EARLIER_TASKS))]),
         current: Some(current),
         ..Input::empty()
@@ -1268,6 +1275,202 @@ fn frame_row<'a>(frame: &'a [u8], contains: &str) -> (u16, &'a str) {
     }
     unreachable!("row is absent: {contains}");
 }
+fn wall_ms(millis: u64) -> Wall {
+    Wall::from_nanos(Duration::from_millis(millis).as_nanos())
+}
+
+// A non-integral start distinguishes the row's second boundaries from the wall's.
+const SAID_MS: u64 = 10_400;
+const ENDED_MS: u64 = SAID_MS + 65_000;
+const WORKING_AT_MS: u64 = SAID_MS + 23_400;
+const WORKING_ROW: &str = "✦ Working · 23 s · Esc stops it";
+const WORKED_ROW: &str = "Worked for 1 min";
+const REQUEST_MS: u64 = 400;
+
+fn working_task() -> c::Task {
+    let mut task = task();
+    task.made = wall_ms(REQUEST_MS);
+    task.acts = List::from_boxed(Box::new([
+        c::Offered { act: c::ActKind::Stop, admission: c::Admission::Allowed, effect: None },
+        c::Offered { act: c::ActKind::Message, admission: c::Admission::Allowed, effect: None },
+    ]));
+    task
+}
+
+fn working_rows(ended: bool) -> Box<[c::DecodedActivityLine]> {
+    let mut said = words(c::Requester::Person(73), b"Time this reply.\nOne\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight");
+    said.source.at = wall_ms(SAID_MS);
+    if ended {
+        let mut end = line(2, c::Activity::RunEnded { attempt: ATTEMPT, end: c::RunEnd::Parked, spent: 0 });
+        end.source.at = wall_ms(ENDED_MS);
+        Box::new([said, end])
+    } else {
+        Box::new([said])
+    }
+}
+
+fn active_at_words() -> Domain {
+    root(&Input {
+        working: true,
+        writing: Some(b"Here is my reply."),
+        task: Some(Box::new(working_task())),
+        rows: working_rows(false),
+        ..Input::empty()
+    })
+}
+
+#[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
+fn foot_rows(frame: &[u8]) -> (&str, &str, &str) {
+    let (_, rule) = frame_row(frame, "Hello / ");
+    let (body, _foot) = core::str::from_utf8(frame).unwrap().split_once(rule).unwrap();
+    let (head, row) = body.strip_suffix('\n').unwrap().rsplit_once('\n').unwrap();
+    let (body, blank) = head.rsplit_once('\n').unwrap();
+    (body, blank, row)
+}
+
+#[test]
+fn working_times_the_persons_words_on_the_fixed_row() {
+    let root = active_at_words();
+    let tui = run_tui();
+    let mut view = view();
+    for (millis, expected, next) in [
+        (WORKING_AT_MS, WORKING_ROW, SAID_MS + 24_000),
+        (SAID_MS + 125_000, "✦ Working · 2 min · Esc stops it", SAID_MS + 126_000),
+    ] {
+        let frame = run_frame(&mut view, &tui, &root, wall_ms(millis));
+        let printed = frame.text();
+        let (_, blank, row) = foot_rows(&printed);
+        assert_eq!((blank, row, view.tick()), ("", expected, Some(wall_ms(next))));
+        let mark = &frame.row(frame_row(&printed, expected).0).unwrap()[0];
+        assert_eq!(mark.paint.fore, Some(crate::theme::palette(Scheme::Dark)[4].1));
+        assert_eq!(
+            f::find(view.tree(), Role::Item, expected.strip_prefix("✦ ").unwrap().as_bytes()).styles.as_slice(),
+            &[look::RUNNING]
+        );
+        assert_eq!(f::find(view.tree(), Role::Text, " · Esc stops it".as_bytes()).styles.as_slice(), &[look::HINT]);
+    }
+}
+
+#[test]
+fn the_first_seen_clock_restarts_after_the_agent_stops() {
+    const SEEN_MS: u64 = ENDED_MS + 500;
+    let active = root(&Input { working: true, rows: working_rows(true), ..Input::empty() });
+    let idle = root(&Input { rows: working_rows(true), ..Input::empty() });
+    let mut tui = run_tui();
+    let mut view = view();
+    for (root, at, expected, refresh) in [
+        (&active, SEEN_MS, "✦ Working · 0 s", false),
+        (&active, SEEN_MS + 5_000, "✦ Working · 5 s", false),
+        (&idle, SEEN_MS + 6_000, WORKED_ROW, true),
+        (&active, SEEN_MS + 12_000, "✦ Working · 0 s", true),
+    ] {
+        // Force a rebuild for a different root's independently counted revision.
+        if refresh {
+            tui.step(Told::Went);
+        }
+        let frame = run_frame(&mut view, &tui, root, wall_ms(at));
+        assert_eq!(foot_rows(&frame.text()).2, expected);
+    }
+}
+
+#[test]
+fn the_initial_chat_uses_the_requests_creation_time() {
+    let root = root(&Input { working: true, task: Some(Box::new(working_task())), ..Input::empty() });
+    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(REQUEST_MS + 5_000));
+    assert_eq!(foot_rows(&frame.text()).2, "✦ Working · 5 s · Esc stops it");
+}
+
+fn send_again(root: &mut Domain) {
+    for action in [d::pages::Act::MessageWords { words: b"Again".as_slice().into() }, d::pages::Act::Send] {
+        chat_event(root, Event::Act { action: d::Action::Pages(action) });
+    }
+}
+
+#[test]
+fn undated_words_use_the_time_first_seen_working() {
+    let mut root = active_at_words();
+    send_again(&mut root);
+    let tui = run_tui();
+    let mut view = view();
+    for (at, expected) in
+        [(WORKING_AT_MS, "✦ Working · 0 s · Esc stops it"), (WORKING_AT_MS + 5_000, "✦ Working · 5 s · Esc stops it")]
+    {
+        let frame = run_frame(&mut view, &tui, &root, wall_ms(at));
+        assert_eq!(foot_rows(&frame.text()).2, expected);
+    }
+}
+
+#[test]
+fn a_send_clears_the_previous_replies_duration_until_work() {
+    let mut root = root(&Input { task: Some(Box::new(working_task())), rows: working_rows(true), ..Input::empty() });
+    send_again(&mut root);
+    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS));
+    assert_eq!(foot_rows(&frame.text()).2, "");
+}
+
+#[test]
+fn the_working_row_and_body_keep_their_height() {
+    // The thread fills this body, so losing a reserved row would expose more of it.
+    const SHORT: skein_ui_screen::Size = skein_ui_screen::Size { rows: 12, ..RUN_FRAME };
+    let empty = root(&Input { rows: working_rows(false), ..Input::empty() });
+    let ended = root(&Input { rows: working_rows(true), ..Input::empty() });
+    let mut waiting = task();
+    waiting.chip.details.details.live_delegates = 1;
+    let waiting = root(&Input { task: Some(Box::new(waiting)), rows: working_rows(true), ..Input::empty() });
+    let active = active_at_words();
+    let tui = run_tui();
+    let wall = wall_ms(ENDED_MS);
+    let empty_frame = run_frame_at(&mut view(), &tui, &empty, wall, SHORT).text();
+    let (empty_body, _, _) = foot_rows(&empty_frame);
+    for (root, expected, same_body, style) in [
+        (&empty, "", Some(empty_body), None),
+        (&ended, WORKED_ROW, Some(empty_body), Some(look::HINT)),
+        (&waiting, "✦ waiting on 1 delegate", Some(empty_body), None),
+        (&active, "✦ Working · 1 min · Esc stops it", None, None),
+    ] {
+        let mut view = view();
+        let frame = run_frame_at(&mut view, &tui, root, wall, SHORT).text();
+        let (body, blank, row) = foot_rows(&frame);
+        let height = |body: &str| skein_lib::bytes::count(body.as_bytes(), b"\n", u32::MAX);
+        assert_eq!((height(body), blank, row), (height(empty_body), "", expected));
+        if let Some(expected_body) = same_body {
+            assert_eq!(body, expected_body);
+            assert_eq!(view.tick(), None);
+        }
+        if let Some(style) = style {
+            assert_eq!(f::find(view.tree(), Role::Paragraph, expected.as_bytes()).styles.as_slice(), &[style]);
+        }
+    }
+}
+
+#[test]
+fn a_narrow_working_row_loses_hint_before_time() {
+    let root = active_at_words();
+    let mut tui = run_tui();
+    // The full line takes 31 columns, the timed line 16, the mark and name 9.
+    for (columns, expected) in
+        [(31, WORKING_ROW), (30, "✦ Working · 23 s"), (16, "✦ Working · 23 s"), (15, "✦ Working")]
+    {
+        tui.step(Told::Size { columns });
+        let size = skein_ui_screen::Size { columns, ..RUN_FRAME };
+        let frame = run_frame_at(&mut view(), &tui, &root, wall_ms(WORKING_AT_MS), size).text();
+        let (row, words) = frame_row(&frame, "✦ Working");
+        let (rule, _) = frame_row(&frame, "──");
+        assert_eq!((words, row + 1), (expected, rule), "{columns} columns");
+    }
+}
+
+#[test]
+fn a_list_takes_escape_without_hiding_the_clock() {
+    let root = active_at_words();
+    let mut tui = run_tui();
+    tui.step(Told::ThemeList { open: true });
+    let mut view = view();
+    let frame = run_frame(&mut view, &tui, &root, wall_ms(WORKING_AT_MS));
+    assert_eq!(foot_rows(&frame.text()).2, "✦ Working · 23 s");
+    assert_eq!(crate::escape(&view), Some(crate::Event::Theme { choice: None }));
+}
+
 fn after_run_began(millis: u64) -> Wall {
     Wall::from_nanos(RUN_BEGAN.as_nanos().checked_add(Duration::from_millis(millis).as_nanos()).unwrap())
 }
@@ -1332,7 +1535,8 @@ fn the_run_mark_blinks_without_moving_the_name() {
     for (millis, expected, next) in [
         (100, "▸ Listing goals, reading 3 tasks…", 600),
         (599, "▸ Listing goals, reading 3 tasks…", 600),
-        (600, "  Listing goals, reading 3 tasks…", 1200),
+        (600, "  Listing goals, reading 3 tasks…", 1000),
+        (1000, "  Listing goals, reading 3 tasks…", 1200),
         (1200, "▸ Listing goals, reading 3 tasks…", 1800),
     ] {
         let frame = run_frame(&mut view, &tui, &root, after_run_began(millis));
@@ -1534,8 +1738,11 @@ fn shown_calls_keep_order_outcomes_and_failed_result_lines() {
 
 #[test]
 fn only_the_shown_call_under_way_blinks() {
+    let mut task = task();
+    task.made = RUN_BEGAN;
     let root = root(&Input {
         working: true,
+        task: Some(Box::new(task)),
         rows: Box::new([turn(&[
             call(1, b"see", br#"{"address":"task 2"}"#, false),
             result(1, "task 2 · done\nfinished earlier", false),
@@ -1547,7 +1754,7 @@ fn only_the_shown_call_under_way_blinks() {
     tui.step(Told::Calls);
     let mut view = view();
     for (millis, mark, style, next) in
-        [(599, "▸ see task 3", look::RUN, 600), (600, "  see task 3", look::RUN_OFF, 1200)]
+        [(599, "▸ see task 3", look::RUN, 600), (600, "  see task 3", look::RUN_OFF, 1000)]
     {
         let frame = run_frame(&mut view, &tui, &root, after_run_began(millis));
         let printed = frame.text();

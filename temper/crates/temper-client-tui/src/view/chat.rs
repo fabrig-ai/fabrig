@@ -2,7 +2,7 @@
 use super::{
     Binds, foot, pane,
     printed::{self, Printed},
-    text,
+    text, working,
 };
 use crate::{
     Tui,
@@ -183,13 +183,11 @@ fn run_name(b: &mut Builder, line: &RunLine) {
     text(b, Role::Text, line.name.get(at..).expect("words after counts"), None);
 }
 fn call_time(began: Wall, wall: Wall, words: &Words) -> Option<Box<[u8]>> {
-    let seconds = wall.as_nanos().checked_sub(began.as_nanos())?.div_euclid(1_000_000_000);
+    let seconds = working::seconds(began, wall);
     if seconds < 2 {
         return None;
     }
-    let (word, count) =
-        if seconds < 60 { (Shared::WorkSeconds, seconds) } else { (Shared::WorkMinutes, seconds.div_euclid(60)) };
-    Some(words.view().say(word, &[Hole::Number(count)]))
+    Some(working::time(seconds, words))
 }
 fn run_style(running: bool, wall: Wall) -> Style {
     let period = wall.as_nanos().div_euclid(BLINK.as_nanos());

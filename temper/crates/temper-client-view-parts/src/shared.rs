@@ -36,6 +36,12 @@ pub fn model_account(root: &temper_client_domain::Domain, w: &crate::words::Word
     ))
 }
 
+/// Whether the open chat is active, including while words stream (client/pages/README.md).
+#[must_use]
+pub fn active(root: &temper_client_domain::Domain, w: &crate::words::Words) -> bool {
+    crate::common::chats::active(root, w)
+}
+
 /// Whether the open chat's run line is under way (temper/docs/design/client/pages/README.md).
 #[must_use]
 pub fn working(root: &temper_client_domain::Domain, w: &crate::words::Words) -> bool {
