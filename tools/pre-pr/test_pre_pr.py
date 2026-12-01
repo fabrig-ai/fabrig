@@ -1555,8 +1555,9 @@ class CloseBudgets(unittest.TestCase):
             'future::suite': self.binary(110 * self.G, 80, commit=self.main),
         }}
         self.profile['binaries'][self.BINARY]['counts'][self.main] = 50 * self.G
-        # The allowance's own rules; the close's margin has a test of its own.
+        # The allowance's own rules; the close's margin and warning have tests of their own.
         self.enterContext(mock.patch.object(PRE, 'CLOSE_MARGIN', 0))
+        self.enterContext(mock.patch.object(PRE, 'CLOSE_BUDGETS_WARN', False))
         self.budget_table()
 
     def git_only(self, args, **kwargs):
@@ -1618,6 +1619,13 @@ class CloseBudgets(unittest.TestCase):
         entry, = receipt['failures']
         self.assertEqual(entry['figures'], [figure])
         self.assertIn('instruction growth over allowance', entry['detail'])
+
+    def test_while_budgets_warn_a_refusal_is_a_warning(self):
+        self.publish()
+        with mock.patch.object(PRE, 'CLOSE_BUDGETS_WARN', True):
+            self.assertEqual(self.verdict(self.result(self.process(30 * self.G))), [])
+        self.assertIn('budgets: past the allowance at close, a warning while budgets warn:\n'
+                      'skein default step: instruction growth over allowance', self.log.getvalue())
 
     def test_repository_step_does_not_affect_close_instruction_judgement(self):
         step, checks = 'fabrig-boundary::repository', 'fabrig-boundary::sizes'
