@@ -2,7 +2,8 @@
 
 2026-12-01. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
-- **Not yet:** 1: `inbox` prints no chat's suggestion and no standing offer, and takes no `--kind offers`; `decided list`.
+- **Not yet:** 1: `inbox` prints no chat's suggestion and no standing offer, and takes no `--kind offers` [in flight: change 28364].
+- **Not yet:** 1: `decided list` [in flight: change 28365].
 
 
 
