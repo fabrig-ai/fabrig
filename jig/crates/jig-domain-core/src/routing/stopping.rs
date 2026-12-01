@@ -204,6 +204,7 @@ pub(super) fn gate_work(core: &Core, work: Work) -> Result<Work, Queue<Output>> 
         | Work::Account(_)
         | Work::Notes(_)
         | Work::EffectStart { .. }
+        | Work::RunCallEnded { .. }
         | Work::Answer { .. }
         | Work::ObserveFundingPeriod { .. }
         | Work::MoveStanding { .. }

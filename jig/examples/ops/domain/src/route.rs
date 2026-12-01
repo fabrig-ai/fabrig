@@ -131,7 +131,7 @@ fn event_in(
             },
         },
         Event::StagedCall { channel, call } => {
-            let crate::StagedCall { key, name, tool, deadline, body } = *call;
+            let crate::StagedCall { key, name, tool, input, deadline, body } = *call;
             let (connector, writes, checks): (_, _, Box<[host::CallCheck]>) = match &body {
                 CallBody::Read { description, .. } => {
                     (Connector::Observability, false, Box::new([host::CallCheck::Read(Box::new(description.clone()))]))
@@ -147,6 +147,7 @@ fn event_in(
                     attempt: Token::new(key.attempt),
                     name,
                     tool,
+                    input,
                     writes,
                     deadline,
                     decoded: host::Decoded::Staged {

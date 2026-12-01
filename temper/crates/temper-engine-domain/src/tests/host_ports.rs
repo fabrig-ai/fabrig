@@ -25,6 +25,7 @@ fn arrival(task: u64, attempt: u64, tool: &[u8], decoded: Tool) -> Event {
             attempt: Token::new(attempt),
             name: CALL.into(),
             tool: tool.into(),
+            input: Box::new([]),
             writes: false,
             deadline: Duration::from_secs(30),
             decoded: CallInput::Tool(Call { completion: COMPLETION, position: 0, tool: decoded }),

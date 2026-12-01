@@ -709,6 +709,7 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
         Err(answer) => return answer,
     };
     match next {
+        Work::RunCallEnded { key, identity } => view::routes::run_call_ended(core, env, key, identity),
         Work::Answer { run, attempt, worker, terminal } => {
             run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
         }

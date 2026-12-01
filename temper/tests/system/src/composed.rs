@@ -2224,7 +2224,16 @@ impl World {
                 };
                 self.root_events.push_back(engine::Event::Worker(engine::WorkerInput::Call {
                     channel,
-                    call: Box::new(engine::IncomingCall { run, attempt, name: call, tool, writes, deadline, decoded }),
+                    call: Box::new(engine::IncomingCall {
+                        run,
+                        attempt,
+                        name: call,
+                        tool,
+                        input,
+                        writes,
+                        deadline,
+                        decoded,
+                    }),
                 }));
                 return;
             }

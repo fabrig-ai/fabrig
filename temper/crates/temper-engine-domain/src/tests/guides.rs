@@ -199,6 +199,7 @@ fn call(task: u64, attempt: u64, completion: u32) -> Event {
             attempt: Token::new(attempt),
             name: Box::from(completion.to_be_bytes()),
             tool: b"see".as_slice().into(),
+            input: Box::new([]),
             writes: false,
             deadline: Duration::from_secs(30),
             decoded: crate::CallInput::Tool(crate::Call {
@@ -333,6 +334,7 @@ fn a_held_jig_call_replay_needs_no_render_context() {
             attempt,
             name: name.into(),
             tool: tool.into(),
+            input: Box::new([]),
             writes: false,
             deadline: Duration::from_secs(1),
             decoded: crate::CallInput::Jig {

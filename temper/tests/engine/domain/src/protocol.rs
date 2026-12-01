@@ -234,6 +234,7 @@ fn fixture_call(
             attempt: Token::new(attempt),
             name: name.to_be_bytes().into(),
             tool: tool.into(),
+            input: Box::new([]),
             writes: true,
             deadline: Duration::from_secs(10),
             decoded,
