@@ -31,6 +31,7 @@ pub mod shared_test_code;
 pub mod sizes;
 pub mod skein_worlds;
 pub mod smith;
+pub mod snapshot;
 pub mod temper_process;
 
 /// The destination commit supplied by the landing gate. Local runs choose their own Git base.

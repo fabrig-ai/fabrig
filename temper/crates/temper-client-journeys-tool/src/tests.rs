@@ -7,7 +7,6 @@ pub(super) use fixtures::TuiWorld;
 use fixtures::{absent, fixture_recording, fixture_with_marks_and_secret, fixture_with_secret, stale_recording};
 use temper_client_journeys_kit as fixtures;
 
-use crate::repository::descriptions;
 use skein_scratch::Scratch;
 use std::{
     collections::BTreeMap,
@@ -15,7 +14,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
 };
-use temper_client_walk_lines::layout::WEB;
+use temper_client_walk_lines::layout::{WEB, committed};
 
 const OUT: &str = "/scratch/out";
 
@@ -373,11 +372,10 @@ fn stale_replays_use_the_proofs_safe_refusal() {
 }
 
 fn tui_sources(root: &Path) -> Result<(), String> {
-    if !fs::read(root.join("overlay.css")).is_ok_and(|bytes| bytes.is_empty()) {
-        return Err("TUI overlay.css holds a request; move its rules into the theme and empty it".into());
+    if !committed::overlay_is_empty(root).unwrap_or(false) {
+        return Err(committed::TUI_OVERLAY_REQUEST.into());
     }
-    descriptions(root)?;
-    Ok(())
+    committed::descriptions(root)
 }
 
 #[test]

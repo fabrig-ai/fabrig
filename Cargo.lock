@@ -5579,6 +5579,7 @@ dependencies = [
  "skein-llm",
  "skein-llm-connection",
  "skein-llm-kit",
+ "skein-scratch",
  "skein-tls",
  "smith-domain",
  "smith-domain-tools-fixtures",
@@ -8108,6 +8109,7 @@ version = "0.0.0"
 dependencies = [
  "skein-forge",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
