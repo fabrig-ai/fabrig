@@ -715,7 +715,7 @@ impl<A: App, F: Front<A>> World<A, F> {
             if let Some(node) = old_nodes.into_iter().find(|node| !c.model.contains(*node)) {
                 self.last_removed = Some((id, node));
             }
-            let mut seen = A::seen(A::tree(&c.view));
+            let mut seen = A::seen_view(&c.view);
             if let Some(fault) = skein_ui::outline::check(A::tree(&c.view)) {
                 seen.push(super::Seen::Outline { fault });
             }

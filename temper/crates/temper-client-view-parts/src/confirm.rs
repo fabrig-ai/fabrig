@@ -13,7 +13,7 @@ use jig_client::{
 use skein_ui::{Builder, Role, Run};
 use temper_client_domain::{
     Domain, acts,
-    pages::{Act, inbox::Card},
+    pages::{Act, inbox::Card, needs},
 };
 const ACTIONS: [(ActKind, Word); 8] = [
     (ActKind::Accept, Word::Accept),
@@ -142,6 +142,7 @@ fn controls_at(
             Admission::Allowed | Admission::Bounded { .. } => {
                 let rejecting = act == ActKind::Reject && proposal_object(card.object);
                 let answering = act == ActKind::Answer;
+                let held_reply = answering_reply(root, card, answering);
                 let disclosure = rejecting || answering || (needs && act == ActKind::LeaveHeld);
                 if disclosure {
                     b.open(Role::Disclosure);
@@ -155,25 +156,16 @@ fn controls_at(
                         },
                         &[],
                     ));
-                    if let Some(open) = root.pages().confirmation()
-                        && open.object == card.object
-                        && open.act == act
-                    {
+                    let confirming = match root.pages().confirmation() {
+                        Some(open) => open.object == card.object && open.act == act,
+                        None => false,
+                    };
+                    if confirming || (held_reply && root.pages().needs().replying(card.object)) {
                         b.state(skein_ui::State::Expanded);
                     }
                 }
                 if act == ActKind::Answer || act == ActKind::Reject || act == ActKind::LeaveHeld {
-                    b.open(Role::TextArea);
-                    b.name(&words.say(if act == ActKind::Answer { Word::AnswerWords } else { Word::Reason }, &[]));
-                    b.value(
-                        match &card.words {
-                            Some(words) => words.bytes(),
-                            None => b"",
-                        },
-                        temper_client_domain::pages::shown(root.pages()),
-                    );
-                    b.bind(bindings.insert(Act::CardWords { object: card.object, words: Box::default() }));
-                    b.close();
+                    act_words(b, root, card, words, bindings, answering);
                 }
                 let word = if needs && act == ActKind::Release {
                     Word::NeedsRelease
@@ -188,7 +180,16 @@ fn controls_at(
                     Some(page) => acts::revision(page),
                     None => None,
                 };
-                b.bind(bindings.insert(Act::Decide { object: card.object, revision, act }));
+                let over = if held_reply { needs::reply_excess(root.pages(), root.client(), card) } else { 0 };
+                let bind = if held_reply {
+                    Act::Needs(needs::Act::SendReply { object: card.object })
+                } else {
+                    Act::Decide { object: card.object, revision, act }
+                };
+                b.bind(bindings.insert(bind));
+                if over != 0 {
+                    b.state(skein_ui::State::Disabled);
+                }
                 if (needs && (act == ActKind::Accept || act == ActKind::Release))
                     || (root.pages().chat().is_some() && first && act != ActKind::Withdraw)
                 {
@@ -196,6 +197,7 @@ fn controls_at(
                 }
                 first = false;
                 b.close();
+                crate::common::chat::composer_over(b, words, over);
                 if disclosure {
                     b.close();
                 }
@@ -207,6 +209,25 @@ fn controls_at(
             Admission::Refused(refusal) => words.refusal(b, refusal, 0),
         }
     }
+}
+
+fn answering_reply(root: &Domain, card: &Card, answering: bool) -> bool {
+    if answering && let temper_client_domain::Address::Inbox { .. } = root.pages().address() {
+        return needs::answers_in_words(card);
+    }
+    false
+}
+
+fn act_words(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings, answering: bool) {
+    b.open(Role::TextArea);
+    b.name(&words.say(if answering { Word::AnswerWords } else { Word::Reason }, &[]));
+    let value = match &card.words {
+        Some(words) => words.bytes(),
+        None => b"",
+    };
+    b.value(value, temper_client_domain::pages::shown(root.pages()));
+    b.bind(bindings.insert(Act::CardWords { object: card.object, words: Box::default() }));
+    b.close();
 }
 
 #[must_use]
@@ -566,6 +587,11 @@ fn proposal_object(object: jig_client::contract::ObjectKey) -> bool {
         | ObjectKey::Result(_)
         | ObjectKey::Note { .. } => false,
     }
+}
+
+/// A held answer refused on its card (temper/docs/design/client/pages/needs-you-state.md, 1).
+pub fn answer_refusal(b: &mut Builder, words: &Words, outcome: &Outcome) {
+    feedback(b, &crate::shared::answer_feedback(outcome, words));
 }
 
 /// An answer returned to a card (temper/docs/design/client/pages/README.md).

@@ -225,8 +225,12 @@ pub struct Answered {
     pub at: Wall,
     held: Option<(jig_client::Ask, Time)>,
     key: Option<Key>,
+    report_bound: Option<u32>,
 }
 impl Answered {
+    fn new(subject: Subject, project: u32, title: Box<[u8]>, label: Label, report_bound: Option<u32>) -> Self {
+        Self { subject, project, title, label, at: Wall::EPOCH, held: None, key: None, report_bound }
+    }
     #[must_use]
     pub const fn held(&self) -> bool {
         self.held.is_some()
@@ -273,6 +277,11 @@ pub enum Toasted {
     Answered {
         subject: Subject,
         label: Label,
+    },
+    AnswerRefused {
+        object: ObjectKey,
+        title: Box<[u8]>,
+        outcome: Outcome,
     },
     Later,
     NotSent,
@@ -632,7 +641,14 @@ impl Session {
             self.reply_beyond = 0;
         }
     }
-    pub(super) fn told(&mut self, told: &Told, client: &Client, limits: forge::Limits) -> bool {
+    fn remember_refusal(&mut self, object: ObjectKey, outcome: Outcome) {
+        clear_refused(self, object);
+        if self.refused.room() == 0 {
+            remove_refused(&mut self.refused, 0);
+        }
+        self.refused.push((object, outcome)).expect("room for refusal");
+    }
+    pub(super) fn told(&mut self, told: &Told, client: &Client, now: Time, limits: forge::Limits) -> bool {
         let key = match told {
             Told::Answered { key, .. } | Told::Pending { key } => *key,
             Told::Link { .. }
@@ -654,12 +670,10 @@ impl Session {
                     if done(outcome) {
                         line.key = None;
                     } else {
-                        remove_answered(&mut self.answered, index);
-                        clear_refused(self, object);
-                        if self.refused.room() == 0 {
-                            remove_refused(&mut self.refused, 0);
-                        }
-                        self.refused.push((object, outcome.clone())).expect("room for refusal");
+                        let line = remove_answered(&mut self.answered, index);
+                        let outcome = answer_refusal(outcome, line.report_bound);
+                        self.remember_refusal(object, outcome.clone());
+                        self.say(Toasted::AnswerRefused { object, title: short_answer(&line.title), outcome }, now);
                     }
                 }
                 Subject::Finding(id) => {
@@ -675,6 +689,25 @@ impl Session {
         }
         self.findings.told(told, client, limits)
     }
+}
+// A contract refusal does not carry its bound. The answered card held the contract for this revision.
+fn answer_refusal(outcome: &Outcome, report_bound: Option<u32>) -> Outcome {
+    if let Some(limit) = report_bound
+        && let Outcome::Answered(jig_client::Answered::Jig(contract::Answer::Refused {
+            refusal:
+                contract::Refusal::Limit { which: contract::Limit::Admission { which: contract::AdmissionLimit::Contract } },
+            at,
+        })) = outcome
+    {
+        return words_limit(limit, *at);
+    }
+    outcome.clone()
+}
+fn words_limit(limit: u32, at: Option<u32>) -> Outcome {
+    Outcome::Answered(jig_client::Answered::Jig(contract::Answer::Refused {
+        refusal: contract::Refusal::Limit { which: contract::Limit::Words { limit } },
+        at,
+    }))
 }
 fn done(outcome: &Outcome) -> bool {
     match outcome {
@@ -765,6 +798,36 @@ pub(crate) fn open_reply(pages: &mut Pages, object: ObjectKey) {
         pages.needs.reply_beyond = 0;
     }
 }
+/// Whether the card takes a held answer in words.
+#[must_use]
+pub fn answers_in_words(card: &Card) -> bool {
+    if let Some(page) = &card.page {
+        return words_title(page).is_some();
+    }
+    false
+}
+fn report_bound(card: &Card) -> Option<u32> {
+    let Some(ReadValue::PersonTask(task)) = &card.page else { return None };
+    if let contract::TaskContractDocument::Report { words } = task.contract {
+        return Some(words);
+    }
+    None
+}
+/// Count the reply's excess against both the person's allowance and the card's report contract.
+#[must_use]
+pub fn reply_excess(pages: &Pages, client: &Client, card: &Card) -> u64 {
+    let Some(words) = &card.words else { return 0 };
+    let report = report_bound(card);
+    let bound = match pages.me(client) {
+        Some(me) => report.unwrap_or(me.words_bytes).min(me.words_bytes),
+        None => match report {
+            Some(bound) => bound,
+            None => return 0,
+        },
+    };
+    let beyond = if pages.needs.replying(card.object) { pages.needs.reply_beyond } else { 0 };
+    super::composer::over(words.bytes(), beyond, bound)
+}
 fn words_title(page: &ReadValue) -> Option<&contract::DocumentText> {
     match page {
         ReadValue::Question(question) => Some(&question.task.title),
@@ -834,7 +897,7 @@ fn answerable(pages: &Pages, object: ObjectKey) -> Option<&Card> {
     }
     None
 }
-fn reply_label(words: &[u8]) -> Box<[u8]> {
+fn short_answer(words: &[u8]) -> Box<[u8]> {
     let mut characters = 0_u32;
     let mut end = 0;
     for (index, byte) in words.iter().enumerate() {
@@ -868,14 +931,20 @@ fn make_room(session: &mut Session) -> bool {
 }
 fn answer(pages: &mut Pages, env: &Env<Limits>, client: &Client, object: ObjectKey, words: Box<[u8]>, reply: bool) {
     let Some(card) = answerable(pages, object) else { return };
+    let report = report_bound(card);
     let bound = if reply {
-        let Some(me) = pages.me(client) else { return };
-        let Some(typed) = &card.words else { return };
-        if super::composer::over(typed.bytes(), pages.needs.reply_beyond, me.words_bytes) > 0 {
+        if pages.me(client).is_none() || reply_excess(pages, client, card) > 0 {
             return;
         }
         env.limits.client.domain.long_text
     } else {
+        if let Some(limit) = report
+            && skein_lib::len_u64(words.len()) > u64::from(limit)
+        {
+            open_reply(pages, object);
+            pages.needs.remember_refusal(object, words_limit(limit, None));
+            return;
+        }
         temper_client_protocol_wire::CUE_BYTES
     };
     let Some(page) = &card.page else { return };
@@ -887,10 +956,11 @@ fn answer(pages: &mut Pages, env: &Env<Limits>, client: &Client, object: ObjectK
         pages.needs.say(Toasted::NotSent, env.now);
         return;
     };
-    let label = if reply { Label::Reply(reply_label(words.bytes())) } else { Label::Choice(Box::from(words.bytes())) };
+    let label = if reply { Label::Reply(short_answer(words.bytes())) } else { Label::Choice(Box::from(words.bytes())) };
     let on = question_on(object, words, revision).expect("only questions and person tasks in words are held");
     let request = jig_client::Ask::Jig(Box::new(contract::Ask::Answer { project, on }));
-    if !hold(&mut pages.needs, env, Subject::Object(object), project, title, label, request) {
+    let line = Answered::new(Subject::Object(object), project, title, label, report);
+    if !hold(&mut pages.needs, env, line, request) {
         return;
     }
     pages.needs.cleared(object);
@@ -906,36 +976,21 @@ pub(super) fn backlog(
     title: Box<[u8]>,
     request: jig_client::Ask,
 ) {
-    hold(session, env, Subject::Finding(id), id.project, title, Label::Backlog, request);
+    let line = Answered::new(Subject::Finding(id), id.project, title, Label::Backlog, None);
+    hold(session, env, line, request);
 }
-fn hold(
-    session: &mut Session,
-    env: &Env<Limits>,
-    subject: Subject,
-    project: u32,
-    title: Box<[u8]>,
-    label: Label,
-    request: jig_client::Ask,
-) -> bool {
+fn hold(session: &mut Session, env: &Env<Limits>, mut line: Answered, request: jig_client::Ask) -> bool {
     if !make_room(session) {
         session.say(Toasted::NotSent, env.now);
         return false;
     }
     let deadline = env.now.saturating_add(HOLD);
-    let toast_deadline = if label == Label::Backlog { deadline } else { env.now.saturating_add(TOAST) };
-    session
-        .answered
-        .push(Answered {
-            subject,
-            project,
-            title,
-            label: label.clone(),
-            at: env.wall,
-            held: Some((request, deadline)),
-            key: None,
-        })
-        .expect("room for answer");
-    session.toast = Some((Toasted::Answered { subject, label }, toast_deadline));
+    let toast_deadline = if line.label == Label::Backlog { deadline } else { env.now.saturating_add(TOAST) };
+    let toast = Toasted::Answered { subject: line.subject, label: line.label.clone() };
+    line.at = env.wall;
+    line.held = Some((request, deadline));
+    session.answered.push(line).expect("room for answer");
+    session.toast = Some((toast, toast_deadline));
     true
 }
 fn undoable(session: &Session, subject: Subject, now: Time) -> Option<u32> {

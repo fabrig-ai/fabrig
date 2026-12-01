@@ -83,6 +83,9 @@ pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<Fault
         // 128 per delegate and 128 for the watch (jig/docs/design/domain/testing-workloads.md, 4).
         limits.core.tasks.inbox_bytes = 704;
     }
+    // The limit is shared by the watch's goals and other goals with up to
+    // three simultaneous delegate-result reservations.
+    jig_test_profile::admit_person_reports(&mut limits, 3);
     let minimum = configuration.core.defaults.rules.minimum_run_spend;
     let mut world = World::new(Setup {
         seed: streams.seed(),

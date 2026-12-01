@@ -643,6 +643,7 @@ fn prerequisite(world: &mut World, key: u8) -> u64 {
     };
     let member = &mut batch[0];
     member.executor = people::TaskExecutor::Person(people::PersonAddress::Person(OWNER));
+    member.contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
     member.flags = people::Flags::PLAIN;
     member.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     let outcome = milestones::ask(

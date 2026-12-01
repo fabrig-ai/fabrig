@@ -31,6 +31,7 @@ fn settings(person: bool) -> ([engine::Config; 2], engine::Limits) {
     bounds.people.spec_bytes = SPEC_BYTES;
     if person {
         const EXECUTORS: u32 = 3; // Agent, gathering, and person addressed by role.
+        temper_engine_domain_world::fixtures::admit_person_reports(&mut bounds, 1);
         bounds.authority.executors = EXECUTORS;
         bounds.tasks.executor_kinds = EXECUTORS;
         bounds.documents.executors = EXECUTORS;
@@ -52,6 +53,10 @@ fn settings(person: bool) -> ([engine::Config; 2], engine::Limits) {
 fn world(person: bool) -> Driver {
     let (configs, bounds) = settings(person);
     let store_limits = engine::Limits {
+        tasks: tasks::Limits {
+            result_bytes: bounds.tasks.result_bytes,
+            ..temper_engine_domain_world::store::widest().tasks
+        },
         authority: jig_domain_authority::Limits {
             executors: bounds.authority.executors,
             ..temper_engine_domain_world::store::widest().authority
@@ -265,6 +270,7 @@ fn a_person_task_names_itself_below_its_requesting_milestone() {
     let milestone = make_milestone(&mut driver, true);
     let mut person = fixture::member(&driver, PERSON_TITLE, 5);
     person.executor = people::TaskExecutor::Person(people::PersonAddress::Role(0));
+    person.contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
     person.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     person.tracked = None;
     let op = Op::Delegate { task: milestone, batch: Box::new([person]) };

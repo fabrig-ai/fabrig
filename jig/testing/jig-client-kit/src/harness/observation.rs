@@ -13,6 +13,8 @@ pub enum CardSeen {
     Waiting,
     /// A keyed decision is pending.
     Deciding,
+    /// A visible Undo offers to put this card back before sending.
+    Held,
     /// The decision's outcome is shown.
     Done,
     /// A departure is shown, with or without an explanation.

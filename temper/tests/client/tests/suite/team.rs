@@ -92,7 +92,8 @@ fn two_people_read_each_other_on_team() {
             Step::See { find: Find::text(QUESTION), within: fixtures::WITHIN },
             Step::Type { find: Find::named(Role::TextArea, b"Answer words"), words: ANSWER.into() },
             Step::Press { find: Find::exactly_named(Role::Button, b"Answer") },
-            Step::See { find: Find::exactly_named(Role::Status, b"Answered"), within: fixtures::WITHIN },
+            Step::See { find: Find::exactly_named(Role::Heading { level: 2 }, b"Answered"), within: fixtures::WITHIN },
+            Step::Gone { find: Find::exactly_named(Role::Button, b"Undo"), within: fixtures::ANSWER_WITHIN },
             Step::Go { address: Address::Team { project: PROJECT, role: None } },
         ],
     );

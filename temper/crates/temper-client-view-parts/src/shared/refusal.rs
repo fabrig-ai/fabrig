@@ -14,9 +14,8 @@ pub fn refusal(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
     let mut parts = List::with_capacity(3);
     if let Some(question) = super::question(root, w)
         && let Some(outcome) = root.pages().needs().refused(question.object)
-        && let Some(feedback) = outcome_feedback(outcome, w, true)
     {
-        parts.push(feedback.words()).expect("one question's feedback");
+        parts.push(answer_feedback(outcome, w).words()).expect("one question's feedback");
     }
     for feedback in &composer_refusals(root, w) {
         parts.push(feedback.words()).expect("one send's feedback");
@@ -78,7 +77,9 @@ pub struct Feedback {
     pub after: Option<Box<[u8]>>,
 }
 impl Feedback {
-    fn words(&self) -> Box<[u8]> {
+    /// The status and explanation together, for a notice or an inline row.
+    #[must_use]
+    pub fn words(&self) -> Box<[u8]> {
         match &self.after {
             Some(after) => crate::accounts::words::join(&[&self.head, b" ", after]),
             None => self.head.clone(),
@@ -86,8 +87,15 @@ impl Feedback {
     }
 }
 fn refused(value: &c::Refusal, words: &Words, answer: bool) -> Feedback {
+    if let c::Refusal::Limit { which: c::Limit::Words { limit } } = value {
+        return Feedback {
+            head: words.say_card(P::WordsLimit, &[Hole::Number(u64::from(*limit))]),
+            refused: true,
+            after: None,
+        };
+    }
     let hole = match value {
-        c::Refusal::Forgotten { .. } => unreachable!("a restore: restore-ctl"),
+        c::Refusal::Forgotten { oldest } => Some(Hole::Number(u64::from(*oldest))),
         c::Refusal::Judged { why, .. } => Some(Hole::Name(why.bytes().into())),
         c::Refusal::Recipe { words } => Some(Hole::Name(words.clone())),
         c::Refusal::Account { account, .. } => Some(Hole::Number(u64::from(*account))),
@@ -169,9 +177,18 @@ pub fn outcome_feedback(outcome: &Outcome, words: &Words, answer: bool) -> Optio
         Outcome::Unknown => words.say_card(P::Unknown, &[]),
         Outcome::Limit => words.say_card(P::RequestsInFlight, &[]),
         Outcome::Unconfirmed => words.say_card(P::RequestUnconfirmed, &[]),
-        Outcome::Unsent | Outcome::Lost => unreachable!("temper's requests carry no value"),
+        Outcome::Unsent => words.say_card(P::AnswerUnsent, &[]),
+        Outcome::Lost => words.say_card(P::AnswerLost, &[]),
     };
     Some(Feedback { head, refused: false, after: None })
+}
+/// A held answer that was not kept, including a reply from the wrong request family.
+#[must_use]
+pub fn answer_feedback(outcome: &Outcome, words: &Words) -> Feedback {
+    match outcome_feedback(outcome, words, true) {
+        Some(feedback) => feedback,
+        None => Feedback { head: words.say_card(P::RequestNotKept, &[]), refused: false, after: None },
+    }
 }
 /// Start and message feedback; question feedback stays beside its list (temper/docs/design/client/pages/README.md).
 #[must_use]

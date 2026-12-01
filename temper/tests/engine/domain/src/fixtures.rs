@@ -33,6 +33,14 @@ pub fn forge_limits() -> engine::Limits {
     limits
 }
 
+/// Make room for person reports in a tiny fixture without using up its other inbox room.
+pub fn admit_person_reports(limits: &mut engine::Limits, simultaneous_delegates: u32) {
+    let extra = tasks::REPORT_FLOOR.saturating_sub(limits.tasks.result_bytes);
+    limits.tasks.result_bytes += extra;
+    limits.tasks.inbox_bytes += simultaneous_delegates * extra;
+    limits.journal.result_bytes = limits.journal.result_bytes.max(limits.tasks.result_bytes);
+}
+
 #[must_use]
 pub fn adoption(forge: u16) -> forge::Adoption {
     forge::Adoption {

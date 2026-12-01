@@ -1056,45 +1056,123 @@ fn answered_lines_expire_and_schedule_the_oldest_end() {
     assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::ANSWERED)));
 }
 
+fn report_row(task: u64, bound: u32) -> (c::ObjectKey, c::Read, c::ReadValue) {
+    let mut person = person();
+    person.task.task = task;
+    person.task.title = words("Drop the flaky test?");
+    person.spec.specification.words = words("Drop the flaky test?\nChoice: Drop it\nChoice: Keep it");
+    person.contract = c::TaskContractDocument::Report { words: bound };
+    person.acts = offers(&[c::ActKind::Answer]);
+    (c::ObjectKey::PersonTask(task), c::Read::PersonTask { task }, c::ReadValue::PersonTask(Box::new(person)))
+}
+
+const REPORT_REFUSAL: &[u8] = b"Limit reached: words are at most 1 bytes";
+
+#[test]
+fn a_choice_past_the_report_bound_stays_on_the_card_and_opens_its_reply() {
+    let row = report_row(f::INBOX_TASK, 1);
+    let object = row.0;
+    let mut root = kinds(&[row]);
+    let mut browser = f::browser_page_view(&root);
+    let action = press(&mut browser, b"Drop it");
+    assert_eq!(
+        action,
+        d::Action::Pages(pages::Act::Needs(needs::Act::Choose { object, words: b"Drop it".as_slice().into() }))
+    );
+    f::root_event(&mut root, Event::Act { action });
+    for (view, terminal) in [(f::browser_page_view(&root), false), (f::page_view(&root), true)] {
+        assert!(f::find(view.tree(), Role::Status, REPORT_REFUSAL).is_some());
+        assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::TOAST)));
+        if terminal {
+            let id = f::find(view.tree(), Role::Disclosure, b"Answer in words").expect("terminal reply");
+            assert!(
+                view.tree()
+                    .nodes()
+                    .iter()
+                    .any(|node| node.id == id && node.states.as_slice().contains(&skein_ui::State::Expanded))
+            );
+        }
+    }
+}
+
+#[test]
+fn a_report_reply_draws_its_excess_and_disables_sending() {
+    const OVER: &[u8] = b"That's 1 character over what one message holds.";
+    let row = report_row(f::INBOX_TASK, 1);
+    let object = row.0;
+    let mut root = kinds(&[row]);
+    for (draft, excess) in [("é", true), ("x", false)] {
+        f::root_event(
+            &mut root,
+            Event::Act { action: d::Action::Pages(pages::Act::CardWords { object, words: draft.as_bytes().into() }) },
+        );
+        for (view, send) in
+            [(f::browser_page_view(&root), b"Send".as_slice()), (f::page_view(&root), b"Answer".as_slice())]
+        {
+            let button = f::find(view.tree(), Role::Button, send).expect("reply's send");
+            let node = view.tree().nodes().iter().find(|node| node.id == button).unwrap();
+            assert_eq!(node.states.as_slice().contains(&skein_ui::State::Disabled), excess);
+            assert_eq!(f::find(view.tree(), Role::Status, OVER).is_some(), excess);
+        }
+    }
+}
+
+#[test]
+fn a_report_contract_refusal_is_said_on_the_closed_row() {
+    let row = report_row(f::INBOX_TASK, 1);
+    let object = row.0;
+    let other = report_row(f::INBOX_TASK + 1, 4096);
+    let next = other.0;
+    let mut root = kinds(&[row, other]);
+    act(&mut root, needs::Act::Choose { object, words: b"x".as_slice().into() });
+    let env = Env { now: Time::ZERO.saturating_add(needs::HOLD), wall: f::NOW, limits: limits() };
+    let attempt = super::toast::sent_answer(&mut root, &env);
+    act(&mut root, needs::Act::Open { object: next });
+    super::toast::refuse_answer(
+        &mut root,
+        &env,
+        attempt,
+        c::Refusal::Limit { which: c::Limit::Admission { which: c::AdmissionLimit::Contract } },
+    );
+    let view = f::browser_page_view(&root);
+    let row = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::NEED_ROW));
+    assert!(f::nodes_text(row).ends_with(REPORT_REFUSAL));
+    for view in [view, f::page_view(&root)] {
+        let at = super::inbox::styled(view.tree(), look::TOAST);
+        assert_eq!(
+            f::node_text(view.tree(), at).as_ref(),
+            "Not answered: “Drop the flaky test?”. Limit reached: words are at most 1 bytes".as_bytes()
+        );
+    }
+    act(&mut root, needs::Act::Open { object });
+    for view in [f::browser_page_view(&root), f::page_view(&root)] {
+        assert!(f::find(view.tree(), Role::Status, REPORT_REFUSAL).is_some(), "opening does not clear a refusal");
+    }
+}
+
+#[test]
+fn an_answer_lost_or_never_sent_has_words() {
+    for (outcome, expected) in [
+        (jig_client::Outcome::Lost, b"It is not known whether this answer arrived.".as_slice()),
+        (jig_client::Outcome::Unsent, b"This answer was not sent.".as_slice()),
+    ] {
+        for words in [f::browser_words(), f::words()] {
+            let mut builder = skein_ui::Builder::new(&f::tree_limits());
+            crate::confirm::answer_refusal(&mut builder, &words, &outcome);
+            let tree = builder.finish();
+            assert!(f::find(&tree, Role::Status, expected).is_some());
+            assert_eq!(crate::shared::answer_feedback(&outcome, &words).words().as_ref(), expected);
+        }
+    }
+}
+
 #[test]
 fn refused_answers_reopen_with_the_engines_words_on_the_card() {
     let mut root = root();
     choose(&mut root, 1);
     let env = Env { now: Time::ZERO.saturating_add(needs::HOLD), wall: f::NOW, limits: limits() };
-    let mut out = Queue::uncapped();
-    d::fire(&mut root, &env, &mut out);
-    d::step(&mut root, &env, Event::Client { event: jig_client::Event::Stored }, &mut out);
-    let attempt = out
-        .iter()
-        .find_map(|request| {
-            if let d::Request::Unlinked {
-                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { attempt, .. } },
-            } = request
-            {
-                Some(*attempt)
-            } else {
-                None
-            }
-        })
-        .expect("answer sent");
-    d::step(
-        &mut root,
-        &env,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::Answer {
-                    attempt,
-                    envelope: skein_lib::RequestEnvelope::Final,
-                    why: None,
-                    answer: Some(jig_client::Answered::Jig(c::Answer::Refused {
-                        refusal: c::Refusal::NotOffered,
-                        at: None,
-                    })),
-                },
-            },
-        },
-        &mut out,
-    );
+    let attempt = super::toast::sent_answer(&mut root, &env);
+    super::toast::refuse_answer(&mut root, &env, attempt, c::Refusal::NotOffered);
     let view = f::browser_page_view(&root);
     assert!(has(&view, b"welcome-stall"));
     assert!(has(&view, b"not offered"));
@@ -1102,6 +1180,8 @@ fn refused_answers_reopen_with_the_engines_words_on_the_card() {
         main(&view).iter().position(|n| n.role == Role::Status || n.role == Role::Alert).expect("refusal on main");
     let choices = main(&view).iter().position(|n| n.styles.as_slice().contains(&look::ASK_CHOICES)).unwrap();
     assert!(refused < choices);
+    let terminal = f::page_view(&root);
+    assert!(f::find(terminal.tree(), Role::Status, b"This act is not offered").is_some());
 }
 
 #[test]

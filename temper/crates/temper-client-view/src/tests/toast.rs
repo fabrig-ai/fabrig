@@ -54,6 +54,44 @@ fn toast_at(tree: &skein_ui::Tree) -> Option<usize> {
 fn act(root: &mut d::Domain, act: pages::Act) {
     f::root_event(root, Event::Act { action: d::Action::Pages(act) });
 }
+pub(super) fn sent_answer(root: &mut d::Domain, env: &Env<d::Limits>) -> skein_lib::Token {
+    let mut out = Queue::uncapped();
+    d::fire(root, env, &mut out);
+    d::step(root, env, Event::Client { event: jig_client::Event::Stored }, &mut out);
+    for request in &out {
+        if let d::Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { attempt, .. } },
+        } = request
+        {
+            return *attempt;
+        }
+    }
+    panic!("a held answer was sent");
+}
+
+pub(super) fn refuse_answer(
+    root: &mut d::Domain,
+    env: &Env<d::Limits>,
+    attempt: skein_lib::Token,
+    refusal: c::Refusal,
+) {
+    d::step(
+        root,
+        env,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    why: None,
+                    answer: Some(jig_client::Answered::Jig(c::Answer::Refused { refusal, at: None })),
+                },
+            },
+        },
+        &mut Queue::uncapped(),
+    );
+}
+
 fn way_answer(kept: bool) -> d::Domain {
     use jig_client::{Down, UnlinkedRequest, Up};
     use temper_client_protocol_wire as wire;
@@ -199,6 +237,44 @@ fn toast_is_last_on_home_and_chats_in_both_shells_and_undo_is_only_held() {
     }
 }
 
+#[test]
+fn a_refused_answer_toast_shortens_its_title_past_sixty_characters() {
+    for (count, shown) in [(60, "é".repeat(60)), (61, "é".repeat(57) + "…")] {
+        let title = "é".repeat(count);
+        let mut root = super::needs::fixture_title(
+            super::needs::QUESTION,
+            false,
+            1,
+            false,
+            d::address::Filter::ALL,
+            Some(title.as_bytes()),
+        );
+        act(
+            &mut root,
+            pages::Act::Needs(needs::Act::Choose {
+                object: super::needs::object(1),
+                words: b"In the store".as_slice().into(),
+            }),
+        );
+        let env = Env { now: Time::ZERO.saturating_add(needs::HOLD), wall: f::NOW, limits: super::needs::limits() };
+        let attempt = sent_answer(&mut root, &env);
+        f::root_event(
+            &mut root,
+            Event::Went { place: d::Place::Address(Address::Chats { filter: d::ChatsFilter::All }) },
+        );
+        refuse_answer(&mut root, &env, attempt, c::Refusal::Limit { which: c::Limit::Words { limit: 4096 } });
+        let expected = skein_lib::bytes::concat(&[
+            "Not answered: “".as_bytes(),
+            shown.as_bytes(),
+            "”. Limit reached: words are at most 4096 bytes".as_bytes(),
+        ]);
+        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+            let at = toast_at(view.tree()).expect("toast on another page");
+            assert_eq!(f::node_text(view.tree(), at), expected);
+            assert_eq!(view.tree().nodes()[at].size, 2, "no act on the refusal toast");
+        }
+    }
+}
 #[test]
 fn paused() {
     let root = super::goal::with_goal_answer(

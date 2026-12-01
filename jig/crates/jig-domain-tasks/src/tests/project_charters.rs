@@ -1,5 +1,5 @@
 //! Stamping at the common creation path (jig/docs/design/domain/engine/project-charters.md, 3–4).
-use super::revisions::{Harness, task, to};
+use super::revisions::{Harness, person_report, task, to};
 use crate::{
     Active, EndedBy, Event, Executor, Funder, Line, Party, PersonAddress, Phase, Reasons, Request, SessionEnd, Stored,
 };
@@ -94,14 +94,12 @@ fn following_ends_the_session_at_rules_without_ending_the_running_attempt() {
 
 #[test]
 fn non_agents_record_but_do_not_hold_their_set() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_person_reports();
     h.domain.project_charters.raise(1);
     h.domain.set_project_charters(1, 7);
-    for (number, executor) in
-        [(1, Executor::Person(PersonAddress::Person(5))), (2, Executor::Procedure { connector: 1, code: 1 })]
-    {
-        let mut member = task(number, &[]);
-        member.executor = executor;
+    let procedure = crate::New { executor: Executor::Procedure { connector: 1, code: 1 }, ..task(2, &[]) };
+    for member in [person_report(1, &[], PersonAddress::Person(5)), procedure] {
+        let number = member.number;
         h.make([member].into());
         assert_eq!(h.domain.task(number).expect("live non-agent task").charters, 7);
         assert!(!h.domain.holds_project_charters(1, 7));

@@ -13,6 +13,7 @@ const FIRST_SEED: u64 = 13_900;
 const SEEDS: u64 = 8;
 const WAIT: Duration = Duration::from_secs(1);
 const COMMITS: u32 = 10;
+const REPORT_MAX: u32 = 2 * jig_domain_tasks::REPORT_FLOOR;
 // Split HTTP's 1024-byte chunks without spending ~64 fragments on each one.
 const WIRE_FRAGMENT: usize = 512;
 const PROJECT: u32 = fixtures::PROJECT;
@@ -79,6 +80,7 @@ impl World {
     fn start(seed: u64) -> Self {
         let mut story = Story::person_parts(seed, |limits| {
             limits.core.people.requests = COMMITS;
+            limits.core.tasks.result_bytes = REPORT_MAX;
             limits.core.views.watchers_per_party = 2 * u32::try_from(HANDLES.len()).expect("watch count");
         });
         story.fragments_up_to(WIRE_FRAGMENT);
@@ -90,9 +92,14 @@ impl World {
         world.check();
         world.judge.digest(&world.story, ME);
         let mut tasks = fixtures::person_tasks();
+        let mut reports =
+            skein_world::streams::Streams::new(seed).rng(skein_world::streams::Stream::Workload, "report bounds");
         for task in tasks.iter_mut() {
             task.executor = c::Executor::Person(c::PersonAddress::Party(fixtures::FIRST_OWNER));
-            task.contract = c::NewContract::Report { words: 32 };
+            let words =
+                u32::try_from(reports.between(u64::from(jig_domain_tasks::REPORT_FLOOR), u64::from(REPORT_MAX)))
+                    .expect("report bound draw");
+            task.contract = c::NewContract::Report { words };
             task.dependencies.truncate(0);
         }
         assert!(matches!(

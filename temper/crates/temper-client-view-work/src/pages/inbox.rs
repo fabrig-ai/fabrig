@@ -135,10 +135,27 @@ pub fn main(
             b.close();
         }
     }
+    recent_answers(b, root, words, bindings, times, inbox.filter.project);
     super::needs::decided(b, root, words, bindings, times);
     crate::confirm::main(b, root, words, bindings, rows);
     b.close();
 }
+
+fn recent_answers(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    times: &mut Times,
+    project: Option<u32>,
+) {
+    let lines = super::needs::recent(root.pages().needs(), times, project);
+    if !lines.is_empty() {
+        text(b, Role::Heading { level: 2 }, &words.say(Word::NeedsAnswered, &[]));
+        super::ask::answered_lines(b, &lines, words, bindings);
+    }
+}
+
 fn open_rows(b: &mut Builder, words: &Words, heading: Word, opened: &mut bool) {
     if !*opened {
         b.open(Role::List);
@@ -399,6 +416,9 @@ fn entry(
         b.name(&name);
         control(b, bindings, Role::Link, &name, update_act(card, task));
         b.close();
+    }
+    if !update && let Some(outcome) = root.pages().needs().refused(card.object) {
+        crate::confirm::answer_refusal(b, words, outcome);
     }
     b.close();
 }
