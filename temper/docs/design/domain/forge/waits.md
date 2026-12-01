@@ -64,12 +64,15 @@ its own, a goal branch's making and a release's cleanup.
   that waits on a live delegate (its agent, its gate's task, its
   prepare, its child change), on its agent's open question, or that is
   held, reports none of these: jig's `delegate`, `question` and `party`
-  waits are its waits then (jig's `waits.md`, 4). The one exception is
-  an answer a change's or a closer's relay holds (4, 6): the task
-  reports it while its delegate lives, and jig lists it before the
+  waits are its waits then (jig's `waits.md`, 4). Two exceptions: an
+  answer a change's or a closer's relay holds (4, 6), and a change's
+  ask for its owners' sign-off (4; `temper-dir.md`, 5.1). The task
+  reports either while its delegate lives, and jig lists it before the
   delegate's wait, so the task's line names it; held behind a dependency
   the change is kept for, its line names that `dependency` wait first,
-  the same blocker (jig's `waits.md`, 4).
+  the same blocker (jig's `waits.md`, 4). The ask's own `party` wait, at
+  the project's owners, names the same blocker as the change's
+  `sign-off` wait.
 - **When:** after each step the top takes for the task, and after each
   event that moves one of its waits without a step: it joins or leaves
   the outbox's line, an entry holding its room settles or that entry's
@@ -177,6 +180,7 @@ The first row that holds, in this order:
 |---|---|---|---|---|
 | is held | none | | | |
 | holds an answer for its producer, repair or resolution whose record names its blocker (`change/notices.md`, 2) | `step` | its step; the held answer, then its blocker: the dependency, a task, or its message room; a record each held answer, oldest first, at most four | the blocker's *since* on the record | none: behind that dependency; for message room, the step figure from the later of that *since*, the stall's origin and the engine's start, *hold*: its next step, due at once (`change/questions.md`, 1, *Held for message room*), is a wake, not a bound |
+| waits on its ask for its owners' sign-off (`temper-dir.md`, 5.1), under the queue or before it joins a turn | `sign-off` | its step; the ask, a task | the ask's opening, `owner_ask`'s | the sign-off figure, *overdue* |
 | has a live agent, its agent's question open, or its gate's task live | none | | | |
 | has its forge in an outage, at one of these rows below: the fresh reads, `room` past its holders' ends, or any other step whose bound is its own clock or the step figure | `step` (2, *Behind an outage*) | its step; the forge | the later of the outage's start and that row's *since* | none: behind an outage |
 | waits on its repositories' fresh reads after a start (`catching-up.md`, 4: `step_verified`, `change_facts`, `goal_branch::base_wait`, a read session exempt until they are in) | `step` (2, *Waiting on the fresh reads*) | its step; the forge's fresh reads | the start | the step figure, moved by its forge's outages; *hold* |
@@ -219,6 +223,10 @@ The first row that holds, in this order:
   the queue as its sign-off waits (`queues.md`), and the record, past its
   bound, is the overdue entry the views show (the draft, 9). A change
   short of a sign-off has no stall (`change/branch-path.md`, step 5).
+  Under the turn too: a member waiting on its ask reports the ask's
+  `sign-off` wait, not its step's (2026-12-01,
+  `../../draft/owner-sign-off.md`, 4.5). Its *since* is stored, the
+  ask's opening on the change's row, so a restart keeps it (10).
 - **A question asked of its requester** (2026-11-30,
   `../../draft/deferred-questions.md`, 8): while the question the
   change's relay asked is open at its requester, or at a holder it

@@ -32,10 +32,13 @@ file. What is read of the files, and the judgement made of them, is
   `.temper/`, read at its own landing branch by the same rules, kept as
   a record of its own holding its `ci.toml`, or its verified absence.
 - **The owners' sign-off** (5): a project setting, on by default; where
-  an owner can sign, a change touching `.temper/`, hooks included, also
-  waits for one owner's approval on the forge. Owners turn it off in
-  the project's settings, but a change of `ci.toml` still waits for an
-  owner wherever one can sign.
+  it is in force, a change touching `.temper/`, hooks included, also
+  waits for one owner's approval, on the forge or in Needs you, where
+  temper asks the project's owners (5.1) and admits an answer only from
+  a person who owns the project (5.2). Owners turn it off in the
+  project's settings, but a change of `ci.toml` still waits for an owner
+  on every forge. Whether it touches `.temper/` is read from the walk of
+  its trees (`tree-walk.md`).
 - **A project without temper's method** in its home runs as it does
   today: its read records that it holds none, and no change of it is
   checked (4).
@@ -339,20 +342,21 @@ file. What is read of the files, and the judgement made of them, is
   whole, on its default, so refusing on would refuse every change of
   kind 4 where no owner can sign.
 - **What it covers:** a change into the landing branch of one of the
-  project's writable repositories (`adoption.md`, 12) whose comparison
+  project's writable repositories (`adoption.md`, 12) whose walk
   (4) touches any path under `.temper/`, hooks included, whether or not
-  either tip holds method; or whose comparison isn't whole, where its
-  head or its base's tip holds `.temper/`. The probe (4) reads, beside
-  method, whether each tip holds `.temper/`; where the sign-off is in
-  force and either does, the comparison is made, kept by head and base
-  as the check's is, whatever method holds.
-- **A covered change** also waits for one approval on the forge
-  by a person holding the project's owner role, counted as requirement
-  4 counts one (`change/gates.md`, 2): role owner, one person, `clean`,
-  so temper's own update before the check keeps it. An owner's request
-  for changes at such a head repairs, as a rule's approval's does
-  (`change/gates.md`, 1); temper's writer, an unmapped account and a
-  person of another role count for nothing.
+  either tip holds method; or whose walk didn't read `.temper/` whole,
+  where its head or its base's tip holds `.temper/`. The probe (4) reads,
+  beside method, whether each tip holds `.temper/`; where the sign-off is
+  in force and either does, the walk is made, kept by its pair as the
+  check's is, whatever method holds.
+- **A covered change** also waits for one owner's sign-off (5.3): an
+  approval on the forge by a person holding the project's owner role,
+  counted as requirement 4 counts one (`change/gates.md`, 2): role owner,
+  one person, `clean`, so temper's own update before the check keeps it;
+  or an owner's approval in temper of the change's ask (5.1), at its
+  head. An owner's request for changes at such a head, on the forge or as
+  the ask's "cannot do it", repairs (5.3); temper's writer, an unmapped
+  account, a service and a person of another role count for nothing.
   - **Under the queue,** it is waited for where a covering rule's
     approval is, the change waiting out of its queue while short
     (`queues.md`).
@@ -370,15 +374,114 @@ file. What is read of the files, and the judgement made of them, is
   `temper_dir_sign_off` says, so that no landing by an agent alone
   removes or loosens a gate or a tier. A change covered by the method or
   by `.temper/` alone, and not by `ci.toml`, waits for one only where
-  the setting is on.
-- **Where no owner can sign:** a repository on the playground's forge,
-  or on a forge where none of the project's owners has an account, can
-  take no approval, so the judgement refuses its `ci.toml` itself
-  (`../../protocol/ci-file.md`, 5, point 5): a change adding or editing
-  it repairs on that fault, and the repository's gates and tiers stay
-  kind 5's, its revision refused at any read of a tree holding it. A
-  change there that removes or renames it away waits for no approval,
-  since no tree holding it was taken.
+  the setting is in force. It waits on every forge, the playground's
+  included: an owner with no account there signs in temper (5.1), so the
+  judgement refuses no `ci.toml` for want of one.
+- **Where no person owns the project,** no one can sign: a covered
+  change holds, and asks no one (5.2).
+
+### 5.1 The ask
+
+- **When:** at a step of a covered change that waits for an owner's
+  sign-off, under the queue or before it joins a turn, where none counts
+  at its head (5.3): the step opens the change's ask, unless one is open
+  for that head.
+- **What:** one person task, a delegate of the change's task, addressed
+  to role 0 of the change's project, with jig's approval contract
+  (`jig/docs/design/domain/people/README.md`, section 7): the state it
+  asks about is the project, the repository, the change and its head,
+  bytes the core compares and never reads, and its part the change's
+  procedure. Its words:
+
+  ```
+  Approve this change's landing as an owner?
+
+  "TITLE" touches WHAT. Its head is HEAD, pull request #N.
+  ```
+
+  TITLE the change's title, HEAD its head at 12 hexadecimal digits, N its
+  pull request's number, and WHAT the first that holds:
+  `.temper/ci.toml, which decides the project's gates and tiers`;
+  ``temper's method in .temper/: PATHS``; ``.temper/: PATHS``; or, where
+  the walk didn't read `.temper/` whole, `more than temper could read
+  through, so it may touch .temper/`. PATHS are the walk's first three
+  changed paths there, in byte order, with ``and N more`` past them.
+- **One at a time:** the change's row keeps its ask, `owner_ask`: the
+  task's number and revision, the head it asks about and its opening,
+  saved in the decision that learns the task's number. A step finds its
+  open ask before it opens one: the link, else a live delegate of the
+  change's task that is a person task with an approval contract whose
+  state names this change, which it links; so a restart or a retried
+  decision opens no second.
+- **Withdrawn** in the decision that supersedes it, which clears the
+  link and cancels the task, its reason saying which: a new head, from
+  an update, a repair or a resolution; the change landing, ending, or
+  leaving its landing for good; an approval on the forge counting first;
+  or no person owning the project (5.2). A change that only leaves a
+  turn and stays eligible, or is held for anything else, keeps its ask.
+- **Out of the line:** a change waiting on its ask holds no queue place
+  and no turn slot, as a change short of a sign-off waits out of its
+  queue (`queues.md`).
+- **Its answer is news** for the change, which steps on it (5.3). The
+  end of an ask the change cancelled is none.
+- **Shown:** Needs you shows the ask as any person task with an
+  approval contract, with the approve and "cannot do it" answers clients
+  offer for one; no page changes. The change reports a `sign-off` wait
+  naming it (`waits.md`, 2 and 4).
+
+### 5.2 Who may answer
+
+- **At the take and the answer:** the root admits a take or an answer
+  of an ask only from a person, not a service, holding role 0 in the
+  change's project at that moment. Anyone else is refused as jig refuses
+  a party the task isn't addressed to, before the task is held or
+  answered: a party that took it and has since lost the role, a service
+  holding role 0, and whoever a pass-up reached without it.
+- **Through pass-up:** a stalled ask is offered on as jig offers any
+  person task (`jig/docs/design/domain/people/README.md`, section 7), and
+  the same check holds for whoever it reaches.
+- **No person owns the project:** at a step that would open an ask, or
+  that finds one open, where no person holds role 0 in the project, the
+  change holds, with no ask open, its words ``no person owns project
+  NAME, so no one can sign this change's landing, which touches WHAT;
+  make a person its owner, then release``, NAME the project's and WHAT
+  as the ask's. A release steps it again.
+- **At admission:** the merge's judgement reads the change's sign-off in
+  temper again, and counts it only while its person is a person holding
+  role 0, under the queue and under the turn. One that no longer counts
+  leaves the change short, and its next step asks again.
+- **The guard stays the owners':** no agent, procedure, service or
+  temper's writer on the forge can sign, so no landing by an agent alone
+  loosens a gate.
+
+### 5.3 What counts
+
+- **Either:** an approval on the forge (5), at the head or one its clean
+  updates led through; or an owner's approval of the ask's state, at
+  exactly that head. A new head asks again.
+- **Once:** jig admits an answer once, naming the task's revision, while
+  the ask is live; one for an ask withdrawn is refused as ended, before
+  it can sign or repair.
+- **The approval is recorded** with the change: its person, the head it
+  approved and the answer's time, a `SignOff` on the change's row,
+  `owner_signed`, saved with it and cleared by a new head. It counts for
+  this guard alone, never for a rule's approval, and the decision that
+  admits the merge keeps it among the change's sign-offs as the forge's
+  counted ones are kept (`change/gates.md`, 2, *Sign-offs kept at
+  landing*), shown where they are.
+- **"Cannot do it"** is a request for changes: the change repairs, as an
+  owner's request for changes on the forge repairs, its reason a
+  `Repair` of its own, `owner`, at that head, the owner's words kept on
+  the change's row beside it, `owner_words`, at most 4,096 bytes, cut at
+  a character's end, as the check's fault keeps its words; its brief
+  says an owner asked for changes to this landing in temper, at that
+  head, and gives the words.
+- **A request for changes wins:** at the same head, an owner's request
+  for changes, on the forge or in temper, stands over an approval from
+  either.
+- **Under the turn:** a member's sign-off at its head, from either
+  source, covers what that head brings to `.temper/`; a resolution that
+  edits `.temper/` is a new head of its member, which asks again.
 
 ## 6. Upgrades
 
@@ -421,8 +524,26 @@ file. What is read of the files, and the judgement made of them, is
   1.4). fabrig's repositories hold no `ci.toml` until a landing adds
   one, so each reads as a verified absence, and none of their changes is
   covered by it.
-- **Who can sign** (`../../protocol/temper-dir.md`, 8.2) is memory alone
-  and crosses no wire.
+- **Where the sign-off is in force** (5) is memory alone and crosses no
+  wire.
+- **The ask and the sign-off in temper** (5.1, 5.3): the change's row
+  gains `owner_ask`, `owner_signed` and `owner_words`, each added with
+  its default, none, and its `Repair` a reason, `owner`, appended to the
+  union, as
+  for the check's fault above; the store's family keeps its version and
+  the plan its fingerprints derive converts a row. A store an earlier
+  build wrote holds none: a change already waiting for an approval on
+  the forge is asked at its next step, and an approval already given on
+  the forge still counts. An older build refuses to open a store holding
+  an `owner` repair, as for the check's; going back across this build
+  takes the user's word, as any breaking redeploy does.
+- **The ask crosses no new wire:** it is an ordinary person task with an
+  approval contract, which earlier clients show and answer; no worker
+  message changes.
+- **`ci.toml` no longer refused for want of a signer:** a revision a
+  build before this one refused for it (`../../protocol/ci-file.md`, 5)
+  is taken at the next read of a tree holding it, so the repository's
+  gates and tiers become the file's.
 - **`areas.toml`** (`../../protocol/areas-file.md`) is a method file: a
   home's revision keeps its bytes among `files`, and a home holding it
   alone holds method, both by rows of today's layout. fabrig's home holds
@@ -442,7 +563,7 @@ it says; a story crossing the root in temper's world.
 - **The queue:** a covered change, not up to date under a rule asking
   neither, is updated and then judged; a fault repairs with its words;
   a base that moves after a pass is judged again; a change touching
-  nothing of `.temper/` reads nothing past its comparison; a read that
+  nothing of `.temper/` reads nothing past its walk's root pages; a read that
   fails waits; a fault the base's tip has too holds the change, no
   repair asked or counted, and a release judges it again.
 - **The turn:** a covered member's candidate judged; one suspect unit
@@ -457,6 +578,19 @@ it says; a story crossing the root in temper's world.
   one a clean update carried, for a method change and for a hooks-only
   change in a project without method alike; an owner's request for
   changes repairs; on is accepted on a playground's forge.
+- **The ask:** a covered change short of a sign-off opens one ask,
+  addressed to role 0, its words naming what it touches, and reports a
+  `sign-off` wait naming it; a restart or a retried step opens no
+  second; a new head withdraws it and asks again; an approval on the
+  forge counting first withdraws it; landing, ending or leaving the
+  landing withdraws it, and a change that only leaves a turn keeps it.
+  An owner's approval in Needs you lands the change, kept among its
+  sign-offs; "cannot do it" repairs with the owner's words; a request
+  for changes on the forge at that head wins over an approval in temper.
+  A take or answer by a maintainer, by a service holding role 0, or by
+  an owner who lost the role is refused; an owner who lost the role
+  after answering leaves the change short at admission. A project with
+  no person in role 0 holds the change, with no ask.
 - **Fuzzy, the blame:** turns of up to `forge.landing_members` members, each
   changing `.temper/` or not, over a base that faults or not: a repair
   goes only to a unit whose prefix faults above one that doesn't, and
@@ -474,8 +608,9 @@ it says; a story crossing the root in temper's world.
   it away is covered in a repository holding no method; one touching
   neither it nor method is not; a covered change waits for an owner's
   approval with `temper_dir_sign_off` off, under the queue and the
-  turn; a removal on the playground's forge waits for none; an edit
-  there repairs on the fault.
+  turn; on the playground's forge, and where no owner has an account,
+  an addition, an edit and a removal each wait for an owner as anywhere,
+  and the judgement refuses none of them for want of a signer.
 - **Fuzzy:** triggers and answers in any order, with failures, delays
   and restarts: the record is the judgement of the latest observation
   taken, `number` never goes back, and a dropped answer changes nothing,

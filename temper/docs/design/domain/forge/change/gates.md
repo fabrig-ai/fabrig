@@ -282,21 +282,26 @@ merge, kind 4, on a pattern of landing branches (jig's
   `../../../client/pages/team.md`, 1; `../attention.md`, 3).
   - *Who:* each distinct person `approval_count` counts for an approval
     of an enforcing rule covering the merge, at the head and with the
-    `Touched` the admitting judgement read (requirement 5, above), across
-    every such approval, each person once: a person counted under two
-    approvals is one sign-off. With no enforcing rule asking an approval
-    covering the merge, none is kept. What counts for nothing there (a
+    `Touched` the admitting judgement read (requirement 5, above), or for
+    the owners' sign-off over `.temper/` (`../temper-dir.md`, 5), the
+    change's sign-off in temper among them (`../temper-dir.md`, 5.3),
+    across every such approval, each person once: a person counted under
+    two approvals is one sign-off. With no enforcing rule asking an
+    approval covering the merge and no owner's sign-off asked, none is
+    kept. What counts for nothing there (a
     comment, an unmapped account, temper's writer, a person of another
     role, a request for changes, a review at a head the approval doesn't
     count at) counts for nothing here.
-  - *Each a `SignOff`* (in `temper-engine-domain-forge`'s
+  - *Each a `SignOff`* (in `temper-engine-domain-forge-vocabulary`'s
     `boundary.rs`): `person`, the party; `head`, the head their counted
     review names, the merge's head or, where the approval counts
     `clean`, a head its clean updates led through; and `at`, a `Wall`,
     the review's time as the forge gives it (skein's `Review.at`, its
     submission), which `landing_reviewers` carries on each
     `judge::Reviewer` it gives, as `at`, from the latest review it keeps
-    of each account. At most `SIGN_OFFS`, 8, are kept, the earliest `at`
+    of each account. A sign-off in temper is already one: its person,
+    the head its answer approved and the answer's time. At most
+    `SIGN_OFFS`, 8, are kept, the earliest `at`
     first, a tie the lower person first; those past it are left out.
   - *Kept from the admission:* the decision that admits a change's merge,
     under the queue or a member's under the turn (`../../landing-turn.md`, 1),
@@ -425,7 +430,10 @@ merge, kind 4, on a pattern of landing branches (jig's
   project turns it on, are no rule's requirements: a change into a
   landing branch touching temper's method waits for both whatever the
   rules ask, and is made up to date for the check under the queue
-  whatever `requires` says (`../temper-dir.md`, 4 and 5).
+  whatever `requires` says (`../temper-dir.md`, 4 and 5). The sign-off
+  counts an owner's approval in temper, at that head, beside the forge's
+  approvals (`../temper-dir.md`, 5.3), for its own guard alone: a
+  rule's approval of the owner role counts the forge's alone.
 
 ## 3. The landing rules as settings
 

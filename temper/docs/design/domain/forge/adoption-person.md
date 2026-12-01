@@ -199,7 +199,10 @@ themselves with a code only that browser showed.
   section 12). Default: `LinkAccount` on GitHub refused, not offered,
   in words saying so for that forge yet; a box's GitHub link as section
   1 has it, and adoption's seeds. draft-8 chose it, 2026-11-30, leaving
-  GitHub's link for later.
+  GitHub's link for later. An owner with no linked account still signs
+  a change of `.temper/` in temper, on GitHub as anywhere
+  (`temper-dir.md`, 5.1), so the link is needed for an approval on the
+  forge alone: a rule's approval, which counts the forge's.
 - **Linking from a page** (`adoption-person.md`, 4): the return's page
   hands its code to `temper ctl`. A page of temper's at the redirect
   address could send it itself, signed in by its own exchanges, as the

@@ -239,9 +239,10 @@ this judgement's, at its line. Missing, it is silent.
   repository is the project's home, with the home's name; and the
   deployment's charters, as the root last gave them to the forge (8.1).
   Where the tree holds `ci.toml`, also the forge's workflow directory's
-  listing at the commit, whether each branch its tiers name exists, the
-  deployment's bounds on gates and tiers, and whether an owner of the
-  project can sign on the repository's forge (8.2).
+  listing at the commit, whether each branch its tiers name exists, and
+  the deployment's bounds on gates and tiers. Whether an owner has an
+  account on the repository's forge is not given: an owner signs in
+  temper wherever none has one (8.2).
 - **What it gives:** whether the tree holds temper's method (2), whether
   it holds `ci.toml` (2), and its faults, in order, at most 16, the
   count of those past 16 beside them. No fault is a good tree.
@@ -329,18 +330,16 @@ this judgement's, at its line. Missing, it is silent.
 
 ### 8.2 Who can sign
 
-- **What it is:** for each project, the forges of its writable
-  repositories where no owner of the project can sign a change, each
-  with why: the playground's forge, which has no accounts, or a forge
-  where no person holding the project's owner role has an account the
-  forge knows (`../domain/forge/temper-dir.md`, 5).
-- **Given by the root,** which holds the people, their roles and their
-  forge accounts, as it gives the deployment's charters (8.1): at its
-  start, before the forge's first read, and in each decision that makes
-  a settings revision, takes an adoption, or binds or unbinds a person's
-  forge account. The forge keeps the last in memory, never in the store.
-- **Read only for `ci.toml`:** a tree that doesn't hold it judges the
-  same whatever this says.
+- **Not the judgement's:** an owner signs a change of `.temper/` in
+  temper, on any forge (`../domain/forge/temper-dir.md`, 5.1), so no
+  tree is judged by whether an owner has an account on its forge, and
+  the root gives the forge no list of forges where none can sign.
+- **Who may sign** is a person holding the project's owner role, on the
+  forge where the root knows their account
+  (`../domain/forge/adoption-person.md`, 3) or in temper at any time
+  (`../domain/forge/temper-dir.md`, 5.2). Where `temper_dir_sign_off` is
+  in force is the forge's, judged at the start that takes kind 4
+  (`../domain/forge/temper-dir.md`, 5).
 
 ## 9. Testing
 
@@ -360,9 +359,9 @@ Focused, with fuzzy where it says, in the judgement's crate.
   revision faults already or the change moves no charter's room.
 - **The fixtures** of 7 read with no fault.
 - **`ci.toml`:** each check of `ci-file.md`, 5, with its words, in the
-  forge's crate where it needs the bounds, the reads or who can sign; a
-  tree holding `ci.toml` alone holds no method; who can sign read only
-  where the tree holds it.
+  forge's crate where it needs the bounds or the reads; a tree holding
+  `ci.toml` alone holds no method; a tree holding it judged the same on
+  the playground's forge and on one where no owner has an account.
 - **`areas.toml`:** each check of `areas-file.md`, 4, with its words; a
   tree holding it alone holds method; it is a fault outside the home.
 - **Order and bound:** a tree with more than 16 faults names the first
