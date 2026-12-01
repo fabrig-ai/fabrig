@@ -1,6 +1,6 @@
 # one-door: status
 
-2026-11-30. Where the design lags or departs from [one-door.md](one-door.md).
+2026-12-01. Where the design lags or departs from [one-door.md](one-door.md).
 
 - **Design lags:**
   - 2, 3.1: [../domain/agent/agents.md](../domain/agent/agents.md), its opening table: the chats today's pages start hold no copy, run charter 1, `delegating-chat`, whose tools are "most", `goal` and `change` among them, and their person closing them is their only end; section 3: a design session's draft is a document in the store; section 4: the drafter is a charter of its own, 12 ([../protocol/configuration/stock.md](../protocol/configuration/stock.md), 3). The chat itself is [../domain/copies/README.md](../domain/copies/README.md). Pair's own lags are [archive/pair.status.md](archive/pair.status.md)'s.
