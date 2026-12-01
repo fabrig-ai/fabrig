@@ -162,7 +162,14 @@ the forges were checked for.
   worker tells it: as each documents push ends, at a delivery or as a
   run ends, and before the run asks any other push, it asks the engine
   with the push's outcome, and waits for that ask's answer, given once
-  the decision settling it is committed. `landed` at the commit
+  the decision settling it is committed. Each such ask names its save's
+  phase, a delivery's or the run's end, and a delivery whose documents
+  needed no push tells it too, `unchanged`, so a later save that doesn't
+  fail is heard wherever it happens (`../copies/holdings.md`, 4); a
+  run's-end push told before the run's ending report keeps the work's
+  prior outcome until that report, where the save's news and its holding
+  start in one decision. Both are members added with defaults to the
+  worker's wire, an older worker's ask read as before. `landed` at the commit
   confirms the push's entry; `moved`, refused by its lease, refuses it;
   any other failure may still have reached the forge, so a fresh read of
   the ref's tip (skein's `forge/vocabulary.md`, 1.2, `Ref`) settles it,
