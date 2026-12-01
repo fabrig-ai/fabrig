@@ -96,7 +96,22 @@
       | `more` | no phrase of its own where the run has another `see`; else "read on", N× | "Read on" | "reading on" |
 
       So `see changes` then `see change 1`, `2` and `3` read "Listed
-      changes, read 3 changes";
+      changes, read 3 changes".
+      Each counted phrase has a present form, the TUI's while its run
+      runs, the call under way counted (`../../tui/pages/chat.md`, 1, *a run of calls*):
+      "reading N docs"; "checking settings N×", once "checking
+      settings"; "proposing a change N×", once "proposing a change",
+      every `propose_settings` call one phrase, failed or not, since a
+      failure is told once the run ends; "reading N files", "listing N
+      folders", "writing N files", "editing N files", "removing N
+      files"; "searching the files N×", once "searching the files";
+      "running N commands"; `see`'s, its counted phrase with "read" as
+      "reading", "listed" as "listing" and "checked" as "checking"
+      ("listing changes", "reading 3 tasks", "checking the inbox 2×",
+      "reading on"); any other tool's, its name counted as when ended.
+      A run of one call alone is that call's present form, the table's
+      *Under way* and the tools' below: "Listing goals…" with one
+      call, "Listing goals, reading 3 tasks…" with four;
     - *its description,* faint: the time the run took, then nothing else.
       "29 s", under a minute in whole seconds, then "4 min": from the
       line before the run's first turn to the run's last turn. A committed
@@ -119,7 +134,10 @@
       can't be read, its name. The stylesheet adds the "…", and the
       terminal, which has none, writes it. With no call under way, no
       description. A call under way with none ended is the line alone, its
-      name the present form capitalised;
+      name the present form capitalised. The TUI reads it otherwise:
+      every call counted, the one under way included, in the present
+      forms, and the call under way on a line of its own
+      (`../../tui/pages/chat.md`, 1, *a run of calls*);
     - *opened,* `temper-work-calls`, a row a call in order, the call under
       way last: a paragraph named "TOOL ARGUMENT: OUTCOME", the tool in
       code, the argument in a few words (`read_docs`: "index", "change,
@@ -129,7 +147,9 @@
       bound as far as its first member closes; nothing where the input
       can't be read), and, in
       `temper-work-out`, its outcome's first line, a failed call's
-      "failed: LINE" in the signal's colour. Never a result's body. A row
+      "failed: LINE" in the signal's colour. Never a result's body: the
+      TUI alone shows each result whole, on Ctrl-t (`../../tui/pages/chat.md`, 1, *Every call
+      shown*). A row
       is cut at 160 bytes, and a name at 256 at a phrase's end, with "…".
     A browser shows it folded until the person opens it. The terminal
     prints the name, then its description after a colon, and its rows

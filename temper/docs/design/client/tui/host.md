@@ -136,7 +136,9 @@ The TUI's host and seam are split from [the TUI](README.md).
   the key skein's `alias` says it stands for (skein's `ui/screen.md`,
   6.2, *Emacs's keys*), and skein's key reader is not asked for one
   that makes an event there: Ctrl-o, the pane's
-  (`temper_client_tui::pane_key`, `pages/design-session.md`, 1); on the
+  (`temper_client_tui::pane_key`, `pages/design-session.md`, 1); Ctrl-t,
+  every call's, on a chat or a talk (`temper_client_tui::calls_key`,
+  `pages/chat.md`, 1, *Every call shown*); on the
   launchpad, Up from the box into its list and the list's keys while it
   holds the focus (`pages/launchpad.md`, 7, *The list*); and Left with
   the host's caret at 0 in the box, where the view says it goes back
@@ -229,6 +231,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   | `Open { address }` | a page opened through the opener, the whole address the view made: Enter or Right on the goal's row of the launchpad's list, a sign-off's "Review on FORGE ↗", "Open it on the web" (`pages/launchpad.md`, 4 and 6) |
   | `Walk { object, step }` | a choice on the walk's prompt for the need `object` (`pages/launchpad.md`, 6): `Choose { words }`, `needs::Act::Choose`; `Open { address }`, the page opened as by `Open`; `Next`; each then marks the need shown |
   | `EndWalk` | Esc on the walk's prompt: the walk ends |
+  | `Calls` | Ctrl-t on a chat or a talk: every call shown, or hidden again, the TUI's state for its run (`Tui::calls_shown`, `pages/chat.md`, 1, *Every call shown*) |
 
   `Send` on the launchpad also takes `/draft WORDS`, `/change WORDS`,
   `/ask WORDS` and `/talk WORDS` before the root's commands
@@ -249,7 +252,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   that at a name a page opens on the deployment the TUI reads, `https://dev.fabrig.ai/chats/T2` (`../../draft/tui-remote.md`, 3).
 
   A key that makes `Act`, `Command`, `Aside`, `Accept`, `Dismiss`, `Leave`, `Picked`,
-  `WalkFrom`, `Own`, `Back`, `Open`, `Walk`, `EndWalk` or `Theme` marks the frame it acts on
+  `WalkFrom`, `Own`, `Back`, `Open`, `Walk`, `EndWalk`, `Theme` or `Calls` marks the frame it acts on
   in a recording, and typing marks none
   (`journeys.md`, 3.3). Words typed on the launchpad but those beginning
   with "/", and leaving it, clear the row picked.
