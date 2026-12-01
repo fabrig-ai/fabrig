@@ -156,6 +156,24 @@ fn a_failed_keep_makes_nothing_and_keeps_the_old_key() {
     assert!(world.domain.account(account).is_some());
 }
 #[test]
+fn a_full_key_table_is_kept_as_the_holders_last_end() {
+    use jig_accounts_world::OWNER;
+    use jig_domain_accounts::{End, Ended, FullTable, TableFull};
+    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component (protocol/llm.md, 5.1).
+    let mut world = fresh();
+    let source = add(&mut world, None);
+    let why = KeyFailure::Full(TableFull { table: FullTable::KeySources, figure: DRIVER_ACCOUNTS });
+    assert_eq!(
+        world.step(Event::Component(FromComponent::KeepFailed { account: source, why })),
+        vec![refused(Refusal::NotKept { why })]
+    );
+    assert_eq!(
+        world.domain.last_end(OWNER),
+        Some(Ended { request: REQUEST, source, by: OWNER, end: End::Refused { refusal: Refusal::NotKept { why } } })
+    );
+}
+
+#[test]
 fn keys_being_kept_are_bounded_with_the_sign_ins() {
     let mut world = fresh();
     let source = add(&mut world, None);

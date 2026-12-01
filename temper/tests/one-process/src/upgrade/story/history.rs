@@ -1,7 +1,7 @@
 //! Byte-for-byte history, with registry, job and startup differences named.
 //! Live task puts use the current layout (`jig/docs/design/protocol/store/layouts.md`, 4).
 use super::{Maps, Wall};
-use crate::referee::durable::RecoveredRows;
+use crate::referee::durable::MapReader;
 use jig_domain_authority::Executor;
 use jig_domain_core::{Key, WaitKind};
 use jig_domain_tasks as tasks;
@@ -15,9 +15,9 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     let registry = crate::upgrade::registry_upgrade(before, after);
     let mut registry_seen = std::collections::BTreeSet::new();
     let keys: std::collections::BTreeSet<_> = before.store.keys().chain(after.store.keys()).collect();
-    let source = RecoveredRows::new(&before.store);
-    let target = RecoveredRows::new(&after.store);
-    let mut release = chat_release(before, after, &source, &target, upgrade_started);
+    let mut source = MapReader::new(&before.store);
+    let mut target = MapReader::new(&after.store);
+    let mut release = chat_release(before, after, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {
         let old = before.store.get(key);
@@ -35,8 +35,9 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
         }
         let named = keys::decode(key);
         if let Some(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Deployment)) = named {
-            let mut expected = Maps::read_deployment(&source).unwrap_or_else(|problem| panic!("old header: {problem}"));
-            let found = Maps::read_deployment(&target).unwrap_or_else(|problem| panic!("new header: {problem}"));
+            let mut expected =
+                Maps::read_deployment(&mut source).unwrap_or_else(|problem| panic!("old header: {problem}"));
+            let found = Maps::read_deployment(&mut target).unwrap_or_else(|problem| panic!("new header: {problem}"));
             assert!(found.commits > expected.commits, "upgrade commits carry on");
             expected.commits = found.commits;
             allowed.push("registry, job, restore and wires commit position");
@@ -60,7 +61,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             }
             assert_eq!(found, expected, "all other header fields, including any previously kept floors, preserved");
         } else if let Some(Key::Tasks(tasks::Key::Live(task))) = named
-            && live_layout(before, after, &source, &registry, key, task)
+            && live_layout(before, after, &mut source, &registry, key, task)
         {
             allowed.push("startup wrote the unchanged hot part of a task with widened delegation at its new layout");
         } else {
@@ -98,7 +99,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
                 assert!(old.is_some() && new.is_none(), "the start's wires clear the previous worker opening");
                 allowed.push("wires cleared the previous worker opening");
             } else if let Some(Key::Tasks(tasks::Key::LiveCold(task))) = named
-                && delegation.brought_row(&source, task, old.map(Vec::as_slice), new.map(Vec::as_slice))
+                && delegation.brought_row(&mut source, task, old.map(Vec::as_slice), new.map(Vec::as_slice))
             {
                 allowed.push("startup appended release-brought executors to a live task's cold authority");
             } else {
@@ -116,7 +117,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
 fn live_layout(
     before: &Maps,
     after: &Maps,
-    source: &RecoveredRows<'_>,
+    source: &mut MapReader<'_>,
     registry: &std::collections::BTreeSet<Vec<u8>>,
     key: &[u8],
     task: u64,
@@ -162,8 +163,8 @@ fn live_layout(
 fn chat_release(
     before: &Maps,
     after: &Maps,
-    source: &RecoveredRows<'_>,
-    target: &RecoveredRows<'_>,
+    source: &mut MapReader<'_>,
+    target: &mut MapReader<'_>,
     upgrade_started: Wall,
 ) -> std::collections::BTreeSet<Vec<u8>> {
     use jig_domain_core::{CoreKey, Key, settings};
@@ -252,7 +253,7 @@ fn chat_release(
 
 fn source_models(
     before: &Maps,
-    source: &RecoveredRows<'_>,
+    source: &mut MapReader<'_>,
     limits: &jig_protocol_store::settings_v3::Limits,
     names: &[jig_domain_core::settings::ModelName],
 ) -> Vec<jig_domain_core::settings::CatalogueModel> {
@@ -316,7 +317,7 @@ impl RestartDelegation {
         Self { brought, limits }
     }
 
-    fn brought_row(&self, source: &RecoveredRows<'_>, task: u64, old: Option<&[u8]>, new: Option<&[u8]>) -> bool {
+    fn brought_row(&self, source: &mut MapReader<'_>, task: u64, old: Option<&[u8]>, new: Option<&[u8]>) -> bool {
         let (Some(old), Some(new)) = (old, new) else { return false };
         if !self.brought_cold_row(old, new) {
             return false;

@@ -446,12 +446,13 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     assert_eq!(l.shown_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     assert_eq!(l.failing_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     let empty_goals = records::encode(&d::Stored::Tier(fixtures::tier_row()));
-    assert_eq!(empty_goals.len(), 120_239);
+    assert_eq!(empty_goals.len(), 120_240);
     assert!(skein_lib::len_u64(empty_goals.len()) < crate::v25::TierRow::encoded_bound(l).unwrap());
     let mut full = fixtures::tier_row();
     full.record.last_run = Some(u64::MAX);
     full.record.run.as_mut().unwrap().checks = Some(fixtures::CHECKS);
     full.flight.as_mut().unwrap().clock = Some(waiting_clock());
+    full.held = Some(d::TierHeld::Stalled(Box::new([b's'; 512])));
     full.hold = Some(d::TierHold {
         party: u64::MAX,
         at: skein_lib::Wall::from_nanos(u64::MAX),
@@ -488,8 +489,9 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     full.waiting = waiting.into_boxed();
     full.unkept = u32::MAX;
     let row = records::encode(&d::Stored::Tier(full));
-    assert_eq!(skein_lib::len_u64(row.len()), crate::v25::TierRow::encoded_bound(l).unwrap() + 3);
-    assert_eq!(row.len(), 3_995_591);
+    // A stalled row cannot also carry the old runner fault's payload byte.
+    assert_eq!(skein_lib::len_u64(row.len()), crate::v25::TierRow::encoded_bound(l).unwrap() + 2);
+    assert_eq!(row.len(), 3_996_107);
 }
 
 #[test]
@@ -539,6 +541,50 @@ fn a_runner_wait_hold_and_its_execution_clock_round_trip() {
     assert_eq!(decoded.flight.as_ref().unwrap().clock, row.flight.as_ref().unwrap().clock);
     assert_eq!(decoded, row);
     round_trip(d::Stored::Tier(row), 28);
+}
+
+#[test]
+fn a_tier_stall_round_trips_with_its_pending_flight() {
+    let mut row = fixtures::tier_row();
+    row.held = Some(d::TierHeld::Stalled(
+        b"no progress at dispatching for 30 minutes: waiting for entry 9 of task 7".as_slice().into(),
+    ));
+    round_trip(d::Stored::Tier(row), 28);
+}
+
+#[test]
+fn a_tier_row_written_before_stalls_keeps_its_runner_hold() {
+    use skein_codec::{
+        layout::{Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    let text = temper_protocol_store_codec::SCHEMA;
+    let (before, after) = text.split_once(" stalled: option bytes 512").expect("tier stall field");
+    let (_, after) = after.split_once(" }").expect("end of tier row");
+    let earlier = skein_lib::bytes::concat(&[before.as_bytes(), b" }", after.as_bytes()]);
+    let old = schema::parse(&earlier).unwrap();
+    let new = schema::parse(text.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"tier")).unwrap();
+    let new_root = new.root(b"Row", Some(b"tier")).unwrap();
+    let plan = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("stalled defaults to none");
+
+    let mut row = fixtures::tier_row();
+    row.held = Some(d::TierHeld::RunnerWait);
+    let row = d::Stored::Tier(row);
+    let bytes = records::encode(&row);
+    // The earlier layout has no trailing stalled option tag.
+    let old_bytes = bytes.strip_suffix(&[0]).expect("no stalled reason");
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let mut current = Buffer::with_capacity(u32::try_from(bytes.len() + 4 + 512).unwrap());
+    plan.convert(old_bytes, &mut current, &mut work).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let decoded = records::decode(current.as_slice(), &bounds).unwrap();
+    let d::Stored::Tier(tier) = &decoded else { panic!("tier row") };
+    assert_eq!(tier.held, Some(d::TierHeld::RunnerWait), "the new default must not replace the old hold");
+    assert!(decoded == row, "the earlier tier keeps the rest of its record too");
 }
 
 #[test]

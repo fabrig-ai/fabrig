@@ -1,6 +1,6 @@
 //! The root's ranges, expressed in jig's store vocabulary.
 //! Window pages carry whole or cut turns (temper/docs/design/domain/root.md, 7).
-use super::route::Flight;
+use super::route::{Flight, LoadWhy};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_protocol_store as store;
@@ -65,12 +65,12 @@ pub(super) fn cursor(range: &Range, key: &Key) -> Option<store::Cursor> {
     Some(store::Cursor { interval, after })
 }
 
-pub(super) fn request(owner: skein_lib::Token, flight: &Flight) -> Option<store::Request> {
+pub(super) fn request(owner: skein_lib::Token, flight: &Flight) -> Result<store::Request, LoadWhy> {
     let after = if let Some(cursor) = &flight.cursor {
         Some(cursor.clone())
     } else {
         match &flight.after {
-            Some(key) => Some(cursor(&flight.range, key)?),
+            Some(key) => Some(cursor(&flight.range, key).ok_or(LoadWhy::Cursor)?),
             None => None,
         }
     };
@@ -78,9 +78,9 @@ pub(super) fn request(owner: skein_lib::Token, flight: &Flight) -> Option<store:
     let bytes = u64::from(flight.bytes);
     let range = match &flight.range {
         Range::History(range) => {
-            return Some(store::Request::Load {
+            return Ok(store::Request::Load {
                 owner,
-                range: store::Load::Application(history_intervals(range)?),
+                range: store::Load::Application(history_intervals(range).ok_or(LoadWhy::Range)?),
                 after,
                 rows,
                 bytes,
@@ -99,13 +99,13 @@ pub(super) fn request(owner: skein_lib::Token, flight: &Flight) -> Option<store:
             | CoreRange::RunProofs => store::Restore::Jig(Box::from(range.restore_ranges())),
             CoreRange::RequesterWord { task, position } => {
                 let key = core::Key::Tasks(jig_domain_tasks::Key::Activity { task: *task, position: *position });
-                return Some(jig_get(owner, key));
+                return Ok(jig_get(owner, key));
             }
             CoreRange::TaskResult { task } => {
-                return Some(jig_get(owner, core::Key::Tasks(jig_domain_tasks::Key::Ended(*task))));
+                return Ok(jig_get(owner, core::Key::Tasks(jig_domain_tasks::Key::Ended(*task))));
             }
             CoreRange::ApplicationNotes(range) => {
-                return Some(store::Request::Load {
+                return Ok(store::Request::Load {
                     owner,
                     range: store::Load::Notes(range.clone()),
                     after,
@@ -114,7 +114,7 @@ pub(super) fn request(owner: skein_lib::Token, flight: &Flight) -> Option<store:
                 });
             }
             CoreRange::Turns { task, .. } => {
-                return Some(store::Request::Transcript {
+                return Ok(store::Request::Transcript {
                     owner,
                     read: store::TranscriptRead::Page { task: *task, backwards: false, after: flight.offset },
                     rows,
@@ -123,7 +123,7 @@ pub(super) fn request(owner: skein_lib::Token, flight: &Flight) -> Option<store:
             }
         },
     };
-    Some(store::Request::Restore { owner, range, after, rows, bytes })
+    Ok(store::Request::Restore { owner, range, after, rows, bytes })
 }
 
 fn jig_get(owner: skein_lib::Token, key: core::Key) -> store::Request {

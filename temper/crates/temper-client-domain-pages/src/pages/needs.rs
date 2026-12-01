@@ -19,25 +19,36 @@ pub const ANSWERED_ON_HOME: Duration = Duration::from_secs(120);
 /// Session memory holds at most 64 answered lines, Later marks and refusals each.
 const CAPACITY: u32 = 64;
 
-/// One open card of Needs you: jig's inbox's, or a change waiting on a review on the forge
-/// (temper/docs/design/client/pages/README.md).
+/// One open card of Needs you: an inbox card, an approval or a follow's owner ask
+/// (temper/docs/design/client/pages/needs-you.md, 1.2).
 #[derive(Clone, Copy, Debug)]
 pub enum Need<'a> {
     Card(&'a Card),
     Approval(&'a forge::approvals::Row),
+    Follow { row: &'a forge::approvals::FollowNeed, key_task: u64 },
 }
 impl Need<'_> {
-    /// The card's object, or `ObjectKey::Task` of the change.
+    /// The card's object, or `ObjectKey::Task` of the change or follow.
     #[must_use]
     pub fn object(self) -> ObjectKey {
         match self {
             Self::Card(card) => card.object,
             Self::Approval(row) => ObjectKey::Task(row.task),
+            Self::Follow { key_task, .. } => ObjectKey::Task(key_task),
+        }
+    }
+    #[must_use]
+    pub const fn project(self) -> Option<u32> {
+        match self {
+            Self::Card(card) => card.project,
+            Self::Approval(row) => Some(row.project),
+            Self::Follow { row, .. } => Some(row.project),
         }
     }
     pub(super) fn at(self, inbox: &Inbox) -> Wall {
         let card = match self {
             Self::Approval(row) => return row.since,
+            Self::Follow { row, .. } => return row.since,
             Self::Card(card) => card,
         };
         let since = if let Some(ReadValue::Question(row)) = &card.page {
@@ -62,6 +73,27 @@ impl Need<'_> {
         }
     }
 }
+// Only a live or held follow gets an ask. If a delivery doesn't name its task,
+// the ended change can still identify the card, but it does not offer Later.
+fn follow_key(row: &forge::approvals::FollowNeed) -> Option<u64> {
+    row.task.or(row.change)
+}
+
+fn forge_count(approvals: &Approvals, project: Option<u32>) -> u32 {
+    let mut count = 0_u32;
+    for row in approvals.rows() {
+        if project.is_none() || project == Some(row.project) {
+            count = count.checked_add(1).expect("approval rows fit");
+        }
+    }
+    for row in approvals.follows() {
+        if (project.is_none() || project == Some(row.project)) && follow_key(row).is_some() {
+            count = count.checked_add(1).expect("follow asks fit");
+        }
+    }
+    count
+}
+
 /// Why a need reached the person (temper/docs/design/client/pages/README.md, Needs you, Why it reached you).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
@@ -193,8 +225,12 @@ pub struct Answered {
     pub at: Wall,
     held: Option<(jig_client::Ask, Time)>,
     key: Option<Key>,
+    report_bound: Option<u32>,
 }
 impl Answered {
+    fn new(subject: Subject, project: u32, title: Box<[u8]>, label: Label, report_bound: Option<u32>) -> Self {
+        Self { subject, project, title, label, at: Wall::EPOCH, held: None, key: None, report_bound }
+    }
     #[must_use]
     pub const fn held(&self) -> bool {
         self.held.is_some()
@@ -241,6 +277,11 @@ pub enum Toasted {
     Answered {
         subject: Subject,
         label: Label,
+    },
+    AnswerRefused {
+        object: ObjectKey,
+        title: Box<[u8]>,
+        outcome: Outcome,
     },
     Later,
     NotSent,
@@ -367,7 +408,7 @@ impl Session {
             out.push(Request::Client(jig_client::Event::Unwatch { handle: handle() }));
         }
     }
-    /// The rail's count with the project's approvals; cut where either document is.
+    /// The rail's count with the project's approvals and follow asks; cut where either document is.
     #[must_use]
     pub fn count(&self, client: &Client, approvals: &Approvals, project: u32) -> Count {
         let Some(document) = client.document(handle()) else { return Count::default() };
@@ -381,11 +422,7 @@ impl Session {
                 count = count.checked_add(1).expect("inbox rows fit");
             }
         }
-        for row in approvals.rows() {
-            if row.project == project {
-                count = count.checked_add(1).expect("approval rows fit");
-            }
-        }
+        count = count.checked_add(forge_count(approvals, Some(project))).expect("needs fit");
         Count {
             count: count.checked_add(self.finding_count(Some(project))).expect("needs fit"),
             cut: (inbox.next.is_some() && inbox.updates.is_empty())
@@ -393,7 +430,7 @@ impl Session {
                 || self.findings.cut(Some(project)),
         }
     }
-    /// The rail's count across projects, each need once, with all approvals.
+    /// The rail's count across projects, including approvals and follow asks.
     #[must_use]
     pub fn count_across(&self, client: &Client, approvals: &Approvals) -> Count {
         let Some(document) = client.document(handle()) else { return Count::default() };
@@ -407,9 +444,7 @@ impl Session {
                 count = count.checked_add(1).expect("inbox rows fit");
             }
         }
-        for _row in approvals.rows() {
-            count = count.checked_add(1).expect("approval rows fit");
-        }
+        count = count.checked_add(forge_count(approvals, None)).expect("needs fit");
         Count {
             count: count.checked_add(self.finding_count(None)).expect("needs fit"),
             cut: (inbox.next.is_some() && inbox.updates.is_empty()) || approvals.more() > 0 || self.findings.cut(None),
@@ -449,7 +484,9 @@ impl Session {
             .cards
             .len()
             .checked_add(u32::try_from(approvals.rows().len()).expect("approval rows fit"))
-            .expect("inbox and approvals fit");
+            .expect("inbox and approvals fit")
+            .checked_add(u32::try_from(approvals.follows().len()).expect("follow asks fit"))
+            .expect("inbox, approvals and follow asks fit");
         let mut needs = List::with_capacity(capacity);
         for card in inbox.needs() {
             if !self.answered_here(card.object) {
@@ -462,6 +499,15 @@ impl Session {
                 && inbox.takes_goal(row.goal)
             {
                 needs.push(Need::Approval(row)).expect("approval rows fit");
+            }
+        }
+        if inbox.filter.kind.is_none() && inbox.filter.goal.is_none() {
+            for row in approvals.follows() {
+                if (inbox.filter.project.is_none() || inbox.filter.project == Some(row.project))
+                    && let Some(key_task) = follow_key(row)
+                {
+                    needs.push(Need::Follow { row, key_task }).expect("follow asks fit");
+                }
             }
         }
         needs
@@ -595,7 +641,14 @@ impl Session {
             self.reply_beyond = 0;
         }
     }
-    pub(super) fn told(&mut self, told: &Told, client: &Client, limits: forge::Limits) -> bool {
+    fn remember_refusal(&mut self, object: ObjectKey, outcome: Outcome) {
+        clear_refused(self, object);
+        if self.refused.room() == 0 {
+            remove_refused(&mut self.refused, 0);
+        }
+        self.refused.push((object, outcome)).expect("room for refusal");
+    }
+    pub(super) fn told(&mut self, told: &Told, client: &Client, now: Time, limits: forge::Limits) -> bool {
         let key = match told {
             Told::Answered { key, .. } | Told::Pending { key } => *key,
             Told::Link { .. }
@@ -617,12 +670,10 @@ impl Session {
                     if done(outcome) {
                         line.key = None;
                     } else {
-                        remove_answered(&mut self.answered, index);
-                        clear_refused(self, object);
-                        if self.refused.room() == 0 {
-                            remove_refused(&mut self.refused, 0);
-                        }
-                        self.refused.push((object, outcome.clone())).expect("room for refusal");
+                        let line = remove_answered(&mut self.answered, index);
+                        let outcome = answer_refusal(outcome, line.report_bound);
+                        self.remember_refusal(object, outcome.clone());
+                        self.say(Toasted::AnswerRefused { object, title: short_answer(&line.title), outcome }, now);
                     }
                 }
                 Subject::Finding(id) => {
@@ -638,6 +689,25 @@ impl Session {
         }
         self.findings.told(told, client, limits)
     }
+}
+// A contract refusal does not carry its bound. The answered card held the contract for this revision.
+fn answer_refusal(outcome: &Outcome, report_bound: Option<u32>) -> Outcome {
+    if let Some(limit) = report_bound
+        && let Outcome::Answered(jig_client::Answered::Jig(contract::Answer::Refused {
+            refusal:
+                contract::Refusal::Limit { which: contract::Limit::Admission { which: contract::AdmissionLimit::Contract } },
+            at,
+        })) = outcome
+    {
+        return words_limit(limit, *at);
+    }
+    outcome.clone()
+}
+fn words_limit(limit: u32, at: Option<u32>) -> Outcome {
+    Outcome::Answered(jig_client::Answered::Jig(contract::Answer::Refused {
+        refusal: contract::Refusal::Limit { which: contract::Limit::Words { limit } },
+        at,
+    }))
 }
 fn done(outcome: &Outcome) -> bool {
     match outcome {
@@ -728,6 +798,36 @@ pub(crate) fn open_reply(pages: &mut Pages, object: ObjectKey) {
         pages.needs.reply_beyond = 0;
     }
 }
+/// Whether the card takes a held answer in words.
+#[must_use]
+pub fn answers_in_words(card: &Card) -> bool {
+    if let Some(page) = &card.page {
+        return words_title(page).is_some();
+    }
+    false
+}
+fn report_bound(card: &Card) -> Option<u32> {
+    let Some(ReadValue::PersonTask(task)) = &card.page else { return None };
+    if let contract::TaskContractDocument::Report { words } = task.contract {
+        return Some(words);
+    }
+    None
+}
+/// Count the reply's excess against both the person's allowance and the card's report contract.
+#[must_use]
+pub fn reply_excess(pages: &Pages, client: &Client, card: &Card) -> u64 {
+    let Some(words) = &card.words else { return 0 };
+    let report = report_bound(card);
+    let bound = match pages.me(client) {
+        Some(me) => report.unwrap_or(me.words_bytes).min(me.words_bytes),
+        None => match report {
+            Some(bound) => bound,
+            None => return 0,
+        },
+    };
+    let beyond = if pages.needs.replying(card.object) { pages.needs.reply_beyond } else { 0 };
+    super::composer::over(words.bytes(), beyond, bound)
+}
 fn words_title(page: &ReadValue) -> Option<&contract::DocumentText> {
     match page {
         ReadValue::Question(question) => Some(&question.task.title),
@@ -797,7 +897,7 @@ fn answerable(pages: &Pages, object: ObjectKey) -> Option<&Card> {
     }
     None
 }
-fn reply_label(words: &[u8]) -> Box<[u8]> {
+fn short_answer(words: &[u8]) -> Box<[u8]> {
     let mut characters = 0_u32;
     let mut end = 0;
     for (index, byte) in words.iter().enumerate() {
@@ -831,14 +931,20 @@ fn make_room(session: &mut Session) -> bool {
 }
 fn answer(pages: &mut Pages, env: &Env<Limits>, client: &Client, object: ObjectKey, words: Box<[u8]>, reply: bool) {
     let Some(card) = answerable(pages, object) else { return };
+    let report = report_bound(card);
     let bound = if reply {
-        let Some(me) = pages.me(client) else { return };
-        let Some(typed) = &card.words else { return };
-        if super::composer::over(typed.bytes(), pages.needs.reply_beyond, me.words_bytes) > 0 {
+        if pages.me(client).is_none() || reply_excess(pages, client, card) > 0 {
             return;
         }
         env.limits.client.domain.long_text
     } else {
+        if let Some(limit) = report
+            && skein_lib::len_u64(words.len()) > u64::from(limit)
+        {
+            open_reply(pages, object);
+            pages.needs.remember_refusal(object, words_limit(limit, None));
+            return;
+        }
         temper_client_protocol_wire::CUE_BYTES
     };
     let Some(page) = &card.page else { return };
@@ -850,10 +956,11 @@ fn answer(pages: &mut Pages, env: &Env<Limits>, client: &Client, object: ObjectK
         pages.needs.say(Toasted::NotSent, env.now);
         return;
     };
-    let label = if reply { Label::Reply(reply_label(words.bytes())) } else { Label::Choice(Box::from(words.bytes())) };
+    let label = if reply { Label::Reply(short_answer(words.bytes())) } else { Label::Choice(Box::from(words.bytes())) };
     let on = question_on(object, words, revision).expect("only questions and person tasks in words are held");
     let request = jig_client::Ask::Jig(Box::new(contract::Ask::Answer { project, on }));
-    if !hold(&mut pages.needs, env, Subject::Object(object), project, title, label, request) {
+    let line = Answered::new(Subject::Object(object), project, title, label, report);
+    if !hold(&mut pages.needs, env, line, request) {
         return;
     }
     pages.needs.cleared(object);
@@ -869,36 +976,21 @@ pub(super) fn backlog(
     title: Box<[u8]>,
     request: jig_client::Ask,
 ) {
-    hold(session, env, Subject::Finding(id), id.project, title, Label::Backlog, request);
+    let line = Answered::new(Subject::Finding(id), id.project, title, Label::Backlog, None);
+    hold(session, env, line, request);
 }
-fn hold(
-    session: &mut Session,
-    env: &Env<Limits>,
-    subject: Subject,
-    project: u32,
-    title: Box<[u8]>,
-    label: Label,
-    request: jig_client::Ask,
-) -> bool {
+fn hold(session: &mut Session, env: &Env<Limits>, mut line: Answered, request: jig_client::Ask) -> bool {
     if !make_room(session) {
         session.say(Toasted::NotSent, env.now);
         return false;
     }
     let deadline = env.now.saturating_add(HOLD);
-    let toast_deadline = if label == Label::Backlog { deadline } else { env.now.saturating_add(TOAST) };
-    session
-        .answered
-        .push(Answered {
-            subject,
-            project,
-            title,
-            label: label.clone(),
-            at: env.wall,
-            held: Some((request, deadline)),
-            key: None,
-        })
-        .expect("room for answer");
-    session.toast = Some((Toasted::Answered { subject, label }, toast_deadline));
+    let toast_deadline = if line.label == Label::Backlog { deadline } else { env.now.saturating_add(TOAST) };
+    let toast = Toasted::Answered { subject: line.subject, label: line.label.clone() };
+    line.at = env.wall;
+    line.held = Some((request, deadline));
+    session.answered.push(line).expect("room for answer");
+    session.toast = Some((toast, toast_deadline));
     true
 }
 fn undoable(session: &Session, subject: Subject, now: Time) -> Option<u32> {

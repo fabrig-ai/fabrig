@@ -560,15 +560,16 @@ A task whose executor is a party, or a role (../model.md, 3.2):
   approval of a state its procedure names, or an answer in words; and,
   always, that it cannot be done, with a reason, which is a failure
   (../tasks/README.md, section 3).
-- **An answer in words has at least one byte:** a report contract bound
-  at 0 words, addressed to a party or a role, is no contract its executor
-  can produce, since every answer a person sends is longer, so the batch
-  check refuses it as `Refusal::Contract`, naming the member, and makes
-  none of its batch (../tasks/README.md, section 4). A bound of 1 up to
-  the deployment's result bound is admitted. A verdict's choices bound at
-  0 words, and a report bound at 0 for an executor that is no person, are
-  admitted as before: a choice is answered by its code, and an agent or a
-  procedure may finish with no words.
+- **An answer in words holds any choice:** a report contract to a
+  party or a role is bound at least at `REPORT_FLOOR`
+  (`jig-domain-tasks`), 256 bytes, the most a client's choice holds. The
+  batch check refuses one under it as `Refusal::Contract`, naming the
+  member, and makes none of its batch (../tasks/README.md, section 4); a
+  recipe's template likewise. It is checked as a task is made, never on
+  a stored one. A verdict's choices bound at 0 words, and a report under
+  it for an executor that is no person, are admitted: a choice is
+  answered by its code, and an agent or a procedure may finish with
+  fewer words.
 - **An approval** is of the state as its procedure named it: bytes the
   core carries with the contract and never reads, and a part its
   connector shows the state by. The answer names the state it approves;

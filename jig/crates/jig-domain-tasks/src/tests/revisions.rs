@@ -95,6 +95,13 @@ fn authority() -> Authority {
     }
 }
 
+pub(super) fn person_report(number: u64, dependencies: &[u64], address: PersonAddress) -> New {
+    let mut row = task(number, dependencies);
+    row.executor = Executor::Person(address);
+    row.contract = Contract::Report { words: crate::REPORT_FLOOR };
+    row
+}
+
 #[must_use]
 pub(super) fn task(number: u64, dependencies: &[u64]) -> New {
     New {
@@ -136,6 +143,18 @@ pub(super) fn to() -> ReplyTo {
 impl Harness {
     pub(super) fn new() -> Self {
         Self::with_charter_capacity(1)
+    }
+
+    pub(super) fn with_person_reports() -> Self {
+        let mut h = Self::new();
+        h.admit_person_reports();
+        h
+    }
+
+    pub(super) fn admit_person_reports(&mut self) {
+        self.env.limits.result_bytes = crate::REPORT_FLOOR;
+        // Two larger delegate-result reservations, with the original room left over.
+        self.env.limits.inbox_bytes = LIMITS.inbox_bytes + 2 * (crate::REPORT_FLOOR - LIMITS.result_bytes);
     }
 
     fn with_charter_capacity(projects: u32) -> Self {
@@ -223,7 +242,7 @@ impl Harness {
 
     pub(super) fn restart(&mut self) {
         self.domain = Domain::new(
-            &LIMITS,
+            &self.env.limits,
             crate::tests::KEPT,
             91,
             self.domain.newest(),
@@ -380,9 +399,8 @@ fn a_hold_changes_revision_for_a_new_hold_or_reason_but_not_a_pass() {
 
 #[test]
 fn amendments_move_only_the_spec_and_changed_person_question() {
-    let mut test = Harness::new();
-    let mut person = task(1, &[]);
-    person.executor = Executor::Person(PersonAddress::Person(10));
+    let mut test = Harness::with_person_reports();
+    let person = person_report(1, &[], PersonAddress::Person(10));
     test.make(vec![person]);
     test.amend(1, amendment());
     assert_eq!(test.revisions(1), Revisions { hold: 0, spec: 0, person: 0 });
@@ -405,12 +423,11 @@ fn amendments_move_only_the_spec_and_changed_person_question() {
 
 #[test]
 fn a_dependency_result_moves_only_its_person_tasks_revision_and_ended_rows_keep_it() {
-    let mut test = Harness::new();
+    let mut test = Harness::with_person_reports();
     test.env.wall = Wall::from_nanos(1_000_000_000);
-    let mut input = task(1, &[]);
-    input.executor = Executor::Person(PersonAddress::Person(10));
-    let mut dependent = task(2, &[1]);
-    dependent.executor = Executor::Person(PersonAddress::Person(10));
+    let address = PersonAddress::Person(10);
+    let input = person_report(1, &[], address);
+    let dependent = person_report(2, &[1], address);
     test.make(vec![input, dependent]);
     let out = test.send(Event::AnswerPerson {
         reply_to: to(),
@@ -1178,7 +1195,7 @@ fn settings_end(test: &mut Harness, number: u64) {
 
 #[test]
 fn a_task_records_the_newest_revision_whatever_its_parents() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_person_reports();
     settings_charters(&mut h, 3, &[(1, 1, Some(&[0]))]);
     let mut goal = task(1, &[]);
     goal.tracked = Some(1);
@@ -1221,8 +1238,7 @@ fn a_task_records_the_newest_revision_whatever_its_parents() {
         }),
         "{out:?}"
     );
-    let mut person = task(5, &[]);
-    person.executor = Executor::Person(PersonAddress::Person(9));
+    let person = person_report(5, &[], PersonAddress::Person(9));
     h.make(vec![person]);
     for number in [1, 2] {
         assert_eq!(h.domain.task(number).unwrap().settings, crate::SettingsRevision { task: 3, run: None });
@@ -1584,7 +1600,7 @@ fn released_names_only_revisions_with_no_holders_after_the_whole_step() {
 
 #[test]
 fn a_move_sets_the_newest_for_those_that_may_and_counts_those_that_stay() {
-    let mut h = Harness::new();
+    let mut h = Harness::with_person_reports();
     settings_charters(&mut h, 1, &[(7, 1, Some(&[0, 1])), (1, 1, Some(&[0]))]);
     h.make(vec![settings_agent(1, 0), settings_agent(2, 1), task(3, &[])]);
     h.send(Event::Prepare { reply_to: to(), task: 1 });
@@ -1592,8 +1608,7 @@ fn a_move_sets_the_newest_for_those_that_may_and_counts_those_that_stay() {
     settings_charters(&mut h, 2, &[(7, 1, Some(&[0, 1])), (1, 1, Some(&[0]))]);
     let mut procedure = task(5, &[]);
     procedure.executor = Executor::Procedure { connector: 1, code: 1 };
-    let mut person = task(6, &[]);
-    person.executor = Executor::Person(PersonAddress::Person(9));
+    let person = person_report(6, &[], PersonAddress::Person(9));
     h.make(vec![settings_agent(4, 0), procedure, person]);
     settings_charters(&mut h, 3, &[(7, 1, Some(&[0, 1])), (7, 3, Some(&[0])), (1, 1, Some(&[0])), (1, 3, None)]);
     assert!(h.domain.may_move(1));

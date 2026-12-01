@@ -8,6 +8,8 @@ use jig_domain_contract::{Up, procedures};
 use jig_domain_core::Dependency;
 use skein_forge::api::Commit;
 mod acts;
+#[cfg(test)]
+mod tests;
 #[derive(Hash, Debug)]
 pub(crate) struct Pending {
     row: forge::FollowRow,
@@ -153,6 +155,19 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunC
     let Some(setting) = domain.forge.follow(row.project, row.follow).cloned() else { return };
     let act = row.pending.clone();
     let mut decision = ProcedureStep::new(StepEnd::Wait);
+    let notices = end_notices(context.requester, env, &mut row);
+    if !notices.is_empty() {
+        // Clear only the marks in this submitted batch. The admitted step saves the
+        // row with its messages, and the saved row wakes the follow for remaining work.
+        super::append_ops(&mut decision, notices);
+        submit(
+            domain,
+            task,
+            decision,
+            Pending { row, made: Box::new([]), act, asked: Box::new([]), more: false, credits: Box::new([]) },
+        );
+        return;
+    }
     let mut made = List::with_capacity(env.limits.tasks.batch);
     let mut batch = List::with_capacity(env.limits.tasks.batch);
     answer_questions(domain, env, &mut row, &mut decision);
@@ -246,16 +261,22 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunC
     if !batch.is_empty() {
         super::append_ops(&mut decision, Box::new([Op::Create { batch: Batch::Tasks(batch) }]));
     }
+    submit(domain, task, decision, Pending { row, made: made.into_boxed(), act, asked, more, credits: Box::new([]) });
+}
+
+fn submit(domain: &mut Domain, task: u64, decision: ProcedureStep, mut pending: Pending) {
     let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return };
+    let record = domain.engine.core().tasks.task(task).expect("live follow");
+    let released = record.due_reason == tasks::Why::Released;
     let mut credits = List::uncapped();
-    for credit in &domain.engine.core().tasks.task(task).expect("live follow").questions {
+    for credit in &record.questions {
         credits.push(credit.number).expect("live credits");
     }
-    let credits = credits.into_boxed();
-    domain
-        .follow_steps
-        .insert((task, step), Pending { row, made: made.into_boxed(), act, asked, more, credits })
-        .expect("one pending follow step");
+    if released {
+        domain.forge.release_follow_wait(task);
+    }
+    pending.credits = credits.into_boxed();
+    domain.follow_steps.insert((task, step), pending).expect("one pending follow step");
     domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
 }
 /// Shared tail planner for start and skip of an ended entry. Keeps every owner's word.
@@ -277,11 +298,12 @@ pub(crate) fn remake_tail(domain: &Domain, row: &mut forge::FollowRow, from: usi
                 entry.state = forge::FollowState::NotMade;
             }
             entry.remake = false;
+            entry.notice_owed = false;
         }
     }
     cancels.into_boxed()
 }
-fn live(domain: &Domain, task: u64) -> bool {
+pub(in crate::route) fn live(domain: &Domain, task: u64) -> bool {
     match domain.engine.core().tasks.task(task) {
         Some(row) => match row.phase {
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => true,
@@ -303,8 +325,14 @@ fn refresh(domain: &Domain, row: &mut forge::FollowRow) {
                 Some(tasks::HoldSource::Account { words, .. }) => words.clone(),
                 Some(_) | None => b"dependency or task hold".as_slice().into(),
             }),
-            tasks::Phase::Closing(closing) => forge::FollowState::Ended(ending(&closing.ending)),
-            tasks::Phase::Ended(end) => forge::FollowState::Ended(ending(end)),
+            tasks::Phase::Closing(closing) => {
+                record_end(entry, &closing.ending, !matches_person(setting.owner));
+                continue;
+            }
+            tasks::Phase::Ended(end) => {
+                record_end(entry, end, !matches_person(setting.owner));
+                continue;
+            }
             tasks::Phase::Waiting | tasks::Phase::Active(_) => {
                 if let Some(dependency) = task.waiting_on.first() {
                     forge::FollowState::WaitsFor(*dependency)
@@ -320,6 +348,62 @@ fn refresh(domain: &Domain, row: &mut forge::FollowRow) {
         };
     }
 }
+fn record_end(entry: &mut forge::FollowEntry, end: &tasks::Ending, role_owned: bool) {
+    if let forge::FollowState::Ended(_) = entry.state {
+    } else {
+        entry.notice_owed = role_owned;
+    }
+    entry.state = forge::FollowState::Ended(ending(end));
+}
+
+fn end_notices(requester: tasks::Party, env: &Env<Limits>, row: &mut forge::FollowRow) -> Box<[Op]> {
+    let tasks::Party::Task(owner) = requester else { return Box::new([]) };
+    let mut messages = List::with_capacity(env.limits.tasks.batch);
+    for entry in &mut row.queue {
+        if messages.room() == 0 {
+            break;
+        }
+        if !entry.notice_owed {
+            continue;
+        }
+        let forge::FollowState::Ended(reason) = &entry.state else { continue };
+        let Some(change) = entry.change else { continue };
+        let words =
+            end_words(row.follow, change, reason, &entry.after, skein_lib::usize_of(env.limits.tasks.message_bytes));
+        messages.push(Op::Message { task: owner, kind: tasks::MessageKind::Words, words }).expect("notice room");
+        entry.notice_owed = false;
+    }
+    messages.into_boxed()
+}
+
+fn end_words(follow: u32, change: u64, reason: &[u8], after: &Commit, bound: usize) -> Box<[u8]> {
+    use skein_lib::{Decimal, bytes};
+    let prefix = bytes::concat(&[
+        b"Follow ",
+        Decimal::of(u64::from(follow)).as_bytes(),
+        b"'s change ",
+        Decimal::of(change).as_bytes(),
+        b" ended without landing: ",
+    ]);
+    let suffix = bytes::concat(&[
+        b"\n\nStart it again or skip it with your follow tool: landing ",
+        &super::commit_text(after),
+        b".",
+    ]);
+    let mark = "…".as_bytes();
+    let fixed = prefix.len().saturating_add(suffix.len());
+    let room = bound.saturating_sub(fixed);
+    let words = if reason.len() <= room {
+        reason.into()
+    } else if room < mark.len() {
+        mark.into()
+    } else {
+        forge::text::fit(reason, room, mark)
+    };
+    let words = bytes::concat(&[&prefix, &words, &suffix]);
+    forge::text::fit(&words, bound, mark)
+}
+
 fn ending(end: &tasks::Ending) -> Box<[u8]> {
     let words = match end {
         tasks::Ending::Cancelled { reason, .. } | tasks::Ending::Failed { reason } => reason.as_ref(),
@@ -709,6 +793,14 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> b
     super::holds::hold(domain, task, words.as_slice());
     true
 }
+pub(in crate::route) fn held_wait(forge: &mut forge::Domain, task: u64, why: tasks::Hold) {
+    if why == tasks::Hold::Stalled {
+        forge.stall_follow_wait(task);
+    } else {
+        forge.hold_follow_wait(task);
+    }
+}
+
 pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
     let jig_domain_core::Record::Tasks(stored) = record else { return };
     let (tasks::Stored::Live(task) | tasks::Stored::Ended(task)) = stored else { return };
@@ -717,7 +809,11 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
         match &task.phase {
             tasks::Phase::Closing(closing) => row.stopped = Some(ending(&closing.ending)),
             tasks::Phase::Ended(end) => row.stopped = Some(ending(end)),
-            tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => return,
+            tasks::Phase::Held { why, .. } => {
+                held_wait(&mut domain.forge, number, *why);
+                return;
+            }
+            tasks::Phase::Waiting | tasks::Phase::Active(_) => return,
         }
         forge::follows::remaking(&mut row);
         domain.work.push(Work::Forge(forge::Event::Follow { row }));
@@ -734,9 +830,14 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
         }
         refresh(domain, &mut row);
         if let tasks::Phase::Ended(end) = &task.phase {
+            let role_owned = if let Some(setting) = domain.forge.follow(row.project, row.follow) {
+                !matches_person(setting.owner)
+            } else {
+                false
+            };
             for entry in &mut row.queue {
                 if entry.change == Some(number) && !entry.remake {
-                    entry.state = forge::FollowState::Ended(ending(end));
+                    record_end(entry, end, role_owned);
                 }
             }
             for question in &mut row.questions {

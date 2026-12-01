@@ -34,10 +34,10 @@ impl Maps {
         map(disk, root, format!("generations/{active}/store").as_bytes())
     }
     pub fn deployment(&self) -> Result<jig_domain_core::Deployment, String> {
-        Self::read_deployment(&durable::RecoveredRows::new(&self.store))
+        Self::read_deployment(&mut durable::MapReader::new(&self.store))
     }
 
-    pub(super) fn read_deployment(rows: &durable::RecoveredRows<'_>) -> Result<jig_domain_core::Deployment, String> {
+    pub(super) fn read_deployment(rows: &mut durable::MapReader<'_>) -> Result<jig_domain_core::Deployment, String> {
         use jig_domain_core::{CoreKey, CoreRecord, Key};
         use jig_protocol_store::{codec, keys};
         let key = keys::encode(&Key::Core(CoreKey::Deployment), 64).expect("deployment key");

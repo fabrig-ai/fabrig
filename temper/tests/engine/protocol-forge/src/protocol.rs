@@ -836,6 +836,7 @@ impl Protocol {
                 | top::Request::StatusRun { .. }
                 | top::Request::FollowRun { .. }
                 | top::Request::CancelFollow { .. }
+                | top::Request::FollowStalled { .. }
                 | top::Request::TierRun { .. }
                 | top::Request::TierDecision { .. }
                 | top::Request::FileRedFinding { .. }

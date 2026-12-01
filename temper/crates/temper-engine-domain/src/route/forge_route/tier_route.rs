@@ -1,9 +1,8 @@
 //! Deployment-started tier run tasks (temper/docs/design/domain/after-landing-runs.md, 2, temper/docs/design/domain/after-landing-storage.md, 1).
-use super::{
-    AFTER_LANDING_CODE, Box, Domain, Env, Limits, List, ProcedureStep, StepEnd, Work, entry_numbers, forge, tasks,
-};
+use super::{AFTER_LANDING_CODE, Box, Domain, Env, Limits, ProcedureStep, StepEnd, Work, entry_numbers, forge, tasks};
 use jig_domain_contract::procedures;
 use skein_forge::api::{Commit, Repository};
+use temper_engine_domain_translate::tier_words::{self, report_words};
 
 pub(super) fn start_tier_run(
     domain: &mut Domain,
@@ -141,47 +140,7 @@ pub(super) fn tier_decision(
 
 fn projected_words(domain: &Domain, task: u64, projection: &[u8]) -> Option<Box<[u8]>> {
     let row = domain.engine.core().tasks.task(task)?;
-    let bound = u32::try_from(row.spec.words.len().checked_add(projection.len())?.checked_add(1)?).ok()?;
-    let mut combined = List::with_capacity(bound);
-    for byte in &row.spec.words {
-        combined.push(*byte).expect("measured words");
-    }
-    if combined.as_slice().last() != Some(&b'\n') {
-        combined.push(b'\n').expect("separator");
-    }
-    for byte in projection {
-        combined.push(*byte).expect("measured projection");
-    }
-    let combined = combined.as_slice();
-    let mut words = List::with_capacity(bound);
-    let mut from = 0;
-    for at in 0..combined.len() {
-        if combined.get(at) != Some(&b'\n') {
-            continue;
-        }
-        let line = combined.get(from..=at).expect("bounded projection line");
-        from = at.checked_add(1).expect("bounded line cursor");
-        if has_run(combined, line) {
-            continue;
-        }
-        if skein_lib::bytes::find(words.as_slice(), line).is_none() {
-            for byte in line {
-                words.push(*byte).expect("measured projection");
-            }
-        }
-    }
-    Some(words.into_boxed())
-}
-
-fn has_run(words: &[u8], line: &[u8]) -> bool {
-    let stem = line.get(..line.len().checked_sub(1).expect("nonempty line")).expect("line without newline");
-    let suffix = b", forge run ";
-    for earlier in words.windows(stem.len().checked_add(suffix.len()).expect("bounded line")) {
-        if earlier.starts_with(stem) && earlier.ends_with(suffix) {
-            return true;
-        }
-    }
-    false
+    tier_words::projected_words(&row.spec.words, projection)
 }
 
 fn projection_needed(domain: &Domain, task: u64) -> bool {
@@ -191,35 +150,6 @@ fn projection_needed(domain: &Domain, task: u64) -> bool {
         Some(row) => row.spec.words != words,
         None => false,
     }
-}
-
-// Each verdict line holds one whole escaped ID and its retained change read.
-fn report_words(words: &[u8], bound: u32) -> Box<[u8]> {
-    let mut offset = 0_usize;
-    while let Some(rest) = words.get(offset..) {
-        let length = skein_lib::bytes::find(rest, b"\n").unwrap_or(rest.len());
-        let line = rest.get(..length).expect("report line");
-        if line.ends_with(b" red filings wait for room in the project's findings.")
-            || line.ends_with(b" red filings were dropped for want of room.")
-        {
-            let end = offset.saturating_sub(1);
-            let tail = words.get(end..).expect("report tail");
-            let reserve = u32::try_from(tail.len()).expect("bounded filing counts");
-            let head = forge::tier_report_words(words.get(..end).expect("report head"), bound.saturating_sub(reserve));
-            let mut result = List::uncapped();
-            for part in [head.as_ref(), tail] {
-                for byte in part {
-                    result.push(*byte).expect("report words");
-                }
-            }
-            return result.into_boxed();
-        }
-        if length == rest.len() {
-            break;
-        }
-        offset = offset.saturating_add(length).saturating_add(1);
-    }
-    forge::tier_report_words(words, bound)
 }
 
 #[cfg(test)]

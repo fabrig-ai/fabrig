@@ -32,14 +32,13 @@ fn a_restored_key_is_durable_before_its_value_is_lent() {
     ] {
         rows.push(Write::Save(Record::Core(jig_domain_core::Record::Accounts(row)))).unwrap();
     }
-    assert!(
-        bootstrap
-            .engine
-            .as_mut()
-            .expect("engine")
-            .store
-            .down(temper_engine_domain::StoreRequest::Commit { number: header.commits, writes: rows.into_boxed() })
-    );
+    bootstrap
+        .engine
+        .as_mut()
+        .expect("engine")
+        .store
+        .down(temper_engine_domain::StoreRequest::Commit { number: header.commits, writes: rows.into_boxed() })
+        .expect("fixture store request admitted");
     let _kept = bootstrap.engine.as_mut().expect("engine").store.secrets(
         Token::new(crate::tokens::ACCOUNTS | 1),
         Secrets::Replace {

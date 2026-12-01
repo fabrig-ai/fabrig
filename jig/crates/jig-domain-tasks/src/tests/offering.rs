@@ -760,13 +760,15 @@ const CLOSER: crate::EndedBy = crate::EndedBy::Closer(crate::Closer { connector:
 const LAST: WakePolicy = WakePolicy { results: ResultsWake::LastOrFailure, ..WakePolicy::DEFAULT };
 
 fn delegate(h: &mut Harness, parent: u64, number: u64, person: bool) {
-    let mut new = task(number, &[]);
+    let mut new = if person {
+        h.admit_person_reports();
+        super::revisions::person_report(number, &[], crate::PersonAddress::Person(PERSON))
+    } else {
+        task(number, &[])
+    };
     new.funder = crate::Funder::Task(parent);
     new.numbers.budget = 20;
     new.authority.budget.spend = 20;
-    if person {
-        new.executor = crate::Executor::Person(crate::PersonAddress::Person(PERSON));
-    }
     let out = h.send(Event::Make {
         reads_project: false,
         maker: None,

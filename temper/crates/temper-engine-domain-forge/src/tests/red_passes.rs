@@ -109,6 +109,7 @@ fn merged_pull() -> PendingStep {
         paths_whole: false,
         temper_dir: temper_dir::Check::new(),
         woken: false,
+        released_gather: false,
     }
 }
 #[test]

@@ -14,6 +14,7 @@ use jig_client::{
 use skein_lib::{Duration, List, Queue, Time, Wall};
 use temper_client_protocol_wire::v1::Record;
 const FIRST: ObjectKey = f::QUESTION;
+const REPORT: ObjectKey = ObjectKey::PersonTask(f::TASK);
 const SECOND: ObjectKey = ObjectKey::Question { task: f::TASK, message: 4 };
 const THIRD: ObjectKey = ObjectKey::Question { task: f::TASK, message: 5 };
 const OTHER_PROJECT: u32 = 2;
@@ -52,6 +53,15 @@ fn answer_fixtures() -> [(Box<Pages>, ObjectKey); 2] {
     card.page = Some(f::person(c::ActKind::Answer));
     card.group = c::InboxGroup::PersonTasks;
     [(Box::new(fixture()), FIRST), (Box::new(person), object)]
+}
+fn report(bound: u32) -> Pages {
+    let c::ReadValue::PersonTask(mut task) = f::person(c::ActKind::Answer) else { panic!("report task") };
+    task.contract = c::TaskContractDocument::Report { words: bound };
+    let words = c::Text::new(b"Drop the flaky test?\nChoice: Drop it\nChoice: Keep it".as_slice().into(), 64).unwrap();
+    task.spec.specification.words = c::DocumentText::complete(words);
+    let mut pages = f::pages(REPORT, c::ReadValue::PersonTask(task));
+    pages.inbox.as_mut().unwrap().cards.get_mut(0).unwrap().group = c::InboxGroup::PersonTasks;
+    pages
 }
 fn event(pages: &mut Pages, millis: u64, event: pages::Event) -> Queue<Request> {
     let limits = fixtures::limits();
@@ -346,10 +356,36 @@ fn unsuccessful_outcomes_reopen_the_card_until_a_second_answer() {
             assert!(lines(&pages).is_empty());
             assert!(open(&pages).contains(&object));
             assert_eq!(pages.needs().refused(object), Some(&refused));
+            let Some(Toasted::AnswerRefused { object: returned, outcome, .. }) = pages.needs().toast() else {
+                panic!("a new refusal notice")
+            };
+            assert_eq!((*returned, outcome), (object, &refused));
             choose(&mut pages, SECOND_HOLD, object);
             assert_eq!(pages.needs().refused(object), None);
         }
     }
+}
+
+#[test]
+fn refusal_replaces_the_toast_but_not_another_answers_undo() {
+    let mut pages = fixture();
+    add(&mut pages, SECOND, fixtures::PROJECT);
+    choose(&mut pages, 0, FIRST);
+    let key = sent(&mut fire(&mut pages, HOLD_DUE)).0;
+    choose(&mut pages, HOLD_DUE, SECOND);
+    outcome(&mut pages, key, Outcome::Lost);
+    let Some(Toasted::AnswerRefused { object: FIRST, .. }) = pages.needs().toast() else {
+        panic!("the first card's refusal replaces the second card's toast")
+    };
+    assert!(pages.needs().held(needs::Subject::Object(SECOND)));
+    assert!(fire(&mut pages, HOLD_DUE + BEFORE_TOAST).is_empty());
+    assert!(pages.needs().toast().is_some());
+    assert!(fire(&mut pages, HOLD_DUE + TOAST_DUE).is_empty());
+    assert_eq!(pages.needs().toast(), None);
+    assert_eq!(pages.needs().refused(FIRST), Some(&Outcome::Lost));
+    act(&mut pages, HOLD_DUE + TOAST_DUE, Act::Undo { subject: needs::Subject::Object(SECOND) });
+    assert!(lines(&pages).is_empty());
+    assert!(fire(&mut pages, HOLD_DUE * 2).is_empty());
 }
 
 #[test]
@@ -565,6 +601,32 @@ fn choice_words_hold_at_cue_bound_and_refuse_past_it() {
         let mut pages = fixture();
         act(&mut pages, 0, Act::Choose { object: FIRST, words: repeated(length, b"") });
         assert_eq!(lines(&pages).len(), count);
+    }
+}
+#[test]
+fn a_choice_sends_at_the_report_bound_and_refuses_past_it() {
+    const CHOICE: &[u8] = b"Drop it";
+    for (bound, fits) in [(1, false), (7, true)] {
+        let mut pages = report(bound);
+        assert!(act(&mut pages, 0, Act::Choose { object: REPORT, words: Box::from(CHOICE) }).is_empty());
+        let mut out = fire(&mut pages, HOLD_DUE);
+        if fits {
+            assert_eq!(lines(&pages).len(), 1);
+            assert_eq!(sent(&mut out).1, expected(REPORT, CHOICE, fixtures::PROJECT));
+        } else {
+            assert!(lines(&pages).is_empty());
+            assert_eq!(open(&pages).as_ref(), [REPORT]);
+            assert!(pages.needs().replying(REPORT));
+            assert_eq!(pages.needs().toast(), None);
+            assert!(out.is_empty());
+            assert_eq!(
+                pages.needs().refused(REPORT),
+                Some(&Outcome::Answered(jig_client::Answered::Jig(c::Answer::Refused {
+                    refusal: c::Refusal::Limit { which: c::Limit::Words { limit: bound } },
+                    at: None
+                })))
+            );
+        }
     }
 }
 fn capacity_fixture() -> Pages {
@@ -1331,6 +1393,34 @@ fn composer_words(pages: &Pages) -> &[u8] {
     pages.inbox().unwrap().cards.get(0).unwrap().words.as_ref().unwrap().bytes()
 }
 #[test]
+fn a_report_reply_uses_the_lesser_of_the_task_and_persons_bounds() {
+    let limits = super::composer::limits();
+    let root = super::composer::root(&limits);
+    let send = pages::Act::Needs(Act::SendReply { object: REPORT });
+    for (report_bound, excess, fitting) in [
+        (1, Box::from("é".as_bytes()), Box::from(b"x".as_slice())),
+        (4096, repeated(super::composer::BOUND + 1, b""), repeated(super::composer::BOUND, b"")),
+    ] {
+        let mut pages = report(report_bound);
+        frame(&mut pages, &fixtures::env(&limits), root.client());
+        composer_act(&mut pages, &root, &limits, pages::Act::CardWords { object: REPORT, words: excess.clone() });
+        assert!(composer_act(&mut pages, &root, &limits, send.clone()).is_empty());
+        assert!(lines(&pages).is_empty());
+        assert_eq!(composer_words(&pages), &*excess);
+        assert!(fire(&mut pages, HOLD_DUE).is_empty());
+        composer_act(&mut pages, &root, &limits, pages::Act::CardWords { object: REPORT, words: fitting.clone() });
+        assert!(composer_act(&mut pages, &root, &limits, send.clone()).is_empty());
+        assert!(pages.needs().held(needs::Subject::Object(REPORT)));
+        let c::Ask::Answer { on: c::AnswerOn::Person { answer: c::PersonAnswer::Words(words), .. }, .. } =
+            sent(&mut fire(&mut pages, HOLD_DUE)).1
+        else {
+            panic!("person task reply")
+        };
+        assert_eq!(words.bytes(), &*fitting);
+    }
+}
+
+#[test]
 fn a_kilobyte_pasted_is_sent_whole() {
     let words = super::composer::words(super::composer::BOUND);
     let (mut pages, root, limits) = composer_reply(words.clone());
@@ -1631,6 +1721,7 @@ fn why_matches_the_asking_task_and_time_and_waits_for_its_document() {
         can_sign: Box::new([]),
         can_sign_more: 0,
         size: None,
+        bound: None,
     };
     assert_eq!(needs::why(&root, needs::Need::Approval(&approval)), None, "approval");
     assert!(needs::ready(&root, needs::Need::Approval(&approval)), "approval");

@@ -207,6 +207,10 @@ pub fn member(world: &crate::world::World, executor: tasks::Executor, words: &[u
     authority.budget.spend = 20;
     authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth: 1 };
+    let report_bytes = match executor {
+        tasks::Executor::Person(_) => tasks::REPORT_FLOOR,
+        tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } => 128,
+    };
     core::Delegate {
         recipe: None,
         recipes: None,
@@ -225,7 +229,7 @@ pub fn member(world: &crate::world::World, executor: tasks::Executor, words: &[u
             parameters: Box::new([]),
             inputs: Box::new([]),
         },
-        contract: tasks::Contract::Report { words: 128 },
+        contract: tasks::Contract::Report { words: report_bytes },
         authority,
         llm: None,
         symbolic_grants: Box::new([]),

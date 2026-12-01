@@ -196,6 +196,9 @@ pub fn need_words(need: &needs::Need<'_>, w: &Words) -> (Box<[u8]>, Box<[u8]>, c
         needs::Need::Approval(row) => {
             (super::chat::row_title(&row.title), super::approval::question(row, w), crate::shared::NeedKind::Other)
         }
+        needs::Need::Follow { row, .. } => {
+            (row.title.clone(), super::follow_need::question(row, w), crate::shared::NeedKind::Other)
+        }
     }
 }
 

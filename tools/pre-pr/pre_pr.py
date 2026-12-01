@@ -22,6 +22,9 @@ TIERS = Path(__file__).resolve().parents[1] / 'tiers'
 # client worlds up to 22% higher, 11-23), so a layer's sum can swing about 2% between them: close
 # refuses only growth past the allowance by more than this share of the layer's base (section 4.1).
 CLOSE_MARGIN = 0.03
+# Budgets warn at close for now (the user, 12-01, as at the landing gate): a layer close would refuse is printed
+# as a warning and refuses nothing. False refuses again (section 4.1).
+CLOSE_BUDGETS_WARN = True
 # None is a decision: the checkout holds no counts.
 UNSELECTED_COUNTS = object()
 
@@ -138,6 +141,34 @@ class RustcDiagnostic:
         location = f' {self.location}' if self.location else ''
         text = f'rustc {self.code}{location}: {self.message}'
         return stderr_line(text)
+
+
+class FirstFailure:
+    """Stream a Python suite, keeping unittest's first failed case for the failure's name (section 6)."""
+
+    def __init__(self):
+        self.case = ''
+
+    def consume(self, line, log):
+        log.add(line)
+        sys.stdout.buffer.write(line)
+        sys.stdout.flush()
+        if not self.case and line.startswith((b'FAIL: ', b'ERROR: ')):
+            self.case = line[:512].decode(errors='replace').strip()
+
+    def reason(self, log):
+        """The first failed case, else the log's last line: an import's error, the suite's own summary."""
+        if self.case:
+            return self.case
+        lines = [text.strip() for text in log.splitlines() if text.strip() and not text.startswith('[… ')]
+        return lines[-1] if lines else ''
+
+
+def named(label, reason):
+    """A command's failure named with what failed, within 200 bytes, so a typed refusal can carry it."""
+    if not reason:
+        return label
+    return f'{label}: {reason}'.encode('utf-8', errors='backslashreplace')[:200].decode('utf-8', errors='ignore')
 
 
 def test_diagnostic(case, output):
@@ -732,6 +763,9 @@ def close_budgets(root, repository, env, runs, published=UNSELECTED_COUNTS):
     if not findings:
         if judged and not warnings:
             print(f'budgets: within instruction budgets at close (base {base[:10]})', flush=True)
+        return []
+    if CLOSE_BUDGETS_WARN:
+        print('budgets: past the allowance at close, a warning while budgets warn:\n' + '\n'.join(findings), flush=True)
         return []
     report = '\n'.join([*findings, cpu['REPAIR_LINE']])
     if len(report.encode()) >= 1536:
@@ -1357,14 +1391,17 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     print(f'pre-pr: selection: {len(paths)} paths, {len(suites)} test packages, '
           f'{time.monotonic() - start:.3f} s', flush=True)
 
-    def command(label, args, *, build=False):
+    def command(label, args, *, build=False, what=None):
         print(f"pre-pr: {label}: {shlex.join(args)}", flush=True)
         start = time.monotonic()
-        diagnostic = RustcDiagnostic() if build else None
-        rc, log = run(args, root, env, output=diagnostic.consume if diagnostic else None, stdout=True)
-        found = command_errors(label, rc, log)
-        if rc and diagnostic and (reason := diagnostic.reason()):
-            red = dict(failure(label, log), diagnostic=reason)
+        diagnostic = RustcDiagnostic() if build else FirstFailure()
+        rc, log = run(args, root, env, output=diagnostic.consume, stdout=True)
+        # A failure's name says what failed, since a typed refusal carries names alone (section 6).
+        found = command_errors(label, rc, log, name=named(what or label, diagnostic.reason(log)) if rc and not build else None)
+        if rc and not build and 'broke' not in found[0]:
+            found[0]['diagnostic'] = stderr_line(found[0]['name'])  # the close hold's line: the name, not again its log
+        if rc and build and (reason := diagnostic.reason()):
+            red = dict(failure(named(label, reason.strip()), log), diagnostic=reason)
             found = [red, *found] if 'broke' in found[0] else [red]
         errors.extend(found)
         print(f'pre-pr: {label}: exit {rc}, {time.monotonic() - start:.3f} s', flush=True)
@@ -1383,7 +1420,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
             if (root / suite).is_file():
                 python_suites.add(str(suite))
     for suite in sorted(python_suites):
-        command('Python tests', ['python3', '-I', '-B', suite])
+        command('Python tests', ['python3', '-I', '-B', suite], what=f'Python tests {suite}')
     # Code cites design too, and a deleted or renamed file may be cited (tools/citations/README.md).
     if paths:
         errors += timed('citations', lambda: citations(tree_id, root, env, base_id))[1]

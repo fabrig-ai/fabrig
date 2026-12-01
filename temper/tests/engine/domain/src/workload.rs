@@ -824,6 +824,7 @@ impl Driver {
                     Party::First => 1,
                     Party::Second => 2,
                 }));
+                latch.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
                 latch.authority.tools = tasks::Tools(0);
                 latch.authority.budget.spend = 0;
                 delegated(self.call(run, engine::Tool::Delegate { batch: Box::new([latch]) }))?

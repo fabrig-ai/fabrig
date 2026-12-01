@@ -47,6 +47,7 @@ fn github_page(service: &mut crate::Service, page: u32, more: bool) -> domain::R
 }
 #[test]
 fn reachable_stages_github_pages_beside_a_writer_and_counts_both_against_runs() {
+    const WRITER_ONLY: u32 = 1;
     let mut service = service(8, Duration::from_secs(3600));
     app(&mut service);
     accepted(&mut service, &[11]);
@@ -79,9 +80,15 @@ fn reachable_stages_github_pages_beside_a_writer_and_counts_both_against_runs() 
     assert_eq!(page.rows.len(), 1);
     assert!(!page.more);
     assert_eq!(page.rows[0].name.as_ref(), b"last");
-    service.engine.as_mut().unwrap().setup.env.limits.runs = 1;
+    service.engine.as_mut().unwrap().setup.env.limits.runs = WRITER_ONLY;
     public::reachable(service.engine.as_mut().unwrap(), 1, Token::new(91), Some(11), 1);
-    assert_eq!(reached(&mut service), domain::ReachableAnswer::Refused(domain::ForgeRefusal::Busy));
+    assert_eq!(
+        reached(&mut service),
+        domain::ReachableAnswer::Refused(domain::ForgeRefusal::Full(ForgeFull {
+            table: ForgeTable::SetupRuns,
+            figure: WRITER_ONLY,
+        }))
+    );
 }
 #[test]
 fn reachable_on_a_connected_forgejo_uses_its_api_token_and_filters_push_access() {
@@ -173,18 +180,25 @@ fn the_same_key_answers_the_same_page_without_a_run_and_is_unknown_after_store_r
     header.commits = header.commits.checked_add(1).unwrap();
     let number = header.commits;
     let mut store = core::mem::replace(&mut engine.store, fixtures::records_store());
-    assert!(store.down(root::StoreRequest::Commit {
-        number,
-        writes: Box::new([
-            root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
-                jig_domain_core::CoreRecord::Deployment(header)
-            ))),
-            root::Write::Save(root::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::Roles {
-                project: 0,
-                holdings: Box::new([jig_domain_people::Holding { person: 1, role: jig_domain_people::Role::Owner }]),
-            }))),
-        ])
-    }));
+    store
+        .down(root::StoreRequest::Commit {
+            number,
+            writes: Box::new([
+                root::Write::Save(root::Record::Core(jig_domain_core::Record::Core(
+                    jig_domain_core::CoreRecord::Deployment(header),
+                ))),
+                root::Write::Save(root::Record::Core(jig_domain_core::Record::People(
+                    jig_domain_people::Stored::Roles {
+                        project: 0,
+                        holdings: Box::new([jig_domain_people::Holding {
+                            person: 1,
+                            role: jig_domain_people::Role::Owner,
+                        }]),
+                    },
+                ))),
+            ]),
+        })
+        .expect("fixture store request admitted");
     let _kept = store.host.above.pop().unwrap();
     let mut service = local_service(picker_config(), store);
     restore_local(&mut service);

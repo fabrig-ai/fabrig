@@ -90,8 +90,7 @@ fn an_answer_meets_a_restored_deferral_and_its_fence_leaves_one_reminder() {
 }
 
 fn make_peer(world: &mut World, by: Party, executor: Executor) {
-    let mut peer = task(PEER, &[]);
-    peer.executor = executor;
+    let mut peer = jig_tasks_world::task_for(PEER, &[], executor);
     if let Party::Task(parent) = by {
         peer.funder = Funder::Task(parent);
         peer.numbers.budget = 100;
@@ -211,7 +210,7 @@ fn a_delegates_result_meets_a_deferral_despite_quiet_notices() {
 
 #[test]
 fn a_person_tasks_answer_meets_a_deferral() {
-    let mut world = holder();
+    let mut world = coordinator_with_wake(&PERSON_REPORT_LIMITS, QUIET);
     make_peer(&mut world, Party::Task(REQUESTER), Executor::Person(PersonAddress::Person(PERSON)));
     watch_peer(&mut world);
     park_holder(&mut world);

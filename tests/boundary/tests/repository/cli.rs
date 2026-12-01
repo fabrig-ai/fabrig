@@ -1,10 +1,11 @@
 //! The command line's layout, main.rs's size and no features
-//! (skein/docs/foundation/cli.md, 2, 3 and 9, checks 1 to 3).
+//! (skein/docs/foundation/cli.md, 2, 3 and 9, checks 1 to 3), and the gate
+//! on jig's core access (tools/repository-step/design.md, 3).
 //! Every binary is its own package at <tree>/bin/<name>/main.rs, with no
 //! library or other binary; its source is at most 30 lines. No member has
-//! a [features] table or dependency feature switches except jig's test access
-//! (`jig/docs/design/domain/testing.md`, 4). External crates choose features
-//! in the root's [workspace.dependencies]; members inherit every external crate.
+//! a feature form. External crates choose features in the root's
+//! [workspace.dependencies]; members inherit every external crate.
+//! Only test sources and the core's declarations name its test access.
 //! Findings are excepted by name until their tree's round or temper's
 //! milestone. Exceptions only shrink: an unmatched exception fails too.
 //! Metadata, sources and manifest lines the check cannot read fail it.
@@ -15,6 +16,7 @@ use std::process::Command;
 
 use fabrig_boundary::cli::{
     Binary, Exception, binaries, judged, layout_findings, main_findings, manifest_findings, members,
+    test_access_findings,
 };
 
 const LAYOUT_EXCEPTIONS: &[Exception] = &[
@@ -90,6 +92,30 @@ fn every_main_is_plumbing() {
     if let Some(failure) = judged("main.rs size", &findings, MAIN_EXCEPTIONS) {
         panic!("{failure}");
     }
+}
+
+#[test]
+fn no_production_source_names_test_access() {
+    let root = skein_scratch::paths::workspace();
+    // Select candidates from tracked sources before reading their text for word boundaries and line numbers.
+    let output = Command::new("git")
+        .args(["grep", "-l", "-z", "-F", "test_access", "--", "*.rs"])
+        .current_dir(&root)
+        .output()
+        .expect("search tracked Rust sources");
+    assert!(
+        output.status.success() || output.status.code() == Some(1),
+        "git grep: {}: {}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let paths = String::from_utf8(output.stdout).expect("tracked paths are UTF-8");
+    let mut findings = Vec::new();
+    for path in paths.split_terminator('\0') {
+        let source = fs::read_to_string(root.join(path)).unwrap_or_else(|why| panic!("{path}: {why}"));
+        findings.extend(test_access_findings(path, &source));
+    }
+    assert!(findings.is_empty(), "{}", findings.join("\n"));
 }
 
 #[test]

@@ -32,10 +32,12 @@ impl AsRef<Schema> for Parsed {
     }
 }
 
+type FamilyDecoders = BTreeMap<(u16, u16), Rc<Decoder>>;
+
 #[derive(Clone, Default)]
 struct Prepared {
     texts: BTreeMap<[u8; 32], Rc<Parsed>>,
-    decoders: BTreeMap<Vec<u8>, Rc<Decoder>>,
+    decoders: BTreeMap<&'static str, FamilyDecoders>,
 }
 
 #[derive(Clone, Default)]
@@ -71,14 +73,17 @@ impl Layouts {
             }
             let prepared = Rc::make_mut(&mut self.prepared).get_mut();
             match registry {
-                keys::Own::Layout { .. } => {
-                    prepared.decoders.remove(key.as_ref());
+                keys::Own::Layout { family, number, id } => {
+                    if let Some(decoders) = prepared.decoders.get_mut(family.as_ref()) {
+                        decoders.remove(&(number, id));
+                    }
                 }
                 keys::Own::Text(digest) => {
                     prepared.texts.remove(&digest);
-                    prepared
-                        .decoders
-                        .retain(|_, decoder| decoder.text != digest && !decoder.held.as_slice().contains(&digest));
+                    for decoders in prepared.decoders.values_mut() {
+                        decoders
+                            .retain(|_, decoder| decoder.text != digest && !decoder.held.as_slice().contains(&digest));
+                    }
                 }
                 _ => unreachable!("only registry text and layout rows are observed"),
             }
@@ -101,12 +106,23 @@ impl Layouts {
         self.prepared = Rc::default();
     }
 
+    pub(super) fn serving(&self, key: &[u8], bytes: Box<[u8]>) -> Result<Box<[u8]>, String> {
+        self.prepared.borrow_mut().serving(key, bytes, |key| self.rows.get(key).map(AsRef::as_ref))
+    }
+
+    #[cfg(test)]
     fn text(&self, digest: [u8; 32]) -> Result<Rc<Parsed>, String> {
-        if let Some(schema) = self.prepared.borrow().texts.get(&digest) {
+        self.prepared.borrow_mut().text(digest, &|key| self.rows.get(key).map(AsRef::as_ref))
+    }
+}
+
+impl Prepared {
+    fn text<'a>(&mut self, digest: [u8; 32], row: &impl Fn(&[u8]) -> Option<&'a [u8]>) -> Result<Rc<Parsed>, String> {
+        if let Some(schema) = self.texts.get(&digest) {
             return Ok(schema.clone());
         }
         let key = keys::encode_own(&keys::Own::Text(digest), 1024).expect("registry text key");
-        let bytes = self.rows.get(key.as_ref()).ok_or("registered text present")?;
+        let bytes = row(&key).ok_or("registered text present")?;
         let text = wire::Text::decode(&wire::CEILINGS, &mut Reader::new(bytes))
             .map_err(|why| format!("registry text: {why:?}"))?;
         // A digest names a row; only its decoded bytes can establish equality with the binary text.
@@ -116,15 +132,21 @@ impl Layouts {
             Parsed::Registry(Box::new(schema::parse(&text.text).map_err(|why| format!("registry schema: {why:?}"))?))
         };
         let schema = Rc::new(parsed);
-        self.prepared.borrow_mut().texts.insert(digest, schema.clone());
+        self.texts.insert(digest, schema.clone());
         Ok(schema)
     }
 
-    fn decoder(&self, family: &KeptFamily, ty: &ValueType, row: &[u8]) -> Result<Decoder, String> {
-        let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(row))
+    fn decoder<'a>(
+        &mut self,
+        family: &KeptFamily,
+        ty: &ValueType,
+        bytes: &[u8],
+        row: &impl Fn(&[u8]) -> Option<&'a [u8]>,
+    ) -> Result<Decoder, String> {
+        let layout = wire::Layout::decode(&wire::CEILINGS, &mut Reader::new(bytes))
             .map_err(|why| format!("registry layout: {why:?}"))?;
-        let old = self.text(layout.text)?;
-        let old_held = layout.held.iter().map(|digest| self.text(*digest)).collect::<Result<Vec<_>, _>>()?;
+        let old = self.text(layout.text, row)?;
+        let old_held = layout.held.iter().map(|digest| self.text(*digest, row)).collect::<Result<Vec<_>, _>>()?;
         let new_held = current_schemas();
         let new = new_held
             .iter()
@@ -146,19 +168,29 @@ impl Layouts {
         Ok(Decoder { from: old.version(), to: new.version(), plan, text: layout.text, held: layout.held })
     }
 
-    pub(super) fn serving(&self, key: &[u8], mut bytes: Box<[u8]>) -> Result<Box<[u8]>, String> {
+    fn prepared_decoder(&self, family: &str, number: u16, id: u16) -> Option<&Rc<Decoder>> {
+        self.decoders.get(family)?.get(&(number, id))
+    }
+
+    fn serving<'a>(
+        &mut self,
+        key: &[u8],
+        mut bytes: Box<[u8]>,
+        row: impl Fn(&[u8]) -> Option<&'a [u8]>,
+    ) -> Result<Box<[u8]>, String> {
         let Some((family, ty)) = resolve(key) else { return Ok(bytes) };
         let Some(id) = Reader::new(&bytes).u16() else { return Ok(bytes) };
-        let key = keys::encode_own(&keys::Own::Layout { family: family.name.into(), number: ty.number, id }, 1024)
-            .expect("registry layout key");
-        let prepared = self.prepared.borrow().decoders.get(key.as_ref()).cloned();
-        let decoder = if let Some(decoder) = prepared {
-            decoder
+        // A prepared decoder needs only the semantic key. Encode a store
+        // key on a miss, when the registry row itself must be read.
+        let decoder = if let Some(decoder) = self.prepared_decoder(family.name, ty.number, id) {
+            decoder.clone()
         } else {
+            let key = keys::encode_own(&keys::Own::Layout { family: family.name.into(), number: ty.number, id }, 1024)
+                .expect("registry layout key");
             // Unit snapshots without registry rows carry the binary's family version.
-            let Some(row) = self.rows.get(key.as_ref()) else { return Ok(bytes) };
-            let decoder = Rc::new(self.decoder(family, ty, row)?);
-            self.prepared.borrow_mut().decoders.insert(key.to_vec(), decoder.clone());
+            let Some(layout) = row(&key) else { return Ok(bytes) };
+            let decoder = Rc::new(self.decoder(family, ty, layout, &row)?);
+            self.decoders.entry(family.name).or_default().insert((ty.number, id), decoder.clone());
             decoder
         };
         if decoder.plan.keeps() {
@@ -185,26 +217,21 @@ impl Layouts {
     }
 }
 
-/// Read a recovered map through its generation's registry. Rows in the same
-/// layout share schema parsing and plan preparation, not decoded values.
-pub(crate) struct RecoveredRows<'a> {
+/// Read a recovered map through its registry without copying it. Plans stay
+/// valid for the lifetime of this immutable view of one generation.
+pub(crate) struct MapReader<'a> {
     rows: &'a BTreeMap<Vec<u8>, Vec<u8>>,
-    layouts: Layouts,
+    prepared: Prepared,
 }
 
-impl<'a> RecoveredRows<'a> {
+impl<'a> MapReader<'a> {
     pub(crate) fn new(rows: &'a BTreeMap<Vec<u8>, Vec<u8>>) -> Self {
-        let registry = rows
-            .iter()
-            .filter(|(key, _)| matches!(keys::decode_own(key), Some(keys::Own::Layout { .. } | keys::Own::Text(_))))
-            .map(|(key, value)| (key.clone(), value.as_slice().into()))
-            .collect();
-        Self { rows, layouts: Layouts { rows: Rc::new(registry), ..Layouts::default() } }
+        Self { rows, prepared: Prepared::default() }
     }
 
-    pub(crate) fn serving(&self, key: &[u8]) -> Result<Box<[u8]>, String> {
+    pub(crate) fn serving(&mut self, key: &[u8]) -> Result<Box<[u8]>, String> {
         let value = self.rows.get(key).ok_or("stored row present")?;
-        self.layouts.serving(key, value.as_slice().into())
+        self.prepared.serving(key, value.as_slice().into(), |key| self.rows.get(key).map(Vec::as_slice))
     }
 }
 
@@ -355,8 +382,13 @@ pub(super) mod tests {
         }
     }
 
+    fn cached_decoder(layouts: &Layouts, key: &[u8]) -> Option<Rc<Decoder>> {
+        let Some(keys::Own::Layout { family, number, id }) = keys::decode_own(key) else { panic!("layout key") };
+        layouts.prepared.borrow().prepared_decoder(&family, number, id).cloned()
+    }
+
     fn prepared_decoder(layouts: &Layouts, key: &[u8]) -> Rc<Decoder> {
-        layouts.prepared.borrow().decoders[key].clone()
+        cached_decoder(layouts, key).expect("prepared decoder")
     }
 
     pub(in crate::referee::durable) fn assert_same_decoder(before: &Layouts, after: &Layouts, key: &[u8]) {
@@ -464,7 +496,7 @@ pub(super) mod tests {
         Op::Put { key, value: layout.encode(&wire::CEILINGS).expect("layout with held texts") }
     }
 
-    fn compare_with_fresh(layouts: &mut Layouts, key: &[u8], bytes: &[u8], step: &str) -> Result<Box<[u8]>, String> {
+    fn compare_with_fresh(layouts: &Layouts, key: &[u8], bytes: &[u8], step: &str) -> Result<Box<[u8]>, String> {
         let fresh = Layouts { rows: layouts.rows.clone(), ..Layouts::default() };
         let served = layouts.serving(key, bytes.into());
         assert_eq!(served, fresh.serving(key, bytes.into()), "{step}");
@@ -482,12 +514,12 @@ pub(super) mod tests {
         let mut puts = registry_ops(&registered);
         puts.push(Op::Put { key: text_key(held), value: encoded_text(other) });
         puts.push(with_held_texts(&registered, &key, [primary, held]));
-        let read = |layouts: &mut Layouts, step: &str| compare_with_fresh(layouts, &key, &bytes, step);
+        let read = |layouts: &Layouts, step: &str| compare_with_fresh(layouts, &key, &bytes, step);
         layouts.observe(&puts);
-        let current = read(&mut layouts, "put").expect("read registered value with held texts");
+        let current = read(&layouts, "put").expect("read registered value with held texts");
         let before = layouts.clone();
         layouts.observe(&registry_ops(&layouts));
-        assert_eq!(read(&mut layouts, "unchanged put").expect("unchanged registered value"), current);
+        assert_eq!(read(&layouts, "unchanged put").expect("unchanged registered value"), current);
         assert_same_decoder(&before, &layouts, &key);
 
         for (input, name) in
@@ -508,16 +540,16 @@ pub(super) mod tests {
                     let erase = matches!(edit, Op::Erase { .. });
                     let step = format!("{} {name}", if erase { "erase" } else { "change" });
                     layouts.observe(std::slice::from_ref(edit));
-                    let edited = read(&mut layouts, &step);
+                    let edited = read(&layouts, &step);
                     if erase && input == layout {
                         assert_eq!(edited.expect("missing layout leaves the bytes alone"), bytes);
                     } else {
                         assert!(edited.is_err(), "malformed layout or missing/malformed text must not be served");
                     }
-                    assert!(!layouts.prepared.borrow().decoders.contains_key(layout.as_ref()));
+                    assert!(cached_decoder(&layouts, &layout).is_none());
                 }
                 layouts.observe(&[Op::Put { key: input.clone(), value: value.clone() }]);
-                let served = read(&mut layouts, &format!("restore {name}")).expect("restored input");
+                let served = read(&layouts, &format!("restore {name}")).expect("restored input");
                 let row = attempt();
                 assert_eq!(codec::decode(&row.key(), &served, &fixtures::codec(), fixtures::store_names()), Some(row));
                 assert!(!Rc::ptr_eq(&before, &prepared_decoder(&layouts, &layout)));
@@ -531,7 +563,7 @@ pub(super) mod tests {
         let schema = layouts.text(primary).expect("primary text");
         let held_schema = layouts.text(held).expect("held text");
         layouts.observe(&[with_held_texts(&layouts, &key, [held, primary])]);
-        assert_eq!(read(&mut layouts, "held reorder").expect("reordered held texts"), current);
+        assert_eq!(read(&layouts, "held reorder").expect("reordered held texts"), current);
         let reordered = prepared_decoder(&layouts, &layout);
         assert!(!Rc::ptr_eq(&before, &reordered));
         assert!(Rc::ptr_eq(&schema, &layouts.text(primary).expect("unchanged primary text")));
@@ -541,7 +573,7 @@ pub(super) mod tests {
         assert_eq!(read(&mut pending, "pending reorder").expect("pending registry"), current);
         assert!(!Rc::ptr_eq(&reordered, &prepared_decoder(&pending, &layout)));
         drop(pending);
-        assert_eq!(read(&mut layouts, "rollback").expect("committed registry"), current);
+        assert_eq!(read(&layouts, "rollback").expect("committed registry"), current);
         assert!(Rc::ptr_eq(&reordered, &prepared_decoder(&layouts, &layout)));
         assert!(Rc::ptr_eq(&schema, &layouts.text(primary).expect("committed text")));
 

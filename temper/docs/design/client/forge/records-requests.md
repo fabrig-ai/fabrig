@@ -78,8 +78,9 @@ This document holds the forge's request records, split from [`records.md`](recor
   repository at set up; or `nothing`. Its outcome, `Answer`'s: *setting up*, the box asked
   for the forge's group; *set up refused*, with why: not offered (the
   forge's connection does not offer it, or no such forge), not under
-  the box, busy (`../../protocol/forge/engine.md`, 8),
-  or invalid, a name Forgejo
+  the box, busy (`../../protocol/forge/engine.md`, 8), full, a
+  `ForgeFull` as `ForgeRefusal`'s (below), a new forge past
+  `forge.forges` or `setup.runs` full, or invalid, a name Forgejo
   would refuse (the org a login of at most 40 bytes, the repository
   1 to 100 bytes of letters, digits, `.`, `_` or `-`, neither `.` nor
   `..`; skein `skein/docs/design/forge/setup/forgejo.md`, 1.9) or past the engine's
@@ -319,8 +320,13 @@ This document holds the forge's request records, split from [`records.md`](recor
   whose key or tokens `Replace` replaces; `not connected`, an `Install`
   or an `Accept` on a forge with no App, or a `Replace` on a forge
   neither connected nor stopped, nor connecting; `busy`, a run holding
-  the forge (a `Replace` on a connecting forge among them), or
-  `setup.runs` full; `no key`, a `Connect` or a `Replace` that takes a
+  the forge (a `Replace` on a connecting forge among them); `full`, a
+  fixed table full, naming it and its figure
+  (`../../draft/bounded-waits.md`, 7), on the wire `full: ForgeFull`,
+  `record ForgeFull { table: ForgeTable figure: u32 }`, `enum ForgeTable
+  { forges, setup_runs }`: `forges`, a new forge past `forge.forges`
+  (`../../protocol/forge/engine.md`, 2), and `setup_runs`, `setup.runs`
+  full; `no key`, a `Connect` or a `Replace` that takes a
   carried value and has none; `first is bot`, a `ForgejoAdmin` `Connect`
   whose `first` organization is the bot's login, case-folded
   (`../../protocol/setup/reconcile.md`, 5). Its carried value, if any, is named unused

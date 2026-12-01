@@ -1536,6 +1536,7 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::MarkedForges
                 | top::Request::Waits { .. }
                 | top::Request::CopyJudgementErased { .. }
+                | top::Request::FollowStalled { .. }
                 | top::Request::PartMarked { .. }
                 | top::Request::Marked { .. }
                 | top::Request::Erase { .. }

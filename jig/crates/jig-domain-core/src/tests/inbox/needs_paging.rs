@@ -191,7 +191,8 @@ fn every_live_need_pages_oldest_first_past_the_cache_and_stops_without_the_store
 
 #[test]
 fn a_standing_roles_person_delegate_is_live_beyond_the_first_needs_page() {
-    let (mut core, limits) = fixture();
+    let (mut core, mut limits) = fixture();
+    admit_person_reports(&mut limits);
     let standing = new_row(&core, 8, tasks::Funder::Period { project: 1, period: 1 }, None);
     fixtures::make_batch(&mut core, &limits, tasks::Party::Deployment { project: 1 }, Box::new([standing]));
     send_task(&mut core, &limits, tasks::Event::Prepare { reply_to: ReplyTo::new(Token::new(1)), task: 8 });
@@ -218,6 +219,7 @@ fn a_standing_roles_person_delegate_is_live_beyond_the_first_needs_page() {
     assert_eq!(core.tasks.task(8).unwrap().phase, tasks::Phase::Active(tasks::Active::Running { attempt: 1 }));
     let mut delegate = new_row(&core, 9, tasks::Funder::Task(8), None);
     delegate.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
+    delegate.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     drop(step(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::from_nanos(8), limits },
@@ -232,7 +234,7 @@ fn a_standing_roles_person_delegate_is_live_beyond_the_first_needs_page() {
     ));
     let task = core.tasks.task(9).expect("the standing run's delegate is live");
     assert_eq!(task.requester, tasks::Party::Task(8));
-    assert_eq!(task.contract, tasks::Contract::Report { words: 64 });
+    assert_eq!(task.contract, tasks::Contract::Report { words: tasks::REPORT_FLOOR });
     let (entries, lengths) = all(&mut core, &limits, None);
     assert_eq!(lengths.as_ref(), [3, 3, 2]);
     let entry = entries.last().unwrap();

@@ -231,7 +231,7 @@ fn the_sheet_shows_a_new_forges_refusal_above_its_foot() {
     let view = f::page_view(&root);
     let nodes = sheet(view.tree());
     let refusal = d::forge::words::set_up_refusal(d::forge::forges::SetUpRefusal::Busy);
-    assert_eq!(named(nodes, Role::Alert), [refusal]);
+    assert_eq!(named(nodes, Role::Alert), [refusal.as_ref()]);
     let alert = nodes.iter().position(|n| n.role == Role::Alert).unwrap();
     let foot = nodes.iter().position(|n| n.styles.as_slice().contains(&crate::look::WELCOME_SHEET_FOOT)).unwrap();
     assert!(alert < foot);

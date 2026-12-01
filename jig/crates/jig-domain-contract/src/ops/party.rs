@@ -870,13 +870,37 @@ pub enum Ending {
     Deleted,
 }
 
+/// A fixed table at its admission limit (client/domain/contract/answers.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct TableFull {
+    pub table: FullTable,
+    pub figure: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum FullTable {
+    SignInExchanges,
+    Exchanges,
+    Carried,
+    Mints,
+    PendingKeys,
+    CreationFlights,
+    Waiters,
+    KeySources,
+    KeyAdoptions,
+}
+
 /// An unsaved answer: nothing was made and the key may be retried.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Again {
     /// Temporary admission pressure.
     Busy,
     /// The shared retained-answer table has no unreserved place.
-    Full { held: u32, room_at: Wall },
+    Full {
+        held: u32,
+        room_at: Wall,
+    },
+    TableFull(TableFull),
     /// Restoration or a required neighbour is not ready.
     NotReady,
 }

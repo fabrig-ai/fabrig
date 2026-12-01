@@ -20,7 +20,7 @@ pub enum NeedMark {
 
 #[derive(Debug)]
 pub struct NeedPrompt {
-    /// A card's `object`; a sign-off's `c::ObjectKey::Task(row.task)`.
+    /// The inbox card, change task or follow task that identifies the prompt.
     pub object: c::ObjectKey,
     pub project: Option<u32>,
     pub mark: NeedMark,
@@ -28,6 +28,7 @@ pub struct NeedPrompt {
     pub line: NeedLine,
     pub act: NeedAct,
     pub since: Option<Wall>,
+    pub overdue: Option<Wall>,
     pub why: Option<Box<[u8]>>,
 }
 
@@ -72,17 +73,29 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
                 };
                 (c::ObjectKey::Task(row.task), Some(row.project), NeedMark::SignOff, act)
             }
+            Need::Follow { .. } => (need.object(), need.project(), NeedMark::Other, NeedAct::Web),
         };
-        let since = match need {
-            Need::Card(card) => match &card.page {
-                Some(page) => inbox::waiting_since(page),
-                None => None,
-            },
-            Need::Approval(row) => Some(row.since),
+        let (since, overdue) = match need {
+            Need::Card(card) => {
+                let since = match &card.page {
+                    Some(page) => inbox::waiting_since(page),
+                    None => None,
+                };
+                let overdue = if let Some(row) = inbox.need_row(card.object)
+                    && let Some(c::waits::Bound::At { at, then: c::AtBound::Overdue }) = row.bound
+                {
+                    Some(at)
+                } else {
+                    None
+                };
+                (since, overdue)
+            }
+            Need::Approval(row) => (Some(row.since), row.bound),
+            Need::Follow { row, .. } => (Some(row.since), Some(row.bound)),
         };
         let why = super::why(root, w, *need);
         prompts
-            .push(NeedPrompt { object, project, mark, line: need_line(need, w), act, since, why })
+            .push(NeedPrompt { object, project, mark, line: need_line(need, w), act, since, overdue, why })
             .expect("needs fit");
     }
     prompts.into_boxed()

@@ -1,6 +1,6 @@
 //! Section writes follow temper/docs/design/domain/agent/ask-temper.md, 3.
-use crate::route::document::{heading, made};
-use crate::{DocumentAction as A, DocumentRefusal as R};
+use super::{DocumentFlight, heading, made};
+use temper_engine_domain_store::{DocumentAction as A, DocumentRefusal as R};
 
 fn limits() -> jig_domain_notes::Limits {
     jig_domain_notes::Limits {
@@ -179,9 +179,8 @@ fn a_document_is_made_by_section() {
 
 #[test]
 fn the_document_flight_joins_the_note_result() {
-    use crate::route::host_route::DocumentFlight;
-    use crate::{CallAnswer as C, DocumentOutcome as O, Documented, NoteFamily};
     use jig_domain_notes::Refusal as N;
+    use temper_engine_domain_store::{CallAnswer as C, DocumentOutcome as O, Documented, NoteFamily};
     let written = O::Written { name: 1, revision: 2, lines: 3, added: 1, removed: 1, first: 3 };
     let rows = [
         (

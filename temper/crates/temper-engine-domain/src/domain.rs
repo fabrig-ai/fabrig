@@ -10,8 +10,6 @@ use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract::{StartProblem, Up, requests};
 use jig_domain_core::engine::{self, Admit, Engine};
-#[cfg(any(test, feature = "test-access"))]
-use jig_domain_core::test_access;
 use jig_domain_core::{Core, Timer};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -1085,10 +1083,10 @@ impl Domain {
     }
 
     /// Discard queued child observations in a test world, without emitting an effect or terminal.
-    #[cfg(any(test, feature = "test-access"))]
+    #[doc(hidden)]
     pub fn drain_facts(&mut self) {
         self.changed();
-        test_access::core_mut(&mut self.engine).drain_facts(&core_limits(&self.limits));
+        engine::drain_facts(&mut self.engine, &core_limits(&self.limits));
     }
 
     /// Take the oldest accepted failed answer's operator evidence, once.

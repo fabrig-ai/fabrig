@@ -8,6 +8,7 @@ pub mod chat;
 pub mod chat_line;
 pub mod chats;
 pub mod connect_model;
+pub mod follow_need;
 pub mod goals;
 pub mod home;
 pub mod how;

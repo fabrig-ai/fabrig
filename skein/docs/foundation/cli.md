@@ -353,10 +353,13 @@ otherwise.
 2. **`main.rs`:** every binary target's source is at most 30 lines, the
    same files `tests/boundary/tests/repository/fail_stop.rs` reads.
 3. **No features:** every workspace manifest, read as in
-   `tests/boundary/tests/repository/direction.rs`: no `[features]` table, no `optional`, `default-features`
-   or `features` on a member's dependency, and none on a workspace
-   crate's entry in the root's `[workspace.dependencies]`. An external
-   crate's entry there may choose its features. A member's dependency
+   `tests/boundary/tests/repository/direction.rs`: no member's manifest
+   has a `[features]` table, or a `required-features`,
+   `default-features` or `features` key anywhere in it, and no member's
+   dependency is `optional`; no workspace crate's entry in the root's
+   `[workspace.dependencies]` has `optional`, `default-features` or
+   `features`. An external crate's entry there may choose its features,
+   and no exception names a member. A member's dependency
    names a path or inherits, `workspace = true`: one with neither, a
    bare version among them, is a finding. Section 3's other rules for
    external crates are checked with the crate graph's checks

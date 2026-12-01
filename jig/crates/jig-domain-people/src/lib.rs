@@ -121,8 +121,8 @@ pub use policy_value::{
     policy_change_bytes, requirements_bytes,
 };
 pub use refusals::{
-    Accepter, Again, CeilingDimension, CeilingHolder, DependencyStatus, Ending, HoldOwner, Lack, LimitKind, Malformed,
-    NAMED_TASKS, Party, QuestionAnswerer, Refusal,
+    Accepter, Again, CeilingDimension, CeilingHolder, DependencyStatus, Ending, FullTable, HoldOwner, Lack, LimitKind,
+    Malformed, NAMED_TASKS, Party, QuestionAnswerer, Refusal, TableFull,
 };
 
 /// The deployment’s roster, not a project (domain/people/README.md, 3: the deployment’s roles).

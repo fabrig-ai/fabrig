@@ -319,6 +319,7 @@ fn outputs(
             | Request::CopyJudgementErased { .. }
             | Request::PartMarked { .. }
             | Request::Waits { .. }
+            | Request::FollowStalled { .. }
             | Request::Marked { .. }
             | Request::FullTableFact { .. }
             | Request::UnreadableAreas { .. }

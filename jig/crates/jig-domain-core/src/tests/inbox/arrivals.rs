@@ -53,11 +53,13 @@ fn a_stall_offer_arrives_as_an_ordinary_person_task_need() {
     const TASK: u64 = 2;
     const REQUESTER: u64 = 1;
     const ADDRESSEE: u64 = 6;
-    let (mut core, limits) = tree_core();
+    let (mut core, mut limits) = tree_core();
+    admit_person_reports(&mut limits);
     let root = new_row(&core, GOAL, tasks::Funder::Period { project: 1, period: 1 }, Some(1));
     fixtures::make_batch(&mut core, &limits, tasks::Party::Person(REQUESTER), Box::new([root]));
     let mut task = new_row(&core, TASK, tasks::Funder::Task(GOAL), None);
     task.executor = tasks::Executor::Person(tasks::PersonAddress::Person(ADDRESSEE));
+    task.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     fixtures::make_batch(&mut core, &limits, tasks::Party::Task(GOAL), Box::new([task]));
     let env = Env {
         now: Time::ZERO.saturating_add(limits.tasks.person_stall),

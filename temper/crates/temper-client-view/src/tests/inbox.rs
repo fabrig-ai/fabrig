@@ -913,11 +913,11 @@ fn questions_answer_inside_a_folded_disclosure_and_keep_refusals() {
     let answer = role_node(nodes, Role::Button).id;
     assert_eq!(
         crate::act(&mut view, answer, Act::Press),
-        Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Decide {
-            object: c::ObjectKey::Question { task: fixtures::INBOX_TASK, message: fixtures::INBOX_QUESTION },
-            revision: None,
-            act: c::ActKind::Answer
-        }))
+        Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Needs(
+            temper_client_domain::pages::needs::Act::SendReply {
+                object: c::ObjectKey::Question { task: fixtures::INBOX_TASK, message: fixtures::INBOX_QUESTION },
+            }
+        )))
     );
     let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
     let mut card = card.clone();

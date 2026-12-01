@@ -258,7 +258,9 @@ skein-io socket
   - the playground's start makes its fake forge on a place it chooses
     (../setup/place.md, 2; ../setup/playground.md).
 
-  A forge past `forge.forges` (`README.md`, section 6) is refused busy. The record is
+  A forge past `forge.forges` (`README.md`, section 6) is refused `full`,
+  naming the kept forges and that figure, never busy
+  (`../../client/forge/records-requests.md`, 1, `ForgeRefusal`). The record is
   then handed to the routing, as a restored one is (1): its forge
   added to the component with no access, its git identity to the
   identities' table, and an owned or fake one to the setup host, until
@@ -471,8 +473,13 @@ carries what passes between it, the root and the records.
 The engine builds the setup host once at start, checking the host's
 entrance limits and settings before it builds it, with room for
 `forge.forges`; each kept forge joins it as its record is handed over
-(1, 2) and leaves it at its removal (3). A full host answers `Why::Busy` at a Run's start, and the page shows it as busy, try again (skein's
-`forge/setup/README.md`, 4.5).
+(1, 2) and leaves it at its removal (3). A Run past `setup.runs` is
+refused before it starts, `full`, naming `setup_runs` and that figure
+(`../../client/forge/records-requests.md`, 1, `ForgeRefusal`), and the
+page says so, try again when one ends; a run already holding the forge
+is busy (6; skein's `forge/setup/README.md`, 4.5). A new forge's
+`Connect` so refused keeps the record its decision saved (2026-11-30,
+the change's question).
 
 - **Down,** `Run { run, plan }` and `Answer { run, answer }`; **up,**
   `Need { run, need }`, `Done { run, outcome }` and `Stop { run,
@@ -562,8 +569,9 @@ entrance limits and settings before it builds it, with room for
   restart forgets them, and a state used, unknown or expired is
   refused. Nothing about a state is stored.
 - **One writing run per forge at once,** and one `Reachable` beside it;
-  a second of either is refused "busy", never queued, and so is a
-  request past `setup.runs`, which counts both (skein's
+  a second of either is refused "busy", never queued; a request past
+  `setup.runs`, which counts both, is refused `full`, naming
+  `setup_runs` and its figure, never queued (skein's
   `forge/setup/README.md`, 4.3).
 
 ## 7. What the vocabulary adds

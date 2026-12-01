@@ -65,6 +65,7 @@ pub(crate) struct NeedRow {
     pub project: Box<[u8]>,
     pub words: Box<[u8]>,
     pub since: Option<Wall>,
+    pub overdue: bool,
 }
 #[derive(Debug)]
 pub(crate) struct TeamRow {
@@ -315,6 +316,14 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
             let (_, tick) = words.view().time(TimeForm::Ago, since, wall);
             part.tick = [part.tick, tick].into_iter().flatten().min();
         }
+        let overdue = match prompt.overdue {
+            Some(at) if wall < at => {
+                part.tick = Some(part.tick.unwrap_or(at).min(at));
+                false
+            }
+            Some(_) => true,
+            None => false,
+        };
         needs
             .push(NeedRow {
                 object: prompt.object,
@@ -322,6 +331,7 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
                 project,
                 words: prompt.line.words,
                 since: prompt.since,
+                overdue,
             })
             .expect("five launchpad needs");
     }
@@ -498,6 +508,7 @@ fn row(
     project: &[u8],
     title: &[u8],
     tail: &[u8],
+    signal: &[u8],
     hint: &[u8],
     mark: usize,
     picked: bool,
@@ -510,12 +521,21 @@ fn row(
     for need in part.needs.iter().take(5) {
         longest = longest.max(columns(&need.project));
     }
-    let project = padded(project, longest.saturating_add(3));
     // Sections have one column of padding on each side and two for the item mark.
     let room = if part.columns == 0 { 80 } else { usize::from(part.columns) }
         .saturating_sub(4)
         .saturating_sub(mark)
-        .saturating_sub(columns(&project));
+        .saturating_sub(columns(signal));
+    let mut project_width = longest.saturating_add(3);
+    if !signal.is_empty() {
+        project_width = project_width.min(room);
+    }
+    let project = if columns(project) <= project_width {
+        padded(project, project_width)
+    } else {
+        cut(project, project_width, words).0
+    };
+    let room = room.saturating_sub(columns(&project));
     let with_hint = room.saturating_sub(columns(hint)).saturating_sub(2);
     let hint = if hint.is_empty() || with_hint < 24 { b"" } else { hint };
     let room = if hint.is_empty() { room } else { with_hint };
@@ -524,6 +544,9 @@ fn row(
     span(b, &project, ink(picked, look::NAME));
     span(b, line.get(..split).expect("title boundary"), None);
     span(b, line.get(split..).expect("tail boundary"), ink(picked, look::HINT));
+    if !signal.is_empty() {
+        span(b, signal, Some(look::SIGNAL));
+    }
     if !hint.is_empty() {
         span(b, &padded(b"", room.saturating_sub(columns(&line)).saturating_add(2)), None);
         span(b, hint, ink(picked, look::HINT));
@@ -608,7 +631,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
                 &words.say(Word::Separator, &[]),
                 &left.state,
             ]);
-            row(b, part, &left.project, &left.title, &tail, b"", 0, picked, words);
+            row(b, part, &left.project, &left.title, &tail, b"", b"", 0, picked, words);
             b.close();
         }
         b.close();
@@ -642,7 +665,12 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
                 }
                 None => Box::default(),
             };
-            row(b, part, &need.project, &need.words, &tail, &hint, 2, picked, words);
+            let signal = if need.overdue {
+                concat(&[&words.say(Word::Separator, &[]), &words.view().say(Shared::NeedOverdue, &[])])
+            } else {
+                Box::default()
+            };
+            row(b, part, &need.project, &need.words, &tail, &signal, &hint, 2, picked, words);
             b.close();
         }
         b.close();

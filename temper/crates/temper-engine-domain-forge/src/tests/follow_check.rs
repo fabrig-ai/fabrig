@@ -20,7 +20,10 @@ fn sha1(byte: u8) -> api::Commit {
     commit
 }
 pub(crate) fn configured() -> (Domain, ChangeRow) {
-    let mut d = domain();
+    configured_in(domain())
+}
+
+pub(super) fn configured_in(mut d: Domain) -> (Domain, ChangeRow) {
     d.writers.insert(1, 1).unwrap();
     let mut target = adopted();
     target.project = PROJECT;
@@ -58,7 +61,7 @@ pub(crate) fn configured() -> (Domain, ChangeRow) {
     assert_eq!(check::select(&d, &mut row, &LIMITS), Ok(()));
     (d, row)
 }
-fn follow_setting(d: &mut Domain, revision: u64, number: u32, follow: Option<crate::settings::Follow>) {
+pub(super) fn follow_setting(d: &mut Domain, revision: u64, number: u32, follow: Option<crate::settings::Follow>) {
     use crate::settings::{Asked, Edit, SizedValue, Value};
     let edit = match follow {
         Some(follow) => Edit::Set(SizedValue { value: Value::Follow(follow), size: 128 }),

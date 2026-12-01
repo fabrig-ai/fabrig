@@ -408,7 +408,9 @@ fn unread_ways_stop_at_the_wait_deadline() {
 #[test]
 fn a_goal_in_a_way_milestone_sends_the_parent_instead_of_reading_ways() {
     let mut root = root();
-    let call = root.submit(f::extended(GOAL, &["--milestone", "812"]).as_slice());
+    let call = root.submit(
+        f::extended(GOAL, &["--milestone", "812", "--after", "12", "--after", "4", "--after", "12"]).as_slice(),
+    );
     assert_eq!(root.reads.get(&call).expect("reads milestone first").1, c::Read::Task { task: ROOT });
     assert!(root.family_reads.is_empty() && root.nothing_sent());
     let mut milestone = f::goal(ROOT, c::WaitsOn::Delegates);
@@ -421,6 +423,7 @@ fn a_goal_in_a_way_milestone_sends_the_parent_instead_of_reading_ways() {
     root.serve(call, f::task_result(milestone));
     let work = start(&root, call);
     assert_eq!((work.command, work.milestone, work.way), (w::Command::Goal, Some(ROOT), None));
+    assert_eq!(work.after.as_slice(), &[12, 4]);
 }
 
 #[test]

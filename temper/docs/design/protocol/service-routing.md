@@ -82,6 +82,46 @@ still sees the same earliest deadline for its wait. What temper adds:
   jig's application tag, encoded by `temper-protocol-store`, in the same
   commits as jig's; the forge's restart step loads them as one interval
   (store.md).
+- **A store request the routing can't take.** The routing translates
+  each of the root's store requests into the store's
+  (`../domain/root.md`, 7). One it can't take, its room full or its key,
+  cursor or range not translating, never reaches the store. It fails its
+  own work alone, answered as the store answers a request of its kind
+  that it could not serve, in order with the store's own answers. The
+  engine and its workers serve on:
+
+  | The request | Its answer |
+  |---|---|
+  | the engine's read | `Busy` (jig's `domain/engine/vocabulary.md`, 2.4) |
+  | the engine's record, proposal, window or notes page | `Failed` |
+  | the root's joined part read | its waiter's `PartLoaded`, `Busy` |
+  | the root's page past the start | `Unloaded`, to the load's owner, as a page the store refused |
+  | a commit | none: the engine stops (store-versions.md, 1) |
+
+  A checkpoint, a switch and a startup page always translate. Each
+  refusal but a commit's prints one line, with the serving binary's name
+  as every engine line has it:
+
+  ```text
+  temper-engine serve: store request refused kind={kind} load={load} task={task} why={why}
+  ```
+
+  `{kind}` is `read`, `part-read`, `record`, `proposal`, `window`,
+  `notes` or `page`; `{load}` the token its asker correlates it by (the
+  engine's load, the root's waiter or page owner); ` task={task}` is
+  there only where its range names a task; `{why}` is `{table} room full
+  ({held} of {room})`, the table `read`, `point` or `page`, or `cursor
+  did not translate`, `range did not translate` or `load tokens
+  exhausted`. The line carries no record's contents.
+
+  **A commit stops the engine,** the one kind that does. The root has
+  already taken the commit's decision and holds its outputs until the
+  commit is durable. Serving on would act on state the store never kept,
+  which a restart could not rebuild (jig's `domain/model.md`, 4). So an
+  untranslatable commit ends as a failed one does, through the root's
+  `Uncommitted` policy, with its number and why (store-versions.md, 1).
+  Otherwise only the store itself stops serving: its open refused while
+  the engine runs, its secrets not ready, a commit it fails.
 - **The identities' table,** filled from each Forgejo forge's records at
   start and from each GitHub forge's minted installation tokens as they
   come, keeping each identity's two newest generations; the routing puts

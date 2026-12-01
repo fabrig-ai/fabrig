@@ -57,6 +57,7 @@ record ApprovalSet = d::ApprovalSet
 record ApprovalPerson = d::ApprovalPerson
 record ApprovalSize = d::ApprovalSize
 record ApprovalRow by hand
+record FollowNeed by hand
 record Approvals by hand
 enum ReachKind = reach::Kind both ways
 enum ReachClass = reach::Class
@@ -165,7 +166,9 @@ enum LandRefusal = f::LandRefusal
 enum Request by hand
 record Requesting by hand
 
-enum SetUpRefusal = f::SetUpRefusal
+enum ForgeTable = f::ForgeTable
+record ForgeFull = f::ForgeFull
+enum SetUpRefusal = f::SetUpRefusal { full tuple }
 record GroupFailed
 enum StartFailure = f::StartFailure
 enum Mode = f::Mode
@@ -416,7 +419,7 @@ enum Protection = f::Protection { rule tuple }
 record Adopted by hand
 record CoreRefused by hand
 enum ForgeReason by hand
-enum ForgeRefusal = f::ForgeRefusal
+enum ForgeRefusal = f::ForgeRefusal { full tuple }
 enum LinkRefusal = f::LinkRefusal
 record Reached by hand
 record Page = f::Page { rows slice }

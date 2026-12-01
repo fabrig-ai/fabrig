@@ -18,6 +18,7 @@ mod reds;
 mod reds_channel;
 mod results;
 mod stop;
+mod store_refusal;
 mod tools;
 
 mod workers;

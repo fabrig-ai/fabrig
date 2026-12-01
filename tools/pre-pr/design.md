@@ -879,6 +879,10 @@ warning and the landing gate judges. Close and the gate count some binaries
 differently (cargo-spawning boundary tests about 7% lower, client worlds up
 to 22% higher, 2026-11-23), so a layer's sum can swing about 2% between
 them, and a red at close is one the gate would also give.
+For now (the user, 2026-12-01, as at the landing gate), budgets warn at
+close: `CLOSE_BUDGETS_WARN` prints what would refuse, after
+`budgets: past the allowance at close, a warning while budgets warn:`,
+and refuses nothing. Set to `False`, close refuses as above.
 
 **Its typed refusal.** Close exits as any check does (section 6): 0
 passed, 1 refused or broke. A worker that carries a close's typed
@@ -1083,7 +1087,11 @@ cause.
   count. Then:
   - for each failure this delivery made: its check (`format`, `old-forms
     <tree>`, `clippy <package>`, `test <binary id> <name>`, `build`,
-    `build fuzzy`, `check <name>` for a check that failed of itself), then the last lines
+    `build fuzzy`, `check <name>` for a check that failed of itself; a
+    command says what failed, since a typed refusal carries names alone:
+    `Python tests <suite>: <its first FAIL: or ERROR: line, else its log's
+    last line>`, `build check: <rustc's code, place and message>`, each at
+    most 200 bytes, read from the stream as it passes), then the last lines
     of its log: a test's JUnit output, with its alone label last where it
     has one, an error's rendered text, a tool's
     output; each at most 1,536 bytes, cut at a line's start and marked

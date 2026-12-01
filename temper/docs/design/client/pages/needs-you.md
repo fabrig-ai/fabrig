@@ -228,6 +228,14 @@
     inbox's is theirs. They join once the inbox has answered, and until the
     `approvals` watch has delivered there are none. On the terminal's inbox
     there are none either.
+  - *A follow's owner,* a follow asking its person owner to start or skip
+    a landing whose change ended without landing: a row of the
+    `approvals` document's `follows` (`../forge/records.md`, 12), its kind
+    "a follow", its question, context and acts as `../forge/README.md`,
+    4.2 has them, no primary. It merges into the open cards as an
+    approval does, with an approval's severity, its time its `since`, and
+    a filter by project takes the project's rows; one by goal or
+    milestone, or by kind, takes none, since a follow has no goal.
   - *Whole,* since a person decides on these words. The engine's read of a
     person task cuts its words at `documents.text_bytes`, so a card whose words
     are cut reads the rest through `TaskText`, as a goal's page does (`goal.md`, 2), up to
@@ -266,7 +274,9 @@
     the `.answered` lines, and a plain button-link "Home": to `AllHome`
     while `me` lists two projects or more, else to the open project's
     `Home`, else the first project's.
-  - *Its acts.* A choice answers and opens the next card. "Send" answers
+  - *Its acts.* A choice answers and opens the next card, but for one
+    longer than its person task's report bound, which stays and says so
+    (`needs-you-state.md`, 1, *A press stays under the finger*). "Send" answers
     in words. On the terminal's inbox "Later" marks it and moves on, the
     toast saying "Later: it stays in Needs you, after the others."
   - *Why it reached you* (`../../draft/what-reaches-you.md`, section 5): one

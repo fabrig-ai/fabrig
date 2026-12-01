@@ -272,6 +272,7 @@ pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
         };
         let filler = &mut batch[0];
         filler.executor = people::TaskExecutor::Person(people::PersonAddress::Role(0));
+        filler.contract = people::Contract::Report { words: jig_domain_tasks::REPORT_FLOOR };
         filler.flags.conversation = false;
         filler.budget = people::Budget::Named;
         filler.authority.spend = 32;

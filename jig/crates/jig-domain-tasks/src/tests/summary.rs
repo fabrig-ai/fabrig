@@ -14,7 +14,11 @@ fn declared_failure(executor: Executor, reason: &[u8], bound: u32) -> Harness {
     h.env.limits.result_bytes = bound;
     let mut new = task(12, &[]);
     new.executor = executor;
-    new.contract = Contract::Report { words: bound.min(32) };
+    let words = match executor {
+        Executor::Person(_) => REPORT_FLOOR,
+        Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => bound.min(32),
+    };
+    new.contract = Contract::Report { words };
     h.make(vec![new]);
     let result = TaskResult::Failure { reason: reason.into() };
     let out = match executor {

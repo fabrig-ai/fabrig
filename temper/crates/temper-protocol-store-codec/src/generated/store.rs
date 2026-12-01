@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xe7, 0x13, 0x98, 0x5b, 0x36, 0x4a, 0x6d, 0x0f, 0x80, 0x25, 0xbb, 0xde, 0xdb, 0x9c, 0x1f, 0x7d, 0xdc, 0x16, 0x18,
-    0x86, 0x0a, 0x95, 0x50, 0xd2, 0x3a, 0x36, 0x4c, 0xd8, 0xd5, 0x72, 0x05, 0xb7,
+    0x65, 0xa9, 0xe3, 0x4d, 0x12, 0x61, 0x8b, 0xa6, 0x6b, 0x32, 0x21, 0xaf, 0xe0, 0x9e, 0x19, 0x1c, 0xe6, 0xbc, 0xdc,
+    0x72, 0x57, 0xa7, 0xd4, 0xa7, 0x8e, 0x0f, 0x06, 0xba, 0xa9, 0x4d, 0xda, 0x45,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -461,6 +461,7 @@ pub struct Limits {
     pub tier_row_tier: u32,
     pub tier_row_pending: u32,
     pub tier_row_goals: u32,
+    pub tier_row_stalled_some: u32,
     pub finding_area_some: u32,
     pub finding_title: u32,
     pub finding_body: u32,
@@ -942,6 +943,7 @@ pub const CEILINGS: Limits = Limits {
     tier_row_tier: 32,
     tier_row_pending: 1_537,
     tier_row_goals: 256,
+    tier_row_stalled_some: 512,
     finding_area_some: 32,
     finding_title: 200,
     finding_body: 4_096,
@@ -1423,6 +1425,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "tier_row_tier",
     "tier_row_pending",
     "tier_row_goals",
+    "tier_row_stalled_some",
     "finding_area_some",
     "finding_title",
     "finding_body",
@@ -1908,6 +1911,7 @@ impl Limits {
             self.tier_row_tier,
             self.tier_row_pending,
             self.tier_row_goals,
+            self.tier_row_stalled_some,
             self.finding_area_some,
             self.finding_title,
             self.finding_body,
@@ -2394,6 +2398,7 @@ impl Limits {
             tier_row_tier: self.tier_row_tier.min(most),
             tier_row_pending: self.tier_row_pending.min(most),
             tier_row_goals: self.tier_row_goals.min(most),
+            tier_row_stalled_some: self.tier_row_stalled_some.min(most),
             finding_area_some: self.finding_area_some.min(most),
             finding_title: self.finding_title.min(most),
             finding_body: self.finding_body.min(most),
@@ -2877,6 +2882,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TIER_ROW_TIER,
     paths::TIER_ROW_PENDING,
     paths::TIER_ROW_GOALS,
+    paths::TIER_ROW_STALLED,
     paths::FINDING_AREA,
     paths::FINDING_TITLE,
     paths::FINDING_BODY,
@@ -4777,6 +4783,7 @@ pub mod paths {
     pub const FOLLOW_ENTRY_STATE: Path = Path::new("FollowEntry.state");
     pub const FOLLOW_ENTRY_WORD: Path = Path::new("FollowEntry.word");
     pub const FOLLOW_ENTRY_REMAKE: Path = Path::new("FollowEntry.remake");
+    pub const FOLLOW_ENTRY_NOTICE_OWED: Path = Path::new("FollowEntry.notice_owed");
     pub const FOLLOW_ENTRY_TAIL: Path = Path::new("FollowEntry (tail)");
     pub const FOLLOW_SKIP_AFTER: Path = Path::new("FollowSkip.after");
     pub const FOLLOW_SKIP_REASON: Path = Path::new("FollowSkip.reason");
@@ -5331,6 +5338,7 @@ pub mod paths {
     pub const TIER_ROW_GOALS: Path = Path::new("TierRow.goals");
     pub const TIER_ROW_GOAL: Path = Path::new("TierRow.goal");
     pub const TIER_ROW_STARTED: Path = Path::new("TierRow.started");
+    pub const TIER_ROW_STALLED: Path = Path::new("TierRow.stalled");
     pub const TIER_ROW_TAIL: Path = Path::new("TierRow (tail)");
     pub const FINDING_PROJECT: Path = Path::new("Finding.project");
     pub const FINDING_NUMBER: Path = Path::new("Finding.number");
@@ -37556,6 +37564,7 @@ pub struct FollowEntry {
     pub state: FollowState,
     pub word: bool,
     pub remake: bool,
+    pub notice_owed: bool,
 }
 
 // Record: FollowEntry.
@@ -37576,11 +37585,12 @@ impl FollowEntry {
         skein_codec::bounds::Node::Named("FollowState"),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 6, 8, 9, 11, 12, 13, 14] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 6, 8, 9, 11, 12, 13, 14, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 110;
+    pub const ENCODED_AT_ZERO: u64 = 111;
 }
 
 impl Record for FollowEntry {
@@ -37616,6 +37626,7 @@ impl Record for FollowEntry {
         field::write(field::Nested, &self.state, limits, out, paths::FOLLOW_ENTRY_STATE)?;
         field::write(field::Boolean, &self.word, limits, out, paths::FOLLOW_ENTRY_WORD)?;
         field::write(field::Boolean, &self.remake, limits, out, paths::FOLLOW_ENTRY_REMAKE)?;
+        field::write(field::Boolean, &self.notice_owed, limits, out, paths::FOLLOW_ENTRY_NOTICE_OWED)?;
         Ok(())
     }
 
@@ -37632,6 +37643,7 @@ impl Record for FollowEntry {
             state: field::read(field::Nested, limits, reader, paths::FOLLOW_ENTRY_STATE)?,
             word: field::read(field::Boolean, limits, reader, paths::FOLLOW_ENTRY_WORD)?,
             remake: field::read(field::Boolean, limits, reader, paths::FOLLOW_ENTRY_REMAKE)?,
+            notice_owed: field::read(field::Boolean, limits, reader, paths::FOLLOW_ENTRY_NOTICE_OWED)?,
         })
     }
 }
@@ -38012,7 +38024,7 @@ impl Record for FollowRow {
         field::write(field::Optional { item: field::Fixed::<32> }, &self.heard, limits, out, paths::FOLLOW_ROW_HEARD)?;
         field::write(field::Optional { item: field::U64 }, &self.task, limits, out, paths::FOLLOW_ROW_TASK)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.follow_row_stopped_some.min(CEILINGS.follow_row_stopped_some) } }, &self.stopped, limits, out, paths::FOLLOW_ROW_STOPPED)?;
-        field::write(field::Sequence { limit: limits.follow_row_queue.min(CEILINGS.follow_row_queue), minimum: 82, item: field::Nested }, &self.queue, limits, out, paths::FOLLOW_ROW_QUEUE)?;
+        field::write(field::Sequence { limit: limits.follow_row_queue.min(CEILINGS.follow_row_queue), minimum: 83, item: field::Nested }, &self.queue, limits, out, paths::FOLLOW_ROW_QUEUE)?;
         field::write(field::Sequence { limit: limits.follow_row_skips.min(CEILINGS.follow_row_skips), minimum: 36, item: field::Nested }, &self.skips, limits, out, paths::FOLLOW_ROW_SKIPS)?;
         field::write(field::Optional { item: field::Nested }, &self.parity, limits, out, paths::FOLLOW_ROW_PARITY)?;
         field::write(field::Sequence { limit: limits.follow_row_questions.min(CEILINGS.follow_row_questions), minimum: 23, item: field::Nested }, &self.questions, limits, out, paths::FOLLOW_ROW_QUESTIONS)?;
@@ -38029,7 +38041,7 @@ impl Record for FollowRow {
             heard: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::FOLLOW_ROW_HEARD)?,
             task: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FOLLOW_ROW_TASK)?,
             stopped: field::read(field::Optional { item: field::Bytes { limit: limits.follow_row_stopped_some.min(CEILINGS.follow_row_stopped_some) } }, limits, reader, paths::FOLLOW_ROW_STOPPED)?,
-            queue: field::read(field::Sequence { limit: limits.follow_row_queue.min(CEILINGS.follow_row_queue), minimum: 82, item: field::Nested }, limits, reader, paths::FOLLOW_ROW_QUEUE)?,
+            queue: field::read(field::Sequence { limit: limits.follow_row_queue.min(CEILINGS.follow_row_queue), minimum: 83, item: field::Nested }, limits, reader, paths::FOLLOW_ROW_QUEUE)?,
             skips: field::read(field::Sequence { limit: limits.follow_row_skips.min(CEILINGS.follow_row_skips), minimum: 36, item: field::Nested }, limits, reader, paths::FOLLOW_ROW_SKIPS)?,
             parity: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FOLLOW_ROW_PARITY)?,
             questions: field::read(field::Sequence { limit: limits.follow_row_questions.min(CEILINGS.follow_row_questions), minimum: 23, item: field::Nested }, limits, reader, paths::FOLLOW_ROW_QUESTIONS)?,
@@ -47117,6 +47129,7 @@ pub struct TierRow {
     pub goals: List<TierGoal>,
     pub goal: Option<u64>,
     pub started: Option<u64>,
+    pub stalled: Option<Box<[u8]>>,
 }
 
 // Record: TierRow.
@@ -47162,11 +47175,13 @@ impl TierRow {
         skein_codec::bounds::Node::Option { item: 36 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 38 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 18, 19, 21, 23, 25, 26, 28, 30, 32, 33, 35, 37, 39] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tier_row_stalled_some) },
+        skein_codec::bounds::Node::Option { item: 40 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 18, 19, 21, 23, 25, 26, 28, 30, 32, 33, 35, 37, 39, 41] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 807;
+    pub const ENCODED_AT_ZERO: u64 = 812;
 }
 
 impl Record for TierRow {
@@ -47216,6 +47231,7 @@ impl Record for TierRow {
         field::write(field::Sequence { limit: limits.tier_row_goals.min(CEILINGS.tier_row_goals), minimum: 16, item: field::Nested }, &self.goals, limits, out, paths::TIER_ROW_GOALS)?;
         field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::TIER_ROW_GOAL)?;
         field::write(field::Optional { item: field::U64 }, &self.started, limits, out, paths::TIER_ROW_STARTED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.tier_row_stalled_some.min(CEILINGS.tier_row_stalled_some) } }, &self.stalled, limits, out, paths::TIER_ROW_STALLED)?;
         Ok(())
     }
 
@@ -47246,6 +47262,7 @@ impl Record for TierRow {
             goals: field::read(field::Sequence { limit: limits.tier_row_goals.min(CEILINGS.tier_row_goals), minimum: 16, item: field::Nested }, limits, reader, paths::TIER_ROW_GOALS)?,
             goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TIER_ROW_GOAL)?,
             started: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TIER_ROW_STARTED)?,
+            stalled: field::read(field::Optional { item: field::Bytes { limit: limits.tier_row_stalled_some.min(CEILINGS.tier_row_stalled_some) } }, limits, reader, paths::TIER_ROW_STALLED)?,
         })
     }
 }
@@ -51176,6 +51193,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.tier_row_tier,
     CEILINGS.tier_row_pending,
     CEILINGS.tier_row_goals,
+    CEILINGS.tier_row_stalled_some,
     CEILINGS.finding_area_some,
     CEILINGS.finding_title,
     CEILINGS.finding_body,

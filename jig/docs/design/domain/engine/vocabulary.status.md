@@ -39,13 +39,16 @@
   `Timer::Advance`, not a function. Decided by goal 19175's designer and
   narrowed by its requester's answer, 2026-11-30.
 - **Design departs:** 2.3: kits and worlds keep an exclusive access to
-  the core, `test_access`'s `core_mut` and `step_core`, behind the
-  test-only gate `test-access`, where the draft's 4.5 has worlds read
-  and set up the engine as its peers do. Why: about 350 set-ups, and
-  the fleet's host commands the tests drive, have no port yet, and
-  moving them onto the ports and seeded stored records is a later pass
-  (3), outside the milestone. No production crate enables the gate.
-  Decided by goal 19175's requester, 2026-11-30.
+  the core, `test_access`'s `core_mut` and `step_core`, where the
+  draft's 4.5 has worlds read and set up the engine as its peers do.
+  Why: about 350 set-ups, and the fleet's host commands the tests
+  drive, have no port yet, and moving them onto the ports and seeded
+  stored records is a later pass (3), outside the milestone. Decided by
+  goal 19175's requester, 2026-11-30. The module is compiled in every
+  build, hidden from the documentation, and the repository step
+  refuses a production source that names it
+  (`jig/docs/design/domain/testing.md`, 4), by the user's approval of
+  2026-12-01.
 - **Design departs:** 2.3: temper's forge and pages still read jig's
   state through `Engine::core`, shared and read-only, where the draft's
   4.5 removes the access. Why: those reads go when the children become

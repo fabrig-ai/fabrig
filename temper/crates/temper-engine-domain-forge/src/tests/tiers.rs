@@ -18,6 +18,7 @@ mod hold;
 mod post;
 mod red;
 mod unconfigured;
+mod waits;
 
 const TIER: &[u8] = b"browser";
 const TIER_TASK: u64 = 61;
@@ -184,7 +185,7 @@ fn outcome(d: &mut Domain, entry: u64, outcome: skein_forge_client::Outcome) {
         kept.entry.start = Some(skein_forge_client::Position { at: env().now, comment: 0, review: 0, review_page: 1 });
     }
     let mut out = Queue::uncapped();
-    crate::tiers::outcome(d, entry, outcome, &mut out);
+    crate::tiers::outcome(d, &env(), entry, outcome, &mut out);
     d.entries.remove(&entry);
 }
 #[test]
@@ -218,6 +219,7 @@ fn a_tier_waits_for_a_gate_and_restored_tiers_reserve_the_workflow() {
     let gate_key =
         ReceiptKey { project: 5, repository: REPO, check: Check::Gate(b"gate".as_slice().into()), key: [8; 32] };
     let mut gate = runs::follow();
+    gate.task = TIER_TASK + 100;
     gate.workflow = b"tier.yml".as_slice().into();
     gate.commit = BASE;
     gate.inputs = landing::inputs(BASE, gate_key.key, None, false);
@@ -1229,7 +1231,7 @@ fn waiting_tier_task_wakes_at_its_wall_deadline() {
             collect(out).iter().filter(|request| **request == Request::WakeProcedure { task: TIER_TASK }).count(),
             1
         );
-        assert_eq!(d.next_wall_deadline(), None);
+        assert_eq!(d.next_wall_deadline(), Some(fixtures::wall_after(&env(), LIMITS.waits.step)));
         let mut out = Queue::uncapped();
         fire(&mut d, &clock, &mut out);
         assert!(!collect(out).contains(&Request::WakeProcedure { task: TIER_TASK }));
@@ -1248,7 +1250,7 @@ fn offered_tier_spends_only_its_own_wait() {
     let poll = Wall::from_nanos(env().wall.as_nanos() + LIMITS.client.poll.as_nanos());
     assert_eq!(d.next_wall_deadline(), Some(poll));
     d.offered_landing(NEXT_TASK);
-    assert_eq!(d.next_wall_deadline(), None);
+    assert_eq!(d.next_wall_deadline(), Some(fixtures::wall_after(&env(), LIMITS.waits.step)));
     let mut clock = env();
     clock.wall = poll;
     let mut out = Queue::uncapped();
@@ -1387,11 +1389,12 @@ fn late_dispatch_and_read_answers_cannot_revive_a_closed_tier_task() {
     let mut late = Queue::uncapped();
     crate::tiers::outcome(
         &mut d,
+        &env(),
         DISPATCH,
         skein_forge_client::Outcome::Made { made: skein_forge_client::Made::Set, found: false },
         &mut late,
     );
-    crate::tiers::veto(&mut d, TIER_TASK, DISPATCH, &mut late);
+    crate::tiers::veto(&mut d, &env(), TIER_TASK, DISPATCH, &mut late);
     crate::tiers::answered(&mut d, &env(), owner, Ok(api::Answer::Runs { runs: Box::new([]), more: false }), &mut late);
     assert!(collect(late).is_empty());
     assert_eq!(row(&d), &before);
@@ -1436,7 +1439,7 @@ fn restart_spends_tier_waits_and_wakes_their_tasks() {
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     let out = outputs(&mut d, Event::CatchUp);
     assert!(out.contains(&Request::WakeProcedure { task: TIER_TASK }));
-    assert_eq!(d.next_wall_deadline(), None);
+    assert_eq!(d.next_wall_deadline(), Some(Wall::from_nanos(LIMITS.waits.step.as_nanos())));
 }
 
 mod reports;

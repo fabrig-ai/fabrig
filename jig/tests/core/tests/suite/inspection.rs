@@ -573,6 +573,7 @@ fn closing_names_the_cores_host_and_the_tasks_own_words() {
 #[test]
 fn a_person_task_wakes_its_person() {
     let mut world = jig_core_world::stories::offers::world_with_policy(11733, None, |limits, rules, policy| {
+        jig_test_profile::admit_person_reports(limits, 1);
         limits.core.tasks.executor_kinds = 3;
         limits.core.authority.executors = 3;
         limits.core.documents.executors = 3;

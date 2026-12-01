@@ -858,6 +858,12 @@ fn rendered(
             core_refused(&mut text, &refusal, tool)?;
             true
         }
+        CallAnswer::OutboxFull { entries } => {
+            text.add(b"Unavailable for now: the forge's outbox is full, at most ")?;
+            text.number(u64::from(*entries))?;
+            text.add(b" entries; try again once its writes settle.")?;
+            true
+        }
         CallAnswer::ForgeEffect { entry, outcome, .. } => {
             text.add(b"Forge effect ")?;
             text.number(*entry)?;
@@ -1595,7 +1601,9 @@ fn ordinary_task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -
         Refusal::Executor => text.add(b"executor"),
         Refusal::Spec => text.add(b"specification"),
         Refusal::Contract => {
-            text.add(b"result contract (words at most the result bound; a person's or a role's report at least 1)")
+            text.add(b"result contract (words at most the result bound; a person's or a role's report at least ")?;
+            text.number(u64::from(jig_domain_tasks::REPORT_FLOOR))?;
+            text.add(b")")
         }
         Refusal::AuthorityShape => text.add(b"authority shape"),
         Refusal::Inputs => text.add(b"historical inputs"),

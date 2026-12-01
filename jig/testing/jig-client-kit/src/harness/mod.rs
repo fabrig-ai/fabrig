@@ -40,6 +40,9 @@ pub trait App: Sized {
     fn view_limits(view: &Self::View) -> skein_ui::Limits;
     fn patch_limit(view: &Self::View) -> u32;
     fn seen(tree: &Tree) -> Vec<Seen>;
+    fn seen_view(view: &Self::View) -> Vec<Seen> {
+        Self::seen(Self::tree(view))
+    }
     /// Translate a keyed wire request without reading root state.
     fn sent(request: &Self::Request) -> Option<Sent>;
     /// The jig request crossing the public wire boundary, when this application reports one.

@@ -58,6 +58,13 @@ impl Engine {
         self.core.tasks.task(task).is_some()
     }
 
+    /// The task's own wait facts, without the task document's line limit.
+    #[must_use]
+    pub fn task_wait_facts(&self, task: u64) -> Box<[crate::Wait]> {
+        let Some(row) = self.core.tasks.task(task) else { return Box::new([]) };
+        self.core.inspection_wait_facts(row)
+    }
+
     /// Delegation gains and omissions from the completed start.
     #[must_use]
     pub fn settings_brought(&self) -> &crate::settings::Brought {
@@ -272,6 +279,12 @@ pub fn seal(engine: &mut Engine, wrote: bool, out: &mut Queue<Request>) {
     if let Some(header) = engine.core.decision_header(wrote) {
         out.push(Request::Write(store::Write::Save(header)));
     }
+}
+
+/// Discard queued child observations without changing a decision.
+#[doc(hidden)]
+pub fn drain_facts(engine: &mut Engine, limits: &Limits) {
+    engine.core.drain_facts(limits);
 }
 
 /// Reclaim retired slots at the iteration boundary.
