@@ -266,7 +266,9 @@
     the `.answered` lines, and a plain button-link "Home": to `AllHome`
     while `me` lists two projects or more, else to the open project's
     `Home`, else the first project's.
-  - *Its acts.* A choice answers and opens the next card. "Send" answers
+  - *Its acts.* A choice answers and opens the next card, but for one
+    longer than its person task's report bound, which stays and says so
+    (`needs-you-state.md`, 1, *A press stays under the finger*). "Send" answers
     in words. On the terminal's inbox "Later" marks it and moves on, the
     toast saying "Later: it stays in Needs you, after the others."
   - *Why it reached you* (`../../draft/what-reaches-you.md`, section 5): one

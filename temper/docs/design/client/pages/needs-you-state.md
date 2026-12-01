@@ -95,7 +95,8 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     nothing. At 5 seconds the `Answer` goes, its words the choice's
     or the reply's; after that its line shows no "Undo". A refused answer
     puts the card back with the refusal's words on it, as does an answer
-    the engine did not keep. A tab closed inside the 5 seconds sends
+    the engine did not keep, and says so where the person is looking
+    (*A refused answer*, below). A tab closed inside the 5 seconds sends
     nothing and the question stays open. A finding's "Backlog" is held
     the same way, in the same list and deadline (`home-findings.md`, 1,
     *A finding's own card*): its card leaves the open ones at once, with
@@ -116,7 +117,41 @@ This document holds what the client keeps, split from [`needs-you.md`](needs-you
     rows. A press of a drawn choice that a bound refuses (its words, or 64
     answers already held) moves nothing and says so, in the toast "That
     answer wasn't sent. Press it again.": an answer never goes unsent with
-    nothing shown.
+    nothing shown. A person task's own report bound (its contract's
+    `words`, read from the task its card holds, so that a question stored
+    with a one-byte bound reads so too) bounds what its card sends:
+    - *A choice* whose words are longer moves nothing, holds nothing and
+      sends nothing: its card says the limit as the engine's refusal
+      would, "Limit reached: words are at most N bytes", N that bound
+      (*A refused answer*, *Its words*), with no toast, and its reply
+      stays open, the terminal inbox's "Answer in words" unfolded.
+    - *A reply* is counted against the lesser of that bound and the
+      person's own words bound: past it, its excess is drawn and "Send"
+      moves nothing, as past the person's bound alone.
+  - *A refused answer,* the request of 2026-12-01: an answer put back as
+    *The held send* says, refused, lost or not kept, is said:
+    - *When it comes back,* in the toast "Not answered: “TITLE”.
+      REFUSAL", whatever page shows, the browser's and the terminal's
+      alike: TITLE the answered line's, cut at 57 characters plus "…"
+      past 60, and REFUSAL its words (*Its words*). It replaces the
+      toast standing, as a newer one does; the answered lines keep their
+      "Undo".
+    - *On its card,* REFUSAL, from then until the person's next answer
+      on that card is held, it is marked later, or a newer refusal of it
+      replaces it, wherever the card shows: above the open card's
+      choices; after a closed row's SHORT; under Home's first need's
+      question and after a Home line's text; under the terminal inbox's
+      card (`needs-you-terminal.md`, 1, **A question**). Opening or
+      reading the card leaves it.
+    - *Its words* are the shared view's, which the TUI's foot reads too
+      (`../tui/pages/chat.md`, 2): jig's words for its refusal, a limit
+      naming its bound as ctl does, "Limit reached: words are at most N
+      bytes", N jig's `Limit::Words`'s own `limit`, or, for a person
+      task's answer refused as past its contract (`Limit::Admission` of
+      `AdmissionLimit::Contract`), the task's report bound its card
+      holds; a lost answer "It is not known whether this answer
+      arrived."; one never sent "This answer was not sent.". No outcome
+      a card is put back with draws nothing.
   - *The toast,* one at a time, 4.5 seconds (5 for Backlog, until the
     send), with one optional act; drawn
     with the status role at the end of the frame, in a region named "Notices"

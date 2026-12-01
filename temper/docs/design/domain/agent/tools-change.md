@@ -71,18 +71,28 @@ any `delegate` (jig's authority, named and decided once):
 A `delegate` refused for an executor or a grant says, too, that a
 repository change is `change`'s.
 
-**A person's report has a floor.** jig refuses a report contract bound at
-0 words addressed to a person or a role (jig's `domain/people/README.md`,
-7), and the run learns it before and after the call:
+**A person's report has a floor.** jig refuses a report contract
+addressed to a person or a role bound under its floor, `REPORT_FLOOR`,
+256 bytes (jig's `domain/people/README.md`, 7), which temper's choices
+keep within: a choice's words are at most `CUE_BYTES`, no more than the
+floor (`agents.md`, 2). A `words` read as a count to copy once asked a
+person with 1, and no choice the client sent fitted; so the run learns
+what `words` counts, and the floor, before and after the call:
 
 - **The schema says it:** `delegate`'s `contract` description ends
-  `A person's or a role's report: words at least 1.`; its `words` keeps
-  `minimum` 0, which an agent's report and a verdict's choices still
-  take.
+  `A report's words: the most bytes its answer may hold; a person's or a
+  role's at least 256, and a question to a person takes 4096.`, and its
+  `words` property's description reads `The most bytes the answer may
+  hold. A person's or a role's report: at least 256; a question to a
+  person takes 4096.` 4096 is what the stock charters and `finding
+  escalate` ask with. `words` keeps `minimum` 0, which an agent's report
+  and a verdict's choices still take. The host-tools contract's frozen
+  versions keep the words they were frozen with.
 - **The refusal names the bound:** a batch refused as `Refusal::Contract`
   reads `task <N> result contract (words at most the result bound; a
-  person's or a role's report at least 1)`, whatever the tool that made
-  the batch, so that a run can mend the member it names.
+  person's or a role's report at least 256)`, its figure jig's floor,
+  whatever the tool that made the batch, so that a run can mend the
+  member it names.
 
 **What a plan decides.** Beside the words and the repository, a call
 names what a plan decides of each change, and the root still builds the
