@@ -9,4 +9,4 @@
   - 8: no owner keeps a backstop; pacing scans the inbox alone (`jig/docs/design/domain/tasks/messages.md`, 3).
   - 10: `temper/docs/design/domain/areas.md`, 5, sends findings news one entry a finding while the inbox has room (change 28882) and keeps no delivery state; `temper/docs/design/domain/findings.md`, 6, has no `defer`; the tiers' direct reds, a copy's repair approvals and failed saves keep none either.
 - **Design departs:** none.
-- **Open:** 14's three questions: the reminder's pace after the first (the draft's default: daily), a deferral's longest span, and whether a red sent straight to a goal is a holding of its own.
+- **Open:** 14: whether a red sent straight to a goal is a holding of its own, or every red is filed as a finding routed to its goal (the draft's recommendation).
