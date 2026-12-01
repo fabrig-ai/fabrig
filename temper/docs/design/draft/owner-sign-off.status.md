@@ -1,0 +1,10 @@
+# owner-sign-off: status
+
+2026-12-01. Where the design lags or departs from [owner-sign-off.md](owner-sign-off.md).
+
+- **Design lags:**
+  - 3: [../domain/forge/temper-dir.md](../domain/forge/temper-dir.md), section 4 reads coverage from the capped comparison, a comparison that isn't whole being covered; [../domain/forge/change/gates.md](../domain/forge/change/gates.md), section 2 reads `Touched` from it, a comparison that isn't whole touching every set.
+  - 4.1, 4.2: [../domain/forge/temper-dir.md](../domain/forge/temper-dir.md), section 5 counts only an approval on the forge.
+  - 4.3: the same section and [../protocol/temper-dir.md](../protocol/temper-dir.md), 8.2 refuse `ci.toml` where no owner has a forge account the root knows.
+  - 4.4: [../domain/forge/waits.md](../domain/forge/waits.md), section 2 names the `sign-off` wait, but a turn's member waiting for an owner reports a step's wait.
+- **Open:** none.
