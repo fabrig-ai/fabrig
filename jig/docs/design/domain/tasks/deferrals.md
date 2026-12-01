@@ -210,7 +210,9 @@ questions, is `../engine/waits.md`, 2 and 4.
   removed. Its holding is then owed again, its pace mark that instant
   (`holdings.md`, 6): a connector holding is due its reminder at once,
   and a question is judged as a heard question left open (`stuck.md`,
-  4), in that decision.
+  4), in that decision. A holding that ends its deferral unheard is
+  heard then, its receipt the deferral's own attempt and *since*,
+  since that act named it (`holdings.md`, 4).
 - **A run in between** finds the deferred question in its waiting
   section with its deferral (`../engine/briefs.md`, 1.2), and may answer
   it early or defer it again.
