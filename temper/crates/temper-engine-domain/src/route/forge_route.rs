@@ -44,7 +44,7 @@ use change_plan::{ChangeHead, change_batch_spend, change_dependencies, change_ta
 pub(super) use change_plan::{HandedSource, OpenedSource, prepared_parameter_conflict, task_refusal};
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
 use temper_engine_domain_translate::{
-    Holdings, change_delegate, change_llm, change_plan, forge_people, in_subtree, workspaces,
+    Holdings, change_delegate, change_llm, change_plan, forge_people, in_subtree, resource_hold_words, workspaces,
 };
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
@@ -1676,7 +1676,7 @@ fn making_account(
     if hold.task != task {
         return false;
     }
-    if words.starts_with(&holds::make_words(domain, &name, b"")) {
+    if words.starts_with(&resource_hold_words::make_words(&domain.forge, &name, b"")) {
         return true;
     }
     // A write's terminal account can supersede MakeFailed's read account.
@@ -4230,7 +4230,7 @@ fn outputs_judging(
             }
             forge::Request::Taken { task, resource, by } => {
                 if admission_refused(domain, task, &mut claim) {
-                    let words = holds::taken_words(domain, &resource, by);
+                    let words = resource_hold_words::taken_words(&domain.forge, &resource, by);
                     holds::hold_as(domain, task, tasks::Hold::HoldsWaited, &words);
                 }
             }
@@ -4246,7 +4246,13 @@ fn outputs_judging(
             }
             forge::Request::ResourceRefused { task, operation, resource, cause } => {
                 if admission_refused(domain, task, &mut claim) {
-                    let words = holds::refused_words(domain, Some(task), operation, resource.as_ref(), cause);
+                    let words = resource_hold_words::refused_words(
+                        &domain.forge,
+                        Some(task),
+                        operation,
+                        resource.as_ref(),
+                        cause,
+                    );
                     match cause {
                         forge::RefusalCause::Limit { member, .. } => {
                             let set = limit_holds::set(member, operation, resource.as_ref());
@@ -4261,8 +4267,8 @@ fn outputs_judging(
                 }
             }
             forge::Request::HeadRefused { task, resource, configured, needed } => {
-                let words = holds::refused_words(
-                    domain,
+                let words = resource_hold_words::refused_words(
+                    &domain.forge,
                     task,
                     b"record branch head",
                     Some(&resource),
@@ -4283,11 +4289,11 @@ fn outputs_judging(
                 }
             }
             forge::Request::MakeFailed { task, resource, reason } => {
-                let words = holds::make_words(domain, &resource, &reason);
+                let words = resource_hold_words::make_words(&domain.forge, &resource, &reason);
                 holds::hold_as(domain, task, tasks::Hold::EffectFailed, &words);
             }
             forge::Request::LostReadFailed { task, attempt, resource, reason } => {
-                let words = holds::lost_words(domain, task, attempt, &resource, &reason);
+                let words = resource_hold_words::lost_words(&domain.forge, task, attempt, &resource, &reason);
                 holds::hold_as(domain, task, tasks::Hold::ResourceUnavailable, &words);
             }
             forge::Request::Outcome { entry, task, outcome, account } => {
