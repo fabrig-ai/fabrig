@@ -156,7 +156,8 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             send_host(engine, channel, relay_record(task, attempt, name, host::Relayed::Busy));
         }
         root::Delivery::Message { channel, task, attempt, word } => {
-            send_host(engine, channel, message_record(task, attempt, &word));
+            let down = jig_protocol_charter::message(Token::new(task), Token::new(attempt), &word);
+            send_host(engine, channel, down);
         }
         root::Delivery::CallAnswer { channel, task, attempt, name, call, .. } => match call.answer {
             core::SettledAnswer::Host { error, body } => {
@@ -228,17 +229,6 @@ fn assigned_job(engine: &mut Engine, channel: Token, job: host::JobAssignment, i
 fn send_host(engine: &mut Engine, channel: Token, down: host::LinkDown) {
     if let Some(workers) = &mut engine.workers {
         workers.send(engine.env.now, channel, down, &engine.values, &mut engine.tools, &mut engine.events);
-    }
-}
-
-fn message_record(task: u64, attempt: u64, word: &jig_domain_tasks::Word) -> host::LinkDown {
-    host::LinkDown::Message {
-        run: Token::new(task),
-        attempt: Token::new(attempt),
-        name: Token::new(word.number),
-        sender: word.from.sender(),
-        finish_requested: jig_domain_tasks::finish_requested(word),
-        words: jig_protocol_tools::words(word),
     }
 }
 
@@ -391,7 +381,7 @@ fn party_held(engine: &mut Engine, value: party::Out) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Token, host, message_record, relay_record};
+    use super::{Token, host, relay_record};
     use jig_domain_tasks as tasks;
     use skein_lib::Wall;
 
@@ -410,7 +400,7 @@ mod tests {
             passed: None,
         };
         assert_eq!(
-            message_record(2, 3, &message),
+            jig_protocol_charter::message(run, attempt, &message),
             host::LinkDown::Message {
                 run,
                 attempt,
