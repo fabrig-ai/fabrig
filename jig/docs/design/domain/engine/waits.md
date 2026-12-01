@@ -196,7 +196,7 @@ A closed set, so that every view, test and tool reads the same names.
   (`temper/docs/design/draft/deferred-questions.md`, 8): a task's
   document lists, apart from its own waits, each question whose current
   holding is the task's (`../tasks/deferrals.md`, 2), at its first
-  holding or passed up to it, seen or not, as its asker's wait for it:
+  holding or passed up to it, heard or not, as its asker's wait for it:
   the same `question` record its asker's document lists, its deferral
   among it. They are oldest first by *since*, then by number, within the
   document's lines, with their count. None of them is a wait of the

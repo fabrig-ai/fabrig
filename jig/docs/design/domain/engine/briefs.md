@@ -203,7 +203,7 @@ nothing to go on, so every brief shows the open questions:
 - **Which.** Each question asked of the task that is still open: its
   asker holds the question's credit (../tasks/lifecycle-endings.md, 1), with
   the task as its answerer, and the task has heard no answer to it;
-  then each question passed up to the task that a fence of its has seen
+  then each question passed up to the task that a fence of its has heard
   (../tasks/deferrals.md, 2). A question this run's start carries as a
   message, its word or its passed-up entry, is left out, since the run
   reads it whole as a message; a holding's met deferral or reminder
@@ -249,8 +249,9 @@ nothing to go on, so every brief shows the open questions:
   show.
 
 The same open questions, undeferred, are among every run's reasons
-(../tasks/messages.md, 6), and a seen one left open is reminded once
-(../tasks/lifecycle.md, 2).
+(../tasks/messages.md, 6), and a heard one left open is reminded at the
+park and then every 30 minutes (../tasks/lifecycle.md, 2;
+../tasks/holdings.md, 6).
 
 ### 1.3 The unrecorded words and answers in the waiting section
 

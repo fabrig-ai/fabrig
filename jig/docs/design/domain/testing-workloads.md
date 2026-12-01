@@ -200,8 +200,8 @@ over the same workload, recorded as it is set up:
   both parties hold roles in the project (`tasks/messages.md`, 5). Each
   goal's run reads its question and parks without answering. The last
   park closes the circle and starts the reminders (`tasks/stuck.md`, 5).
-  Each goal takes its one reminder through a fence (`tasks/deferrals.md`,
-  5) and parks again. The goals and their delegates take `Waits`: the
+  Each goal takes its reminder at the park through a fence
+  (`tasks/deferrals.md`, 5) and parks again. The goals and their delegates take `Waits`: the
   driver checks that all settle idle, with no run try spent and no hold.
 - **`PARKS_ON_NOTHING`:** a delegate with no child whose run parks at
   each wake with nothing left to await. It takes `Stuck`: held past its
@@ -232,7 +232,7 @@ among them, stays the planning fixture's, and a seed that draws neither
 keeps 512.
 
 - **Deferrals:** `Faults`, part `deferrals`, draws acts the driver runs
-  on a seen, unanswered holding once the circle has settled. It checks
+  on a heard, unanswered holding once the circle has settled. It checks
   that each met condition brings an entry that a fence takes, and each dead
   condition leaves neither a deferral nor its subscription
   (`tasks/deferrals.md`, 4 and 5). The pass-up case also checks that the
@@ -241,8 +241,9 @@ keeps 512.
   (`tasks/deferrals.md`, 6).
 - **The holding wake ledger** records wakes from committed rows, not
   from entries merely offered to a run. At each quiet point it checks
-  that no holding wakes its holder by reminder twice or wakes it while
-  its deferral is pending. An untaken met entry must have its holder
+  that no holding wakes its holder by reminder twice within one pace,
+  30 minutes (`tasks/holdings.md`, 6), or wakes it while its deferral is
+  pending. An untaken met entry must have its holder
   due, preparing, claimed or running. The ledger records reminder wakes
   in the sweep's fault ledger as `REMINDER`.
 
