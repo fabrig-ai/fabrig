@@ -1,5 +1,6 @@
 //! Tasks rows translated to their generated family (protocol/store/records.md, 1).
 pub mod activity;
+pub use activity::{message_kind_to_domain, message_kind_to_record};
 pub mod carried;
 mod lifecycle;
 mod models;
@@ -48,6 +49,10 @@ pub(crate) const EMPTY: wire::Limits = wire::Limits {
     run_sources_source: 0,
     run_sources_guides_some: 0,
     model_effort_speed_some: 0,
+    connector_holding_subject: 0,
+    connector_holding_line: 0,
+    task_record_connector_holdings: 0,
+    live_hot_connector_holdings: 0,
     question_relay_words: 0,
     deferral_words: 0,
     question_answer_notice_words: 0,
@@ -356,6 +361,10 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         task_interests_references: domain.references,
         task_interests_subscriptions: wire::CEILINGS.task_interests_subscriptions,
         task_interests_inbox: domain.inbox_messages.checked_add(2)?,
+        connector_holding_subject: wire::CEILINGS.connector_holding_subject,
+        connector_holding_line: wire::CEILINGS.connector_holding_line,
+        task_record_connector_holdings: domain.inbox_messages,
+        live_hot_connector_holdings: domain.inbox_messages,
         task_interests_notice_credits: domain.inbox_messages,
         task_interests_unrecorded_answers: domain.inbox_messages.checked_add(2)?,
         task_interests_saved: domain.saved_resources,

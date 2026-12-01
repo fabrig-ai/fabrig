@@ -354,6 +354,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     count(RestoreBound::Dependencies, value.added.len(), limits.dependencies)?;
     count(RestoreBound::Dependencies, value.started_from.len(), limits.dependencies)?;
     count(RestoreBound::InboxMessages, value.questions.len(), limits.inbox_messages)?;
+    count(RestoreBound::InboxMessages, value.connector_holdings.len(), limits.inbox_messages)?;
     for credit in &value.questions {
         if let Some(offer) = &credit.offer {
             match (&offer.holder, &offer.relay) {
@@ -512,6 +513,7 @@ fn payload_bound(value: &TaskRecord, word: &crate::Word, limits: &Limits) -> (Re
         }
         MessageKind::EffectNotMade { .. }
         | MessageKind::DeferralMet { .. }
+        | MessageKind::Holding
         | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }

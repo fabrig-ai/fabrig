@@ -147,3 +147,67 @@ fn ending_a_task_ends_its_topic_at_the_connector() {
         })
     );
 }
+
+#[test]
+fn holding_news_routes_to_the_owner_in_the_fence_decision() {
+    use jig_domain_contract::{Ask, Connector, Up, topics};
+
+    const OWNER: u16 = 1;
+    const SUBJECT: &[u8] = b"review";
+    const GENERATION: u64 = 4;
+    let mut world = topic_world(188, true);
+    let (task, attempt) = jig_core_world::fixtures::run(&world);
+    world.send(root::Event::connector_up(
+        OWNER,
+        Up::Topics(topics::Up::Hold {
+            task,
+            subject: SUBJECT.into(),
+            generation: GENERATION,
+            line: b"Read the report".as_slice().into(),
+        }),
+    ));
+    let [holding] = live_row(&world, task).connector_holdings.as_ref() else { panic!("the topic reached its holder") };
+    let entry = holding.entry.expect("core numbered the holding");
+    assert!(holding.state.heard.is_none());
+    assert!(world.inbound.iter().any(|word| word.number == entry && word.kind == tasks::MessageKind::Holding));
+    let env = world.env();
+    let event = root::port_input(root::Event::Turn {
+        channel: Token::new(7),
+        task,
+        attempt,
+        turn: 1,
+        cumulative: 1,
+        read: Some(entry),
+        transcript: b"I heard it".as_slice().into(),
+        opens_window: true,
+        refused: Box::new([]),
+    })
+    .expect("turn port input");
+    let mut out = Queue::uncapped();
+    core::engine::step(world.domain.engine_mut(), &env.with(env.limits.engine), event, &mut out);
+    let receipt =
+        topics::HoldingNews::Heard { attempt: u32::try_from(attempt).expect("fixture attempt"), at: env.wall };
+    let notifications: Vec<_> = out
+        .iter()
+        .filter_map(|request| {
+            if let core::Request::Ask(
+                Connector(to),
+                Ask::Topics(topics::Ask::Holding { holder, subject, generation, news }),
+            ) = request
+            {
+                Some((*to, *holder, subject.as_ref(), *generation, *news))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(notifications, [(OWNER, task, SUBJECT, GENERATION, receipt)]);
+    root::accept_engine_outputs(&mut world.domain, &env, out);
+    world.drain();
+    let holding = &live_row(&world, task).connector_holdings[0];
+    assert_eq!(holding.entry, None);
+    assert_eq!(
+        holding.state.heard,
+        Some(tasks::Heard { attempt: u32::try_from(attempt).expect("fixture attempt"), at: env.wall })
+    );
+}

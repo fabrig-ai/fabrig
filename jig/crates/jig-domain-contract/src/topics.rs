@@ -2,7 +2,7 @@
 
 use crate::ops::{CallKey, SubscriptionKind, Word};
 use alloc::boxed::Box;
-use skein_lib::{ReplyTo, Token};
+use skein_lib::{ReplyTo, Token, Wall};
 
 /// Numbered subscription kept with its owner task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -19,7 +19,15 @@ pub enum NewsClass {
     Dropped,
 }
 
-/// Subscription notifications.
+/// Notifications about a connector-owned holding.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HoldingNews {
+    Heard { attempt: u32, at: Wall },
+    Refused,
+    Ended,
+}
+
+/// Topic notifications.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Notification: a self-numbered topic is ready for connector preflight.
@@ -36,6 +44,8 @@ pub enum Ask {
     Refused { request: Token },
     /// Notification: a task's interest in a topic ended; no answer.
     Ended { task: u64, subscription: u64 },
+    /// Notification: a named generation was heard, refused, or ended.
+    Holding { holder: u64, subject: Box<[u8]>, generation: u64, news: HoldingNews },
 }
 
 /// What a topic connector says to the engine.
@@ -55,4 +65,8 @@ pub enum Up {
     Unsubscribe { reply: ReplyTo, task: u64, subscription: u64 },
     /// Deliver a word already numbered by the root.
     Notice { task: u64, word: Word },
+    /// Unasked: start a generation of a holding, or repeat the current generation.
+    Hold { task: u64, subject: Box<[u8]>, generation: u64, line: Box<[u8]> },
+    /// Unasked: retire the holding if this generation is still current.
+    Settle { task: u64, subject: Box<[u8]>, generation: u64 },
 }

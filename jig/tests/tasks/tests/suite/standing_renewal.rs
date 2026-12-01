@@ -123,7 +123,7 @@ fn standing_budget_renewal_releases_only_the_budget_hold_and_withdraws_its_escal
         let mut world = world(869);
         world.claim(1, 1);
         world.terminal_cause(1, End::Parked, Cause::Priced { cumulative: 100 });
-        world.send(Event::Hold { task: 1, why });
+        world.send(Event::HoldTask { task: 1, why });
         let revision = world.record(1).revisions.hold;
         world.send(Event::RoutedEscalation {
             task: 1,

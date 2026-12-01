@@ -396,7 +396,7 @@ fn the_role_keeps_its_hold_across_policy_change_and_restart() {
     assert_eq!(world.domain.core().inspection_wait_bound(first), None);
     assert_eq!(placement(world, first), expected);
 
-    world.send(root::Event::CoreForTest(core::test_access::CoreEvent::Tasks(tasks::Event::Hold {
+    world.send(root::Event::CoreForTest(core::test_access::CoreEvent::Tasks(tasks::Event::HoldTask {
         task: later,
         why: tasks::Hold::Stopped,
     })));

@@ -6,6 +6,7 @@ use crate::{
     Core, Limits,
     engine::{self, Engine, Request},
 };
+use alloc::boxed::Box;
 use skein_lib::{Env, Queue};
 
 /// Read core or child state that is not available through a port.
@@ -34,4 +35,14 @@ pub fn project_roster(engine: &Engine, project: u32) -> jig_domain_contract::set
 /// Step one core event and append its outputs in engine order.
 pub fn step_core(engine: &mut Engine, env: &Env<Limits>, event: CoreEvent, out: &mut Queue<Request>) {
     engine::core_event(core_mut(engine), env, event, out);
+}
+
+/// Select a start page for a tasks world using the core's offer rules.
+#[must_use]
+pub fn start_messages(
+    inbox: Box<[jig_domain_tasks::Word]>,
+    most: u32,
+    offered: jig_domain_tasks::Reasons,
+) -> Box<[jig_domain_tasks::Word]> {
+    crate::routing::run::preparation::start_messages(inbox, most, offered)
 }

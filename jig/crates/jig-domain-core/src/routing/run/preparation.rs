@@ -266,7 +266,8 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
 }
 
 pub(crate) fn start_messages(inbox: Box<[tasks::Word]>, most: u32, offered: tasks::Reasons) -> Box<[tasks::Word]> {
-    // Reserve room for holding entries, then walk the inbox in number order.
+    // Reserve room for reminders and met entries. Offers of new holdings
+    // fill the rest with ordinary messages, in message-number order.
     let mut holding_room = 0_u32;
     for word in &inbox {
         if holding_room == most {
@@ -407,7 +408,7 @@ pub(super) fn take_credentials(core: &mut Core, task: u64) -> Box<[u32]> {
 pub(super) fn hold(core: &mut Core, work: &mut Queue<Work>, task: u64, why: tasks::Hold) -> Queue<Output> {
     let mut out = Queue::uncapped();
     clear_failed_preparation(core, task, &mut out);
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold { task, why })));
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::HoldTask { task, why })));
     out
 }
 
@@ -768,7 +769,7 @@ pub(crate) fn route_activate(
                 }
                 Err(crate::RunAdmission::Wait(_)) => unreachable!("a due job has passed admission"),
                 Err(crate::RunAdmission::Hold(why)) => {
-                    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold { task: number, why })));
+                    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::HoldTask { task: number, why })));
                 }
                 Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
             }
@@ -784,7 +785,7 @@ pub(crate) fn route_activate(
                     contract::Ask::Procedures(contract::procedures::Ask::Start { context, step, chat }),
                 )));
             } else {
-                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold {
+                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::HoldTask {
                     task: number,
                     why: tasks::Hold::Effects,
                 })));
@@ -798,7 +799,7 @@ pub(crate) fn route_activate(
             }
             crate::RunAdmission::Wait(_) => unreachable!("a due agent has passed admission"),
             crate::RunAdmission::Hold(why) => {
-                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold { task: number, why })));
+                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::HoldTask { task: number, why })));
             }
         },
     }

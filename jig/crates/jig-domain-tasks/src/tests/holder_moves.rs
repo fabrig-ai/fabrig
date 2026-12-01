@@ -56,7 +56,7 @@ fn holder_phase_and_party_placement_moves_tell_only_the_interested_connector() {
     let mut h = pair(task(HOLDER, &[]), task(CLAIMANT, &[]));
     for (number, connector, was) in [(HOLDER, TAKING, Was::Active(Active::Due)), (CLAIMANT, CLAIMING, Was::Waiting)] {
         let expected = [(number, connector)];
-        let out = h.send(Event::Hold { task: number, why: Hold::Drift });
+        let out = h.send(Event::HoldTask { task: number, why: Hold::Drift });
         let phase = Phase::Held { was, why: Hold::Drift, source: None };
         assert_eq!(h.domain.task(number).expect("held task").phase, phase);
         assert_moves(&h, &out, &expected);

@@ -479,7 +479,11 @@ fn a_stale_notes_waiter_does_not_strand_the_next_preparation() {
     for task in 2..=3 {
         assert!(load(&prepare(&mut core, &limits, task)).is_none());
     }
-    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: SECOND, why: tasks::Hold::Stopped }));
+    watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Tasks(tasks::Event::HoldTask { task: SECOND, why: tasks::Hold::Stopped }),
+    );
     let held = core.tasks.task(SECOND).expect("held waiter").clone();
     assert!(!core.contexts.contains_key(&SECOND));
     for _ in 0..SCOPES {

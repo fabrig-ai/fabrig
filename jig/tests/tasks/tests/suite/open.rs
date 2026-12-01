@@ -215,7 +215,7 @@ fn an_open_task_held_from_active_keeps_open_and_rewraps_the_hold() {
     let mut w = claimed(Flags { conversation: true, ended_by: EndedBy::Requester, ..Flags::PLAIN });
     commit_turn(&mut w, FIRST_ATTEMPT, None);
     let replies = w.record(CHAT).replies.clone();
-    w.send(Event::Hold { task: CHAT, why: Hold::Stopped });
+    w.send(Event::HoldTask { task: CHAT, why: Hold::Stopped });
     assert_eq!(
         w.record(CHAT).phase,
         Phase::Held { was: Was::Active(Active::Running { attempt: FIRST_ATTEMPT }), why: Hold::Stopped, source: None }
@@ -349,7 +349,7 @@ fn an_open_task_held_from_closing_drops_open() {
         Reply::Done
     );
     assert!(matches!(w.record(CHAT).phase, Phase::Closing(Closing { stage: Stage::Run { attempt: ATTEMPT }, .. })));
-    w.send(Event::Hold { task: CHAT, why: Hold::Stopped });
+    w.send(Event::HoldTask { task: CHAT, why: Hold::Stopped });
     assert!(matches!(w.record(CHAT).phase, Phase::Held { was: Was::Closing(_), .. }));
     assert_eq!(w.terminal(CHAT, raw_finish()), Reply::Acknowledged(Accepted::New));
     let partial = TaskResult::Report { words: b"done".as_slice().into() };

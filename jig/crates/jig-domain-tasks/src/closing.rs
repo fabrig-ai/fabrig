@@ -353,6 +353,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     ended.ended_at = Some(env.wall);
     ended.changed = env.wall;
     crate::waits::remove(domain, number);
+    crate::connector_holdings::end(&mut ended, out);
     ended.questions = Box::new([]);
     ended.notice_credits = Box::new([]);
     ended.unrecorded = Box::new([]);

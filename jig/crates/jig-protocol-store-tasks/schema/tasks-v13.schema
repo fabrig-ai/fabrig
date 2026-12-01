@@ -291,6 +291,7 @@ enum DeferUntil { answer: AnswerMessage, task: DeferTask, at: DeferAt }
 record Deferral was QuestionDeferral { until: DeferUntil words: bytes 200 since: u64 attempt: u32 condition: option u64 met: option u64 }
 record Heard { attempt: u32 at: u64 }
 record HoldingState was QuestionHolding { seen: bool reminder: option u64 reminded: bool deferral: option Deferral droppable heard: option Heard = none droppable mark: option u64 = none }
+record ConnectorHolding { connector: u16 subject: bytes 64 generation: u64 line: bytes 256 entry: option u64 state: HoldingState }
 record QuestionOffer { holder: EscalationHolder since: u64 relay: option QuestionRelay droppable holding: option HoldingState = none droppable context: option Deferral = none }
 record QuestionCredit { number: u64 answerer: Party asked: Party line: u64 offer: option QuestionOffer = none droppable passed: option Passed = none }
 record NoticeCredit { asker: u64 question: u64 }
@@ -421,7 +422,7 @@ record Talk { party: u64 opened: u64 last: u64 }
 record Session { first: u64 reasons: u32 last: u64 }
 record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none }
 record Concluded { by: u64 at: u64 }
-record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false }
+record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] }
 record HotHistory {
     last_activity: u64
     ended_below: Endings
@@ -463,7 +464,7 @@ record HotDefinition {
     waiting_on: list 64 Number
     added: list 64 Added
 }
-record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false }
+record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] }
 record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }
 record EndedByParty { party: u64 label: u32 ended_at: u64 task: u64 }
 record EndedByProject { project: u32 label: u32 ended_at: u64 task: u64 }

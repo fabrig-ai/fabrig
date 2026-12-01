@@ -151,7 +151,7 @@ fn account_hold_ends_when_a_party_releases_it() {
 fn account_hold_ends_when_a_hold_with_another_source_replaces_it() {
     let (mut engine, env) = world();
     let revision = held(&mut engine, &env, None, WORDS);
-    let out = task_event(&mut engine, &env, tasks::Event::Hold { task: TARGET, why: tasks::Hold::Stopped });
+    let out = task_event(&mut engine, &env, tasks::Event::HoldTask { task: TARGET, why: tasks::Hold::Stopped });
     let row = test_access::core(&engine).tasks.task(TARGET).unwrap();
     let tasks::Phase::Held { why: tasks::Hold::Stopped, source: None, .. } = row.phase else {
         panic!("the new hold replaces the account's hold");

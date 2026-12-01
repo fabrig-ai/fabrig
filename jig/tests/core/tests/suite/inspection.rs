@@ -254,7 +254,7 @@ fn drain_and_finish_return_quiet_point_findings() {
     tasks::step(
         &mut domain_test::core_mut(&mut world.domain).tasks,
         &env,
-        tasks::Event::Hold { task, why: tasks::Hold::Budget },
+        tasks::Event::HoldTask { task, why: tasks::Hold::Budget },
         &mut skein_lib::Queue::uncapped(),
     );
     let finding = world.try_drain().expect_err("drain returns wait finding");

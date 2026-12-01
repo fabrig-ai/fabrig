@@ -329,13 +329,25 @@ pub(crate) fn numbered(
     out: &mut Queue<Request>,
 ) {
     let Some(row) = record(domain, holder) else { return };
-    if !crate::moving::mutable(&row.phase) {
-        return;
-    }
+    let mutable = crate::moving::mutable(&row.phase);
     let parked = row.phase == Phase::Active(Active::Idle) || row.phase == Phase::Active(Active::Due);
     let mut words = List::uncapped();
-    for &NumberedEntry { entry, number } in entries {
-        let HoldingRef::Question { question } = entry.holding;
+    for NumberedEntry { entry, number } in entries {
+        let question = match &entry.holding {
+            HoldingRef::Question { question } if mutable => *question,
+            HoldingRef::Question { .. } => continue,
+            HoldingRef::Connector { connector, subject, generation } => {
+                if entry.kind == HoldingEntryKind::Offer
+                    && let Some(word) =
+                        crate::connector_holdings::numbered(domain, holder, *connector, subject, *generation, *number)
+                {
+                    words.push(word).expect("numbered entries fit");
+                    changed(domain, holder);
+                }
+                continue;
+            }
+        };
+        let number = *number;
         let Some(&asker) = domain.question_owners.get(&question) else { continue };
         let Some(credit) = credit_for(domain, asker, question) else { continue };
         let (owner, location) = match &credit.offer {
@@ -356,7 +368,7 @@ pub(crate) fn numbered(
                 deferral.met = Some(number);
                 condition = deferral.condition;
             }
-            HoldingEntryKind::Reminder => continue,
+            HoldingEntryKind::Reminder | HoldingEntryKind::Offer => continue,
         }
         words.push(entry_word(asker, question, number, entry.kind, holding)).expect("numbered entries fit");
         if let Some(condition) = condition {
@@ -372,7 +384,7 @@ pub(crate) fn numbered(
 }
 
 pub(crate) fn fenced_entry(kind: &MessageKind) -> bool {
-    if let MessageKind::PassedQuestion { .. } = kind { true } else { holding_entry(kind) }
+    if let MessageKind::PassedQuestion { .. } | MessageKind::Holding = kind { true } else { holding_entry(kind) }
 }
 
 /// Whether this projection has priority in the run's start list.
@@ -399,6 +411,7 @@ pub(super) fn project(entries: &mut List<Word>, asker: u64, question: u64, holdi
 fn entry_word(asker: u64, question: u64, number: u64, kind: HoldingEntryKind, holding: &HoldingState) -> Word {
     let q = Decimal::of(question);
     let (kind, words, at) = match kind {
+        HoldingEntryKind::Offer => unreachable!("a question has no connector offer"),
         HoldingEntryKind::Reminder => (
             MessageKind::QuestionReminder { question },
             text(&[b"Question ", q.as_bytes(), b" is still open: answer it, or defer it naming what you wait for."]),

@@ -261,7 +261,7 @@ fn a_stale_kept_revision_cannot_release_the_next_limit_hold() {
     assert_eq!(task.revisions.hold, revision);
     let tasks::Phase::Held { why, .. } = task.phase else { panic!("the next hold stays in place") };
     assert_eq!(why, tasks::Hold::ResourceUnavailable);
-    task_event(&mut domain, &env, &mut decision, tasks::Event::Hold { task: FIRST, why: tasks::Hold::Stopped });
+    task_event(&mut domain, &env, &mut decision, tasks::Event::HoldTask { task: FIRST, why: tasks::Hold::Stopped });
     let stopped = test_access::core(&domain.engine).tasks.task(FIRST).unwrap().clone();
     refuse(&mut domain, &env, &mut decision, FIRST, 7);
     assert_eq!(

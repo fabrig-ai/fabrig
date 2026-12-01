@@ -1326,7 +1326,7 @@ pub fn step_with_charters(
             crate::placed::Lift { by, number: hold, revision, with_tasks },
             out,
         ),
-        Event::Hold { task, why } => crate::run::hold(domain, env, task, why, out),
+        Event::HoldTask { task, why } => crate::run::hold(domain, env, task, why, out),
         Event::HoldFrom { task, why, source } => crate::run::hold_from(domain, env, task, why, Some(source), out),
         Event::EffectsSettled { task } => crate::closing::effects_settled(domain, env, task, out),
         Event::IdleBound { task, resource, bound } => {
@@ -1336,6 +1336,12 @@ pub fn step_with_charters(
         Event::Settled { task } => crate::closing::settled(domain, env, task, out),
         Event::QuestionOwedNotice { task, message } => crate::questions::owed(domain, env, task, message, out),
         Event::RecheckStuck => crate::stuck::review(domain, env, out),
+        Event::Hold { connector, task, subject, generation, line } => {
+            crate::connector_holdings::start(domain, env, task, connector, subject, generation, line, out);
+        }
+        Event::Settle { connector, task, subject, generation } => {
+            crate::connector_holdings::settle(domain, env, task, connector, &subject, generation, out);
+        }
         Event::HoldingEntries { task, entries } => {
             crate::questions::holdings::numbered(domain, env, task, &entries, out);
         }
@@ -1555,6 +1561,11 @@ impl Domain {
         }
         for word in crate::questions::waiting_for(self, number) {
             last = last.max(word.number);
+        }
+        for holding in &task.connector_holdings {
+            if let Some(entry) = holding.entry {
+                last = last.max(entry);
+            }
         }
         Some(last)
     }
@@ -2171,6 +2182,7 @@ pub(crate) fn make_admitted(
             delegates: Box::new([]),
             references: Box::new([]),
             questions: Box::new([]),
+            connector_holdings: Box::new([]),
             notice_credits: Box::new([]),
             subscriptions: Box::new([]),
             wake: new.wake,

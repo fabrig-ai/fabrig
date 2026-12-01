@@ -172,7 +172,7 @@ fn park(w: &mut World) {
 }
 
 fn hold(w: &mut World) {
-    w.send(Event::Hold { task: CHAT, why: Hold::Stopped });
+    w.send(Event::HoldTask { task: CHAT, why: Hold::Stopped });
 }
 
 fn release(w: &mut World) {

@@ -23,7 +23,7 @@ fn uncertain_conversation() -> (Core, Limits) {
     send_task(
         &mut core,
         &limits,
-        tasks::Event::Hold { task: CONVERSATION, why: tasks::Hold::Uncertain { entry: ENTRY } },
+        tasks::Event::HoldTask { task: CONVERSATION, why: tasks::Hold::Uncertain { entry: ENTRY } },
     );
     (core, limits)
 }

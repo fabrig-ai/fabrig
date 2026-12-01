@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0xc9, 0x31, 0xad, 0x04, 0xbd, 0x02, 0x4d, 0xd1, 0xb0, 0x24, 0x75, 0x5e, 0x97, 0x47, 0x80, 0x58, 0x01, 0x30, 0x74,
-    0x01, 0x47, 0xe4, 0x4e, 0xee, 0x81, 0x5a, 0xa0, 0x27, 0x99, 0x64, 0xf5, 0x77,
+    0x93, 0xe0, 0x20, 0xde, 0x4d, 0xe4, 0x30, 0x99, 0x53, 0xd2, 0x91, 0xb6, 0xfe, 0xbd, 0x0e, 0x92, 0xf3, 0xe3, 0x3a,
+    0x76, 0x2b, 0x3f, 0xf0, 0x95, 0xe8, 0x0d, 0x0f, 0x3d, 0xd0, 0xdb, 0x98, 0xba,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -112,6 +112,8 @@ pub struct Limits {
     pub recurring_state_last_batch: u32,
     pub question_relay_words: u32,
     pub deferral_words: u32,
+    pub connector_holding_subject: u32,
+    pub connector_holding_line: u32,
     pub saved_resource_path: u32,
     pub question_answer_notice_words: u32,
     pub task_history_question_lines: u32,
@@ -133,6 +135,7 @@ pub struct Limits {
     pub task_interests_notice_credits: u32,
     pub task_interests_unrecorded_answers: u32,
     pub before_talk_started_from: u32,
+    pub task_record_connector_holdings: u32,
     pub hot_history_question_lines: u32,
     pub hot_history_proposal_rows: u32,
     pub hot_history_refused: u32,
@@ -141,6 +144,7 @@ pub struct Limits {
     pub hot_definition_waiting_on: u32,
     pub hot_definition_added: u32,
     pub live_hot_started_from: u32,
+    pub live_hot_connector_holdings: u32,
     pub live_cold_instructions_some: u32,
     pub placed_hold_reason: u32,
     pub placed_hold_exempt: u32,
@@ -252,6 +256,8 @@ pub const CEILINGS: Limits = Limits {
     recurring_state_last_batch: 1_024,
     question_relay_words: 524_288,
     deferral_words: 200,
+    connector_holding_subject: 64,
+    connector_holding_line: 256,
     saved_resource_path: 65_536,
     question_answer_notice_words: 256,
     task_history_question_lines: 128,
@@ -273,6 +279,7 @@ pub const CEILINGS: Limits = Limits {
     task_interests_notice_credits: 128,
     task_interests_unrecorded_answers: 130,
     before_talk_started_from: 64,
+    task_record_connector_holdings: 128,
     hot_history_question_lines: 128,
     hot_history_proposal_rows: 128,
     hot_history_refused: 128,
@@ -281,6 +288,7 @@ pub const CEILINGS: Limits = Limits {
     hot_definition_waiting_on: 64,
     hot_definition_added: 64,
     live_hot_started_from: 64,
+    live_hot_connector_holdings: 128,
     live_cold_instructions_some: 524_288,
     placed_hold_reason: 524_288,
     placed_hold_exempt: 4_096,
@@ -392,6 +400,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "recurring_state_last_batch",
     "question_relay_words",
     "deferral_words",
+    "connector_holding_subject",
+    "connector_holding_line",
     "saved_resource_path",
     "question_answer_notice_words",
     "task_history_question_lines",
@@ -413,6 +423,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_interests_notice_credits",
     "task_interests_unrecorded_answers",
     "before_talk_started_from",
+    "task_record_connector_holdings",
     "hot_history_question_lines",
     "hot_history_proposal_rows",
     "hot_history_refused",
@@ -421,6 +432,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "hot_definition_waiting_on",
     "hot_definition_added",
     "live_hot_started_from",
+    "live_hot_connector_holdings",
     "live_cold_instructions_some",
     "placed_hold_reason",
     "placed_hold_exempt",
@@ -536,6 +548,8 @@ impl Limits {
             self.recurring_state_last_batch,
             self.question_relay_words,
             self.deferral_words,
+            self.connector_holding_subject,
+            self.connector_holding_line,
             self.saved_resource_path,
             self.question_answer_notice_words,
             self.task_history_question_lines,
@@ -557,6 +571,7 @@ impl Limits {
             self.task_interests_notice_credits,
             self.task_interests_unrecorded_answers,
             self.before_talk_started_from,
+            self.task_record_connector_holdings,
             self.hot_history_question_lines,
             self.hot_history_proposal_rows,
             self.hot_history_refused,
@@ -565,6 +580,7 @@ impl Limits {
             self.hot_definition_waiting_on,
             self.hot_definition_added,
             self.live_hot_started_from,
+            self.live_hot_connector_holdings,
             self.live_cold_instructions_some,
             self.placed_hold_reason,
             self.placed_hold_exempt,
@@ -681,6 +697,8 @@ impl Limits {
             recurring_state_last_batch: self.recurring_state_last_batch.min(most),
             question_relay_words: self.question_relay_words.min(most),
             deferral_words: self.deferral_words.min(most),
+            connector_holding_subject: self.connector_holding_subject.min(most),
+            connector_holding_line: self.connector_holding_line.min(most),
             saved_resource_path: self.saved_resource_path.min(most),
             question_answer_notice_words: self.question_answer_notice_words.min(most),
             task_history_question_lines: self.task_history_question_lines.min(most),
@@ -702,6 +720,7 @@ impl Limits {
             task_interests_notice_credits: self.task_interests_notice_credits.min(most),
             task_interests_unrecorded_answers: self.task_interests_unrecorded_answers.min(most),
             before_talk_started_from: self.before_talk_started_from.min(most),
+            task_record_connector_holdings: self.task_record_connector_holdings.min(most),
             hot_history_question_lines: self.hot_history_question_lines.min(most),
             hot_history_proposal_rows: self.hot_history_proposal_rows.min(most),
             hot_history_refused: self.hot_history_refused.min(most),
@@ -710,6 +729,7 @@ impl Limits {
             hot_definition_waiting_on: self.hot_definition_waiting_on.min(most),
             hot_definition_added: self.hot_definition_added.min(most),
             live_hot_started_from: self.live_hot_started_from.min(most),
+            live_hot_connector_holdings: self.live_hot_connector_holdings.min(most),
             live_cold_instructions_some: self.live_cold_instructions_some.min(most),
             placed_hold_reason: self.placed_hold_reason.min(most),
             placed_hold_exempt: self.placed_hold_exempt.min(most),
@@ -823,6 +843,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RECURRING_STATE_LAST_BATCH,
     paths::QUESTION_RELAY_WORDS,
     paths::DEFERRAL_WORDS,
+    paths::CONNECTOR_HOLDING_SUBJECT,
+    paths::CONNECTOR_HOLDING_LINE,
     paths::SAVED_RESOURCE_PATH,
     paths::QUESTION_ANSWER_NOTICE_WORDS,
     paths::TASK_HISTORY_QUESTION_LINES,
@@ -844,6 +866,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_INTERESTS_NOTICE_CREDITS,
     paths::TASK_INTERESTS_UNRECORDED_ANSWERS,
     paths::BEFORE_TALK_STARTED_FROM,
+    paths::TASK_RECORD_CONNECTOR_HOLDINGS,
     paths::HOT_HISTORY_QUESTION_LINES,
     paths::HOT_HISTORY_PROPOSAL_ROWS,
     paths::HOT_HISTORY_REFUSED,
@@ -852,6 +875,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::HOT_DEFINITION_WAITING_ON,
     paths::HOT_DEFINITION_ADDED,
     paths::LIVE_HOT_STARTED_FROM,
+    paths::LIVE_HOT_CONNECTOR_HOLDINGS,
     paths::LIVE_COLD_INSTRUCTIONS,
     paths::PLACED_HOLD_REASON,
     paths::PLACED_HOLD_EXEMPT,
@@ -1664,6 +1688,13 @@ pub mod paths {
     pub const HOLDING_STATE_HEARD: Path = Path::new("HoldingState.heard");
     pub const HOLDING_STATE_MARK: Path = Path::new("HoldingState.mark");
     pub const HOLDING_STATE_TAIL: Path = Path::new("HoldingState (tail)");
+    pub const CONNECTOR_HOLDING_CONNECTOR: Path = Path::new("ConnectorHolding.connector");
+    pub const CONNECTOR_HOLDING_SUBJECT: Path = Path::new("ConnectorHolding.subject");
+    pub const CONNECTOR_HOLDING_GENERATION: Path = Path::new("ConnectorHolding.generation");
+    pub const CONNECTOR_HOLDING_LINE: Path = Path::new("ConnectorHolding.line");
+    pub const CONNECTOR_HOLDING_ENTRY: Path = Path::new("ConnectorHolding.entry");
+    pub const CONNECTOR_HOLDING_STATE: Path = Path::new("ConnectorHolding.state");
+    pub const CONNECTOR_HOLDING_TAIL: Path = Path::new("ConnectorHolding (tail)");
     pub const QUESTION_OFFER_HOLDER: Path = Path::new("QuestionOffer.holder");
     pub const QUESTION_OFFER_SINCE: Path = Path::new("QuestionOffer.since");
     pub const QUESTION_OFFER_RELAY: Path = Path::new("QuestionOffer.relay");
@@ -1880,6 +1911,7 @@ pub mod paths {
     pub const TASK_RECORD_CONCLUDED: Path = Path::new("TaskRecord.concluded");
     pub const TASK_RECORD_WORK: Path = Path::new("TaskRecord.work");
     pub const TASK_RECORD_APPLICATION_DELEGATE: Path = Path::new("TaskRecord.application_delegate");
+    pub const TASK_RECORD_CONNECTOR_HOLDINGS: Path = Path::new("TaskRecord.connector_holdings");
     pub const TASK_RECORD_TAIL: Path = Path::new("TaskRecord (tail)");
     pub const HOT_HISTORY_LAST_ACTIVITY: Path = Path::new("HotHistory.last_activity");
     pub const HOT_HISTORY_ENDED_BELOW: Path = Path::new("HotHistory.ended_below");
@@ -1938,6 +1970,7 @@ pub mod paths {
     pub const LIVE_HOT_PARKED_RESULT: Path = Path::new("LiveHot.parked_result");
     pub const LIVE_HOT_WORK: Path = Path::new("LiveHot.work");
     pub const LIVE_HOT_APPLICATION_DELEGATE: Path = Path::new("LiveHot.application_delegate");
+    pub const LIVE_HOT_CONNECTOR_HOLDINGS: Path = Path::new("LiveHot.connector_holdings");
     pub const LIVE_HOT_TAIL: Path = Path::new("LiveHot (tail)");
     pub const LIVE_COLD_SPEC: Path = Path::new("LiveCold.spec");
     pub const LIVE_COLD_CONTRACT: Path = Path::new("LiveCold.contract");
@@ -17610,6 +17643,77 @@ impl Record for HoldingState {
     }
 }
 
+// Type: ConnectorHolding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ConnectorHolding {
+    pub connector: u16,
+    pub subject: Box<[u8]>,
+    pub generation: u64,
+    pub line: Box<[u8]>,
+    pub entry: Option<u64>,
+    pub state: HoldingState,
+}
+
+// Record: ConnectorHolding.
+impl ConnectorHolding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, connector_holding_subject) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, connector_holding_line) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("HoldingState"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 104;
+}
+
+impl Record for ConnectorHolding {
+    type Limits = Limits;
+    const TAIL: Path = paths::CONNECTOR_HOLDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ConnectorHolding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ConnectorHolding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U16, &self.connector, limits, out, paths::CONNECTOR_HOLDING_CONNECTOR)?;
+        field::write(field::Bytes { limit: limits.connector_holding_subject.min(CEILINGS.connector_holding_subject) }, &self.subject, limits, out, paths::CONNECTOR_HOLDING_SUBJECT)?;
+        field::write(field::U64, &self.generation, limits, out, paths::CONNECTOR_HOLDING_GENERATION)?;
+        field::write(field::Bytes { limit: limits.connector_holding_line.min(CEILINGS.connector_holding_line) }, &self.line, limits, out, paths::CONNECTOR_HOLDING_LINE)?;
+        field::write(field::Optional { item: field::U64 }, &self.entry, limits, out, paths::CONNECTOR_HOLDING_ENTRY)?;
+        field::write(field::Nested, &self.state, limits, out, paths::CONNECTOR_HOLDING_STATE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            connector: field::read(field::U16, limits, reader, paths::CONNECTOR_HOLDING_CONNECTOR)?,
+            subject: field::read(field::Bytes { limit: limits.connector_holding_subject.min(CEILINGS.connector_holding_subject) }, limits, reader, paths::CONNECTOR_HOLDING_SUBJECT)?,
+            generation: field::read(field::U64, limits, reader, paths::CONNECTOR_HOLDING_GENERATION)?,
+            line: field::read(field::Bytes { limit: limits.connector_holding_line.min(CEILINGS.connector_holding_line) }, limits, reader, paths::CONNECTOR_HOLDING_LINE)?,
+            entry: field::read(field::Optional { item: field::U64 }, limits, reader, paths::CONNECTOR_HOLDING_ENTRY)?,
+            state: field::read(field::Nested, limits, reader, paths::CONNECTOR_HOLDING_STATE)?,
+        })
+    }
+}
+
 // Type: QuestionOffer.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct QuestionOffer {
@@ -20182,6 +20286,7 @@ pub struct TaskRecord {
     pub concluded: Option<Concluded>,
     pub work: Option<WorkStamp>,
     pub application_delegate: bool,
+    pub connector_holdings: List<ConnectorHolding>,
 }
 
 // Record: TaskRecord.
@@ -20195,11 +20300,13 @@ impl TaskRecord {
         skein_codec::bounds::Node::Named("WorkStamp"),
         skein_codec::bounds::Node::Option { item: 5 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6, 7] },
+        skein_codec::bounds::Node::Named("ConnectorHolding"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_record_connector_holdings), item: 8, size: size_of::<ConnectorHolding>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1486;
+    pub const ENCODED_AT_ZERO: u64 = 1490;
 }
 
 impl Record for TaskRecord {
@@ -20229,6 +20336,7 @@ impl Record for TaskRecord {
         field::write(field::Optional { item: field::Nested }, &self.concluded, limits, out, paths::TASK_RECORD_CONCLUDED)?;
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::TASK_RECORD_WORK)?;
         field::write(field::Boolean, &self.application_delegate, limits, out, paths::TASK_RECORD_APPLICATION_DELEGATE)?;
+        field::write(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 25, item: field::Nested }, &self.connector_holdings, limits, out, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?;
         Ok(())
     }
 
@@ -20239,6 +20347,7 @@ impl Record for TaskRecord {
             concluded: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_CONCLUDED)?,
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_WORK)?,
             application_delegate: field::read(field::Boolean, limits, reader, paths::TASK_RECORD_APPLICATION_DELEGATE)?,
+            connector_holdings: field::read(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 25, item: field::Nested }, limits, reader, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?,
         })
     }
 }
@@ -20527,6 +20636,7 @@ pub struct LiveHot {
     pub parked_result: Option<TaskResult>,
     pub work: Option<WorkStamp>,
     pub application_delegate: bool,
+    pub connector_holdings: List<ConnectorHolding>,
 }
 
 // Record: LiveHot.
@@ -20557,11 +20667,13 @@ impl LiveHot {
         skein_codec::bounds::Node::Named("WorkStamp"),
         skein_codec::bounds::Node::Option { item: 22 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23, 24] },
+        skein_codec::bounds::Node::Named("ConnectorHolding"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, live_hot_connector_holdings), item: 25, size: size_of::<ConnectorHolding>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1405;
+    pub const ENCODED_AT_ZERO: u64 = 1409;
 }
 
 impl Record for LiveHot {
@@ -20603,6 +20715,7 @@ impl Record for LiveHot {
         field::write(field::Optional { item: field::Nested }, &self.parked_result, limits, out, paths::LIVE_HOT_PARKED_RESULT)?;
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::LIVE_HOT_WORK)?;
         field::write(field::Boolean, &self.application_delegate, limits, out, paths::LIVE_HOT_APPLICATION_DELEGATE)?;
+        field::write(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 25, item: field::Nested }, &self.connector_holdings, limits, out, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?;
         Ok(())
     }
 
@@ -20625,6 +20738,7 @@ impl Record for LiveHot {
             parked_result: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_PARKED_RESULT)?,
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_WORK)?,
             application_delegate: field::read(field::Boolean, limits, reader, paths::LIVE_HOT_APPLICATION_DELEGATE)?,
+            connector_holdings: field::read(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 25, item: field::Nested }, limits, reader, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?,
         })
     }
 }
@@ -21877,7 +21991,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1487;
+    pub const ENCODED_AT_ZERO: u64 = 1491;
 }
 
 impl Record for Value {
@@ -22031,7 +22145,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1493;
+    pub const ENCODED_AT_ZERO: u64 = 1497;
 }
 
 impl Record for Row {
@@ -25904,6 +26018,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Closing", nodes: Closing::SHAPE },
     skein_codec::bounds::Declaration { name: "Code", nodes: Code::SHAPE },
     skein_codec::bounds::Declaration { name: "Concluded", nodes: Concluded::SHAPE },
+    skein_codec::bounds::Declaration { name: "ConnectorHolding", nodes: ConnectorHolding::SHAPE },
     skein_codec::bounds::Declaration { name: "Contract", nodes: Contract::SHAPE },
     skein_codec::bounds::Declaration { name: "Creation", nodes: Creation::SHAPE },
     skein_codec::bounds::Declaration { name: "Deadline", nodes: Deadline::SHAPE },
@@ -26310,6 +26425,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.recurring_state_last_batch,
     CEILINGS.question_relay_words,
     CEILINGS.deferral_words,
+    CEILINGS.connector_holding_subject,
+    CEILINGS.connector_holding_line,
     CEILINGS.saved_resource_path,
     CEILINGS.question_answer_notice_words,
     CEILINGS.task_history_question_lines,
@@ -26331,6 +26448,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_interests_notice_credits,
     CEILINGS.task_interests_unrecorded_answers,
     CEILINGS.before_talk_started_from,
+    CEILINGS.task_record_connector_holdings,
     CEILINGS.hot_history_question_lines,
     CEILINGS.hot_history_proposal_rows,
     CEILINGS.hot_history_refused,
@@ -26339,6 +26457,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.hot_definition_waiting_on,
     CEILINGS.hot_definition_added,
     CEILINGS.live_hot_started_from,
+    CEILINGS.live_hot_connector_holdings,
     CEILINGS.live_cold_instructions_some,
     CEILINGS.placed_hold_reason,
     CEILINGS.placed_hold_exempt,

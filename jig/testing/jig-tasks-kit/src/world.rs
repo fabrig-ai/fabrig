@@ -453,7 +453,8 @@ impl World {
     fn holding_entries_due(&mut self, task: u64, entries: &[tasks::HoldingEntry]) {
         let entries = entries
             .iter()
-            .map(|&entry| {
+            .cloned()
+            .map(|entry| {
                 self.message = self.message.checked_add(1).expect("holding entry number room");
                 tasks::NumberedEntry { entry, number: self.message }
             })
@@ -554,6 +555,7 @@ impl World {
             | Request::WriterTaken { .. }
             | Request::WriterFreed { .. }
             | Request::WriterWaiting { .. }
+            | Request::HoldingNews { .. }
             | Request::EndTopic { .. }
             | Request::ResolveUncertain { .. }
             | Request::WordsRecorded { .. }
@@ -689,6 +691,8 @@ impl World {
             | Event::PreparationPaused { .. }
             | Event::PreparationCounted { .. }
             | Event::Hold { .. }
+            | Event::Settle { .. }
+            | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
             | Event::IdleBound { .. }
@@ -828,6 +832,8 @@ impl World {
             | Event::PreparationPaused { .. }
             | Event::PreparationCounted { .. }
             | Event::Hold { .. }
+            | Event::Settle { .. }
+            | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
             | Event::IdleBound { .. }
@@ -883,6 +889,40 @@ impl World {
         self.remember_input(&event);
         self.trace.input(self.env.now, &event);
         tasks::step(&mut self.domain, &self.env, event, &mut self.out);
+        self.stage_outputs(procedure_reply);
+    }
+
+    /// Admit a connector's assignments to one holder before numbering their offers.
+    pub fn stage_holdings(&mut self, holder: u64, events: impl IntoIterator<Item = Event>) {
+        assert!(self.pending.is_empty(), "one parent decision at a time");
+        for event in events {
+            assert!(matches!(event, Event::Hold { task, .. } if task == holder));
+            self.trace.input(self.env.now, &event);
+            tasks::step(&mut self.domain, &self.env, event, &mut self.out);
+        }
+        let mut batch = Vec::new();
+        for _ in 0..self.out.len() {
+            let request = self.out.pop().expect("batch output");
+            if let Request::HoldingEntriesDue { task, entries } = request {
+                assert_eq!(task, holder);
+                batch.extend(entries);
+            } else {
+                self.out.push(request);
+            }
+        }
+        if !batch.is_empty() {
+            self.out.push(Request::HoldingEntriesDue { task: holder, entries: batch.into_boxed_slice() });
+        }
+        self.stage_outputs(None);
+    }
+
+    /// The next candidate for the fake parent's relay.
+    #[must_use]
+    pub fn next_waiting(&self, task: u64, after: Option<u64>) -> Option<Word> {
+        self.domain.next_waiting(task, after)
+    }
+
+    fn stage_outputs(&mut self, procedure_reply: Option<Token>) {
         while let Some(request) = self.out.pop() {
             let request = if let Request::ProcedureRefused { problem, .. } = request {
                 Request::Refused {
@@ -1045,6 +1085,7 @@ impl World {
                 | Request::PersonStallRestored { .. }
                 | Request::Notify { .. }
                 | Request::Timer { .. }
+                | Request::HoldingNews { .. }
                 | Request::EndTopic { .. }
                 | Request::WriterWaiting { .. } => {}
             }
@@ -1157,7 +1198,8 @@ impl World {
                 | Request::ProcedureNotice { .. }
                 | Request::ResourceNotice { .. }
                 | Request::ProcedureQuestions { .. }
-                | Request::Release { .. } => {}
+                | Request::Release { .. }
+                | Request::HoldingNews { .. } => {}
                 Request::EndTopic { task, subscription, connector } => {
                     self.ended_topics.push((task, subscription, connector));
                 }

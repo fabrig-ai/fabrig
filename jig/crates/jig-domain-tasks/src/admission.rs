@@ -110,6 +110,9 @@ fn finish_turn(
         crate::questions::holdings::take(domain, number, read, Some(&outstanding), attempt, environment.wall);
     }
     let task = &mut task_mut(domain, number).expect("turn admitted").record;
+    if let Some(read) = read {
+        crate::connector_holdings::take(task, read, &outstanding, attempt, environment.wall, out);
+    }
     task.last_activity = environment.wall;
     if let Some(session) = &mut task.session {
         session.last = environment.wall;

@@ -534,7 +534,8 @@ pub(crate) fn subscribe_call(
         | topics::Ask::CallReserved { .. }
         | topics::Ask::Subscribed { .. }
         | topics::Ask::Unsubscribed { .. }
-        | topics::Ask::Ended { .. } => unreachable!("the engine answers the number request"),
+        | topics::Ask::Ended { .. }
+        | topics::Ask::Holding { .. } => unreachable!("the engine answers the number request"),
     };
     let subscriber = forge::Subscriber { task: key.task, number, topic, own_change, goal_tasks: None, paths };
     if let Some((cause, limit)) =
@@ -571,7 +572,8 @@ pub(crate) fn subscribe_call(
         | topics::Ask::Subscribed { .. }
         | topics::Ask::Unsubscribed { .. }
         | topics::Ask::Refused { .. }
-        | topics::Ask::Ended { .. } => unreachable!("one routed call"),
+        | topics::Ask::Ended { .. }
+        | topics::Ask::Holding { .. } => unreachable!("one routed call"),
     };
     assert!(domain.forge_subscribing.insert(token, subscriber) == Ok(None), "one connector interest");
     let subscription = numbered_topic(domain, number, topic_number);
@@ -906,7 +908,8 @@ fn queue_new_topic(
         | topics::Ask::CallReserved { .. }
         | topics::Ask::Subscribed { .. }
         | topics::Ask::Unsubscribed { .. }
-        | topics::Ask::Ended { .. } => unreachable!("the engine answers the number request"),
+        | topics::Ask::Ended { .. }
+        | topics::Ask::Holding { .. } => unreachable!("the engine answers the number request"),
     }
 }
 

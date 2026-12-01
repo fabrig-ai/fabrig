@@ -176,7 +176,7 @@ fn a_kept_procedure_wakes_on_met_steps_with_no_pending_and_can_end_done() {
 fn a_held_kept_task_keeps_its_met_until_release_then_is_due() {
     let mut world = pair();
     amend(&mut world, &[DEPENDENCY]);
-    world.send(Event::Hold { task: KEPT, why: Hold::Drift });
+    world.send(Event::HoldTask { task: KEPT, why: Hold::Drift });
     world.activations.remove(&KEPT);
     done(&mut world, DEPENDENCY);
     met(&world, DEPENDENCY, false, Party::Task(DEPENDENCY), 1);

@@ -380,6 +380,7 @@ pub fn start_status_step(
                 | tasks::MessageKind::Met { .. }
                 | tasks::MessageKind::QuestionEnded { .. }
                 | tasks::MessageKind::DeferralMet { .. }
+                | tasks::MessageKind::Holding
                 | tasks::MessageKind::QuestionReminder { .. }
                 | tasks::MessageKind::PassedQuestion { .. }
                 | tasks::MessageKind::PassedAnswer { .. }

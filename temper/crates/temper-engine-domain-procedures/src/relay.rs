@@ -508,6 +508,7 @@ pub fn take<'a>(
             | tasks::MessageKind::Met { .. }
             | tasks::MessageKind::Notice { .. }
             | tasks::MessageKind::DeferralMet { .. }
+            | tasks::MessageKind::Holding
             | tasks::MessageKind::QuestionReminder { .. }
             | tasks::MessageKind::PassedQuestion { .. }
             | tasks::MessageKind::PassedAnswer { .. }

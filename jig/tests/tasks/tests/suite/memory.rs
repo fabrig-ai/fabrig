@@ -244,7 +244,7 @@ fn measure_saturated_payloads_graph_backoff_held_closing_retirement_and_restore_
                 &m.d.task(number).expect("live held task").phase,
                 tasks::Phase::Held { source: Some(_), .. }
             ));
-            m.event(Event::Hold { task: number, why: Hold::Effects });
+            m.event(Event::HoldTask { task: number, why: Hold::Effects });
             m.event(Event::EffectsSettled { task: number });
             m.event(Event::Settled { task: number });
         }

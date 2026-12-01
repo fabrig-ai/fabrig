@@ -513,7 +513,7 @@ fn assert_widened_task(rows: &Rows, core: &Core, writes: &[Write], number: u64, 
 fn live_work_gains_only_the_executor_kinds() {
     let mut env = environment();
     let (mut source, mut rows) = old_tree(&env, &OLD_TASK_KINDS);
-    keep_task_writes(&mut source, &env, &mut rows, tasks::Event::Hold { task: CHILD, why: tasks::Hold::Budget });
+    keep_task_writes(&mut source, &env, &mut rows, tasks::Event::HoldTask { task: CHILD, why: tasks::Hold::Budget });
     env.wall = Wall::from_nanos(100);
     let (core, action, writes) = link(&env, &rows, &GAIN_X);
     let Action::Commit(_) = action else { panic!("widened tasks commit at Link: {action:?}") };

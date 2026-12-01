@@ -45,10 +45,10 @@ pub(super) fn seed_change_procedure(
     assert_eq!(core.record(task).phase, tasks::Phase::Active(tasks::Active::Idle));
     if let Some(child) = producer {
         // Keep the producer live without a worker while the panel boundary is exercised.
-        core.send(tasks::Event::Hold { task: child, why: tasks::Hold::Stopped });
+        core.send(tasks::Event::HoldTask { task: child, why: tasks::Hold::Stopped });
     }
     if let Some(why) = hold {
-        core.send(tasks::Event::Hold { task, why });
+        core.send(tasks::Event::HoldTask { task, why });
     }
     let mut header = store.header();
     assert!(header.tasks < task);

@@ -13,19 +13,16 @@ pub(crate) fn next(domain: &Domain, task: u64, after: Option<u64>) -> Option<Wor
             consider(&mut next, word, after);
         }
     }
-    for word in crate::proposals::waiting_for(domain, task) {
-        if !task_record.refused.contains(&word.number) {
-            consider(&mut next, &word, after);
-        }
-    }
-    for word in crate::escalation::waiting_for(domain, task) {
-        if !task_record.refused.contains(&word.number) {
-            consider(&mut next, &word, after);
-        }
-    }
-    for word in crate::questions::waiting_for(domain, task) {
-        if !task_record.refused.contains(&word.number) {
-            consider(&mut next, &word, after);
+    for entries in [
+        crate::proposals::waiting_for(domain, task),
+        crate::escalation::waiting_for(domain, task),
+        crate::questions::waiting_for(domain, task),
+        crate::connector_holdings::project(task_record),
+    ] {
+        for word in entries {
+            if !task_record.refused.contains(&word.number) {
+                consider(&mut next, &word, after);
+            }
         }
     }
     next

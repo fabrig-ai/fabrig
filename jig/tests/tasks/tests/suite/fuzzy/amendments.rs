@@ -455,7 +455,7 @@ fn apply(world: &mut World, operation: Operation, seen: &mut BTreeSet<Reached>, 
             amend(world, task, &dependencies, seen);
         }
         Operation::HoldRelease { task } => {
-            world.send(Event::Hold { task, why: Hold::Budget });
+            world.send(Event::HoldTask { task, why: Hold::Budget });
             drain(world);
             if world.records.contains_key(&Key::Live(task)) {
                 control(world, TaskOperation::Release(Release { task, revision: None, again: None, message: None }));

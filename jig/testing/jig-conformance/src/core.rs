@@ -708,6 +708,11 @@ impl Observer {
                     }
                     core::Record::Tasks(tasks::Stored::Live(task) | tasks::Stored::Ended(task)) => {
                         receipts.extend(task.inbox.iter().map(|word| r::Receipt::Word(task.number, word.number)));
+                        receipts.extend(
+                            task.connector_holdings
+                                .iter()
+                                .filter_map(|holding| holding.entry.map(|entry| r::Receipt::Word(task.number, entry))),
+                        );
                         if let tasks::Escalation::Waiting {
                             holder: tasks::EscalationHolder::Task(holder), entry, ..
                         } = task.escalation

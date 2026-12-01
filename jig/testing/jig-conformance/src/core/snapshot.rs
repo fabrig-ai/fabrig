@@ -66,6 +66,11 @@ pub(super) fn project<'a>(
             }
             core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) => {
                 snapshot.tasks.insert(row.number, super::task_with_roles(row, || roles(row.project)).into());
+                for holding in &row.connector_holdings {
+                    if let Some(entry) = holding.entry {
+                        snapshot.receipts.insert(r::Receipt::Word(row.number, entry));
+                    }
+                }
                 if row.work == row.number
                     && let tasks::Party::Task(_) = row.requester
                     && let tasks::Funder::Pool { person, .. } = row.funder

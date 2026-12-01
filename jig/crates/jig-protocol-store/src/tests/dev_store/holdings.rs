@@ -1,4 +1,4 @@
-//! Question holdings through both directions of registered store open (jig/docs/design/domain/tasks/deferrals.md, 7).
+//! Holdings through both directions of registered store open (jig/docs/design/domain/tasks/holdings.md, 9).
 use super::{layouts::*, *};
 use skein_lib::Wall;
 
@@ -12,6 +12,7 @@ const CONTEXT: &str = " droppable context: option QuestionDeferral = none";
 const DEFERRAL: &str = " droppable deferral: option DeferralRefusal = none";
 const RECEIPT: &str = " droppable heard: option Heard = none droppable mark: option u64 = none";
 const HORIZON: &str = " droppable deferral_horizon: option u64 = none";
+const CONNECTOR_HOLDINGS: &str = " droppable connector_holdings: list 128 ConnectorHolding = []";
 const HEARD: tasks::Heard = tasks::Heard { attempt: 1, at: Wall::from_nanos(10) };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -19,6 +20,7 @@ enum Layout {
     Questions,
     Deferrals,
     Receipts,
+    ConnectorHoldings,
 }
 
 fn previous_sets(layout: Layout) -> OwnerSets {
@@ -28,8 +30,17 @@ fn previous_sets(layout: Layout) -> OwnerSets {
                 family
                     .current
                     .lines()
-                    .filter(|line| layout == Layout::Receipts || !line.starts_with("record Heard {"))
+                    .filter(|line| !line.starts_with("record ConnectorHolding {"))
+                    .filter(|line| {
+                        layout == Layout::Receipts
+                            || layout == Layout::ConnectorHoldings
+                            || !line.starts_with("record Heard {")
+                    })
                     .map(|line| {
+                        let line = line.replace(CONNECTOR_HOLDINGS, "");
+                        if layout == Layout::ConnectorHoldings {
+                            return line;
+                        }
                         let line = line.replace(HORIZON, "");
                         if layout == Layout::Receipts {
                             return line;
@@ -317,9 +328,10 @@ fn the_previous_build_drops_the_horizon_refusal_detail() {
     const PREVIOUS: &[u8] = b"c/0";
     const CURRENT_ROW: &[u8] = b"c/1";
     const UNTIL: u64 = 21_600_000_000_020; // SINCE plus six hours in epoch nanoseconds.
-    let [.., previous] = rows(false);
+    let [_, holder, .., previous] = rows(false);
+    // Register the earlier task-row layout as well as the call's problem layout.
     let (mut disk, mut current, older, upgraded, previous_value) =
-        upgraded_opaque_row(Layout::Receipts, PREVIOUS, &previous, &[]);
+        upgraded_opaque_row(Layout::Receipts, PREVIOUS, &previous, &[(b"t/0", &holder)]);
     let Record::Core(core::CoreRecord::Call(mut row)) = previous.clone() else { panic!("refused call") };
     let core::CallPart::MessageRefused(problem) = &mut row.part else { panic!("refusal") };
     problem.deferral = Some(tasks::DeferralRefusal::AtHorizon { horizon: UNTIL });
@@ -340,6 +352,67 @@ fn the_previous_build_drops_the_horizon_refusal_detail() {
     );
     let value = kept_bytes(&mut disk, &mut current, CURRENT_ROW);
     assert_eq!(read(&value, &current), row);
+    let mut disk = Disk::new(&disk.items());
+    let mut old = opaque_store(&disk, older);
+    assert_eq!(opened(&disk.open(&mut old), false), number);
+    assert_eq!(kept_bytes(&mut disk, &mut old, CURRENT_ROW), previous_value);
+}
+
+#[test]
+fn connector_holdings_read_empty_on_upgrade_and_drop_on_downgrade() {
+    use jig_protocol_store_tasks::tasks_v13 as wire;
+
+    const PREVIOUS: &[u8] = b"t/0";
+    const CURRENT_ROW: &[u8] = b"t/1";
+    let row = fixtures::live_task(HOLDER);
+    let (mut disk, mut current, older, upgraded, previous_value) =
+        upgraded_opaque_row(Layout::ConnectorHoldings, PREVIOUS, &row, &[]);
+    let read = |bytes: &[u8]| {
+        let wire::Value::LiveHot(row) =
+            wire::Row::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("converted tasks row").value
+        else {
+            panic!("live holder")
+        };
+        row.connector_holdings.into_boxed()
+    };
+    assert!(read(&kept_bytes(&mut disk, &mut current, PREVIOUS)).is_empty());
+
+    let Record::Tasks(tasks::Stored::Live(mut row)) = row else { panic!("live fixture") };
+    row.connector_holdings = Box::new([
+        tasks::ConnectorHolding {
+            connector: 1,
+            subject: b"review".as_slice().into(),
+            generation: 3,
+            line: b"Review the report".as_slice().into(),
+            entry: None,
+            state: tasks::HoldingState { heard: Some(HEARD), mark: Some(HEARD.at), ..tasks::HoldingState::EMPTY },
+        },
+        tasks::ConnectorHolding {
+            connector: 1,
+            subject: b"proof".as_slice().into(),
+            generation: 1,
+            line: b"Proofread the report".as_slice().into(),
+            entry: Some(70),
+            state: tasks::HoldingState::EMPTY,
+        },
+    ]);
+    let row = Record::Tasks(tasks::Stored::Live(row));
+    let bytes = codec::encode(&row, &current.codec_limits, &current.names).expect("new row fits");
+    let holdings = read(&bytes);
+    let [heard, unread] = holdings.as_ref() else { panic!("the two holdings are stored") };
+    assert_eq!(
+        heard.state.heard.as_ref().map(|heard| (heard.attempt, heard.at)),
+        Some((HEARD.attempt, HEARD.at.as_nanos()))
+    );
+    assert_eq!(heard.state.mark, Some(HEARD.at.as_nanos()));
+    assert_eq!(unread.entry, Some(70));
+    let number = upgraded.checked_add(1).expect("next fixture commit");
+    commit(
+        &mut disk,
+        &mut current,
+        number,
+        Box::new([fixtures::header(number), crate::Write::Put { key: CURRENT_ROW.into(), value: bytes }]),
+    );
     let mut disk = Disk::new(&disk.items());
     let mut old = opaque_store(&disk, older);
     assert_eq!(opened(&disk.open(&mut old), false), number);

@@ -241,7 +241,7 @@ fn a_chat_joins_its_changes_and_their_live_tasks_in_attention_order() {
 
     let env = Env { now: Time::ZERO, wall: OLDEST, limits: limits.tasks };
     let why = tasks::Hold::EffectFailed;
-    task(&mut core, &env, tasks::Event::Hold { task: DELEGATE, why });
+    task(&mut core, &env, tasks::Event::HoldTask { task: DELEGATE, why });
     let forge = changes(PROJECT, REPAIRING, PRODUCING);
     let got = read(&core, &forge, chat_line(&core, &limits)).attention;
     let Some(w::Attention::Held(held)) = got else { unreachable!("the delegate's hold outranks the repair: {got:?}") };

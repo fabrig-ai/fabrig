@@ -45,7 +45,7 @@ fn hold_origin_survives_restart_terminal_and_release_in_exact_hold_rows() {
     assert_eq!(first.held_since, Some(first_at));
     let Stored::Hold(line) = &h.stored[&Key::Hold { task: 1, position: first.hold }] else { panic!("first hold line") };
     assert_eq!(line.at, first_at);
-    h.send(Event::Hold { task: 1, why: Hold::Drift });
+    h.send(Event::HoldTask { task: 1, why: Hold::Drift });
     h.send(Event::HoldFrom { task: 1, why: Hold::Drift, source: Box::new(resource(b"original")) });
     assert_eq!(h.domain.task(1), Some(&first), "duplicates cannot erase the source or move clocks");
     h.env.wall = Wall::from_nanos(1_795_500_480_000_000_000);

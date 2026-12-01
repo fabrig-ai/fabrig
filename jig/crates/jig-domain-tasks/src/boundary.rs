@@ -122,21 +122,34 @@ pub struct QuestionRelay {
 pub enum HoldingEntryKind {
     Reminder,
     Met,
+    Offer,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct HoldingEntry {
     pub holding: HoldingRef,
     pub kind: HoldingEntryKind,
 }
 
 /// The holding for which the entry is numbered.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum HoldingRef {
     Question { question: u64 },
+    Connector { connector: u16, subject: Box<[u8]>, generation: u64 },
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+/// Work kept for a connector beside the holder's inbox.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ConnectorHolding {
+    pub connector: u16,
+    pub subject: Box<[u8]>,
+    pub generation: u64,
+    pub line: Box<[u8]>,
+    pub entry: Option<u64>,
+    pub state: crate::HoldingState,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct NumberedEntry {
     pub entry: HoldingEntry,
     pub number: u64,
@@ -401,6 +414,8 @@ pub struct TaskRecord {
     pub references: Box<[u64]>,
     /// Open questions with one reserved answer slot apiece.
     pub questions: Box<[QuestionCredit]>,
+    /// The connector's live assignments, oldest generation first by arrival.
+    pub connector_holdings: Box<[ConnectorHolding]>,
     /// Incoming procedure questions that still keep space for a notice.
     pub notice_credits: Box<[crate::NoticeCredit]>,
     /// Standing interests that end with the task.
@@ -1213,7 +1228,7 @@ pub enum Event {
     },
     /// Authorized notification preserving prior state and issuing `Stop` for any live run;
     /// absent tasks and unchanged reasons have no output.
-    Hold {
+    HoldTask {
         /// `Live` task to hold while retaining its prior phase; a changed reason
         /// replaces the current hold, and advances its revision.
         task: u64,
@@ -1278,6 +1293,21 @@ pub enum Event {
     },
     /// Recheck left-alone parks after routing the change's own wakes.
     RecheckStuck,
+    /// A topics connector starts a holding for a live agent task.
+    Hold {
+        connector: u16,
+        task: u64,
+        subject: Box<[u8]>,
+        generation: u64,
+        line: Box<[u8]>,
+    },
+    /// A topics connector ends its matching generation.
+    Settle {
+        connector: u16,
+        task: u64,
+        subject: Box<[u8]>,
+        generation: u64,
+    },
     /// The core has numbered the deliveries in this decision.
     HoldingEntries {
         task: u64,
@@ -1456,6 +1486,14 @@ pub enum Request {
     HoldingEntriesDue {
         task: u64,
         entries: Box<[HoldingEntry]>,
+    },
+    /// Notify the owner about this generation in the decision that changed it.
+    HoldingNews {
+        connector: u16,
+        holder: u64,
+        subject: Box<[u8]>,
+        generation: u64,
+        news: jig_domain_contract::topics::HoldingNews,
     },
     /// Make the idle task's closer instead of numbering a notice (domain/tasks/lifecycle-endings.md, 3).
     CloserDue {
@@ -1742,7 +1780,8 @@ pub fn message_family(kind: &MessageKind) -> MessageFamily {
         | MessageKind::DeferralMet { .. }
         | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
-        | MessageKind::PassedAnswer { .. } => MessageFamily::Virtual,
+        | MessageKind::PassedAnswer { .. }
+        | MessageKind::Holding => MessageFamily::Virtual,
     }
 }
 
@@ -1773,7 +1812,8 @@ pub fn procedure_input(kind: MessageKind) -> Option<ProcedureInput> {
         | MessageKind::NothingAwaited
         | MessageKind::QuestionEnded { .. }
         | MessageKind::Timer { .. }
-        | MessageKind::PersonStalled { .. } => None,
+        | MessageKind::PersonStalled { .. }
+        | MessageKind::Holding => None,
     }
 }
 

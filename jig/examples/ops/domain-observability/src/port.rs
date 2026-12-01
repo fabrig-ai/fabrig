@@ -106,6 +106,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                 | topics::Ask::CallNumbered { .. }
                 | topics::Ask::CallReserved { .. }
                 | topics::Ask::Unsubscribed { .. }
+                | topics::Ask::Holding { .. }
                 | topics::Ask::Refused { .. } => {}
             },
             jig::Ask::Parts(ask) => documents(domain, env, ask, out),

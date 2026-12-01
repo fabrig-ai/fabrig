@@ -559,7 +559,7 @@ fn a_suspension_survives_preparation_and_closes_at_the_next_claim_or_hold() {
         assert_eq!(h.domain.suspension(2), suspension);
         h.env.wall = Wall::from_nanos(160_000_000_000);
         if held {
-            h.send(Event::Hold { task: 2, why: crate::Hold::Stopped });
+            h.send(Event::HoldTask { task: 2, why: crate::Hold::Stopped });
         } else {
             h.send(Event::Prepare { reply_to: super::revisions::to(), task: 2 });
             h.send(Event::Claim {

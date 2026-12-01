@@ -3032,219 +3032,6 @@ pub fn settings_outcome_to_domain(record: crate::tasks_v13::SettingsOutcome) -> 
     }
 }
 
-pub fn message_kind_to_record(value: &jig_domain_core_vocabulary::tasks::MessageKind, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::MessageKind, crate::tasks_v13::Problem> {
-    Ok(match value {
-        jig_domain_core_vocabulary::tasks::MessageKind::Escalation { task: field_000000, revision: field_000001 } => crate::tasks_v13::MessageKind::Escalation(crate::tasks_v13::EscalationMessage {
-            task: *field_000000,
-            revision: *field_000001
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::Proposal { proposer: field_000000, proposal: field_000001, kind: field_000002 } => crate::tasks_v13::MessageKind::Proposal(crate::tasks_v13::ProposalMessage {
-            proposer: *field_000000,
-            proposal: *field_000001,
-            kind: proposal_kind_to_record(field_000002)
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::PersonStalled { task: field_000000 } => crate::tasks_v13::MessageKind::PersonStalled(crate::tasks_v13::StalledMessage {
-            task: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::ProposalDecision { proposal: field_000000, accepted: field_000001 } => crate::tasks_v13::MessageKind::ProposalDecision(crate::tasks_v13::DecisionMessage {
-            proposal: *field_000000,
-            accepted: *field_000001
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::Words => crate::tasks_v13::MessageKind::Words,
-        jig_domain_core_vocabulary::tasks::MessageKind::EffectNotMade { entry: field_000000 } => crate::tasks_v13::MessageKind::EffectNotMade(crate::tasks_v13::EffectMessage {
-            entry: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::Amendment { revision: field_000000 } => crate::tasks_v13::MessageKind::Amendment(crate::tasks_v13::AmendmentMessage {
-            revision: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::Question => crate::tasks_v13::MessageKind::Question,
-        jig_domain_core_vocabulary::tasks::MessageKind::Answer { question: field_000000 } => crate::tasks_v13::MessageKind::Answer(crate::tasks_v13::AnswerMessage {
-            question: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::Notice { subscription: field_000000, target: field_000001, state: field_000002 } => crate::tasks_v13::MessageKind::Notice(crate::tasks_v13::NoticeMessage {
-            subscription: *field_000000,
-            target: *field_000001,
-            state: notice_state_to_record(field_000002)
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::Timer { subscription: field_000000 } => crate::tasks_v13::MessageKind::Timer(crate::tasks_v13::TimerMessage {
-            subscription: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::News { subscription: field_000000, class: field_000001 } => crate::tasks_v13::MessageKind::News(crate::tasks_v13::NewsMessage {
-            subscription: *field_000000,
-            class: news_class_to_record(field_000001)
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::Result(held) => crate::tasks_v13::MessageKind::Result(crate::tasks_v13::ResultMessage { kind: crate::codec::tasks::result_kind_to_record(held, context)? }),
-        jig_domain_core_vocabulary::tasks::MessageKind::Met { dependency: field_000000, removed: field_000001 } => crate::tasks_v13::MessageKind::Met(crate::tasks_v13::MetMessage {
-            dependency: *field_000000,
-            removed: *field_000001
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::FinishRequested { revision: field_000000 } => crate::tasks_v13::MessageKind::FinishRequested(crate::tasks_v13::AmendmentMessage {
-            revision: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::SettingsDecision { proposal: field_000000, outcome: field_000001 } => crate::tasks_v13::MessageKind::SettingsDecision(crate::tasks_v13::SettingsDecisionMessage {
-            proposal: *field_000000,
-            outcome: settings_outcome_to_record(field_000001)
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::QuestionEnded { question: field_000000 } => crate::tasks_v13::MessageKind::QuestionEnded(crate::tasks_v13::AnswerMessage {
-            question: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::QuestionAnswered { question: field_000000 } => crate::tasks_v13::MessageKind::QuestionAnswered(crate::tasks_v13::AnswerMessage {
-            question: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::QuestionOwed => crate::tasks_v13::MessageKind::QuestionOwed,
-        jig_domain_core_vocabulary::tasks::MessageKind::NothingAwaited => crate::tasks_v13::MessageKind::NothingAwaited,
-        jig_domain_core_vocabulary::tasks::MessageKind::PassedQuestion { question: field_000000 } => crate::tasks_v13::MessageKind::PassedQuestion(crate::tasks_v13::AnswerMessage {
-            question: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::PassedAnswer { question: field_000000 } => crate::tasks_v13::MessageKind::PassedAnswer(crate::tasks_v13::AnswerMessage {
-            question: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::DeferralMet { question: field_000000 } => crate::tasks_v13::MessageKind::DeferralMet(crate::tasks_v13::AnswerMessage {
-            question: *field_000000
-        }),
-        jig_domain_core_vocabulary::tasks::MessageKind::QuestionReminder { question: field_000000 } => crate::tasks_v13::MessageKind::QuestionReminder(crate::tasks_v13::AnswerMessage {
-            question: *field_000000
-        }),
-    })
-}
-
-#[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
-pub fn message_kind_to_domain(record: crate::tasks_v13::MessageKind, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::MessageKind, crate::tasks_v13::Problem> {
-    Ok(match record {
-        crate::tasks_v13::MessageKind::Escalation(held) => {
-            let crate::tasks_v13::EscalationMessage { task: field_000000, revision: field_000001 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::Escalation {
-                task: field_000000,
-                revision: field_000001
-            }
-        },
-        crate::tasks_v13::MessageKind::Proposal(held) => {
-            let crate::tasks_v13::ProposalMessage { proposer: field_000000, proposal: field_000001, kind: field_000002 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::Proposal {
-                proposer: field_000000,
-                proposal: field_000001,
-                kind: proposal_kind_to_domain(field_000002)
-            }
-        },
-        crate::tasks_v13::MessageKind::PersonStalled(held) => {
-            let crate::tasks_v13::StalledMessage { task: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::PersonStalled {
-                task: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::ProposalDecision(held) => {
-            let crate::tasks_v13::DecisionMessage { proposal: field_000000, accepted: field_000001 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::ProposalDecision {
-                proposal: field_000000,
-                accepted: field_000001
-            }
-        },
-        crate::tasks_v13::MessageKind::Words => jig_domain_core_vocabulary::tasks::MessageKind::Words,
-        crate::tasks_v13::MessageKind::EffectNotMade(held) => {
-            let crate::tasks_v13::EffectMessage { entry: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::EffectNotMade {
-                entry: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::Amendment(held) => {
-            let crate::tasks_v13::AmendmentMessage { revision: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::Amendment {
-                revision: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::Question => jig_domain_core_vocabulary::tasks::MessageKind::Question,
-        crate::tasks_v13::MessageKind::Answer(held) => {
-            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::Answer {
-                question: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::Notice(held) => {
-            let crate::tasks_v13::NoticeMessage { subscription: field_000000, target: field_000001, state: field_000002 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::Notice {
-                subscription: field_000000,
-                target: field_000001,
-                state: notice_state_to_domain(field_000002)
-            }
-        },
-        crate::tasks_v13::MessageKind::Timer(held) => {
-            let crate::tasks_v13::TimerMessage { subscription: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::Timer {
-                subscription: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::News(held) => {
-            let crate::tasks_v13::NewsMessage { subscription: field_000000, class: field_000001 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::News {
-                subscription: field_000000,
-                class: news_class_to_domain(field_000001)
-            }
-        },
-        crate::tasks_v13::MessageKind::Result(held) => jig_domain_core_vocabulary::tasks::MessageKind::Result({
-            let crate::tasks_v13::ResultMessage { kind: held } = held;
-            crate::codec::tasks::result_kind_to_domain(held, context)?
-        }),
-        crate::tasks_v13::MessageKind::Met(held) => {
-            let crate::tasks_v13::MetMessage { dependency: field_000000, removed: field_000001 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::Met {
-                dependency: field_000000,
-                removed: field_000001
-            }
-        },
-        crate::tasks_v13::MessageKind::FinishRequested(held) => {
-            let crate::tasks_v13::AmendmentMessage { revision: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::FinishRequested {
-                revision: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::SettingsDecision(held) => {
-            let crate::tasks_v13::SettingsDecisionMessage { proposal: field_000000, outcome: field_000001 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::SettingsDecision {
-                proposal: field_000000,
-                outcome: settings_outcome_to_domain(field_000001)
-            }
-        },
-        crate::tasks_v13::MessageKind::QuestionEnded(held) => {
-            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::QuestionEnded {
-                question: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::QuestionAnswered(held) => {
-            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::QuestionAnswered {
-                question: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::QuestionOwed => jig_domain_core_vocabulary::tasks::MessageKind::QuestionOwed,
-        crate::tasks_v13::MessageKind::NothingAwaited => jig_domain_core_vocabulary::tasks::MessageKind::NothingAwaited,
-        crate::tasks_v13::MessageKind::PassedQuestion(held) => {
-            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::PassedQuestion {
-                question: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::PassedAnswer(held) => {
-            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::PassedAnswer {
-                question: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::DeferralMet(held) => {
-            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::DeferralMet {
-                question: field_000000
-            }
-        },
-        crate::tasks_v13::MessageKind::QuestionReminder(held) => {
-            let crate::tasks_v13::AnswerMessage { question: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::MessageKind::QuestionReminder {
-                question: field_000000
-            }
-        },
-    })
-}
-
 #[must_use]
 pub fn passed_to_record(value: &jig_domain_core_vocabulary::tasks::Passed) -> crate::tasks_v13::Passed {
     let jig_domain_core_vocabulary::tasks::Passed { task: field_000000, requester: field_000001 } = value;
@@ -3268,7 +3055,7 @@ pub fn word_to_record(value: &jig_domain_core_vocabulary::tasks::Word, context: 
     Ok(crate::tasks_v13::Word {
         number: *field_000000,
         from: party_to_record(field_000001),
-        kind: message_kind_to_record(field_000002, context)?,
+        kind: crate::codec::tasks::message_kind_to_record(field_000002, context)?,
         words: field_000003.clone(),
         at: skein_codec::convert::wall_to_record(field_000004),
         hits: *field_000005,
@@ -3289,7 +3076,7 @@ pub fn word_to_domain(record: crate::tasks_v13::Word, context: &crate::codec::ta
     Ok(jig_domain_core_vocabulary::tasks::Word {
         number: field_000000,
         from: party_to_domain(field_000001),
-        kind: message_kind_to_domain(field_000002, context)?,
+        kind: crate::codec::tasks::message_kind_to_domain(field_000002, context)?,
         words: field_000003,
         at: skein_codec::convert::wall_to_domain(field_000004),
         hits: field_000005,
@@ -3741,7 +3528,7 @@ pub fn line_to_record(value: &jig_domain_core_vocabulary::tasks::Line, context: 
         jig_domain_core_vocabulary::tasks::Line::Words { message: field_000000, by: field_000001, kind: field_000002, words: field_000003 } => crate::tasks_v13::Line::Words(crate::tasks_v13::ActivityWords {
             message: *field_000000,
             by: party_to_record(field_000001),
-            kind: message_kind_to_record(field_000002, context)?,
+            kind: crate::codec::tasks::message_kind_to_record(field_000002, context)?,
             words: field_000003.clone()
         }),
         jig_domain_core_vocabulary::tasks::Line::Heard(held) => crate::tasks_v13::Line::Heard(crate::tasks_v13::HeardMessage { word: word_to_record(held, context)? }),
@@ -3841,7 +3628,7 @@ pub fn line_to_domain(record: crate::tasks_v13::Line, context: &crate::codec::ta
             jig_domain_core_vocabulary::tasks::Line::Words {
                 message: field_000000,
                 by: party_to_domain(field_000001),
-                kind: message_kind_to_domain(field_000002, context)?,
+                kind: crate::codec::tasks::message_kind_to_domain(field_000002, context)?,
                 words: field_000003
             }
         },
@@ -4370,6 +4157,44 @@ pub fn heard_to_domain(record: crate::tasks_v13::Heard) -> jig_domain_core_vocab
     jig_domain_core_vocabulary::tasks::Heard {
         attempt: field_000000,
         at: skein_codec::convert::wall_to_domain(field_000001)
+    }
+}
+
+#[must_use]
+pub fn connector_holding_to_record(value: &jig_domain_core_vocabulary::tasks::ConnectorHolding) -> crate::tasks_v13::ConnectorHolding {
+    let jig_domain_core_vocabulary::tasks::ConnectorHolding { connector: field_000000, subject: field_000001, generation: field_000002, line: field_000003, entry: field_000004, state: field_000005 } = value;
+    crate::tasks_v13::ConnectorHolding {
+        connector: *field_000000,
+        subject: field_000001.clone(),
+        generation: *field_000002,
+        line: field_000003.clone(),
+        entry: match field_000004 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        state: crate::codec::tasks::holding_state_to_record(field_000005)
+    }
+}
+
+#[must_use]
+pub fn connector_holding_to_domain(record: crate::tasks_v13::ConnectorHolding) -> jig_domain_core_vocabulary::tasks::ConnectorHolding {
+    let crate::tasks_v13::ConnectorHolding { connector: field_000000, subject: field_000001, generation: field_000002, line: field_000003, entry: field_000004, state: field_000005 } = record;
+    jig_domain_core_vocabulary::tasks::ConnectorHolding {
+        connector: field_000000,
+        subject: field_000001,
+        generation: field_000002,
+        line: field_000003,
+        entry: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        state: crate::codec::tasks::holding_state_to_domain(field_000005)
     }
 }
 

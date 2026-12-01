@@ -61,6 +61,7 @@ fn merge_key(kind: &MessageKind) -> Option<(u8, u64)> {
         | MessageKind::Question
         | MessageKind::QuestionAnswered { .. }
         | MessageKind::DeferralMet { .. }
+        | MessageKind::Holding
         | MessageKind::QuestionReminder { .. }
         | MessageKind::PassedQuestion { .. }
         | MessageKind::PassedAnswer { .. }
@@ -779,6 +780,11 @@ pub(crate) fn proposal_decision(
 /// Physical words and virtual decisions offered to this task share entry names.
 fn entry(domain: &Domain, task: u64, number: u64) -> bool {
     let task_record = record(domain, task).expect("entry recipient live");
+    for holding in &task_record.connector_holdings {
+        if holding.entry == Some(number) {
+            return true;
+        }
+    }
     for word in &task_record.inbox {
         if word.number == number && !held_words(task_record.executor, task_record.requester, word) {
             return true;

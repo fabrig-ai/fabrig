@@ -73,6 +73,7 @@ mod close_project;
 
 mod closer;
 mod closing;
+mod connector_holdings;
 pub use closer::CLOSER_WORDS;
 mod compound;
 mod context;
@@ -175,9 +176,9 @@ pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, vali
 /// The smallest answer capacity for a new report to a person or role.
 pub const REPORT_FLOOR: u32 = 256;
 pub use boundary::{
-    Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
-    DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,
-    HoldingEntry, HoldingEntryKind, HoldingRef, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Message,
+    Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, ConnectorHolding, Contract,
+    Deadline, DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource,
+    Holding, HoldingEntry, HoldingEntryKind, HoldingRef, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Message,
     MessageKind, Name, New, NewsClass, NewsWait, NoticeState, NumberedEntry, Parameter, Party, Passed, PersonAddress,
     PersonAnswer, PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision,
     ProcedureInput, ProcedureMessage, ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer,

@@ -896,6 +896,7 @@ fn object(
                     | tasks::MessageKind::SettingsDecision { .. }
                     | tasks::MessageKind::ProposalDecision { .. }
                     | tasks::MessageKind::DeferralMet { .. }
+                    | tasks::MessageKind::Holding
                     | tasks::MessageKind::QuestionReminder { .. }
                     | tasks::MessageKind::PassedQuestion { .. }
                     | tasks::MessageKind::PassedAnswer { .. }

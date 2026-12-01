@@ -337,6 +337,7 @@ pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
         delegates: Box::new([]),
         references: Box::new([]),
         questions: Box::new([]),
+        connector_holdings: Box::new([]),
         notice_credits: Box::new([]),
         subscriptions: Box::new([]),
         wake: tasks::WakePolicy::DEFAULT,

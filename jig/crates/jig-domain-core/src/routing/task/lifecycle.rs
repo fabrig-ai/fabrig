@@ -211,7 +211,7 @@ pub(crate) fn release(
             crate::routing::step::step_tasks(
                 core,
                 env,
-                tasks::Event::Hold { task, why: tasks::Hold::Budget },
+                tasks::Event::HoldTask { task, why: tasks::Hold::Budget },
                 &mut follow,
             );
             for _ in 0..follow.len() {

@@ -48,8 +48,9 @@ pub(crate) fn holding_entries_due(
     let mut numbered = List::with_capacity(u32::try_from(entries.len()).expect("bounded holding entries"));
     let mut follow = Queue::uncapped();
     for entry in entries {
-        let tasks::HoldingRef::Question { question } = entry.holding;
-        if let Some(pass) = crate::runs::waits::alarm::pass_before_meeting(core, env.wall, task, question) {
+        if let tasks::HoldingRef::Question { question } = entry.holding
+            && let Some(pass) = crate::runs::waits::alarm::pass_before_meeting(core, env.wall, task, question)
+        {
             crate::routing::step::step_tasks(core, env, pass, &mut follow);
             continue;
         }

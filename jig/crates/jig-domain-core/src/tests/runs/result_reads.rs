@@ -284,7 +284,7 @@ fn abandoning_preparation_drops_its_read_and_ignores_late_answers() {
     watch_outputs(
         &mut core,
         &limits,
-        CoreEvent::Tasks(tasks::Event::Hold { task: PREPARING, why: tasks::Hold::Budget }),
+        CoreEvent::Tasks(tasks::Event::HoldTask { task: PREPARING, why: tasks::Hold::Budget }),
     );
     assert_eq!(core.result_read_flights(), 0);
     let phase = core.tasks.task(PREPARING).unwrap().phase.clone();

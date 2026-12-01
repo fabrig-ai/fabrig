@@ -28,10 +28,10 @@ fn changed_tracks_creation_real_changes_backward_walls_restore_and_ending() {
     });
     assert_eq!(test.domain.task(1).expect("created").changed, test.env.wall);
     test.env.wall = Wall::from_nanos(200);
-    test.send(Event::Hold { task: 1, why: Hold::Stopped });
+    test.send(Event::HoldTask { task: 1, why: Hold::Stopped });
     assert_eq!(test.domain.task(1).expect("held").changed, test.env.wall);
     test.env.wall = Wall::from_nanos(50);
-    test.send(Event::Hold { task: 1, why: Hold::Budget });
+    test.send(Event::HoldTask { task: 1, why: Hold::Budget });
     assert_eq!(test.domain.task(1).expect("changed hold").changed, test.env.wall);
     test.route(1, EscalationHolder::Person(9), 1);
     test.env.wall = Wall::from_nanos(300);
@@ -157,7 +157,7 @@ fn live_saves_put_cold_only_at_creation_or_a_cold_amendment_and_erase_both_at_en
         },
     });
     assert_eq!(part_saves(&out, 7), [Key::Live(7)]);
-    let out = h.send(Event::Hold { task: 7, why: Hold::Stopped });
+    let out = h.send(Event::HoldTask { task: 7, why: Hold::Stopped });
     assert_eq!(part_saves(&out, 7), [Key::Live(7)]);
     for field in 0_u8..3 {
         let mut amendment = super::revisions::amendment();
