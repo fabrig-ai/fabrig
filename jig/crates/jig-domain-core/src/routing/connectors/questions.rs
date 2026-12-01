@@ -127,19 +127,19 @@ fn prepare_task(
 pub(super) fn make_party_person(work: &mut Queue<Work>, made: procedures::PartyPerson) {
     let procedures::PartyPerson { reply, person, member, opens: (period, pool) } = made;
     if let Some(open) = period {
-        work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::open_period(open))));
+        work.push(Work::Tasks(crate::funding::pools::open_period(open)));
     }
     if let Some(open) = pool {
-        work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::carve_pool(open))));
+        work.push(Work::Tasks(crate::funding::pools::carve_pool(open)));
     }
-    work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Make {
+    work.push(Work::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: Some(person),
         places: Box::new([]),
         reply_to: reply,
         creator: tasks::Party::Person(person),
         batch: Box::new([member]),
-    })));
+    }));
 }
 
 pub(crate) fn refused(core: &Core, out: &mut Queue<Output>, making: Making, problem: tasks::Problem) {

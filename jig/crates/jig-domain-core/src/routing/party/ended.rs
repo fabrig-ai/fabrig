@@ -2,7 +2,7 @@
 //! (`domain/people/acts.md`, section 1). These complete keyed decisions, not reads.
 
 use crate::{
-    Core, CoreEvent, EscalationDecisionRecord, Limits, Output,
+    Core, EscalationDecisionRecord, Limits, Output,
     routing::{Work, party::dispatch::Party},
 };
 use jig_domain_authority as authority;
@@ -89,7 +89,7 @@ pub(crate) fn route_ended_escalation(
     } else {
         people::Outcome::refused(people::Refusal::Unknown)
     };
-    work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+    work.push(Work::People(people::Event::Decided { request, outcome }));
     Queue::uncapped()
 }
 
@@ -159,7 +159,7 @@ pub(crate) fn route_ended_proposal(
     } else {
         people::Outcome::refused(people::Refusal::Unknown)
     };
-    work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+    work.push(Work::People(people::Event::Decided { request, outcome }));
     Queue::uncapped()
 }
 

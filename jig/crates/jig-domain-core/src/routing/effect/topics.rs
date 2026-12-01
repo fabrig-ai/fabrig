@@ -1,7 +1,7 @@
 //! Offered topic calls are reads before they enter the task hub (domain/authority-checks.md, 1.5).
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
-use crate::{CallHolder, CallKey, CallPart, Core, CoreEvent, Family, Limits, Output, RoutedCall, fresh, routing::Work};
+use crate::{CallHolder, CallKey, CallPart, Core, Family, Limits, Output, RoutedCall, fresh, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract::topics;
@@ -68,14 +68,14 @@ pub(crate) fn subscribe(
     } else if let Some(subscription) = fresh(&mut core.counters, Family::Message) {
         let token = to.into_token();
         let token = core.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) });
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::SubscribeTopic {
+        work.push(Work::Tasks(tasks::Event::SubscribeTopic {
             reply_to: ReplyTo::new(token),
             task: key.task,
             subscription: tasks::Subscription {
                 number: subscription,
                 kind: tasks::SubscriptionKind::Topic { connector, topic },
             },
-        })));
+        }));
     } else {
         crate::routing::run::calls::call_decision(core, &mut out, to, key, CallPart::Unavailable);
     }

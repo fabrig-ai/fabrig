@@ -7,8 +7,8 @@ use crate::engine::host::Assemble;
 use crate::engine::hosts::HostWork;
 use crate::engine::{Peer, Request};
 use crate::{
-    CallHolder, CallKey, CallPart, CallRecord, Carrying, Core, CoreEvent, CoreRecord, Limits, Output, Record,
-    RoutedCall, ToolKind, Write,
+    CallHolder, CallKey, CallPart, CallRecord, Carrying, Core, CoreRecord, Limits, Output, Record, RoutedCall,
+    ToolKind, Write,
     routing::{NoteRoute, Work, run::delegation::propose_batch},
 };
 use alloc::boxed::Box;
@@ -153,14 +153,14 @@ pub(crate) fn named_proposal_accept(
             return proposal_refused(core, to, key, tasks::Refusal::Busy);
         };
         let token = core.fly_call(token, RoutedCall::Decide { key, proposal: proposal.number });
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::DecideProposal {
+        work.push(Work::Tasks(tasks::Event::DecideProposal {
             reply_to: ReplyTo::new(token),
             proposer: proposal.proposer,
             proposal: proposal.number,
             message: Some(message),
             by: tasks::Party::Task(key.task),
             decision: tasks::ProposalDecision::Accept,
-        })));
+        }));
         return Queue::uncapped();
     }
     match proposal.action {
@@ -286,7 +286,7 @@ pub(crate) fn named_proposal_accept(
         token,
         RoutedCall::Accepting { key, proposer: proposal.proposer, proposal: proposal.number, message },
     );
-    work.push(Work::Event(CoreEvent::Tasks(crate::routing::flight::bind(event, token))));
+    work.push(Work::Tasks(crate::routing::flight::bind(event, token)));
     Queue::uncapped()
 }
 
@@ -341,14 +341,14 @@ pub(crate) fn named_proposal_decide(
     };
     let token = to.into_token();
     let token = core.fly_call(token, RoutedCall::Decide { key, proposal });
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::DecideProposal {
+    work.push(Work::Tasks(tasks::Event::DecideProposal {
         reply_to: ReplyTo::new(token),
         proposer,
         proposal,
         message,
         by: tasks::Party::Task(key.task),
         decision: next,
-    })));
+    }));
     Queue::uncapped()
 }
 
@@ -412,7 +412,7 @@ pub(crate) fn named_propose(
         route: RoutedCall::Propose { key, proposal: number },
         effect: staged_effect.take(),
     });
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Propose {
+    work.push(Work::Tasks(tasks::Event::Propose {
         reply_to: ReplyTo::new(token),
         proposal: tasks::Proposal {
             number,
@@ -423,7 +423,7 @@ pub(crate) fn named_propose(
             as_holder,
             state: tasks::ProposalState::Pending { holder, since: env.wall },
         },
-    })));
+    }));
     Queue::uncapped()
 }
 
@@ -485,14 +485,14 @@ pub(crate) fn named_escalation(
     };
     let token = to.into_token();
     let token = core.fly_call(token, RoutedCall::Escalation { key, task, revision, passed_up });
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::DecideEscalation {
+    work.push(Work::Tasks(tasks::Event::DecideEscalation {
         reply_to: ReplyTo::new(token),
         task,
         revision,
         by: tasks::EscalationDecider::Task(key.task),
         entry,
         decision: semantic,
-    })));
+    }));
     Queue::uncapped()
 }
 
@@ -636,11 +636,11 @@ fn decide_act(
         }
         Op::MarkRead { messages } => {
             let token = core.fly_call(token, RoutedCall::MarkRead(key));
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::RecordWords {
+            work.push(Work::Tasks(tasks::Event::RecordWords {
                 reply_to: ReplyTo::new(token),
                 task: key.task,
                 messages,
-            })));
+            }));
         }
         Op::Message { task: target, kind, words } => {
             let mut conversation_answer = None;
@@ -725,7 +725,7 @@ fn decide_act(
                 }
                 None => tasks::Event::Message { reply_to, project, operation },
             };
-            work.push(Work::Event(CoreEvent::Tasks(event)));
+            work.push(Work::Tasks(event));
         }
         Op::Defer { task: asker, question, until, words } => {
             let Some(row) = core.tasks.task(key.task) else { unreachable!("authorized live task") };
@@ -745,7 +745,7 @@ fn decide_act(
                 && (!needs_subscription || subscription.is_some())
             {
                 let token = core.fly_call(token, RoutedCall::Message(key));
-                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Defer {
+                work.push(Work::Tasks(tasks::Event::Defer {
                     reply_to: ReplyTo::new(token),
                     project,
                     task: key.task,
@@ -758,7 +758,7 @@ fn decide_act(
                     bound: core.deferral_bound(asker, question),
                     subscription,
                     reads_project: false,
-                })));
+                }));
             } else {
                 call_decision(
                     core,
@@ -771,12 +771,12 @@ fn decide_act(
         }
         Op::Introduce { left, right } => {
             let token = core.fly_call(token, RoutedCall::Introduce(key));
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Introduce {
+            work.push(Work::Tasks(tasks::Event::Introduce {
                 reply_to: ReplyTo::new(token),
                 by: key.task,
                 left,
                 right,
-            })));
+            }));
         }
         Op::Subscribe { kind } => {
             let Some(subscription) = crate::fresh(&mut core.counters, crate::Family::Message) else {
@@ -798,12 +798,12 @@ fn decide_act(
             };
             let topic = connector_topic(kind);
             let token = core.fly_call(token, RoutedCall::Subscribe { key, subscription, topic });
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Subscribe {
+            work.push(Work::Tasks(tasks::Event::Subscribe {
                 reads_project: false,
                 reply_to: ReplyTo::new(token),
                 task: key.task,
                 subscription: tasks::Subscription { number: subscription, kind },
-            })));
+            }));
         }
         Op::Unsubscribe { subscription } => {
             let mut route = RoutedCall::Unsubscribe { key, subscription, topic: None, timer: false };
@@ -824,11 +824,11 @@ fn decide_act(
                 }
             }
             let token = core.fly_call(token, route);
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Unsubscribe {
+            work.push(Work::Tasks(tasks::Event::Unsubscribe {
                 reply_to: ReplyTo::new(token),
                 task: key.task,
                 subscription,
-            })));
+            }));
         }
         Op::Release { task: target, revision, again } => {
             let message = match core.release_admit(target, revision, again) {
@@ -896,11 +896,11 @@ fn decide_act(
                 }
             };
             let token = core.fly_call(token, RoutedCall::Control { key, target, revised: true });
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Release {
+            work.push(Work::Tasks(tasks::Event::Release {
                 reply_to: ReplyTo::new(token),
                 by: tasks::Party::Task(key.task),
                 operation: tasks::Release { task: target, revision: None, again, message },
-            })));
+            }));
         }
         Op::Measure { task: target, revision } => {
             if let Some(part) = measure_refusal(core, &env.limits.tasks, key.task, target, revision) {
@@ -908,11 +908,11 @@ fn decide_act(
                 return out;
             }
             let token = core.fly_call(token, RoutedCall::Control { key, target, revised: true });
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Measure {
+            work.push(Work::Tasks(tasks::Event::Measure {
                 reply_to: ReplyTo::new(token),
                 by: tasks::Party::Task(key.task),
                 task: target,
-            })));
+            }));
         }
         Op::Cancel { task, reason, grace } => {
             let cancel = tasks::Cancel { task, reason, grace, message: None };
@@ -954,11 +954,11 @@ fn decide_act(
                 return out;
             }
             let token = core.fly_call(token, RoutedCall::Withdraw { key, proposal, moved: None });
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::WithdrawProposal {
+            work.push(Work::Tasks(tasks::Event::WithdrawProposal {
                 reply_to: ReplyTo::new(token),
                 proposer: key.task,
                 proposal,
-            })));
+            }));
         }
         Op::DecideProposal { proposer, proposal, decision: choice, .. } => {
             let Proposer::Task(proposer) = proposer else { unreachable!("run decides a run proposal") };
@@ -1002,7 +1002,7 @@ fn decide_act(
             }
             entry.author = notes::Author::Task { task: key.task, attempt: key.attempt };
             let owner = core.begin_note_route(NoteRoute::Call { to: ReplyTo::new(token), key, records });
-            work.push(Work::Event(CoreEvent::Notes(notes::Event::Write { owner, entry, recalled })));
+            work.push(Work::Notes(notes::Event::Write { owner, entry, recalled }));
         }
         Op::NoteLines { mut entry, recalled, range, records } => {
             if entry.name == 0 {
@@ -1011,7 +1011,7 @@ fn decide_act(
             }
             entry.author = notes::Author::Task { task: key.task, attempt: key.attempt };
             let owner = core.begin_note_route(NoteRoute::Call { to: ReplyTo::new(token), key, records });
-            work.push(Work::Event(CoreEvent::Notes(notes::Event::WriteLines { owner, entry, recalled, range })));
+            work.push(Work::Notes(notes::Event::WriteLines { owner, entry, recalled, range }));
         }
         Op::EditNote { .. } => unreachable!("note deletion has its own scope check"),
         Op::Delegate { .. }
@@ -1268,13 +1268,13 @@ pub(crate) fn named_amend(
     let current = core.tasks.task(target).expect("amend admission found target");
     let funder = crate::routing::amendment_funder(core, &current.authority, &amendment, tasks::Funder::Task(key.task));
     let token = core.fly_call(token, RoutedCall::Control { key, target, revised: true });
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Amend {
+    work.push(Work::Tasks(tasks::Event::Amend {
         reads_project: false,
         operation: tasks::Amend { funder, task: target, message, stop_run, amendment: Box::new(amendment) },
         places: evidence.places.into_boxed(),
         reply_to: ReplyTo::new(token),
         by: tasks::Party::Task(key.task),
-    })));
+    }));
     out
 }
 

@@ -365,7 +365,7 @@ impl Core {
     }
 }
 
-/// Route one child event and each sibling continuation within one core decision.
+/// Route one entrance and each sibling continuation within one core decision.
 pub(crate) fn step(core: &mut Core, env: &Env<Limits>, event: CoreEvent) -> Queue<Output> {
     if let CoreEvent::Application(application::In::Status { request }) = event {
         let mut out = Queue::with_capacity(1);
@@ -391,52 +391,58 @@ pub(crate) fn step(core: &mut Core, env: &Env<Limits>, event: CoreEvent) -> Queu
         {
             assert!(core.start_loading(), "rows load before Link and outside a seed commit");
         }
-        CoreEvent::SettingsCommit { .. } if phase.is_some() => unreachable!("the start commits settings itself"),
         _ => {}
     }
-    decide(core, env, Work::Event(event))
+    decide(core, env, event)
 }
 
 /// Store completions take the same decision entrance, including during stopping.
 pub(crate) fn step_store(core: &mut Core, env: &Env<Limits>, input: crate::engine::store::In) -> Queue<Output> {
     use crate::engine::store::In;
-    match &input {
-        In::Loaded { load, .. } => {
-            if !crate::loads::awaited(core, *load) {
+    let event = match input {
+        In::Loaded { load, result } => {
+            if !crate::loads::awaited(core, load) {
                 return Queue::uncapped();
             }
+            CoreEvent::StoreLoaded { load, result }
         }
-        In::Fill { .. } | In::Census(..) => {
-            use crate::start::Phase;
-            if let Some(
-                Phase::LoadCore
-                | Phase::LoadInbox
-                | Phase::RestoreConnector { .. }
-                | Phase::Link
-                | Phase::Sweep
-                | Phase::Switch
-                | Phase::Wires,
-            ) = core.start_phase()
-            {
+        In::Fill { bytes } => {
+            if hold_store_report(core) {
                 if !core.stopping && core.start_failure().is_none() {
-                    match input {
-                        In::Fill { bytes } => core.start.fill = Some(bytes),
-                        In::Census(value) => core.start.census = Some(value),
-                        In::Loaded { .. } | In::Opened { .. } | In::Switched => {
-                            unreachable!("only reports wait for adoption")
-                        }
-                    }
+                    core.start.fill = Some(bytes);
                 }
                 return Queue::uncapped();
             }
+            CoreEvent::StoreFill { bytes }
+        }
+        In::Census(value) => {
+            if hold_store_report(core) {
+                if !core.stopping && core.start_failure().is_none() {
+                    core.start.census = Some(value);
+                }
+                return Queue::uncapped();
+            }
+            CoreEvent::StoreCensus(value)
         }
         In::Opened { .. } | In::Switched => return Queue::uncapped(),
+    };
+    step(core, env, event)
+}
+
+fn hold_store_report(core: &Core) -> bool {
+    use crate::start::Phase;
+    match core.start_phase() {
+        Some(
+            Phase::LoadCore
+            | Phase::LoadInbox
+            | Phase::RestoreConnector { .. }
+            | Phase::Link
+            | Phase::Sweep
+            | Phase::Switch
+            | Phase::Wires,
+        ) => true,
+        Some(Phase::AdoptRuns | Phase::Open) | None => false,
     }
-    core.start_input();
-    if core.start_failure().is_some() {
-        return Queue::uncapped();
-    }
-    decide(core, env, Work::Store(input))
 }
 
 pub(crate) fn step_connector(
@@ -493,7 +499,7 @@ pub(crate) fn step_connector(
             if !take_connector_input(core) {
                 return Queue::uncapped();
             }
-            decide(core, env, Work::Connector(connector, up))
+            decide(core, env, CoreEvent::Connector(connector, up))
         }
     }
 }
@@ -524,31 +530,63 @@ fn step_topics(
         up @ (topics::Up::Subscribe { .. }
         | topics::Up::Unsubscribe { .. }
         | topics::Up::News { .. }
-        | topics::Up::Notice { .. }) => return decide(core, env, Work::Connector(connector, Up::Topics(up))),
+        | topics::Up::Notice { .. }) => return decide(core, env, CoreEvent::Connector(connector, Up::Topics(up))),
     };
     let mut out = Queue::uncapped();
     out.push(Output::Port(Request::Ask(jig_domain_contract::Connector(connector), Ask::Topics(answer))));
     out
 }
 
-pub(crate) fn decide(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Output> {
-    let oldest = core.current.oldest;
-    core.run_now = env.now;
-    core.run_wall = env.wall;
-    // The input takes the first route; only its continuations need queuing.
-    let remaining = env.limits.routes.checked_sub(1).expect("sibling_routes_drained");
+fn decide(core: &mut Core, env: &Env<Limits>, event: CoreEvent) -> Queue<Output> {
+    let decision = Decision::begin(core, env);
     let mut work = Queue::uncapped();
-    let mut out = step_work(core, env, first, &mut work);
-    drain_siblings(core, env, &mut work, &mut out, remaining, true);
-    crate::loads::resume_waiting(core, &env.limits, &mut out);
-    crate::runs::waits::alarm::refresh(core);
-    core.finish_extent(oldest, &mut out);
-    core.start_collect_failure();
+    let out = step_one(core, env, event, &mut work);
+    decision.drain(core, env, work, out)
+}
+
+/// The host output drain feeds back work after start filtering, not another port input.
+pub(crate) fn host_follow_up(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Output> {
+    core.start_input();
     if core.start_failure().is_some() {
         return Queue::uncapped();
     }
-    core.judgements.issued(&out);
-    out
+    decide_work(core, env, first)
+}
+
+pub(crate) fn decide_work(core: &mut Core, env: &Env<Limits>, first: Work) -> Queue<Output> {
+    let decision = Decision::begin(core, env);
+    let mut work = Queue::uncapped();
+    let out = step_work(core, env, first, &mut work);
+    decision.drain(core, env, work, out)
+}
+
+struct Decision {
+    oldest: u32,
+    remaining: u32,
+}
+
+impl Decision {
+    fn begin(core: &mut Core, env: &Env<Limits>) -> Self {
+        let oldest = core.current.oldest;
+        core.run_now = env.now;
+        core.run_wall = env.wall;
+        // The first dispatch takes one route; only its continuations need queuing.
+        let remaining = env.limits.routes.checked_sub(1).expect("sibling_routes_drained");
+        Self { oldest, remaining }
+    }
+
+    fn drain(self, core: &mut Core, env: &Env<Limits>, mut work: Queue<Work>, mut out: Queue<Output>) -> Queue<Output> {
+        drain_siblings(core, env, &mut work, &mut out, self.remaining, true);
+        crate::loads::resume_waiting(core, &env.limits, &mut out);
+        crate::runs::waits::alarm::refresh(core);
+        core.finish_extent(self.oldest, &mut out);
+        core.start_collect_failure();
+        if core.start_failure().is_some() {
+            return Queue::uncapped();
+        }
+        core.judgements.issued(&out);
+        out
+    }
 }
 
 pub(crate) fn drain_siblings(
@@ -675,23 +713,22 @@ pub(crate) fn resume_fleet(core: &mut Core, env: &Env<Limits>) -> Queue<Output> 
 }
 
 fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Work>) -> Queue<Output> {
+    let next = match stopping::gate_work(core, next) {
+        Ok(next) => next,
+        Err(answer) => return answer,
+    };
     match next {
-        Work::PlanPreparation { .. }
-        | Work::StartBrief { .. }
-        | Work::BriefNotes { .. }
-        | Work::PreparationFailed { .. }
-        | Work::WorkspaceReady { .. }
-            if core.stopping || core.settling =>
-        {
-            stopping::empty()
-        }
         Work::Answer { run, attempt, worker, terminal } => {
             run::payloads::route_answer(core, &env.limits, work, run, attempt, *terminal, worker)
         }
-        Work::Event(event) => step_one(core, env, event, work),
+        Work::Tasks(event) => dispatch_tasks(core, env, work, event),
+        Work::People(event) => dispatch_people(core, env, work, event),
+        Work::Fleet(event) => dispatch_fleet(core, env, work, event),
+        Work::Account(event) => route_account(core, env, work, event),
+        Work::Notes(event) => route_notes(core, env, work, event),
+        Work::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
         Work::ObserveFundingPeriod { project, period, next, before } => {
-            let event = CoreEvent::Tasks(tasks::Event::PeriodNext { project, period, next });
-            let mut out = step_one(core, env, event, work);
+            let mut out = dispatch_tasks(core, env, work, tasks::Event::PeriodNext { project, period, next });
             core.tell_funding_period_change(project, period, before, &mut out);
             out
         }
@@ -700,21 +737,6 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
         }
         Work::Activate(context) => route_activate(core, env, work, context),
         Work::Connector(connector, up) => connectors::step(core, env, work, connector, up),
-        Work::Store(event) => match event {
-            crate::engine::store::In::Loaded { load, result } => crate::loads::loaded(core, env, work, load, result),
-            crate::engine::store::In::Fill { bytes } => {
-                core.fill = bytes;
-                stopping::empty()
-            }
-            crate::engine::store::In::Census(value) => {
-                core.census = Some(value);
-                core.touch_deployment();
-                stopping::empty()
-            }
-            crate::engine::store::In::Opened { .. } | crate::engine::store::In::Switched => {
-                unreachable!("start handshakes do not enter runtime routing")
-            }
-        },
         Work::Resources(batch) => {
             let mut out = task::resume_resources(core, env, work, batch);
             crate::admission::deletion::advance(core, env, &mut out);
@@ -737,7 +759,17 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
     };
     match event {
         CoreEvent::Application(input) => route_application(core, env, work, input),
-        CoreEvent::SettingsCommit { room } => core.commit_restored_settings(env, room.saturating_sub(1)),
+        CoreEvent::StoreLoaded { load, result } => crate::loads::loaded(core, env, work, load, result),
+        CoreEvent::StoreFill { bytes } => {
+            core.fill = bytes;
+            stopping::empty()
+        }
+        CoreEvent::StoreCensus(value) => {
+            core.census = Some(value);
+            core.touch_deployment();
+            stopping::empty()
+        }
+        CoreEvent::Connector(connector, up) => connectors::step(core, env, work, connector, up),
         CoreEvent::Act { act, carrying, models }
         | CoreEvent::Party(PartyIn::Act { act, carrying, models })
         | CoreEvent::Hosting(Hosting::Act { act, carrying, models }) => match act.by {
@@ -817,27 +849,15 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
                 view::routes::Written { run, turn: views::TurnName { attempt: attempt.raw(), turn, retry }, offset };
             view::routes::run_text(core, env, written, text, call)
         }
-        CoreEvent::Tasks(event @ tasks::Event::RunGuides { .. }) => route_tasks(core, env, work, event),
-        CoreEvent::Tasks(event) => {
-            let mut out = route_tasks(core, env, work, event);
-            crate::admission::deletion::advance(core, env, &mut out);
-            out
-        }
-        CoreEvent::People(people::Event::Act { .. }) => {
-            unreachable!("outside acts enter through CoreEvent::Act or Up::Act")
-        }
+        CoreEvent::Tasks(event) => dispatch_tasks(core, env, work, event),
         CoreEvent::Party(PartyIn::Whose { reply_to, sign_in }) => {
             route_people(core, env, work, people::Event::Whose { reply_to, sign_in })
         }
         CoreEvent::Party(PartyIn::SignOut { reply_to, sign_in }) => {
             route_people(core, env, work, people::Event::SignOut { reply_to, sign_in })
         }
-        CoreEvent::People(event) => route_people(core, env, work, event),
-        CoreEvent::Fleet(event) => {
-            let mut out = route_fleet(core, env, work, event);
-            crate::admission::deletion::advance(core, env, &mut out);
-            out
-        }
+        CoreEvent::People(event) => dispatch_people(core, env, work, event),
+        CoreEvent::Fleet(event) => dispatch_fleet(core, env, work, event),
         CoreEvent::Hosting(Hosting::Decided { to, key, part }) => route_named_answer(core, to, key, part),
         CoreEvent::Hosting(
             Hosting::Assembled(_)
@@ -850,9 +870,36 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             unreachable!("host continuations enter through the engine")
         }
         CoreEvent::Account(event) => route_account(core, env, work, event),
-        CoreEvent::View(event) => route_view(core, env, event),
         CoreEvent::Notes(event) => route_notes(core, env, work, event),
     }
+}
+
+fn dispatch_tasks(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: tasks::Event) -> Queue<Output> {
+    // Guides are an intermediate read in preparation, not a deletion checkpoint.
+    if let tasks::Event::RunGuides { .. } = event {
+        return route_tasks(core, env, work, event);
+    }
+    let mut out = route_tasks(core, env, work, event);
+    crate::admission::deletion::advance(core, env, &mut out);
+    out
+}
+
+fn dispatch_people(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: people::Event) -> Queue<Output> {
+    if let people::Event::Act { .. } = event {
+        unreachable!("outside acts enter through CoreEvent::Act or Up::Act");
+    }
+    route_people(core, env, work, event)
+}
+
+fn dispatch_fleet(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    event: jig_domain_fleet::Event,
+) -> Queue<Output> {
+    let mut out = route_fleet(core, env, work, event);
+    crate::admission::deletion::advance(core, env, &mut out);
+    out
 }
 
 fn route_application(
@@ -941,7 +988,7 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>, timer: Timer) -> Queue<Ou
         Timer::Advance => unreachable!("advance uses the resumption route"),
         Timer::Activate => {
             let Some(context) = core.take_due(env.now, env.wall) else { return stopping::empty() };
-            return decide(core, env, Work::Activate(context));
+            return decide_work(core, env, Work::Activate(context));
         }
         Timer::People => {
             let mut out = Queue::uncapped();
@@ -1045,13 +1092,13 @@ pub(crate) fn deletion_people(core: &mut Core, env: &Env<Limits>, event: people:
 }
 
 /// Drain deletion's bounded sibling decisions without a new root input or extent.
-pub(crate) fn deletion_event(core: &mut Core, env: &Env<Limits>, event: CoreEvent, out: &mut Queue<Output>) {
+pub(crate) fn deletion_work(core: &mut Core, env: &Env<Limits>, first: Work, out: &mut Queue<Output>) {
     let previous = core.deletions.route(true);
     let mut work = Queue::uncapped();
-    work.push(Work::Event(event));
+    work.push(first);
     for _ in 0..env.limits.routes {
-        let Some(event) = work.pop() else { break };
-        let mut batch = step_work(core, env, event, &mut work);
+        let Some(next) = work.pop() else { break };
+        let mut batch = step_work(core, env, next, &mut work);
         for _ in 0..batch.len() {
             out.push(batch.pop().expect("deletion child output count"));
         }

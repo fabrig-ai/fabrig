@@ -3,7 +3,7 @@
 
 use crate::loads::point::{self, Point};
 use crate::{
-    Core, CoreEvent, Limits, PersonTaskRoute,
+    Core, Limits, PersonTaskRoute,
     routing::{
         Work,
         party::dispatch::{Amendment, Control, Party, Routed},
@@ -97,17 +97,17 @@ pub(crate) fn amend_route(
     if funder.is_some() {
         let (period, pool) = core.open_person_pool(current.project, person);
         for event in [period, pool].into_iter().flatten() {
-            routed.work.push(Work::Event(CoreEvent::Tasks(event)));
+            routed.work.push(Work::Tasks(event));
         }
     }
     let request = core.fly_person_task(request, PersonTaskRoute::Amended { task, released });
-    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Amend {
+    routed.work.push(Work::Tasks(tasks::Event::Amend {
         reads_project: false,
         operation: tasks::Amend { funder, task, message, stop_run, amendment: Box::new(amendment) },
         places: evidence.places.into_boxed(),
         reply_to: ReplyTo::new(request),
         by: tasks::Party::Person(person),
-    })));
+    }));
 }
 
 pub(crate) fn person_task_request(
@@ -125,12 +125,9 @@ pub(crate) fn person_task_request(
         return;
     }
     match core.person_task(party, action) {
-        Ok(event) => routed.work.push(Work::Event(CoreEvent::Tasks(event))),
+        Ok(event) => routed.work.push(Work::Tasks(event)),
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
         }
     }
 }
@@ -153,14 +150,14 @@ pub(crate) fn stop_request(
     ) {
         Ok(task) => {
             let Some(number) = crate::fresh(&mut core.counters, crate::Family::Message) else {
-                routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                routed.work.push(Work::People(people::Event::Decided {
                     request,
                     outcome: people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic }),
-                })));
+                }));
                 return;
             };
             let request = core.fly_person_task(request, PersonTaskRoute::Stop(task));
-            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Place {
+            routed.work.push(Work::Tasks(tasks::Event::Place {
                 reply_to: ReplyTo::new(request),
                 hold: tasks::PlacedHold {
                     number,
@@ -174,13 +171,10 @@ pub(crate) fn stop_request(
                     exempt: Box::new([]),
                     lifted: false,
                 },
-            })));
+            }));
         }
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
         }
     }
 }
@@ -222,11 +216,7 @@ pub(crate) fn conclude_request(core: &mut Core, env: &Env<Limits>, routed: &mut 
         return;
     }
     let request = core.fly_person_task(party.request, PersonTaskRoute::Conclude(task));
-    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Conclude {
-        reply_to: ReplyTo::new(request),
-        by: party.person,
-        task,
-    })));
+    routed.work.push(Work::Tasks(tasks::Event::Conclude { reply_to: ReplyTo::new(request), by: party.person, task }));
 }
 
 pub(crate) fn cancel_request(
@@ -262,17 +252,14 @@ pub(crate) fn cancel_request(
                 None
             };
             let request = core.fly_person_task(request, PersonTaskRoute::Cancel(task));
-            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Cancel {
+            routed.work.push(Work::Tasks(tasks::Event::Cancel {
                 reply_to: ReplyTo::new(request),
                 by: tasks::Party::Person(person),
                 operation: tasks::Cancel { task, reason, grace, message },
-            })));
+            }));
         }
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
         }
     }
 }
@@ -303,17 +290,14 @@ pub(crate) fn release_request(
                 }
             };
             let request = core.fly_person_task(request, PersonTaskRoute::Release(task));
-            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Release {
+            routed.work.push(Work::Tasks(tasks::Event::Release {
                 reply_to: ReplyTo::new(request),
                 by: tasks::Party::Person(person),
                 operation: tasks::Release { task, revision: None, again, message },
-            })));
+            }));
         }
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
         }
     }
 }
@@ -330,11 +314,11 @@ pub(crate) fn measure_request(
         return pool_refused(&mut routed.work, party.request, why);
     }
     let request = core.fly_person_task(party.request, PersonTaskRoute::Release(task));
-    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Measure {
+    routed.work.push(Work::Tasks(tasks::Event::Measure {
         reply_to: ReplyTo::new(request),
         by: tasks::Party::Person(party.person),
         task,
-    })));
+    }));
 }
 
 fn measure_admit(core: &Core, limits: &Limits, party: Party, task: u64, revision: u64) -> Result<(), people::Refusal> {
@@ -377,12 +361,9 @@ pub(crate) fn say_request(
         &env.limits,
         crate::PersonMessage { request, person, project, task, question: None, words, at: env.wall },
     ) {
-        Ok(event) => routed.work.push(Work::Event(CoreEvent::Tasks(event))),
+        Ok(event) => routed.work.push(Work::Tasks(event)),
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
         }
     }
 }
@@ -402,12 +383,9 @@ pub(crate) fn answer_question_request(
         &env.limits,
         crate::PersonMessage { request, person, project, task, question: Some(question), words, at: env.wall },
     ) {
-        Ok(event) => routed.work.push(Work::Event(CoreEvent::Tasks(event))),
+        Ok(event) => routed.work.push(Work::Tasks(event)),
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
         }
     }
 }
@@ -430,20 +408,17 @@ pub(crate) fn move_request(
     ) {
         Ok(()) => {
             let token = core.fly(crate::routing::flight::Flight::Moving { request, task });
-            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Move {
+            routed.work.push(Work::Tasks(tasks::Event::Move {
                 operation: tasks::Move { task, reason },
                 reply_to: ReplyTo::new(token),
                 person,
                 period: core.period(project),
                 pool_budget: core.pool_budget(project, person),
                 period_budget: core.period_budget(project),
-            })));
+            }));
         }
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
         }
     }
 }
@@ -462,13 +437,13 @@ pub(crate) fn lift_request(
     match admission {
         Ok(()) => {
             let request = core.fly_person_task(request, PersonTaskRoute::Lift(hold));
-            routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Lift {
+            routed.work.push(Work::Tasks(tasks::Event::Lift {
                 reply_to: ReplyTo::new(request),
                 by: tasks::Party::Person(person),
                 hold,
                 revision,
                 with_tasks,
-            })));
+            }));
         }
         Err(why) => pool_refused(&mut routed.work, request, why),
     }
@@ -519,11 +494,10 @@ pub(crate) fn talk_request(
         &env.limits,
         crate::PersonMessage { request, person, project, task, question: None, words, at: env.wall },
     ) {
-        Ok(event) => routed.work.push(Work::Event(CoreEvent::Tasks(event))),
-        Err(why) => routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-            request,
-            outcome: people::Outcome::refused(why),
-        }))),
+        Ok(event) => routed.work.push(Work::Tasks(event)),
+        Err(why) => {
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }))
+        }
     }
 }
 
@@ -533,11 +507,11 @@ pub(crate) fn leave_request(core: &mut Core, routed: &mut Routed, party: Party, 
         Some(people::Role::Member | people::Role::Observer | people::Role::Policy { .. }) | None => false,
     };
     let token = core.fly_person_task(party.request, PersonTaskRoute::Leave(task));
-    routed.work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Leave {
+    routed.work.push(Work::Tasks(tasks::Event::Leave {
         reply_to: ReplyTo::new(token),
         project: party.project,
         task,
         party: party.person,
         maintainer,
-    })));
+    }));
 }

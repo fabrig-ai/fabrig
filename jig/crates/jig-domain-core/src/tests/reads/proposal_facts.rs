@@ -230,7 +230,7 @@ fn a_decided_settings_proposal_keeps_its_reason_and_projects() {
                 }]),
             },
         );
-        let Some(Work::Event(CoreEvent::Tasks(tasks::Event::Propose { mut proposal, .. }))) = work.pop() else {
+        let Some(Work::Tasks(tasks::Event::Propose { mut proposal, .. })) = work.pop() else {
             panic!("task proposal admitted: {output:?}")
         };
         proposal.state = state.clone();

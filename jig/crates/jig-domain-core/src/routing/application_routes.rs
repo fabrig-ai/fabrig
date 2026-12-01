@@ -4,7 +4,7 @@
 
 use crate::engine::{Peer, Request};
 use crate::{
-    Carrying, Core, CoreEvent, Family, Limits, Output, fresh,
+    Carrying, Core, Family, Limits, Output, fresh,
     routing::{
         Work,
         party::dispatch::{Party, Routed},
@@ -186,10 +186,10 @@ pub(crate) fn admitted(
             if let Some(number) = carried {
                 routed.out.push(unused(number));
             }
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+            routed.work.push(Work::People(people::Event::Decided {
                 request,
                 outcome: people::Outcome::refused(people::Refusal::NotOffered),
-            })));
+            }));
             return;
         }
     };
@@ -197,10 +197,10 @@ pub(crate) fn admitted(
         if let Some(number) = carried {
             routed.out.push(unused(number));
         }
-        routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+        routed.work.push(Work::People(people::Event::Decided {
             request,
             outcome: people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic }),
-        })));
+        }));
         return;
     };
     let token = Token::new(number);

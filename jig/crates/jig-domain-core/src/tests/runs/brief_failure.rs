@@ -153,7 +153,7 @@ fn a_full_result_read_table_pauses_with_its_reason() {
         }
     );
     let out = crate::routing::run::preparation::route_preparation_failed(&mut core, &mut work, task, failure.clone());
-    let Some(Work::Event(CoreEvent::Tasks(event))) = work.pop() else { panic!("tasks failure route") };
+    let Some(Work::Tasks(event)) = work.pop() else { panic!("tasks failure route") };
     send_task(&mut core, &limits, event);
     let mut out = out;
     let mut requests = List::with_capacity(out.len());
@@ -193,7 +193,7 @@ fn an_unread_core_section_counts_as_permanent() {
         }
     );
     let _out = crate::routing::run::preparation::route_preparation_failed(&mut core, &mut work, task, failure);
-    let Some(Work::Event(CoreEvent::Tasks(event))) = work.pop() else { panic!("tasks failure route") };
+    let Some(Work::Tasks(event)) = work.pop() else { panic!("tasks failure route") };
     send_task(&mut core, &limits, event);
     assert_eq!(core.tasks.task(1).unwrap().tries.permanent, 1);
 }

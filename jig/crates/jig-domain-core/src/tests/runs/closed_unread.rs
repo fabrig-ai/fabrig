@@ -106,9 +106,8 @@ fn assert_open_unread_counts(before: u32) {
     }
     assert!(saved, "closure is saved in the failure decision");
     assert!(core.proofs.get(&1).unwrap().window.unwrap().closed);
-    let Some(Work::Event(CoreEvent::Tasks(
-        event @ tasks::Event::PreparationCounted { task: 1, class: tasks::Class::Transient, .. },
-    ))) = work.pop()
+    let Some(Work::Tasks(event @ tasks::Event::PreparationCounted { task: 1, class: tasks::Class::Transient, .. })) =
+        work.pop()
     else {
         panic!("an unread resume spends one transient try");
     };

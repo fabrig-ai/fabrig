@@ -12,7 +12,7 @@ use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
 
-use crate::{Core, CoreEvent, Limits, Output, RetainedResult};
+use crate::{Core, Limits, Output, RetainedResult};
 
 #[derive(Hash, Debug)]
 pub(crate) struct ResultRead {
@@ -155,14 +155,11 @@ pub(crate) fn loaded(
         }
         ReadFor::Conclude { party, task } => {
             let outcome = concluded_outcome(core, party, task, row, busy);
-            work.push(Work::Event(CoreEvent::People(jig_domain_people::Event::Decided {
-                request: party.request,
-                outcome,
-            })));
+            work.push(Work::People(jig_domain_people::Event::Decided { request: party.request, outcome }));
         }
         ReadFor::DeploymentClose { request, project } => {
             let outcome = closed_outcome(project, *read.ids.first().expect("one close subject"), row, busy);
-            work.push(Work::Event(CoreEvent::People(jig_domain_people::Event::Decided { request, outcome })));
+            work.push(Work::People(jig_domain_people::Event::Decided { request, outcome }));
         }
         ReadFor::Batch(batch) => {
             let wanted = *read.ids.first().expect("one pending batch place");
@@ -343,10 +340,10 @@ pub(crate) fn clear_person(core: &mut Core, person: u64) {
 /// A close of an ended chat uses the existing durable ended-task point load.
 pub(crate) fn closed_subject(core: &mut Core, work: &mut Queue<Work>, request: Token, project: u32, task: u64) {
     if core.result_read_flights() == core.flight_tasks_capacity {
-        work.push(Work::Event(CoreEvent::People(jig_domain_people::Event::Decided {
+        work.push(Work::People(jig_domain_people::Event::Decided {
             request,
             outcome: jig_domain_people::Outcome::Again(jig_domain_people::Again::Busy),
-        })));
+        }));
         return;
     }
     let read = ResultRead {

@@ -1,5 +1,5 @@
 //! Held loads serialize marks over one ended conversation (domain/people/README.md, 5).
-use crate::{Core, CoreEvent, Limits, Output, routing::Work};
+use crate::{Core, Limits, Output, routing::Work};
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, Token};
 
@@ -22,10 +22,10 @@ pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>,
     };
     assert!(person == party && number == task && mark.task == task && mark.party == party, "correlated ended position");
     if busy {
-        work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+        work.push(Work::People(people::Event::Decided {
             request,
             outcome: people::Outcome::Again(people::Again::Busy),
-        })));
+        }));
         return Queue::uncapped();
     }
     let Some(super::flight::Flight::Party { request }) = core.land_kind(request, super::flight::Kind::Party) else {

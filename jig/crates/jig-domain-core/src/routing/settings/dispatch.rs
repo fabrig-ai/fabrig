@@ -3,7 +3,7 @@ mod project_policy;
 
 use crate::engine::{Peer, Request, application};
 use crate::{
-    Core, CoreEvent, Limits, Output,
+    Core, Limits, Output,
     routing::{
         Work,
         party::dispatch::{Party, Routed},
@@ -159,7 +159,7 @@ pub(crate) fn admitted(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
         Some((Err(why), _, _)) => people::Outcome::refused(why),
         None => people::Outcome::refused(people::Refusal::NotOffered),
     };
-    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+    routed.work.push(Work::People(people::Event::Decided { request, outcome }));
 }
 /// An out-of-shape refusal (domain/engine/settings.md, 2): `at` is the position in
 /// `items` of the last item naming `failure.setting`, or 0 when none does.
@@ -516,10 +516,7 @@ pub(crate) fn propose_admitted(
     let mut change = match result {
         Ok(change) => change,
         Err(why) => {
-            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
-                request,
-                outcome: people::Outcome::refused(why),
-            })));
+            routed.work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) }));
             return;
         }
     };
@@ -546,7 +543,7 @@ pub(crate) fn propose_admitted(
         crate::GoalRoute::Offering { proposal: fresh, to: people::Role::Owner.number(), stubs: Box::new([]) },
     );
     core.stage_settings_offer(request, people::Proposer::Party(person), number, *change);
-    routed.work.push(Work::Event(CoreEvent::Tasks(jig_domain_tasks::Event::ProposePerson {
+    routed.work.push(Work::Tasks(jig_domain_tasks::Event::ProposePerson {
         reply_to: ReplyTo::new(request),
         proposal: jig_domain_tasks::PersonProposal {
             number: fresh,
@@ -556,7 +553,7 @@ pub(crate) fn propose_admitted(
             reason,
             state: jig_domain_tasks::PersonProposalState::Pending { since: env.wall },
         },
-    })));
+    }));
 }
 pub(super) fn proposal_check(
     core: &mut Core,
@@ -918,7 +915,7 @@ pub(crate) fn propose_run(
     assert!(fresh == next, "same proposal sequence");
     let token = core.fly_call(to.into_token(), crate::RoutedCall::Propose { key, proposal: next });
     core.stage_settings_offer(token, people::Proposer::Task(key.task), number, set);
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Propose { reply_to: ReplyTo::new(token), proposal })));
+    work.push(Work::Tasks(tasks::Event::Propose { reply_to: ReplyTo::new(token), proposal }));
     Queue::uncapped()
 }
 

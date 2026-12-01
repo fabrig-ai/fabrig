@@ -928,7 +928,7 @@ fn a_shutdown_answer_uses_its_worker_and_current_restart_window() {
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         claim_account_run(&mut core, &env, 7);
         core.proofs.insert(TASK, RunProof::claimed(TASK, 7, 7, None, fleet::HostKind::Worker)).unwrap();
-        drop(crate::routing::decide(
+        drop(crate::routing::decide_work(
             &mut core,
             &env,
             Work::Answer {

@@ -171,7 +171,7 @@ fn creation_room() -> (Core, Env<Limits>, crate::routing::party::dispatch::Route
 }
 
 fn refuses_next_creation(routed: &mut crate::routing::party::dispatch::Routed) {
-    let Some(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome }))) = routed.work.pop() else {
+    let Some(Work::People(people::Event::Decided { request, outcome })) = routed.work.pop() else {
         panic!("expected a creation refusal")
     };
     assert_eq!(request, NEXT_CREATION);

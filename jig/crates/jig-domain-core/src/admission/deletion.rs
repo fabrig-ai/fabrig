@@ -1,6 +1,6 @@
 //! Kept project deletion (jig/docs/design/domain/people/acts.md, 2).
 use crate::engine::Request;
-use crate::{Core, CoreEvent, Key, Limits, Output, Write};
+use crate::{Core, Key, Limits, Output, Write, vocabulary::Work};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
@@ -59,7 +59,7 @@ impl Core {
 pub(crate) fn begin(
     core: &mut Core,
     env: &Env<Limits>,
-    work: &mut Queue<crate::routing::Work>,
+    work: &mut Queue<Work>,
     out: &mut Queue<Output>,
     request: Token,
     project: u32,
@@ -78,13 +78,10 @@ pub(crate) fn begin(
     core.public_index.withdraw(project);
     core.touch_project_parties(project);
     keep(core, env, out, project, Some(people::DeletionStep::Tasks));
-    crate::routing::deletion_event(core, env, CoreEvent::People(people::Event::CloseProject { project }), out);
+    crate::routing::deletion_work(core, env, Work::People(people::Event::CloseProject { project }), out);
     hide(core, project);
     cancel(core, env, out, project);
-    work.push(crate::routing::Work::Event(CoreEvent::People(people::Event::Decided {
-        request,
-        outcome: people::Outcome::ProjectRemoved { project },
-    })));
+    work.push(Work::People(people::Event::Decided { request, outcome: people::Outcome::ProjectRemoved { project } }));
     Ok(())
 }
 
@@ -329,10 +326,10 @@ fn cancel(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: 
     // This synchronous child decision owns its terminal; no people flight is retained.
     let token = core.internal(crate::routing::flight::Internal::Deletion { project });
     core.deletions.live.get_mut(&project).expect("kept deletion").compound = Some(token);
-    crate::routing::deletion_event(
+    crate::routing::deletion_work(
         core,
         env,
-        CoreEvent::Tasks(tasks::Event::Compound {
+        Work::Tasks(tasks::Event::Compound {
             reply_to: ReplyTo::new(token),
             by: tasks::Party::Deployment { project },
             project,
@@ -370,12 +367,12 @@ fn rows(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u3
     core.tell_funding_policy_change(project, before, out);
     drop(core.permission_roles.remove(&project));
     drop(core.template_overrides.remove(&project));
-    crate::routing::deletion_event(core, env, CoreEvent::Tasks(tasks::Event::CloseProject { project }), out);
-    crate::routing::deletion_event(core, env, CoreEvent::Account(accounts::Event::ForgetProject { project }), out);
-    crate::routing::deletion_event(core, env, CoreEvent::People(people::Event::ForgetProject { project }), out);
+    crate::routing::deletion_work(core, env, Work::Tasks(tasks::Event::CloseProject { project }), out);
+    crate::routing::deletion_work(core, env, Work::Account(accounts::Event::ForgetProject { project }), out);
+    crate::routing::deletion_work(core, env, Work::People(people::Event::ForgetProject { project }), out);
     let owner = core.begin_note_route(crate::routing::NoteRoute::Deletion { project });
     core.deletions.live.get_mut(&project).expect("kept deletion").notes = Some(owner);
-    crate::routing::deletion_event(core, env, CoreEvent::Notes(notes::Event::DropProject { owner, project }), out);
+    crate::routing::deletion_work(core, env, Work::Notes(notes::Event::DropProject { owner, project }), out);
 }
 
 /// Continue a project's deletion once its notes are dropped.

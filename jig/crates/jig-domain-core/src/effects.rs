@@ -19,8 +19,8 @@ pub(crate) mod relays;
 pub(crate) mod resources;
 
 use crate::{
-    CallHolder, CallKey, CallPart, CallRecord, Core, CoreEvent, CoreRecord, Family, Limits, Output, Record, ToolKind,
-    Write, fresh,
+    CallHolder, CallKey, CallPart, CallRecord, Core, CoreRecord, Family, Limits, Output, Record, ToolKind, Write,
+    fresh,
     routing::{Work, effect::procedure::ProcedureCall, flight::Flight as Continuation, run::Proposing},
 };
 use alloc::boxed::Box;
@@ -510,11 +510,11 @@ pub(crate) fn resource(
 ) {
     resources::role(core, limits, project, name.clone(), role);
     let access = resources::task_access(role);
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::ResourceAccess { project, name: name.clone(), access })));
+    work.push(Work::Tasks(tasks::Event::ResourceAccess { project, name: name.clone(), access }));
     if let connector::HoldKind::Pooled { slots, .. } = hold {
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Slots { pool: name.clone(), slots })));
+        work.push(Work::Tasks(tasks::Event::Slots { pool: name.clone(), slots }));
     }
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Resource { name, hold: resources::hold_kind(hold) })));
+    work.push(Work::Tasks(tasks::Event::Resource { name, hold: resources::hold_kind(hold) }));
 }
 
 pub(crate) fn adopted(
@@ -606,7 +606,7 @@ fn closed(core: &mut Core, limits: &Limits, work: &mut Queue<Work>, task: u64, c
             remaining |= *number == task;
         }
         if !remaining {
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::EffectsSettled { task })));
+            work.push(Work::Tasks(tasks::Event::EffectsSettled { task }));
         }
     }
 }
@@ -748,10 +748,10 @@ fn complete(
                     Some(key) => answer(core, out, to, key, CallPart::ProposalRefused(problem)),
                     None => {
                         let outcome = crate::routing::refusals::person_problem_refusal(core, problem);
-                        work.push(Work::Event(CoreEvent::People(jig_domain_people::Event::Decided {
+                        work.push(Work::People(jig_domain_people::Event::Decided {
                             request: to.into_token(),
                             outcome,
-                        })));
+                        }));
                     }
                 },
                 Making::Projection { .. } => {}
@@ -877,12 +877,12 @@ fn complete(
     };
     let task = origin.task();
     for resource in held_resources(core, &description) {
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::EffectInFlight {
+        work.push(Work::Tasks(tasks::Event::EffectInFlight {
             reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::EffectInFlight)),
             task,
             resource,
             entry,
-        })));
+        }));
     }
     let purpose = complete_accept(core, work, out, origin, flight.connector, entry, description.purpose);
     let key =
@@ -1032,17 +1032,17 @@ fn charge(core: &mut Core, work: &mut Queue<Work>, origin: &Making, price: Optio
                 tasks::Party::Person(person) => {
                     let (period, pool) = core.open_person_pool(proposal.project, person);
                     if let Some(event) = period {
-                        work.push(Work::Event(CoreEvent::Tasks(event)));
+                        work.push(Work::Tasks(event));
                     }
                     if let Some(event) = pool {
-                        work.push(Work::Event(CoreEvent::Tasks(event)));
+                        work.push(Work::Tasks(event));
                     }
                     tasks::Funder::Pool { project: proposal.project, person, period: core.period(proposal.project) }
                 }
                 tasks::Party::Deployment { .. } => unreachable!("authenticated effect accepter"),
             },
         };
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::ChargeEffect { funder, maximum })));
+        work.push(Work::Tasks(tasks::Event::ChargeEffect { funder, maximum }));
     }
 }
 
@@ -1113,7 +1113,7 @@ fn complete_accept(
         by,
         decision: tasks::ProposalDecision::Accept,
     };
-    work.push(Work::Event(CoreEvent::Tasks(decided)));
+    work.push(Work::Tasks(decided));
     out.push(Output::Port(Request::Ask(
         contract::Connector(number),
         contract::Ask::Effects(contract::effects::Ask::DropProposal { proposal: proposal.number }),
@@ -1334,7 +1334,7 @@ fn accept_refused(
                 );
             }
         }
-        None => work.push(Work::Event(CoreEvent::People(jig_domain_people::Event::Decided {
+        None => work.push(Work::People(jig_domain_people::Event::Decided {
             request: to.into_token(),
             outcome: if why == authority::Answer::Wait {
                 jig_domain_people::Outcome::Again(jig_domain_people::Again::Busy)
@@ -1344,7 +1344,7 @@ fn accept_refused(
                     lacking: jig_domain_people::Lack::Shape,
                 }))
             },
-        }))),
+        })),
     }
 }
 
@@ -1437,7 +1437,7 @@ pub(crate) fn procedure_propose(
         owner,
         route: ProcedureProposal { task, step, connector, proposal },
     });
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Propose {
+    work.push(Work::Tasks(tasks::Event::Propose {
         reply_to: ReplyTo::new(token),
         proposal: tasks::Proposal {
             number: proposal,
@@ -1449,7 +1449,7 @@ pub(crate) fn procedure_propose(
             as_holder: false,
             state: tasks::ProposalState::Pending { holder, since: env.wall },
         },
-    })));
+    }));
 }
 
 pub(crate) fn procedure_proposed(
@@ -1483,14 +1483,14 @@ pub(crate) fn procedure_proposed(
 }
 
 fn procedure_wait(core: &mut Core, work: &mut Queue<Work>, task: u64, step: u64) {
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Procedure {
+    work.push(Work::Tasks(tasks::Event::Procedure {
         reads_project: false,
         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
         task,
         step,
         read: core.tasks.procedure_offered(task),
         decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
-    })));
+    }));
 }
 
 fn settled(
@@ -1589,7 +1589,7 @@ fn settle_writers(
         | connector::OutboxOutcome::Withdrawn
         | connector::OutboxOutcome::NotMade => {
             for resource in core.tasks.effect_writers(entry) {
-                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::EffectSettled { resource, entry, task })));
+                work.push(Work::Tasks(tasks::Event::EffectSettled { resource, entry, task }));
             }
         }
         connector::OutboxOutcome::Uncertain | connector::OutboxOutcome::Held { .. } => {}
@@ -1646,7 +1646,7 @@ fn projection_refused(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>
     if let Some(contract::topics::Up::Notice { task, word }) =
         core.connector_news(goal, 0, tasks::NewsClass::Kept, false, Box::from(words), env.wall)
     {
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Notice { task, word })));
+        work.push(Work::Tasks(tasks::Event::Notice { task, word }));
     }
 }
 

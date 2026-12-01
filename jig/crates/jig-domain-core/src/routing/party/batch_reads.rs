@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/tasks/README.md, section 4). Inputs and holdings have
 //! already returned; connector-report retries enter this same judgement.
 use crate::{
-    Core, CoreEvent, Limits, Output,
+    Core, Limits, Output,
     routing::{
         Work,
         flight::{Flight, Kind, take_reply},
@@ -171,10 +171,10 @@ pub(crate) fn admit(
 fn reject_admission(core: &mut Core, work: &mut Queue<Work>, id: Id<Flight>, request: Token) {
     core.tasks.unpin_reports(id.token());
     core.reclaim_flight(id);
-    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+    work.push(Work::People(people::Event::Decided {
         request,
         outcome: people::Outcome::refused(people::Refusal::Unknown),
-    })));
+    }));
 }
 
 pub(crate) fn loaded(
@@ -200,7 +200,7 @@ pub(crate) fn loaded(
         core.tasks.unpin_reports(read.request);
         core.reclaim_flight(id);
         let outcome = people::Outcome::Again(people::Again::Busy);
-        work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+        work.push(Work::People(people::Event::Decided { request, outcome }));
         return;
     }
     evidence.loaded.push(wanted).expect("bounded batch places");
@@ -229,19 +229,19 @@ pub(crate) fn loaded(
                 .expect("bounded batch places");
         }
     }
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
+    work.push(Work::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: read.maker,
         reply_to: ReplyTo::new(read.request),
         creator: read.creator,
         batch: read.batch,
         places: Box::new([]),
-    })));
+    }));
 }
 
 pub(crate) fn terminal(core: &mut Core, work: &mut Queue<Work>, request: Token, outcome: people::Outcome) {
     if let Some(request) = end(core, request) {
-        work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
+        work.push(Work::People(people::Event::Decided { request, outcome }));
     }
 }
 

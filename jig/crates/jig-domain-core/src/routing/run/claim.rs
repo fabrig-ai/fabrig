@@ -4,7 +4,7 @@ use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
 use crate::judgements::Subject;
 use crate::routing::flight::Flight;
-use crate::{Claimed, ClaimedRun, Core, CoreEvent, CoreRecord, Limits, Output, Record, Write, routing::Work};
+use crate::{Claimed, ClaimedRun, Core, CoreRecord, Limits, Output, Record, Write, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_contract::{self as contract, parts};
 use jig_domain_tasks as tasks;
@@ -145,7 +145,7 @@ pub(crate) fn answered(
         let mut out = Queue::uncapped();
         retire(core, request);
         discard(core, task, &mut out);
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PreparationPaused { task, reason: failure().reason() })));
+        work.push(Work::Tasks(tasks::Event::PreparationPaused { task, reason: failure().reason() }));
         return out;
     }
     if !claim.remaining.is_empty() {
@@ -206,7 +206,7 @@ fn check(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, request: To
     let writes =
         core::mem::replace(&mut core.brief_workspaces.get_mut(&task).expect("prepared workspace").holds, Box::new([]));
     drop(core.contexts.remove(&task));
-    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Claim {
+    work.push(Work::Tasks(tasks::Event::Claim {
         session_end,
         offered,
         reasons,
@@ -222,7 +222,7 @@ fn check(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, request: To
         budget,
         writes,
         sources,
-    })));
+    }));
     Queue::uncapped()
 }
 
@@ -273,7 +273,7 @@ pub(crate) fn no_room(core: &mut Core, work: &mut Queue<Work>, request: Token, t
     retire(core, request);
     discard(core, task, &mut out);
     let event = super::preparation::preparation_failure(task, failure(), &mut out);
-    work.push(Work::Event(CoreEvent::Tasks(event)));
+    work.push(Work::Tasks(event));
     out
 }
 

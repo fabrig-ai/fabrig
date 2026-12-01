@@ -1,7 +1,7 @@
 //! Small core steps with public bounds enabled (jig/docs/design/domain/people/public-reading.md, 6).
 use super::*;
-use crate::PublicLine;
 use crate::tests::new_core;
+use crate::{CoreEvent, PublicLine};
 
 pub(super) fn fixture() -> (Core, Limits) {
     let (old, mut limits) = crate::tests::core();
@@ -129,8 +129,7 @@ pub(super) fn visibility(core: &mut Core, limits: &Limits, public: bool) {
     });
     let mut work = Queue::uncapped();
     let _out = crate::routing::party::people::tag_people(core, &environment(limits), child, &mut work);
-    let Some(crate::routing::Work::Event(CoreEvent::People(people::Event::Decided { outcome, .. }))) = work.pop()
-    else {
+    let Some(crate::routing::Work::People(people::Event::Decided { outcome, .. })) = work.pop() else {
         panic!("visibility decision");
     };
     assert_eq!(outcome, people::Outcome::VisibilitySet { project: 1, public });

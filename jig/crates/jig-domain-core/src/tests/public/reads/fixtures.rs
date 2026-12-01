@@ -177,8 +177,7 @@ pub(super) fn visibility_in_decision(core: &mut Core, limits: &Limits, public: b
     });
     let mut work = Queue::uncapped();
     let _out = crate::routing::party::people::tag_people(core, &environment(limits), child, &mut work);
-    let Some(crate::routing::Work::Event(CoreEvent::People(people::Event::Decided { outcome, .. }))) = work.pop()
-    else {
+    let Some(crate::routing::Work::People(people::Event::Decided { outcome, .. })) = work.pop() else {
         panic!("visibility decision");
     };
     assert_eq!(outcome, people::Outcome::VisibilitySet { project: 1, public });

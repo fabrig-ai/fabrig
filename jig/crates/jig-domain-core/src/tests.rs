@@ -4535,7 +4535,7 @@ fn step_answer(core: &mut Core, env: &Env<Limits>, answer: FencedAnswer) -> Queu
     let FencedAnswer { run, attempt, cumulative, end, saved, invalid_saved, unusable_history, untooled, read, refused } =
         answer;
     core.start_input();
-    crate::routing::decide(
+    crate::routing::decide_work(
         core,
         env,
         Work::Answer {

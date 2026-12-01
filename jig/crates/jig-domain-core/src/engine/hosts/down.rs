@@ -1,11 +1,12 @@
 //! Consume host continuations and translate the outputs marked by the core.
 
 use crate::{
-    Core, CoreEvent, Limits, Output, PartKey,
+    Core, Limits, Output, PartKey,
     engine::{
         Peer, Request,
         host::{Assemble, Channel, Down},
     },
+    vocabulary::Work,
 };
 use jig_domain_contract::{Ask, Connector, procedures, resources};
 use jig_domain_fleet as fleet;
@@ -55,8 +56,8 @@ pub(crate) fn emit(core: &mut Core, env: &Env<Limits>, batch: Queue<Output>, out
     let mut pending = Queue::uncapped();
     emit_batch(core, batch, &mut pending, &mut moved, &mut procedures, out);
     for _ in 0..env.limits.routes {
-        let Some(event) = pending.pop() else { break };
-        let batch = crate::routing::step(core, env, event);
+        let Some(work) = pending.pop() else { break };
+        let batch = crate::routing::host_follow_up(core, env, work);
         emit_batch(core, batch, &mut pending, &mut moved, &mut procedures, out);
     }
     assert!(pending.is_empty(), "host continuations finish in one decision");
@@ -67,7 +68,7 @@ pub(crate) fn emit(core: &mut Core, env: &Env<Limits>, batch: Queue<Output>, out
 fn emit_batch(
     core: &mut Core,
     mut batch: Queue<Output>,
-    pending: &mut Queue<CoreEvent>,
+    pending: &mut Queue<Work>,
     moved: &mut Set<(u64, u16)>,
     procedures: &mut Set<(u64, u16)>,
     out: &mut Queue<Request>,
@@ -177,7 +178,7 @@ fn finish_delegate_moves(core: &Core, output_start: u32, moved: &Set<(u64, u16)>
     }
 }
 
-fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<CoreEvent>, out: &mut Queue<Request>) {
+fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<Work>, out: &mut Queue<Request>) {
     let link = &mut core.hosting.port;
     let (channel, down) = match work {
         HostWork::Assign { channel, run, attempt } => {
@@ -243,7 +244,7 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<CoreEvent>, ou
             return;
         }
         HostWork::PartBusy { key } => {
-            pending.push(CoreEvent::Fleet(fleet::Event::PartBusy {
+            pending.push(Work::Fleet(fleet::Event::PartBusy {
                 run: Token::new(key.task),
                 attempt: Token::new(key.attempt),
                 part: key.number,

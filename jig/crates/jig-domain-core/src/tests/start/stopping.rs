@@ -1,7 +1,9 @@
 use super::*;
 use crate::engine::application;
 use crate::engine::{Peer, Request};
+use crate::routing::{Work, drain_siblings, flight::Flight};
 use crate::tests::new_core;
+use skein_lib::Token;
 
 fn wires() -> (Core, Env<crate::Limits>, crate::engine::Resume) {
     let limits = limits();
@@ -58,6 +60,26 @@ fn stopping_a_start_drains_without_a_mark_or_restart_word() {
             "drained only once"
         );
     }
+}
+
+#[test]
+fn stopping_suppresses_a_queued_conversation_seen() {
+    let (mut core, limits) = crate::tests::core();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    drop(crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Stopping)));
+    assert!(core.stopping());
+
+    // The party route queues this mark with its flight still live. Stopping
+    // drops the mark without handing the flight back to the people child.
+    let request = Token::new(1);
+    let flight = core.fly(Flight::Party { request });
+    let mut work = Queue::uncapped();
+    work.push(Work::People(people::Event::ConversationSeen { request: flight, project: 1, last_reply: 1 }));
+    let mut out = Queue::uncapped();
+    drain_siblings(&mut core, &env, &mut work, &mut out, limits.routes, true);
+
+    assert!(out.is_empty());
+    assert_eq!(core.people_request(flight), Some(request), "the stopped mark did not route to the people child");
 }
 
 #[test]
