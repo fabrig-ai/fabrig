@@ -82,6 +82,8 @@ fn a_first_forges_delivery_with_the_playground_draws_it_without_reconnecting() {
     }));
     let duties = admit_watches(&mut host, duties);
     let exchange = playground_read(&duties);
+    let since_live = Duration::from_secs(2);
+    host.clocks(Time::ZERO.saturating_add(since_live), Wall::from_nanos(since_live.as_nanos()));
     let duties = delivery(&mut host, 0, &w::DeliveryValue::Me(launchpad_me(true)));
     admit(&mut host, duties);
     assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
@@ -107,6 +109,13 @@ fn a_first_forges_delivery_with_the_playground_draws_it_without_reconnecting() {
         let duties = host.report(Report::Heard(jig_client::Event::Done { exchange }));
         admit(&mut host, duties);
     }
+    let reading = text(&mut host);
+    assert!(reading.contains("Reading Project…"), "{reading}");
+    assert!(!reading.contains("This is the playground"), "{reading}");
+    let end = Wall::from_nanos(START_WAIT.as_nanos());
+    assert_eq!(host.view.tick(), Some(end), "the bound starts before the welcome is left");
+    host.clocks(Time::ZERO.saturating_add(START_WAIT), end);
+    host.report(Report::Due);
     let frame = text(&mut host);
     let words = frame.lines().map(str::trim).collect::<Vec<_>>().join(" ");
     assert!(words.contains("This is the playground: a scripted model and in-memory forge."), "{frame}");

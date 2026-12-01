@@ -75,13 +75,13 @@
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
-  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad a row's kind, time and state, a need's " · asked AGO", "/needs walks them", Start's words, "/needs", "Enter opens · Tab sections · Esc back to the box", and the box's words while its list holds the focus; the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…" |
+  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad a row's kind, time and state, a need's " · asked AGO", "/needs walks them", Start's words, "/needs", "Enter opens · Tab sections · Esc back to the box", and the box's words while its list holds the focus; the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" (`pages/launchpad.md`, 2) |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
   | `tui-down` | accent | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
   | `tui-refused` | accent | | a refusal |
   | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a row's project on the launchpad, Start's command names, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
-  | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; " / " in the rule above the box; a printed branch's bar `┃`; the "└" before a run's call under way |
+  | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; " / " in the rule above the box; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
   | `tui-address` | dim | aligned to the end | `HOST:PORT` in a talk's title, and the place in the rule above the box |
   | `tui-byline` | dim | aligned to the end | "written by the status agent HH:MM" |
   | `tui-head` | bold | | "Where you left off", "Needs you", "Start"; a printed proposal's "Before" and "After" |

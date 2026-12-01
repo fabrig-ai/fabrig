@@ -134,6 +134,18 @@ impl Card {
         }
         self.task.as_ref()?.document.as_deref()
     }
+    pub(super) fn task_answered(&self) -> bool {
+        let Some(source) = self.source() else { return true };
+        if let Some(task) = self.document()
+            && task.chip.task == source
+        {
+            return true;
+        }
+        if let Some(read) = &self.task {
+            return read.number == source && read.answered();
+        }
+        false
+    }
     #[must_use]
     pub fn question_words(&self) -> Option<QuestionWords<'_>> {
         if let Some(ReadValue::Question(question)) = &self.page {
@@ -681,6 +693,13 @@ impl Inbox {
     #[must_use]
     pub const fn known(&self) -> bool {
         self.known
+    }
+    pub(super) fn needs_answered(&self, client: &Client) -> bool {
+        let Some(document) = client.document(self.entries) else { return false };
+        if let Some(Latest::Jig(Delivery::Inbox(_))) = document.latest {
+            return document.state != jig_client::State::Ended && self.known();
+        }
+        false
     }
     pub(super) fn told(
         &mut self,

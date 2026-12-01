@@ -87,6 +87,7 @@ pub(crate) struct OptionItem {
     pub name: Box<[u8]>,
     pub words: Box<[u8]>,
     pub selected: bool,
+    pub disabled: bool,
     pub event: Event,
 }
 fn state(tui: &Tui, root: &Domain) -> (Shared, Style) {

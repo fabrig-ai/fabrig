@@ -3,7 +3,7 @@
  ▄█▄█▄█  127.0.0.1:8367
 
  4 pieces of work landed across two projects. Four things need you.
- shop: Coupons are two of three in. Hello: csv-export is two of three tasks in; one waits on you.
+ shop: One change landed in shop. Hello: 3 changes landed overnight.
                                                                    written by the status agent 08:00 · /brief
 
  Where you left off

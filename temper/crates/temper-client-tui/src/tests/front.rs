@@ -280,6 +280,8 @@ fn log_follows_end() {
 #[test]
 #[expect(clippy::disallowed_macros, reason = "the web note golden embeds its generated frame")]
 fn the_web_note_wraps_the_latest_link_at_its_own_column() {
+    // One headline and the brief's two paragraphs and byline.
+    const HEADER_LINES: u32 = 4;
     let root = launchpad::home_read(None, &[], false, None);
     let mut tui = front();
     tui.step(Told::BoxLine {
@@ -322,19 +324,11 @@ fn the_web_note_wraps_the_latest_link_at_its_own_column() {
     f::build(&mut view, &tui, &root);
     f::find(view.tree(), Role::Paragraph, b"From another machine, tunnel port 9367 to this one first.");
     let part = view::launchpad::read(&root, &tui, &f::words(), f::NOW);
-    assert!(!part.brief.is_empty(), "fixture has the brief's note");
-    for line in &part.brief {
-        let mut before_web = false;
-        for node in view.tree().nodes() {
-            if node.role == Role::Paragraph {
-                let text = f::text(view.tree(), node);
-                if text.as_ref() == b"Open this link in a browser that reaches temper:" {
-                    assert!(before_web, "the brief's note precedes the web note");
-                    break;
-                }
-                before_web |= text == line.words;
-            }
-        }
+    let web = f::find(view.tree(), Role::Paragraph, b"Open this link in a browser that reaches temper:");
+    assert_eq!(part.lines.len(), HEADER_LINES);
+    for line in part.lines.iter().skip(1) {
+        let node = f::find(view.tree(), line.role, &line.words);
+        assert!(f::index(view.tree(), node.id) < f::index(view.tree(), web.id), "the brief precedes the web note");
     }
 }
 

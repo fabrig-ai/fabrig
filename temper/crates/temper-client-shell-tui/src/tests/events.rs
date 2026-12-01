@@ -332,7 +332,7 @@ fn a_goal_row_opens_its_page() {
 
 #[test]
 fn a_change_row_opens_its_place() {
-    let (mut host, _, _) = signed_host(true);
+    let mut host = started_launchpad();
     for key in [Key::Enter, Key::Right] {
         give(&mut host, Event::Picked { row: Some(Row::Start { command: Own::Change }) });
         assert_eq!(host.event_of(&key), Some(Event::Own { command: Own::Change }));
